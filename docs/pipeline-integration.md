@@ -150,7 +150,7 @@ universe = trpc(
         "description": "A single pantheon. Gods, monsters, and places recur across episodes and must stay visually identical.",
         "channel": "ancient-mythology",
         "generationSeed": 7,
-        "clientToken": "myths-universe-v1",
+        "clientToken": "ex-uni",
     },
 )
 uid = universe["id"]
@@ -160,7 +160,7 @@ canon = trpc(
     "pipeline.upsertCanon",
     {
         "universeId": uid,
-        "clientToken": "myths-canon-v1",
+        "clientToken": "ex-canon",
         "generationSeed": 7,
         "style": {
             "name": "Bronze age stone",
@@ -216,7 +216,7 @@ episode = trpc(
         "universeId": uid,
         "title": "Why the sky was split",
         "description": "Episode 1",
-        "clientToken": "myths-ep1",
+        "clientToken": "ex-ep",
         "scenes": [
             {
                 "clientKey": "s1",
@@ -255,7 +255,7 @@ compiled = trpc(
 #     "referenceSlot": "character",
 #     "nodeId": scene["nodeId"],
 #     "model": "grok-imagine-image-2.0",
-#     "clientToken": "myths-ep1-s1-still",
+#     "clientToken": "ex-still",
 # })
 # trpc("pipeline.registerAsset", {
 #     "universeId": uid, "kind": "clip", "url": clip_url,
