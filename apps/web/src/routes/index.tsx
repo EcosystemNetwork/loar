@@ -29,7 +29,6 @@ import {
   Zap,
   Eye,
 } from 'lucide-react';
-import { LoarIcon } from '@/components/loar-icons';
 import { GettingStartedPopup } from '@/components/GettingStartedBanner';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -265,23 +264,9 @@ function HomeComponent() {
         <Search className="h-5 w-5" />
       </button>
 
-      {/* Desktop search shortcut hint in header area */}
-      <button
-        onClick={() => setSearchOpen(true)}
-        className="hidden md:flex fixed top-[18px] right-56 z-50 items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-sm text-muted-foreground hover:bg-white/10 hover:text-white transition-all"
-      >
-        <Search className="h-3.5 w-3.5" />
-        <span>Search</span>
-        <kbd className="text-[10px] bg-white/10 px-1.5 py-0.5 rounded font-mono inline-flex items-center gap-0.5">
-          {navigator.platform?.includes('Mac') ? (
-            <LoarIcon name="command" size={10} className="inline-block" />
-          ) : (
-            <span>Ctrl</span>
-          )}
-          <span>+</span>
-          <span>K</span>
-        </kbd>
-      </button>
+      {/* Desktop: Cmd/Ctrl+K opens search. The old floating "Search" pill was
+          pinned at a fixed offset over the header and collided with its
+          controls (it was only hidden before by a global z-index hack). */}
 
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} universes={universes} />
 

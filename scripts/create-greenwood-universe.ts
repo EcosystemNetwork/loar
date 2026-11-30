@@ -44,6 +44,10 @@ const PRIVATE_KEY = (rawKey.startsWith('0x') ? rawKey : `0x${rawKey}`) as `0x${s
 const RPC_URL = process.env.RPC_URL ?? 'https://ethereum-sepolia-rpc.publicnode.com';
 const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY!;
 const SERVER_URL = process.env.VITE_SERVER_URL ?? 'http://localhost:3000';
+// The web app the SIWE message claims to come from (must be in SIWE_ALLOWED_DOMAINS).
+const APP_URL =
+  process.env.APP_URL ??
+  (new URL(SERVER_URL).hostname === 'localhost' ? 'http://localhost:5173' : 'https://loar.fun');
 
 // Contract addresses — loaded from deployment manifest
 const deployment = JSON.parse(
@@ -350,7 +354,7 @@ async function deployOnChain(imageUrl: string): Promise<DeployResult> {
 // ── Step 4: Register in Firestore via SIWE + tRPC ─────────────────────────────
 
 function buildSiweMessage(params: { address: string; nonce: string; chainId: number }): string {
-  const domain = new URL(SERVER_URL).hostname;
+  const domain = new URL(APP_URL).host;
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 2 * 60 * 1000);
   return [
@@ -359,7 +363,7 @@ function buildSiweMessage(params: { address: string; nonce: string; chainId: num
     '',
     'Sign in to LOAR',
     '',
-    `URI: ${SERVER_URL}`,
+    `URI: ${APP_URL}`,
     `Version: 1`,
     `Chain ID: ${params.chainId}`,
     `Nonce: ${params.nonce}`,
@@ -384,7 +388,7 @@ async function authenticateSiwe(): Promise<string> {
 
   const verifyRes = await fetch(`${SERVER_URL}/auth/verify`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Origin: SERVER_URL },
+    headers: { 'Content-Type': 'application/json', Origin: APP_URL },
     body: JSON.stringify({ message: siweMessage, signature }),
   });
 

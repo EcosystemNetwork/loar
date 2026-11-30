@@ -8,7 +8,9 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, ExternalLink } from 'lucide-react';
+import { Loader2, ExternalLink, Copy } from 'lucide-react';
+import { toast } from 'sonner';
+import { copyText } from '@/lib/clipboard';
 
 export const Route = createFileRoute('/settings/wallets')({
   component: WalletSettingsPage,
@@ -24,9 +26,6 @@ interface SessionInfo {
 
 function explorerEvm(addr: string): string {
   return `https://sepolia.etherscan.io/address/${addr}`;
-}
-function truncate(s: string): string {
-  return s.length > 10 ? `${s.slice(0, 6)}…${s.slice(-4)}` : s;
 }
 
 function WalletSettingsPage() {
@@ -91,14 +90,31 @@ function WalletSettingsPage() {
         </CardHeader>
         <CardContent>
           {evmAddress ? (
-            <a
-              href={explorerEvm(evmAddress)}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 font-mono text-sm hover:text-purple-400"
-            >
-              {truncate(evmAddress)} <ExternalLink className="h-3 w-3" />
-            </a>
+            <div className="space-y-2">
+              <p className="select-all break-all rounded-md bg-muted/50 px-3 py-2 font-mono text-sm">
+                {evmAddress}
+              </p>
+              <div className="flex items-center gap-3 text-sm">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (await copyText(evmAddress)) toast.success('Address copied');
+                    else toast.error('Copy blocked by the browser — select the address above');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 hover:bg-muted"
+                >
+                  <Copy className="h-3.5 w-3.5" /> Copy address
+                </button>
+                <a
+                  href={explorerEvm(evmAddress)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 text-muted-foreground hover:text-foreground"
+                >
+                  View on explorer <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            </div>
           ) : (
             <span className="text-sm text-muted-foreground">No EVM wallet on this session.</span>
           )}

@@ -11,7 +11,9 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Blocks, Check, Copy, LogOut, Moon, Sun } from 'lucide-react';
+import { toast } from 'sonner';
 import { useWalletAuth, getAuthEmail } from '@/lib/wallet-auth';
+import { copyText } from '@/lib/clipboard';
 import { useCircleSolanaAddress } from '@/hooks/useCircleSolanaAddress';
 import { useUnstoppableDomain, formatDisplayName } from '@/hooks/useUnstoppableDomain';
 import { useWeb3Mode } from '@/lib/web3-mode';
@@ -34,30 +36,43 @@ interface WalletConnectButtonProps {
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
+/**
+ * Full address + copy button. Deliberately not a DropdownMenuItem: items are
+ * `select-none` (so the address couldn't be highlighted by hand) and their
+ * keyboard/pointer handling fought the copy click.
+ */
 function AddressRow({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const copy = async () => {
+    const ok = await copyText(value);
+    setState(ok ? 'copied' : 'failed');
+    if (ok) toast.success(`${label} address copied`);
+    else toast.error('Copy blocked by the browser — select the address and copy it by hand');
+    setTimeout(() => setState('idle'), 1500);
+  };
   return (
-    <DropdownMenuItem
-      onSelect={(e) => {
-        e.preventDefault();
-        void navigator.clipboard?.writeText(value).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1200);
-        });
-      }}
-      className="flex items-center justify-between gap-2 text-xs"
-      title={value}
-    >
-      <span className="text-muted-foreground">{label}</span>
-      <span className="flex items-center gap-1.5 font-mono text-foreground/80">
-        {short(value)}
-        {copied ? (
-          <Check className="h-3 w-3 text-primary" aria-label="Copied" />
-        ) : (
-          <Copy className="h-3 w-3 opacity-50" aria-hidden="true" />
-        )}
-      </span>
-    </DropdownMenuItem>
+    <div className="px-2 py-1.5">
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-[11px] text-muted-foreground">{label}</span>
+        <button
+          type="button"
+          onClick={copy}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+          aria-label={`Copy ${label} address`}
+        >
+          {state === 'copied' ? (
+            <Check className="h-3 w-3 text-primary" aria-hidden="true" />
+          ) : (
+            <Copy className="h-3 w-3" aria-hidden="true" />
+          )}
+          {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy failed' : 'Copy'}
+        </button>
+      </div>
+      <p className="select-all break-all font-mono text-[11px] leading-snug text-foreground/90">
+        {value}
+      </p>
+    </div>
   );
 }
 
@@ -112,6 +127,8 @@ export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
                 <p className="text-sm text-foreground truncate">{email}</p>
               </DropdownMenuLabel>
             )}
+            <AddressRow label="Wallet (EVM)" value={address} />
+            {solanaAddress && <AddressRow label="Wallet (Solana)" value={solanaAddress} />}
 
             {groups.map((group) => (
               <DropdownMenuGroup key={group.label}>
@@ -165,10 +182,6 @@ export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
               </span>
               <span className="text-muted-foreground text-xs">{isDark ? 'Dark' : 'Light'}</span>
             </DropdownMenuItem>
-
-            <DropdownMenuSeparator />
-            <AddressRow label="Wallet (EVM)" value={address} />
-            {solanaAddress && <AddressRow label="Wallet (Solana)" value={solanaAddress} />}
 
             <DropdownMenuSeparator />
             <DropdownMenuItem

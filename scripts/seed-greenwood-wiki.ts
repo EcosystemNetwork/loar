@@ -29,6 +29,10 @@ import { privateKeyToAccount } from 'viem/accounts';
 const rawKey = process.env.PRIVATE_KEY ?? '';
 const PRIVATE_KEY = (rawKey.startsWith('0x') ? rawKey : `0x${rawKey}`) as `0x${string}`;
 const SERVER_URL = process.env.VITE_SERVER_URL ?? 'http://localhost:3000';
+// The web app the SIWE message claims to come from (must be in SIWE_ALLOWED_DOMAINS).
+const APP_URL =
+  process.env.APP_URL ??
+  (new URL(SERVER_URL).hostname === 'localhost' ? 'http://localhost:5173' : 'https://loar.fun');
 const UNIVERSE_ADDR = process.env.GREENWOOD_UNIVERSE ?? '';
 const account = privateKeyToAccount(PRIVATE_KEY);
 
@@ -340,12 +344,12 @@ function buildSiweMessage(params: { address: string; nonce: string; chainId: num
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
   return [
-    `localhost wants you to sign in with your Ethereum account:`,
+    `${new URL(APP_URL).host} wants you to sign in with your Ethereum account:`,
     params.address,
     '',
     'Sign in to LOAR',
     '',
-    `URI: http://localhost:5173`,
+    `URI: ${APP_URL}`,
     `Version: 1`,
     `Chain ID: ${params.chainId}`,
     `Nonce: ${params.nonce}`,
@@ -365,7 +369,7 @@ async function getAuthToken(): Promise<string> {
   const signature = await account.signMessage({ message });
   const verifyRes = await fetch(`${SERVER_URL}/auth/verify`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+    headers: { 'Content-Type': 'application/json', Origin: APP_URL },
     body: JSON.stringify({ message, signature }),
   });
   const setCookie = verifyRes.headers.get('set-cookie') ?? '';

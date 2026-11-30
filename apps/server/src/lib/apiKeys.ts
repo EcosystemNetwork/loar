@@ -46,6 +46,11 @@ export const API_KEY_SCOPES = {
   // Write — collaboration
   'collab.propose': 'Propose collaborations',
 
+  // Payments — moves USDC out of the PLATFORM signer on Arc (arc.pay).
+  // Never granted to self-registered agent keys; agents pay from their own
+  // wallet over x402 instead.
+  'payments.arc': 'Send USDC on Arc from the platform signer',
+
   // MCP relay meta-scope — inherits all non-admin scopes. Keys with this
   // scope are treated as MCP servers relaying on behalf of an end-user.
   // See docs/prd-mcp-integration.md §1.
@@ -56,6 +61,32 @@ export const API_KEY_SCOPES = {
 } as const;
 
 export type ApiKeyScope = keyof typeof API_KEY_SCOPES;
+
+/**
+ * Scopes granted to a key minted by headless agent self-registration
+ * (POST /api/agents/register). Everything an agent needs to build in LOAR;
+ * nothing that spends platform funds or relays for other users. Generation
+ * is still gated by the caller's own credit balance, and agent accounts get
+ * no signup grant.
+ */
+export const AGENT_SELF_REGISTER_SCOPES: ApiKeyScope[] = [
+  'entities.read',
+  'universes.read',
+  'marketplace.read',
+  'credits.read',
+  'profiles.read',
+  'entities.create',
+  'entities.update',
+  'generation.image',
+  'generation.video',
+  'generation.voice',
+  'generation.3d',
+  'generation.audio',
+  'generation.lipsync',
+  'generation.create',
+  'marketplace.submit',
+  'collab.propose',
+];
 
 /**
  * Validate that all permissions in an array are known scopes.
