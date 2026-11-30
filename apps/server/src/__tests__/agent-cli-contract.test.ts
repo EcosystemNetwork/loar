@@ -38,8 +38,27 @@ vi.mock('../lib/arc', async (orig) => {
 
 const { agentRoutes } = await import('../routes/agents');
 const x402 = await import('../lib/x402');
-const cliRegister = await import('../../../cli/src/register');
-const cliX402 = await import('../../../cli/src/x402');
+// The CLI lives outside this package's tsc project (rootDir = apps/server),
+// so a literal import path would make `tsc -b` pull CLI sources in and fail
+// with TS6059/TS6307. Load it through a runtime path and type the surface
+// this test uses locally; vitest resolves it like any other import.
+type CliRegister = {
+  register(opts: { name?: string; serverUrl?: string }): Promise<{
+    cfg: { apiKey?: string; address?: string; privateKey?: `0x${string}` };
+    path: string;
+    generatedKey: boolean;
+  }>;
+};
+type CliX402 = {
+  buildPaymentHeader(
+    account: ReturnType<typeof privateKeyToAccount>,
+    req: Awaited<ReturnType<typeof x402.buildPaymentRequired>>['accepts'][number],
+    maxAmountRaw: bigint
+  ): Promise<string>;
+};
+const cliModule = (name: string) => new URL(`../../../cli/src/${name}.ts`, import.meta.url).href;
+const cliRegister: CliRegister = await import(/* @vite-ignore */ cliModule('register'));
+const cliX402: CliX402 = await import(/* @vite-ignore */ cliModule('x402'));
 
 describe('CLI ↔ server contract', () => {
   beforeAll(() => {
