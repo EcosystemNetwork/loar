@@ -232,6 +232,43 @@ export interface UpsertCanonInput {
   clientToken?: string;
 }
 
+/** Check image and reference URLs, then group them into bundle slots. */
+export function prepareEntityMedia(entity: {
+  clientKey: string;
+  kind: string;
+  imageUrl?: string;
+  references?: Array<{ url: string; slot?: ReferenceSlot }>;
+  locks?: Partial<Record<IdentityLock, boolean>>;
+  identityStrength?: number;
+}): {
+  imageUrl: string | null;
+  slots: Partial<Record<ReferenceSlot, string[]>>;
+  locks: Partial<Record<IdentityLock, boolean>>;
+  identityStrength: number;
+} {
+  const slots: Partial<Record<ReferenceSlot, string[]>> = {};
+  for (const ref of entity.references ?? []) {
+    const url = assertHttpsUrl(ref.url, `${entity.clientKey}.references`);
+    const slot = ref.slot ?? inferSlot(entity.kind);
+    const list = slots[slot] ?? [];
+    if (!list.includes(url) && list.length < MAX_REFS_PER_SLOT) list.push(url);
+    slots[slot] = list;
+  }
+  const imageUrl = entity.imageUrl
+    ? assertHttpsUrl(entity.imageUrl, `${entity.clientKey}.imageUrl`)
+    : (Object.values(slots).flat()[0] ?? null);
+  const locks: Partial<Record<IdentityLock, boolean>> = {};
+  for (const lock of IDENTITY_LOCKS) {
+    if (entity.locks?.[lock] === true) locks[lock] = true;
+  }
+  return {
+    imageUrl,
+    slots,
+    locks,
+    identityStrength: entity.identityStrength ?? 0.85,
+  };
+}
+
 function inferSlot(kind: string): ReferenceSlot {
   if (kind === 'place') return 'environment';
   if (kind === 'thing' || kind === 'vehicle' || kind === 'technology') return 'prop';
@@ -255,43 +292,32 @@ export async function upsertCanon(uid: string, input: UpsertCanonInput) {
     const idByKey = new Map<string, string>();
 
     for (const entity of input.entities ?? []) {
+      let createdId: string | undefined;
       try {
-        const imageUrl = entity.imageUrl
-          ? assertHttpsUrl(entity.imageUrl, `${entity.clientKey}.imageUrl`)
-          : entity.references?.[0]?.url
-            ? assertHttpsUrl(entity.references[0].url, `${entity.clientKey}.references`)
-            : null;
+        // Validate every URL before the Firestore write. A later bad URL
+        // used to leave an entity behind with no id in the error row, so a
+        // retry created a duplicate.
+        const media = prepareEntityMedia(entity);
         const created = await createEntity(
           {
             name: entity.name,
             description: entity.description,
             kind: entity.kind,
             universeAddress: universeId,
-            imageUrl,
+            imageUrl: media.imageUrl,
             metadata: entity.metadata,
             monetized: false,
           },
           uid
         );
+        createdId = created.id;
         idByKey.set(entity.clientKey, created.id);
 
         if (entity.references?.length || entity.locks) {
-          const slots: Partial<Record<ReferenceSlot, string[]>> = {};
-          for (const ref of entity.references ?? []) {
-            const url = assertHttpsUrl(ref.url, `${entity.clientKey}.references`);
-            const slot = ref.slot ?? inferSlot(entity.kind);
-            const list = slots[slot] ?? [];
-            if (!list.includes(url) && list.length < MAX_REFS_PER_SLOT) list.push(url);
-            slots[slot] = list;
-          }
-          const locks: Partial<Record<IdentityLock, boolean>> = {};
-          for (const lock of IDENTITY_LOCKS) {
-            if (entity.locks?.[lock] === true) locks[lock] = true;
-          }
           await setReferenceBundle(created.id, {
-            slots,
-            locks,
-            identityStrength: entity.identityStrength ?? 0.85,
+            slots: media.slots,
+            locks: media.locks,
+            identityStrength: media.identityStrength,
           });
         }
 
@@ -304,6 +330,7 @@ export async function upsertCanon(uid: string, input: UpsertCanonInput) {
       } catch (err) {
         entities.push({
           clientKey: entity.clientKey,
+          id: createdId,
           name: entity.name,
           kind: entity.kind,
           error: err instanceof Error ? err.message : 'Failed to create entity',

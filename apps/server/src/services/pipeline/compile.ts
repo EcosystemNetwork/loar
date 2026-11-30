@@ -10,7 +10,7 @@
  *   - universeGenConfigs prefix, suffix, negatives, lore rules, ref images
  */
 import { db } from '../../lib/firebase';
-import { normalizeUniverseId } from '../../lib/universe-id';
+import { isEvmAddress, normalizeUniverseId } from '../../lib/universe-id';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
 import { buildGenerationContext } from '../wiki-context';
 import { composeStyle, type StyleComposition } from '../style-pack';
@@ -70,6 +70,8 @@ export interface CompileSceneInput {
   shotId?: ShotPresetId | null;
   /** Overrides the universe's stored generation seed. */
   seed?: number | null;
+  /** Wallet or uid of the caller. Used to allow a style pack they created outside this universe. */
+  callerUid?: string;
 }
 
 export interface CompiledLock {
@@ -123,6 +125,39 @@ export interface CompileDeps {
 
 function asString(value: unknown): string {
   return typeof value === 'string' ? value : '';
+}
+
+function sameOwner(creator: string, callerUid: string): boolean {
+  const left = isEvmAddress(creator) ? creator.toLowerCase() : creator;
+  const right = isEvmAddress(callerUid) ? callerUid.toLowerCase() : callerUid;
+  return left.length > 0 && left === right;
+}
+
+/**
+ * A caller-supplied style pack or moodboard must belong to this universe, or
+ * have been created by the caller. Otherwise compile would copy another
+ * universe's prompt text and reference URLs into the response.
+ */
+async function assertStyleAccessible(
+  deps: CompileDeps,
+  entityId: string | null | undefined,
+  universeId: string,
+  expectedKind: 'style_pack' | 'moodboard',
+  callerUid?: string
+): Promise<void> {
+  if (!entityId) return;
+  const entity = await deps.loadEntity(entityId);
+  if (!entity) throw new PipelineError('NOT_FOUND', `${expectedKind} ${entityId} not found`);
+  if (entity.kind !== expectedKind) {
+    throw new PipelineError('BAD_REQUEST', `Entity ${entityId} is not a ${expectedKind}`);
+  }
+  const home = entity.universeAddress ? normalizeUniverseId(entity.universeAddress) : '';
+  if (home === universeId) return;
+  if (callerUid && sameOwner(entity.creator ?? '', callerUid)) return;
+  throw new PipelineError(
+    'FORBIDDEN',
+    `You cannot use ${expectedKind} ${entityId} from another universe`
+  );
 }
 
 function asNumber(value: unknown): number | null {
@@ -329,6 +364,21 @@ export async function compileScene(
   }
   const cast = entities.length > 1 ? formatCast(entities) : '';
   const context = [header, wiki, cast].filter((part) => part && part.trim()).join('\n\n');
+
+  await assertStyleAccessible(
+    deps,
+    input.stylePackEntityId,
+    universeId,
+    'style_pack',
+    input.callerUid
+  );
+  await assertStyleAccessible(
+    deps,
+    input.moodboardEntityId,
+    universeId,
+    'moodboard',
+    input.callerUid
+  );
 
   const style = await deps.composeStyle({
     stylePackEntityId: input.stylePackEntityId ?? null,

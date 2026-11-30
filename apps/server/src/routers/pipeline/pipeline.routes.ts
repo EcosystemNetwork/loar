@@ -23,6 +23,10 @@ import {
   ENTITY_RELATION_TYPES,
   IDENTITY_LOCKS,
   REFERENCE_SLOTS,
+  type EntityKind,
+  type EntityRelationType,
+  type IdentityLock,
+  type ReferenceSlot,
 } from '../entities/entities.types';
 import { SHOT_PRESETS, STYLE_PRESETS } from '../../services/scene-controls/types';
 import { PipelineError } from '../../services/pipeline/errors';
@@ -40,10 +44,10 @@ import {
   assertUniverseOwner,
 } from '../../services/pipeline/studio';
 
-const creatorKinds = CREATOR_KINDS as unknown as [string, ...string[]];
-const relationTypes = ENTITY_RELATION_TYPES as unknown as [string, ...string[]];
-const slots = REFERENCE_SLOTS as unknown as [string, ...string[]];
-const locks = IDENTITY_LOCKS as unknown as [string, ...string[]];
+const creatorKinds = CREATOR_KINDS as unknown as [EntityKind, ...EntityKind[]];
+const relationTypes = ENTITY_RELATION_TYPES as unknown as [EntityRelationType, ...EntityRelationType[]];
+const slots = REFERENCE_SLOTS as unknown as [ReferenceSlot, ...ReferenceSlot[]];
+const locks = IDENTITY_LOCKS as unknown as [IdentityLock, ...IdentityLock[]];
 const stylePresetIds = Object.keys(STYLE_PRESETS) as [string, ...string[]];
 const shotPresetIds = Object.keys(SHOT_PRESETS) as [string, ...string[]];
 
@@ -265,6 +269,7 @@ export const pipelineRouter = router({
         await assertUniverseOwner(input.universeId, ctx.user.uid);
         return compileScene({
           ...input,
+          callerUid: ctx.user.uid,
           stylePresetId: input.stylePresetId as keyof typeof STYLE_PRESETS | null | undefined,
           shotId: input.shotId as keyof typeof SHOT_PRESETS | null | undefined,
         });
@@ -346,6 +351,7 @@ export const pipelineRouter = router({
           stylePresetId: input.stylePresetId as keyof typeof STYLE_PRESETS | null | undefined,
           shotId: input.shotId as keyof typeof SHOT_PRESETS | null | undefined,
           seed: input.seed,
+          callerUid: ctx.user.uid,
         });
       });
       if (!input.execute)
@@ -359,7 +365,11 @@ export const pipelineRouter = router({
         });
       }
 
-      const keyId = ctx.user.apiKeyId;
+      // Still renders call image.generate, which is an expensiveProcedure and
+      // takes its own per-key slot. Holding one here as well would count each
+      // still twice. Clip renders go through generation.generate, which does
+      // not take a slot, so the cap is applied here.
+      const keyId = input.kind === 'clip' ? ctx.user.apiKeyId : undefined;
       if (keyId && !acquireKeyConcurrencySlot(keyId, isMcpServerKey(ctx.user.apiKeyPermissions))) {
         throw new TRPCError({
           code: 'TOO_MANY_REQUESTS',

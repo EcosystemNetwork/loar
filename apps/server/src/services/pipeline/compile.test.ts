@@ -107,6 +107,29 @@ describe('compileScene', () => {
     });
   });
 
+  it('refuses a style pack from a universe the caller does not own', async () => {
+    await expect(
+      compileScene(
+        {
+          universeId: 'studio_myths',
+          sceneDescription: 'Zeus raises a storm',
+          stylePackEntityId: 'foreign-pack',
+          callerUid: 'test-uid',
+        },
+        deps({
+          loadEntity: async () =>
+            entity({
+              id: 'foreign-pack',
+              name: 'Other look',
+              kind: 'style_pack',
+              universeAddress: 'studio_private',
+              creator: 'someone-else',
+            }),
+        })
+      )
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
   it('rejects an entity that belongs to another universe', async () => {
     await expect(
       compileScene(
