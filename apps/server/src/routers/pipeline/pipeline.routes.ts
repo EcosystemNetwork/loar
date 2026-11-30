@@ -45,7 +45,10 @@ import {
 } from '../../services/pipeline/studio';
 
 const creatorKinds = CREATOR_KINDS as unknown as [EntityKind, ...EntityKind[]];
-const relationTypes = ENTITY_RELATION_TYPES as unknown as [EntityRelationType, ...EntityRelationType[]];
+const relationTypes = ENTITY_RELATION_TYPES as unknown as [
+  EntityRelationType,
+  ...EntityRelationType[],
+];
 const slots = REFERENCE_SLOTS as unknown as [ReferenceSlot, ...ReferenceSlot[]];
 const locks = IDENTITY_LOCKS as unknown as [IdentityLock, ...IdentityLock[]];
 const stylePresetIds = Object.keys(STYLE_PRESETS) as [string, ...string[]];
