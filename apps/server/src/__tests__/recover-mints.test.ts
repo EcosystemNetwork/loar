@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   chunkBlockRange,
+  INCOMPLETE_MINT_SCAN,
+  scanRanges,
   selectUnregisteredMints,
   type CreatedMint,
 } from '../routers/universes/recover-mints';
@@ -46,5 +48,20 @@ describe('unregistered mint recovery', () => {
       a,
     ]);
     expect(selected.find((m) => m.universe.toLowerCase() === a)?.txHash).toBe(newer);
+  });
+
+  it('rejects a scan when any log range fails, instead of returning a partial list', async () => {
+    await expect(
+      scanRanges(
+        [
+          { from: 0n, to: 1n },
+          { from: 2n, to: 3n },
+        ],
+        async (range) => {
+          if (range.from === 2n) throw new Error('rate limited');
+          return ['ok'];
+        }
+      )
+    ).rejects.toThrow(INCOMPLETE_MINT_SCAN);
   });
 });

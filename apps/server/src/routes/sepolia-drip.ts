@@ -2,18 +2,25 @@
  * POST /api/faucet/sepolia — drip a little Sepolia ETH to the signed-in
  * user's Circle wallet. See lib/sepolia-drip.ts for the policy.
  */
+import crypto from 'node:crypto';
 import { Hono } from 'hono';
 import { createPublicClient, createWalletClient, getAddress, http, isAddress } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { sepolia } from 'viem/chains';
 import { verifySessionToken } from '../lib/siwe';
 import { db, firebaseAvailable } from '../lib/firebase';
-import { decideDrip, readDripConfig, redactSecret, SEPOLIA_CHAIN_ID } from '../lib/sepolia-drip';
+import {
+  createMemoryDripLedger,
+  nextDripQuota,
+  readDripConfig,
+  redactSecret,
+  SEPOLIA_CHAIN_ID,
+  type ReserveResult,
+} from '../lib/sepolia-drip';
 
 export const sepoliaDripRoutes = new Hono();
 
-const memLast = new Map<string, number>();
-const memDaily = new Map<string, number>();
+const memoryLedger = createMemoryDripLedger();
 
 function dayKey(now: number): string {
   return new Date(now).toISOString().slice(0, 10);
@@ -29,38 +36,100 @@ function sessionToken(
   return match?.[1];
 }
 
-async function lastSentAt(address: string): Promise<number | null> {
-  if (firebaseAvailable) {
-    const snap = await db.collection('sepoliaDrips').doc(address).get();
-    const value = snap.exists ? snap.data()?.lastSentAt : null;
-    return typeof value === 'number' ? value : null;
-  }
-  return memLast.get(address) ?? null;
+function asMillis(value: unknown): number | null {
+  if (typeof value === 'number') return value;
+  return null;
 }
 
-async function dailyCount(day: string): Promise<number> {
-  if (firebaseAvailable) {
-    const snap = await db.collection('sepoliaDripDays').doc(day).get();
-    const value = snap.exists ? snap.data()?.count : 0;
-    return typeof value === 'number' ? value : 0;
-  }
-  return memDaily.get(day) ?? 0;
+/**
+ * Claim the per-wallet cooldown and the daily cap in one transaction before
+ * the transfer is broadcast. Overlapping requests re-read the updated quota
+ * instead of all observing the old count.
+ */
+async function reserveDrip(input: {
+  address: string;
+  day: string;
+  now: number;
+  balanceWei: bigint;
+  minBalanceWei: bigint;
+  cooldownMs: number;
+  dailyCap: number;
+  reservationId: string;
+}): Promise<ReserveResult> {
+  if (!firebaseAvailable) return memoryLedger.reserve(input);
+
+  const dripRef = db.collection('sepoliaDrips').doc(input.address);
+  const dayRef = db.collection('sepoliaDripDays').doc(input.day);
+  return db.runTransaction(async (tx) => {
+    const [dripSnap, daySnap] = await Promise.all([tx.get(dripRef), tx.get(dayRef)]);
+    const current = {
+      lastSentAt: asMillis(dripSnap.exists ? dripSnap.data()?.lastSentAt : null),
+      dailyCount: daySnap.exists ? Number(daySnap.data()?.count ?? 0) : 0,
+    };
+    const { result, next } = nextDripQuota(current, { ...input, configured: true });
+    if (!result.reserved) return result;
+    tx.set(
+      dripRef,
+      {
+        lastSentAt: next.lastSentAt,
+        reservationId: input.reservationId,
+        pending: true,
+        previousLastSentAt: current.lastSentAt,
+        updatedAt: new Date(),
+      },
+      { merge: true }
+    );
+    tx.set(dayRef, { count: next.dailyCount, updatedAt: new Date() }, { merge: true });
+    return result;
+  });
 }
 
-async function markSent(address: string, day: string, now: number, txHash: string): Promise<void> {
-  if (firebaseAvailable) {
-    await db
-      .collection('sepoliaDrips')
-      .doc(address)
-      .set({ lastSentAt: now, txHash, updatedAt: new Date() });
-    const ref = db.collection('sepoliaDripDays').doc(day);
-    const snap = await ref.get();
-    const count = (snap.exists ? Number(snap.data()?.count ?? 0) : 0) + 1;
-    await ref.set({ count, updatedAt: new Date() });
+async function releaseDrip(input: {
+  address: string;
+  day: string;
+  reservationId: string;
+  previousLastSentAt: number | null;
+}): Promise<void> {
+  if (!firebaseAvailable) {
+    await memoryLedger.release(input);
     return;
   }
-  memLast.set(address, now);
-  memDaily.set(day, (memDaily.get(day) ?? 0) + 1);
+  const dripRef = db.collection('sepoliaDrips').doc(input.address);
+  const dayRef = db.collection('sepoliaDripDays').doc(input.day);
+  await db.runTransaction(async (tx) => {
+    const dripSnap = await tx.get(dripRef);
+    if (!dripSnap.exists || dripSnap.data()?.reservationId !== input.reservationId) return;
+    const daySnap = await tx.get(dayRef);
+    const count = Math.max(0, (daySnap.exists ? Number(daySnap.data()?.count ?? 1) : 1) - 1);
+    tx.set(
+      dripRef,
+      {
+        lastSentAt: input.previousLastSentAt,
+        reservationId: null,
+        pending: false,
+        updatedAt: new Date(),
+      },
+      { merge: true }
+    );
+    tx.set(dayRef, { count, updatedAt: new Date() }, { merge: true });
+  });
+}
+
+async function commitDrip(address: string, reservationId: string, txHash: string): Promise<void> {
+  if (!firebaseAvailable) {
+    await memoryLedger.commit({ address, reservationId, txHash });
+    return;
+  }
+  const dripRef = db.collection('sepoliaDrips').doc(address);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(dripRef);
+    if (!snap.exists || snap.data()?.reservationId !== reservationId) return;
+    tx.set(
+      dripRef,
+      { txHash, pending: false, reservationId: null, updatedAt: new Date() },
+      { merge: true }
+    );
+  });
 }
 
 async function findRecipient(sessionAddress: string): Promise<`0x${string}` | null> {
@@ -127,21 +196,20 @@ sepoliaDripRoutes.post('/', async (c) => {
 
   const now = Date.now();
   const day = dayKey(now);
-  const [sentAt, count] = await Promise.all([lastSentAt(recipient.toLowerCase()), dailyCount(day)]);
-  const decision = decideDrip({
-    configured: true,
+  const reservationId = crypto.randomUUID();
+  const reserved = await reserveDrip({
+    address: recipient.toLowerCase(),
+    day,
+    now,
     balanceWei,
     minBalanceWei: config.minBalanceWei,
-    lastSentAt: sentAt,
-    now,
     cooldownMs: config.cooldownMs,
-    dailyCount: count,
     dailyCap: config.dailyCap,
+    reservationId,
   });
-
-  if (decision.action === 'skip') {
+  if (!reserved.reserved) {
     return c.json({
-      status: decision.status,
+      status: reserved.status,
       balanceWei: balanceWei.toString(),
       chainId: SEPOLIA_CHAIN_ID,
     });
@@ -154,6 +222,12 @@ sepoliaDripRoutes.post('/', async (c) => {
     const reserve = gasPrice * 50_000n;
     if (sponsorBalance < config.amountWei + reserve) {
       console.error('[drip] sponsor wallet is below the drip amount');
+      await releaseDrip({
+        address: recipient.toLowerCase(),
+        day,
+        reservationId,
+        previousLastSentAt: reserved.previousLastSentAt,
+      });
       return c.json({
         status: 'sponsor_empty',
         balanceWei: balanceWei.toString(),
@@ -166,7 +240,7 @@ sepoliaDripRoutes.post('/', async (c) => {
       value: config.amountWei,
       chain: sepolia,
     });
-    await markSent(recipient.toLowerCase(), day, now, txHash);
+    await commitDrip(recipient.toLowerCase(), reservationId, txHash);
     return c.json({
       status: 'sent',
       txHash,
@@ -175,6 +249,14 @@ sepoliaDripRoutes.post('/', async (c) => {
       chainId: SEPOLIA_CHAIN_ID,
     });
   } catch (err) {
+    await releaseDrip({
+      address: recipient.toLowerCase(),
+      day,
+      reservationId,
+      previousLastSentAt: reserved.previousLastSentAt,
+    }).catch((releaseErr) => {
+      console.error('[drip] failed to release quota after a send error:', releaseErr);
+    });
     const message = err instanceof Error ? err.message : 'drip failed';
     console.error('[drip] send failed:', redactSecret(message, config.privateKey));
     return c.json({ error: 'Sepolia drip failed. Try a public faucet.' }, 502);

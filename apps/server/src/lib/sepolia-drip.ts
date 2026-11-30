@@ -90,3 +90,139 @@ export function redactSecret(message: string, secret?: string): string {
   if (!secret) return message;
   return message.split(secret).join('[redacted]');
 }
+
+export interface DripQuota {
+  lastSentAt: number | null;
+  dailyCount: number;
+}
+
+export type ReserveResult =
+  | { reserved: false; status: 'sufficient' | 'cooldown' | 'daily_cap' | 'unconfigured' }
+  | { reserved: true; previousLastSentAt: number | null };
+
+/**
+ * Pure quota step. Callers must run this inside a lock or Firestore
+ * transaction: two requests that both read the same snapshot and both
+ * `send` will otherwise each drip.
+ */
+export function nextDripQuota(
+  current: DripQuota,
+  input: {
+    configured: boolean;
+    balanceWei: bigint;
+    minBalanceWei: bigint;
+    now: number;
+    cooldownMs: number;
+    dailyCap: number;
+  }
+): { result: ReserveResult; next: DripQuota } {
+  const decision = decideDrip({
+    configured: input.configured,
+    balanceWei: input.balanceWei,
+    minBalanceWei: input.minBalanceWei,
+    lastSentAt: current.lastSentAt,
+    now: input.now,
+    cooldownMs: input.cooldownMs,
+    dailyCount: current.dailyCount,
+    dailyCap: input.dailyCap,
+  });
+  if (decision.action === 'skip') {
+    return {
+      result: { reserved: false, status: decision.status },
+      next: current,
+    };
+  }
+  return {
+    result: { reserved: true, previousLastSentAt: current.lastSentAt },
+    next: { lastSentAt: input.now, dailyCount: current.dailyCount + 1 },
+  };
+}
+
+export interface DripLedger {
+  reserve(input: {
+    address: string;
+    day: string;
+    now: number;
+    balanceWei: bigint;
+    minBalanceWei: bigint;
+    cooldownMs: number;
+    dailyCap: number;
+    reservationId: string;
+  }): Promise<ReserveResult>;
+  /** Undo a reservation when the send itself failed. No-op if a newer claim won. */
+  release(input: {
+    address: string;
+    day: string;
+    reservationId: string;
+    previousLastSentAt: number | null;
+  }): Promise<void>;
+  commit(input: { address: string; reservationId: string; txHash: string }): Promise<void>;
+}
+
+interface LedgerRow {
+  lastSentAt: number | null;
+  reservationId?: string;
+  previousLastSentAt?: number | null;
+  txHash?: string;
+}
+
+/**
+ * Single-process ledger. `reserve` is serialized so two overlapping calls
+ * cannot both observe the pre-drip snapshot. Firestore uses a transaction
+ * for the same guarantee across processes.
+ */
+export function createMemoryDripLedger(): DripLedger {
+  const rows = new Map<string, LedgerRow>();
+  const days = new Map<string, number>();
+  let tail: Promise<void> = Promise.resolve();
+
+  function exclusive<T>(fn: () => T): Promise<T> {
+    const run = tail.then(fn, fn);
+    tail = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
+  return {
+    reserve(input) {
+      return exclusive(() => {
+        const row = rows.get(input.address);
+        const current: DripQuota = {
+          lastSentAt: row?.lastSentAt ?? null,
+          dailyCount: days.get(input.day) ?? 0,
+        };
+        const { result, next } = nextDripQuota(current, { ...input, configured: true });
+        if (!result.reserved) return result;
+        rows.set(input.address, {
+          lastSentAt: next.lastSentAt,
+          reservationId: input.reservationId,
+          previousLastSentAt: current.lastSentAt,
+        });
+        days.set(input.day, next.dailyCount);
+        return result;
+      });
+    },
+    release(input) {
+      return exclusive(() => {
+        const row = rows.get(input.address);
+        if (!row || row.reservationId !== input.reservationId) return;
+        rows.set(input.address, {
+          lastSentAt: input.previousLastSentAt,
+        });
+        days.set(input.day, Math.max(0, (days.get(input.day) ?? 1) - 1));
+      });
+    },
+    commit(input) {
+      return exclusive(() => {
+        const row = rows.get(input.address);
+        if (!row || row.reservationId !== input.reservationId) return;
+        rows.set(input.address, {
+          lastSentAt: row.lastSentAt,
+          txHash: input.txHash,
+        });
+      });
+    },
+  };
+}

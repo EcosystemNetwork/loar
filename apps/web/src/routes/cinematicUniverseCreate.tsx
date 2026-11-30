@@ -870,7 +870,14 @@ function CinematicUniverseCreate() {
         );
       }
     } catch (err) {
-      console.warn('Universe recovery skipped:', err);
+      // A partial or failed scan must not fall through into another deploy.
+      // The unsaved mint may sit in the range that did not load.
+      const message = err instanceof Error ? err.message : 'Recovery check failed';
+      toast.error(
+        `Could not check for an earlier on-chain universe, so this create was stopped to avoid a duplicate. ${message}`
+      );
+      setDeploymentStep(DeploymentStep.IDLE);
+      return;
     }
 
     const hasGas = async () => {

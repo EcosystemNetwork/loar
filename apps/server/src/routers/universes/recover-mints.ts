@@ -29,6 +29,37 @@ const ZERO = '0x0000000000000000000000000000000000000000';
 const DEFAULT_COVER = 'https://loar.fun/default-universe-cover.svg';
 const LOG_STEP = 2_000n;
 
+/** Stable prefix so the create page can refuse to mint when the scan is partial. */
+export const INCOMPLETE_MINT_SCAN = 'INCOMPLETE_MINT_SCAN';
+
+export function incompleteScanError(ranges: string[]): Error {
+  return new Error(
+    `${INCOMPLETE_MINT_SCAN}: Could not scan Sepolia logs (${ranges.join(', ')}). Refusing to deploy another universe until the scan succeeds.`
+  );
+}
+
+/**
+ * Fetch every range. A single RPC failure throws instead of returning the
+ * ranges that happened to succeed — a missing chunk can hide the unsaved
+ * mint the caller is about to duplicate.
+ */
+export async function scanRanges<T>(
+  ranges: Array<{ from: bigint; to: bigint }>,
+  fetchRange: (range: { from: bigint; to: bigint }) => Promise<T[]>
+): Promise<T[]> {
+  const found: T[] = [];
+  const failed: string[] = [];
+  for (const range of ranges) {
+    try {
+      found.push(...(await fetchRange(range)));
+    } catch {
+      failed.push(`${range.from}-${range.to}`);
+    }
+  }
+  if (failed.length > 0) throw incompleteScanError(failed);
+  return found;
+}
+
 export interface CreatedMint {
   universe: `0x${string}`;
   creator: `0x${string}`;
@@ -197,32 +228,25 @@ async function scanRecentMints(chainId: number): Promise<CreatedMint[]> {
   const lookback = BigInt(process.env.UNIVERSE_RECOVER_LOOKBACK_BLOCKS ?? '8000');
   const from = latest > lookback ? latest - lookback : 0n;
   const address = getAddress(manager);
-  const found: CreatedMint[] = [];
-  for (const range of chunkBlockRange(from, latest)) {
-    try {
-      const logs = await client.getLogs({
-        address,
-        event: UNIVERSE_CREATED,
-        fromBlock: range.from,
-        toBlock: range.to,
+  return scanRanges(chunkBlockRange(from, latest), async (range) => {
+    const logs = await client.getLogs({
+      address,
+      event: UNIVERSE_CREATED,
+      fromBlock: range.from,
+      toBlock: range.to,
+    });
+    const found: CreatedMint[] = [];
+    for (const log of logs) {
+      if (!log.args.universe || !log.args.creator || !log.transactionHash) continue;
+      found.push({
+        universe: getAddress(log.args.universe),
+        creator: getAddress(log.args.creator),
+        txHash: log.transactionHash,
+        blockNumber: log.blockNumber ?? 0n,
       });
-      for (const log of logs) {
-        if (!log.args.universe || !log.args.creator || !log.transactionHash) continue;
-        found.push({
-          universe: getAddress(log.args.universe),
-          creator: getAddress(log.args.creator),
-          txHash: log.transactionHash,
-          blockNumber: log.blockNumber ?? 0n,
-        });
-      }
-    } catch (err) {
-      console.error(
-        `[recover] getLogs ${range.from}-${range.to} failed:`,
-        err instanceof Error ? err.message : err
-      );
     }
-  }
-  return found;
+    return found;
+  });
 }
 
 export async function recoverUnregisteredUniverses(opts: {

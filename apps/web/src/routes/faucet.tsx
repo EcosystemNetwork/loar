@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useReadContract, useChainId } from 'wagmi';
 import { useWriteContract } from '@/hooks/useCircleWrite';
 import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
+import { useWalletAuth } from '@/lib/wallet-auth';
 import { formatUnits } from 'viem';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
@@ -66,6 +67,10 @@ const FAUCET_ABI = [
 
 function FaucetPage() {
   const { isConnected, address } = useAccount();
+  // Circle email/social sessions never connect a wagmi connector. The drip
+  // must follow the app session (cookie + /auth/me), which is what the
+  // server checks, not wagmi's `isConnected`.
+  const { isAuthenticated, sessionReady } = useWalletAuth();
   const chainId = useChainId();
   const { writeContractAsync } = useWriteContract();
   const [isClaiming, setIsClaiming] = useState(false);
@@ -114,7 +119,7 @@ function FaucetPage() {
   // No cooldown — testnet faucet is unlimited
 
   const handleDrip = async () => {
-    if (!isConnected) return;
+    if (!isAuthenticated) return;
     setIsDripping(true);
     setDripStatus(null);
     try {
@@ -210,7 +215,9 @@ function FaucetPage() {
                 wallets that don’t already hold mainnet ETH, so it won’t help here.
               </p>
             </div>
-            {!isConnected ? (
+            {!sessionReady ? (
+              <p className="text-sm text-muted-foreground">Checking your sign-in…</p>
+            ) : !isAuthenticated ? (
               <SignInPrompt variant="inline" title="Sign in to request Sepolia ETH" />
             ) : (
               <button
