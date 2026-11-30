@@ -51,6 +51,10 @@ export const API_KEY_SCOPES = {
   // wallet over x402 instead.
   'payments.arc': 'Send USDC on Arc from the platform signer',
 
+  // Headless studio for an external generation pipeline. Does not mint tokens.
+  // See docs/pipeline-integration.md.
+  'pipeline.studio': 'Create off-chain universes, canon, scenes, and register assets',
+
   // MCP relay meta-scope — inherits all non-admin scopes. Keys with this
   // scope are treated as MCP servers relaying on behalf of an end-user.
   // See docs/prd-mcp-integration.md §1.
