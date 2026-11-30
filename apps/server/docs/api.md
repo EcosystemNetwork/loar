@@ -1,7 +1,9 @@
 # LOAR Server API Reference
 
 All endpoints are tRPC procedures served at `/trpc/*`.
-Auth is SIWE JWT via `Authorization: Bearer <token>` header.
+Auth is a SIWE JWT **or** an agent API key (`loar_…`) via `Authorization: Bearer <token>` or `X-API-Key`.
+
+Headless universe / canon / scene compilation for an external generator lives at `pipeline.*`. See [pipeline integration](../../../docs/pipeline-integration.md).
 
 ## Domain Map
 

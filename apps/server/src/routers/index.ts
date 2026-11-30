@@ -124,6 +124,7 @@ import { universeStyleRouter } from './universeStyle/universeStyle.routes';
 import { universeTonePacksRouter } from './universeStyle/tonePacks.routes';
 import { revenueDashboardRouter } from './revenueDashboard/revenueDashboard.routes';
 import { episodesRouter } from './episodes/episodes.routes';
+import { pipelineRouter } from './pipeline/pipeline.routes';
 import { clipLibraryRouter } from './clipLibrary/clipLibrary.routes';
 import { shotTemplatesRouter } from './shotTemplates/shotTemplates.routes';
 import { lineageRouter } from './lineage/lineage.routes';
@@ -350,6 +351,9 @@ export const appRouter = router({
 
   // ── Episodes (clip arrangement + export) ──────────────────────────
   episodes: episodesRouter,
+
+  // ── Headless studio (external generation pipelines) ───────────────
+  pipeline: pipelineRouter,
 
   // ── Clip Library (trim/merge/import standalone reusable clips) ────
   clipLibrary: clipLibraryRouter,
