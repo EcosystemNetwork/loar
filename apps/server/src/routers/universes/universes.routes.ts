@@ -17,6 +17,7 @@ import {
 } from '../../lib/trpc';
 import {
   createUniverse,
+  createOffchainFunUniverse,
   getUniverse,
   getAllUniverses,
   getUniversesByCreator,
@@ -35,6 +36,8 @@ import { getPublicFeatured } from '../../services/platformConfig';
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { awardUniverseCreationPoints } from '../../services/points';
 import { getSuccessfulTx } from '../../services/tx-verify';
+import { consumeRateLimit } from '../../middleware/rate-limit';
+import { recoverUnregisteredUniverses } from './recover-mints';
 
 const universeCreatedAbi = parseAbi(['event UniverseCreated(address universe, address creator)']);
 
@@ -174,6 +177,86 @@ export const universesRouter = router({
 
     return result;
   }),
+
+  /**
+   * Create-for-Fun with no Sepolia ETH. Writes a private off-chain universe
+   * the canon tools can publish into. Not a contract — anchoring on Sepolia
+   * still needs gas.
+   */
+  createForFun: protectedProcedure
+    .input(
+      z.object({
+        name: z.string().min(1).max(200),
+        description: z.string().min(1).max(1000),
+        imageUrl: z.string().url(),
+        portraitImageUrl: z.string().url().optional(),
+        isPrivate: z.boolean().optional(),
+      })
+    )
+    .mutation(async ({ input, ctx }) => {
+      await assertFeatureEnabledOrForbidden('minting');
+      const creator = ctx.user?.uid;
+      if (!creator || !isEvmAddress(creator)) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'An EVM wallet is required' });
+      }
+      const limit = await consumeRateLimit(`offchain-fun:${creator}`, 24 * 60 * 60_000, 5);
+      if (limit.blocked) {
+        throw new TRPCError({
+          code: 'TOO_MANY_REQUESTS',
+          message: 'You can save up to 5 universes a day this way.',
+        });
+      }
+      const result = await createOffchainFunUniverse({ ...input, creator });
+      void awardUniverseCreationPoints(ctx.user.uid, result.data.id);
+      return result;
+    }),
+
+  /**
+   * Import universe contracts this wallet already deployed that never got a
+   * Firestore row (the Circle CONFIRMED 500). Pass `txHash` to recover one
+   * specific transaction; otherwise scans the recent UniverseCreated logs.
+   */
+  recoverMine: protectedProcedure
+    .input(
+      z
+        .object({
+          chainId: z.number().int().positive().optional(),
+          txHash: z
+            .string()
+            .regex(/^0x[a-fA-F0-9]{64}$/)
+            .optional(),
+        })
+        .optional()
+    )
+    .mutation(async ({ input, ctx }) => {
+      await assertFeatureEnabledOrForbidden('minting');
+      const caller = ctx.user?.uid;
+      if (!caller || !isEvmAddress(caller)) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'An EVM wallet is required' });
+      }
+      const limit = await consumeRateLimit(`recover-mints:${caller}`, 60 * 60_000, 10);
+      if (limit.blocked) {
+        throw new TRPCError({
+          code: 'TOO_MANY_REQUESTS',
+          message: 'Too many recovery attempts. Wait a bit and try again.',
+        });
+      }
+      const chainId = input?.chainId ?? 11155111;
+      try {
+        const result = await recoverUnregisteredUniverses({
+          caller,
+          chainId,
+          txHash: input?.txHash as `0x${string}` | undefined,
+        });
+        for (const row of result.imported) {
+          void awardUniverseCreationPoints(caller, row.address);
+        }
+        return result;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Recovery failed';
+        throw new TRPCError({ code: 'BAD_REQUEST', message });
+      }
+    }),
 
   /** Get a specific universe by ID. Private universes are hidden from non-owners. */
   get: publicProcedure.input(getUniverseSchema).query(async ({ input, ctx }) => {

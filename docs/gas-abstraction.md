@@ -24,8 +24,43 @@ Server                                  (apps/server/src/routes/tx.ts)
 Chain                                   { txHash }
 ```
 
-Gas is paid from the wallet's own balance. The platform pre-funds creator
-wallets through the faucet path for onboarding actions.
+Gas is paid from the wallet's own balance. Circle reports a mined
+transaction as `CONFIRMED` and only later (sometimes never, inside our poll
+window) as `COMPLETE`. `POST /api/tx/write` treats both as success and returns
+the hash. It used to wait only for `COMPLETE`, time out, and respond 500 with
+`Transaction ended in state: CONFIRMED` after the contract was already
+deployed — a retry then minted a second universe and neither was saved.
+
+Retries of the same create send an `idempotencyKey`. The server stores the
+Circle tx id and replays it instead of submitting again.
+
+### Recovering a confirmed deploy that was never saved
+
+If a create confirmed on Sepolia before this fix (or registration failed
+afterwards), the contract exists and `/studio` does not list it. Two ways in:
+
+1. Sign in as that wallet and open Create again with the **same universe
+   name**. The page calls `universes.recoverMine`, which scans recent
+   `UniverseCreated` logs for the wallet, reads name/image/description off
+   the universe contract, and writes the Firestore row. A matching name is
+   not deployed a second time.
+2. Call `universes.recoverMine` with an explicit `{ txHash, chainId: 11155111 }`
+   while authenticated as the deployer. The tx must be the mint, and
+   `UniverseCreated.creator` must be the session wallet. Look the hash up on
+   Sepolia Etherscan for the Circle address (internal txs to
+   `UniverseManager`). The default scan covers
+   `UNIVERSE_RECOVER_LOOKBACK_BLOCKS` (8000, about a day on Sepolia). Older
+   mints need the explicit hash.
+
+### Empty wallets
+
+New Circle EOAs have no ETH. `POST /api/faucet/sepolia` drips a small amount
+from `SEPOLIA_DRIP_PRIVATE_KEY` when that key is set and funded. When it is
+not set the route returns `{ status: "unconfigured" }` and Create for Fun
+saves a private off-chain universe so the creator can add canon without
+hunting for testnet ETH. Public faucet links point at Google Cloud's Web3
+faucet and the PoW faucet — Alchemy's Sepolia faucet refuses wallets that
+do not already hold 0.001 mainnet ETH.
 
 ## ERC-4337 Paymaster Proxy (Optional)
 

@@ -10,9 +10,21 @@ import { formatUnits } from 'viem';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Droplets, Coins, ArrowRight, CheckCircle2, Wallet } from 'lucide-react';
+import { Droplets, Coins, ArrowRight, CheckCircle2, ExternalLink } from 'lucide-react';
 import { getEvmAddresses, isZeroAddress } from '@/configs/addresses';
 import { SignInPrompt } from '@/components/SignInPrompt';
+import { SEPOLIA_ETH_FAUCETS } from '@/lib/testnet-faucets';
+
+const DRIP_SERVER = import.meta.env.VITE_SERVER_URL || 'http://localhost:3000';
+const ZERO = '0x0000000000000000000000000000000000000000' as const;
+
+function resolveLoarFaucet(chainId: number): `0x${string}` {
+  const fromEnv = import.meta.env.VITE_LOAR_FAUCET_ADDRESS as string | undefined;
+  if (fromEnv && /^0x[a-fA-F0-9]{40}$/.test(fromEnv) && !isZeroAddress(fromEnv as `0x${string}`)) {
+    return fromEnv as `0x${string}`;
+  }
+  return getEvmAddresses(chainId)?.loarFaucet ?? ZERO;
+}
 
 export const Route = createFileRoute('/faucet')({
   component: FaucetPage,
@@ -58,11 +70,12 @@ function FaucetPage() {
   const { writeContractAsync } = useWriteContract();
   const [isClaiming, setIsClaiming] = useState(false);
   const [justClaimed, setJustClaimed] = useState(false);
+  const [dripStatus, setDripStatus] = useState<string | null>(null);
+  const [isDripping, setIsDripping] = useState(false);
 
   const addrs = getEvmAddresses(chainId);
-  const ZERO = '0x0000000000000000000000000000000000000000' as const;
   const LOAR_TOKEN_ADDRESS: `0x${string}` = addrs?.loarToken ?? ZERO;
-  const LOAR_FAUCET_ADDRESS: `0x${string}` = addrs?.loarFaucet ?? ZERO;
+  const LOAR_FAUCET_ADDRESS = resolveLoarFaucet(chainId);
   const hasFaucet = !isZeroAddress(LOAR_FAUCET_ADDRESS);
 
   const { data: claimAmountData } = useReadContract({
@@ -99,6 +112,42 @@ function FaucetPage() {
     userBalanceRaw != null ? Number(formatUnits(userBalanceRaw as bigint, 18)) : 0;
 
   // No cooldown — testnet faucet is unlimited
+
+  const handleDrip = async () => {
+    if (!isConnected) return;
+    setIsDripping(true);
+    setDripStatus(null);
+    try {
+      const res = await fetch(`${DRIP_SERVER}/api/faucet/sepolia`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      const body = (await res.json().catch(() => ({}))) as { status?: string; error?: string };
+      if (!res.ok) {
+        setDripStatus(body.error || 'Could not send testnet ETH.');
+        return;
+      }
+      if (body.status === 'sent') {
+        setDripStatus('Sepolia ETH is on the way. It can take a minute to show up in your wallet.');
+      } else if (body.status === 'sufficient') {
+        setDripStatus('Your wallet already has enough Sepolia ETH for gas.');
+      } else if (body.status === 'cooldown') {
+        setDripStatus('A drip was already sent recently. Give it a minute, then refresh.');
+      } else if (body.status === 'sponsor_empty' || body.status === 'unconfigured') {
+        setDripStatus(
+          'In-app ETH isn’t available on this deployment yet. Use one of the faucets below — they work for new wallets.'
+        );
+      } else if (body.status === 'daily_cap') {
+        setDripStatus('The in-app drip has hit its daily limit. Use a public faucet below.');
+      } else {
+        setDripStatus('Could not send testnet ETH. Use a public faucet below.');
+      }
+    } catch {
+      setDripStatus('Could not reach the drip service. Use a public faucet below.');
+    } finally {
+      setIsDripping(false);
+    }
+  };
 
   const handleClaim = async () => {
     if (!hasFaucet) return;
@@ -140,14 +189,60 @@ function FaucetPage() {
             $LOAR Faucet
           </h1>
           <p className="text-lg text-muted-foreground max-w-md mx-auto">
-            Claim free testnet <span className="text-emerald-400 font-semibold">$LOAR</span> tokens
-            to explore the platform, generate content, and buy credits.
+            Get Sepolia ETH for gas, and claim testnet{' '}
+            <span className="text-emerald-400 font-semibold">$LOAR</span> when it’s available.
+            Neither has real-world value.
           </p>
         </div>
       </div>
 
       {/* Main Content */}
       <div className="max-w-xl mx-auto px-4 -mt-2 pb-16 space-y-6">
+        <Card className="border-sky-700/40 bg-background/80">
+          <CardContent className="p-6 space-y-4">
+            <div>
+              <p className="text-sm text-sky-300/80 uppercase tracking-wider font-medium">
+                Sepolia ETH
+              </p>
+              <h2 className="text-2xl font-bold mt-1">Gas for creating a universe</h2>
+              <p className="text-sm text-muted-foreground mt-2">
+                A new wallet starts at zero. $LOAR does not pay gas. Alchemy’s faucet also refuses
+                wallets that don’t already hold mainnet ETH, so it won’t help here.
+              </p>
+            </div>
+            {!isConnected ? (
+              <SignInPrompt variant="inline" title="Sign in to request Sepolia ETH" />
+            ) : (
+              <button
+                type="button"
+                disabled={isDripping}
+                onClick={handleDrip}
+                className="w-full py-4 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-lg font-bold rounded-xl"
+              >
+                {isDripping ? 'Requesting…' : 'Send me testnet ETH'}
+              </button>
+            )}
+            {dripStatus && <p className="text-sm text-muted-foreground">{dripStatus}</p>}
+            <div className="space-y-2">
+              {SEPOLIA_ETH_FAUCETS.map((f) => (
+                <a
+                  key={f.url}
+                  href={f.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between p-3 rounded-lg border border-border hover:border-sky-700/40"
+                >
+                  <span>
+                    <span className="block text-sm font-medium">{f.name}</span>
+                    <span className="block text-xs text-muted-foreground">{f.note}</span>
+                  </span>
+                  <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0" />
+                </a>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Claim Card */}
         <Card className="border-emerald-700/40 bg-background/80 backdrop-blur-sm overflow-hidden">
           {/* Claim amount banner */}
@@ -164,10 +259,10 @@ function FaucetPage() {
           <CardContent className="p-6 space-y-6">
             {/* Status / Claim button */}
             {!hasFaucet ? (
-              <div className="text-center py-6">
-                <p className="text-muted-foreground">Faucet contract not configured.</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Set VITE_LOAR_FAUCET_ADDRESS in your environment.
+              <div className="text-center py-6 space-y-2">
+                <p className="text-muted-foreground">Testnet $LOAR claims aren’t available yet.</p>
+                <p className="text-xs text-muted-foreground">
+                  You don’t need $LOAR to create a universe. Sepolia ETH above is what pays gas.
                 </p>
               </div>
             ) : !isConnected ? (

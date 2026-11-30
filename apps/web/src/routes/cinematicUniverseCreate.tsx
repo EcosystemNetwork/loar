@@ -9,7 +9,13 @@
 
 import { createFileRoute, Link as RouterLink, useNavigate, redirect } from '@tanstack/react-router';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useBalance, useChainId, useWaitForTransactionReceipt, useSwitchChain } from 'wagmi';
+import {
+  useBalance,
+  useChainId,
+  useEstimateFeesPerGas,
+  useWaitForTransactionReceipt,
+  useSwitchChain,
+} from 'wagmi';
 import { useWalletAuth, awaitSessionValidation } from '@/lib/wallet-auth';
 import { normalizeUniverseId } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -60,7 +66,17 @@ import {
   DEFAULT_CHAIN_SELECTION,
   type ChainSelection,
 } from '@/configs/chains';
-import { Price, usePriceText } from '@/components/Price';
+import { Price } from '@/components/Price';
+import {
+  FALLBACK_MAX_FEE_PER_GAS,
+  FUN_UNIVERSE_GAS_UNITS,
+  MONETIZE_UNIVERSE_GAS_UNITS,
+  formatGasEth,
+  gasBudgetWei,
+  isTestnetChainId,
+} from '@/lib/network-gas';
+import { defaultUniverseCoverUrl } from '@/lib/default-cover';
+import { PRIMARY_SEPOLIA_FAUCET } from '@/lib/testnet-faucets';
 import { ModelSelector } from '@/components/ModelSelector';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 
@@ -88,15 +104,62 @@ enum DeploymentStep {
   COMPLETED = 'completed',
 }
 
+const CREATE_IDEM_STORAGE = 'loar.createUniverse.idempotency';
+const DRIP_SERVER = import.meta.env.VITE_SERVER_URL || 'http://localhost:3000';
+
+function takeCreateIdempotencyKey(ref: { current: string | null }): string {
+  if (!ref.current) {
+    try {
+      ref.current = sessionStorage.getItem(CREATE_IDEM_STORAGE) || crypto.randomUUID();
+    } catch {
+      ref.current = crypto.randomUUID();
+    }
+    try {
+      sessionStorage.setItem(CREATE_IDEM_STORAGE, ref.current);
+    } catch {
+      /* private mode */
+    }
+  }
+  return ref.current;
+}
+
+async function requestSepoliaDrip(
+  neededWei: bigint,
+  refetchBalance: () => Promise<{ data?: { value?: bigint } | null }>
+): Promise<boolean> {
+  try {
+    const res = await fetch(`${DRIP_SERVER}/api/faucet/sepolia`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+    const body = (await res.json().catch(() => ({}))) as { status?: string };
+    if (!res.ok) return false;
+    if (body.status === 'sufficient') return true;
+    // 'sent' is in flight. 'cooldown' means we already dripped recently and the
+    // transfer may still be confirming — wait either way, don't drip again.
+    if (body.status !== 'sent' && body.status !== 'cooldown') return false;
+    for (let i = 0; i < 8; i++) {
+      await new Promise((r) => setTimeout(r, 2500));
+      const next = await refetchBalance();
+      if ((next.data?.value ?? 0n) >= neededWei) return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 function CinematicUniverseCreate() {
   const { address, isConnected, isAuthenticated, isAuthenticating } = useWalletAuth();
   const navigate = useNavigate();
   const { mintingEnabled } = useFeatureFlags();
 
   const chainId = useChainId();
-  const { data: balance } = useBalance({ address });
+  const { data: balance, refetch: refetchBalance } = useBalance({ address });
+  const { data: feeData } = useEstimateFeesPerGas({ chainId });
   const { switchChain } = useSwitchChain();
-  const priceText = usePriceText();
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const coverRef = useRef('');
 
   // Chain selection — EVM (Sepolia / Ethereum mainnet).
   // Initial value mirrors the wallet's current chainId so the dropdown matches reality on
@@ -128,6 +191,11 @@ function CinematicUniverseCreate() {
 
   // Universe mode: 'fun' = free creative playground, 'monetize' = token + LP
   const [universeMode, setUniverseMode] = useState<'fun' | 'monetize' | null>(null);
+  const estimatedGasWei = gasBudgetWei(
+    universeMode === 'monetize' ? MONETIZE_UNIVERSE_GAS_UNITS : FUN_UNIVERSE_GAS_UNITS,
+    feeData?.maxFeePerGas ?? FALLBACK_MAX_FEE_PER_GAS
+  );
+  const testnetChain = isTestnetChainId(chainId);
   // Launch visibility. null = follow the mode's default (fun → private,
   // monetize → public) until the creator picks explicitly.
   const [launchPrivate, setLaunchPrivate] = useState<boolean | null>(null);
@@ -220,6 +288,7 @@ function CinematicUniverseCreate() {
   // Which chain actually completed a deploy — drives the success screen.
   const [deployedKind, setDeployedKind] = useState<'evm' | 'solana' | null>(null);
   const [solanaUniversePda, setSolanaUniversePda] = useState<string | null>(null);
+  const [offchainUniverseId, setOffchainUniverseId] = useState<string | null>(null);
 
   // Multi-sig Safe state
   const [safeAddress, setSafeAddress] = useState<`0x${string}` | null>(null);
@@ -540,6 +609,12 @@ function CinematicUniverseCreate() {
       toast.error('Transaction reverted on-chain. Please check your wallet and try again.');
       setDeploymentStep(DeploymentStep.IDLE);
       processedUniverseHash.current = null;
+      idempotencyKeyRef.current = null;
+      try {
+        sessionStorage.removeItem('loar.createUniverse.idempotency');
+      } catch {
+        /* private mode */
+      }
     }
   }, [txReverted, hash, deploymentStep]);
 
@@ -618,7 +693,7 @@ function CinematicUniverseCreate() {
               tokenAddress: parsedTokenAddress ?? '0x0000000000000000000000000000000000000000',
               governanceAddress:
                 parsedGovernorAddress ?? '0x0000000000000000000000000000000000000000',
-              imageUrl: imageUrl,
+              imageUrl: coverRef.current || imageUrl,
               portraitImageUrl: portraitImageUrl || undefined,
               description: description,
               onChainUniverseId: parsedUniverseId?.toString(),
@@ -631,7 +706,13 @@ function CinematicUniverseCreate() {
               isPrivate: isLaunchPrivate,
             });
 
-            // Registration succeeded
+            // Registration succeeded — this key must not be reused for a new universe.
+            idempotencyKeyRef.current = null;
+            try {
+              sessionStorage.removeItem('loar.createUniverse.idempotency');
+            } catch {
+              /* private mode */
+            }
             setDeploymentStep(DeploymentStep.COMPLETED);
             return;
           } catch (err) {
@@ -658,8 +739,8 @@ function CinematicUniverseCreate() {
         // but warn the user about the DB gap
         console.error('Firestore registration failed after all retries:', lastError);
         toast.warning(
-          "Universe created on-chain, but app registration failed after multiple attempts. It may take a moment to appear. Contact support if it doesn't.",
-          { duration: 10000 }
+          'The contract is on Sepolia, but saving it to your account failed. Click Create again with the same name — we will import the confirmed universe instead of deploying another one.',
+          { duration: 12000 }
         );
         setDeploymentStep(DeploymentStep.COMPLETED);
       })();
@@ -687,8 +768,8 @@ function CinematicUniverseCreate() {
     // Anchor ix with the caller's Circle-managed Solana wallet and writes
     // the Firestore mirror itself.
     if (isSolana) {
-      if (!universeName || !imageUrl || !description) {
-        toast.error('Please fill in universe name, image, and description');
+      if (!universeName || !description) {
+        toast.error('Please fill in a universe name and description');
         return;
       }
       if (!universeMode) {
@@ -699,7 +780,7 @@ function CinematicUniverseCreate() {
       try {
         const res = await solanaInit.initializeUniverse({
           name: universeName,
-          imageUrl,
+          imageUrl: imageUrl.trim() || defaultUniverseCoverUrl(),
           description,
           portraitImageUrl: portraitImageUrl || undefined,
           universeType: universeMode === 'monetize' ? 'monetized' : 'fun',
@@ -725,8 +806,8 @@ function CinematicUniverseCreate() {
       return;
     }
 
-    if (!universeName || !imageUrl || !description) {
-      toast.error('Please fill in universe name, image, and description');
+    if (!universeName || !description) {
+      toast.error('Please fill in a universe name and description');
       return;
     }
 
@@ -746,24 +827,90 @@ function CinematicUniverseCreate() {
       return;
     }
 
-    // Guard: check wallet balance covers mintFee + gas buffer
-    if (balance?.value !== undefined && mintFee !== undefined) {
-      const gasBuffer = BigInt(5e15); // ~0.005 ETH buffer for gas
-      if (balance.value < mintFee + gasBuffer) {
-        toast.error(
-          `Insufficient balance. You need at least ${priceText({ wei: mintFee + gasBuffer }, { hideChain: true })} (mint fee + gas).`
-        );
-        return;
-      }
-    }
-
     // Guard: allocation must be valid in monetize mode
     if (universeMode === 'monetize' && !allocationValid) {
       toast.error('Token allocation is invalid. Please fix before continuing.');
       return;
     }
 
+    const cover = imageUrl.trim() || defaultUniverseCoverUrl();
+    coverRef.current = cover;
+    if (!imageUrl.trim()) setImageUrl(cover);
+
+    const gasUnits =
+      universeMode === 'monetize' ? MONETIZE_UNIVERSE_GAS_UNITS : FUN_UNIVERSE_GAS_UNITS;
+    const gasWei = gasBudgetWei(gasUnits, feeData?.maxFeePerGas ?? FALLBACK_MAX_FEE_PER_GAS);
+    const neededWei = mintFee + gasWei;
+
     setDeploymentStep(DeploymentStep.CREATING_UNIVERSE);
+
+    // A previous click may have deployed the contract and then failed to save
+    // it (Circle reported CONFIRMED and the server returned 500). Import those
+    // instead of sending another createUniverse.
+    try {
+      const recovered = await trpcClient.universes.recoverMine.mutate({ chainId });
+      const sameName = (recovered.imported ?? []).filter(
+        (u) => (u.name ?? '').trim().toLowerCase() === universeName.trim().toLowerCase()
+      );
+      if (sameName.length > 0) {
+        const chosen = sameName[sameName.length - 1];
+        setUniverseAddress(chosen.address as `0x${string}`);
+        setDeployedKind('evm');
+        setDeploymentStep(DeploymentStep.COMPLETED);
+        toast.success(
+          sameName.length > 1
+            ? `Found ${sameName.length} “${universeName}” contracts already on Sepolia. Saved them to your account instead of deploying another.`
+            : 'This universe was already on Sepolia. Saved it to your account instead of deploying another.'
+        );
+        return;
+      }
+      if ((recovered.imported ?? []).length > 0) {
+        toast.info(
+          `Saved ${recovered.imported.length} earlier on-chain universe${recovered.imported.length === 1 ? '' : 's'} into your studio.`
+        );
+      }
+    } catch (err) {
+      console.warn('Universe recovery skipped:', err);
+    }
+
+    const hasGas = async () => {
+      const current = balance?.value;
+      if (current !== undefined && current >= neededWei) return true;
+      const fresh = await refetchBalance();
+      return (fresh.data?.value ?? 0n) >= neededWei;
+    };
+
+    if (!(await hasGas())) {
+      const funded = await requestSepoliaDrip(neededWei, refetchBalance);
+      if (!funded && universeMode === 'fun') {
+        try {
+          const saved = await trpcClient.universes.createForFun.mutate({
+            name: universeName,
+            description,
+            imageUrl: cover,
+            portraitImageUrl: portraitImageUrl || undefined,
+            isPrivate: isLaunchPrivate,
+          });
+          setOffchainUniverseId(saved.data.id);
+          setDeployedKind('evm');
+          setDeploymentStep(DeploymentStep.COMPLETED);
+          toast.success('Saved to your account. You can add people, places, and lore right away.');
+        } catch (err) {
+          toast.error(
+            `Could not save the universe: ${err instanceof Error ? err.message : 'Unknown error'}`
+          );
+          setDeploymentStep(DeploymentStep.IDLE);
+        }
+        return;
+      }
+      if (!funded) {
+        toast.error(
+          `Not enough Sepolia ETH for gas (about ${formatGasEth(neededWei)}). Get testnet ETH from the Google Cloud faucet — Alchemy’s faucet rejects new wallets.`
+        );
+        setDeploymentStep(DeploymentStep.IDLE);
+        return;
+      }
+    }
 
     try {
       if (universeMode === 'monetize') {
@@ -786,19 +933,20 @@ function CinematicUniverseCreate() {
         await createUniverseWithToken(
           {
             name: universeName,
-            imageURL: imageUrl,
+            imageURL: cover,
             description: description,
             nodeCreationOptions: 0,
             nodeVisibilityOptions: 0,
             initialOwner: address as `0x${string}`,
             safeAddress: safeAddress ?? undefined,
+            idempotencyKey: takeCreateIdempotencyKey(idempotencyKeyRef),
           },
           {
             tokenConfig: {
               tokenAdmin: address as `0x${string}`,
               name: universeName,
               symbol: tokenSymbol,
-              imageURL: imageUrl,
+              imageURL: cover,
               metadata: metadata || `Token for ${universeName}`,
               context: context || description,
             },
@@ -831,18 +979,26 @@ function CinematicUniverseCreate() {
         // Fun mode: create universe only (token can be deployed later)
         await createUniverse({
           name: universeName,
-          imageURL: imageUrl,
+          imageURL: cover,
           description: description,
           nodeCreationOptions: 0,
           nodeVisibilityOptions: 0,
           initialOwner: address as `0x${string}`,
           safeAddress: safeAddress ?? undefined,
+          idempotencyKey: takeCreateIdempotencyKey(idempotencyKeyRef),
         });
       }
     } catch (err) {
-      toast.error(
-        `Universe creation failed: ${err instanceof Error ? err.message : 'Unknown error'}`
-      );
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      if (message.includes('Start a new create')) {
+        idempotencyKeyRef.current = null;
+        try {
+          sessionStorage.removeItem('loar.createUniverse.idempotency');
+        } catch {
+          /* private mode */
+        }
+      }
+      toast.error(`Universe creation failed: ${message}`);
       setDeploymentStep(DeploymentStep.IDLE);
       processedUniverseHash.current = null;
     }
@@ -990,6 +1146,41 @@ function CinematicUniverseCreate() {
     );
   }
 
+  // Saved in the account because the wallet had no Sepolia ETH. Not a contract.
+  if (deploymentStep === DeploymentStep.COMPLETED && offchainUniverseId) {
+    return (
+      <div className="h-full flex items-center justify-center bg-background">
+        <Card className="w-full max-w-2xl">
+          <CardContent className="text-center space-y-6 p-10">
+            <CheckCircle2 className="h-20 w-20 mx-auto text-green-500" />
+            <h2 className="text-3xl font-bold">Universe saved</h2>
+            <p className="text-muted-foreground text-lg">
+              {universeName || 'Your universe'} is in your account. Add people, places, factions,
+              and lore now — they publish straight into this wiki.
+            </p>
+            <div className="p-3 rounded-lg bg-muted/50 border text-sm text-muted-foreground">
+              Putting the contract on Sepolia needs a little testnet ETH. When you have some, you
+              can create the on-chain copy from this page. Until then, canon works without it.
+            </div>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <RouterLink to="/create" search={{ universe: offchainUniverseId }}>
+                <Button size="lg" className="w-full">
+                  <Sparkles className="h-5 w-5 mr-2" />
+                  Add people, places & lore
+                </Button>
+              </RouterLink>
+              <RouterLink to="/universe/$id" params={{ id: offchainUniverseId }}>
+                <Button size="lg" variant="outline" className="w-full">
+                  Enter Universe
+                </Button>
+              </RouterLink>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   // Success state — EVM.
   if (deploymentStep === DeploymentStep.COMPLETED) {
     const successChainLabel = CHAIN_NAMES[chainId as keyof typeof CHAIN_NAMES] ?? 'testnet';
@@ -1065,8 +1256,8 @@ function CinematicUniverseCreate() {
                   search={{ universe: normalizeUniverseId(universeAddress) }}
                 >
                   <Button size="lg" className="w-full">
-                    <Rocket className="h-5 w-5 mr-2" />
-                    Start Building
+                    <Sparkles className="h-5 w-5 mr-2" />
+                    Add people, places & lore
                   </Button>
                 </RouterLink>
               )}
@@ -1280,6 +1471,10 @@ function CinematicUniverseCreate() {
 
                 <div>
                   <Label className="text-sm font-semibold mb-2 block">Cover Image</Label>
+                  <p className="text-xs text-muted-foreground mb-2">
+                    Optional. Leave this blank and we use a default cover — you can replace it
+                    later. Upload, paste a URL, or generate one if you want your own.
+                  </p>
 
                   {/* Cover previews — landscape + portrait side by side */}
                   {coverPreview && !cropperSrc && (
@@ -1872,59 +2067,81 @@ function CinematicUniverseCreate() {
                       </div>
                     )}
 
-                    {/* Mint fee info — EVM only. Solana deploys have no fee. */}
+                    {/* Mint fee info — EVM only. Solana deploys have no fee.
+                        Testnet ETH has no dollar price, so gas is shown in ETH.
+                        Pricing a flat 0.005 ETH buffer at the mainnet ETH rate
+                        used to render as ~$8 and block an empty wallet. */}
                     {universeMode && !isSolana && (
                       <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50 border text-sm">
                         <Info className="h-4 w-4 text-muted-foreground flex-shrink-0" />
                         <span className="text-muted-foreground">
                           Mint fee:{' '}
-                          {mintFee !== undefined ? <Price wei={mintFee} hideChain /> : 'loading...'}
+                          {mintFee === undefined ? (
+                            'loading...'
+                          ) : mintFee === 0n ? (
+                            'Free'
+                          ) : testnetChain ? (
+                            formatGasEth(mintFee)
+                          ) : (
+                            <Price wei={mintFee} hideChain />
+                          )}
                           {universeMode === 'monetize' ? ' (seeds LP pool)' : ''}
-                          {' + gas'}
+                          {' · gas ~'}
+                          {formatGasEth(estimatedGasWei)}
+                          {testnetChain ? ' (testnet ETH has no dollar value)' : ''}
                         </span>
                       </div>
                     )}
 
-                    {/* Early balance warning */}
+                    {/* Balance hint. Create for Fun still proceeds: we drip or
+                        save the universe off-chain. Monetize needs real gas. */}
                     {universeMode &&
                       !isSolana &&
                       mintFee !== undefined &&
                       balance?.value !== undefined &&
-                      (() => {
-                        const gasBuffer = BigInt(5e15);
-                        const needed = mintFee + gasBuffer;
-                        if (balance.value < needed) {
-                          return (
-                            <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-sm">
-                              <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0 mt-0.5" />
-                              <div>
-                                <p className="font-medium text-red-500">Insufficient balance</p>
-                                <p className="text-xs text-red-400 mt-0.5">
-                                  You need at least <Price wei={needed} hideChain /> but have{' '}
-                                  <Price wei={balance.value} hideChain />.
-                                  {(import.meta.env.VITE_CHAIN_ENV ?? 'testnet') === 'testnet' && (
-                                    <>
-                                      {' '}
-                                      Get testnet ETH from the{' '}
-                                      <a href="/faucet" className="underline font-medium">
-                                        Faucet
-                                      </a>
-                                      .
-                                    </>
-                                  )}
-                                </p>
-                              </div>
-                            </div>
-                          );
-                        }
-                        return null;
-                      })()}
+                      balance.value < mintFee + estimatedGasWei && (
+                        <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-sm">
+                          <AlertCircle className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                          <div>
+                            <p className="font-medium text-amber-500">
+                              {universeMode === 'fun'
+                                ? 'No testnet ETH yet — you can still create'
+                                : 'Not enough testnet ETH for gas'}
+                            </p>
+                            <p className="text-xs text-amber-400/90 mt-0.5">
+                              This wallet has {formatGasEth(balance.value)}. Network gas is about{' '}
+                              {formatGasEth(estimatedGasWei)}
+                              {mintFee > 0n ? ` plus a ${formatGasEth(mintFee)} mint fee` : ''}.
+                              {universeMode === 'fun' ? (
+                                <>
+                                  {' '}
+                                  We’ll try to cover gas, and if we can’t, Create for Fun saves the
+                                  universe to your account so you can add canon without waiting.
+                                </>
+                              ) : (
+                                <>
+                                  {' '}
+                                  Launching a token needs Sepolia ETH.{' '}
+                                  <a
+                                    href={PRIMARY_SEPOLIA_FAUCET.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="underline font-medium"
+                                  >
+                                    {PRIMARY_SEPOLIA_FAUCET.name}
+                                  </a>{' '}
+                                  works for new wallets. Alchemy’s faucet does not.
+                                </>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                      )}
 
                     <Button
                       onClick={handleCreateUniverse}
                       disabled={
                         !universeName ||
-                        !imageUrl ||
                         !description ||
                         !universeMode ||
                         isGeneratingCover ||

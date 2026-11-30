@@ -617,34 +617,34 @@ function UniverseTimelineEditorInner() {
   const { data: universe, isLoading: isLoadingUniverse } = useQuery({
     queryKey: ['universe-metadata', id],
     queryFn: async () => {
-      // 1. Try Firestore (off-chain, editable metadata)
-      if (isBlockchainUniverse) {
-        try {
-          const fsResult = await trpcClient.universes.get.query({ id: id! });
-          if (fsResult?.data) {
-            const d = fsResult.data as Record<string, any>;
-            return {
-              id: d.id,
-              name: d.name ?? d.address,
-              description: d.description,
-              imageUrl: d.image_url ?? d.imageUrl,
-              address: d.address,
-              tokenAddress: d.tokenAddress,
-              governanceAddress: d.governanceAddress,
-              isDefault: false,
-              universeType: (d.universeType as 'fun' | 'monetized') ?? 'monetized',
-              // Dropped here previously — `isOnChain` (below) reads this field off
-              // the mapped object, not the raw Firestore doc. Without it, every
-              // on-chain universe silently fell back to strict off-chain mode
-              // (0 events/leaves) even though its own getFullGraph/getLeaves
-              // reads had already succeeded, because the fallback flag flips
-              // isOnChain to `false` (not `undefined`) once this doc loads.
-              onChainUniverseId: d.onChainUniverseId,
-            };
-          }
-        } catch {
-          // Firestore miss — continue
+      // 1. Try Firestore. On-chain ids, Solana PDAs, and app-saved fun
+      // universes (`fun_…`) all live in cinematicUniverses. Gating this on an
+      // address-shaped id made a just-created off-chain universe 404.
+      try {
+        const fsResult = await trpcClient.universes.get.query({ id: id! });
+        if (fsResult?.data) {
+          const d = fsResult.data as Record<string, any>;
+          return {
+            id: d.id,
+            name: d.name ?? d.address,
+            description: d.description,
+            imageUrl: d.image_url ?? d.imageUrl,
+            address: d.address,
+            tokenAddress: d.tokenAddress,
+            governanceAddress: d.governanceAddress,
+            isDefault: false,
+            universeType: (d.universeType as 'fun' | 'monetized') ?? 'monetized',
+            // Dropped here previously — `isOnChain` (below) reads this field off
+            // the mapped object, not the raw Firestore doc. Without it, every
+            // on-chain universe silently fell back to strict off-chain mode
+            // (0 events/leaves) even though its own getFullGraph/getLeaves
+            // reads had already succeeded, because the fallback flag flips
+            // isOnChain to `false` (not `undefined`) once this doc loads.
+            onChainUniverseId: d.onChainUniverseId,
+          };
         }
+      } catch {
+        // Firestore miss — continue
       }
 
       // 2. Check localStorage (just-created universes before Firestore record exists)
