@@ -102,7 +102,10 @@ jobs:
   web:
     name: Web App
     needs: [quality]
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright can't install
+    # chromium on yet ("Playwright does not support chromium on
+    # ubuntu26.04-x64"). Unpin once Playwright ships 26.04 support.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
