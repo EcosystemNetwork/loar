@@ -1109,6 +1109,9 @@ app.use(
     { match: 'audio.', windowMs: 60_000, max: 20 }, // music gen ~15s
     { match: 'voice.', windowMs: 60_000, max: 30 }, // TTS, short + cheap
     { match: 'image.', windowMs: 60_000, max: 30 }, // image gen ~$0.04, fast
+    // Headless pipeline render spends the caller's BYOK quota. Compile,
+    // canon, and asset registration are not in this tier.
+    { match: 'pipeline.render', windowMs: 60_000, max: 10 },
     // Was UNLIMITED beyond the global IP cap until the Lab feature audit
     // (2026-08-23) — zai.* carries 8 expensiveProcedure mutations including
     // Veo video generation. Tiered like generation.*.

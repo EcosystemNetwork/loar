@@ -1,0 +1,5 @@
+# Placeholder idempotency tokens in the pipeline doc example, flagged in the
+# commit that introduced them. Later commits shortened the values. These are
+# not credentials.
+eb4d24d4e9f9167e95a8b74e2faf1f780ed40b74:docs/pipeline-integration.md:generic-api-key:153
+eb4d24d4e9f9167e95a8b74e2faf1f780ed40b74:docs/pipeline-integration.md:generic-api-key:163
