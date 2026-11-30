@@ -40,6 +40,7 @@ import {
   findOffChainNode,
   highestOffChainNodeId,
   offChainNodeDocId,
+  reserveNodeIdRange,
 } from '../../lib/offchain-nodes';
 import { getStorageManager } from '../storage';
 
@@ -529,16 +530,17 @@ export async function listCanon(universeId: string) {
   });
 }
 
-async function nextNodeId(universeId: string): Promise<number> {
+/** One scan of existing nodes, then one counter write for the whole episode. */
+async function reserveNodeIds(universeId: string, count: number): Promise<number> {
   const firestore = requireDb();
   const highest = await highestOffChainNodeId(universeId);
   const ref = firestore.collection('offChainNodeCounters').doc(universeId);
   return firestore.runTransaction(async (tx) => {
     const doc = await tx.get(ref);
     const counter = doc.exists ? (doc.data()?.latest as number) || 0 : 0;
-    const next = Math.max(counter, highest) + 1;
-    tx.set(ref, { latest: next, updatedAt: new Date().toISOString() }, { merge: true });
-    return next;
+    const { first, latest } = reserveNodeIdRange(counter, highest, count);
+    tx.set(ref, { latest, updatedAt: new Date().toISOString() }, { merge: true });
+    return first;
   });
 }
 
@@ -564,10 +566,12 @@ export async function createEpisode(uid: string, input: CreateEpisodeInput) {
       title: string;
       entityIds: string[];
     }> = [];
+    const firstNodeId = await reserveNodeIds(universeId, input.scenes.length);
     let previousNodeId = 0;
 
-    for (const scene of input.scenes) {
-      const nodeId = await nextNodeId(universeId);
+    for (let index = 0; index < input.scenes.length; index++) {
+      const scene = input.scenes[index];
+      const nodeId = firstNodeId + index;
       // Deterministic id so later reads are a point get, not a composite query.
       const docId = offChainNodeDocId(universeId, nodeId);
       const entityIds = scene.entityIds ?? [];
@@ -595,13 +599,14 @@ export async function createEpisode(uid: string, input: CreateEpisodeInput) {
           updatedAt: now,
         });
       if (previousNodeId > 0) {
-        const parent = await findOffChainNode(universeId, previousNodeId);
-        if (parent?.exists) {
-          await parent.ref.update({
+        // The parent was written earlier in this same episode, at a known id.
+        await requireDb()
+          .collection('offChainNodes')
+          .doc(offChainNodeDocId(universeId, previousNodeId))
+          .update({
             children: FieldValue.arrayUnion(nodeId),
             updatedAt: now,
           });
-        }
       }
       scenes.push({ clientKey: scene.clientKey ?? null, nodeId, title: scene.title, entityIds });
       previousNodeId = nodeId;

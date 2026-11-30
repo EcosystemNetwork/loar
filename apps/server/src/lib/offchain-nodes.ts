@@ -14,6 +14,19 @@ export function offChainNodeDocId(universeId: string, nodeId: number): string {
   return `${universeId}__${nodeId}`;
 }
 
+/**
+ * Reserve `count` ids after the higher of the stored counter and the highest
+ * node already written. One scan plus one counter write covers a whole episode.
+ */
+export function reserveNodeIdRange(
+  counter: number,
+  highestExisting: number,
+  count: number
+): { first: number; latest: number } {
+  const first = Math.max(counter, highestExisting) + 1;
+  return { first, latest: first + count - 1 };
+}
+
 export function isMissingIndexError(err: unknown): boolean {
   const code = (err as { code?: number | string } | null)?.code;
   const message = err instanceof Error ? err.message : String(err ?? '');
