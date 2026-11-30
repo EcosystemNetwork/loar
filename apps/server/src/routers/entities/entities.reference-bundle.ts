@@ -69,6 +69,63 @@ export async function clearReferenceBundle(entityId: string): Promise<void> {
   await ref.update({ referenceBundle: null, updatedAt: new Date() });
 }
 
+/**
+ * Firestore returns `updatedAt` as a Timestamp. A Timestamp has `toDate` /
+ * `toMillis` and, once serialized, may be an ISO string or `{seconds}` /
+ * `{_seconds}` plain object. It does not have `Date.prototype.getTime`, so
+ * treating it as a Date throws.
+ */
+export function readBundleTimestamp(value: unknown): Date | null {
+  if (value == null) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  if (typeof value === 'string' || typeof value === 'number') {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  if (typeof value !== 'object') return null;
+  const record = value as {
+    toDate?: () => Date;
+    toMillis?: () => number;
+    seconds?: number;
+    _seconds?: number;
+    nanoseconds?: number;
+    _nanoseconds?: number;
+  };
+  if (typeof record.toDate === 'function') {
+    try {
+      const parsed = record.toDate();
+      if (parsed instanceof Date && !Number.isNaN(parsed.getTime())) return parsed;
+    } catch {
+      // fall through
+    }
+  }
+  if (typeof record.toMillis === 'function') {
+    try {
+      const ms = record.toMillis();
+      if (typeof ms === 'number' && Number.isFinite(ms)) return new Date(ms);
+    } catch {
+      // fall through
+    }
+  }
+  const seconds = typeof record.seconds === 'number' ? record.seconds : record._seconds;
+  if (typeof seconds === 'number' && Number.isFinite(seconds)) {
+    const nanos =
+      typeof record.nanoseconds === 'number'
+        ? record.nanoseconds
+        : typeof record._nanoseconds === 'number'
+          ? record._nanoseconds
+          : 0;
+    return new Date(seconds * 1000 + Math.floor(nanos / 1e6));
+  }
+  return null;
+}
+
+export function laterBundleDate(current: Date, raw: unknown): Date {
+  const next = readBundleTimestamp(raw);
+  if (!next) return current;
+  return next.getTime() > current.getTime() ? next : current;
+}
+
 interface ResolveOptions {
   /** Whether to walk the parent chain. Default: true. */
   includeInherited?: boolean;
@@ -121,7 +178,7 @@ export async function resolveReferenceBundle(
     const bundle = data.referenceBundle ?? null;
 
     if (bundle) {
-      if (bundle.updatedAt && bundle.updatedAt > latestUpdate) latestUpdate = bundle.updatedAt;
+      latestUpdate = laterBundleDate(latestUpdate, bundle.updatedAt);
 
       for (const slot of REFERENCE_SLOTS) {
         const urls = bundle.slots?.[slot];

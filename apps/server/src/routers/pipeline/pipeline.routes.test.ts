@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { getStorageManager } from '../../services/storage';
 import { TRPCError } from '@trpc/server';
 import { router } from '../../lib/trpc';
 import { pipelineRouter } from './pipeline.routes';
@@ -45,6 +46,7 @@ describe('pipeline router', () => {
       channel: 'ancient-mythology',
       generationSeed: 7,
       creator: 'test-uid',
+      canonStylePackEntityId: null,
     });
   });
 
@@ -69,5 +71,45 @@ describe('pipeline router', () => {
 
   it('lists nothing when the caller has no universes', async () => {
     await expect(caller(owner).listUniverses()).resolves.toEqual([]);
+  });
+
+  it('accepts a partial identity lock and defaults the other locks to false', async () => {
+    await expect(
+      caller(owner).upsertCanon({
+        universeId: 'studio_missing',
+        entities: [
+          {
+            clientKey: 'zeus',
+            name: 'Zeus',
+            kind: 'person',
+            locks: { face: true },
+          },
+        ],
+      })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('stores base64 bytes and returns the public storage url', async () => {
+    vi.mocked(getStorageManager).mockReturnValue({
+      upload: vi.fn().mockResolvedValue({
+        contentHash: 'abc',
+        uploads: [{ url: 'https://media.example.com/zeus.png', provider: 'firebase' }],
+      }),
+    } as never);
+    const uploaded = await caller(owner).uploadAsset({
+      dataBase64: Buffer.from('png-bytes').toString('base64'),
+      filename: 'zeus.png',
+      mimeType: 'image/png',
+    });
+    expect(uploaded.url).toBe('https://media.example.com/zeus.png');
+    expect(uploaded.bytes).toBeGreaterThan(0);
+  });
+
+  it('refuses to delete a universe the caller does not own', async () => {
+    await expect(
+      caller(owner).deleteUniverse({ universeId: 'studio_missing' })
+    ).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 });

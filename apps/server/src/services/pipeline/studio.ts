@@ -36,6 +36,12 @@ import {
 } from '../../routers/entities/entities.types';
 import type { StylePresetId, ShotPresetId } from '../scene-controls/types';
 import { PipelineError } from './errors';
+import {
+  findOffChainNode,
+  highestOffChainNodeId,
+  offChainNodeDocId,
+} from '../../lib/offchain-nodes';
+import { getStorageManager } from '../storage';
 
 export function pipelineOwnerId(uid: string): string {
   return isEvmAddress(uid) ? uid.toLowerCase() : uid;
@@ -155,6 +161,7 @@ export async function createStudioUniverse(uid: string, input: CreateStudioUnive
       universeType: 'fun' as const,
       isPrivate: true,
       generationSeed: data.pipeline.generationSeed,
+      canonStylePackEntityId: null,
       createdAt: now,
     };
   });
@@ -305,7 +312,7 @@ export async function upsertCanon(uid: string, input: UpsertCanonInput) {
             kind: entity.kind,
             universeAddress: universeId,
             imageUrl: media.imageUrl,
-            metadata: entity.metadata,
+            metadata: { ...(entity.metadata ?? {}), pipelineClientKey: entity.clientKey },
             monetized: false,
           },
           uid
@@ -496,6 +503,11 @@ export async function listCanon(universeId: string) {
     } | null;
     return {
       id: doc.id,
+      clientKey:
+        typeof (data.metadata as { pipelineClientKey?: unknown } | undefined)?.pipelineClientKey ===
+        'string'
+          ? (data.metadata as { pipelineClientKey: string }).pipelineClientKey
+          : null,
       name: data.name as string,
       kind: data.kind as string,
       description: (data.description as string) ?? '',
@@ -519,13 +531,7 @@ export async function listCanon(universeId: string) {
 
 async function nextNodeId(universeId: string): Promise<number> {
   const firestore = requireDb();
-  const top = await firestore
-    .collection('offChainNodes')
-    .where('universeId', '==', universeId)
-    .orderBy('nodeId', 'desc')
-    .limit(1)
-    .get();
-  const highest = top.empty ? 0 : (top.docs[0].data().nodeId as number) || 0;
+  const highest = await highestOffChainNodeId(universeId);
   const ref = firestore.collection('offChainNodeCounters').doc(universeId);
   return firestore.runTransaction(async (tx) => {
     const doc = await tx.get(ref);
@@ -562,7 +568,8 @@ export async function createEpisode(uid: string, input: CreateEpisodeInput) {
 
     for (const scene of input.scenes) {
       const nodeId = await nextNodeId(universeId);
-      const docId = randomUUID();
+      // Deterministic id so later reads are a point get, not a composite query.
+      const docId = offChainNodeDocId(universeId, nodeId);
       const entityIds = scene.entityIds ?? [];
       await requireDb()
         .collection('offChainNodes')
@@ -588,14 +595,9 @@ export async function createEpisode(uid: string, input: CreateEpisodeInput) {
           updatedAt: now,
         });
       if (previousNodeId > 0) {
-        const parent = await requireDb()
-          .collection('offChainNodes')
-          .where('universeId', '==', universeId)
-          .where('nodeId', '==', previousNodeId)
-          .limit(1)
-          .get();
-        if (!parent.empty) {
-          await parent.docs[0].ref.update({
+        const parent = await findOffChainNode(universeId, previousNodeId);
+        if (parent?.exists) {
+          await parent.ref.update({
             children: FieldValue.arrayUnion(nodeId),
             updatedAt: now,
           });
@@ -671,7 +673,11 @@ const SLOT_TO_DESCRIPTOR: Record<ReferenceSlot, DescriptorReferenceRole> = {
 export interface RegisterAssetInput {
   universeId: string;
   kind: 'still' | 'clip' | 'voice';
-  url: string;
+  url?: string;
+  /** Base64 file bytes. Stored via the LOAR storage stack; `url` is then ignored. */
+  dataBase64?: string;
+  filename?: string;
+  mimeType?: string;
   title?: string;
   prompt?: string;
   model?: string;
@@ -685,11 +691,49 @@ export interface RegisterAssetInput {
   clientToken?: string;
 }
 
+const MAX_PIPELINE_UPLOAD_BYTES = 12 * 1024 * 1024;
+
+/** Store bytes on LOAR's storage stack and return a public https URL. */
+export async function uploadPipelineBytes(
+  uid: string,
+  input: { dataBase64: string; filename: string; mimeType: string }
+): Promise<{ url: string; contentHash: string; bytes: number }> {
+  const buffer = Buffer.from(input.dataBase64, 'base64');
+  if (buffer.length === 0) throw new PipelineError('BAD_REQUEST', 'Upload is empty');
+  if (buffer.length > MAX_PIPELINE_UPLOAD_BYTES) {
+    throw new PipelineError(
+      'BAD_REQUEST',
+      'Upload exceeds 12MB. Host larger files yourself and pass an https url to registerAsset.'
+    );
+  }
+  const manifest = await getStorageManager().upload(
+    buffer,
+    input.filename,
+    input.mimeType,
+    pipelineOwnerId(uid)
+  );
+  const url = manifest.uploads?.find(
+    (item) => typeof item?.url === 'string' && item.url.startsWith('https://')
+  )?.url;
+  if (!url) {
+    throw new PipelineError('INTERNAL_SERVER_ERROR', 'Storage did not return a public https URL');
+  }
+  return { url, contentHash: manifest.contentHash, bytes: buffer.length };
+}
+
 export async function registerAsset(uid: string, input: RegisterAssetInput) {
   const owner = pipelineOwnerId(uid);
   const universeId = normalizeUniverseId(input.universeId);
   await assertUniverseOwner(universeId, uid);
-  const url = assertHttpsUrl(input.url, 'url');
+  const url = input.dataBase64
+    ? (
+        await uploadPipelineBytes(uid, {
+          dataBase64: input.dataBase64,
+          filename: input.filename || `${input.kind}.bin`,
+          mimeType: input.mimeType || 'application/octet-stream',
+        })
+      ).url
+    : assertHttpsUrl(input.url ?? '', 'url');
 
   return withIdempotency(owner, `registerAsset:${universeId}`, input.clientToken, async () => {
     const firestore = requireDb();
@@ -774,16 +818,12 @@ export async function registerAsset(uid: string, input: RegisterAssetInput) {
 
     let episodePatched = false;
     if (input.nodeId !== undefined) {
-      const nodeSnap = await firestore
-        .collection('offChainNodes')
-        .where('universeId', '==', universeId)
-        .where('nodeId', '==', input.nodeId)
-        .limit(1)
-        .get();
-      if (nodeSnap.empty)
+      const nodeSnap = await findOffChainNode(universeId, input.nodeId);
+      if (!nodeSnap?.exists) {
         throw new PipelineError('NOT_FOUND', `Scene node ${input.nodeId} not found`);
-      const nodeRef = nodeSnap.docs[0].ref;
-      const node = nodeSnap.docs[0].data();
+      }
+      const nodeRef = nodeSnap.ref;
+      const node = nodeSnap.data() ?? {};
       const nodePatch: Record<string, unknown> = { updatedAt: now };
       if (input.kind === 'clip') {
         nodePatch.videoUrl = url;
@@ -890,4 +930,59 @@ export async function registerAsset(uid: string, input: RegisterAssetInput) {
       episodeUpdated: episodePatched,
     };
   });
+}
+
+async function deleteMatching(collection: string, field: string, value: string): Promise<number> {
+  const firestore = requireDb();
+  let removed = 0;
+  for (;;) {
+    const snap = await firestore.collection(collection).where(field, '==', value).limit(200).get();
+    if (snap.empty) return removed;
+    const batch = firestore.batch();
+    snap.docs.forEach((doc) => batch.delete(doc.ref));
+    await batch.commit();
+    removed += snap.size;
+    if (snap.size < 200) return removed;
+  }
+}
+
+/**
+ * Delete an off-chain studio universe and the canon, scenes, and assets
+ * stored against it. On-chain universes are refused.
+ */
+export async function deleteStudioUniverse(uid: string, universeIdRaw: string) {
+  const universeId = normalizeUniverseId(universeIdRaw);
+  const data = await assertUniverseOwner(universeId, uid);
+  if (data.chainNamespace !== 'offchain' || !universeId.startsWith('studio_')) {
+    throw new PipelineError(
+      'FORBIDDEN',
+      'Only off-chain studio universes can be deleted through this API'
+    );
+  }
+  const firestore = requireDb();
+  const owner = pipelineOwnerId(uid);
+  await deleteMatching('entities', 'universeAddress', universeId);
+  await deleteMatching('entityRelations', 'universeAddress', universeId);
+  await deleteMatching('offChainNodes', 'universeId', universeId);
+  await deleteMatching('episodes', 'universeId', universeId);
+  await deleteMatching('pipelineAssets', 'universeId', universeId);
+  const content = await firestore.collection('content').where('universeId', '==', universeId).get();
+  const owned = content.docs.filter((doc) => doc.data()?.creatorUid === owner);
+  for (let i = 0; i < owned.length; i += 200) {
+    const batch = firestore.batch();
+    owned.slice(i, i + 200).forEach((doc) => batch.delete(doc.ref));
+    await batch.commit();
+  }
+  await firestore
+    .collection('offChainNodeCounters')
+    .doc(universeId)
+    .delete()
+    .catch(() => undefined);
+  await firestore
+    .collection('universeGenConfigs')
+    .doc(universeId)
+    .delete()
+    .catch(() => undefined);
+  await firestore.collection('cinematicUniverses').doc(universeId).delete();
+  return { id: universeId, deleted: true as const };
 }
