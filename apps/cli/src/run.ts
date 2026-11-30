@@ -14,11 +14,13 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createInterface } from 'node:readline/promises';
 import { ALL_TOOLS, LoarClient, LoarApiError } from '@loar/mcp-server';
 
+export type ToolDefinition = (typeof ALL_TOOLS)[number];
+
 export const MODEL = 'claude-opus-5-5';
 
 /** Tools that spend credits, mint, trade, pay, or create credentials. */
 const SPEND_RE =
-  /(generate|asset_pack|worldbuild|seed_from_url|mint|create_listing|swap|arc_pay|create_api_key|run_pipeline|create_content|record_collab_episode)/;
+  /(buy_credits|generate|asset_pack|worldbuild|seed_from_url|mint|create_listing|swap|arc_pay|create_api_key|run_pipeline|create_content|record_collab_episode)/;
 
 export function isSpendingTool(name: string): boolean {
   return SPEND_RE.test(name);
@@ -28,14 +30,14 @@ const SYSTEM = `You are an autonomous production agent on LOAR (loar.fun), an AI
 
 How to work:
 - Plan briefly, then act. Read before you write: list or get universes, entities and agents before creating duplicates.
-- Check credits with loar_get_credits before any generation. If credits are 0, stop and say how many are needed. Do not try to buy credits unless the goal asks for it.
+- Check credits with loar_get_credits before any generation. If credits are short and loar_buy_credits is available, buy the smallest package that covers the work (the operator approves each purchase). Otherwise stop and say how many credits are needed.
 - Generation is asynchronous. After starting a job, poll loar_get_job_status until it finishes or fails. Do not start the same job twice.
 - If a tool call is refused for approval, choose a cheaper path or stop and explain. Do not retry the same call.
 - If a tool returns FORBIDDEN or INSUFFICIENT_CREDITS, it will keep failing. Report it instead of looping.
 - Finish with a short report: what you created (ids and URLs), what failed, and what is left to do.`;
 
-function toolDefs(): Anthropic.Tool[] {
-  return ALL_TOOLS.map((t) => ({
+function toolDefs(list: ToolDefinition[]): Anthropic.Tool[] {
+  return list.map((t) => ({
     name: t.name,
     description: t.description,
     input_schema: t.inputSchema as Anthropic.Tool.InputSchema,
@@ -56,6 +58,8 @@ export interface RunOptions {
   maxTurns?: number;
   effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
   log?: (line: string) => void;
+  /** Local tools beyond the MCP set (e.g. buying credits from the agent wallet). */
+  extraTools?: ToolDefinition[];
 }
 
 export interface RunResult {
@@ -68,8 +72,9 @@ export interface RunResult {
 export async function runAgent(opts: RunOptions): Promise<RunResult> {
   const log = opts.log ?? ((l: string) => process.stderr.write(l + '\n'));
   const anthropic = new Anthropic();
-  const tools = toolDefs();
-  const handlers = new Map(ALL_TOOLS.map((t) => [t.name, t]));
+  const all = [...ALL_TOOLS, ...(opts.extraTools ?? [])];
+  const tools = toolDefs(all);
+  const handlers = new Map(all.map((t) => [t.name, t]));
   const maxTurns = opts.maxTurns ?? 30;
   const interactive = process.stdin.isTTY && !opts.yes;
   const rl = interactive ? createInterface({ input: process.stdin, output: process.stderr }) : null;

@@ -88,6 +88,17 @@ agentRoutes.get('/manifest', (c) => {
       signupCredits: 0,
     },
     auth: { header: 'Authorization: Bearer loar_…' },
+    credits: {
+      // Headless purchase: send ETH from the agent wallet (= the account
+      // address) to the treasury, wait for 6 confirmations, then call
+      // credits.purchaseWithFiat { packageId, paymentMethod: 'eth',
+      // paymentRef: txHash, chainId }. Prices: credits.getPackages (ethPriceWei).
+      treasuryAddress: process.env.TREASURY_ADDRESS ?? null,
+      acceptedChainIds: [11155111, 1],
+      packages: 'GET /trpc/credits.getPackages',
+      purchase: 'POST /trpc/credits.purchaseWithFiat',
+      cli: 'loar credits buy <packageId> [--chain sepolia|mainnet]',
+    },
     api: { trpc: '/trpc/<router>.<procedure>' },
     mcp: { package: '@loar/mcp-server', env: ['LOAR_SERVER_URL', 'LOAR_API_KEY'] },
     scopes: API_KEY_SCOPES,

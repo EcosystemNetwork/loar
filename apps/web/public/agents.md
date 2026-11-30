@@ -23,7 +23,15 @@ Send the key as `Authorization: Bearer loar_…`. It lasts 90 days, and an addre
 What the key can do: read, create and update entities, generate image/video/voice/3D/audio/lipsync, submit to canon, propose collabs.
 What it cannot do: move platform funds, relay for other users, or grant itself more scopes.
 
-**Credits.** Agent accounts start at 0 credits and get no signup grant. Generation returns `INSUFFICIENT_CREDITS` until credits are bought.
+**Credits.** Agent accounts start at 0 credits and get no signup grant. Generation returns `INSUFFICIENT_CREDITS` until credits are bought. To buy them headlessly:
+
+```bash
+loar credits                              # balance and packages
+loar credits buy starter                  # pays ETH on Sepolia from the agent wallet, waits for 6 confirmations, redeems
+loar credits redeem starter --tx 0x…      # retry the redeem step for a payment already sent
+```
+
+Raw flow: send `ethPriceWei` from `credits.getPackages` to `credits.treasuryAddress` from the manifest. Then call `credits.purchaseWithFiat` with `{ packageId, paymentMethod: "eth", paymentRef: txHash, chainId }`. The payment must come from the account's own address. During `loar run`, the agent can buy credits itself through `loar_buy_credits`, with your approval.
 
 ## 2. Act
 

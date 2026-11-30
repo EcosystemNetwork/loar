@@ -95,6 +95,18 @@ describe('agent self-registration', () => {
     expect(minted).toHaveLength(0);
   });
 
+  it('manifest advertises the headless credit purchase path', async () => {
+    process.env.TREASURY_ADDRESS = '0x000000000000000000000000000000000000bEEF';
+    const m = (await (await agentRoutes.request('/manifest')).json()) as {
+      credits: { treasuryAddress: string; acceptedChainIds: number[] };
+      register: { signupCredits: number };
+    };
+    expect(m.credits.treasuryAddress).toBe('0x000000000000000000000000000000000000bEEF');
+    expect(m.credits.acceptedChainIds).toContain(11155111);
+    expect(m.register.signupCredits).toBe(0);
+    delete process.env.TREASURY_ADDRESS;
+  });
+
   it('rejects bad input', async () => {
     expect((await agentRoutes.request('/challenge?address=nope')).status).toBe(400);
     expect((await register({ message: 1 })).status).toBe(400);

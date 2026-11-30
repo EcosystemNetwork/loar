@@ -17,6 +17,8 @@ import { loadConfig, saveConfig, requireApiKey, configPath } from './config.js';
 import { register } from './register.js';
 import { runAgent } from './run.js';
 import { runEconomy } from './economy.js';
+import { buyCredits, getBalance, listPackages, redeemCredits, CHAINS } from './credits.js';
+import type { ToolDefinition } from './run.js';
 import { installSkills, ALL_TARGETS, type AgentTarget } from './skills.js';
 
 const HELP = `loar — drive LOAR (loar.fun) from any agent
@@ -31,6 +33,11 @@ const HELP = `loar — drive LOAR (loar.fun) from any agent
                                        (needs ANTHROPIC_API_KEY or \`ant auth login\`)
   economy [--label L] [--max-usdc A] [--json]
                                        ENS name → x402/Arc payment → ERC-8004 rank
+  credits                              Balance + packages
+  credits buy <pkg> [--chain sepolia|mainnet] [--yes]
+                                       Pay ETH from the agent wallet, then redeem credits
+  credits redeem <pkg> --tx 0x… [--chain C]
+                                       Redeem an ETH payment already sent
   skills install [--agent claude|cursor|codex|all]
                                        Teach Claude Code / Cursor / Codex to use LOAR
 
@@ -56,6 +63,8 @@ async function main(argv: string[]): Promise<number> {
       label: { type: 'string' },
       'max-usdc': { type: 'string' },
       agent: { type: 'string' },
+      chain: { type: 'string' },
+      tx: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -150,6 +159,7 @@ async function main(argv: string[]): Promise<number> {
         yes: values.yes,
         maxTurns: values['max-turns'] ? Number(values['max-turns']) : undefined,
         effort,
+        extraTools: cfg.privateKey ? [buyCreditsTool(values.chain ?? 'sepolia')] : [],
       });
       if (values.json) out(res);
       return res.stopReason === 'refusal' ? 2 : 0;
@@ -159,6 +169,45 @@ async function main(argv: string[]): Promise<number> {
       const steps = await runEconomy(cfg, { label: values.label, maxUsdc: values['max-usdc'] });
       if (values.json) out(steps);
       return steps.some((s) => s.status === 'failed') ? 1 : 0;
+    }
+    case 'credits': {
+      const sub = rest[0];
+      if (!sub) {
+        const [balance, packages] = await Promise.all([
+          getBalance(client()),
+          listPackages(client()),
+        ]);
+        if (values.json) out({ balance, packages });
+        else {
+          process.stdout.write(`balance: ${JSON.stringify(balance)}\n`);
+          for (const p of packages) {
+            process.stdout.write(
+              `${p.id.padEnd(12)} ${String(p.credits + p.bonusCredits).padStart(6)} credits  $${p.fiatPriceUsd}\n`
+            );
+          }
+        }
+        return 0;
+      }
+      if (sub === 'buy') {
+        const packageId = rest[1];
+        if (!packageId) {
+          throw new Error('Usage: loar credits buy <packageId> [--chain sepolia|mainnet]');
+        }
+        if (values.chain === 'mainnet' && !values.yes) {
+          throw new Error('Mainnet spends real ETH. Re-run with --yes to confirm.');
+        }
+        out(await buyCredits(cfg, client(), { packageId, chain: values.chain }));
+        return 0;
+      }
+      if (sub === 'redeem') {
+        const packageId = rest[1];
+        if (!packageId || !values.tx) {
+          throw new Error('Usage: loar credits redeem <packageId> --tx 0x…');
+        }
+        out(await redeemCredits(client(), { packageId, txHash: values.tx, chain: values.chain }));
+        return 0;
+      }
+      throw new Error('Usage: loar credits [buy <pkg> | redeem <pkg> --tx 0x…]');
     }
     case 'skills': {
       if (rest[0] !== 'install')
@@ -180,6 +229,28 @@ async function main(argv: string[]): Promise<number> {
       process.stderr.write(`Unknown command "${cmd}"\n\n${HELP}`);
       return 1;
   }
+}
+
+/** `loar run` tool: lets the agent fund itself, gated by the spend approval. */
+function buyCreditsTool(chain: string): ToolDefinition {
+  if (!CHAINS[chain]) throw new Error(`--chain must be one of ${Object.keys(CHAINS).join(', ')}`);
+  return {
+    name: 'loar_buy_credits',
+    description: `Buy a LOAR credit package by paying ETH on ${chain} from this agent's own wallet (waits about 2 minutes for confirmations). Call loar_get_credits first and buy the smallest package that covers the planned work. Packages (credits incl. bonus): starter 100, creator 550, pro 1700, studio 6000, enterprise 25000.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        packageId: {
+          type: 'string',
+          description: 'Package id',
+          enum: ['starter', 'creator', 'pro', 'studio', 'enterprise'],
+        },
+      },
+      required: ['packageId'],
+    },
+    handler: async (c, args) =>
+      buyCredits(loadConfig(), c, { packageId: String(args.packageId), chain, log: () => {} }),
+  } as ToolDefinition;
 }
 
 main(process.argv.slice(2)).then(
