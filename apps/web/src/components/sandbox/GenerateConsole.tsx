@@ -10,6 +10,7 @@
  */
 
 import { Link, useNavigate } from '@tanstack/react-router';
+import { createKindSearch } from '@/lib/create-scope';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
 import type {
@@ -2156,11 +2157,7 @@ export function GenerateConsole({
       <Link
         to="/create/$kind"
         params={{ kind: worldKind ?? 'person' }}
-        search={
-          autoSendTarget && !['__off__', '__gallery__'].includes(autoSendTarget)
-            ? { universe: autoSendTarget }
-            : {}
-        }
+        search={createKindSearch(autoSendTarget)}
         className="text-muted-foreground hover:text-foreground"
       >
         Detailed entity form
@@ -3478,6 +3475,7 @@ export function GenerateConsole({
                                 <Link
                                   to="/wiki/entity/$id"
                                   params={{ id: r.entityId }}
+                                  search={r.universeId ? { universe: r.universeId } : {}}
                                   className="inline-flex items-center gap-0.5 text-[10px] text-primary hover:underline"
                                 >
                                   Open in wiki
