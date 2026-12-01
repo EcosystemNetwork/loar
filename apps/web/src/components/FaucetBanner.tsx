@@ -15,21 +15,22 @@ import { ExternalLink, Droplets, X, Copy, Check } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { isSupportedChain } from '@/configs/chains';
-import { useWeb3Mode } from '@/lib/web3-mode';
+import { Link } from '@tanstack/react-router';
 
-// Hand-picked public faucets, in order of reliability/ease. No auth walls
-// beyond a wallet connect / GitHub/Twitter for some.
+// Faucets that fund a wallet with no mainnet ETH. Alchemy's Sepolia faucet
+// rejects those addresses, so it is not listed.
 const FAUCETS: { chainId: number; name: string; url: string; note?: string }[] = [
   {
     chainId: 11155111,
-    name: 'Alchemy Sepolia Faucet',
-    url: 'https://www.alchemy.com/faucets/ethereum-sepolia',
-    note: 'No login required for 0.1 ETH/day',
+    name: 'Google Cloud Sepolia faucet',
+    url: 'https://cloud.google.com/application/web3/faucet/ethereum/sepolia',
+    note: 'No mainnet ETH required',
   },
   {
     chainId: 11155111,
-    name: 'Google Cloud Sepolia Faucet',
-    url: 'https://cloud.google.com/application/web3/faucet/ethereum/sepolia',
+    name: 'PoW Sepolia faucet',
+    url: 'https://sepolia-faucet.pk910.de/',
+    note: 'No account required',
   },
 ];
 
@@ -37,7 +38,6 @@ const MIN_GAS_WEI = 1_000_000_000_000_000n; // 0.001 ETH — rough floor for a f
 
 export function FaucetBanner({ address }: { address: `0x${string}` | undefined }) {
   const chainId = useChainId();
-  const { web3Mode } = useWeb3Mode();
   const [dismissed, setDismissed] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -47,7 +47,6 @@ export function FaucetBanner({ address }: { address: `0x${string}` | undefined }
     query: { enabled: !!address, refetchInterval: 15_000 },
   });
 
-  if (!web3Mode) return null;
   if (!address || dismissed || isLoading) return null;
   if (balance && balance.value >= MIN_GAS_WEI) return null;
   if (!isSupportedChain(chainId)) return null;
@@ -74,8 +73,12 @@ export function FaucetBanner({ address }: { address: `0x${string}` | undefined }
               <div>
                 <h3 className="text-sm font-semibold text-foreground">Fund your wallet to start</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Your LOAR wallet needs Sepolia ETH before you can mint, create, or trade.
-                  It&apos;s free — grab some from a faucet below.
+                  Your wallet needs Sepolia ETH for gas. Request a drip on the{' '}
+                  <Link to="/faucet" className="underline">
+                    faucet page
+                  </Link>
+                  , or use a faucet below. Alchemy’s faucet will refuse this address until it holds
+                  mainnet ETH.
                 </p>
               </div>
               <button

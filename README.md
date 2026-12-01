@@ -469,6 +469,10 @@ All apps read from a single `.env` at the repo root. Copy `.env.example` and fil
 - `LOAR_TOKEN_ADDRESS` — $LOAR ERC-20 contract address
 - `RPC_URL` — Sepolia RPC for on-chain payment verification
 
+**Optional — fund new wallets on Sepolia:**
+
+- `SEPOLIA_DRIP_PRIVATE_KEY` — dedicated Sepolia EOA that drips testnet ETH to empty Circle wallets (`POST /api/faucet/sepolia`). Never commit it. Without it, Create for Fun still saves the universe in the account so a new user can add canon. See [gas abstraction](docs/gas-abstraction.md) for recovering a deploy that confirmed on-chain but was never saved (Circle `CONFIRMED` used to 500).
+
 **Optional (server starts without these):**
 
 - `FAL_KEY` — AI generation (image/video) + FAL Whisper captions
@@ -757,15 +761,15 @@ Required GitHub secrets: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`, `WORK_DIR`.
 
 ### Admin & Legal
 
-| Route               | Description              |
-| ------------------- | ------------------------ |
-| `/admin/moderation` | Content moderation queue |
-| `/dmca`             | DMCA takedown form       |
-| `/docs`             | Documentation            |
-| `/terms`            | Terms of service         |
-| `/privacy`          | Privacy policy           |
-| `/faucet`           | Testnet token faucet     |
-| `/coming-soon`      | Coming soon placeholder  |
+| Route               | Description                                        |
+| ------------------- | -------------------------------------------------- |
+| `/admin/moderation` | Content moderation queue                           |
+| `/dmca`             | DMCA takedown form                                 |
+| `/docs`             | Documentation                                      |
+| `/terms`            | Terms of service                                   |
+| `/privacy`          | Privacy policy                                     |
+| `/faucet`           | Sepolia ETH drip + testnet $LOAR (when configured) |
+| `/coming-soon`      | Coming soon placeholder                            |
 
 ---
 

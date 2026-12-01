@@ -103,6 +103,21 @@ Server-side gas sponsorship for sponsored meta-transactions (mint, vote, univers
 | `PAYMASTER_DAILY_LIMIT`      | server | Per-wallet sponsored operations per rolling 24h window. Default `50`.                             |
 | `PAYMASTER_DEFAULT_CHAIN_ID` | server | Fallback chain when a sponsorship request omits `chainId`. Default `11155111` (Ethereum Sepolia). |
 
+### Sepolia ETH drip (optional)
+
+New email wallets are Circle EOAs with a zero balance. `POST /api/faucet/sepolia` sends a small drip when the key below is set. Create for Fun still works without it (the universe is saved in the account). Do not commit the key.
+
+| Variable                           | App    | Description                                                                                                |
+| ---------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `SEPOLIA_DRIP_PRIVATE_KEY`         | server | Hex private key of a dedicated Sepolia EOA that pays the drip. Unset disables the drip.                    |
+| `SEPOLIA_DRIP_AMOUNT_ETH`          | server | ETH per drip. Default `0.02`, clamped to `0.1`.                                                            |
+| `SEPOLIA_DRIP_MIN_BALANCE_ETH`     | server | Skip wallets that already hold this much. Default `0.005`.                                                 |
+| `SEPOLIA_DRIP_DAILY_CAP`           | server | Successful drips per UTC day. Default `50`.                                                                |
+| `SEPOLIA_DRIP_COOLDOWN_HOURS`      | server | Per-wallet cooldown. Default `24`.                                                                         |
+| `UNIVERSE_RECOVER_LOOKBACK_BLOCKS` | server | How far `universes.recoverMine` scans for confirmed-but-unsaved mints. Default `8000` (~1 day on Sepolia). |
+
+`VITE_LOAR_FAUCET_ADDRESS` is optional and public. When unset, `/faucet` hides $LOAR claims with a short note instead of asking visitors to set the variable. The Sepolia ETH section is always shown.
+
 ### CSAM / Hash-Matching Moderation
 
 Every image publish is scanned by [apps/server/src/services/fingerprint/csam-providers.ts](../apps/server/src/services/fingerprint/csam-providers.ts) before it can be pinned to IPFS. At least **one** provider should be configured in production — without any provider, only local perceptual hashing runs and previously-seen CSAM can pass through unflagged.

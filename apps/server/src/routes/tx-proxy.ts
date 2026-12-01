@@ -14,6 +14,13 @@ import { Hono, type Context } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { verifySessionToken } from '../lib/siwe';
 import { executeTransaction, getTransactionStatus } from '../lib/circle-wallets';
+import { circleTxOutcome, resolveCirclePoll } from '../lib/circle-tx-state';
+import {
+  claimIdempotencyKey,
+  idempotencyDocId,
+  isValidIdempotencyKey,
+  saveIdempotentTxId,
+} from '../lib/tx-idempotency';
 import { isContractAllowed } from '../lib/contract-allowlist';
 import { consumeRateLimit } from '../middleware/rate-limit';
 import { db, firebaseAvailable } from '../lib/firebase';
@@ -159,6 +166,12 @@ txProxyRoutes.post('/write', async (c) => {
     /** If true, return as soon as Circle accepts the tx. Caller polls
      *  GET /api/tx/status/:txId until state is terminal. */
     async?: boolean;
+    /**
+     * Client-generated stable id for this logical action (a universe create).
+     * Retries with the same key replay the original Circle tx instead of
+     * deploying another contract.
+     */
+    idempotencyKey?: string;
   }>();
 
   if (!body.address) {
@@ -225,7 +238,66 @@ txProxyRoutes.post('/write', async (c) => {
       );
     }
 
-    // Execute via Circle
+    const idempotencyKey = (body.idempotencyKey ?? '').trim();
+    if (
+      body.idempotencyKey != null &&
+      body.idempotencyKey !== '' &&
+      !isValidIdempotencyKey(idempotencyKey)
+    ) {
+      return c.json({ error: 'Invalid idempotencyKey' }, 400);
+    }
+    const idemDocId = idempotencyKey ? idempotencyDocId(wallet.walletId, idempotencyKey) : null;
+
+    if (idemDocId) {
+      const existing = await claimIdempotencyKey(idemDocId, walletAddress);
+      if (existing?.txId) {
+        const status = await getTransactionStatus(existing.txId);
+        const decision = resolveCirclePoll({
+          state: status.state,
+          txHash: status.txHash,
+          timedOut: true,
+        });
+        if (decision.action === 'return' && status.txHash) {
+          return c.json({
+            txHash: status.txHash,
+            txId: status.txId,
+            state: status.state,
+            idempotentReplay: true,
+            ownershipRecorded: true,
+          });
+        }
+        if (circleTxOutcome(status.state) === 'failed') {
+          return c.json(
+            {
+              error: `Previous attempt ended in state: ${status.state}. Start a new create to try again.`,
+              state: status.state,
+              txHash: status.txHash ?? null,
+            },
+            409
+          );
+        }
+        return c.json(
+          {
+            error: `A transaction for this action is still ${status.state}. Wait a moment and retry — we will not submit a second one.`,
+            txId: status.txId,
+            state: status.state,
+          },
+          409
+        );
+      }
+      if (existing?.pending && !existing.txId) {
+        return c.json(
+          {
+            error:
+              'A transaction for this action is already being submitted. Wait a moment and retry — we will not submit a second one.',
+          },
+          409
+        );
+      }
+    }
+
+    // Execute via Circle. The idempotency key is forwarded so Circle itself
+    // replays the original tx if our record was lost between accept and poll.
     const result = await executeTransaction({
       walletId: wallet.walletId,
       contractAddress: body.address,
@@ -233,6 +305,12 @@ txProxyRoutes.post('/write', async (c) => {
       chainId,
       value: body.value,
       async: body.async === true,
+      idempotencyKey: idempotencyKey || undefined,
+      onAccepted: idemDocId
+        ? async ({ txId }) => {
+            await saveIdempotentTxId(idemDocId, txId, walletAddress);
+          }
+        : undefined,
     });
 
     // SRV-4: record ownership with retries. Circle assigns the txId, so we

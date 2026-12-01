@@ -40,6 +40,8 @@ export function useWriteContract() {
       args?: readonly unknown[];
       value?: bigint;
       chainId?: number;
+      /** Stable id so a retry replays the same Circle tx instead of deploying again. */
+      idempotencyKey?: string;
     }): Promise<`0x${string}`> => {
       setIsPending(true);
       setError(null);
@@ -57,6 +59,7 @@ export function useWriteContract() {
               args: params.args ? Array.from(params.args) : [],
               value: params.value?.toString(),
               chainId: params.chainId ?? chainId,
+              idempotencyKey: params.idempotencyKey,
             },
             bigintReplacer
           ),

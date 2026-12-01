@@ -16,6 +16,7 @@ import {
 } from '@circle-fin/developer-controlled-wallets';
 import { formatEther } from 'viem';
 import { db, firebaseAvailable } from './firebase';
+import { resolveCirclePoll } from './circle-tx-state';
 
 // ── Client singleton ────────────────────────────────────────────────────────
 
@@ -269,9 +270,17 @@ export interface TxRequest {
   /**
    * If true, return as soon as Circle accepts the tx — caller is responsible
    * for polling `getTransactionStatus(txId)` until terminal. Defaults to false
-   * (sync path: poll up to 60s and throw if not COMPLETE).
+   * (sync path: poll up to 60s and return once the tx is on-chain).
    */
   async?: boolean;
+  /**
+   * Stable id for this logical action. Passed through to Circle so a retry
+   * of the same create replays the original transaction instead of deploying
+   * another contract. UUID-shaped; the route validates it.
+   */
+  idempotencyKey?: string;
+  /** Fired once Circle accepts the tx and before we poll. Persist the id here. */
+  onAccepted?: (info: { txId: string }) => Promise<void> | void;
 }
 
 export interface TxResult {
@@ -280,11 +289,13 @@ export interface TxResult {
   state: string;
 }
 
-const TERMINAL_STATES = new Set(['COMPLETE', 'FAILED', 'CANCELLED', 'DENIED']);
-
 /**
  * Execute a contract call via Circle's developer-controlled wallet.
  * The server signs and broadcasts — no client-side key material needed.
+ *
+ * Success is CONFIRMED or COMPLETE. CONFIRMED already means the tx is in a
+ * block; waiting only for COMPLETE timed out real Sepolia creates and the
+ * 500 made users deploy duplicates.
  */
 export async function executeTransaction(req: TxRequest): Promise<TxResult> {
   const client = getClient();
@@ -321,6 +332,7 @@ export async function executeTransaction(req: TxRequest): Promise<TxResult> {
     callData: req.calldata,
     contractAddress: req.contractAddress,
     ...(amount ? { amount } : {}),
+    ...(req.idempotencyKey ? { idempotencyKey: req.idempotencyKey } : {}),
     fee: { type: 'level', config: { feeLevel: 'MEDIUM' } },
   });
 
@@ -330,29 +342,46 @@ export async function executeTransaction(req: TxRequest): Promise<TxResult> {
   }
 
   let state = txResp.data?.state ?? 'INITIATED';
+  // The create call only returns id + state. The hash shows up on getTransaction
+  // once the tx is SENT/CONFIRMED. Keep the last hash we've seen — a later poll
+  // that omits txHash must not wipe it, or a confirmed deploy looks hash-less
+  // and the caller submits another one.
   let txHash: string | undefined;
 
+  if (req.onAccepted) {
+    try {
+      await req.onAccepted({ txId });
+    } catch (err) {
+      console.error(`[circle] onAccepted failed for tx ${txId} (tx is in-flight):`, err);
+    }
+  }
+
   // Async path: caller will poll via getTransactionStatus. Useful for slow
-  // networks where the sync 60s budget isn't enough and we'd otherwise throw
-  // on a tx that actually lands.
+  // networks where the sync 60s budget isn't enough.
   if (req.async) {
     return { txId, txHash, state };
   }
 
-  // Sync path: poll for completion (max 60 seconds) and throw if not COMPLETE.
+  // Sync path: poll until the tx is on-chain (CONFIRMED or COMPLETE) or a
+  // terminal failure, up to 60s. CONFIRMED + hash returns immediately.
   const deadline = Date.now() + 60_000;
-  while (!TERMINAL_STATES.has(state) && Date.now() < deadline) {
+  while (true) {
+    const decision = resolveCirclePoll({
+      state,
+      txHash,
+      timedOut: Date.now() >= deadline,
+    });
+    if (decision.action === 'return') {
+      return { txId, txHash, state };
+    }
+    if (decision.action === 'fail') {
+      throw new Error(decision.message);
+    }
     await new Promise((r) => setTimeout(r, 2000));
     const poll = await client.getTransaction({ id: txId });
     state = poll.data?.transaction?.state ?? state;
-    txHash = poll.data?.transaction?.txHash ?? undefined;
+    txHash = poll.data?.transaction?.txHash ?? txHash;
   }
-
-  if (state !== 'COMPLETE') {
-    throw new Error(`Transaction ended in state: ${state}`);
-  }
-
-  return { txId, txHash, state };
 }
 
 /**
