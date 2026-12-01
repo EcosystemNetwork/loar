@@ -21,11 +21,9 @@ import {
 import {
   CREATOR_KINDS,
   ENTITY_RELATION_TYPES,
-  IDENTITY_LOCKS,
   REFERENCE_SLOTS,
   type EntityKind,
   type EntityRelationType,
-  type IdentityLock,
   type ReferenceSlot,
 } from '../entities/entities.types';
 import { SHOT_PRESETS, STYLE_PRESETS } from '../../services/scene-controls/types';
@@ -34,6 +32,8 @@ import { compileScene } from '../../services/pipeline/compile';
 import {
   createEpisode,
   createStudioUniverse,
+  deleteStudioUniverse,
+  uploadPipelineBytes,
   getEpisodeForOwner,
   listCanon,
   listEpisodes,
@@ -50,7 +50,6 @@ const relationTypes = ENTITY_RELATION_TYPES as unknown as [
   ...EntityRelationType[],
 ];
 const slots = REFERENCE_SLOTS as unknown as [ReferenceSlot, ...ReferenceSlot[]];
-const locks = IDENTITY_LOCKS as unknown as [IdentityLock, ...IdentityLock[]];
 const stylePresetIds = Object.keys(STYLE_PRESETS) as [string, ...string[]];
 const shotPresetIds = Object.keys(SHOT_PRESETS) as [string, ...string[]];
 
@@ -152,7 +151,14 @@ export const pipelineRouter = router({
                 .array(z.object({ url: z.string().url(), slot: z.enum(slots).optional() }))
                 .max(12)
                 .optional(),
-              locks: z.record(z.enum(locks), z.boolean()).optional(),
+              locks: z
+                .object({
+                  face: z.boolean().optional().default(false),
+                  costume: z.boolean().optional().default(false),
+                  colors: z.boolean().optional().default(false),
+                  silhouette: z.boolean().optional().default(false),
+                })
+                .optional(),
               identityStrength: z.number().min(0).max(1).optional(),
             })
           )
@@ -291,7 +297,10 @@ export const pipelineRouter = router({
       z.object({
         universeId: z.string().min(1).max(200),
         kind: z.enum(['still', 'clip', 'voice']),
-        url: z.string().url(),
+        url: z.string().url().optional(),
+        dataBase64: z.string().min(1).max(16_000_000).optional(),
+        filename: z.string().min(1).max(200).optional(),
+        mimeType: z.string().min(1).max(120).optional(),
         title: z.string().max(200).optional(),
         prompt: z.string().max(8000).optional(),
         model: z.string().max(120).optional(),
@@ -304,13 +313,39 @@ export const pipelineRouter = router({
       })
     )
     .mutation(({ ctx, input }) =>
-      run(() =>
-        registerAsset(ctx.user.uid, {
+      run(() => {
+        if (!input.url && !input.dataBase64) {
+          throw new PipelineError('BAD_REQUEST', 'Provide url or dataBase64');
+        }
+        return registerAsset(ctx.user.uid, {
           ...input,
           referenceSlot: input.referenceSlot as (typeof REFERENCE_SLOTS)[number] | undefined,
-        })
-      )
+        });
+      })
     ),
+
+  /**
+   * Store a file the caller cannot publish at a public https URL (for
+   * example a still that only exists in a private Drive folder). Returns a
+   * public URL suitable for registerAsset and for reference images.
+   * Decoded size limit is 12MB.
+   */
+  uploadAsset: protectedProcedure
+    .use(requirePermission('pipeline.studio'))
+    .input(
+      z.object({
+        dataBase64: z.string().min(1).max(16_000_000),
+        filename: z.string().min(1).max(200),
+        mimeType: z.string().min(1).max(120),
+      })
+    )
+    .mutation(({ ctx, input }) => run(() => uploadPipelineBytes(ctx.user.uid, input))),
+
+  /** Delete an off-chain studio universe the caller owns. On-chain universes are refused. */
+  deleteUniverse: protectedProcedure
+    .use(requirePermission('pipeline.studio'))
+    .input(z.object({ universeId: z.string().min(1).max(200) }))
+    .mutation(({ ctx, input }) => run(() => deleteStudioUniverse(ctx.user.uid, input.universeId))),
 
   /**
    * Compile a scene and, when `execute` is true, run it through LOAR's

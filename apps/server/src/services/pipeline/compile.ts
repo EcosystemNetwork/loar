@@ -10,6 +10,7 @@
  *   - universeGenConfigs prefix, suffix, negatives, lore rules, ref images
  */
 import { db } from '../../lib/firebase';
+import { findOffChainNode } from '../../lib/offchain-nodes';
 import { isEvmAddress, normalizeUniverseId } from '../../lib/universe-id';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
 import { buildGenerationContext } from '../wiki-context';
@@ -281,14 +282,9 @@ async function defaultLoadEntity(id: string): Promise<Entity | null> {
 
 async function defaultLoadNode(universeId: string, nodeId: number) {
   if (!db) return null;
-  const snap = await db
-    .collection('offChainNodes')
-    .where('universeId', '==', universeId)
-    .where('nodeId', '==', nodeId)
-    .limit(1)
-    .get();
-  if (snap.empty) return null;
-  const data = snap.docs[0].data();
+  const snap = await findOffChainNode(universeId, nodeId);
+  if (!snap?.exists) return null;
+  const data = snap.data() ?? {};
   return {
     plot: asString(data.plot),
     title: asString(data.title),
