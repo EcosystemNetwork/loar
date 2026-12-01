@@ -649,15 +649,36 @@ export async function getIntent(id: string): Promise<BridgeIntent | null> {
   return doc.exists ? (doc.data() as BridgeIntent) : null;
 }
 
+/** Whether a destination retry may broadcast another mint. */
+export function bridgeDestinationAction(intent: {
+  state: string;
+  destinationTxRef?: string;
+}): 'noop' | 'record-only' | 'mint' {
+  if (intent.state !== 'pending_destination') return 'noop';
+  if (intent.destinationTxRef) return 'record-only';
+  return 'mint';
+}
+
 /**
  * Finish a bridge whose source transfer already landed. Errors stay in
  * `pending_destination` (never `completed`) so a later retry can mint the
- * destination. Dust is not marked completed.
+ * destination. Dust is not marked completed. A recorded destination tx is
+ * not minted again.
  */
 async function settleDestination(intent: BridgeIntent): Promise<BridgeIntent> {
   const cfg = getConfig();
   if (!cfg) throw new Error('Custodial bridge not configured');
-  if (intent.state !== 'pending_destination') return intent;
+  const action = bridgeDestinationAction(intent);
+  if (action === 'noop') return intent;
+  if (action === 'record-only') {
+    // A previous attempt already broadcast the destination mint. Retrying
+    // must not mint a second time if the status write was the part that failed.
+    intent.state = 'completed';
+    intent.error = undefined;
+    intent.updatedAt = Date.now();
+    await saveIntent(intent);
+    return intent;
+  }
   try {
     if (intent.direction === 'sol_to_evm') {
       const evmAmount = BigInt(intent.amountBaseUnits) * SCALE_DIFF;

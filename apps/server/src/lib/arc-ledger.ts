@@ -76,7 +76,9 @@ export interface ArcPaySendResult {
 }
 
 /**
- * Debit the caller, then send. A failed send is credited back.
+ * Debit the caller, then send. A failed send is NOT credited back: the RPC
+ * can throw after the node has already accepted the transaction, and a refund
+ * would let the caller spend the same balance twice.
  * The send callback must not be invoked when the debit fails.
  */
 export async function executeGuardedArcPay(args: {
@@ -97,13 +99,68 @@ export async function executeGuardedArcPay(args: {
       err instanceof Error ? err.message : 'Arc ledger unavailable'
     );
   }
-  try {
-    const result = await args.send();
-    return { ...result, amountRaw: amountRaw.toString() };
-  } catch (err) {
-    await args.store.credit(args.uid, amountRaw).catch(() => {
-      /* refund failure is logged by the caller; the debit already happened */
-    });
-    throw err;
+  const result = await args.send();
+  return { ...result, amountRaw: amountRaw.toString() };
+}
+
+const TRANSFER_SELECTOR = 'a9059cbb';
+const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+
+export interface DirectDepositTx {
+  from: string;
+  to: string | null;
+  input: string;
+}
+
+export interface DirectDepositLog {
+  address: string;
+  topics: readonly string[];
+  data: string;
+}
+
+/**
+ * Amount of a direct ERC-20 `transfer` from `payer` to `payTo` on `usdc`.
+ * Returns null for any other call, including transferWithAuthorization, a
+ * transfer from someone else, or a router transaction that merely contains
+ * a matching log. The credited amount is the calldata value, and only when
+ * a Transfer log from that exact sender matches it — extra logs do not add.
+ */
+export function directUsdcDepositRaw(args: {
+  tx: DirectDepositTx;
+  logs: readonly DirectDepositLog[];
+  payer: string;
+  payTo: string;
+  usdc: string;
+}): bigint | null {
+  const payer = args.payer.toLowerCase();
+  const payTo = args.payTo.toLowerCase();
+  const usdc = args.usdc.toLowerCase();
+  if (!args.tx.to || args.tx.from.toLowerCase() !== payer || args.tx.to.toLowerCase() !== usdc) {
+    return null;
   }
+  const input = args.tx.input.toLowerCase().replace(/^0x/, '');
+  if (!input.startsWith(TRANSFER_SELECTOR) || input.length !== 8 + 64 + 64) return null;
+  const toAddr = `0x${input.slice(8 + 24, 8 + 64)}`;
+  if (toAddr !== payTo) return null;
+  let amount: bigint;
+  try {
+    amount = BigInt(`0x${input.slice(8 + 64)}`);
+  } catch {
+    return null;
+  }
+  if (amount <= 0n) return null;
+  const fromTopic = `0x${payer.slice(2).padStart(64, '0')}`;
+  const toTopic = `0x${payTo.slice(2).padStart(64, '0')}`;
+  const matched = args.logs.some((log) => {
+    if (log.address.toLowerCase() !== usdc) return false;
+    if (log.topics[0]?.toLowerCase() !== TRANSFER_TOPIC) return false;
+    if (log.topics[1]?.toLowerCase() !== fromTopic) return false;
+    if (log.topics[2]?.toLowerCase() !== toTopic) return false;
+    try {
+      return BigInt(log.data) === amount;
+    } catch {
+      return false;
+    }
+  });
+  return matched ? amount : null;
 }

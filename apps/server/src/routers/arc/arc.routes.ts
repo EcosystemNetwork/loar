@@ -15,7 +15,7 @@ import {
   getUsdcBalance,
   isArcConfigured,
   arcTxUrl,
-  verifyUsdcPayment,
+  readDirectUsdcDeposit,
   ARC_TESTNET_ID,
   ARC_USDC,
 } from '../../lib/arc';
@@ -55,20 +55,27 @@ export const arcRouter = router({
           message: 'Arc is not configured on this server (PRIVATE_KEY / KMS_KEY_ID missing).',
         });
       }
-      const account = await getSignerAccount();
-      const verified = await verifyUsdcPayment({
-        txHash: input.txHash,
-        payTo: account.address,
-        minUsdc: '0.000001',
-      });
-      if (!verified) {
+      const payer = (ctx.user.address || ctx.user.uid).toLowerCase();
+      if (!/^0x[0-9a-f]{40}$/.test(payer)) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
-          message: 'No confirmed USDC transfer to the platform signer in that transaction',
+          message: 'Arc deposits require an EVM wallet session',
+        });
+      }
+      const account = await getSignerAccount();
+      const amountRaw = await readDirectUsdcDeposit({
+        txHash: input.txHash,
+        payer,
+        payTo: account.address,
+      });
+      if (amountRaw === null) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Deposit must be a direct USDC transfer from this wallet to the platform signer',
         });
       }
       try {
-        await creditVerifiedArcDeposit(ctx.user.uid, input.txHash, verified.amountRaw);
+        await creditVerifiedArcDeposit(ctx.user.uid, input.txHash, amountRaw);
       } catch (err) {
         if (err instanceof ArcPayError) {
           throw new TRPCError({
@@ -78,7 +85,7 @@ export const arcRouter = router({
         }
         throw err;
       }
-      return { txHash: input.txHash, amountRaw: verified.amountRaw.toString() };
+      return { txHash: input.txHash, amountRaw: amountRaw.toString() };
     }),
 
   /** Pay another agent (or address) in USDC on Arc. */

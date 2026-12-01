@@ -3,7 +3,12 @@ import { Hono } from 'hono';
 import { permissionsAreSubset } from '../lib/apiKeys';
 import { isBlockedIp } from '../lib/url-validator';
 import { authRoutes, gatewayServiceKeyMatches } from '../routes/auth';
-import { reserveCapUsage, splAmountFromEvmWei, BridgeLimitError } from '../lib/bridge-custodial';
+import {
+  reserveCapUsage,
+  splAmountFromEvmWei,
+  BridgeLimitError,
+  bridgeDestinationAction,
+} from '../lib/bridge-custodial';
 
 describe('api key scope escalation', () => {
   it('refuses to let a read key mint mcp_server', () => {
@@ -88,6 +93,14 @@ describe('bridge caps and dust', () => {
         globalMax,
       })
     ).toThrow(BridgeLimitError);
+  });
+
+  it('does not mint again when a destination transaction was already recorded', () => {
+    expect(
+      bridgeDestinationAction({ state: 'pending_destination', destinationTxRef: '0xabc' })
+    ).toBe('record-only');
+    expect(bridgeDestinationAction({ state: 'pending_destination' })).toBe('mint');
+    expect(bridgeDestinationAction({ state: 'completed', destinationTxRef: '0xabc' })).toBe('noop');
   });
 
   it('treats sub-1 LOAR wei as dust on the way to Solana', () => {

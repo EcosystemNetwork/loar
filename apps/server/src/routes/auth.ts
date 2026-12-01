@@ -154,8 +154,12 @@ authRoutes.post('/verify', async (c) => {
     );
     const token = await issueSessionToken(address);
 
-    // Set httpOnly cookie — JS cannot read this
-    setSessionCookie(c, token);
+    // Browser sessions get the cookie. The gateway's service-key call only
+    // needs the verified address in the JSON body; putting a session cookie
+    // on that response would hand a browser session to anyone holding the key.
+    if (!gatewayAuthed) {
+      setSessionCookie(c, token);
+    }
 
     // Decode expiry for client UI (not secret — just a timestamp)
     const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString());

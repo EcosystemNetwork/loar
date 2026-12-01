@@ -27,6 +27,7 @@ import {
   type Hex,
 } from 'viem';
 import { getSignerAccount } from './signer';
+import { directUsdcDepositRaw } from './arc-ledger';
 
 // ── Chain + token config ─────────────────────────────────────────────────────
 
@@ -208,6 +209,41 @@ export async function verifyUsdcPayment(args: {
     /* ignore */
   }
   return null;
+}
+
+/**
+ * A deposit is a top-level ERC-20 transfer from the authenticated wallet to
+ * the platform signer. Other people's transfers, and x402
+ * transferWithAuthorization calls, are not credits.
+ */
+export async function readDirectUsdcDeposit(args: {
+  txHash: string;
+  payer: string;
+  payTo: string;
+}): Promise<bigint | null> {
+  const pc = publicClient();
+  let tx: Awaited<ReturnType<ReturnType<typeof publicClient>['getTransaction']>>;
+  let receipt: Awaited<ReturnType<ReturnType<typeof publicClient>['getTransactionReceipt']>>;
+  try {
+    [tx, receipt] = await Promise.all([
+      pc.getTransaction({ hash: args.txHash as Hex }),
+      pc.getTransactionReceipt({ hash: args.txHash as Hex }),
+    ]);
+  } catch {
+    return null;
+  }
+  if (!tx || !receipt || receipt.status !== 'success') return null;
+  return directUsdcDepositRaw({
+    tx: { from: tx.from, to: tx.to ?? null, input: tx.input },
+    logs: receipt.logs.map((log) => ({
+      address: log.address,
+      topics: log.topics,
+      data: log.data,
+    })),
+    payer: args.payer,
+    payTo: args.payTo,
+    usdc: ARC_USDC,
+  });
 }
 
 // ── EIP-3009 (transferWithAuthorization) — x402 canonical settlement ──────────
