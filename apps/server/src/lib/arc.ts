@@ -27,7 +27,12 @@ import {
   type Hex,
 } from 'viem';
 import { getSignerAccount } from './signer';
-import { directUsdcDepositRaw } from './arc-ledger';
+import {
+  ArcPayError,
+  depositConfirmationsRequired,
+  depositHasFinality,
+  directUsdcDepositRaw,
+} from './arc-ledger';
 
 // ── Chain + token config ─────────────────────────────────────────────────────
 
@@ -233,6 +238,13 @@ export async function readDirectUsdcDeposit(args: {
     return null;
   }
   if (!tx || !receipt || receipt.status !== 'success') return null;
+  const head = await pc.getBlockNumber();
+  if (!depositHasFinality(receipt.blockNumber, head)) {
+    throw new ArcPayError(
+      'NOT_FINAL',
+      `deposit needs ${depositConfirmationsRequired()} confirmations before it can be credited`
+    );
+  }
   return directUsdcDepositRaw({
     tx: { from: tx.from, to: tx.to ?? null, input: tx.input },
     logs: receipt.logs.map((log) => ({

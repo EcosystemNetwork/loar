@@ -3,7 +3,13 @@
  * a payment must not fall through to the platform signer.
  */
 import { db, firebaseAvailable } from './firebase';
-import { ArcPayError, type ArcBalanceStore } from './arc-ledger';
+import {
+  ArcPayError,
+  dailyPayCapRaw,
+  debitWithDailyCap,
+  utcDay,
+  type ArcBalanceStore,
+} from './arc-ledger';
 
 function balanceRef(uid: string) {
   if (!firebaseAvailable || !db) {
@@ -21,15 +27,29 @@ export const firestoreArcBalanceStore: ArcBalanceStore = {
 
   async debit(uid: string, amount: bigint): Promise<void> {
     const ref = balanceRef(uid);
+    const day = utcDay();
+    const dailyCap = dailyPayCapRaw();
     await db!.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
-      const current = BigInt(snap.data()?.balanceRaw ?? '0');
-      if (current < amount) {
-        throw new ArcPayError('INSUFFICIENT_BALANCE', 'insufficient Arc USDC balance');
-      }
+      const data = snap.data();
+      const next = debitWithDailyCap(
+        {
+          balanceRaw: BigInt(data?.balanceRaw ?? '0'),
+          spentDay: String(data?.spentDay ?? ''),
+          spentRaw: BigInt(data?.spentRaw ?? '0'),
+        },
+        amount,
+        day,
+        dailyCap
+      );
       tx.set(
         ref,
-        { balanceRaw: (current - amount).toString(), updatedAt: new Date() },
+        {
+          balanceRaw: next.balanceRaw.toString(),
+          spentDay: next.spentDay,
+          spentRaw: next.spentRaw.toString(),
+          updatedAt: new Date(),
+        },
         { merge: true }
       );
     });
@@ -83,21 +103,31 @@ export async function creditVerifiedArcDeposit(
 export function memoryArcBalanceStore(initial: Record<string, bigint> = {}): ArcBalanceStore & {
   balances: Map<string, bigint>;
 } {
-  const balances = new Map<string, bigint>(Object.entries(initial));
+  const rows = new Map<string, { balanceRaw: bigint; spentDay: string; spentRaw: bigint }>();
+  for (const [uid, balanceRaw] of Object.entries(initial)) {
+    rows.set(uid, { balanceRaw, spentDay: '', spentRaw: 0n });
+  }
+  const balances = {
+    get(uid: string) {
+      return rows.get(uid)?.balanceRaw ?? 0n;
+    },
+    set(uid: string, balanceRaw: bigint) {
+      const row = rows.get(uid) ?? { balanceRaw: 0n, spentDay: '', spentRaw: 0n };
+      rows.set(uid, { ...row, balanceRaw });
+    },
+  } as Map<string, bigint>;
   return {
     balances,
     async getBalanceRaw(uid: string) {
-      return balances.get(uid) ?? 0n;
+      return rows.get(uid)?.balanceRaw ?? 0n;
     },
     async debit(uid: string, amount: bigint) {
-      const current = balances.get(uid) ?? 0n;
-      if (current < amount) {
-        throw new ArcPayError('INSUFFICIENT_BALANCE', 'insufficient Arc USDC balance');
-      }
-      balances.set(uid, current - amount);
+      const row = rows.get(uid) ?? { balanceRaw: 0n, spentDay: '', spentRaw: 0n };
+      rows.set(uid, debitWithDailyCap(row, amount, utcDay(), dailyPayCapRaw()));
     },
     async credit(uid: string, amount: bigint) {
-      balances.set(uid, (balances.get(uid) ?? 0n) + amount);
+      const row = rows.get(uid) ?? { balanceRaw: 0n, spentDay: '', spentRaw: 0n };
+      rows.set(uid, { ...row, balanceRaw: row.balanceRaw + amount });
     },
   };
 }

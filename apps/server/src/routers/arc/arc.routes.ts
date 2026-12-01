@@ -63,18 +63,21 @@ export const arcRouter = router({
         });
       }
       const account = await getSignerAccount();
-      const amountRaw = await readDirectUsdcDeposit({
-        txHash: input.txHash,
-        payer,
-        payTo: account.address,
-      });
-      if (amountRaw === null) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'Deposit must be a direct USDC transfer from this wallet to the platform signer',
-        });
-      }
+      let amountRaw: bigint;
       try {
+        const credited = await readDirectUsdcDeposit({
+          txHash: input.txHash,
+          payer,
+          payTo: account.address,
+        });
+        if (credited === null) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message:
+              'Deposit must be a direct USDC transfer from this wallet to the platform signer',
+          });
+        }
+        amountRaw = credited;
         await creditVerifiedArcDeposit(ctx.user.uid, input.txHash, amountRaw);
       } catch (err) {
         if (err instanceof ArcPayError) {

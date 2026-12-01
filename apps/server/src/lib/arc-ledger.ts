@@ -19,13 +19,17 @@ export class ArcPayError extends Error {
       | 'EXCEEDS_CAP'
       | 'INSUFFICIENT_BALANCE'
       | 'FORBIDDEN'
-      | 'LEDGER_UNAVAILABLE',
+      | 'LEDGER_UNAVAILABLE'
+      | 'NOT_FINAL',
     message: string
   ) {
     super(message);
     this.name = 'ArcPayError';
   }
 }
+
+/** Default per-user daily withdrawal cap: 500 USDC. Override with ARC_PAY_DAILY_MAX_USDC. */
+const DEFAULT_DAILY_USDC = '500';
 
 export function maxPayRaw(): bigint {
   const raw = process.env.ARC_PAY_MAX_USDC || DEFAULT_MAX_USDC;
@@ -36,6 +40,72 @@ export function maxPayRaw(): bigint {
   } catch {
     return parseUnits(DEFAULT_MAX_USDC, USDC_DECIMALS);
   }
+}
+
+export function dailyPayCapRaw(): bigint {
+  const raw = process.env.ARC_PAY_DAILY_MAX_USDC || DEFAULT_DAILY_USDC;
+  try {
+    const parsed = parseUnits(raw, USDC_DECIMALS);
+    if (parsed <= 0n) return parseUnits(DEFAULT_DAILY_USDC, USDC_DECIMALS);
+    return parsed;
+  } catch {
+    return parseUnits(DEFAULT_DAILY_USDC, USDC_DECIMALS);
+  }
+}
+
+export function utcDay(now = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+export interface DailySpendState {
+  balanceRaw: bigint;
+  spentDay: string;
+  spentRaw: bigint;
+}
+
+/** Debit `amount` against the balance and the UTC-day withdrawal cap. */
+export function debitWithDailyCap(
+  state: DailySpendState,
+  amount: bigint,
+  day: string,
+  dailyCap: bigint
+): DailySpendState {
+  const spent = state.spentDay === day ? state.spentRaw : 0n;
+  if (spent + amount > dailyCap) {
+    throw new ArcPayError(
+      'EXCEEDS_CAP',
+      `daily Arc withdrawal cap of ${formatUnits(dailyCap, USDC_DECIMALS)} USDC exceeded`
+    );
+  }
+  if (state.balanceRaw < amount) {
+    throw new ArcPayError('INSUFFICIENT_BALANCE', 'insufficient Arc USDC balance');
+  }
+  return {
+    balanceRaw: state.balanceRaw - amount,
+    spentDay: day,
+    spentRaw: spent + amount,
+  };
+}
+
+/** Confirmations including the transaction's own block. */
+export function confirmationDepth(txBlock: bigint, headBlock: bigint): number {
+  if (headBlock < txBlock) return 0;
+  const depth = headBlock - txBlock + 1n;
+  return depth > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(depth);
+}
+
+export function depositConfirmationsRequired(): number {
+  const n = Number(process.env.ARC_DEPOSIT_CONFIRMATIONS ?? '12');
+  if (!Number.isInteger(n) || n < 1) return 12;
+  return n;
+}
+
+export function depositHasFinality(
+  txBlock: bigint,
+  headBlock: bigint,
+  required = depositConfirmationsRequired()
+): boolean {
+  return confirmationDepth(txBlock, headBlock) >= required;
 }
 
 export function parsePayAmount(amountUsdc: string): bigint {

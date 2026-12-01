@@ -18,6 +18,10 @@ BLOCKED_IPS.addSubnet('192.168.0.0', 16, 'ipv4');
 BLOCKED_IPS.addAddress('::1', 'ipv6');
 BLOCKED_IPS.addSubnet('fc00::', 7, 'ipv6');
 BLOCKED_IPS.addSubnet('fe80::', 10, 'ipv6');
+// 6to4 and NAT64 embed IPv4 addresses, so a public-looking IPv6 prefix can
+// still reach an internal IPv4 target.
+BLOCKED_IPS.addSubnet('2002::', 16, 'ipv6');
+BLOCKED_IPS.addSubnet('64:ff9b::', 96, 'ipv6');
 // IPv4-mapped forms of the private ranges. A single ::ffff:0:0/96 rule
 // also matches every IPv4 address, because Node checks IPv4 inputs against
 // IPv6 rules.

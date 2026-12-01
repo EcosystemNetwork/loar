@@ -29,9 +29,11 @@ export const authRoutes = new Hono();
  * Shared secret the MCP gateway sends on server-to-server SIWE verify.
  * Browsers never have this header. A missing Origin is allowed only when it matches.
  */
+export const MIN_GATEWAY_SERVICE_KEY_LENGTH = 32;
+
 export function gatewayServiceKeyMatches(provided: string | undefined): boolean {
   const expected = process.env.MCP_GATEWAY_SERVICE_KEY;
-  if (!expected || !provided) return false;
+  if (!expected || expected.length < MIN_GATEWAY_SERVICE_KEY_LENGTH || !provided) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(provided);
   if (a.length !== b.length) return false;

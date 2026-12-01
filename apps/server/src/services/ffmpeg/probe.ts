@@ -18,6 +18,26 @@ import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
 
+/**
+ * Flags that keep ffprobe/ffmpeg from following a playlist, concat script, or
+ * subfile inside a downloaded (or caller-supplied) local path. `file` is the
+ * only protocol; the demuxer list excludes concat, hls, and dash; empty
+ * allowed extensions stop a playlist demuxer from opening extra segments.
+ */
+export const LOCAL_PROBE_FORMATS =
+  'mov,matroska,avi,flv,mpegts,gif,image2,png_pipe,apng,ogg,wav,mp3,aac';
+
+export function localProbeGuard(): string[] {
+  return [
+    '-protocol_whitelist',
+    'file',
+    '-format_whitelist',
+    LOCAL_PROBE_FORMATS,
+    '-allowed_extensions',
+    'none',
+  ];
+}
+
 export interface VideoProbe {
   width: number;
   height: number;
@@ -104,6 +124,7 @@ export async function probeVideo(input: string, timeoutMs = 30_000): Promise<Vid
     const args = [
       '-v',
       'error',
+      ...localProbeGuard(),
       '-select_streams',
       'v:0',
       '-show_entries',
@@ -132,6 +153,7 @@ export async function extractFramePng(
   const args = [
     '-v',
     'error',
+    ...localProbeGuard(),
     '-ss',
     String(Math.max(0, atSec)),
     '-i',
@@ -164,6 +186,7 @@ export async function probeHasAudio(input: string, timeoutMs = 30_000): Promise<
     const args = [
       '-v',
       'error',
+      ...localProbeGuard(),
       '-select_streams',
       'a:0',
       '-show_entries',
@@ -190,6 +213,7 @@ export async function probeAudioChannels(input: string, timeoutMs = 30_000): Pro
     const args = [
       '-v',
       'error',
+      ...localProbeGuard(),
       '-select_streams',
       'a:0',
       '-show_entries',

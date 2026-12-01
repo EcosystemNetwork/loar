@@ -294,11 +294,7 @@ contract AdPlacement is
         require(msg.sender == liveCreator || msg.sender == platform, "Not authorized");
         require(slot.currentBidder != address(0), "No bids");
         if (slot.episodesRemaining == 0) revert NoImpressionsRemaining();
-        // Stored as id+1 because sponsorship ids start at 0.
-        uint256 existingPacked = activeSponsorshipOfSlot[slotId];
-        if (existingPacked != 0 && sponsorships[existingPacked - 1].active) {
-            revert SlotAlreadySponsored();
-        }
+        if (_slotHasActiveSponsorship(slotId)) revert SlotAlreadySponsored();
 
         // Cache values before clearing state (CEI pattern)
         address bidder = slot.currentBidder;
@@ -327,6 +323,23 @@ contract AdPlacement is
         }
 
         emit SponsorshipActivated(sponsorshipId, slotId, bidder);
+    }
+
+    /// @dev The upgrade that added `activeSponsorshipOfSlot` leaves it empty
+    ///      for sponsorships that already exist. Those must still block a
+    ///      second sale until they finish.
+    function _slotHasActiveSponsorship(uint256 slotId) internal view returns (bool) {
+        uint256 packed = activeSponsorshipOfSlot[slotId];
+        if (packed != 0) return sponsorships[packed - 1].active;
+        uint256 n = nextSponsorshipId;
+        for (uint256 i = 0; i < n;) {
+            Sponsorship storage sp = sponsorships[i];
+            if (sp.active && sp.adSlotId == slotId) return true;
+            unchecked {
+                ++i;
+            }
+        }
+        return false;
     }
 
     /// @notice Record an ad impression (called by platform per episode)

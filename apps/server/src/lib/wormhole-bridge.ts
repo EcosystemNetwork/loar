@@ -235,7 +235,7 @@ export async function initiateBridgeTransfer(
         ? 'submitted'
         : intent.state === 'failed'
           ? 'failed'
-          : intent.state === 'pending_destination'
+          : intent.state === 'pending_destination' || intent.state === 'settling'
             ? 'pending_destination'
             : 'completed',
     error: intent.error,
@@ -273,6 +273,7 @@ export async function getBridgeStatus(args: {
     const stateMap: Record<string, BridgeStatus['state']> = {
       pending_source: 'pending_source',
       pending_destination: 'pending_destination',
+      settling: 'pending_destination',
       completed: 'completed',
       failed: 'failed',
     };

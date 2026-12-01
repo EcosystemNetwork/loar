@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   ArcPayError,
+  confirmationDepth,
+  depositConfirmationsRequired,
+  depositHasFinality,
   directUsdcDepositRaw,
   executeGuardedArcPay,
   parsePayAmount,
@@ -53,6 +56,37 @@ describe('arc.pay custodial guard', () => {
     ).rejects.toThrow('rpc down');
     expect(send).toHaveBeenCalledOnce();
     expect(await store.getBalanceRaw('user')).toBe(110_000_000n);
+  });
+
+  it('stops a second withdrawal once the daily cap is spent', async () => {
+    const previous = process.env.ARC_PAY_DAILY_MAX_USDC;
+    process.env.ARC_PAY_DAILY_MAX_USDC = '30';
+    try {
+      const store = memoryArcBalanceStore({ user: 1_000_000_000n });
+      const send = vi.fn().mockResolvedValue({ txHash: '0x1', amountRaw: '20000000' });
+      await executeGuardedArcPay({ uid: 'user', amountUsdc: '20', store, send });
+      await expect(
+        executeGuardedArcPay({ uid: 'user', amountUsdc: '20', store, send })
+      ).rejects.toMatchObject({ code: 'EXCEEDS_CAP' });
+      expect(send).toHaveBeenCalledOnce();
+      expect(await store.getBalanceRaw('user')).toBe(980_000_000n);
+    } finally {
+      if (previous === undefined) delete process.env.ARC_PAY_DAILY_MAX_USDC;
+      else process.env.ARC_PAY_DAILY_MAX_USDC = previous;
+    }
+  });
+
+  it('credits a deposit only after the confirmation depth', () => {
+    expect(confirmationDepth(100n, 100n)).toBe(1);
+    expect(confirmationDepth(100n, 110n)).toBe(11);
+    expect(confirmationDepth(100n, 99n)).toBe(0);
+    expect(depositHasFinality(100n, 110n, 12)).toBe(false);
+    expect(depositHasFinality(100n, 111n, 12)).toBe(true);
+    const previous = process.env.ARC_DEPOSIT_CONFIRMATIONS;
+    process.env.ARC_DEPOSIT_CONFIRMATIONS = '0';
+    expect(depositConfirmationsRequired()).toBe(12);
+    if (previous === undefined) delete process.env.ARC_DEPOSIT_CONFIRMATIONS;
+    else process.env.ARC_DEPOSIT_CONFIRMATIONS = previous;
   });
 
   it('debits exactly the sent amount for a funded caller', async () => {

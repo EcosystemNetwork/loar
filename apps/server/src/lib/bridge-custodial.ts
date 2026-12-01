@@ -49,6 +49,7 @@ import {
   TOKEN_2022_PROGRAM_ID,
   ASSOCIATED_TOKEN_PROGRAM_ID,
 } from '@solana/spl-token';
+import { FieldValue, type DocumentReference } from 'firebase-admin/firestore';
 import { createPublicClient, encodeFunctionData, getAddress, http, parseUnits } from 'viem';
 import {
   activeCluster,
@@ -248,7 +249,12 @@ export async function bootstrapBridgeSigners(): Promise<{
 // ── Bridge intent persistence ───────────────────────────────────────────────
 
 export type BridgeDirection = 'sol_to_evm' | 'evm_to_sol';
-export type BridgeState = 'pending_source' | 'pending_destination' | 'completed' | 'failed';
+export type BridgeState =
+  | 'pending_source'
+  | 'pending_destination'
+  | 'settling'
+  | 'completed'
+  | 'failed';
 
 export interface BridgeIntent {
   id: string;
@@ -260,6 +266,8 @@ export interface BridgeIntent {
   state: BridgeState;
   sourceTxRef?: string;
   destinationTxRef?: string;
+  /** Set when a destination mint has claimed the intent and not yet finished. */
+  settlingAt?: number;
   error?: string;
   /** Client-supplied idempotency key, hashed into the intent doc for replay protection. */
   idempotencyKey?: string;
@@ -564,7 +572,11 @@ export async function reconcileBridge(): Promise<BridgeReconciliation[]> {
     let count = 0;
     for (const doc of snap.docs) {
       const data = doc.data() as BridgeIntent;
-      if (data.state === 'pending_destination' || data.state === 'completed') {
+      if (
+        data.state === 'pending_destination' ||
+        data.state === 'settling' ||
+        data.state === 'completed'
+      ) {
         ledger += BigInt(data.amountBaseUnits);
         count++;
       }
@@ -620,21 +632,6 @@ export async function reconcileBridge(): Promise<BridgeReconciliation[]> {
  * returns the existing intent instead of creating a new one. Prevents
  * accidental double-spend from retries / double-clicks / network blips.
  */
-async function findExistingByIdempotencyKey(
-  userId: string,
-  idempotencyKey: string
-): Promise<BridgeIntent | null> {
-  const col = getCol();
-  if (!col) return null;
-  const snap = await col
-    .where('userId', '==', userId)
-    .where('idempotencyKey', '==', idempotencyKey)
-    .limit(1)
-    .get();
-  if (snap.empty) return null;
-  return snap.docs[0].data() as BridgeIntent;
-}
-
 const getCol = () => (firebaseAvailable ? db.collection('bridgeIntents') : null);
 
 async function saveIntent(intent: BridgeIntent): Promise<void> {
@@ -659,26 +656,221 @@ export function bridgeDestinationAction(intent: {
   return 'mint';
 }
 
+/** A settling claim older than this may be taken over. A saved destination tx is never reminted. */
+export const SETTLING_STALE_MS = 120_000;
+
+export type DestinationClaim = 'mint' | 'already-submitted' | 'busy' | 'noop';
+
+export function decideDestinationClaim(
+  intent: { state: string; destinationTxRef?: string; settlingAt?: number },
+  now: number,
+  staleMs = SETTLING_STALE_MS
+): DestinationClaim {
+  if (intent.destinationTxRef) return 'already-submitted';
+  if (intent.state === 'pending_destination') return 'mint';
+  if (intent.state === 'settling') {
+    if (intent.settlingAt !== undefined && now - intent.settlingAt >= staleMs) return 'mint';
+    return 'busy';
+  }
+  return 'noop';
+}
+
+export function commitIdempotentDecision(
+  prior: BridgeIntent | null,
+  next: BridgeIntent
+): { created: boolean; clearPrior: boolean; intent: BridgeIntent } {
+  if (prior && prior.state !== 'failed') {
+    return { created: false, clearPrior: false, intent: prior };
+  }
+  return { created: true, clearPrior: prior?.state === 'failed', intent: next };
+}
+
+/**
+ * In-memory stand-in for the Firestore transaction: overlapping commits and
+ * claims run one at a time and share `decideDestinationClaim`.
+ */
+export function memoryBridgeLocks() {
+  const intents = new Map<string, BridgeIntent>();
+  const locks = new Map<string, string>();
+  let chain: Promise<unknown> = Promise.resolve();
+  function exclusive<T>(fn: () => T): Promise<T> {
+    const run = chain.then(fn);
+    chain = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+  return {
+    intents,
+    commit(next: BridgeIntent): Promise<{ intent: BridgeIntent; created: boolean }> {
+      if (!next.idempotencyKey) {
+        intents.set(next.id, { ...next });
+        return Promise.resolve({ intent: next, created: true });
+      }
+      return exclusive(() => {
+        const key = `${next.userId}:${next.idempotencyKey}`;
+        const priorId = locks.get(key);
+        const prior = priorId ? (intents.get(priorId) ?? null) : null;
+        const decision = commitIdempotentDecision(prior, next);
+        if (!decision.created) return { intent: decision.intent, created: false };
+        if (decision.clearPrior && prior) {
+          intents.set(prior.id, { ...prior, idempotencyKey: undefined, updatedAt: next.updatedAt });
+        }
+        intents.set(next.id, { ...next });
+        locks.set(key, next.id);
+        return { intent: next, created: true };
+      });
+    },
+    claim(id: string, now: number): Promise<{ kind: 'mint' | 'done'; intent: BridgeIntent }> {
+      return exclusive(() => {
+        const current = intents.get(id);
+        if (!current) throw new Error('intent not found');
+        const decision = decideDestinationClaim(current, now);
+        if (decision === 'already-submitted') {
+          const done = {
+            ...current,
+            state: 'completed' as const,
+            error: undefined,
+            updatedAt: now,
+          };
+          intents.set(id, done);
+          return { kind: 'done' as const, intent: done };
+        }
+        if (decision !== 'mint') return { kind: 'done' as const, intent: current };
+        const claimed = {
+          ...current,
+          state: 'settling' as const,
+          settlingAt: now,
+          updatedAt: now,
+        };
+        intents.set(id, claimed);
+        return { kind: 'mint' as const, intent: claimed };
+      });
+    },
+  };
+}
+
 /**
  * Finish a bridge whose source transfer already landed. Errors stay in
  * `pending_destination` (never `completed`) so a later retry can mint the
  * destination. Dust is not marked completed. A recorded destination tx is
  * not minted again.
  */
+async function claimDestination(
+  intentId: string
+): Promise<{ kind: 'mint' | 'done'; intent: BridgeIntent }> {
+  if (!firebaseAvailable || !db) {
+    throw new BridgeLimitError(
+      'CAPS_UNAVAILABLE',
+      'bridge intent store unavailable — refusing mint'
+    );
+  }
+  const ref = db.collection('bridgeIntents').doc(intentId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new Error('intent not found');
+    const current = snap.data() as BridgeIntent;
+    const now = Date.now();
+    const decision = decideDestinationClaim(current, now);
+    if (decision === 'already-submitted') {
+      const done: BridgeIntent = {
+        ...current,
+        state: 'completed',
+        error: undefined,
+        updatedAt: now,
+      };
+      tx.set(ref, done, { merge: true });
+      return { kind: 'done' as const, intent: done };
+    }
+    if (decision !== 'mint') return { kind: 'done' as const, intent: current };
+    const claimed: BridgeIntent = {
+      ...current,
+      state: 'settling',
+      settlingAt: now,
+      updatedAt: now,
+    };
+    tx.set(ref, claimed, { merge: true });
+    return { kind: 'mint' as const, intent: claimed };
+  });
+}
+
+/**
+ * Persist a new intent and, when a previous intent with the same key failed,
+ * clear that key in the same transaction. A live key returns the existing
+ * intent and must not start another source transfer.
+ */
+async function commitIdempotentIntent(
+  intent: BridgeIntent
+): Promise<{ intent: BridgeIntent; created: boolean }> {
+  if (!intent.idempotencyKey) {
+    await saveIntent(intent);
+    return { intent, created: true };
+  }
+  if (!firebaseAvailable || !db) {
+    throw new BridgeLimitError(
+      'CAPS_UNAVAILABLE',
+      'bridge intent store unavailable — refusing transfer'
+    );
+  }
+  const lockRef = db
+    .collection('bridgeIdempotency')
+    .doc(`${intent.userId}:${intent.idempotencyKey}`);
+  const intentRef = db.collection('bridgeIntents').doc(intent.id);
+  return db.runTransaction(async (tx) => {
+    const lockSnap = await tx.get(lockRef);
+    let prior: BridgeIntent | null = null;
+    let priorRef: DocumentReference | null = null;
+    if (lockSnap.exists) {
+      const priorId = String(lockSnap.data()?.intentId ?? '');
+      if (priorId) {
+        priorRef = db.collection('bridgeIntents').doc(priorId);
+        const priorSnap = await tx.get(priorRef);
+        prior = priorSnap.exists ? (priorSnap.data() as BridgeIntent) : null;
+      }
+    }
+    // Intents written before the lock doc existed are still keyed on the
+    // field. Reading them in this transaction keeps a replay from starting
+    // a second source transfer.
+    if (!prior) {
+      const existing = await tx.get(
+        db
+          .collection('bridgeIntents')
+          .where('userId', '==', intent.userId)
+          .where('idempotencyKey', '==', intent.idempotencyKey)
+          .limit(1)
+      );
+      if (!existing.empty) {
+        priorRef = existing.docs[0].ref;
+        prior = existing.docs[0].data() as BridgeIntent;
+      }
+    }
+    const decision = commitIdempotentDecision(prior, intent);
+    if (!decision.created) {
+      if (!lockSnap.exists && prior) {
+        tx.set(lockRef, { intentId: prior.id, updatedAt: Date.now() });
+      }
+      return { intent: decision.intent, created: false };
+    }
+    if (decision.clearPrior && priorRef) {
+      tx.set(
+        priorRef,
+        { idempotencyKey: FieldValue.delete(), updatedAt: Date.now() },
+        { merge: true }
+      );
+    }
+    tx.set(intentRef, intent);
+    tx.set(lockRef, { intentId: intent.id, updatedAt: Date.now() });
+    return { intent, created: true };
+  });
+}
+
 async function settleDestination(intent: BridgeIntent): Promise<BridgeIntent> {
   const cfg = getConfig();
   if (!cfg) throw new Error('Custodial bridge not configured');
-  const action = bridgeDestinationAction(intent);
-  if (action === 'noop') return intent;
-  if (action === 'record-only') {
-    // A previous attempt already broadcast the destination mint. Retrying
-    // must not mint a second time if the status write was the part that failed.
-    intent.state = 'completed';
-    intent.error = undefined;
-    intent.updatedAt = Date.now();
-    await saveIntent(intent);
-    return intent;
-  }
+  const claimed = await claimDestination(intent.id);
+  if (claimed.kind !== 'mint') return claimed.intent;
+  intent = claimed.intent;
   try {
     if (intent.direction === 'sol_to_evm') {
       const evmAmount = BigInt(intent.amountBaseUnits) * SCALE_DIFF;
@@ -752,25 +944,6 @@ async function settleDestination(intent: BridgeIntent): Promise<BridgeIntent> {
   return intent;
 }
 
-async function resolveIdempotentIntent(
-  userId: string,
-  idempotencyKey: string | undefined
-): Promise<BridgeIntent | null> {
-  if (!idempotencyKey) return null;
-  const existing = await findExistingByIdempotencyKey(userId, idempotencyKey);
-  if (!existing) return null;
-  if (existing.state === 'failed') {
-    // A failed source did not move funds. Drop the key so the client can retry
-    // instead of being locked to a dead intent that surfaces as submitted.
-    existing.idempotencyKey = undefined;
-    existing.updatedAt = Date.now();
-    await saveIntent(existing);
-    return null;
-  }
-  if (existing.state === 'pending_destination') return settleDestination(existing);
-  return existing;
-}
-
 /** Owner retry for a destination leg that failed after the source transfer. */
 export async function retryBridgeDestination(
   intentId: string,
@@ -778,7 +951,7 @@ export async function retryBridgeDestination(
 ): Promise<BridgeIntent> {
   const intent = await getIntent(intentId);
   if (!intent || intent.userId !== userId) throw new Error('intent not found');
-  if (intent.state !== 'pending_destination') {
+  if (intent.state !== 'pending_destination' && intent.state !== 'settling') {
     throw new Error(`intent is ${intent.state}, not pending_destination`);
   }
   return settleDestination(intent);
@@ -800,8 +973,6 @@ export async function bridgeSolToEvm(args: BridgeSolToEvmArgs): Promise<BridgeIn
   const cfg = getConfig();
   if (!cfg) throw new Error('Custodial bridge not configured');
 
-  const replaySol = await resolveIdempotentIntent(args.userId, args.idempotencyKey);
-  if (replaySol) return replaySol;
   // Caps enforced BEFORE balance precheck so attackers can't probe vault state
   // via the bridge endpoint with oversized requests.
   await enforceCaps(args.userId, 'sol_to_evm', BigInt(args.amountBaseUnits));
@@ -860,7 +1031,15 @@ export async function bridgeSolToEvm(args: BridgeSolToEvmArgs): Promise<BridgeIn
     updatedAt: Date.now(),
     expiresAt: intentExpiresAt(),
   };
-  await saveIntent(intent);
+  const committedSol = await commitIdempotentIntent(intent);
+  if (!committedSol.created) {
+    await releaseCaps(args.userId, 'sol_to_evm', BigInt(args.amountBaseUnits));
+    const existing = committedSol.intent;
+    if (existing.state === 'pending_destination' || existing.state === 'settling') {
+      return settleDestination(existing);
+    }
+    return existing;
+  }
 
   let sourceTx;
   try {
@@ -902,8 +1081,6 @@ export async function bridgeEvmToSol(args: BridgeEvmToSolArgs): Promise<BridgeIn
   const cfg = getConfig();
   if (!cfg) throw new Error('Custodial bridge not configured');
 
-  const replayEvm = await resolveIdempotentIntent(args.userId, args.idempotencyKey);
-  if (replayEvm) return replayEvm;
   await enforceCaps(args.userId, 'evm_to_sol', BigInt(args.amountBaseUnits));
 
   // 1. EVM transfer to vault — caller's Circle EVM wallet signs.
@@ -934,7 +1111,15 @@ export async function bridgeEvmToSol(args: BridgeEvmToSolArgs): Promise<BridgeIn
     updatedAt: Date.now(),
     expiresAt: intentExpiresAt(),
   };
-  await saveIntent(intent);
+  const committedEvm = await commitIdempotentIntent(intent);
+  if (!committedEvm.created) {
+    await releaseCaps(args.userId, 'evm_to_sol', BigInt(args.amountBaseUnits));
+    const existing = committedEvm.intent;
+    if (existing.state === 'pending_destination' || existing.state === 'settling') {
+      return settleDestination(existing);
+    }
+    return existing;
+  }
 
   try {
     const evmTx = await executeTransaction({
