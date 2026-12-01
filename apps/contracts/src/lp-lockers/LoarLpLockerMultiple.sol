@@ -238,6 +238,16 @@ contract LoarLpLockerMultiple is ILoarLpLockerMultiple, ReentrancyGuard, Ownable
             if (pairedAmount == 0 && lockerConfig.tickLower[i] < poolConfig.tickIfToken0IsLoar) {
                 revert TickRangeLowerThanStartingTick();
             }
+            // Graduation sends raised WETH (`pairedAmount > 0`). The position
+            // must strictly contain the starting price so both tokens are used.
+            // An edge range (price == tickLower or tickUpper) leaves one side
+            // in this locker, and both pool currencies are then non-withdrawable.
+            if (pairedAmount > 0) {
+                int24 start = poolConfig.tickIfToken0IsLoar;
+                if (!(lockerConfig.tickLower[i] < start && start < lockerConfig.tickUpper[i])) {
+                    revert TickRangeMustStraddlePrice();
+                }
+            }
 
             positionBpsTotal += lockerConfig.positionBps[i];
             unchecked {

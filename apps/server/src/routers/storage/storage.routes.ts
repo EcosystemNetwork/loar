@@ -4,7 +4,7 @@
  * resolving content hashes to URLs. Supports sync and async uploads.
  * Includes cost ledger queries (PRD 9).
  */
-import { adminProcedure, protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import { adminProcedure, protectedProcedure, router } from '../../lib/trpc';
 import { z } from 'zod';
 import { getStorageManager } from '../../services/storage';
 import { getUploadQueue } from '../../lib/queue';
@@ -77,12 +77,16 @@ export const storageRouter = router({
       return manager.upload(buffer, input.filename, input.mimeType, ctx.user.uid);
     }),
 
-  /** Resolve a contentHash to the best available URL. */
-  resolve: publicProcedure.input(z.object({ contentHash: z.string() })).query(async ({ input }) => {
-    const manager = getStorageManager();
-    const url = await manager.resolve(input.contentHash);
-    return { url };
-  }),
+  /** Resolve a contentHash to the best available URL. Owner only. */
+  resolve: protectedProcedure
+    .input(z.object({ contentHash: z.string() }))
+    .query(async ({ input, ctx }) => {
+      const manager = getStorageManager();
+      const manifest = await manager.getManifest(input.contentHash);
+      if (!manifest || !ownsManifest(manifest, ctx.user.uid)) return { url: null };
+      const url = await manager.resolve(input.contentHash);
+      return { url };
+    }),
 
   remove: adminProcedure
     .input(z.object({ contentHash: z.string().regex(/^[a-f0-9]{64}$/i) }))

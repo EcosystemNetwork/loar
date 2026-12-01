@@ -11,6 +11,7 @@ import {
   listApiKeys,
   getApiKeyUsage,
   API_KEY_SCOPES,
+  permissionsAreSubset,
 } from '../../lib/apiKeys';
 
 // Scopes that should never be offered to external keys via the UI.
@@ -33,6 +34,13 @@ export const apiKeysRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      if (!permissionsAreSubset(ctx.user.apiKeyPermissions, input.permissions)) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message:
+            'API key can only mint permissions it already holds. mcp_server cannot be granted by a narrower key.',
+        });
+      }
       // If linking to an AI agent, verify ownership
       if (input.aiAgentId) {
         const { db } = await import('../../lib/firebase');

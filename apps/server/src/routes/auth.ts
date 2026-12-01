@@ -10,6 +10,7 @@
  * Session tokens are stored in httpOnly cookies (not exposed to JS).
  * The client stores only the address and expiry for UI purposes.
  */
+import { timingSafeEqual } from 'crypto';
 import { Hono } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import {
@@ -23,6 +24,21 @@ import {
 import { recordAuthEvent } from '../lib/metrics';
 
 export const authRoutes = new Hono();
+
+/**
+ * Shared secret the MCP gateway sends on server-to-server SIWE verify.
+ * Browsers never have this header. A missing Origin is allowed only when it matches.
+ */
+export const MIN_GATEWAY_SERVICE_KEY_LENGTH = 32;
+
+export function gatewayServiceKeyMatches(provided: string | undefined): boolean {
+  const expected = process.env.MCP_GATEWAY_SERVICE_KEY;
+  if (!expected || expected.length < MIN_GATEWAY_SERVICE_KEY_LENGTH || !provided) return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(provided);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
 
 // Default IS_PRODUCTION to true unless NODE_ENV is explicitly development/test.
 // Staging/preview deploys frequently ship with NODE_ENV unset, which previously
@@ -83,9 +99,14 @@ authRoutes.get('/nonce', async (c) => {
 
 /** Verifies a signed SIWE message (EVM), sets httpOnly session cookie. */
 authRoutes.post('/verify', async (c) => {
-  // CSRF protection: validate Origin header on state-changing auth requests
+  // CSRF protection: validate Origin header on state-changing auth requests.
+  // The MCP gateway calls this server-to-server with no browser Origin. That
+  // path is authenticated with the gateway service key. The OAuth redirect
+  // allowlist (fixed independently) is what keeps a stolen authz code from
+  // being delivered to an attacker URI — do not relax Origin for anonymous callers.
+  const gatewayAuthed = gatewayServiceKeyMatches(c.req.header('X-Gateway-Service-Key'));
   const origin = c.req.header('Origin') || c.req.header('Referer');
-  if (!origin) {
+  if (!origin && !gatewayAuthed) {
     return c.json({ error: 'Missing Origin header' }, 403);
   }
 
@@ -98,20 +119,22 @@ authRoutes.post('/verify', async (c) => {
     ALLOWED_ORIGINS.add('http://localhost:5173');
     ALLOWED_ORIGINS.add('http://localhost:3001');
   }
-  const originUrl = origin.replace(/\/$/, '');
-  // Structural origin check — never substring-match `.includes('localhost')`,
-  // because `http://localhost.evil.com` would pass. In dev, only the exact
-  // localhost hostname is accepted; the allowlist set already covers prod.
-  let isDevLocalhost = false;
-  if (!IS_PRODUCTION) {
-    try {
-      isDevLocalhost = new URL(originUrl).hostname === 'localhost';
-    } catch {
-      isDevLocalhost = false;
+  if (origin) {
+    const originUrl = origin.replace(/\/$/, '');
+    // Structural origin check — never substring-match `.includes('localhost')`,
+    // because `http://localhost.evil.com` would pass. In dev, only the exact
+    // localhost hostname is accepted; the allowlist set already covers prod.
+    let isDevLocalhost = false;
+    if (!IS_PRODUCTION) {
+      try {
+        isDevLocalhost = new URL(originUrl).hostname === 'localhost';
+      } catch {
+        isDevLocalhost = false;
+      }
     }
-  }
-  if (!ALLOWED_ORIGINS.has(originUrl) && !isDevLocalhost) {
-    return c.json({ error: 'Origin not allowed' }, 403);
+    if (!ALLOWED_ORIGINS.has(originUrl) && !isDevLocalhost) {
+      return c.json({ error: 'Origin not allowed' }, 403);
+    }
   }
 
   const contentType = c.req.header('Content-Type');
@@ -129,12 +152,16 @@ authRoutes.post('/verify', async (c) => {
     const address = await verifySiweSignature(
       body.message,
       body.signature as `0x${string}`,
-      origin
+      origin || undefined
     );
     const token = await issueSessionToken(address);
 
-    // Set httpOnly cookie — JS cannot read this
-    setSessionCookie(c, token);
+    // Browser sessions get the cookie. The gateway's service-key call only
+    // needs the verified address in the JSON body; putting a session cookie
+    // on that response would hand a browser session to anyone holding the key.
+    if (!gatewayAuthed) {
+      setSessionCookie(c, token);
+    }
 
     // Decode expiry for client UI (not secret — just a timestamp)
     const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString());

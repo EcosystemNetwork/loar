@@ -19,6 +19,9 @@ interface ILoarLpLockerMultiple is ILoarLpLocker {
     error TicksOutOfTickBounds();
     error TicksNotMultipleOfTickSpacing();
     error TickRangeLowerThanStartingTick();
+    /// @notice Two-sided liquidity must strictly contain the starting tick.
+    ///         A range that only touches the price deposits one token and strands the other.
+    error TickRangeMustStraddlePrice();
     error InvalidPositionBps();
     error MismatchedPositionInfos();
     error NoPositions();

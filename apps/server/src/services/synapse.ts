@@ -100,7 +100,8 @@ export class SynapseService {
         `Successfully fetched URL, content-type: ${response.headers.get('content-type')}, size: ${response.headers.get('content-length')}`
       );
 
-      const buffer = Buffer.from(await response.arrayBuffer());
+      const { readResponseCapped } = await import('../lib/url-validator');
+      const buffer = await readResponseCapped(response, 100 * 1024 * 1024);
       console.log(`Buffer created, size: ${buffer.length} bytes`);
 
       return this.upload(buffer);
