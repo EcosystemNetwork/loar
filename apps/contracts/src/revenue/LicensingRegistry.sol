@@ -277,7 +277,9 @@ contract LicensingRegistry is
     /// @notice Revoke a license
     function revokeLicense(uint256 licenseId) external {
         License storage lic = licenses[licenseId];
-        if (msg.sender != _currentCreator(lic.universeId) && msg.sender != platform) revert NotLicensor();
+        if (msg.sender != _currentCreator(lic.universeId) && msg.sender != platform) {
+            revert NotLicensor();
+        }
         lic.status = LicenseStatus.REVOKED;
         emit LicenseRevoked(licenseId);
     }

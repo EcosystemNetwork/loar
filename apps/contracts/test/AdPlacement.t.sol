@@ -904,7 +904,10 @@ contract AdPlacementTest is Test {
 
         // The mapping is new storage. A sponsorship accepted before the
         // upgrade has no entry, which used to look like an open slot.
-        stdstore.target(address(ad)).sig("activeSponsorshipOfSlot(uint256)").with_key(slotId).checked_write(uint256(0));
+        stdstore.target(address(ad))
+            .sig("activeSponsorshipOfSlot(uint256)")
+            .with_key(slotId)
+            .checked_write(uint256(0));
         assertEq(ad.activeSponsorshipOfSlot(slotId), 0);
 
         vm.prank(bidder2);

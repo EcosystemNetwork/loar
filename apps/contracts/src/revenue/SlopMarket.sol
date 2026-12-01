@@ -276,7 +276,11 @@ contract SlopMarket is ReentrancyGuard, Ownable {
 
     error ZeroAddress();
 
-    function _contentHashOf(address tokenContract, uint256 tokenId) internal view returns (bytes32) {
+    function _contentHashOf(address tokenContract, uint256 tokenId)
+        internal
+        view
+        returns (bytes32)
+    {
         (bool ok, bytes memory data) = tokenContract.staticcall(
             abi.encodeWithSignature("contentHashOf(uint256)", tokenId)
         );
