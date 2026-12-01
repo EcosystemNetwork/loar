@@ -11,6 +11,7 @@ import {
   listApiKeys,
   getApiKeyUsage,
   API_KEY_SCOPES,
+  hasScope,
 } from '../../lib/apiKeys';
 
 // Scopes that should never be offered to external keys via the UI.
@@ -33,6 +34,21 @@ export const apiKeysRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      // No privilege escalation: a caller authenticated by API key may only
+      // mint keys within its own scopes. Without this, any narrow key (e.g.
+      // a self-registered agent key) could mint itself an `mcp_server` key.
+      // Session/JWT users have no apiKeyPermissions and are unaffected.
+      if (ctx.user.apiKeyId) {
+        const callerPerms = ctx.user.apiKeyPermissions ?? [];
+        const escalated = input.permissions.filter((p) => !hasScope(callerPerms, p));
+        if (escalated.length > 0) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: `An API key cannot grant scopes it does not hold: ${escalated.join(', ')}`,
+          });
+        }
+      }
+
       // If linking to an AI agent, verify ownership
       if (input.aiAgentId) {
         const { db } = await import('../../lib/firebase');

@@ -236,6 +236,17 @@ app.route('/api/ud', unstoppableRoutes);
 const { ensRoutes } = await import('./routes/ens');
 app.route('/api/ens', ensRoutes);
 
+// Agent self-registration — headless sign-up (keypair signature → scoped API
+// key). Unauthenticated and mints keys, so it gets tight per-IP caps; the
+// challenge endpoint writes a nonce doc per call.
+app.use(
+  '/api/agents/challenge',
+  rateLimiter({ windowMs: 60_000, max: 10, name: 'agent-challenge' })
+);
+app.use('/api/agents/register', rateLimiter({ windowMs: 60_000, max: 5, name: 'agent-register' }));
+const { agentRoutes } = await import('./routes/agents');
+app.route('/api/agents', agentRoutes);
+
 // x402 — pay-per-call demo settled in USDC on Arc. Each settle is an on-chain
 // `transferWithAuthorization` (RPC + gas paid by the platform signer) on an
 // UNAUTHENTICATED request. An attacker rotating IPs/addresses on the shared

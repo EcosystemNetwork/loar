@@ -138,23 +138,17 @@
   }
 }
 
-/* Fix modal z-index layering issues */
+/* Portal layering. Class-substring selectors ([class*='backdrop'], 'modal',
+   'overlay') used to live here; they matched Tailwind's backdrop-blur-*
+   utilities and forced every frosted element to z-9998 !important, which put
+   modal backdrops above their own dialogs and headers above menus. */
 @layer components {
-  /* Ensure modals appear above everything */
-  [class*='modal'],
-  [class*='overlay'] {
-    z-index: 9999 !important;
-  }
-
-  /* Fix any portal/overlay z-index issues */
   [data-radix-portal],
   [data-portal] {
     z-index: 9999 !important;
   }
 
-  /* Fix any backdrop/overlay issues */
-  [data-backdrop],
-  [class*='backdrop'] {
+  [data-backdrop] {
     z-index: 9998 !important;
   }
 }
