@@ -17,7 +17,24 @@ import { trpcClient } from '@/utils/trpc';
 
 const UNSET = '__unset__';
 
-type UniverseOption = { id: string; name?: string | null };
+/** Roles that pass the same `isUniverseAdmin` check `entities.update` uses. */
+const ADMIN_ROLES = new Set(['creator', 'safe_signer']);
+
+export type AttachableUniverse = {
+  id: string;
+  name?: string | null;
+  roles?: readonly string[];
+};
+
+/**
+ * Universes the caller can attach an entity to. `getEditableByMe` also lists
+ * active team members, and choosing one of those fails the update.
+ */
+export function attachableUniverses<T extends AttachableUniverse>(universes: T[]): T[] {
+  return universes.filter((u) => !!u?.id && (u.roles ?? []).some((role) => ADMIN_ROLES.has(role)));
+}
+
+type UniverseOption = AttachableUniverse;
 
 export function EntityUniverseField({
   entityId,
@@ -33,9 +50,9 @@ export function EntityUniverseField({
     queryFn: () => trpcClient.universes.getEditableByMe.query(),
   });
 
-  const mine: UniverseOption[] = (
+  const mine = attachableUniverses(
     ((data as { data?: UniverseOption[] } | undefined)?.data ?? []) as UniverseOption[]
-  ).filter((u) => !!u?.id);
+  );
 
   const options = [...mine];
   if (universeAddress && !options.some((u) => u.id === universeAddress)) {
@@ -73,7 +90,7 @@ export function EntityUniverseField({
   }
 
   if (options.length === 0) {
-    return <span className="text-xs text-muted-foreground">No universes on this account yet.</span>;
+    return <span className="text-xs text-muted-foreground">No universes you administer yet.</span>;
   }
 
   return (
