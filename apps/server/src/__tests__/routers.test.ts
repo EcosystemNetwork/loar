@@ -210,9 +210,9 @@ describe('nft router', () => {
 describe('firebaseStorage router', () => {
   it('getPublicUrl rejects a key the caller does not own', async () => {
     const caller = createAuthCaller();
-    await expect(
-      caller.firebaseStorage.getPublicUrl({ key: 'videos/test.mp4' })
-    ).rejects.toThrow(TRPCError);
+    await expect(caller.firebaseStorage.getPublicUrl({ key: 'videos/test.mp4' })).rejects.toThrow(
+      TRPCError
+    );
   });
 
   it('uploadFromUrl rejects unauthenticated callers', async () => {
