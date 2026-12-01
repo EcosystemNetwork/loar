@@ -14,19 +14,35 @@ import {IRightsRegistry} from "../src/interfaces/IRightsRegistry.sol";
 
 contract MockERC721 is ERC721 {
     uint256 private _nextId;
+    bytes32 public hash = keccak256("test-content");
+    mapping(uint256 => bytes32) public overrideHash;
     constructor() ERC721("MockNFT", "MNFT") {}
 
     function mint(address to) external returns (uint256 id) {
         id = _nextId++;
         _mint(to, id);
     }
+
+    function setHash(uint256 id, bytes32 next) external {
+        overrideHash[id] = next;
+    }
+
+    function contentHashOf(uint256 id) external view returns (bytes32) {
+        bytes32 custom = overrideHash[id];
+        return custom == bytes32(0) ? hash : custom;
+    }
 }
 
 contract MockERC1155 is ERC1155 {
+    bytes32 public hash = keccak256("test-content");
     constructor() ERC1155("") {}
 
     function mint(address to, uint256 id, uint256 amount) external {
         _mint(to, id, amount, "");
+    }
+
+    function contentHashOf(uint256) external view returns (bytes32) {
+        return hash;
     }
 }
 
@@ -244,6 +260,7 @@ contract SlopMarketTest is Test {
     function test_list721_revert_contentNotMonetizable() public {
         uint256 tokenId = _mintAndApprove721(seller);
         bytes32 badHash = keccak256("non-monetizable");
+        nft721.setHash(tokenId, badHash);
         registry.setRights(badHash, IRightsRegistry.RightsType.FROZEN);
 
         vm.prank(seller);
@@ -255,7 +272,7 @@ contract SlopMarketTest is Test {
         uint256 tokenId = _mintAndApprove721(seller);
 
         vm.prank(seller);
-        vm.expectRevert(SlopMarket.ContentNotMonetizable.selector);
+        vm.expectRevert(SlopMarket.ContentHashUnbound.selector);
         market.list(address(nft721), tokenId, 1, 1 ether, bytes32(0));
     }
 
@@ -673,6 +690,23 @@ contract SlopMarketTest is Test {
     // ════════════════════════════════════════════════════════════
     // Buy with exact payment (no refund path)
     // ════════════════════════════════════════════════════════════
+
+    function test_list_ignoresCallerSuppliedMonetizableHash() public {
+        uint256 tokenId = nft721.mint(seller);
+        bytes32 frozen = keccak256("frozen-token");
+        nft721.setHash(tokenId, frozen);
+        registry.setRights(frozen, IRightsRegistry.RightsType.FUN);
+        vm.prank(seller);
+        nft721.setApprovalForAll(address(market), true);
+
+        vm.prank(seller);
+        vm.expectRevert(SlopMarket.ContentHashUnbound.selector);
+        market.list(address(nft721), tokenId, 1, 1 ether, CONTENT_HASH);
+
+        vm.prank(seller);
+        vm.expectRevert(SlopMarket.ContentNotMonetizable.selector);
+        market.list(address(nft721), tokenId, 1, 1 ether, frozen);
+    }
 
     function test_buy_exactPayment_noRefund() public {
         uint256 tokenId = _mintAndApprove721(seller);

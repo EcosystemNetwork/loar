@@ -84,6 +84,7 @@ contract SlopMarket is ReentrancyGuard, Ownable {
     error RefundFailed();
     error FeeTooHigh();
     error ContentNotMonetizable();
+    error ContentHashUnbound();
     /// @notice A malicious ERC-2981 returned a royalty > totalPrice. SC-4.
     error RoyaltyExceedsPrice();
 
@@ -118,13 +119,15 @@ contract SlopMarket is ReentrancyGuard, Ownable {
         bytes32 contentHash
     ) external returns (uint256 listingId) {
         if (amount == 0) revert InvalidAmount();
-        // Paid listings require a valid, monetizable content hash
-        if (pricePerUnit > 0) {
-            if (contentHash == bytes32(0)) revert ContentNotMonetizable();
-            if (!rightsRegistry.isMonetizable(contentHash)) revert ContentNotMonetizable();
-        }
-
         TokenStandard std = _detectStandard(tokenContract);
+
+        // Paid listings use the hash the token itself reports. A caller-supplied
+        // hash let frozen or FUN tokens pass by naming some other monetizable hash.
+        if (pricePerUnit > 0) {
+            bytes32 bound = _contentHashOf(tokenContract, tokenId);
+            if (contentHash != bound) revert ContentHashUnbound();
+            if (!rightsRegistry.isMonetizable(bound)) revert ContentNotMonetizable();
+        }
 
         if (std == TokenStandard.ERC721) {
             if (amount != 1) revert InvalidAmount();
@@ -272,6 +275,16 @@ contract SlopMarket is ReentrancyGuard, Ownable {
     }
 
     error ZeroAddress();
+
+    function _contentHashOf(address tokenContract, uint256 tokenId) internal view returns (bytes32) {
+        (bool ok, bytes memory data) = tokenContract.staticcall(
+            abi.encodeWithSignature("contentHashOf(uint256)", tokenId)
+        );
+        if (!ok || data.length < 32) revert ContentHashUnbound();
+        bytes32 hash = abi.decode(data, (bytes32));
+        if (hash == bytes32(0)) revert ContentHashUnbound();
+        return hash;
+    }
 
     function setPaymentRouter(address newRouter) external onlyOwner {
         if (newRouter == address(0)) revert ZeroAddress();

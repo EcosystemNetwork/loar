@@ -97,6 +97,8 @@ contract AdPlacement is
     ///      Fail loud so the off-chain aggregator must reconcile, instead of
     ///      silently clamping and over-promising delivery to the sponsor.
     error BatchImpressionCapExceeded(uint256 sponsorshipId, uint256 requested, uint256 remaining);
+    error SlotAlreadySponsored();
+    error NoImpressionsRemaining();
 
     uint256 public constant BID_CANCEL_COOLDOWN = 3 days;
     uint256 public constant BID_EXPIRY = 30 days;
@@ -291,6 +293,12 @@ contract AdPlacement is
         address liveCreator = _currentCreator(slot.universeId);
         require(msg.sender == liveCreator || msg.sender == platform, "Not authorized");
         require(slot.currentBidder != address(0), "No bids");
+        if (slot.episodesRemaining == 0) revert NoImpressionsRemaining();
+        // Stored as id+1 because sponsorship ids start at 0.
+        uint256 existingPacked = activeSponsorshipOfSlot[slotId];
+        if (existingPacked != 0 && sponsorships[existingPacked - 1].active) {
+            revert SlotAlreadySponsored();
+        }
 
         // Cache values before clearing state (CEI pattern)
         address bidder = slot.currentBidder;
@@ -311,6 +319,7 @@ contract AdPlacement is
             startedAt: block.timestamp,
             active: true
         });
+        activeSponsorshipOfSlot[slotId] = sponsorshipId + 1;
 
         // Interactions: external call after state is settled
         if (bidAmount > 0 && creator != address(0)) {
@@ -400,6 +409,11 @@ contract AdPlacement is
         return universeSlots[universeId].length;
     }
 
-    /// @dev Reserved storage gap for future upgrades (M4)
-    uint256[50] private __gap;
+    /// @notice Sponsorship currently entitled to this slot's impression budget.
+    /// @dev One slot of the upgrade gap. A second active sponsorship was able
+    ///      to buy the same episodes the first sponsor had already paid for.
+    mapping(uint256 => uint256) public activeSponsorshipOfSlot;
+
+    /// @dev Reserved storage gap for future upgrades (M4). Reduced by 1.
+    uint256[49] private __gap;
 }

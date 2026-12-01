@@ -310,7 +310,9 @@ export class BridgeLimitError extends Error {
       | 'PER_DAY_EXCEEDED'
       | 'GLOBAL_PER_DAY_EXCEEDED'
       | 'NON_POSITIVE'
-      | 'INSUFFICIENT_BALANCE',
+      | 'INSUFFICIENT_BALANCE'
+      | 'DUST'
+      | 'CAPS_UNAVAILABLE',
     message: string
   ) {
     super(message);
@@ -409,62 +411,115 @@ function intentExpiresAt(): number {
   return Date.now() + days * 24 * 60 * 60 * 1000;
 }
 
+/**
+ * Pure cap check. Callers must apply it inside a transaction so two concurrent
+ * intents cannot both observe the same `used` value and both pass.
+ */
+export function reserveCapUsage(args: {
+  used: bigint;
+  globalUsed: bigint;
+  amount: bigint;
+  perTx: bigint;
+  dailyMax: bigint;
+  globalMax: bigint;
+}): { used: bigint; globalUsed: bigint } {
+  if (args.amount <= 0n) {
+    throw new BridgeLimitError('NON_POSITIVE', 'amount must be > 0');
+  }
+  if (args.amount > args.perTx) {
+    throw new BridgeLimitError(
+      'PER_TX_EXCEEDED',
+      `amount ${args.amount} exceeds per-tx cap ${args.perTx}`
+    );
+  }
+  if (args.used + args.amount > args.dailyMax) {
+    throw new BridgeLimitError(
+      'PER_DAY_EXCEEDED',
+      `daily bridge cap exceeded (used ${args.used}, requested ${args.amount}, cap ${args.dailyMax})`
+    );
+  }
+  if (args.globalUsed + args.amount > args.globalMax) {
+    throw new BridgeLimitError(
+      'GLOBAL_PER_DAY_EXCEEDED',
+      `global daily bridge cap exceeded (used ${args.globalUsed}, requested ${args.amount}, cap ${args.globalMax})`
+    );
+  }
+  return { used: args.used + args.amount, globalUsed: args.globalUsed + args.amount };
+}
+
+/** EVM wei → Solana base units. Values under 1 LOAR truncate to 0. */
+export function splAmountFromEvmWei(amountWei: bigint): bigint {
+  return amountWei / SCALE_DIFF;
+}
+
+function capCounterId(scope: string, direction: BridgeDirection): string {
+  const day = new Date().toISOString().slice(0, 10);
+  return `${scope}:${direction}:${day}`;
+}
+
+async function mutateCaps(
+  userId: string,
+  direction: BridgeDirection,
+  amount: bigint,
+  sign: 1 | -1
+): Promise<void> {
+  if (!firebaseAvailable || !db) {
+    throw new BridgeLimitError('CAPS_UNAVAILABLE', 'bridge caps unavailable — refusing transfer');
+  }
+  const userRef = db.collection('bridgeCapCounters').doc(capCounterId(userId, direction));
+  const globalRef = db.collection('bridgeCapCounters').doc(capCounterId('global', direction));
+  const perTx = maxPerTxBaseUnits(direction);
+  const dailyMax = maxPerUserPerDayBaseUnits(direction);
+  const globalMax = maxGlobalPerDayBaseUnits(direction);
+  await db.runTransaction(async (tx) => {
+    const [userSnap, globalSnap] = await Promise.all([tx.get(userRef), tx.get(globalRef)]);
+    const used = BigInt(userSnap.data()?.used ?? '0');
+    const globalUsed = BigInt(globalSnap.data()?.used ?? '0');
+    let nextUser: bigint;
+    let nextGlobal: bigint;
+    if (sign < 0) {
+      nextUser = used > amount ? used - amount : 0n;
+      nextGlobal = globalUsed > amount ? globalUsed - amount : 0n;
+    } else {
+      const reserved = reserveCapUsage({
+        used,
+        globalUsed,
+        amount,
+        perTx,
+        dailyMax,
+        globalMax,
+      });
+      nextUser = reserved.used;
+      nextGlobal = reserved.globalUsed;
+    }
+    tx.set(userRef, { used: nextUser.toString() }, { merge: true });
+    tx.set(globalRef, { used: nextGlobal.toString() }, { merge: true });
+  });
+}
+
 async function enforceCaps(
   userId: string,
   direction: BridgeDirection,
   amount: bigint
 ): Promise<void> {
-  if (amount <= 0n) {
-    throw new BridgeLimitError('NON_POSITIVE', 'amount must be > 0');
-  }
-  const perTx = maxPerTxBaseUnits(direction);
-  if (amount > perTx) {
+  if (direction === 'evm_to_sol' && splAmountFromEvmWei(amount) === 0n) {
     throw new BridgeLimitError(
-      'PER_TX_EXCEEDED',
-      `amount ${amount} exceeds per-tx cap ${perTx} (${direction})`
+      'DUST',
+      'amount is below 1 LOAR after the 18→9 decimal scale and would be lost'
     );
   }
-  // Daily cap — sum same-direction intents in the last 24h. Skips when
-  // Firestore is unavailable; per-tx cap still applies.
-  const col = getCol();
-  if (!col) return;
-  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-  const snap = await col
-    .where('userId', '==', userId)
-    .where('direction', '==', direction)
-    .where('createdAt', '>=', cutoff)
-    .get();
-  let usedToday = 0n;
-  for (const doc of snap.docs) {
-    const data = doc.data() as BridgeIntent;
-    if (data.state === 'failed') continue; // failed source = no funds moved
-    usedToday += BigInt(data.amountBaseUnits);
-  }
-  const dailyMax = maxPerUserPerDayBaseUnits(direction);
-  if (usedToday + amount > dailyMax) {
-    throw new BridgeLimitError(
-      'PER_DAY_EXCEEDED',
-      `daily bridge cap exceeded (used ${usedToday}, requested ${amount}, cap ${dailyMax})`
-    );
-  }
+  await mutateCaps(userId, direction, amount, 1);
+}
 
-  // Global circuit breaker — same direction, ALL users, last 24h.
-  const globalSnap = await col
-    .where('direction', '==', direction)
-    .where('createdAt', '>=', cutoff)
-    .get();
-  let globalUsedToday = 0n;
-  for (const doc of globalSnap.docs) {
-    const data = doc.data() as BridgeIntent;
-    if (data.state === 'failed') continue;
-    globalUsedToday += BigInt(data.amountBaseUnits);
-  }
-  const globalMax = maxGlobalPerDayBaseUnits(direction);
-  if (globalUsedToday + amount > globalMax) {
-    throw new BridgeLimitError(
-      'GLOBAL_PER_DAY_EXCEEDED',
-      `global daily bridge cap exceeded (used ${globalUsedToday}, requested ${amount}, cap ${globalMax})`
-    );
+async function releaseCaps(
+  userId: string,
+  direction: BridgeDirection,
+  amount: bigint
+): Promise<void> {
+  try {
+    await mutateCaps(userId, direction, amount, -1);
+  } catch {
+    /* quota release is best-effort; the source transfer did not land */
   }
 }
 
@@ -594,6 +649,120 @@ export async function getIntent(id: string): Promise<BridgeIntent | null> {
   return doc.exists ? (doc.data() as BridgeIntent) : null;
 }
 
+/**
+ * Finish a bridge whose source transfer already landed. Errors stay in
+ * `pending_destination` (never `completed`) so a later retry can mint the
+ * destination. Dust is not marked completed.
+ */
+async function settleDestination(intent: BridgeIntent): Promise<BridgeIntent> {
+  const cfg = getConfig();
+  if (!cfg) throw new Error('Custodial bridge not configured');
+  if (intent.state !== 'pending_destination') return intent;
+  try {
+    if (intent.direction === 'sol_to_evm') {
+      const evmAmount = BigInt(intent.amountBaseUnits) * SCALE_DIFF;
+      const calldata = encodeFunctionData({
+        abi: erc20MintAbi,
+        functionName: 'mint',
+        args: [getAddress(intent.recipient), evmAmount],
+      });
+      const evmTx = await executeTransaction({
+        walletId: cfg.evmSignerId,
+        contractAddress: cfg.loarTokenAddress,
+        calldata,
+        chainId: cfg.evmChainId,
+      });
+      intent.destinationTxRef = evmTx.txHash ?? evmTx.txId;
+      intent.state = 'completed';
+      intent.error = undefined;
+    } else {
+      const splAmount = splAmountFromEvmWei(BigInt(intent.amountBaseUnits));
+      if (splAmount === 0n) {
+        throw new BridgeLimitError(
+          'DUST',
+          'amount is below 1 LOAR after the 18→9 decimal scale and was not minted'
+        );
+      }
+      const cluster = activeCluster();
+      const mintPk = new PublicKey(cfg.loarMint);
+      const recipientPk = new PublicKey(intent.recipient);
+      const mintAuthorityAddr = await resolveCircleAddress(cfg.solSignerId);
+      const mintAuthorityPk = new PublicKey(mintAuthorityAddr);
+      const recipientAta = getAssociatedTokenAddressSync(
+        mintPk,
+        recipientPk,
+        false,
+        TOKEN_2022_PROGRAM_ID,
+        ASSOCIATED_TOKEN_PROGRAM_ID
+      );
+      const ataIx = createAssociatedTokenAccountIdempotentInstruction(
+        mintAuthorityPk,
+        recipientAta,
+        recipientPk,
+        mintPk,
+        TOKEN_2022_PROGRAM_ID,
+        ASSOCIATED_TOKEN_PROGRAM_ID
+      );
+      const mintIx = createMintToCheckedInstruction(
+        mintPk,
+        recipientAta,
+        mintAuthorityPk,
+        splAmount,
+        SPL_DECIMALS,
+        [],
+        TOKEN_2022_PROGRAM_ID
+      );
+      const solTx = await executeSolanaTransaction({
+        walletId: cfg.solSignerId,
+        cluster,
+        instructions: [ataIx, mintIx],
+        computeUnitLimit: 200_000,
+      });
+      intent.destinationTxRef = solTx.signature ?? solTx.txId;
+      intent.state = 'completed';
+      intent.error = undefined;
+    }
+  } catch (err) {
+    intent.state = 'pending_destination';
+    intent.error = err instanceof Error ? err.message : 'destination leg failed';
+  }
+  intent.updatedAt = Date.now();
+  await saveIntent(intent);
+  return intent;
+}
+
+async function resolveIdempotentIntent(
+  userId: string,
+  idempotencyKey: string | undefined
+): Promise<BridgeIntent | null> {
+  if (!idempotencyKey) return null;
+  const existing = await findExistingByIdempotencyKey(userId, idempotencyKey);
+  if (!existing) return null;
+  if (existing.state === 'failed') {
+    // A failed source did not move funds. Drop the key so the client can retry
+    // instead of being locked to a dead intent that surfaces as submitted.
+    existing.idempotencyKey = undefined;
+    existing.updatedAt = Date.now();
+    await saveIntent(existing);
+    return null;
+  }
+  if (existing.state === 'pending_destination') return settleDestination(existing);
+  return existing;
+}
+
+/** Owner retry for a destination leg that failed after the source transfer. */
+export async function retryBridgeDestination(
+  intentId: string,
+  userId: string
+): Promise<BridgeIntent> {
+  const intent = await getIntent(intentId);
+  if (!intent || intent.userId !== userId) throw new Error('intent not found');
+  if (intent.state !== 'pending_destination') {
+    throw new Error(`intent is ${intent.state}, not pending_destination`);
+  }
+  return settleDestination(intent);
+}
+
 // ── Solana → EVM ────────────────────────────────────────────────────────────
 
 interface BridgeSolToEvmArgs {
@@ -610,11 +779,8 @@ export async function bridgeSolToEvm(args: BridgeSolToEvmArgs): Promise<BridgeIn
   const cfg = getConfig();
   if (!cfg) throw new Error('Custodial bridge not configured');
 
-  // Idempotency: replay the existing intent for the same key.
-  if (args.idempotencyKey) {
-    const existing = await findExistingByIdempotencyKey(args.userId, args.idempotencyKey);
-    if (existing) return existing;
-  }
+  const replaySol = await resolveIdempotentIntent(args.userId, args.idempotencyKey);
+  if (replaySol) return replaySol;
   // Caps enforced BEFORE balance precheck so attackers can't probe vault state
   // via the bridge endpoint with oversized requests.
   await enforceCaps(args.userId, 'sol_to_evm', BigInt(args.amountBaseUnits));
@@ -688,6 +854,7 @@ export async function bridgeSolToEvm(args: BridgeSolToEvmArgs): Promise<BridgeIn
     intent.error = err instanceof Error ? err.message : 'source transfer failed';
     intent.updatedAt = Date.now();
     await saveIntent(intent);
+    await releaseCaps(args.userId, 'sol_to_evm', BigInt(args.amountBaseUnits));
     return intent;
   }
 
@@ -695,35 +862,7 @@ export async function bridgeSolToEvm(args: BridgeSolToEvmArgs): Promise<BridgeIn
   intent.state = 'pending_destination';
   intent.updatedAt = Date.now();
   await saveIntent(intent);
-
-  // 2. EVM mint. Bridge holds mint authority on testnet $LOAR. Amount is
-  // scaled from SPL 9 decimals → ERC20 18 decimals (× 10^9).
-  const evmAmount = BigInt(args.amountBaseUnits) * SCALE_DIFF;
-  const calldata = encodeFunctionData({
-    abi: erc20MintAbi,
-    functionName: 'mint',
-    args: [checksummedRecipient, evmAmount],
-  });
-
-  // Pinned bridge signer (must have been granted mint authority on the
-  // $LOAR ERC20 — operator setup, validated at startup via env vars).
-  try {
-    const evmTx = await executeTransaction({
-      walletId: cfg.evmSignerId,
-      contractAddress: cfg.loarTokenAddress,
-      calldata,
-      chainId: cfg.evmChainId,
-    });
-    intent.destinationTxRef = evmTx.txHash ?? evmTx.txId;
-    intent.state = 'completed';
-  } catch (err) {
-    // Source landed but destination failed — recoverable via retry.
-    intent.state = 'pending_destination';
-    intent.error = err instanceof Error ? err.message : 'destination mint failed';
-  }
-  intent.updatedAt = Date.now();
-  await saveIntent(intent);
-  return intent;
+  return settleDestination(intent);
 }
 
 // ── EVM → Solana ────────────────────────────────────────────────────────────
@@ -742,13 +881,10 @@ export async function bridgeEvmToSol(args: BridgeEvmToSolArgs): Promise<BridgeIn
   const cfg = getConfig();
   if (!cfg) throw new Error('Custodial bridge not configured');
 
-  if (args.idempotencyKey) {
-    const existing = await findExistingByIdempotencyKey(args.userId, args.idempotencyKey);
-    if (existing) return existing;
-  }
+  const replayEvm = await resolveIdempotentIntent(args.userId, args.idempotencyKey);
+  if (replayEvm) return replayEvm;
   await enforceCaps(args.userId, 'evm_to_sol', BigInt(args.amountBaseUnits));
 
-  const cluster = activeCluster();
   // 1. EVM transfer to vault — caller's Circle EVM wallet signs.
   const evmWallet = await getOrCreateWallet(args.userId, cfg.evmChainId);
 
@@ -793,72 +929,12 @@ export async function bridgeEvmToSol(args: BridgeEvmToSolArgs): Promise<BridgeIn
     intent.error = err instanceof Error ? err.message : 'source transfer failed';
     intent.updatedAt = Date.now();
     await saveIntent(intent);
+    await releaseCaps(args.userId, 'evm_to_sol', BigInt(args.amountBaseUnits));
     return intent;
   }
   intent.updatedAt = Date.now();
   await saveIntent(intent);
-
-  // 2. Solana mint-to recipient via SPL Token-2022. Amount scaled wei → lamports.
-  const splAmount = BigInt(args.amountBaseUnits) / SCALE_DIFF;
-  if (splAmount === 0n) {
-    intent.state = 'completed';
-    intent.error = 'amount too small after decimals truncation';
-    await saveIntent(intent);
-    return intent;
-  }
-
-  const mintPk = new PublicKey(cfg.loarMint);
-  const recipientPk = new PublicKey(args.recipient);
-
-  // Pinned Solana bridge signer — operator transferred SPL mint authority
-  // to this wallet's pubkey at setup. We resolve the address from Circle's
-  // wallet record so the mint-authority signer field on the ix matches.
-  const mintAuthorityAddr = await resolveCircleAddress(cfg.solSignerId);
-  const mintAuthorityPk = new PublicKey(mintAuthorityAddr);
-
-  const recipientAta = getAssociatedTokenAddressSync(
-    mintPk,
-    recipientPk,
-    false,
-    TOKEN_2022_PROGRAM_ID,
-    ASSOCIATED_TOKEN_PROGRAM_ID
-  );
-  // Pre-create the ATA if needed (idempotent on chain).
-  const ataIx = createAssociatedTokenAccountIdempotentInstruction(
-    mintAuthorityPk,
-    recipientAta,
-    recipientPk,
-    mintPk,
-    TOKEN_2022_PROGRAM_ID,
-    ASSOCIATED_TOKEN_PROGRAM_ID
-  );
-
-  const mintIx = createMintToCheckedInstruction(
-    mintPk,
-    recipientAta,
-    mintAuthorityPk,
-    splAmount,
-    SPL_DECIMALS,
-    [],
-    TOKEN_2022_PROGRAM_ID
-  );
-
-  try {
-    const solTx = await executeSolanaTransaction({
-      walletId: cfg.solSignerId,
-      cluster,
-      instructions: [ataIx, mintIx],
-      computeUnitLimit: 200_000,
-    });
-    intent.destinationTxRef = solTx.signature ?? solTx.txId;
-    intent.state = 'completed';
-  } catch (err) {
-    intent.state = 'pending_destination';
-    intent.error = err instanceof Error ? err.message : 'destination mint failed';
-  }
-  intent.updatedAt = Date.now();
-  await saveIntent(intent);
-  return intent;
+  return settleDestination(intent);
 }
 
 // ── Quote helper ────────────────────────────────────────────────────────────

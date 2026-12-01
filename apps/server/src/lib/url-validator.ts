@@ -1,20 +1,39 @@
 import { URL } from 'url';
 import dns from 'dns/promises';
+import { BlockList, isIP } from 'node:net';
 
-const PRIVATE_IP_RANGES = [
-  /^127\./,
-  /^10\./,
-  /^172\.(1[6-9]|2\d|3[01])\./,
-  /^192\.168\./,
-  /^169\.254\./,
-  /^0\./,
-  /^::1$/,
-  /^fc00/,
-  /^fe80/,
-  // IPv4-mapped IPv6 — `::ffff:127.0.0.1` and friends. dns.resolve6 can
-  // return these for hostnames that have an A record but no AAAA record.
-  /^::ffff:(127\.|10\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.|169\.254\.|0\.)/i,
-];
+/**
+ * Private, loopback, link-local, and unique-local ranges.
+ * `fc00::/7` covers both `fc00::/8` and `fd00::/8` (IPv6 ULA). A prefix
+ * regex of `^fc00` missed `fd00::/8`, which is the range Railway uses for
+ * private networking.
+ */
+const BLOCKED_IPS = new BlockList();
+BLOCKED_IPS.addSubnet('0.0.0.0', 8, 'ipv4');
+BLOCKED_IPS.addSubnet('10.0.0.0', 8, 'ipv4');
+BLOCKED_IPS.addSubnet('127.0.0.0', 8, 'ipv4');
+BLOCKED_IPS.addSubnet('169.254.0.0', 16, 'ipv4');
+BLOCKED_IPS.addSubnet('172.16.0.0', 12, 'ipv4');
+BLOCKED_IPS.addSubnet('192.168.0.0', 16, 'ipv4');
+BLOCKED_IPS.addAddress('::1', 'ipv6');
+BLOCKED_IPS.addSubnet('fc00::', 7, 'ipv6');
+BLOCKED_IPS.addSubnet('fe80::', 10, 'ipv6');
+// IPv4-mapped forms of the private ranges. A single ::ffff:0:0/96 rule
+// also matches every IPv4 address, because Node checks IPv4 inputs against
+// IPv6 rules.
+BLOCKED_IPS.addSubnet('::ffff:0.0.0.0', 104, 'ipv6');
+BLOCKED_IPS.addSubnet('::ffff:10.0.0.0', 104, 'ipv6');
+BLOCKED_IPS.addSubnet('::ffff:127.0.0.0', 104, 'ipv6');
+BLOCKED_IPS.addSubnet('::ffff:169.254.0.0', 112, 'ipv6');
+BLOCKED_IPS.addSubnet('::ffff:172.16.0.0', 108, 'ipv6');
+BLOCKED_IPS.addSubnet('::ffff:192.168.0.0', 112, 'ipv6');
+
+export function isBlockedIp(addr: string): boolean {
+  const ip = addr.split('%')[0];
+  const family = isIP(ip);
+  if (family === 0) return true;
+  return BLOCKED_IPS.check(ip, family === 4 ? 'ipv4' : 'ipv6');
+}
 
 const BLOCKED_HOSTNAMES = ['localhost', 'metadata.google.internal'];
 
@@ -82,10 +101,8 @@ async function validateAndPinUrl(url: string): Promise<ValidatedUrl> {
   // Every resolved address must pass — we cannot let the connection pick a
   // bad one at random. Also track the first clean address for pinning.
   for (const addr of allAddresses) {
-    for (const range of PRIVATE_IP_RANGES) {
-      if (range.test(addr)) {
-        throw new Error('URL resolves to a private address');
-      }
+    if (isBlockedIp(addr)) {
+      throw new Error('URL resolves to a private address');
     }
   }
 
@@ -107,6 +124,10 @@ export async function safeFetch(
   init: Omit<RequestInit, 'dispatcher'> = {}
 ): Promise<Response> {
   const { parsed, pinnedIp, family } = await validateAndPinUrl(url);
+  const timeoutMs = 20_000;
+  const signal =
+    init.signal ??
+    (typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined);
   // Dynamic import — undici is vendored by Node 20+ but importing unconditionally
   // pulls it into bundles where only validateUploadUrl is used.
   const { Agent } = await import('undici');
@@ -130,7 +151,45 @@ export async function safeFetch(
   // Cast because the DOM RequestInit lib types don't expose it.
   return fetch(parsed.toString(), {
     ...init,
+    signal,
     redirect: init.redirect ?? 'error',
     dispatcher,
   } as RequestInit);
+}
+
+/** Default cap for buffering a caller-supplied URL. */
+export const DEFAULT_FETCH_MAX_BYTES = 32 * 1024 * 1024;
+
+/**
+ * Read a response body up to `maxBytes`. Stops as soon as the cap is crossed
+ * instead of buffering an unbounded body and checking afterwards.
+ */
+export async function readResponseCapped(
+  response: Response,
+  maxBytes = DEFAULT_FETCH_MAX_BYTES
+): Promise<Buffer> {
+  const declared = Number(response.headers.get('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error(`response exceeds ${maxBytes} bytes`);
+  }
+  if (!response.body) {
+    const buf = Buffer.from(await response.arrayBuffer());
+    if (buf.length > maxBytes) throw new Error(`response exceeds ${maxBytes} bytes`);
+    return buf;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    received += value.byteLength;
+    if (received > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new Error(`response exceeds ${maxBytes} bytes`);
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
 }

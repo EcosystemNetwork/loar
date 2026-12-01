@@ -225,11 +225,15 @@ contract CollabManager is
         if (platformCut > 0) {
             paymentRouter.routeToTreasury{value: platformCut}();
         }
+        // Pay the current universe owners. Stored proposer/acceptor go stale
+        // when the universe NFT is sold after the collab is accepted.
+        address ownerA = IERC721(address(universeManager)).ownerOf(c.universeA);
+        address ownerB = IERC721(address(universeManager)).ownerOf(c.universeB);
         if (shareA > 0) {
-            paymentRouter.route{value: shareA}(c.proposer, 0);
+            paymentRouter.route{value: shareA}(ownerA, 0);
         }
         if (shareB > 0) {
-            paymentRouter.route{value: shareB}(c.acceptor, 0);
+            paymentRouter.route{value: shareB}(ownerB, 0);
         }
 
         emit CollabEpisodeCreated(collabId, c.episodeCount, msg.value);

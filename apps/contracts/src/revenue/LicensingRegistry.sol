@@ -239,7 +239,7 @@ contract LicensingRegistry is
 
         // Route upfront fee through PaymentRouter
         if (msg.value > 0) {
-            paymentRouter.route{value: msg.value}(lic.licensor, platformFeeBps);
+            paymentRouter.route{value: msg.value}(_currentCreator(lic.universeId), platformFeeBps);
         }
 
         emit LicenseActivated(licenseId);
@@ -268,7 +268,7 @@ contract LicensingRegistry is
 
         // Route royalty through PaymentRouter
         if (msg.value > 0) {
-            paymentRouter.route{value: msg.value}(lic.licensor, platformFeeBps);
+            paymentRouter.route{value: msg.value}(_currentCreator(lic.universeId), platformFeeBps);
         }
 
         emit RoyaltyPaid(licenseId, msg.value);
@@ -277,7 +277,7 @@ contract LicensingRegistry is
     /// @notice Revoke a license
     function revokeLicense(uint256 licenseId) external {
         License storage lic = licenses[licenseId];
-        if (msg.sender != lic.licensor && msg.sender != platform) revert NotLicensor();
+        if (msg.sender != _currentCreator(lic.universeId) && msg.sender != platform) revert NotLicensor();
         lic.status = LicenseStatus.REVOKED;
         emit LicenseRevoked(licenseId);
     }
@@ -321,7 +321,7 @@ contract LicensingRegistry is
 
         // Route exact price through PaymentRouter; refund overpayment
         if (price > 0) {
-            paymentRouter.route{value: price}(item.creator, platformFeeBps);
+            paymentRouter.route{value: price}(_currentCreator(item.universeId), platformFeeBps);
         }
         uint256 refund = msg.value - price;
         if (refund > 0) {

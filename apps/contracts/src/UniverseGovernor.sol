@@ -86,8 +86,10 @@ contract UniverseGovernor is
         override(Governor, GovernorVotesQuorumFraction)
         returns (uint256)
     {
-        if (block.number < deployedAtBlock + EARLY_LIFE_BLOCKS) {
-            // Early life: 20% quorum (double the steady-state 10%)
+        // Use the proposal's vote-start timepoint, not the current block.
+        // Branching on block.number lets a proposal that missed the 20% early-life
+        // quorum flip to Succeeded once the window ends and quorum falls to 10%.
+        if (timepoint < deployedAtBlock + EARLY_LIFE_BLOCKS) {
             return (token().getPastTotalSupply(timepoint) * EARLY_LIFE_QUORUM_FRACTION) / 100;
         }
         return super.quorum(timepoint);

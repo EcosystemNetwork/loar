@@ -556,10 +556,11 @@ contract AdPlacementTest is Test {
         vm.prank(bidder2);
         ad.bid{value: 0.2 ether}(slotId);
         vm.prank(creator);
-        uint256 sp1 = ad.acceptBid(slotId);
+        vm.expectRevert(AdPlacement.SlotAlreadySponsored.selector);
+        ad.acceptBid(slotId);
 
         assertEq(sp0, 0);
-        assertEq(sp1, 1);
+        assertEq(ad.activeSponsorshipOfSlot(slotId), 1);
     }
 
     function test_acceptBid_treasuryReceivesFee() public {
@@ -871,5 +872,23 @@ contract AdPlacementTest is Test {
 
         (,,,,,,, uint256 remaining,) = ad.adSlots(slotId);
         assertEq(remaining, 0);
+    }
+
+    function test_acceptBid_revertsWhenSponsorshipStillActive() public {
+        uint256 slotId = _createSlot();
+        vm.prank(bidder1);
+        ad.bid{value: 1 ether}(slotId);
+        vm.prank(creator);
+        uint256 first = ad.acceptBid(slotId);
+
+        vm.prank(bidder2);
+        ad.bid{value: 2 ether}(slotId);
+        vm.prank(creator);
+        vm.expectRevert(AdPlacement.SlotAlreadySponsored.selector);
+        ad.acceptBid(slotId);
+
+        (,,,,,, bool active) = ad.sponsorships(first);
+        assertTrue(active);
+        assertEq(ad.activeSponsorshipOfSlot(slotId), first + 1);
     }
 }

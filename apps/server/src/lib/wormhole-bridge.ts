@@ -169,7 +169,8 @@ export interface BridgeTransferResult {
   sequence?: string;
   /** Emitter chain + address for VAA fetch. */
   emitter?: { chain: Chain; address: string };
-  state: 'submitted' | 'completed';
+  state: 'submitted' | 'pending_destination' | 'completed' | 'failed';
+  error?: string;
 }
 
 /**
@@ -225,9 +226,19 @@ export async function initiateBridgeTransfer(
         });
 
   return {
-    sourceTxRef: intent.sourceTxRef ?? '',
+    sourceTxRef: intent.sourceTxRef ?? intent.id,
     sequence: intent.id,
-    state: intent.state === 'completed' ? 'completed' : 'submitted',
+    // Keep failed and pending_destination visible. Collapsing both into
+    // `submitted` made a stuck or failed bridge look successful forever.
+    state:
+      intent.state === 'pending_source'
+        ? 'submitted'
+        : intent.state === 'failed'
+          ? 'failed'
+          : intent.state === 'pending_destination'
+            ? 'pending_destination'
+            : 'completed',
+    error: intent.error,
   };
 }
 
@@ -238,6 +249,7 @@ export interface BridgeStatus {
   sourceTxRef: string;
   vaaSequence?: string;
   destinationTxRef?: string;
+  error?: string;
 }
 
 /**
@@ -268,6 +280,7 @@ export async function getBridgeStatus(args: {
       state: stateMap[intent.state] ?? 'pending_source',
       sourceTxRef: intent.sourceTxRef ?? args.sourceTxRef,
       destinationTxRef: intent.destinationTxRef,
+      error: intent.error,
     };
   }
 

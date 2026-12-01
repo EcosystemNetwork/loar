@@ -15,9 +15,13 @@ import {
   getUsdcBalance,
   isArcConfigured,
   arcTxUrl,
+  verifyUsdcPayment,
   ARC_TESTNET_ID,
   ARC_USDC,
 } from '../../lib/arc';
+import { getSignerAccount } from '../../lib/signer';
+import { ArcPayError, executeGuardedArcPay } from '../../lib/arc-ledger';
+import { creditVerifiedArcDeposit, firestoreArcBalanceStore } from '../../lib/arc-balance-store';
 import { buildPaymentRequired } from '../../lib/x402';
 import { consumeRateLimit } from '../../middleware/rate-limit';
 import { captureServerEvent } from '../../lib/analytics';
@@ -37,6 +41,45 @@ export const arcRouter = router({
   balance: publicProcedure
     .input(z.object({ address: ADDR }))
     .query(async ({ input }) => ({ usdc: await getUsdcBalance(input.address) })),
+
+  /**
+   * Credit the caller for USDC they already sent to the platform signer.
+   * arc.pay spends this ledger, never the platform wallet's unassigned balance.
+   */
+  deposit: protectedProcedure
+    .input(z.object({ txHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/) }))
+    .mutation(async ({ ctx, input }) => {
+      if (!isArcConfigured()) {
+        throw new TRPCError({
+          code: 'PRECONDITION_FAILED',
+          message: 'Arc is not configured on this server (PRIVATE_KEY / KMS_KEY_ID missing).',
+        });
+      }
+      const account = await getSignerAccount();
+      const verified = await verifyUsdcPayment({
+        txHash: input.txHash,
+        payTo: account.address,
+        minUsdc: '0.000001',
+      });
+      if (!verified) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'No confirmed USDC transfer to the platform signer in that transaction',
+        });
+      }
+      try {
+        await creditVerifiedArcDeposit(ctx.user.uid, input.txHash, verified.amountRaw);
+      } catch (err) {
+        if (err instanceof ArcPayError) {
+          throw new TRPCError({
+            code: err.code === 'FORBIDDEN' ? 'FORBIDDEN' : 'PRECONDITION_FAILED',
+            message: err.message,
+          });
+        }
+        throw err;
+      }
+      return { txHash: input.txHash, amountRaw: verified.amountRaw.toString() };
+    }),
 
   /** Pay another agent (or address) in USDC on Arc. */
   pay: protectedProcedure
@@ -67,8 +110,26 @@ export const arcRouter = router({
 
       let result;
       try {
-        result = await payUsdc({ to: input.to, amountUsdc: input.amountUsdc });
+        // Debit the caller's custodial ledger before the platform signer moves
+        // USDC. A zero balance, a missing ledger, or an over-cap amount never
+        // reaches payUsdc.
+        result = await executeGuardedArcPay({
+          uid: ctx.user.uid,
+          amountUsdc: input.amountUsdc,
+          apiKeyPermissions: ctx.user.apiKeyPermissions,
+          store: firestoreArcBalanceStore,
+          send: () => payUsdc({ to: input.to, amountUsdc: input.amountUsdc }),
+        });
       } catch (err) {
+        if (err instanceof ArcPayError) {
+          const code =
+            err.code === 'FORBIDDEN'
+              ? 'FORBIDDEN'
+              : err.code === 'LEDGER_UNAVAILABLE'
+                ? 'PRECONDITION_FAILED'
+                : 'BAD_REQUEST';
+          throw new TRPCError({ code, message: err.message });
+        }
         throw new TRPCError({
           code: 'INTERNAL_SERVER_ERROR',
           message: err instanceof Error ? err.message : 'Arc payment failed',
