@@ -158,7 +158,7 @@ export const arcRouter = router({
         txHash: result.txHash,
       });
 
-      return { ...result, explorerUrl: arcTxUrl(result.txHash) };
+      return { ...result, amountUsdc: input.amountUsdc, explorerUrl: arcTxUrl(result.txHash) };
     }),
 
   /** The caller's Arc payment history. */
