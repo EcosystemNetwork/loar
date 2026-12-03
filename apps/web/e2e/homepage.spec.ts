@@ -32,17 +32,17 @@ test.describe('Homepage — Load & Layout', () => {
 
   test('page has meaningful content', async ({ page }) => {
     await page.goto('/');
-    const body = await page.locator('body').textContent();
-    expect(body!.length).toBeGreaterThan(100);
+    await expect
+      .poll(async () => (await page.locator('body').textContent())?.length ?? 0)
+      .toBeGreaterThan(100);
   });
 });
 
 test.describe('Homepage — Hero Section', () => {
   test('hero section has tagline', async ({ page }) => {
     await page.goto('/');
-    const body = await page.locator('body').textContent();
     // Should contain the main tagline or hero text
-    expect(body?.toLowerCase()).toMatch(
+    await expect(page.locator('body')).toContainText(
       /create.*own.*trade|narrative universe|on-chain|cinematic/i
     );
   });
@@ -52,9 +52,9 @@ test.describe('Homepage — Hero Section', () => {
     // Look for primary CTA buttons
     const ctaBtn = page
       .getByRole('button', { name: /create.*universe/i })
-      .first()
-      .or(page.getByRole('link', { name: /create.*universe/i }).first())
-      .or(page.getByRole('link', { name: /explore/i }).first());
+      .or(page.getByRole('link', { name: /create.*universe/i }))
+      .or(page.getByRole('link', { name: /explore/i }))
+      .first();
     await expect(ctaBtn).toBeVisible();
   });
 });
@@ -86,18 +86,13 @@ test.describe('Homepage — Content Sections', () => {
 test.describe('Homepage — Search', () => {
   test('search button or overlay trigger exists', async ({ page }) => {
     await page.goto('/');
-    // Search may be a button, icon, or keyboard shortcut hint
-    const body = await page.locator('body').textContent();
-    const hasSearchUI =
-      (await page.getByPlaceholder(/search/i).count()) > 0 ||
-      body?.includes('Cmd+K') ||
-      body?.includes('Ctrl+K') ||
-      (await page.locator('[aria-label*="search" i]').count()) > 0 ||
-      (await page
-        .locator('button')
-        .filter({ hasText: /search/i })
-        .count()) > 0;
-    expect(hasSearchUI).toBeTruthy();
+    // Search may be a button, input, or aria-labelled icon
+    const searchUI = page
+      .getByPlaceholder(/search/i)
+      .or(page.locator('[aria-label*="search" i]'))
+      .or(page.locator('button').filter({ hasText: /search/i }))
+      .first();
+    await expect(searchUI).toBeAttached();
   });
 });
 
@@ -105,8 +100,9 @@ test.describe('Homepage — Create CTA Banner', () => {
   test('start your universe CTA exists', async ({ page }) => {
     await page.goto('/');
     await page.waitForTimeout(2000);
-    const body = await page.locator('body').textContent();
-    expect(body?.toLowerCase()).toMatch(/start your universe|create.*universe|create.*first/i);
+    await expect(page.locator('body')).toContainText(
+      /start your universe|create.*universe|create.*first/i
+    );
   });
 });
 
@@ -116,15 +112,15 @@ test.describe('Homepage — Mobile Layout', () => {
   test('homepage renders on mobile', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('header')).toBeVisible();
-    const body = await page.locator('body').textContent();
-    expect(body!.length).toBeGreaterThan(100);
+    await expect
+      .poll(async () => (await page.locator('body').textContent())?.length ?? 0)
+      .toBeGreaterThan(100);
   });
 
   test('hero section is visible on mobile', async ({ page }) => {
     await page.goto('/');
     await page.waitForTimeout(1000);
-    const body = await page.locator('body').textContent();
-    expect(body?.toLowerCase()).toMatch(/create|universe|narrative/i);
+    await expect(page.locator('body')).toContainText(/create|universe|narrative/i);
   });
 });
 
@@ -134,7 +130,8 @@ test.describe('Homepage — Tablet Layout', () => {
   test('homepage renders on tablet', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('header')).toBeVisible();
-    const body = await page.locator('body').textContent();
-    expect(body!.length).toBeGreaterThan(100);
+    await expect
+      .poll(async () => (await page.locator('body').textContent())?.length ?? 0)
+      .toBeGreaterThan(100);
   });
 });
