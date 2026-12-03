@@ -45,8 +45,7 @@ test.describe('Sandbox — Unauthenticated', () => {
   test('shows wallet connect prompt', async ({ page }) => {
     await page.goto('/sandbox');
     await page.waitForTimeout(1000);
-    const body = await page.locator('body').textContent();
-    expect(body?.toLowerCase()).toMatch(/connect.*wallet|sign in|wallet/i);
+    await expect(page.locator('body')).toContainText(/connect.*wallet|sign in|wallet/i);
   });
 });
 
@@ -54,9 +53,10 @@ test.describe('Sandbox — Authenticated', () => {
   test('shows creation interface', async ({ authedPage: page }) => {
     await page.goto('/sandbox');
     await page.waitForTimeout(1500);
-    const body = await page.locator('body').textContent();
     // Should show prompt input, model selection, or generation UI
-    expect(body?.toLowerCase()).toMatch(/prompt|describe|generate|create|model|image|video/i);
+    await expect(page.locator('body')).toContainText(
+      /prompt|describe|generate|create|model|image|video/i
+    );
   });
 
   test('prompt textarea exists', async ({ authedPage: page }) => {
@@ -99,16 +99,18 @@ test.describe('Sandbox — Authenticated', () => {
   test('image ratio selector exists', async ({ authedPage: page }) => {
     await page.goto('/sandbox');
     await page.waitForTimeout(1500);
-    const body = await page.locator('body').textContent();
-    expect(body?.toLowerCase()).toMatch(/ratio|landscape|portrait|square|16:9|9:16|1:1/i);
+    await expect(page.locator('body')).toContainText(
+      /ratio|landscape|portrait|square|16:9|9:16|1:1/i
+    );
   });
 
   test('video model selector exists', async ({ authedPage: page }) => {
     await page.goto('/sandbox');
     await page.waitForTimeout(1500);
-    const body = await page.locator('body').textContent();
     // Model selector or video-related UI — names may vary
-    expect(body?.toLowerCase()).toMatch(/model|seedance|kling|wan|veo|video|animate|generate/i);
+    await expect(page.locator('body')).toContainText(
+      /model|seedance|kling|wan|veo|video|animate|generate/i
+    );
   });
 });
 
@@ -116,8 +118,7 @@ test.describe('Sandbox — Drafts', () => {
   test('drafts section is visible', async ({ authedPage: page }) => {
     await page.goto('/sandbox');
     await page.waitForTimeout(1500);
-    const body = await page.locator('body').textContent();
-    expect(body?.toLowerCase()).toMatch(/draft|saved|nothing saved/i);
+    await expect(page.locator('body')).toContainText(/draft|saved|nothing saved/i);
   });
 
   test('empty drafts show helpful message', async ({ authedPage: page }) => {

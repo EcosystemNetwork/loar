@@ -20,8 +20,9 @@ test.describe('Universe Page — Load', () => {
     await page.waitForTimeout(1500);
     // Should render something (universe content or error state)
     await expect(page.locator('body')).toBeVisible();
-    const body = await page.locator('body').textContent();
-    expect(body!.length).toBeGreaterThan(20);
+    await expect
+      .poll(async () => (await page.locator('body').textContent())?.length ?? 0)
+      .toBeGreaterThan(20);
   });
 
   test('universe page has header', async ({ page }) => {

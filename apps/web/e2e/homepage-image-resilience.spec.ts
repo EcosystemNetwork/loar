@@ -292,9 +292,9 @@ test.describe('Homepage — Image Resilience', () => {
     await simulateDegradedPrimaryGateway(page);
     await page.goto('/');
 
-    // Hero container — `.relative.isolate` is a unique class combo scoped to
-    // HeroBillboard's root (apps/web/src/components/home/HomeSections.tsx).
-    const hero = page.locator('div.relative.isolate').first();
+    // Hero container — HeroBillboard's root <section aria-label="Featured universes">
+    // (apps/web/src/components/home/HomeSections.tsx).
+    const hero = page.getByRole('region', { name: 'Featured universes' });
     await expect(hero).toBeVisible({ timeout: 15_000 });
     await expect(hero.getByText('E2E Fixture Universe')).toBeVisible({ timeout: 10_000 });
 
@@ -323,7 +323,7 @@ test.describe('Homepage — Image Resilience', () => {
     await simulateTotalGatewayOutage(page);
     await page.goto('/');
 
-    const hero = page.locator('div.relative.isolate').first();
+    const hero = page.getByRole('region', { name: 'Featured universes' });
     await expect(hero).toBeVisible({ timeout: 15_000 });
     await expect(hero.getByText('E2E Fixture Universe')).toBeVisible({ timeout: 10_000 });
 
@@ -332,7 +332,7 @@ test.describe('Homepage — Image Resilience', () => {
     // nothing ever rendered. Documents the intended graceful-degradation
     // contract, distinct from the silent-forever-blank bug being guarded
     // against above.
-    await expect(hero.getByText('Couldn’t load image').first()).toBeVisible({
+    await expect(hero.getByText('Image unavailable').first()).toBeVisible({
       timeout: 10_000,
     });
   });
@@ -371,7 +371,7 @@ test.describe('Homepage — Image Resilience', () => {
 
     // The negative assertion that actually pins the bug: the "Couldn't load
     // image" terminal state must never appear for this card.
-    await expect(page.getByText('Couldn’t load image')).toHaveCount(0);
+    await expect(page.getByText('Image unavailable')).toHaveCount(0);
   });
 });
 

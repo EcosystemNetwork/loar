@@ -59,8 +59,7 @@ test.describe('Dashboard — My Works Section', () => {
     const url = page.url();
     if (url.includes('/dashboard')) {
       // Should have search, filters, or works section
-      const body = await page.locator('body').textContent();
-      expect(body?.toLowerCase()).toMatch(/my works|your works|no works yet|search/i);
+      await expect(page.locator('body')).toContainText(/my works|your works|no works yet|search/i);
     }
   });
 
@@ -82,9 +81,8 @@ test.describe('Dashboard — My Works Section', () => {
     await page.waitForTimeout(1500);
     const url = page.url();
     if (url.includes('/dashboard')) {
-      const body = await page.locator('body').textContent();
       // Should show classification filter options
-      expect(body?.toLowerCase()).toMatch(/all|fan|original|licensed/i);
+      await expect(page.locator('body')).toContainText(/all|fan|original|licensed/i);
     }
   });
 
@@ -106,10 +104,9 @@ test.describe('Dashboard — Universe Section', () => {
     await page.waitForTimeout(2000);
     const url = page.url();
     if (url.includes('/dashboard')) {
-      const body = await page.locator('body').textContent();
       // Populated, empty-state, OR data-error retry tile all confirm the
       // section rendered. Server-side data may not be reachable in CI.
-      expect(body?.toLowerCase()).toMatch(
+      await expect(page.locator('body')).toContainText(
         /your universe|no universe|create.*universe|start creating|quick actions|new universe|explore|error occurred/i
       );
     }
