@@ -6,10 +6,14 @@
  * likeness-marketplace.test.ts). Prereq:
  *   firebase emulators:start --only firestore --project loar-db
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TRPCError } from '@trpc/server';
 import { keccak256, toBytes } from 'viem';
 import './_real-firebase';
+
+// setup.ts stubs lib/safe-admin (every check -> false). Node creation is gated
+// on the real collaborator check, so this suite has to use the real module.
+vi.unmock('../lib/safe-admin');
 
 const ALICE = '0x1234567890abcdef1234567890abcdef12345678';
 const BOB = '0x2222222222222222222222222222222222222222';

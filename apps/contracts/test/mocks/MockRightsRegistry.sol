@@ -5,7 +5,6 @@ import {IRightsRegistry} from "../../src/interfaces/IRightsRegistry.sol";
 
 contract MockRightsRegistry is IRightsRegistry {
     mapping(bytes32 => RightsType) public _rights;
-    mapping(bytes32 => address) public contentCreator;
     bool public defaultMonetizable = true;
     address public defaultCreator;
     mapping(bytes32 => address) public creators;
@@ -21,10 +20,6 @@ contract MockRightsRegistry is IRightsRegistry {
 
     function setDefaultCreator(address who) external {
         defaultCreator = who;
-    }
-
-    function setContentCreator(bytes32 contentHash, address creator) external {
-        contentCreator[contentHash] = creator;
     }
 
     function rights(bytes32 contentHash) external view returns (RightsType) {

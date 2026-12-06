@@ -4,9 +4,13 @@
  * emulator (see off-chain-nodes.test.ts); the credit-spending
  * `generate_scene` branch is deliberately not exercised here.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TRPCError } from '@trpc/server';
 import './_real-firebase';
+
+// setup.ts stubs lib/safe-admin (every check -> false). Story actions create
+// nodes through the real collaborator check.
+vi.unmock('../lib/safe-admin');
 
 const ALICE = '0x1234567890abcdef1234567890abcdef12345678';
 const BOB = '0x2222222222222222222222222222222222222222';

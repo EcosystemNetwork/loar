@@ -100,6 +100,8 @@ jobs:
           id="$HOME/.config/solana/id.json"
           [ -f "$id" ] || solana-keygen new --no-bip39-passphrase --silent --outfile "$id"
           DEPLOYER="$(solana address)"
+          # solana-test-validator does not create missing parent directories.
+          mkdir -p .anchor
           solana-test-validator --reset --quiet \
             --ledger .anchor/test-ledger \
             --mint "$DEPLOYER" \
