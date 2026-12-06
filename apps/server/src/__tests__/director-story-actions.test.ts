@@ -12,8 +12,14 @@ const ALICE = '0x1234567890abcdef1234567890abcdef12345678';
 const BOB = '0x2222222222222222222222222222222222222222';
 
 let universeId: string;
-beforeEach(() => {
+beforeEach(async () => {
   universeId = `0x${Math.random().toString(16).slice(2).padEnd(40, '0').slice(0, 40)}`;
+  // Node creation is gated on universe membership: make ALICE a team member.
+  const { db } = await import('../lib/firebase');
+  await db!
+    .collection('universeTeamMembers')
+    .doc(`${universeId}-${ALICE.toLowerCase()}`)
+    .set({ status: 'active' });
 });
 
 async function director(address: string | null = ALICE) {

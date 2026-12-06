@@ -28,7 +28,8 @@ contract AdSeedEscrowTest is Test {
         escrow = AdSeedEscrow(
             address(
                 new ERC1967Proxy(
-                    address(impl), abi.encodeCall(AdSeedEscrow.initialize, (platform, address(loar)))
+                    address(impl),
+                    abi.encodeCall(AdSeedEscrow.initialize, (platform, address(loar)))
                 )
             )
         );

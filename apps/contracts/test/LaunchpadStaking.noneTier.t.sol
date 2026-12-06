@@ -34,7 +34,7 @@ contract LaunchpadStakingNoneTierTest is Test {
         vm.prank(alice);
         staking.stake(100);
 
-        (uint256 amount, , , LaunchpadStaking.Tier tier) = staking.stakes(alice);
+        (uint256 amount,,, LaunchpadStaking.Tier tier) = staking.stakes(alice);
         assertEq(amount, 100);
         assertEq(uint256(tier), uint256(LaunchpadStaking.Tier.NONE));
         assertEq(staking.tierCount(LaunchpadStaking.Tier.NONE), 0);
@@ -46,7 +46,7 @@ contract LaunchpadStakingNoneTierTest is Test {
         vm.prank(alice);
         staking.unstake(40);
 
-        (uint256 left, , , LaunchpadStaking.Tier newTier) = staking.stakes(alice);
+        (uint256 left,,, LaunchpadStaking.Tier newTier) = staking.stakes(alice);
         assertEq(left, 60);
         assertEq(uint256(newTier), uint256(LaunchpadStaking.Tier.BRONZE));
         assertEq(staking.tierCount(LaunchpadStaking.Tier.BRONZE), 1);

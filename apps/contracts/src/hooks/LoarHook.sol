@@ -212,7 +212,8 @@ abstract contract LoarHook is BaseHook, Ownable, ILoarHook {
             uint24 pFee = poolProtocolFee[pid];
             // forge-lint: disable-next-line(unsafe-typecast)
             uint128 scaledProtocolFee = (uint128(pFee) * 1e18) / (1_000_000 - pFee);
-            int128 fee = LoarSpecifiedFee.quote(swapParams.amountSpecified, scaledProtocolFee, false);
+            int128 fee =
+                LoarSpecifiedFee.quote(swapParams.amountSpecified, scaledProtocolFee, false);
             delta = toBeforeSwapDelta(fee, 0);
 
             poolManager.mint(
