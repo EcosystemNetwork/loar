@@ -3,6 +3,7 @@ import { BN, Program } from '@coral-xyz/anchor';
 import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram } from '@solana/web3.js';
 import { expect } from 'chai';
 import { Rights } from '../target/types/rights';
+import { sharedRightsOperator } from './rights-operator';
 
 describe('rights', () => {
   const provider = anchor.AnchorProvider.env();
@@ -10,7 +11,7 @@ describe('rights', () => {
   const program = anchor.workspace.Rights as Program<Rights>;
   const admin = provider.wallet as anchor.Wallet;
 
-  const rightsOperator = Keypair.generate();
+  const rightsOperator = sharedRightsOperator();
   const newOperator = Keypair.generate();
   const intruder = Keypair.generate();
   const creator = Keypair.generate();
@@ -18,9 +19,9 @@ describe('rights', () => {
   let configPda: PublicKey;
 
   // Test content hash (fan/parody content).
-  const contentHashA = Buffer.alloc(32, 0xaa);
-  // Test content hash (original IP).
-  const contentHashB = Buffer.alloc(32, 0xbb);
+  // Not 0xaa: licensing.ts already attests that hash on the shared config.
+  const contentHashA = Buffer.alloc(32, 0x11);
+  const contentHashB = Buffer.alloc(32, 0x22);
 
   // EVM provenance fields.
   const evmCreator = Buffer.alloc(20, 0x99);
@@ -55,14 +56,17 @@ describe('rights', () => {
   });
 
   it('initializes config with admin + rights_operator', async () => {
-    await program.methods
-      .initializeConfig(rightsOperator.publicKey)
-      .accountsPartial({
-        admin: admin.publicKey,
-        config: configPda,
-        systemProgram: SystemProgram.programId,
-      })
-      .rpc();
+    // licensing.ts may have created the singleton config already.
+    if (!(await provider.connection.getAccountInfo(configPda))) {
+      await program.methods
+        .initializeConfig(rightsOperator.publicKey)
+        .accountsPartial({
+          admin: admin.publicKey,
+          config: configPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+    }
 
     const c = await program.account.config.fetch(configPda);
     expect(c.admin.toBase58()).to.equal(admin.publicKey.toBase58());
