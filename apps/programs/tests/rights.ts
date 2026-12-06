@@ -159,7 +159,8 @@ describe('rights', () => {
   });
 
   it('rejects zero version on first attestation', async () => {
-    const fresh = Buffer.alloc(32, 0xcc);
+    // 0xcc is already attested by licensing.ts on this shared validator.
+    const fresh = Buffer.alloc(32, 0xdd);
     let err: unknown;
     try {
       await program.methods
