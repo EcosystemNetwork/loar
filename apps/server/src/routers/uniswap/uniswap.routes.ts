@@ -205,17 +205,13 @@ export const uniswapRouter = router({
       assertConfigured();
       await guardExecution(ctx.user.uid, input.amount);
       const wallet = await getOrCreateWalletForChain(ctx.user.uid, input.chainId);
-      const claimed = await claimSwap(
-        wallet,
-        input.clientToken,
-        {
-          tokenIn: input.tokenIn,
-          tokenOut: input.tokenOut,
-          amount: input.amount,
-          chainId: input.chainId,
-          type: input.type,
-        }
-      );
+      const claimed = await claimSwap(wallet, input.clientToken, {
+        tokenIn: input.tokenIn,
+        tokenOut: input.tokenOut,
+        amount: input.amount,
+        chainId: input.chainId,
+        type: input.type,
+      });
       if (claimed.replayTxId) {
         return {
           txId: claimed.replayTxId,

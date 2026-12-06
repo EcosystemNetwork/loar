@@ -95,6 +95,10 @@ jobs:
           # Deploying 15 programs peaks well above the default provider-wallet
           # balance anchor's own validator provides. Start our own with the
           # deployer as --mint (seeds it with 500M SOL) and point anchor at it.
+          # solana address reads the default CLI keypair. Program keypairs
+          # above are not that file, and current Solana CLI no longer creates one.
+          id="$HOME/.config/solana/id.json"
+          [ -f "$id" ] || solana-keygen new --no-bip39-passphrase --silent --outfile "$id"
           DEPLOYER="$(solana address)"
           solana-test-validator --reset --quiet \
             --ledger .anchor/test-ledger \

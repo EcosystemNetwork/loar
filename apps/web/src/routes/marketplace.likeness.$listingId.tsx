@@ -172,9 +172,10 @@ function ListingDetailPage() {
       const txHash = await sendTransactionAsync({
         to: listing.sellerAddress,
         value: requiredWei,
-        idempotencyKey: `like_${listingId}_${requiredWei.toString()}_${Math.floor(Date.now() / 300000)}`
-          .replace(/[^A-Za-z0-9_-]/g, '')
-          .slice(0, 80),
+        idempotencyKey:
+          `like_${listingId}_${requiredWei.toString()}_${Math.floor(Date.now() / 300000)}`
+            .replace(/[^A-Za-z0-9_-]/g, '')
+            .slice(0, 80),
       });
       const deal = await trpcClient.likenessMarketplace.recordDeal.mutate({
         listingId,
