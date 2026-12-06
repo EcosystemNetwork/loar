@@ -65,8 +65,14 @@ jobs:
 
       - name: Install Solana CLI
         run: |
-          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          # "stable" is Agave 4.x. That line asserts io_uring at startup, and
+          # GitHub-hosted runners often have it disabled, so solana-test-validator
+          # exits before RPC is up. Anchor 0.31.1 builds against solana-program
+          # 2.3, so pin the last 2.3 CLI.
+          sh -c "$(curl -sSfL https://release.anza.xyz/v2.3.13/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+          solana --version
 
       - name: Install Anchor CLI
         # Pin the tag. Installing avm from anchor's default branch floats, and
@@ -115,15 +121,32 @@ jobs:
           DEPLOYER="$(solana address)"
           # solana-test-validator does not create missing parent directories.
           mkdir -p .anchor
-          solana-test-validator --reset --quiet \
+          solana-test-validator --reset \
             --ledger .anchor/test-ledger \
             --mint "$DEPLOYER" \
-            --bind-address 0.0.0.0 --rpc-port 8899 &
-          echo "VALIDATOR_PID=$!" >> "$GITHUB_ENV"
-          for i in $(seq 1 30); do
-            solana cluster-version --url http://127.0.0.1:8899 >/dev/null 2>&1 && break
+            --bind-address 0.0.0.0 --rpc-port 8899 \
+            >.anchor/validator.log 2>&1 &
+          pid=$!
+          echo "VALIDATOR_PID=$pid" >> "$GITHUB_ENV"
+          up=0
+          for i in $(seq 1 60); do
+            if solana cluster-version --url http://127.0.0.1:8899 >/dev/null 2>&1; then
+              echo "validator up after $((i * 2))s"
+              up=1
+              break
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "validator exited before RPC was up"
+              cat .anchor/validator.log
+              exit 1
+            fi
             sleep 2
           done
+          if [ "$up" -ne 1 ]; then
+            echo "validator never opened RPC"
+            cat .anchor/validator.log
+            exit 1
+          fi
           solana config set --url http://127.0.0.1:8899
           solana balance
 
