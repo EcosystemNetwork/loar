@@ -34,8 +34,9 @@ export function allowedPaymentChainIds(): Set<number> {
  */
 export function resolvePaymentChainId(chainId?: number): number {
   const allowed = allowedPaymentChainIds();
+  const only = allowed.size === 1 ? [...allowed][0] : undefined;
   const resolved =
-    chainId === undefined && allowed.has(sepolia.id) && allowed.size > 1 ? sepolia.id : chainId;
+    chainId === undefined ? (only ?? (allowed.has(sepolia.id) ? sepolia.id : undefined)) : chainId;
   if (resolved === undefined || !allowed.has(resolved)) {
     throw new Error(
       `Chain ${chainId ?? 'unset'} is not accepted for payment. Accepted: ${[...allowed].join(', ')}.`

@@ -11,7 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useListing } from '@/hooks/useListings';
 import { useWalletAuth, awaitSessionValidation } from '@/lib/wallet-auth';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { trpcClient } from '@/utils/trpc';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -68,6 +68,7 @@ function CheckoutPage() {
   const { writeContractAsync } = useWriteContract();
   const { sendTransactionAsync } = useSendTransaction();
   const chainId = useChainId();
+  const payIntent = useRef<string | null>(null);
   const priceText = usePriceText();
   const LOAR_TOKEN_ADDRESS = getEvmAddresses(chainId)?.loarToken;
   const hasLoarToken = !!LOAR_TOKEN_ADDRESS && !isZeroAddress(LOAR_TOKEN_ADDRESS);
@@ -150,7 +151,7 @@ function CheckoutPage() {
               toast.error('Treasury address not configured');
               return;
             }
-            const ethAmount = parseEther((subPrice / 3000).toFixed(18));
+            const ethAmount = parseEther(displayPrice);
             const okEth = await confirmTx({
               title: 'Pay subscription in ETH',
               description: `Tier: ${tier} · Universe: ${universeId}`,
@@ -166,12 +167,13 @@ function CheckoutPage() {
               return;
             }
             toast.info('Confirm ETH transfer in your wallet...');
+            if (!payIntent.current) {
+              payIntent.current = `chk_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
+            }
             txHash = await sendTransactionAsync({
               to: TREASURY_ADDRESS,
               value: ethAmount,
-              idempotencyKey: `chk_${universeId}_${tier}_${Math.floor(Date.now() / 300000)}`
-                .replace(/[^A-Za-z0-9_-]/g, '')
-                .slice(0, 80),
+              idempotencyKey: payIntent.current,
             });
           }
           toast.info('Payment sent! Activating subscription...');
@@ -183,7 +185,9 @@ function CheckoutPage() {
           months: 1,
           txHash,
           amount: displayPrice === '0' ? '0' : displayPrice,
+          chainId,
         });
+        payIntent.current = null;
         toast.success('Subscription activated!', {
           description: `${tier} access to this universe is now active.`,
         });
