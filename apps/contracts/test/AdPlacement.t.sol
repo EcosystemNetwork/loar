@@ -2,6 +2,7 @@
 pragma solidity =0.8.30;
 
 import {Test} from "forge-std/Test.sol";
+import {stdStorage, StdStorage} from "forge-std/StdStorage.sol";
 import {ERC1967Proxy} from "@openzeppelin/proxy/ERC1967/ERC1967Proxy.sol";
 import {AdPlacement} from "../src/revenue/AdPlacement.sol";
 import {MockPaymentRouter} from "./mocks/MockPaymentRouter.sol";
@@ -22,6 +23,8 @@ contract MockERC721Owner {
 }
 
 contract AdPlacementTest is Test {
+    using stdStorage for StdStorage;
+
     AdPlacement public ad;
     MockPaymentRouter public router;
     MockERC721Owner public mockUniverse;
@@ -556,10 +559,11 @@ contract AdPlacementTest is Test {
         vm.prank(bidder2);
         ad.bid{value: 0.2 ether}(slotId);
         vm.prank(creator);
-        uint256 sp1 = ad.acceptBid(slotId);
+        vm.expectRevert(AdPlacement.SlotAlreadySponsored.selector);
+        ad.acceptBid(slotId);
 
         assertEq(sp0, 0);
-        assertEq(sp1, 1);
+        assertEq(ad.activeSponsorshipOfSlot(slotId), 1);
     }
 
     function test_acceptBid_treasuryReceivesFee() public {
@@ -871,5 +875,48 @@ contract AdPlacementTest is Test {
 
         (,,,,,,, uint256 remaining,) = ad.adSlots(slotId);
         assertEq(remaining, 0);
+    }
+
+    function test_acceptBid_revertsWhenSponsorshipStillActive() public {
+        uint256 slotId = _createSlot();
+        vm.prank(bidder1);
+        ad.bid{value: 1 ether}(slotId);
+        vm.prank(creator);
+        uint256 first = ad.acceptBid(slotId);
+
+        vm.prank(bidder2);
+        ad.bid{value: 2 ether}(slotId);
+        vm.prank(creator);
+        vm.expectRevert(AdPlacement.SlotAlreadySponsored.selector);
+        ad.acceptBid(slotId);
+
+        (,,,,,, bool active) = ad.sponsorships(first);
+        assertTrue(active);
+        assertEq(ad.activeSponsorshipOfSlot(slotId), first + 1);
+    }
+
+    function test_acceptBid_revertsWhenPreUpgradeSponsorshipStillActive() public {
+        uint256 slotId = _createSlot();
+        vm.prank(bidder1);
+        ad.bid{value: 1 ether}(slotId);
+        vm.prank(creator);
+        uint256 first = ad.acceptBid(slotId);
+
+        // The mapping is new storage. A sponsorship accepted before the
+        // upgrade has no entry, which used to look like an open slot.
+        stdstore.target(address(ad))
+            .sig("activeSponsorshipOfSlot(uint256)")
+            .with_key(slotId)
+            .checked_write(uint256(0));
+        assertEq(ad.activeSponsorshipOfSlot(slotId), 0);
+
+        vm.prank(bidder2);
+        ad.bid{value: 2 ether}(slotId);
+        vm.prank(creator);
+        vm.expectRevert(AdPlacement.SlotAlreadySponsored.selector);
+        ad.acceptBid(slotId);
+
+        (,,,,,, bool stillActive) = ad.sponsorships(first);
+        assertTrue(stillActive);
     }
 }

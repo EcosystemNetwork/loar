@@ -29,6 +29,7 @@ contract EntityNFTTest is Test {
     function setUp() public {
         router = new MockPaymentRouter(treasury);
         rights = new MockRightsRegistry();
+        rights.setDefaultCreator(minter);
 
         EntityNFT impl = new EntityNFT();
         nft = EntityNFT(

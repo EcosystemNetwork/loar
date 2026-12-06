@@ -290,10 +290,13 @@ contract Universe is IUniverse, ReentrancyGuard, Pausable {
     ///         rewrite media that has been promoted to the canonical chain.
     function setMedia(uint256 id, bytes32 _contentHash, string calldata _link) public {
         require(nodes[id].id != 0, "Node does not exist");
+        // Canon media is immutable, including for the original creator.
+        // The previous OR let the creator rewrite a promoted node.
+        require(!nodes[id].canon, "UNIVERSE-01: canon media is immutable");
         address originalCreator = nodes[id].creator;
         require(
-            msg.sender == originalCreator || (msg.sender == universeAdmin && !nodes[id].canon),
-            "UNIVERSE-01: creator-only after canon promotion"
+            msg.sender == originalCreator || msg.sender == universeAdmin,
+            "UNIVERSE-01: creator or admin only"
         );
         nodes[id].contentHash = _contentHash;
         emit MediaUpdated(id, msg.sender, _contentHash, _link);

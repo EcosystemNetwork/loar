@@ -10,11 +10,33 @@
  * read local files, so remote reads are pinned with `-protocol_whitelist`.
  */
 import { execFile } from 'child_process';
+import { randomBytes } from 'crypto';
+import { mkdtemp, rm, writeFile } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
 
-const REMOTE_PROTOCOLS = 'https,tls,tcp,crypto';
+/**
+ * Flags that keep ffprobe/ffmpeg from following a playlist, concat script, or
+ * subfile inside a downloaded (or caller-supplied) local path. `file` is the
+ * only protocol; the demuxer list excludes concat, hls, and dash; empty
+ * allowed extensions stop a playlist demuxer from opening extra segments.
+ */
+export const LOCAL_PROBE_FORMATS =
+  'mov,matroska,avi,flv,mpegts,gif,image2,png_pipe,apng,ogg,wav,mp3,aac';
+
+export function localProbeGuard(): string[] {
+  return [
+    '-protocol_whitelist',
+    'file',
+    '-format_whitelist',
+    LOCAL_PROBE_FORMATS,
+    '-allowed_extensions',
+    'none',
+  ];
+}
 
 export interface VideoProbe {
   width: number;
@@ -45,6 +67,37 @@ async function assertProbeInput(input: string): Promise<{ remote: boolean }> {
   return { remote: true };
 }
 
+const REMOTE_PROBE_MAX_BYTES = 64 * 1024 * 1024;
+
+/**
+ * Remote media is downloaded through the pinned SSRF-safe fetch and probed
+ * from a local file. ffprobe is never given the caller URL, so it cannot
+ * re-resolve DNS after the private-IP check (DNS-rebinding TOCTOU).
+ */
+export async function materializeProbeInput(input: string): Promise<{
+  localPath: string;
+  cleanup: () => Promise<void>;
+}> {
+  const { remote } = await assertProbeInput(input);
+  if (!remote) return { localPath: input, cleanup: async () => {} };
+
+  const { safeFetch, readResponseCapped } = await import('../../lib/url-validator');
+  const response = await safeFetch(input);
+  if (!response.ok) {
+    throw new Error(`probe download failed: HTTP ${response.status}`);
+  }
+  const bytes = await readResponseCapped(response, REMOTE_PROBE_MAX_BYTES);
+  const dir = await mkdtemp(join(tmpdir(), 'loar-probe-'));
+  const localPath = join(dir, `media-${randomBytes(6).toString('hex')}`);
+  await writeFile(localPath, bytes);
+  return {
+    localPath,
+    cleanup: async () => {
+      await rm(dir, { recursive: true, force: true });
+    },
+  };
+}
+
 /** Parse `ffprobe -of json` output for the first video stream + container duration. */
 export function parseProbeOutput(stdout: string): VideoProbe {
   const json = JSON.parse(stdout) as {
@@ -66,21 +119,25 @@ export function parseProbeOutput(stdout: string): VideoProbe {
 }
 
 export async function probeVideo(input: string, timeoutMs = 30_000): Promise<VideoProbe> {
-  const { remote } = await assertProbeInput(input);
-  const args = [
-    '-v',
-    'error',
-    ...(remote ? ['-protocol_whitelist', REMOTE_PROTOCOLS] : []),
-    '-select_streams',
-    'v:0',
-    '-show_entries',
-    'stream=width,height,duration:format=duration',
-    '-of',
-    'json',
-    input,
-  ];
-  const { stdout } = await execFileAsync('ffprobe', args, { timeout: timeoutMs });
-  return parseProbeOutput(stdout);
+  const materialized = await materializeProbeInput(input);
+  try {
+    const args = [
+      '-v',
+      'error',
+      ...localProbeGuard(),
+      '-select_streams',
+      'v:0',
+      '-show_entries',
+      'stream=width,height,duration:format=duration',
+      '-of',
+      'json',
+      materialized.localPath,
+    ];
+    const { stdout } = await execFileAsync('ffprobe', args, { timeout: timeoutMs });
+    return parseProbeOutput(stdout);
+  } finally {
+    await materialized.cleanup();
+  }
 }
 
 /**
@@ -92,15 +149,15 @@ export async function extractFramePng(
   atSec: number,
   timeoutMs = 30_000
 ): Promise<Buffer> {
-  const { remote } = await assertProbeInput(input);
+  const materialized = await materializeProbeInput(input);
   const args = [
     '-v',
     'error',
-    ...(remote ? ['-protocol_whitelist', REMOTE_PROTOCOLS] : []),
+    ...localProbeGuard(),
     '-ss',
     String(Math.max(0, atSec)),
     '-i',
-    input,
+    materialized.localPath,
     '-frames:v',
     '1',
     '-f',
@@ -109,32 +166,40 @@ export async function extractFramePng(
     'png',
     'pipe:1',
   ];
-  const { stdout } = await execFileAsync('ffmpeg', args, {
-    timeout: timeoutMs,
-    encoding: 'buffer',
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  if (!stdout.length) throw new Error(`no frame decoded at ${atSec}s`);
-  return stdout;
+  try {
+    const { stdout } = await execFileAsync('ffmpeg', args, {
+      timeout: timeoutMs,
+      encoding: 'buffer',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    if (!stdout.length) throw new Error(`no frame decoded at ${atSec}s`);
+    return stdout;
+  } finally {
+    await materialized.cleanup();
+  }
 }
 
 /** Does the media file carry at least one audio stream? Local paths and https URLs. */
 export async function probeHasAudio(input: string, timeoutMs = 30_000): Promise<boolean> {
-  const { remote } = await assertProbeInput(input);
-  const args = [
-    '-v',
-    'error',
-    ...(remote ? ['-protocol_whitelist', REMOTE_PROTOCOLS] : []),
-    '-select_streams',
-    'a:0',
-    '-show_entries',
-    'stream=codec_type',
-    '-of',
-    'csv=p=0',
-    input,
-  ];
-  const { stdout } = await execFileAsync('ffprobe', args, { timeout: timeoutMs });
-  return stdout.trim().length > 0;
+  const materialized = await materializeProbeInput(input);
+  try {
+    const args = [
+      '-v',
+      'error',
+      ...localProbeGuard(),
+      '-select_streams',
+      'a:0',
+      '-show_entries',
+      'stream=codec_type',
+      '-of',
+      'csv=p=0',
+      materialized.localPath,
+    ];
+    const { stdout } = await execFileAsync('ffprobe', args, { timeout: timeoutMs });
+    return stdout.trim().length > 0;
+  } finally {
+    await materialized.cleanup();
+  }
 }
 
 /**
@@ -143,20 +208,24 @@ export async function probeHasAudio(input: string, timeoutMs = 30_000): Promise<
  * match what browsers play — ffmpeg's default mono→stereo upmix is 3 dB quieter.
  */
 export async function probeAudioChannels(input: string, timeoutMs = 30_000): Promise<number> {
-  const { remote } = await assertProbeInput(input);
-  const args = [
-    '-v',
-    'error',
-    ...(remote ? ['-protocol_whitelist', REMOTE_PROTOCOLS] : []),
-    '-select_streams',
-    'a:0',
-    '-show_entries',
-    'stream=channels',
-    '-of',
-    'csv=p=0',
-    input,
-  ];
-  const { stdout } = await execFileAsync('ffprobe', args, { timeout: timeoutMs });
-  const n = Number.parseInt(stdout.trim(), 10);
-  return Number.isFinite(n) && n > 0 ? n : 0;
+  const materialized = await materializeProbeInput(input);
+  try {
+    const args = [
+      '-v',
+      'error',
+      ...localProbeGuard(),
+      '-select_streams',
+      'a:0',
+      '-show_entries',
+      'stream=channels',
+      '-of',
+      'csv=p=0',
+      materialized.localPath,
+    ];
+    const { stdout } = await execFileAsync('ffprobe', args, { timeout: timeoutMs });
+    const n = Number.parseInt(stdout.trim(), 10);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } finally {
+    await materialized.cleanup();
+  }
 }

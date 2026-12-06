@@ -76,6 +76,7 @@ contract EpisodeNFT is
     error TransferFailed();
     error FeeTooHigh();
     error ContentNotMonetizable();
+    error NotContentCreator();
 
     uint16 public constant MAX_FEE_BPS = 5000;
 
@@ -125,6 +126,7 @@ contract EpisodeNFT is
         string calldata /* metadataURI */
     ) external whenNotPaused returns (uint256 episodeId) {
         if (!rightsRegistry.isMonetizable(contentHash)) revert ContentNotMonetizable();
+        if (msg.sender != rightsRegistry.contentCreator(contentHash)) revert NotContentCreator();
         episodeId = nextEpisodeId++;
 
         episodes[episodeId] = Episode({

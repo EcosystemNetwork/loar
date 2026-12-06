@@ -30,9 +30,14 @@ const ETH_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
  * the same fixed size ensures constant work regardless of presented length,
  * and `timingSafeEqual` then operates on two equal-length hashes.
  */
-function verifyServiceKey(presented: string | undefined | null): boolean {
+export function verifyServiceKey(presented: string | undefined | null): boolean {
   const expected = process.env.MCP_GATEWAY_SERVICE_KEY;
-  if (!expected || typeof presented !== 'string' || presented.length === 0) {
+  if (
+    !expected ||
+    expected.length < 32 ||
+    typeof presented !== 'string' ||
+    presented.length === 0
+  ) {
     return false;
   }
   const expectedHash = createHash('sha256').update(expected).digest();

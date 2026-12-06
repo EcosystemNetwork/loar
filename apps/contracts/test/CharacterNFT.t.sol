@@ -9,6 +9,7 @@ import {PaymentRouter} from "../src/PaymentRouter.sol";
 import {RightsRegistry} from "../src/RightsRegistry.sol";
 import {IRightsRegistry} from "../src/interfaces/IRightsRegistry.sol";
 import {CharacterNFT} from "../src/revenue/CharacterNFT.sol";
+import {MessageHashUtils} from "@openzeppelin/utils/cryptography/MessageHashUtils.sol";
 
 contract CharacterNFTTest is Test {
     CharacterNFT public nft;
@@ -18,14 +19,18 @@ contract CharacterNFTTest is Test {
     address deployer = makeAddr("deployer");
     address platform = makeAddr("platform");
     address treasury = makeAddr("treasury");
-    address creator = makeAddr("creator");
-    address creator2 = makeAddr("creator2");
+    address creator;
+    uint256 internal creatorKey;
+    address creator2;
+    uint256 internal creator2Key;
     address user2 = makeAddr("user2");
     address buyer = makeAddr("buyer");
 
     bytes32 visualHash = keccak256("character-visual");
 
     function setUp() public {
+        (creator, creatorKey) = makeAddrAndKey("creator");
+        (creator2, creator2Key) = makeAddrAndKey("creator2");
         vm.startPrank(deployer);
 
         // Deploy PaymentRouter
@@ -88,6 +93,42 @@ contract CharacterNFTTest is Test {
         registry.setRights(keccak256("paid-char"), IRightsRegistry.RightsType.ORIGINAL);
         registry.setRights(keccak256("free-char"), IRightsRegistry.RightsType.ORIGINAL);
         vm.stopPrank();
+
+        // Owner classification records the owner as contentCreator. Re-bind
+        // those hashes to `creator`, who is the address the tests mint as.
+        _bindCreator(visualHash, creator, creatorKey);
+        _bindCreator(keccak256("a"), creator, creatorKey);
+        _bindCreator(keccak256("b"), creator, creatorKey);
+        _bindCreator(keccak256("c"), creator, creatorKey);
+        _bindCreator(keccak256("d"), creator, creatorKey);
+        _bindCreator(keccak256("different"), creator, creatorKey);
+        _bindCreator(keccak256("paid-char"), creator, creatorKey);
+        _bindCreator(keccak256("free-char"), creator, creatorKey);
+    }
+
+    function _bindCreator(bytes32 hash, address who, uint256 key) internal {
+        uint256 nonce = registry.creatorNonce(who);
+        bytes32 raw = keccak256(
+            abi.encodePacked(
+                "LOAR-RIGHTS-V1",
+                address(registry),
+                block.chainid,
+                hash,
+                uint8(IRightsRegistry.RightsType.ORIGINAL),
+                nonce,
+                uint256(type(uint256).max)
+            )
+        );
+        bytes32 digest = MessageHashUtils.toEthSignedMessageHash(raw);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, digest);
+        vm.prank(deployer);
+        registry.setRightsWithCreatorSig(
+            hash,
+            IRightsRegistry.RightsType.ORIGINAL,
+            who,
+            type(uint256).max,
+            abi.encodePacked(r, s, v)
+        );
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -196,6 +237,7 @@ contract CharacterNFTTest is Test {
         vm.prank(creator);
         nft.createCharacter(1, "Alice", keccak256("a"), "ipfs://a", 0, 0);
 
+        _bindCreator(keccak256("b"), creator2, creator2Key);
         vm.prank(creator2);
         nft.createCharacter(1, "Bob", keccak256("b"), "ipfs://b", 0, 0);
 
@@ -374,19 +416,22 @@ contract CharacterNFTTest is Test {
         assertEq(nft.characterMinted(charId), 3); // creator + 2 buyers
     }
 
-    function test_mintCharacter_unlimitedSupply() public {
+    function test_mintCharacter_maxSupplyZeroIsOneOfOne() public {
         vm.prank(creator);
-        // maxSupply=0 means 1-of-1 only per the contract logic (0 > 0 is false so the check passes)
-        // Actually looking at the code: if (maxSup > 0 && characterMinted >= maxSup)
-        // So maxSup=0 means unlimited!
         uint256 charId =
             nft.createCharacter(1, "Alice", keccak256("free-char"), "ipfs://alice", 0, 0);
+        assertEq(nft.characterMinted(charId), 1);
 
-        // Should be able to mint even though maxSupply=0 (unlimited)
         vm.prank(buyer);
+        vm.expectRevert(CharacterNFT.CharacterExists.selector);
         nft.mintCharacter{value: 0}(charId, "ipfs://e1");
+        assertEq(nft.characterMinted(charId), 1);
+    }
 
-        assertEq(nft.characterMinted(charId), 2);
+    function test_createCharacter_revertsForNonCreator() public {
+        vm.prank(buyer);
+        vm.expectRevert(CharacterNFT.NotContentCreator.selector);
+        nft.createCharacter(1, "Eve", visualHash, "ipfs://eve", 0, 0);
     }
 
     // ═══════════════════════════════════════════════════════════════════

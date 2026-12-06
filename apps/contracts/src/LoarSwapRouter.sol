@@ -200,11 +200,14 @@ contract LoarSwapRouter is IUnlockCallback, Ownable {
             revert ExcessiveInputAmount(inputDelta, amountInMaximum);
         }
 
-        // Refund unused ERC20 input tokens
+        // Refund only this call's unused input. balanceOf would also sweep
+        // tokens that were already sitting on the router (donations, or a
+        // prior call that reverted after transferFrom).
         if (!inputCurrency.isAddressZero()) {
-            uint256 remaining = IERC20(Currency.unwrap(inputCurrency)).balanceOf(address(this));
-            if (remaining > 0) {
-                IERC20(Currency.unwrap(inputCurrency)).safeTransfer(msg.sender, remaining);
+            uint256 spent = uint256(amountIn);
+            if (amountInMaximum > spent) {
+                IERC20(Currency.unwrap(inputCurrency))
+                    .safeTransfer(msg.sender, uint256(amountInMaximum) - spent);
             }
         }
 

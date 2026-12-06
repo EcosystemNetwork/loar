@@ -118,6 +118,8 @@ contract ContentLicensing is
     error MaxDealsReached();
     error DurationTooLong();
     error RentPriceTooHigh();
+    error NotContentCreator();
+    error AlreadySold();
 
     uint16 public constant MAX_FEE_BPS = 5000;
 
@@ -182,6 +184,7 @@ contract ContentLicensing is
         if (contentHash == bytes32(0)) revert ZeroHash();
         // CONTENT-01: Gate on rights registry (matches all other revenue contracts)
         if (!rightsRegistry.isMonetizable(contentHash)) revert ContentNotMonetizable();
+        if (msg.sender != rightsRegistry.contentCreator(contentHash)) revert NotContentCreator();
         if (registrations[contentHash].creator != address(0)) revert AlreadyRegistered();
         if (licenseRoyaltyBps > MAX_FEE_BPS) revert FeeTooHigh();
 
@@ -199,8 +202,9 @@ contract ContentLicensing is
 
         contentOwner[contentHash] = msg.sender;
 
-        // Store reverse lookup so payment routing can find the creator
-        if (splitEntityHash != bytes32(0)) {
+        // First writer wins. Overwriting this map let a later registration
+        // redirect another creator's split fallback.
+        if (splitEntityHash != bytes32(0) && splitToContent[splitEntityHash] == bytes32(0)) {
             splitToContent[splitEntityHash] = contentHash;
         }
 
@@ -223,6 +227,8 @@ contract ContentLicensing is
         bytes32 splitEntityHash = reg.splitEntityHash;
         if (buyPrice == 0) revert NotForSale();
         if (msg.value < buyPrice) revert InsufficientPayment();
+        // BUY is exclusive permanent ownership. A second buyer must not pay full price.
+        if (contentOwner[contentHash] != reg.creator) revert AlreadySold();
 
         dealId = nextDealId++;
         deals[dealId] = Deal({
@@ -244,7 +250,7 @@ contract ContentLicensing is
         contentOwner[contentHash] = msg.sender;
 
         // Route exact price through splits; refund overpayment
-        _routePayment(splitEntityHash, buyPrice);
+        _routePayment(splitEntityHash, buyPrice, reg.creator);
         _refundExcess(msg.value, buyPrice);
 
         emit ContentBought(dealId, contentHash, msg.sender, buyPrice);
@@ -290,7 +296,7 @@ contract ContentLicensing is
         // hasAccessFast relies on latest deal to determine access, and a BUY is always valid.
         _updateLatestDealIfSafe(contentHash, msg.sender, dealId);
 
-        _routePayment(splitEntityHash, totalCost);
+        _routePayment(splitEntityHash, totalCost, reg.creator);
         _refundExcess(msg.value, totalCost);
 
         emit ContentRented(dealId, contentHash, msg.sender, totalCost, endTime);
@@ -332,7 +338,7 @@ contract ContentLicensing is
         // Don't overwrite _buyerLatestDeal if user already has a permanent BUY deal
         _updateLatestDealIfSafe(contentHash, msg.sender, dealId);
 
-        _routePayment(splitEntityHash, licenseFee);
+        _routePayment(splitEntityHash, licenseFee, reg.creator);
         _refundExcess(msg.value, licenseFee);
 
         emit ContentLicensed(dealId, contentHash, msg.sender, licenseFee, endTime);
@@ -351,7 +357,7 @@ contract ContentLicensing is
         }
 
         ContentRegistration storage reg = registrations[deal.contentHash];
-        _routePayment(reg.splitEntityHash, msg.value);
+        _routePayment(reg.splitEntityHash, msg.value, reg.creator);
 
         emit RoyaltyPaid(dealId, msg.value);
     }
@@ -547,7 +553,9 @@ contract ContentLicensing is
 
     /// @dev Route payment through SplitRouter if splits are configured,
     ///      otherwise fall back to PaymentRouter direct routing.
-    function _routePayment(bytes32 splitEntityHash, uint256 amount) internal {
+    function _routePayment(bytes32 splitEntityHash, uint256 amount, address fallbackCreator)
+        internal
+    {
         if (amount == 0) return;
 
         // Try SplitRouter first (handles multi-recipient splits)
@@ -566,11 +574,10 @@ contract ContentLicensing is
             }
         }
 
-        // Fallback: use reverse mapping to find the content creator
-        bytes32 contentHash = splitToContent[splitEntityHash];
-        ContentRegistration storage reg = registrations[contentHash];
-        if (reg.creator != address(0)) {
-            paymentRouter.route{value: amount}(reg.creator, platformFeeBps);
+        // Pay the creator of the content being purchased. Do not follow
+        // splitToContent — that reverse map can point at a different registration.
+        if (fallbackCreator != address(0)) {
+            paymentRouter.route{value: amount}(fallbackCreator, platformFeeBps);
         } else {
             paymentRouter.routeToTreasury{value: amount}();
         }

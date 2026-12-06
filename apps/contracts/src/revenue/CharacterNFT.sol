@@ -71,6 +71,7 @@ contract CharacterNFT is
     error WrongUniverse();
     error InsufficientPayment();
     error CharacterNotActive();
+    error NotContentCreator();
 
     uint16 public constant MAX_FEE_BPS = 5000;
 
@@ -140,6 +141,7 @@ contract CharacterNFT is
     ) external whenNotPaused returns (uint256 characterId) {
         if (_universeId != universeId) revert WrongUniverse();
         if (!rightsRegistry.isMonetizable(visualHash)) revert ContentNotMonetizable();
+        if (msg.sender != rightsRegistry.contentCreator(visualHash)) revert NotContentCreator();
         bytes32 nameHash = keccak256(abi.encodePacked(name));
         if (characterByName[_universeId][nameHash] != 0) revert CharacterExists();
 
@@ -172,6 +174,12 @@ contract CharacterNFT is
         emit CharacterCreated(characterId, universeId, name, msg.sender);
     }
 
+    /// @notice Rights hash bound to an edition token. SlopMarket reads this
+    ///         instead of a caller-supplied hash.
+    function contentHashOf(uint256 tokenId) external view returns (bytes32) {
+        return characters[tokenToCharacter[tokenId]].visualHash;
+    }
+
     /// @notice Mint (purchase) a character NFT edition. Payment routed through PaymentRouter.
     /// @param characterId The character to mint an edition of
     /// @param tokenURI_ Metadata URI for this specific edition token
@@ -184,7 +192,8 @@ contract CharacterNFT is
     {
         if (!characterActive[characterId]) revert CharacterNotActive();
         uint256 maxSup = characterMaxSupply[characterId];
-        if (maxSup > 0 && characterMinted[characterId] >= maxSup) revert CharacterExists();
+        // maxSupply 0 is documented as 1-of-1. The creator mint already took that edition.
+        if (maxSup == 0 || characterMinted[characterId] >= maxSup) revert CharacterExists();
         uint256 price = characterMintPrice[characterId];
         if (msg.value < price) revert InsufficientPayment();
 

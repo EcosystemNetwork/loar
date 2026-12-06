@@ -159,10 +159,9 @@ describe('storage router', () => {
     );
   });
 
-  it('resolve is public', async () => {
+  it('resolve rejects unauthenticated callers', async () => {
     const caller = createPublicCaller();
-    const result = await caller.storage.resolve({ contentHash: 'abc123' });
-    expect(result).toBeDefined();
+    await expect(caller.storage.resolve({ contentHash: 'abc123' })).rejects.toThrow(TRPCError);
   });
 
   it('uploadStatus rejects unauthenticated callers', async () => {
@@ -209,13 +208,11 @@ describe('nft router', () => {
 // firebaseStorage (legacy minio → renamed)
 // ---------------------------------------------------------------------------
 describe('firebaseStorage router', () => {
-  it('getPublicUrl requires auth', async () => {
-    // Was publicProcedure; hardened to protectedProcedure in a6bebb72 and
-    // this test was never updated to match — masked until now because CI
-    // wasn't reaching Server Tests.
+  it('getPublicUrl rejects a key the caller does not own', async () => {
     const caller = createAuthCaller();
-    const result = await caller.firebaseStorage.getPublicUrl({ key: 'videos/test.mp4' });
-    expect(result).toHaveProperty('url');
+    await expect(caller.firebaseStorage.getPublicUrl({ key: 'videos/test.mp4' })).rejects.toThrow(
+      TRPCError
+    );
   });
 
   it('uploadFromUrl rejects unauthenticated callers', async () => {
@@ -230,10 +227,11 @@ describe('firebaseStorage router', () => {
 // synapse
 // ---------------------------------------------------------------------------
 describe('synapse router', () => {
-  it('getHttpUrl is public', async () => {
+  it('getHttpUrl rejects callers who do not own the piece', async () => {
     const caller = createPublicCaller();
-    const result = await caller.synapse.getHttpUrl({ pieceCid: 'test-cid' });
-    expect(result).toHaveProperty('url');
+    await expect(
+      caller.synapse.getHttpUrl({ pieceCid: 'test-cid', contentHash: 'ab'.repeat(32) })
+    ).rejects.toThrow(TRPCError);
   });
 
   it('uploadFromUrl rejects unauthenticated callers', async () => {
