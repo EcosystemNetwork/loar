@@ -15,6 +15,9 @@
 
 import { test, expect } from './fixtures';
 
+/** /gallery redirects to the wiki front page; the filterable gallery is the wiki's Gallery tab. */
+const GALLERY_TAB = '/wiki?tab=gallery';
+
 test.describe('Gallery Page — Load & Layout', () => {
   // /gallery redirects into /wiki — the gallery experience lives in wiki tabs now.
   test('gallery page redirects into wiki', async ({ page }) => {
@@ -36,21 +39,21 @@ test.describe('Gallery Page — Load & Layout', () => {
 
 test.describe('Gallery Filters', () => {
   test('media type filter buttons are visible', async ({ page }) => {
-    await page.goto('/gallery');
+    await page.goto(GALLERY_TAB);
     const body = page.locator('body');
     // At minimum, "All" should always be present as a filter
     await expect(body.getByRole('button', { name: 'All' }).first()).toBeVisible();
   });
 
   test('media type options include Video and Image', async ({ page }) => {
-    await page.goto('/gallery');
+    await page.goto(GALLERY_TAB);
     const body = page.locator('body');
     await expect(body.getByRole('button', { name: 'Video' }).first()).toBeVisible();
     await expect(body.getByRole('button', { name: 'Image' }).first()).toBeVisible();
   });
 
   test('sort options are available', async ({ page }) => {
-    await page.goto('/gallery');
+    await page.goto(GALLERY_TAB);
     const body = page.locator('body');
     // Sort buttons or dropdown
     await expect(
@@ -62,7 +65,7 @@ test.describe('Gallery Filters', () => {
   });
 
   test('origin filter has All Origins option', async ({ page }) => {
-    await page.goto('/gallery');
+    await page.goto(GALLERY_TAB);
     await expect(
       page
         .getByRole('button', { name: /all origins/i })
@@ -72,7 +75,7 @@ test.describe('Gallery Filters', () => {
   });
 
   test('clicking Video filter updates active state', async ({ page }) => {
-    await page.goto('/gallery');
+    await page.goto(GALLERY_TAB);
     const videoBtn = page.getByRole('button', { name: 'Video' }).first();
     await videoBtn.click();
     // Button should have active/selected styling — check it's still visible after click
@@ -80,7 +83,7 @@ test.describe('Gallery Filters', () => {
   });
 
   test('clicking Image filter updates active state', async ({ page }) => {
-    await page.goto('/gallery');
+    await page.goto(GALLERY_TAB);
     const imageBtn = page.getByRole('button', { name: 'Image' }).first();
     await imageBtn.click();
     await expect(imageBtn).toBeVisible();
@@ -93,15 +96,15 @@ test.describe('Gallery Trending Section', () => {
     // /gallery now redirects to /wiki — the wiki view replaces the trending
     // section. Assert the new shell content surfaces.
     await page.waitForURL(/\/wiki/);
-    const body = await page.locator('body').textContent();
-    expect(body?.toLowerCase()).toMatch(/wiki|gallery|trending|collection|people|places/i);
+    await expect(page.locator('main')).toContainText(
+      /wiki|gallery|trending|collection|people|places/i
+    );
   });
 });
 
 test.describe('Gallery Content Display', () => {
   test('shows empty state or content cards', async ({ page }) => {
-    await page.goto('/gallery');
-    await page.waitForURL(/\/wiki/);
+    await page.goto(GALLERY_TAB);
     await page.waitForTimeout(2000);
 
     const hasCards = await page.locator('[class*="card"], [class*="Card"]').count();
@@ -114,14 +117,14 @@ test.describe('Gallery Content Display', () => {
   });
 
   test('gallery has filter controls', async ({ page }) => {
-    await page.goto('/gallery');
+    await page.goto(GALLERY_TAB);
     // Gallery page uses GalleryFilters with media type and sort buttons (no search input)
     const allBtn = page.getByRole('button', { name: 'All' }).first();
     await expect(allBtn).toBeVisible();
   });
 
   test('filter buttons are interactive', async ({ page }) => {
-    await page.goto('/gallery');
+    await page.goto(GALLERY_TAB);
     const videoBtn = page.getByRole('button', { name: 'Video' }).first();
     await videoBtn.click();
     await expect(videoBtn).toBeVisible();

@@ -25,9 +25,9 @@ test.describe('Wiki Index — Page Load', () => {
 
   test('wiki page has content', async ({ page }) => {
     await page.goto('/wiki');
-    const body = await page.locator('body').textContent();
-    expect(body).toBeTruthy();
-    expect(body!.length).toBeGreaterThan(50);
+    await expect
+      .poll(async () => (await page.locator('body').textContent())?.length ?? 0)
+      .toBeGreaterThan(50);
   });
 });
 

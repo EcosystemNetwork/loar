@@ -33,8 +33,9 @@ test.describe('Moderation — Authenticated Access', () => {
     await page.waitForTimeout(1500);
     const url = page.url();
     if (url.includes('/admin/moderation')) {
-      const body = await page.locator('body').textContent();
-      expect(body?.toLowerCase()).toMatch(/moderation|flag|takedown|audit|review|queue/i);
+      await expect(page.locator('body')).toContainText(
+        /moderation|flag|takedown|audit|review|queue/i
+      );
     }
   });
 
@@ -67,9 +68,10 @@ test.describe('DMCA Page — Public', () => {
 
   test('DMCA page mentions on-chain data disclosure', async ({ page }) => {
     await page.goto('/dmca');
-    const body = await page.locator('body').textContent();
     // Should disclose that on-chain hashes cannot be deleted
-    expect(body?.toLowerCase()).toMatch(/on-chain|blockchain|hash|cannot.*delete|permanent/i);
+    await expect(page.locator('body')).toContainText(
+      /on-chain|blockchain|hash|cannot.*delete|permanent/i
+    );
   });
 
   test('DMCA form has input fields', async ({ page }) => {
