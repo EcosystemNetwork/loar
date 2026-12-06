@@ -45,7 +45,7 @@ test.describe('Terms of Service', () => {
 
   test('covers key sections', async ({ page }) => {
     await page.goto('/terms');
-    const body = await page.locator('body').textContent();
+    const body = page.locator('body');
     const requiredSections = [
       /eligibility/i,
       /user content/i,
@@ -54,7 +54,7 @@ test.describe('Terms of Service', () => {
       /governing law/i,
     ];
     for (const section of requiredSections) {
-      expect(body).toMatch(section);
+      await expect(body).toContainText(section);
     }
   });
 
@@ -133,10 +133,11 @@ test.describe('Feature Pages Load Successfully', () => {
       await page.goto(path);
       await page.waitForTimeout(1000);
       // Page should render some content (not a blank white page)
-      const body = await page.locator('body').textContent();
-      expect(body!.length).toBeGreaterThan(10);
-      // Header should still be visible (layout not broken)
-      await expect(page.locator('header')).toBeVisible();
+      await expect
+        .poll(async () => (await page.locator('body').textContent())?.length ?? 0)
+        .toBeGreaterThan(10);
+      // App header should still be visible (layout not broken)
+      await expect(page.locator('header').first()).toBeVisible();
     });
   }
 });

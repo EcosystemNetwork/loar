@@ -109,8 +109,7 @@ test.describe('Discover — Universes Tab Filters', () => {
     await page.getByRole('tab', { name: /universes/i }).click();
     await page.waitForTimeout(500);
     // Look for sort-related UI elements or universe content
-    const body = await page.locator('body').textContent();
-    expect(body?.toLowerCase()).toMatch(
+    await expect(page.locator('body')).toContainText(
       /newest|oldest|name|sort|filter|open|universes|no universe/i
     );
   });
@@ -131,7 +130,6 @@ test.describe('Discover — Trending', () => {
   test('trending section is rendered', async ({ page }) => {
     await page.goto('/discover');
     // The hero section contains trending data or the page renders discover content
-    const body = await page.locator('body').textContent();
-    expect(body?.toLowerCase()).toMatch(/trending|discover|explore/i);
+    await expect(page.locator('body')).toContainText(/trending|discover|explore/i);
   });
 });

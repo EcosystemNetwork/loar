@@ -66,6 +66,7 @@ import { db } from '../../lib/firebase';
 import { getExcludedUniverseIds } from '../universes/universes.handlers';
 import { isUniverseExcluded } from '../../lib/universe-id';
 import { universeAddressSchema as universeAddress } from '../../lib/universe-address-schema';
+import { isUniverseAdmin } from '../../lib/safe-admin';
 
 const entityKindSchema = z.enum(ENTITY_KINDS);
 
@@ -377,7 +378,12 @@ export const entitiesRouter = router({
     .input(
       z.object({
         entityId: z.string().min(1),
-        /** @deprecated Kept for backwards compatibility — no longer used for routing. */
+        /**
+         * Universe to attach this entity to, or move it into. Stored
+         * normalized. The caller must already be allowed to manage the entity
+         * (creator, or an admin of its current universe) and must pass the
+         * same isUniverseAdmin check as create for the target universe.
+         */
         universeAddress: universeAddress.optional(),
         name: z.string().min(1).max(200).optional(),
         description: z.string().max(5000).optional(),
@@ -400,7 +406,16 @@ export const entitiesRouter = router({
       if (!(await canManageEntity(existing, ctx.user.address))) {
         throw new Error('Forbidden: only the entity creator or a universe manager can update it');
       }
-      const { entityId, universeAddress: _unused, ...updates } = input;
+      const { entityId, ...updates } = input;
+      if (updates.universeAddress) {
+        if (!ctx.user.address) {
+          throw new Error('Wallet address required to update entities');
+        }
+        const allowed = await isUniverseAdmin(updates.universeAddress, ctx.user.address);
+        if (!allowed) {
+          throw new Error('You do not have permission to create entities in this universe');
+        }
+      }
       const entity = await updateEntity(entityId, updates);
       return { success: true, data: entity };
     }),

@@ -75,6 +75,7 @@ contract EntityEditionNFT is
     error NotPlatform();
     error FeeTooHigh();
     error ContentNotMonetizable();
+    error NotContentCreator();
     error WrongUniverse();
     error RefundFailed();
 
@@ -135,6 +136,7 @@ contract EntityEditionNFT is
     ) external whenNotPaused returns (uint256 editionId) {
         if (_universeId != universeId) revert WrongUniverse();
         if (!rightsRegistry.isMonetizable(contentHash)) revert ContentNotMonetizable();
+        if (msg.sender != rightsRegistry.contentCreator(contentHash)) revert NotContentCreator();
         editionId = nextEditionId++;
 
         editions[editionId] = Edition({

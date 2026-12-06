@@ -30,6 +30,7 @@ import { pathToFileURL } from 'node:url';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
+import { sseListenerAllowed, sseRequestAuthorized } from './sse-auth.js';
 import {
   CallToolRequestSchema,
   ListResourcesRequestSchema,
@@ -375,7 +376,7 @@ async function startStdio(client: LoarClient, upstreamUrl: string) {
  */
 async function startSse(
   client: LoarClient,
-  cfg: { host: string; port: number; upstreamUrl: string }
+  cfg: { host: string; port: number; upstreamUrl: string; sseToken?: string }
 ) {
   const sessions = new Map<string, { server: Server; transport: SSEServerTransport }>();
 
@@ -385,6 +386,16 @@ async function startSse(
       url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
     } catch {
       res.writeHead(400).end('Bad Request');
+      return;
+    }
+
+    const authed =
+      url.pathname === '/health' ||
+      sseRequestAuthorized(req.headers.authorization, cfg.sseToken, cfg.host);
+    if (!authed && (url.pathname === '/sse' || url.pathname === '/messages')) {
+      res
+        .writeHead(401, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ error: 'Bearer token required' }));
       return;
     }
 
@@ -517,10 +528,18 @@ async function main() {
   const LOAR_MCP_HOST = process.env.LOAR_MCP_HOST || '127.0.0.1';
 
   if (LOAR_MCP_TRANSPORT === 'sse') {
+    const sseToken = process.env.LOAR_MCP_SSE_TOKEN;
+    if (!sseListenerAllowed(LOAR_MCP_HOST, sseToken)) {
+      console.error(
+        'ERROR: LOAR_MCP_SSE_TOKEN (at least 16 chars) is required when LOAR_MCP_HOST is not loopback'
+      );
+      process.exit(1);
+    }
     await startSse(client, {
       host: LOAR_MCP_HOST,
       port: LOAR_MCP_PORT,
       upstreamUrl: LOAR_SERVER_URL,
+      sseToken,
     });
   } else {
     await startStdio(client, LOAR_SERVER_URL);

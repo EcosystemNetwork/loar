@@ -11,7 +11,9 @@ import { createFileRoute, Link, useNavigate, useSearch, redirect } from '@tansta
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
-import { useWalletAuth } from '@/lib/wallet-auth';
+import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
+import { awaitSessionValidation, useWalletAuth } from '@/lib/wallet-auth';
+import { createKindSearch, createPageRedirect, shouldBounceToLogin } from '@/lib/create-scope';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { trpcClient } from '@/utils/trpc';
@@ -117,23 +119,34 @@ function EntityCreateForm() {
   const { universe: universeAddress } = useSearch({ from: '/create/$kind' });
   const navigate = useNavigate();
   const { address } = useAccount();
-  const { isAuthenticated, isAuthenticating } = useWalletAuth();
+  const { isAuthenticated, isAuthenticating, sessionReady } = useWalletAuth();
+  const loginRedirect = createPageRedirect(`/create/${kind}`, universeAddress);
 
   useEffect(() => {
-    if (!isAuthenticated && !isAuthenticating) {
-      navigate({ to: '/login', search: { redirect: `/create/${kind}` } });
+    if (shouldBounceToLogin({ sessionReady, isAuthenticated, isAuthenticating })) {
+      navigate({ to: '/login', search: { redirect: loginRedirect } });
     }
-  }, [isAuthenticated, isAuthenticating, navigate, kind]);
+  }, [sessionReady, isAuthenticated, isAuthenticating, navigate, loginRedirect]);
 
-  // Fetch universe info when scoped to a universe
-  const { data: universeResult } = useQuery({
+  // Fetch universe info when scoped to a universe. A failed or unauthorized
+  // lookup must stay visible — falling through would save the entity with
+  // universeAddress null and it would only show up on the global wiki.
+  const universeQuery = useQuery({
     queryKey: ['universe', universeAddress],
     queryFn: () => trpcClient.universes.get.query({ id: universeAddress! }),
     enabled: !!universeAddress,
+    retry: false,
   });
-  const universeInfo = universeResult?.data as
+  const universeInfo = universeQuery.data?.data as
     | { id: string; name?: string; image_url?: string }
     | undefined;
+  const universeAdmin = useIsUniverseAdmin(universeAddress);
+  const universePending = !!universeAddress && (universeQuery.isLoading || universeAdmin.isLoading);
+  const universeUnusable =
+    !!universeAddress &&
+    !universePending &&
+    (universeQuery.isError || universeAdmin.isError || !universeAdmin.isAdmin);
+  const universeReady = !!universeAddress && !universePending && !universeUnusable;
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -495,7 +508,7 @@ function EntityCreateForm() {
     }
   };
 
-  if (isAuthenticating) {
+  if (isAuthenticating || !sessionReady) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -510,7 +523,7 @@ function EntityCreateForm() {
   if (!VALID_KINDS.includes(kind as EntityKind)) {
     return (
       <div className="container mx-auto px-4 py-6 sm:py-10 max-w-2xl pb-bottom-nav md:pb-12">
-        <Link to="/create">
+        <Link to="/create" search={createKindSearch(universeAddress)}>
           <Button variant="outline" className="mb-6">
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Create
@@ -529,6 +542,18 @@ function EntityCreateForm() {
     e.preventDefault();
     if (!address) {
       requireSignIn('to create entities');
+      return;
+    }
+    if (universeAddress && (universePending || universeUnusable)) {
+      toast.error(
+        universeQuery.isError
+          ? "This universe couldn't be loaded, so nothing was created."
+          : universeAdmin.isError
+            ? "Couldn't confirm access to this universe, so nothing was created."
+            : universePending
+              ? 'Still checking this universe. Nothing was created yet.'
+              : "You can't add to this universe, so nothing was created."
+      );
       return;
     }
 
@@ -606,7 +631,7 @@ function EntityCreateForm() {
         monetized,
         rightsDeclaration: monetized ? rightsDeclaration : null,
         unstoppableDomain: unstoppableDomain.trim() || null,
-        universeAddress: universeAddress || null,
+        universeAddress: universeAddress ?? null,
       });
 
       toast.success(`${label} created!`);
@@ -663,7 +688,11 @@ function EntityCreateForm() {
         }
       }
 
-      navigate({ to: '/wiki/entity/$id', params: { id: result.id } });
+      navigate({
+        to: '/wiki/entity/$id',
+        params: { id: result.id },
+        search: universeAddress ? { universe: universeAddress } : {},
+      });
     } catch (err: any) {
       toast.error(err.message ?? 'Failed to create entity');
     } finally {
@@ -673,14 +702,34 @@ function EntityCreateForm() {
 
   return (
     <div className="container mx-auto px-4 py-6 sm:py-10 max-w-2xl pb-bottom-nav md:pb-12">
-      <Link to="/create" search={universeAddress ? { universe: universeAddress } : {}}>
+      <Link to="/create" search={createKindSearch(universeAddress)}>
         <Button variant="outline" className="mb-6">
           <ArrowLeft className="w-4 h-4 mr-2" />
           Back to Create
         </Button>
       </Link>
 
-      {universeInfo && (
+      {universeAddress && universePending && (
+        <div className="mb-6 flex items-center gap-2 rounded-lg border p-4 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          Checking this universe…
+        </div>
+      )}
+
+      {universeAddress && universeUnusable && (
+        <div
+          role="alert"
+          className="mb-6 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm"
+        >
+          {universeQuery.isError
+            ? `Couldn't load universe ${universeAddress}. This ${label.toLowerCase()} will not be created until that link works.`
+            : universeAdmin.isError
+              ? "Couldn't confirm you can add to this universe. Refresh and try again — nothing will be saved without it."
+              : `You don't have permission to add to this universe. Nothing will be created outside it.`}
+        </div>
+      )}
+
+      {universeInfo && universeReady && (
         <div className="mb-6 flex items-center gap-3 rounded-lg border border-amber-500/30 bg-gradient-to-r from-amber-500/10 to-orange-500/10 p-4">
           {universeInfo.image_url && (
             <SmartImage
@@ -701,8 +750,9 @@ function EntityCreateForm() {
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight">New {label}</h1>
         <p className="text-muted-foreground mt-1">
-          Add a new {label.toLowerCase()} to{' '}
-          {universeInfo ? universeInfo.name : 'your worldbuilding canon'}.
+          {universeAddress
+            ? `Add a new ${label.toLowerCase()} to ${universeInfo?.name ?? 'this universe'}.`
+            : `Add a new ${label.toLowerCase()} to your worldbuilding canon.`}
         </p>
       </div>
 
@@ -1343,6 +1393,8 @@ function EntityCreateForm() {
               generatingMusic ||
               surprising ||
               anyGenInFlight ||
+              universePending ||
+              universeUnusable ||
               !name.trim() ||
               (monetized && !rightsDeclaration)
             }
@@ -1360,7 +1412,7 @@ function EntityCreateForm() {
                     ? 'Waiting on character...'
                     : `Create ${label}`}
           </Button>
-          <Link to="/create">
+          <Link to="/create" search={createKindSearch(universeAddress)}>
             <Button type="button" variant="outline">
               Cancel
             </Button>
@@ -1382,9 +1434,15 @@ const createSearchSchema = z.object({
 });
 
 export const Route = createFileRoute('/create/$kind')({
-  beforeLoad: ({ context, params }) => {
+  beforeLoad: async ({ context, params, search }) => {
+    // /auth/me has to finish first. A cookie session looks signed-out until
+    // then, and bouncing early rebuilds this URL without ?universe=.
+    await awaitSessionValidation();
     if (!context.hasSession()) {
-      throw redirect({ to: '/login', search: { redirect: `/create/${params.kind}` } });
+      throw redirect({
+        to: '/login',
+        search: { redirect: createPageRedirect(`/create/${params.kind}`, search.universe) },
+      });
     }
   },
   component: EntityCreateForm,

@@ -18,5 +18,6 @@ interface IRightsRegistry {
     function emergencyFreeze(bytes32 contentHash, string calldata reason) external;
     function unfreeze(bytes32 contentHash) external;
     function isMonetizable(bytes32 contentHash) external view returns (bool);
+    /// @notice Wallet bound to this hash by setRights / setRightsWithCreatorSig.
     function contentCreator(bytes32 contentHash) external view returns (address);
 }

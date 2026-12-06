@@ -25,8 +25,7 @@ test.describe('Upload Page — Authenticated', () => {
     await page.goto('/upload');
     await page.waitForTimeout(1000);
     // Should show upload content heading or redirect to login (if session not fully valid)
-    const body = await page.locator('body').textContent();
-    expect(body?.toLowerCase()).toMatch(/upload|content|login|connect/i);
+    await expect(page.locator('body')).toContainText(/upload|content|login|connect/i);
   });
 
   test('shows "Upload Content" title when accessible', async ({ authedPage: page }) => {
@@ -94,9 +93,10 @@ test.describe('Upload Form — IP Classification', () => {
     await page.waitForTimeout(1000);
     const url = page.url();
     if (url.includes('/upload')) {
-      const body = await page.locator('body').textContent();
       // Should mention IP, rights, or classification somewhere
-      expect(body?.toLowerCase()).toMatch(/original|fan|licensed|copyright|classification|ip/i);
+      await expect(page.locator('body')).toContainText(
+        /original|fan|licensed|copyright|classification|ip/i
+      );
     }
   });
 });

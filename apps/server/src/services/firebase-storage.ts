@@ -91,7 +91,8 @@ class StorageService {
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
 
-    const buffer = Buffer.from(await response.arrayBuffer());
+    const { readResponseCapped } = await import('../lib/url-validator');
+    const buffer = await readResponseCapped(response, 100 * 1024 * 1024);
     const urlFilename =
       filename || url.split('/').pop()?.split('?')[0] || `video-${Date.now()}.mp4`;
 

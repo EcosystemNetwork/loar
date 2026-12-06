@@ -43,6 +43,8 @@ import { createServer as createMcpServer, setupHandlers, LoarClient } from '@loa
 import { sessionStore } from './sessionStore.js';
 import { issueAccessToken, verifyAccessToken } from './tokens.js';
 import { authorizationServerMetadata, protectedResourceMetadata } from './metadata.js';
+import { isRegisteredClient, parseOAuthAllowlist } from './oauth-allowlist.js';
+import { readBody } from './read-body.js';
 
 // ── Configuration ──────────────────────────────────────────────────────
 
@@ -70,25 +72,7 @@ if (!SERVICE_KEY) {
 // token. Entries match by prefix so multiple redirect paths on the same host
 // can share a single client. Example:
 //   claude-code:https://claude.ai/api/mcp/auth/callback/,hermes:https://hermes.app/oauth
-const OAUTH_CLIENT_ALLOWLIST = (process.env.OAUTH_CLIENT_ALLOWLIST || '')
-  .split(/[\n,]/)
-  .map((s) => s.trim())
-  .filter(Boolean)
-  .map((entry) => {
-    const [clientId, redirectUriPrefix] = entry.split(':');
-    return { clientId, redirectUriPrefix };
-  });
-
-function isRegisteredClient(clientId: string, redirectUri: string): boolean {
-  // When the allowlist is empty, fall back to localhost-only (dev mode) so
-  // prod deploys without an allowlist fail closed instead of open.
-  if (OAUTH_CLIENT_ALLOWLIST.length === 0) {
-    return /^http:\/\/(127\.0\.0\.1|localhost)(:|\/)/.test(redirectUri);
-  }
-  return OAUTH_CLIENT_ALLOWLIST.some(
-    (e) => e.clientId === clientId && redirectUri.startsWith(e.redirectUriPrefix || '')
-  );
-}
+const OAUTH_CLIENT_ALLOWLIST = parseOAuthAllowlist(process.env.OAUTH_CLIENT_ALLOWLIST || '');
 
 // Structured audit log at the trust boundary. Every tool invocation + authz
 // step emits one line so operators can trace "what did agent X do?" post-hoc.
@@ -206,7 +190,7 @@ async function handleAuthorize(req: http.IncomingMessage, res: http.ServerRespon
   if (!codeChallenge || codeChallengeMethod !== 'S256') {
     return oauthError(res, 'invalid_request', 'PKCE S256 code_challenge required');
   }
-  if (!isRegisteredClient(clientId, redirectUri)) {
+  if (!isRegisteredClient(OAUTH_CLIENT_ALLOWLIST, clientId, redirectUri)) {
     auditLog({
       kind: 'authz.reject',
       clientId,
@@ -285,9 +269,14 @@ async function handleCallback(req: http.IncomingMessage, res: http.ServerRespons
   // user may also be signing into LOAR on the browser as a side-effect).
   let verifiedAddress = address.toLowerCase();
   try {
+    const verifyHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+    // Server-to-server SIWE has no browser Origin. The shared service key
+    // authenticates this call; the redirect allowlist is what stops a stolen
+    // code from landing on an attacker URI. Do not send this header from browsers.
+    if (SERVICE_KEY) verifyHeaders['X-Gateway-Service-Key'] = SERVICE_KEY;
     const verifyRes = await fetch(`${LOAR_SERVER_URL}/auth/verify`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: verifyHeaders,
       body: JSON.stringify({ message, signature }),
     });
     if (!verifyRes.ok) {
@@ -562,15 +551,6 @@ function oauthError(res: http.ServerResponse, code: string, description: string)
   res
     .writeHead(400, { 'Content-Type': 'application/json' })
     .end(JSON.stringify({ error: code, error_description: description }));
-}
-
-async function readBody(req: http.IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => chunks.push(chunk));
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
-  });
 }
 
 // ── Start ──────────────────────────────────────────────────────────────

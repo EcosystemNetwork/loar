@@ -10,9 +10,10 @@
  *   - Music generation panel
  *   - Collaborative editing
  */
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
+import { z } from 'zod';
 import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
 import { toast } from 'sonner';
 import { UserText } from '@/components/user-text';
@@ -76,6 +77,7 @@ import {
 } from '@/components/ui/select';
 import { SmartImage } from '@/components/SmartImage';
 import { EndorseButton } from '@/components/curation/EndorseButton';
+import { EntityUniverseField } from '@/components/wiki/EntityUniverseField';
 
 // Firestore Timestamps serialize to {_seconds, _nanoseconds} over JSON, which
 // `new Date(...)` can't parse. Accept both the serialized shape and native
@@ -567,18 +569,21 @@ function EntityLinkTile({
   kind,
   imageUrl,
   snippet,
+  universe,
 }: {
   id: string;
   name: string;
   kind: string;
   imageUrl?: string | null;
   snippet?: string;
+  universe?: string;
 }) {
   const Icon = kindIcon(kind);
   return (
     <Link
       to="/wiki/entity/$id"
       params={{ id }}
+      search={universe ? { universe } : {}}
       className="flex items-start gap-3 rounded-lg border bg-card/40 p-2.5 transition-colors hover:border-primary/40"
     >
       <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
@@ -604,7 +609,7 @@ function EntityLinkTile({
 }
 
 /** Child entities section — shows direct children of this entity. */
-function ChildEntities({ entityId }: { entityId: string }) {
+function ChildEntities({ entityId, universe }: { entityId: string; universe?: string }) {
   const { data } = useQuery({
     queryKey: ['entity-children', entityId],
     queryFn: () => trpcClient.entities.children.query({ parentId: entityId, limit: 20 }),
@@ -623,6 +628,7 @@ function ChildEntities({ entityId }: { entityId: string }) {
             name={child.name}
             kind={child.kind}
             imageUrl={child.imageUrl}
+            universe={universe}
           />
         ))}
       </div>
@@ -631,7 +637,7 @@ function ChildEntities({ entityId }: { entityId: string }) {
 }
 
 /** Backlinks — other entities in this universe whose text mentions this one by name. */
-function MentionedIn({ entityId }: { entityId: string }) {
+function MentionedIn({ entityId, universe }: { entityId: string; universe?: string }) {
   const { data } = useQuery({
     queryKey: ['entity-mentions', entityId],
     queryFn: () => trpcClient.entities.mentions.query({ entityId }),
@@ -652,6 +658,7 @@ function MentionedIn({ entityId }: { entityId: string }) {
             kind={m.kind}
             imageUrl={m.imageUrl}
             snippet={m.snippet}
+            universe={universe}
           />
         ))}
       </div>
@@ -661,6 +668,7 @@ function MentionedIn({ entityId }: { entityId: string }) {
 
 function EntityPage() {
   const { id } = Route.useParams();
+  const { universe: routeUniverse } = useSearch({ from: '/wiki/entity/$id' });
   const { address } = useAccount();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -766,6 +774,7 @@ function EntityPage() {
       : splitMetadata(entity.metadata as Record<string, unknown>, HIDDEN_METADATA_KEYS);
   const isCreator = !!address && entity.creator?.toLowerCase() === address.toLowerCase();
   const isOwner = isCreator || isUniverseManager;
+  const scopeUniverse = entity.universeAddress || routeUniverse || undefined;
 
   const handleGenerateBio = async () => {
     setGenerating(true);
@@ -902,7 +911,17 @@ function EntityPage() {
       value: kindLabel,
     },
   ];
-  if (entity.universeAddress) {
+  if (isCreator) {
+    infoboxRows.push({
+      label: 'Universe',
+      value: (
+        <EntityUniverseField
+          entityId={entity.id}
+          universeAddress={entity.universeAddress ?? null}
+        />
+      ),
+    });
+  } else if (entity.universeAddress) {
     infoboxRows.push({
       label: 'Universe',
       value: (
@@ -990,6 +1009,20 @@ function EntityPage() {
                     <Users className="w-4 h-4 mr-2" />
                     Edit collaboratively
                   </DropdownMenuItem>
+                  {scopeUniverse && (
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        navigate({
+                          to: '/create/$kind',
+                          params: { kind: entity.kind },
+                          search: { universe: scopeUniverse },
+                        })
+                      }
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      Create another in this universe
+                    </DropdownMenuItem>
+                  )}
                   {isPipelineEligible && !hasPipeline && (
                     <DropdownMenuItem onSelect={handleLaunchPipeline} disabled={launchingPipeline}>
                       <Wand2 className="w-4 h-4 mr-2" />
@@ -1084,10 +1117,10 @@ function EntityPage() {
           <RelationshipsCard entityId={id} isOwner={isOwner} />
 
           {/* Child entities */}
-          <ChildEntities entityId={id} />
+          <ChildEntities entityId={id} universe={scopeUniverse} />
 
           {/* Backlinks */}
-          <MentionedIn entityId={id} />
+          <MentionedIn entityId={id} universe={scopeUniverse} />
 
           {/* 3D model, puppet, environment — Tripo world-building */}
           <Entity3DStudio entity={entity} isOwner={isOwner} />
@@ -1251,6 +1284,11 @@ function EntityPage() {
   );
 }
 
+const entitySearchSchema = z.object({
+  universe: z.string().optional(),
+});
+
 export const Route = createFileRoute('/wiki/entity/$id')({
   component: EntityPage,
+  validateSearch: entitySearchSchema,
 });

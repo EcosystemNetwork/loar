@@ -65,6 +65,7 @@ contract EpisodeEditionCollection is
     error MaxSupplyReached();
     error InsufficientPayment();
     error ContentNotMonetizable();
+    error NotContentCreator();
     error NotPlatform();
     error FeeTooHigh();
     error RefundFailed();
@@ -126,6 +127,7 @@ contract EpisodeEditionCollection is
         if (!rightsRegistry.isMonetizable(contentHash)) {
             revert ContentNotMonetizable();
         }
+        if (msg.sender != rightsRegistry.contentCreator(contentHash)) revert NotContentCreator();
 
         editionId = nextEditionId++;
         editions[editionId] = Edition({

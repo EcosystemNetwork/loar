@@ -61,10 +61,12 @@ test.describe('Primary Navigation Links', () => {
     await expect(page).toHaveURL(/\/pricing/);
   });
 
-  test('shows Dashboard link', async ({ page }) => {
+  test('shows Wiki link', async ({ page }) => {
+    // Signed-out nav is Discover / Create / Wiki (src/lib/navLinks.ts);
+    // Dashboard lives in the signed-in account menu.
     await page.goto('/');
     const nav = getNav(page);
-    await expect(nav.getByText('Dashboard')).toBeVisible();
+    await expect(nav.getByText('Wiki')).toBeVisible();
   });
 
   test('Discover link navigates to /discover', async ({ page }) => {
@@ -112,11 +114,16 @@ test.describe('Theme Toggle', () => {
     await page.goto('/');
     // The html element should have a class or data-theme attribute
     const html = page.locator('html');
-    const className = await html.getAttribute('class');
-    const dataTheme = await html.getAttribute('data-theme');
-    const style = await html.getAttribute('style');
-    // At least one theming mechanism should be present
-    expect(className || dataTheme || style).toBeTruthy();
+    // At least one theming mechanism should be present (set after hydration)
+    await expect
+      .poll(async () =>
+        Boolean(
+          (await html.getAttribute('class')) ||
+          (await html.getAttribute('data-theme')) ||
+          (await html.getAttribute('style'))
+        )
+      )
+      .toBe(true);
   });
 });
 

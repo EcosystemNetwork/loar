@@ -61,6 +61,7 @@ contract ContentLicensingTest is Test {
 
         // Deploy mock rights registry (defaults to monetizable=true)
         rightsRegistry = new MockRightsRegistry();
+        rightsRegistry.setDefaultCreator(creator);
 
         // Deploy ContentLicensing via UUPS proxy
         vm.startPrank(deployer);
@@ -226,6 +227,7 @@ contract ContentLicensingTest is Test {
 
     function test_registerContent_emitsEvent() public {
         bytes32 hash = keccak256("content:new");
+        rightsRegistry.setContentCreator(hash, alice);
         vm.expectEmit(true, false, false, true);
         emit ContentLicensing.ContentRegistered(hash, alice, 2, bytes32(0));
         vm.prank(alice);
@@ -247,7 +249,7 @@ contract ContentLicensingTest is Test {
     }
 
     function test_registerContent_revert_alreadyRegistered() public {
-        vm.prank(alice);
+        vm.prank(creator);
         vm.expectRevert(ContentLicensing.AlreadyRegistered.selector);
         licensing.registerContent(
             CONTENT_HASH,
@@ -396,16 +398,12 @@ contract ContentLicensingTest is Test {
         uint256 deal1 = licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
         assertEq(licensing.contentOwner(CONTENT_HASH), buyer);
 
-        // Second buyer (ownership transfers again)
+        // A second buyer cannot purchase the same exclusive BUY.
         vm.prank(alice);
-        uint256 deal2 = licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
-        assertEq(licensing.contentOwner(CONTENT_HASH), alice);
-
+        vm.expectRevert(ContentLicensing.AlreadySold.selector);
+        licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
+        assertEq(licensing.contentOwner(CONTENT_HASH), buyer);
         assertEq(deal1, 1);
-        assertEq(deal2, 2);
-
-        uint256[] memory dealIds = licensing.getContentDeals(CONTENT_HASH);
-        assertEq(dealIds.length, 2);
     }
 
     // ════════════════════════════════════════════════════════════════════
@@ -800,15 +798,41 @@ contract ContentLicensingTest is Test {
         vm.prank(creator);
         licensing.registerContent(contentHash, 1, bytes32(0), 1 ether, 0, 0, 0);
 
-        // Since splitToContent[bytes32(0)] wasn't mapped, and reg.creator is zero
-        // because the reverse lookup fails, it falls through to routeToTreasury
         vm.prank(buyer);
         licensing.buyContent{value: 1 ether}(contentHash);
 
-        // With zero splitEntityHash, _routePayment skips SplitRouter
-        // splitToContent[bytes32(0)] == bytes32(0), so reg.creator for bytes32(0) is address(0)
-        // Falls through to routeToTreasury
-        assertEq(treasury.balance, 1 ether);
+        // No split hash: pay the content's own creator, not an unrelated reverse-map entry.
+        uint256 expectedPlatformFee = (1 ether * uint256(PLATFORM_FEE_BPS)) / 10000;
+        assertEq(paymentRouter._claimable(creator), 1 ether - expectedPlatformFee);
+        assertEq(treasury.balance, expectedPlatformFee);
+    }
+
+    function test_registerContent_rejectsNonCreator() public {
+        bytes32 hash = keccak256("content:hijack");
+        rightsRegistry.setContentCreator(hash, creator);
+        vm.prank(alice);
+        vm.expectRevert(ContentLicensing.NotContentCreator.selector);
+        licensing.registerContent(hash, 1, keccak256("split:hijack"), 1 ether, 0, 0, 0);
+    }
+
+    function test_splitFallback_doesNotPayALaterRegistration() public {
+        bytes32 split = keccak256("split:shared");
+        bytes32 hashA = keccak256("content:owner");
+        bytes32 hashB = keccak256("content:attacker");
+        rightsRegistry.setContentCreator(hashA, creator);
+        rightsRegistry.setContentCreator(hashB, alice);
+
+        vm.prank(creator);
+        licensing.registerContent(hashA, 1, split, 1 ether, 0, 0, 0);
+        vm.prank(alice);
+        licensing.registerContent(hashB, 1, split, 1 ether, 0, 0, 0);
+
+        vm.prank(buyer);
+        licensing.buyContent{value: 1 ether}(hashA);
+
+        uint256 expectedPlatformFee = (1 ether * uint256(PLATFORM_FEE_BPS)) / 10000;
+        assertEq(paymentRouter._claimable(creator), 1 ether - expectedPlatformFee);
+        assertEq(paymentRouter._claimable(alice), 0);
     }
 
     // ════════════════════════════════════════════════════════════════════

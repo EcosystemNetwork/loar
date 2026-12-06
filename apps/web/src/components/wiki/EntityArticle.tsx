@@ -138,6 +138,7 @@ export function EntityArticleHero({
                   <Link
                     to="/wiki/entity/$id"
                     params={{ id: parent.id }}
+                    search={universe ? { universe } : {}}
                     className="hover:text-foreground"
                   >
                     {parent.name}

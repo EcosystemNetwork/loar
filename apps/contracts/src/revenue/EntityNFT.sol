@@ -74,6 +74,7 @@ contract EntityNFT is
     error NotPlatform();
     error FeeTooHigh();
     error ContentNotMonetizable();
+    error NotContentCreator();
     error WrongUniverse();
 
     uint16 public constant MAX_FEE_BPS = 5000;
@@ -140,6 +141,7 @@ contract EntityNFT is
     ) external payable nonReentrant whenNotPaused returns (uint256 tokenId) {
         if (_universeId != universeId) revert WrongUniverse();
         if (!rightsRegistry.isMonetizable(contentHash)) revert ContentNotMonetizable();
+        if (msg.sender != rightsRegistry.contentCreator(contentHash)) revert NotContentCreator();
         if (msg.value < mintPrice) revert InsufficientPayment();
 
         bytes32 nameHash = keccak256(abi.encodePacked(name));
@@ -181,6 +183,10 @@ contract EntityNFT is
         }
 
         emit EntityMinted(tokenId, universeId, kind, name, msg.sender, contentHash);
+    }
+
+    function contentHashOf(uint256 tokenId) external view returns (bytes32) {
+        return entities[tokenId].contentHash;
     }
 
     /// @notice Get entities in a universe filtered by kind (paginated)
