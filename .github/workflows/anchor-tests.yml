@@ -69,7 +69,9 @@ jobs:
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
 
       - name: Install Anchor CLI
-        run: cargo install --git https://github.com/coral-xyz/anchor avm --locked --force
+        # Pin the tag. Installing avm from anchor's default branch floats, and
+        # current master pulls icu crates that refuse any rustc older than 1.88.
+        run: cargo install --git https://github.com/coral-xyz/anchor --tag v0.31.1 avm --locked --force
         env:
           CARGO_TERM_COLOR: always
 
