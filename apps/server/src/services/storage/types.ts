@@ -141,17 +141,12 @@ export async function fetchToBuffer(
       throw new Error(`HTTP ${response.status}: ${response.statusText}`);
     }
 
-    const buffer = Buffer.from(await response.arrayBuffer());
+    const { readResponseCapped } = await import('../../lib/url-validator');
+    const buffer = await readResponseCapped(response, maxBytes);
 
     if (buffer.length === 0) {
       throw new Error('Empty response body');
     }
-    if (buffer.length > maxBytes) {
-      throw new Error(
-        `File too large: ${Math.round(buffer.length / 1024 / 1024)}MB (max ${Math.round(maxBytes / 1024 / 1024)}MB)`
-      );
-    }
-
     const contentType = response.headers.get('content-type') || 'application/octet-stream';
     return { buffer, contentType };
   } finally {

@@ -24,6 +24,7 @@ import {
 import {
   getIntent,
   reconcileBridge,
+  retryBridgeDestination,
   isCustodialBridgeConfigured,
   auditBridgeConfig,
 } from '../lib/bridge-custodial';
@@ -209,6 +210,24 @@ bridgeRoutes.get('/history', async (c) => {
     };
   });
   return c.json({ items });
+});
+
+/** Re-run a destination mint for an intent stuck in pending_destination. */
+bridgeRoutes.post('/retry/:id', async (c) => {
+  const token = getCookie(c, 'siwe-session');
+  const user = await verifyAuth(c.req.raw.headers, token);
+  if (!user) return c.json({ error: 'Unauthorized' }, 401);
+  if (!hasScope(user.apiKeyPermissions, 'solana.bridge')) {
+    return c.json({ error: 'API key missing required scope: solana.bridge' }, 403);
+  }
+  try {
+    const intent = await retryBridgeDestination(c.req.param('id'), user.uid);
+    return c.json(intent);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'retry failed';
+    const status = msg === 'intent not found' ? 404 : 400;
+    return c.json({ error: msg }, status);
+  }
 });
 
 /**

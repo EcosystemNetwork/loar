@@ -200,7 +200,7 @@ function TestnetPage() {
               </p>
             </Link>
             <a
-              href="https://www.alchemy.com/faucets/ethereum-sepolia"
+              href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia"
               target="_blank"
               rel="noopener noreferrer"
               className="rounded-lg border border-white/10 bg-white/[0.03] p-4 hover:bg-white/[0.06] hover:border-violet-500/40 transition-colors"
@@ -210,7 +210,8 @@ function TestnetPage() {
                 <ExternalLink className="h-4 w-4 text-muted-foreground" />
               </div>
               <p className="text-muted-foreground text-xs mt-1">
-                Use any public Sepolia faucet for gas.
+                Google Cloud’s faucet works for a brand-new wallet. Alchemy’s faucet requires 0.001
+                mainnet ETH, so it won’t.
               </p>
             </a>
           </div>

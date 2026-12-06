@@ -12,7 +12,7 @@ LOAR does not lock a face by reusing one global random seed. A seed is an option
 
 Those pieces already existed. The pipeline compiler calls them instead of inventing a second prompt format.
 
-**Canon text.** Characters, places, factions, artifacts, lore, and the rest are `entities` documents. `buildGenerationContext` (`apps/server/src/services/wiki-context.ts`) turns them into a compact block: name, description, and the metadata fields that matter for a picture (`appearance`, `atmosphere`, `abilities`, and so on), plus relationships. For a scene with one subject the compiler uses that entity's block. For several subjects it uses the universe block and adds a `[SCENE CAST]` section so nobody in the shot is truncated out. The universe's own name and description are always the header.
+**Canon text.** Characters, places, factions, objects (`thing`), technologies, and lore are `entities` documents. There is no `artifact` kind. `buildGenerationContext` (`apps/server/src/services/wiki-context.ts`) turns them into a compact block: name, description, and the metadata fields that matter for a picture (`appearance`, `atmosphere`, `abilities`, and so on), plus relationships. For a scene with one subject the compiler uses that entity's block. For several subjects it uses the universe block and adds a `[SCENE CAST]` section so nobody in the shot is truncated out. The universe's own name and description are always the header.
 
 **House rules.** `universeGenConfigs` holds a prompt prefix, suffix, negative prompts, DO/DONT lore rules, and extra reference URLs. The video generator already wraps user text with these. The compiler does the same.
 
@@ -70,23 +70,39 @@ This is separate from the Provider keys tab on that same page. Provider keys are
 
 ## HTTP shape
 
-Procedures are tRPC, no superjson. Production origin is `https://api.loar.fun` (the web app's `VITE_API_URL`). Locally the server listens on `PORT` (default `3000`).
+Procedures are tRPC with no transformer. Production origin is `https://api.loar.fun`. Locally the server listens on `PORT` (default `3000`).
 
-Mutations are `POST /trpc/<procedure>` with `{"json": { ...input }}`. The success body is `{"result":{"data":{"json": { ... }}}}` . Queries are `GET /trpc/<procedure>?input=` plus that same object, URL-encoded. The official web client batches (`?batch=1`); a single curl call does not.
+A single call does **not** use a `json` wrapper.
 
-| Procedure                 | Kind     | What it does                                                        |
-| ------------------------- | -------- | ------------------------------------------------------------------- |
-| `pipeline.createUniverse` | mutation | Private off-chain universe. Returns `id` (`studio_<uuid>`).         |
-| `pipeline.getUniverse`    | query    | One universe the caller administers.                                |
-| `pipeline.listUniverses`  | query    | Universes whose creator is this key's wallet.                       |
-| `pipeline.upsertCanon`    | mutation | Bulk entities, relations, style pack, lore rules, seed.             |
-| `pipeline.listCanon`      | query    | Entities in the universe, including reference URLs.                 |
-| `pipeline.createEpisode`  | mutation | Episode plus one timeline node per scene.                           |
-| `pipeline.getEpisode`     | query    | Episode, scenes, and clips.                                         |
-| `pipeline.listEpisodes`   | query    | Episodes in the universe.                                           |
-| `pipeline.compileScene`   | mutation | Prompt, negative, seed, reference images, locks. No provider call.  |
-| `pipeline.registerAsset`  | mutation | Attach a still, clip, or voice URL to canon and the scene.          |
-| `pipeline.render`         | mutation | Compile, and if `execute` is true run LOAR's image or video router. |
+- Mutations: `POST /trpc/<procedure>` with the input object as the raw JSON body.
+- Queries: `GET /trpc/<procedure>?input=` plus that same object, URL-encoded.
+- Success: `{"result":{"data": <output>}}`.
+- Failure: `{"error":{"message":"...","code":-32600,"data":{"code":"BAD_REQUEST",...}}}`.
+
+```bash
+curl -s -X POST "$LOAR_API_ORIGIN/trpc/pipeline.compileScene" \
+  -H "Authorization: Bearer $LOAR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"universeId":"studio_…","nodeId":1,"shotId":"ls"}'
+```
+
+The browser uses batched calls (`POST /trpc/<procedure>?batch=1`). A headless client should use the single-call shape above.
+
+| Procedure                 | Kind     | What it does                                                                        |
+| ------------------------- | -------- | ----------------------------------------------------------------------------------- |
+| `pipeline.createUniverse` | mutation | Private off-chain universe. Returns `id` and `canonStylePackEntityId` (null).       |
+| `pipeline.getUniverse`    | query    | One universe the caller administers.                                                |
+| `pipeline.listUniverses`  | query    | Universes whose creator is this key's wallet.                                       |
+| `pipeline.upsertCanon`    | mutation | Bulk entities, relations, style pack, lore rules, seed.                             |
+| `pipeline.listCanon`      | query    | Entities, including `clientKey` when the pipeline created them, and reference URLs. |
+| `pipeline.createEpisode`  | mutation | Episode plus one timeline node per scene.                                           |
+| `pipeline.getEpisode`     | query    | Episode, scenes, and clips.                                                         |
+| `pipeline.listEpisodes`   | query    | Episodes in the universe.                                                           |
+| `pipeline.compileScene`   | mutation | Prompt, negative, seed, reference images, locks. No provider call.                  |
+| `pipeline.uploadAsset`    | mutation | Store base64 bytes and return a public https URL. Max 12MB decoded.                 |
+| `pipeline.registerAsset`  | mutation | Attach a still, clip, or voice (https URL or base64) to canon and the scene.        |
+| `pipeline.deleteUniverse` | mutation | Delete an off-chain `studio_` universe the caller owns, and its canon and scenes.   |
+| `pipeline.render`         | mutation | Compile, and if `execute` is true run LOAR's image or video router.                 |
 
 `compileScene` input (all optional except `universeId`, and you need either `sceneDescription` or a `nodeId` whose plot is set):
 
@@ -106,7 +122,43 @@ Mutations are `POST /trpc/<procedure>` with `{"json": { ...input }}`. The succes
 
 `referenceImages[]` is `{ url, role, entityId, entityName, source }`. `role` is `character | outfit | prop | environment | style`. `source` says whether it came from the reference bundle, the visual descriptor, the portrait, the style pack, or the gen config.
 
-`registerAsset` input: `universeId`, `kind` (`still | clip | voice`), `url` (https, public, not a loopback or private address), optional `entityIds`, `referenceSlot`, `episodeId`, `nodeId`, `title`, `prompt`, `model`, `setAsPortrait`.
+`registerAsset` input: `universeId`, `kind` (`still | clip | voice`), and either `url` (public https, not a loopback or private address) or `dataBase64` plus `filename` and `mimeType`. Optional `entityIds`, `referenceSlot`, `episodeId`, `nodeId`, `title`, `prompt`, `model`, `setAsPortrait`.
+
+`locks` may include any subset of `face`, `costume`, `colors`, `silhouette`. Omitted keys are stored as false. Sending only `{"face": true}` is valid.
+
+`listCanon` returns `clientKey` for entities created through `upsertCanon` (stored as `metadata.pipelineClientKey`). `createUniverse` returns `canonStylePackEntityId: null` until a style pack is saved.
+
+### Entity kinds
+
+Use these `kind` values. There is no `artifact` kind; a relic or weapon is `thing`, a device or technique is `technology`.
+
+`person`, `place`, `thing`, `faction`, `event`, `lore`, `species`, `vehicle`, `technology`, `organization`, `moodboard`, `style_pack`.
+
+### Relations
+
+`type` on `upsertCanon.relations` is one of:
+
+`allied_with`, `enemy_of`, `member_of`, `located_in`, `created_by`, `owns`, `related_to`, `appears_in`, `rules`, `uses`.
+
+### Uploading private files
+
+`registerAsset` rejects URLs the server cannot fetch, including private Google Drive links. Upload the bytes instead:
+
+```python
+import base64
+uploaded = trpc("pipeline.uploadAsset", {
+    "filename": "zeus.png",
+    "mimeType": "image/png",
+    "dataBase64": base64.b64encode(open("zeus.png", "rb").read()).decode(),
+})
+# uploaded["url"] is public https. Pass it as a reference or to registerAsset.
+```
+
+`registerAsset` also accepts `dataBase64` in place of `url` and performs that upload itself. Decoded size limit is 12MB. Larger clips should be hosted at a public https URL.
+
+### Deleting a channel universe
+
+`pipeline.deleteUniverse` with `{ "universeId": "studio_…" }` removes that off-chain studio universe and the entities, relations, scenes, episodes, and pipeline assets stored on it. It refuses any universe that is not `chainNamespace: "offchain"` with an id starting `studio_`. The caller must own it.
 
 ## Example
 
@@ -121,9 +173,9 @@ KEY = os.environ["LOAR_API_KEY"]  # loar_…  — do not commit
 
 
 def trpc(procedure: str, payload: dict, *, query: bool = False):
-    body = json.dumps({"json": payload}).encode()
+    raw = json.dumps(payload)
     if query:
-        qs = urllib.parse.urlencode({"input": json.dumps({"json": payload})})
+        qs = urllib.parse.urlencode({"input": raw})
         req = urllib.request.Request(
             f"{API}/trpc/{procedure}?{qs}",
             headers={"Authorization": f"Bearer {KEY}"},
@@ -131,7 +183,7 @@ def trpc(procedure: str, payload: dict, *, query: bool = False):
     else:
         req = urllib.request.Request(
             f"{API}/trpc/{procedure}",
-            data=body,
+            data=raw.encode(),
             headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"},
             method="POST",
         )
@@ -139,7 +191,7 @@ def trpc(procedure: str, payload: dict, *, query: bool = False):
         envelope = json.load(res)
     if "error" in envelope:
         raise RuntimeError(envelope["error"])
-    return envelope["result"]["data"]["json"]
+    return envelope["result"]["data"]
 
 
 # 1. One universe per channel.
@@ -274,7 +326,7 @@ The same call as curl:
 curl -s -X POST "$LOAR_API_ORIGIN/trpc/pipeline.compileScene" \
   -H "Authorization: Bearer $LOAR_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"json":{"universeId":"studio_…","nodeId":1,"shotId":"ls"}}'
+  -d '{"universeId":"studio_…","nodeId":1,"shotId":"ls"}'
 ```
 
 ## Optional: let LOAR render
@@ -313,6 +365,19 @@ On the YouTube machine:
 | `ELEVENLABS_API_KEY` | The bot's own voice-over. Not read by LOAR unless you separately call LOAR's voice router.                      |
 
 No wallet seed, chain RPC, or token contract is required for this flow.
+
+## What to deploy
+
+Two things have to go out together. The server change is what stops episode creation from 500ing if the index is not ready yet. The index is what the older timeline query (`orderBy nodeId desc`) still wants.
+
+1. Redeploy the API server (Railway service that serves `api.loar.fun`) from this commit so `pipeline.createEpisode`, `pipeline.compileScene`, `pipeline.uploadAsset`, and `pipeline.deleteUniverse` are the new code.
+2. Deploy the Firestore indexes. `firestore.indexes.json` now includes `offChainNodes` on `universeId ASC, nodeId DESC` in addition to the existing `universeId ASC, nodeId ASC` entry. From the repo root, with credentials for the `loar-db` project:
+
+```bash
+firebase deploy --only firestore:indexes --project loar-db
+```
+
+Index builds are asynchronous. `firebase firestore:indexes --project loar-db` shows whether they are ready. Episode creation does not wait on that build: it numbers scenes from a single-field `universeId` scan plus the `offChainNodeCounters` document, and it stores each new scene at `offChainNodes/{universeId}__{nodeId}` so later reads are point gets.
 
 ## Limits
 

@@ -57,7 +57,12 @@ jobs:
         run: pnpm lint
 
       - name: Type check
-        run: pnpm check-types
+        # turbo runs every package's tsc at once. mobile and server each hit
+        # Node's default ~2GB heap and abort (exit 134) before reporting types.
+        # Two at a time, with a larger heap, stays inside a GitHub runner.
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm exec turbo check-types --concurrency=2
 
       - name: Verify docs/pricing.md matches registries
         # docs/pricing.md is generated from apps/server/src/services/*-models/

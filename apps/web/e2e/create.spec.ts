@@ -107,8 +107,9 @@ test.describe('Entity Form — /create/$kind', () => {
     await page.goto('/create/person');
     await page.waitForTimeout(1000);
     // Look for monetization-related UI — may use different labels
-    const body = await page.locator('body').textContent();
-    expect(body?.toLowerCase()).toMatch(/monetiz|non-monetiz|original|fan|new.*person|create/i);
+    await expect(page.locator('body')).toContainText(
+      /monetiz|non-monetiz|original|fan|new.*person|create/i
+    );
   });
 
   test('filling in name enables submit button', async ({ page }) => {
@@ -174,8 +175,9 @@ test.describe('Entity Form — Monetization & Rights', () => {
     if (await monetizedBtn.isVisible().catch(() => false)) {
       await monetizedBtn.click();
       await page.waitForTimeout(400);
-      const body = await page.locator('body').textContent();
-      expect(body?.toLowerCase()).toMatch(/original work|licensed|rights declaration/i);
+      await expect(page.locator('body')).toContainText(
+        /original work|licensed|rights declaration/i
+      );
     }
   });
 });

@@ -127,6 +127,56 @@ export async function createUniverse(input: CreateUniverseInput) {
   }
 }
 
+/**
+ * Create-for-Fun when the wallet has no Sepolia ETH and the drip isn't
+ * configured. Same Firestore shape as an on-chain universe, but no contract.
+ * Canon tools key off this id, so the creator can add people and places
+ * immediately. `chainNamespace: 'offchain'` keeps it out of contract reads.
+ */
+export async function createOffchainFunUniverse(input: {
+  creator: string;
+  name: string;
+  description: string;
+  imageUrl: string;
+  portraitImageUrl?: string;
+  isPrivate?: boolean;
+}) {
+  const id = `fun_${randomUUID()}`;
+  const creator = input.creator.toLowerCase();
+  const now = new Date();
+  const data = {
+    address: id,
+    creator,
+    name: input.name,
+    description: input.description,
+    image_url: input.imageUrl,
+    portrait_image_url: input.portraitImageUrl ?? null,
+    tokenAddress: null,
+    governanceAddress: null,
+    onChainUniverseId: null,
+    mintTxHash: null,
+    unstoppableDomain: null,
+    chainId: null,
+    chainNamespace: 'offchain',
+    solanaCluster: null,
+    hasPrivateSection: true,
+    isMultiSig: false,
+    multiSigAddress: null,
+    accessModel: 'open',
+    universeType: 'fun' as const,
+    isPrivate: input.isPrivate ?? true,
+    created_at: now,
+    updated_at: now,
+  };
+  await collection().doc(id).set(data);
+  try {
+    await seedPrivateSectionConfig(id);
+  } catch (err) {
+    console.error(`[createOffchainFunUniverse] private section config failed for ${id}:`, err);
+  }
+  return { success: true as const, data: { id, ...data } };
+}
+
 export async function getUniverse(id: string) {
   try {
     // EVM addresses are stored lowercased; Solana PDAs (base58) are stored

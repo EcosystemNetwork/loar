@@ -311,6 +311,13 @@ app.use('/api/paymaster/*', rateLimiter({ windowMs: 60_000, max: 20, name: 'paym
 const { paymasterRoutes } = await import('./routes/paymaster');
 app.route('/api/paymaster', paymasterRoutes);
 
+// Sepolia ETH drip for empty Circle wallets. No-ops with status
+// `unconfigured` until SEPOLIA_DRIP_PRIVATE_KEY is set. Tight limit: each
+// configured call spends sponsor ETH.
+app.use('/api/faucet/*', rateLimiter({ windowMs: 60_000, max: 10, name: 'faucet-drip' }));
+const { sepoliaDripRoutes } = await import('./routes/sepolia-drip');
+app.route('/api/faucet/sepolia', sepoliaDripRoutes);
+
 /**
  * Sanitize a browser-supplied filename before it reaches any storage backend.
  * See SRV-6: path separators, NULs, leading dots, and oversized names can

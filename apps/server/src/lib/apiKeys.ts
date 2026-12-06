@@ -55,6 +55,9 @@ export const API_KEY_SCOPES = {
   // See docs/pipeline-integration.md.
   'pipeline.studio': 'Create off-chain universes, canon, scenes, and register assets',
 
+  // Spend the caller's custodial Arc USDC ledger. Does not spend the platform wallet.
+  'arc.pay': 'Send Arc USDC from the caller custodial balance',
+
   // MCP relay meta-scope — inherits all non-admin scopes. Keys with this
   // scope are treated as MCP servers relaying on behalf of an end-user.
   // See docs/prd-mcp-integration.md §1.
@@ -116,6 +119,29 @@ export function hasScope(perms: string[] | undefined | null, scope: string): boo
   if (perms.includes('admin.all')) return true;
   if (perms.includes('mcp_server') && scope !== 'admin.all') return true;
   return perms.includes(scope);
+}
+
+/**
+ * API-key callers may only mint permissions they already hold.
+ * `mcp_server` inherits other scopes for *use*, but a narrower key must not
+ * mint `mcp_server` (that would escalate to every non-admin scope).
+ * A session (no permission list) may mint any non-admin scope.
+ */
+export function permissionsAreSubset(
+  callerPerms: string[] | undefined | null,
+  requested: readonly string[]
+): boolean {
+  if (!callerPerms || callerPerms.length === 0) return true;
+  if (callerPerms.includes('admin.all')) return true;
+  const callerIsMcp = callerPerms.includes('mcp_server');
+  for (const scope of requested) {
+    if (scope === 'admin.all') return false;
+    if (callerPerms.includes(scope)) continue;
+    if (scope === 'mcp_server') return false;
+    if (callerIsMcp) continue;
+    return false;
+  }
+  return true;
 }
 
 /** Returns true if this key is an MCP relay (receives higher rate limits, endUserAddress passthrough). */

@@ -27,9 +27,8 @@ test.describe('Public Profile — Page Load', () => {
   test('non-existent profile shows error', async ({ page }) => {
     await page.goto('/profile/nonexistent-user-xyz-999');
     await page.waitForTimeout(1500);
-    const body = await page.locator('body').textContent();
     // Should show either "not found" or some fallback
-    expect(body?.toLowerCase()).toMatch(
+    await expect(page.locator('body')).toContainText(
       /not found|doesn't exist|no.*profile|browse.*creator|error/i
     );
   });
@@ -98,8 +97,7 @@ test.describe('Profile Edit — Tabs', () => {
     await page.waitForTimeout(1500);
     const url = page.url();
     if (url.includes('/profile/edit')) {
-      const body = await page.locator('body').textContent();
-      expect(body?.toLowerCase()).toMatch(/basic info|display name|username|bio/i);
+      await expect(page.locator('body')).toContainText(/basic info|display name|username|bio/i);
     }
   });
 

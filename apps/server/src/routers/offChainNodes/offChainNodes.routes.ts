@@ -32,6 +32,7 @@ import { keccak256, toBytes } from 'viem';
 import { FieldValue } from 'firebase-admin/firestore';
 import { normalizeUniverseId } from '../../lib/universe-id';
 import { assertUniverseReadable } from '../../lib/universe-access';
+import { findOffChainNode, highestOffChainNodeId } from '../../lib/offchain-nodes';
 
 const nodesCol = () => {
   if (!db) throw new Error('Firebase not configured');
@@ -73,12 +74,9 @@ async function nextSequentialId(universeId: string): Promise<number> {
   // Read the highest existing id *outside* the transaction: a range query
   // inside it makes concurrent creates contend and time out, and the counter
   // itself already serialises concurrent writers.
-  const top = await nodesCol()
-    .where('universeId', '==', universeId)
-    .orderBy('nodeId', 'desc')
-    .limit(1)
-    .get();
-  const highest = top.empty ? 0 : (top.docs[0].data().nodeId as number) || 0;
+  // Equality + orderBy(nodeId) needs a composite index that production may
+  // not have. The single-field universeId scan does not.
+  const highest = await highestOffChainNodeId(universeId);
   return db!.runTransaction(async (tx) => {
     const doc = await tx.get(ref);
     const counter = doc.exists ? (doc.data()?.latest as number) || 0 : 0;
@@ -90,12 +88,9 @@ async function nextSequentialId(universeId: string): Promise<number> {
 
 /** Look up a node doc by (universeId, nodeId); `null` when it doesn't exist. */
 async function findNode(universeId: string, nodeId: number) {
-  const snap = await nodesCol()
-    .where('universeId', '==', universeId)
-    .where('nodeId', '==', nodeId)
-    .limit(1)
-    .get();
-  return snap.empty ? null : snap.docs[0];
+  const found = await findOffChainNode(universeId, nodeId);
+  if (!found || !found.exists) return null;
+  return found as FirebaseFirestore.QueryDocumentSnapshot;
 }
 
 // arrayUnion / arrayRemove are applied server-side, so concurrent sibling

@@ -10,6 +10,7 @@
  */
 
 import { Link, useNavigate } from '@tanstack/react-router';
+import { createKindSearch } from '@/lib/create-scope';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
 import type {
@@ -497,9 +498,13 @@ export function GenerateConsole({
       autoSendUniversesResult &&
       !autoSendUniverses.some((u) => u.id === autoSendTarget)
     ) {
+      // A deep link from universe creation (?universe=) can arrive before the
+      // promotable list includes the new wiki. Dropping it to "off" is why
+      // Person/Place/Lore then said "pick a wiki" on a universe the user just made.
+      if (initialUniverse && autoSendTarget === initialUniverse) return;
       setAutoSendTarget('__off__');
     }
-  }, [autoSendTarget, autoSendUniversesResult, autoSendUniverses]);
+  }, [autoSendTarget, autoSendUniversesResult, autoSendUniverses, initialUniverse]);
 
   // Voice / audio / talking-scene state
   const [voiceMode, setVoiceMode] = useState<'tts' | 'sfx'>('tts');
@@ -1449,7 +1454,8 @@ export function GenerateConsole({
         toast.error('Still checking wiki access — try again in a moment.');
         return;
       }
-      if (!autoSendUniverses.some((u) => u.id === target)) {
+      const deepLinked = !!initialUniverse && target === initialUniverse;
+      if (!autoSendUniverses.some((u) => u.id === target) && !deepLinked) {
         toast.error("You don't have access to that wiki — pick one you own in “Generate into”.");
         return;
       }
@@ -1581,6 +1587,7 @@ export function GenerateConsole({
       queryClient,
       autoSendUniverses,
       autoSendUniversesResult,
+      initialUniverse,
     ]
   );
 
@@ -2150,11 +2157,7 @@ export function GenerateConsole({
       <Link
         to="/create/$kind"
         params={{ kind: worldKind ?? 'person' }}
-        search={
-          autoSendTarget && !['__off__', '__gallery__'].includes(autoSendTarget)
-            ? { universe: autoSendTarget }
-            : {}
-        }
+        search={createKindSearch(autoSendTarget)}
         className="text-muted-foreground hover:text-foreground"
       >
         Detailed entity form
@@ -2215,6 +2218,11 @@ export function GenerateConsole({
                       {u.isMultiSig ? ' (multi-sig)' : ''}
                     </SelectItem>
                   ))}
+                  {initialUniverse &&
+                    autoSendTarget === initialUniverse &&
+                    !autoSendUniverses.some((u: { id: string }) => u.id === initialUniverse) && (
+                      <SelectItem value={initialUniverse}>Your new universe</SelectItem>
+                    )}
                 </SelectContent>
               </Select>
               {(autoSendTarget !== '__off__' || SUPPORTED_CHAINS.length > 1) && (
@@ -2488,9 +2496,24 @@ export function GenerateConsole({
                         />
                       </PromptSurface>
                       {(autoSendTarget === '__off__' || autoSendTarget === '__gallery__') && (
-                        <p className="flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-600 dark:text-amber-500">
-                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                          Pick a wiki in “Into” above — world entities must belong to one.
+                        <p className="flex items-start gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-600 dark:text-amber-500">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                          <span>
+                            {autoSendUniversesResult && autoSendUniverses.length === 0 ? (
+                              <>
+                                People, places, factions, and lore live in a universe wiki.{' '}
+                                <Link
+                                  to="/cinematicUniverseCreate"
+                                  className="font-medium underline"
+                                >
+                                  Create a universe
+                                </Link>{' '}
+                                and you’ll come back here with it selected.
+                              </>
+                            ) : (
+                              <>Pick a wiki in “Into” above — world entities must belong to one.</>
+                            )}
+                          </span>
                         </p>
                       )}
                       {(FIELDS_BY_KIND[worldKind] ?? []).length > 0 && (
@@ -3452,6 +3475,7 @@ export function GenerateConsole({
                                 <Link
                                   to="/wiki/entity/$id"
                                   params={{ id: r.entityId }}
+                                  search={r.universeId ? { universe: r.universeId } : {}}
                                   className="inline-flex items-center gap-0.5 text-[10px] text-primary hover:underline"
                                 >
                                   Open in wiki

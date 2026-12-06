@@ -3,3 +3,6 @@
 # not credentials.
 eb4d24d4e9f9167e95a8b74e2faf1f780ed40b74:docs/pipeline-integration.md:generic-api-key:153
 eb4d24d4e9f9167e95a8b74e2faf1f780ed40b74:docs/pipeline-integration.md:generic-api-key:163
+# Test fixture hex in the first SSE-auth commit. The tip of the branch uses a
+# plain label. Not a credential.
+ce76696655aeec708b555c85b4e3d4fdfd27deb7:apps/mcp/test/sse-auth.test.ts:generic-api-key:13

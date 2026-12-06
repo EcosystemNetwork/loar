@@ -70,6 +70,8 @@ export function useUniverseManager() {
     initialOwner: `0x${string}`;
     /** Optional Safe multi-sig address — if set, used as initialOwner instead */
     safeAddress?: `0x${string}`;
+    /** Reused across retries so a confirmed deploy is not minted twice. */
+    idempotencyKey?: string;
   }) => {
     if (!isConnected) throw new Error('Wallet not connected');
     if (!isSupportedChain(chainId))
@@ -90,6 +92,7 @@ export function useUniverseManager() {
       ],
       value: mintFee ?? undefined,
       chainId,
+      idempotencyKey: config.idempotencyKey,
     });
   };
 
@@ -178,6 +181,7 @@ export function useUniverseManager() {
       nodeVisibilityOptions: number;
       initialOwner: `0x${string}`;
       safeAddress?: `0x${string}`;
+      idempotencyKey?: string;
     },
     deploymentConfig: {
       tokenConfig: {
@@ -245,6 +249,7 @@ export function useUniverseManager() {
       ],
       value: mintFee ?? undefined,
       chainId,
+      idempotencyKey: universeConfig.idempotencyKey,
     });
   };
 

@@ -139,8 +139,9 @@ test.describe('Feature routes load', () => {
       await page.waitForTimeout(1000);
       // These routes now have full implementations — should not redirect to coming-soon
       await expect(page.locator('body')).toBeVisible();
-      const body = await page.locator('body').textContent();
-      expect(body!.length).toBeGreaterThan(10);
+      await expect
+        .poll(async () => (await page.locator('body').textContent())?.length ?? 0)
+        .toBeGreaterThan(10);
     });
   }
 });
@@ -153,10 +154,10 @@ test.describe('Navigation', () => {
   test('header shows expected primary links', async ({ page }) => {
     await page.goto('/');
     const nav = page.locator('header nav').first();
-    // Top-level nav was redesigned: Gallery + Pricing moved into submenus.
+    // Signed-out nav (src/lib/navLinks.ts signedOutLinks): Discover / Create / Wiki.
     await expect(nav.getByText('Discover')).toBeVisible();
     await expect(nav.getByText('Create')).toBeVisible();
-    await expect(nav.getByText('Dashboard')).toBeVisible();
+    await expect(nav.getByText('Wiki')).toBeVisible();
   });
 
   test('wiki page is accessible from More menu', async ({ page }) => {

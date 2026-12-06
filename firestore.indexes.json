@@ -1219,6 +1219,20 @@
       ]
     },
     {
+      "collectionGroup": "offChainNodes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "universeId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "nodeId",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "editingJobs",
       "queryScope": "COLLECTION",
       "fields": [
