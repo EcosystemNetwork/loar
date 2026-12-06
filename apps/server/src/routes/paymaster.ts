@@ -76,6 +76,12 @@ paymasterRoutes.post('/sponsor', async (c) => {
   if (!user) {
     return c.json({ code: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
   }
+  if (user.apiKeyId) {
+    return c.json(
+      { code: 'FORBIDDEN', message: 'Paymaster sponsorship requires a session, not an API key' },
+      403
+    );
+  }
 
   const provider = resolveProvider();
   if (provider.kind === 'none') {
@@ -117,8 +123,32 @@ paymasterRoutes.post('/sponsor', async (c) => {
     );
   }
 
-  // Optional functionName allowlist — when configured, reject everything else
-  // so a compromised session cannot sponsor arbitrary contract calls.
+  // functionName is caller-supplied and is not the call. Sponsorship follows
+  // the selector inside userOp.callData. An empty allowlist fails closed in
+  // production so an unset env does not sponsor arbitrary mainnet calls.
+  const callData = typeof body.userOp.callData === 'string' ? body.userOp.callData : '';
+  const selector = callData.startsWith('0x') ? callData.slice(0, 10).toLowerCase() : '';
+  const sponsoredSelectors = (process.env.PAYMASTER_SPONSORED_SELECTORS ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => /^0x[0-9a-f]{8}$/.test(s));
+  const unscopeAllowed = process.env.PAYMASTER_ALLOW_UNSCOPED === 'true';
+  if (process.env.NODE_ENV === 'production' && sponsoredSelectors.length === 0 && !unscopeAllowed) {
+    return c.json(
+      {
+        code: 'FORBIDDEN',
+        message:
+          'PAYMASTER_SPONSORED_SELECTORS is not set. Refusing to sponsor arbitrary user operations.',
+      },
+      403
+    );
+  }
+  if (sponsoredSelectors.length > 0 && !sponsoredSelectors.includes(selector)) {
+    return c.json(
+      { code: 'FORBIDDEN', message: 'This user operation is not sponsored by this paymaster' },
+      403
+    );
+  }
   if (
     SPONSORED_ACTIONS.length > 0 &&
     (!body.functionName || !SPONSORED_ACTIONS.includes(body.functionName))

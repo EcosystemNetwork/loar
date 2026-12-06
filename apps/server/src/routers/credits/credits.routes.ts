@@ -18,6 +18,7 @@ import { getPlatformConfig, getPublicFeatureFlags } from '../../services/platfor
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { verifyStripePayment } from './stripe.routes';
 import { claimTxHash } from '../../services/tx-verify';
+import { resolvePaymentChainId } from '../../lib/payment-chains';
 import { reconcileSingleOrder, reconcileOrders } from '../../services/order-reconciliation';
 import { createPublicClient, http, parseUnits, type Hash } from 'viem';
 import { sepolia, mainnet } from 'viem/chains';
@@ -51,9 +52,6 @@ const mainnetClient = createPublicClient({
   chain: mainnet,
   transport: http(requireRpc('RPC_URL_MAINNET', process.env.RPC_URL_MAINNET)),
 });
-
-/** Allowed chain IDs for on-chain payment verification. */
-const ALLOWED_CHAIN_IDS: Set<number> = new Set([sepolia.id, mainnet.id]);
 
 /** Maximum age of a payment tx that can still be redeemed for credits (amplifies PAY-01). */
 const MAX_TX_AGE_SECONDS = 24 * 60 * 60; // 24 hours
@@ -91,13 +89,10 @@ function getCachedOrFetch<T>(key: string, fetcher: () => Promise<T>): Promise<T>
 
 /** Get the appropriate chain client based on chain ID. */
 function getChainClient(chainId?: number) {
-  if (chainId !== undefined && !ALLOWED_CHAIN_IDS.has(chainId)) {
-    throw new Error(
-      `Chain ID ${chainId} is not supported. Use Sepolia (${sepolia.id}) or Ethereum mainnet (${mainnet.id}).`
-    );
-  }
-  if (chainId === mainnet.id) return mainnetClient;
-  return sepoliaClient; // default
+  const id = resolvePaymentChainId(chainId);
+  if (id === mainnet.id) return mainnetClient;
+  if (id === sepolia.id) return sepoliaClient;
+  throw new Error(`No payment RPC client for chain ${id}.`);
 }
 
 /** Chain name for error messages. */
@@ -658,6 +653,13 @@ export const creditsRouter = router({
 
         // Balance payment gets base + package bonus (no extra LOAR bonus)
         const totalCredits = pkg.credits + pkg.bonusCredits;
+        // Same ledger is debited and credited. A package that returns more
+        // credits than it spends can be looped into an unbounded balance.
+        if (totalCredits > loarCost) {
+          throw new Error(
+            'This package cannot be bought with balance: it would mint more credits than it spends.'
+          );
+        }
         const netChange = totalCredits - loarCost;
 
         tx.set(

@@ -636,6 +636,7 @@ pub struct Initialize<'info> {
         payer = admin,
         associated_token::mint = loar_mint,
         associated_token::authority = global_vault,
+        associated_token::token_program = token_program,
     )]
     pub global_vault_ata: InterfaceAccount<'info, TokenAccount>,
     pub token_program: Interface<'info, TokenInterface>,
@@ -668,12 +669,14 @@ pub struct Stake<'info> {
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = global_vault,
+        associated_token::token_program = token_program,
     )]
     pub global_vault_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = user,
+        associated_token::token_program = token_program,
     )]
     pub user_loar_ata: InterfaceAccount<'info, TokenAccount>,
     pub token_program: Interface<'info, TokenInterface>,
@@ -703,12 +706,14 @@ pub struct Unstake<'info> {
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = global_vault,
+        associated_token::token_program = token_program,
     )]
     pub global_vault_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = user,
+        associated_token::token_program = token_program,
     )]
     pub user_loar_ata: InterfaceAccount<'info, TokenAccount>,
     /// Penalty destination ATA — must be owned by `config.liquidity_pool`
@@ -757,6 +762,7 @@ pub struct StakeInUniverse<'info> {
         payer = user,
         associated_token::mint = loar_mint,
         associated_token::authority = universe_vault,
+        associated_token::token_program = token_program,
     )]
     pub universe_vault_ata: InterfaceAccount<'info, TokenAccount>,
 
@@ -773,6 +779,7 @@ pub struct StakeInUniverse<'info> {
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = user,
+        associated_token::token_program = token_program,
     )]
     pub user_loar_ata: InterfaceAccount<'info, TokenAccount>,
 
@@ -802,6 +809,7 @@ pub struct UnstakeFromUniverse<'info> {
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = universe_vault,
+        associated_token::token_program = token_program,
     )]
     pub universe_vault_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(
@@ -816,6 +824,7 @@ pub struct UnstakeFromUniverse<'info> {
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = user,
+        associated_token::token_program = token_program,
     )]
     pub user_loar_ata: InterfaceAccount<'info, TokenAccount>,
     /// Penalty destination ATA — see `Unstake.penalty_destination_ata` for the

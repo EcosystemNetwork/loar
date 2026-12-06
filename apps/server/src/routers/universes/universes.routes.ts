@@ -453,6 +453,24 @@ export const universesRouter = router({
 
       const doc = await db.collection('cinematicUniverses').doc(universeId).get();
       if (!doc.exists) throw new Error('Universe not found');
+      const existing = doc.data() ?? {};
+      // Off-chain fun universes have no factory deployment. Writing an
+      // arbitrary tokenAddress there used to put that contract on the
+      // Circle signing allowlist.
+      if (
+        universeId.startsWith('fun_') ||
+        existing.chainNamespace === 'solana' ||
+        existing.offchain === true
+      ) {
+        throw new Error('Off-chain universes cannot register an EVM token address');
+      }
+      if (
+        existing.chainId != null &&
+        input.chainId != null &&
+        Number(existing.chainId) !== input.chainId
+      ) {
+        throw new Error('chainId does not match the universe');
+      }
 
       const updates: Record<string, any> = {
         tokenAddress: input.tokenAddress.toLowerCase(),

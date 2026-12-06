@@ -303,6 +303,8 @@ export interface ExecuteSwapArgs {
   type?: SwapType;
   slippageTolerance?: string;
   routing?: QuoteArgs['routing'];
+  /** Circle idempotency key so a retry replays the swap instead of submitting another. */
+  idempotencyKey?: string;
 }
 
 export interface ExecuteSwapResult {
@@ -412,6 +414,7 @@ export async function executeSwap(args: ExecuteSwapArgs): Promise<ExecuteSwapRes
     calldata: swap.data,
     chainId: args.chainId,
     value: swapValue,
+    idempotencyKey: args.idempotencyKey,
   });
 
   return {

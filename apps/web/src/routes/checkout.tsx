@@ -169,6 +169,9 @@ function CheckoutPage() {
             txHash = await sendTransactionAsync({
               to: TREASURY_ADDRESS,
               value: ethAmount,
+              idempotencyKey: `chk_${universeId}_${tier}_${Math.floor(Date.now() / 300000)}`
+                .replace(/[^A-Za-z0-9_-]/g, '')
+                .slice(0, 80),
             });
           }
           toast.info('Payment sent! Activating subscription...');

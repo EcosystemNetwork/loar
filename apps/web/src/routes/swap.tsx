@@ -105,6 +105,9 @@ function SwapPage() {
         tokenOut: tokenOut.address,
         amount: amountWei!,
         chainId: CHAIN_ID,
+        clientToken: `swap_${CHAIN_ID}_${tokenIn.address.slice(2, 10)}_${tokenOut.address.slice(2, 10)}_${amountWei}`
+          .replace(/[^A-Za-z0-9_-]/g, '')
+          .slice(0, 80),
       }),
     onSuccess: (r) => {
       setLastTx(r.txHash ?? null);

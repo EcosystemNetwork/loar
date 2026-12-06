@@ -258,7 +258,7 @@ contract LaunchpadStaking is
         Tier newTier = _calculateTier(s.amount);
         if (newTier != oldTier) {
             if (oldTier != Tier.NONE) tierCount[oldTier]--;
-            tierCount[newTier]++;
+            if (newTier != Tier.NONE) tierCount[newTier]++;
             s.tier = newTier;
             emit TierChanged(msg.sender, oldTier, newTier);
         }
@@ -291,7 +291,9 @@ contract LaunchpadStaking is
         // Update tier
         Tier newTier = _calculateTier(s.amount);
         if (newTier != oldTier) {
-            tierCount[oldTier]--;
+            // A stake below every threshold stays Tier.NONE and never increments
+            // tierCount[NONE]. Decrementing that zero counter underflows.
+            if (oldTier != Tier.NONE) tierCount[oldTier]--;
             if (newTier != Tier.NONE) tierCount[newTier]++;
             s.tier = newTier;
             emit TierChanged(msg.sender, oldTier, newTier);

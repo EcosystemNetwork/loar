@@ -17,6 +17,7 @@ import { Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { z } from 'zod';
 import { verifyAuth } from '../lib/auth';
+import { hasScope } from '../lib/apiKeys';
 import {
   approveMultisigTx,
   createUniverseMultisig,
@@ -32,6 +33,13 @@ const SOLANA_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 type AuthGate =
   | { user: NonNullable<Awaited<ReturnType<typeof verifyAuth>>>; res: null }
   | { user: null; res: Response };
+
+function requireSquadsScope(c: any, user: { apiKeyPermissions?: string[] | null }) {
+  if (!hasScope(user.apiKeyPermissions, 'solana.squads')) {
+    return c.json({ error: 'API key missing required scope: solana.squads' }, 403);
+  }
+  return null;
+}
 
 async function authed(c: any): Promise<AuthGate> {
   const token = getCookie(c, 'siwe-session');
@@ -49,6 +57,8 @@ const createBody = z.object({
 squadsRoutes.post('/create', async (c) => {
   const auth = await authed(c);
   if (!auth.user) return auth.res;
+  const denied = requireSquadsScope(c, auth.user);
+  if (denied) return denied;
 
   const parsed = createBody.safeParse(await c.req.json());
   if (!parsed.success) {
@@ -107,6 +117,8 @@ const proposeBody = z.object({
 squadsRoutes.post('/propose', async (c) => {
   const auth = await authed(c);
   if (!auth.user) return auth.res;
+  const denied = requireSquadsScope(c, auth.user);
+  if (denied) return denied;
 
   const parsed = proposeBody.safeParse(await c.req.json());
   if (!parsed.success) {
@@ -148,6 +160,8 @@ const indexBody = z.object({
 squadsRoutes.post('/approve', async (c) => {
   const auth = await authed(c);
   if (!auth.user) return auth.res;
+  const denied = requireSquadsScope(c, auth.user);
+  if (denied) return denied;
 
   const parsed = indexBody.safeParse(await c.req.json());
   if (!parsed.success) {
@@ -168,6 +182,8 @@ squadsRoutes.post('/approve', async (c) => {
 squadsRoutes.post('/execute', async (c) => {
   const auth = await authed(c);
   if (!auth.user) return auth.res;
+  const denied = requireSquadsScope(c, auth.user);
+  if (denied) return denied;
 
   const parsed = indexBody.safeParse(await c.req.json());
   if (!parsed.success) {

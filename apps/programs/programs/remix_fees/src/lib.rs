@@ -416,6 +416,7 @@ pub struct ChargeRemixFee<'info> {
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = remixer,
+        associated_token::token_program = token_program,
     )]
     pub remixer_ata: InterfaceAccount<'info, TokenAccount>,
 
@@ -426,6 +427,7 @@ pub struct ChargeRemixFee<'info> {
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = original_creator,
+        associated_token::token_program = token_program,
     )]
     pub creator_ata: InterfaceAccount<'info, TokenAccount>,
 

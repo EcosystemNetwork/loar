@@ -110,6 +110,9 @@ export function SubscribeDialog({ universeId, universeName, onClose }: Subscribe
           to: (tier.treasuryAddress ||
             '0x0000000000000000000000000000000000000000') as `0x${string}`,
           value: parseEther(String(totalPrice)),
+          idempotencyKey: `sub_${universeId}_${selectedTier}_${months}_${Math.floor(Date.now() / 300000)}`
+            .replace(/[^A-Za-z0-9_-]/g, '')
+            .slice(0, 80),
         });
         txHashResult = hash;
       }

@@ -474,6 +474,7 @@ pub struct InitializeCurve<'info> {
         associated_token::mint = token_mint,
         associated_token::authority = token_vault_authority,
         constraint = token_vault.amount >= 0 @ CurveError::VaultUnderfunded,
+        associated_token::token_program = token_program,
     )]
     pub token_vault: InterfaceAccount<'info, TokenAccount>,
     /// SOL vault — system-owned PDA receives buyer SOL.
@@ -512,6 +513,7 @@ pub struct Buy<'info> {
         mut,
         associated_token::mint = token_mint,
         associated_token::authority = token_vault_authority,
+        associated_token::token_program = token_program,
     )]
     pub token_vault: InterfaceAccount<'info, TokenAccount>,
     #[account(
@@ -519,6 +521,7 @@ pub struct Buy<'info> {
         payer = buyer,
         associated_token::mint = token_mint,
         associated_token::authority = buyer,
+        associated_token::token_program = token_program,
     )]
     pub buyer_token_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(
@@ -562,12 +565,14 @@ pub struct Sell<'info> {
         mut,
         associated_token::mint = token_mint,
         associated_token::authority = token_vault_authority,
+        associated_token::token_program = token_program,
     )]
     pub token_vault: InterfaceAccount<'info, TokenAccount>,
     #[account(
         mut,
         associated_token::mint = token_mint,
         associated_token::authority = seller,
+        associated_token::token_program = token_program,
     )]
     pub seller_token_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(

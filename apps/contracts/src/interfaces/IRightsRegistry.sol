@@ -18,4 +18,5 @@ interface IRightsRegistry {
     function emergencyFreeze(bytes32 contentHash, string calldata reason) external;
     function unfreeze(bytes32 contentHash) external;
     function isMonetizable(bytes32 contentHash) external view returns (bool);
+    function contentCreator(bytes32 contentHash) external view returns (address);
 }
