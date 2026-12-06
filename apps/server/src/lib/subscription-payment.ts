@@ -3,7 +3,24 @@
  * The route looks up the receipt; this function is the check, so tests
  * don't need a chain.
  */
+import { parseEther } from 'viem';
+
 export type SubscriptionTier = 'FREE' | 'BASIC' | 'PREMIUM' | 'VIP';
+
+/**
+ * Tier prices are stored as ETH (the editor saves "0.005" and the dialog
+ * pays parseEther of that). A 12+ digit integer is already wei, so an older
+ * row written in wei still verifies.
+ */
+export function tierPriceToWei(raw: string): bigint {
+  const price = raw.trim();
+  if (!price || price === '0') return 0n;
+  if (/^\d{12,}$/.test(price)) return BigInt(price);
+  if (!/^\d+(\.\d+)?$/.test(price)) {
+    throw new Error('Tier price is not a valid ETH amount');
+  }
+  return parseEther(price);
+}
 
 export interface SubscriptionPaymentInput {
   tier: SubscriptionTier;

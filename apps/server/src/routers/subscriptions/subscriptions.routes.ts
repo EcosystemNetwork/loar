@@ -6,7 +6,8 @@ import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { resolveActingUid, recordAgentCommission } from '../../services/agentAuth';
 import { claimTxHash, getSuccessfulTx } from '../../services/tx-verify';
-import { assertSubscriptionPayment } from '../../lib/subscription-payment';
+import { assertSubscriptionPayment, tierPriceToWei } from '../../lib/subscription-payment';
+import { resolvePaymentChainId } from '../../lib/payment-chains';
 import { z } from 'zod';
 
 const subscriptionsCol = () => {
@@ -101,19 +102,20 @@ export const subscriptionsRouter = router({
 
       const tierId = `${input.universeId}-${input.tier}`;
       const tierDoc = await subTiersCol().doc(tierId).get();
-      const pricePerMonthWei = BigInt(
+      const pricePerMonthWei = tierPriceToWei(
         tierDoc.exists ? String(tierDoc.data()?.pricePerMonth ?? '0') : '0'
       );
       if (input.tier !== 'FREE' && !tierDoc.exists) {
         throw new Error('Subscription tier is not configured');
       }
+      const chainId = input.tier === 'FREE' ? undefined : resolvePaymentChainId(input.chainId);
 
       let receiptStatus: string | null = null;
       let txTo: string | null = null;
       let txFrom: string | null = null;
       let txValueWei: bigint | null = null;
       if (input.tier !== 'FREE') {
-        const verified = await getSuccessfulTx(input.txHash, input.chainId);
+        const verified = await getSuccessfulTx(input.txHash, chainId);
         receiptStatus = verified.receipt?.status ?? null;
         txTo = verified.tx?.to ?? null;
         txFrom = verified.tx?.from ?? null;
@@ -140,7 +142,7 @@ export const subscriptionsRouter = router({
           txHash: input.txHash,
           purpose: `subscription:${input.universeId}:${input.tier}`,
           callerUid: actingUid,
-          chainId: input.chainId,
+          chainId,
           replay: 'reject',
         });
       }

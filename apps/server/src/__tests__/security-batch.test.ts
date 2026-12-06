@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { solanaSignatureState, assertSolanaExecuted } from '../lib/circle-solana';
 import { allowedPaymentChainIds, resolvePaymentChainId } from '../lib/payment-chains';
-import { assertSubscriptionPayment } from '../lib/subscription-payment';
+import { assertSubscriptionPayment, tierPriceToWei } from '../lib/subscription-payment';
 import { assertSameIdempotencyPayload, IdempotencyPayloadMismatch } from '../lib/tx-idempotency';
 
 const env = { ...process.env };
@@ -30,6 +30,7 @@ describe('payment chains', () => {
     expect(allowedPaymentChainIds()).toEqual(new Set([1]));
     expect(() => resolvePaymentChainId(11155111)).toThrow(/not accepted for payment/);
     expect(resolvePaymentChainId(1)).toBe(1);
+    expect(resolvePaymentChainId()).toBe(1);
   });
 
   it('keeps Sepolia when the deployment opts in', () => {
@@ -75,6 +76,13 @@ describe('subscription payment', () => {
       payer,
     });
     expect(gross.grossWei).toBe(10n);
+  });
+
+  it('reads the tier editor ETH price as wei', () => {
+    expect(tierPriceToWei('0.005')).toBe(5_000_000_000_000_000n);
+    expect(tierPriceToWei('5')).toBe(5_000_000_000_000_000_000n);
+    expect(tierPriceToWei('5000000000000000')).toBe(5_000_000_000_000_000n);
+    expect(() => tierPriceToWei('not-a-number')).toThrow(/not a valid ETH amount/);
   });
 
   it('does not let a free tier carry a fabricated amount', () => {
