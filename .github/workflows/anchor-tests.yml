@@ -152,7 +152,10 @@ jobs:
 
       - name: Anchor test
         working-directory: apps/programs
-        run: anchor test --skip-lint --skip-local-validator
+        # Anchor.toml's provider is devnet. Without this override, `anchor test`
+        # deploys to devnet and the throwaway CI keypair has no SOL there.
+        # `localnet` is the validator this job already started on port 8899.
+        run: anchor test --skip-lint --skip-local-validator --provider.cluster localnet
 
       - name: Stop local validator
         if: always()
