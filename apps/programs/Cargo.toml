@@ -18,6 +18,9 @@ members = [
   "programs/collab_manager",
 ]
 
+# Cargo.lock pins blake3 1.8.2, proc-macro-crate 3.3.0, indexmap 2.13.0,
+# and unicode-segmentation 1.12.0. Newer releases need Rust edition 2024,
+# and Agave 2.3's cargo-build-sbf still ships Cargo 1.84.
 [profile.release]
 overflow-checks = true
 lto = "fat"
