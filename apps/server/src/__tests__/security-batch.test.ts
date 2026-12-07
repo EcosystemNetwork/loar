@@ -116,6 +116,7 @@ describe('quest credit grants', () => {
     await expect(agent.quests.recordReferral({ referralCode: 'LOAR-TEST' })).rejects.toThrow(
       /session/
     );
+    await expect(agent.quests.getAffiliateCode()).rejects.toThrow(/session/);
     await expect(agent.quests.dailyCheckin()).rejects.toThrow(/session/);
   });
 });

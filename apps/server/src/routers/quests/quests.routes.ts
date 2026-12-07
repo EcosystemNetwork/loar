@@ -41,7 +41,8 @@ const affiliateRewardsCol = () => {
 
 /** Self-registered agents are created with zero credits. Quest and referral
  *  grants must not be a way back to a balance. API keys are already rejected
- *  by sessionProcedure; this catches an agent that also has a session. */
+ *  by sessionProcedure; this catches an agent that also has a session, and
+ *  a human who tries to pay an agent-owned referral code. */
 async function assertHumanAccount(uid: string): Promise<void> {
   const userDoc = await db.collection('users').doc(uid).get();
   if (userDoc.exists && userDoc.data()?.kind === 'agent') {
@@ -432,7 +433,8 @@ export const questsRouter = router({
   /**
    * Get or create affiliate referral code.
    */
-  getAffiliateCode: protectedProcedure.query(async ({ ctx }) => {
+  getAffiliateCode: sessionProcedure.query(async ({ ctx }) => {
+    await assertHumanAccount(ctx.user.uid);
     const affiliateRef = affiliatesCol().doc(ctx.user.uid);
     const affiliateDoc = await affiliateRef.get();
 
@@ -494,10 +496,11 @@ export const questsRouter = router({
       const referrerData = referrerDoc.data();
       const referrerUid = referrerData.userId;
 
-      // Don't allow self-referral
+      // Don't allow self-referral, or a code owned by an agent account.
       if (referrerUid === ctx.user.uid) {
         return { ok: false, reason: 'Cannot refer yourself' };
       }
+      await assertHumanAccount(referrerUid);
 
       // Check if this user was already referred
       const existingReferral = await affiliateRewardsCol()
@@ -664,6 +667,7 @@ export const questsRouter = router({
       const rewardData = rewardDoc.data();
       const referrerUid = rewardData.referrerUserId;
       const reward = rewardData.referrerReward || 100;
+      await assertHumanAccount(referrerUid);
 
       const buyerDoc = await db.collection('userCredits').doc(ctx.user.uid).get();
       const buyer = buyerDoc.exists ? buyerDoc.data()! : {};
