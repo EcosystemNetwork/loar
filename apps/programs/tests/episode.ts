@@ -20,11 +20,11 @@ describe('episode', () => {
   let universePda: PublicKey;
   const [universeConfigPda] = PublicKey.findProgramAddressSync(
     [Buffer.from('universe_config')],
-    new PublicKey('6YTQVSeauk4x5gycMM2wzkR8mdHEnHAYsz3Ygg26UPtD')
+    universe.programId
   );
   const [episodeConfigPda] = PublicKey.findProgramAddressSync(
     [Buffer.from('episode_config')],
-    new PublicKey('voLiAXoYbq8go1CUS9UshQRZnNu9Y44qNBZ6czgn8Bs')
+    episode.programId
   );
 
   before(async () => {

@@ -32,6 +32,7 @@ import { keccak256, toBytes } from 'viem';
 import { FieldValue } from 'firebase-admin/firestore';
 import { normalizeUniverseId } from '../../lib/universe-id';
 import { assertUniverseReadable } from '../../lib/universe-access';
+import { isUniverseCollaborator } from '../../lib/safe-admin';
 import { findOffChainNode, highestOffChainNodeId } from '../../lib/offchain-nodes';
 
 const nodesCol = () => {
@@ -129,6 +130,12 @@ export const offChainNodesRouter = router({
     }
     // EVM ids are stored lowercased (readers query that form); Solana PDAs verbatim.
     const universeId = normalizeUniverseId(input.universeId);
+    if (!(await isUniverseCollaborator(universeId, creator))) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'Only a universe admin or team member can add nodes',
+      });
+    }
     // Reject a dangling parent *before* the counter burns an id.
     if (input.previousNodeId > 0 && !(await findNode(universeId, input.previousNodeId))) {
       throw new TRPCError({

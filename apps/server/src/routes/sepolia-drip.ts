@@ -235,12 +235,38 @@ sepoliaDripRoutes.post('/', async (c) => {
       });
     }
     const walletClient = createWalletClient({ account, chain: sepolia, transport });
-    const txHash = await walletClient.sendTransaction({
-      to: recipient,
-      value: config.amountWei,
-      chain: sepolia,
-    });
-    await commitDrip(recipient.toLowerCase(), reservationId, txHash);
+    let txHash: `0x${string}`;
+    try {
+      txHash = await walletClient.sendTransaction({
+        to: recipient,
+        value: config.amountWei,
+        chain: sepolia,
+      });
+    } catch (err) {
+      // The transfer never left the sponsor wallet. Give the quota back.
+      await releaseDrip({
+        address: recipient.toLowerCase(),
+        day,
+        reservationId,
+        previousLastSentAt: reserved.previousLastSentAt,
+      }).catch((releaseErr) => {
+        console.error('[drip] failed to release quota after a send error:', releaseErr);
+      });
+      const message = err instanceof Error ? err.message : 'drip failed';
+      console.error('[drip] send failed:', redactSecret(message, config.privateKey));
+      return c.json({ error: 'Sepolia drip failed. Try a public faucet.' }, 502);
+    }
+    try {
+      await commitDrip(recipient.toLowerCase(), reservationId, txHash);
+    } catch (err) {
+      // The ETH already moved. Releasing the quota here would let the same
+      // wallet drip again. Keep the reservation and log the bookkeeping miss.
+      console.error(
+        '[drip] broadcast succeeded but quota commit failed:',
+        txHash,
+        err instanceof Error ? err.message : err
+      );
+    }
     return c.json({
       status: 'sent',
       txHash,

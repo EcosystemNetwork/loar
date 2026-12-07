@@ -47,6 +47,17 @@ jobs:
       - name: Install repo dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install Rust 1.85
+        run: |
+          # The runner's Cargo is 1.84, which cannot parse a dependency
+          # manifest that uses edition 2024. proc-macro-crate 3.5 pulls in
+          # toml_edit 0.25, so `anchor test` fails before any program compiles.
+          # 1.85 is the first stable release that accepts those manifests.
+          rustup toolchain install 1.85.0 --profile minimal
+          rustup default 1.85.0
+          rustc --version
+          cargo --version
+
       - name: Cache Rust toolchain + cargo artifacts
         uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
@@ -54,11 +65,19 @@ jobs:
 
       - name: Install Solana CLI
         run: |
-          sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
+          # "stable" is Agave 4.x. That line asserts io_uring at startup, and
+          # GitHub-hosted runners often have it disabled, so solana-test-validator
+          # exits before RPC is up. Anchor 0.31.1 builds against solana-program
+          # 2.3, so pin the last 2.3 CLI.
+          sh -c "$(curl -sSfL https://release.anza.xyz/v2.3.13/install)"
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
+          solana --version
 
       - name: Install Anchor CLI
-        run: cargo install --git https://github.com/coral-xyz/anchor avm --locked --force
+        # Pin the tag. Installing avm from anchor's default branch floats, and
+        # current master pulls icu crates that refuse any rustc older than 1.88.
+        run: cargo install --git https://github.com/coral-xyz/anchor --tag v0.31.1 avm --locked --force
         env:
           CARGO_TERM_COLOR: always
 
@@ -95,22 +114,48 @@ jobs:
           # Deploying 15 programs peaks well above the default provider-wallet
           # balance anchor's own validator provides. Start our own with the
           # deployer as --mint (seeds it with 500M SOL) and point anchor at it.
+          # solana address reads the default CLI keypair. Program keypairs
+          # above are not that file, and current Solana CLI no longer creates one.
+          id="$HOME/.config/solana/id.json"
+          [ -f "$id" ] || solana-keygen new --no-bip39-passphrase --silent --outfile "$id"
           DEPLOYER="$(solana address)"
-          solana-test-validator --reset --quiet \
+          # solana-test-validator does not create missing parent directories.
+          mkdir -p .anchor
+          solana-test-validator --reset \
             --ledger .anchor/test-ledger \
             --mint "$DEPLOYER" \
-            --bind-address 0.0.0.0 --rpc-port 8899 &
-          echo "VALIDATOR_PID=$!" >> "$GITHUB_ENV"
-          for i in $(seq 1 30); do
-            solana cluster-version --url http://127.0.0.1:8899 >/dev/null 2>&1 && break
+            --bind-address 0.0.0.0 --rpc-port 8899 \
+            >.anchor/validator.log 2>&1 &
+          pid=$!
+          echo "VALIDATOR_PID=$pid" >> "$GITHUB_ENV"
+          up=0
+          for i in $(seq 1 60); do
+            if solana cluster-version --url http://127.0.0.1:8899 >/dev/null 2>&1; then
+              echo "validator up after $((i * 2))s"
+              up=1
+              break
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "validator exited before RPC was up"
+              cat .anchor/validator.log
+              exit 1
+            fi
             sleep 2
           done
+          if [ "$up" -ne 1 ]; then
+            echo "validator never opened RPC"
+            cat .anchor/validator.log
+            exit 1
+          fi
           solana config set --url http://127.0.0.1:8899
           solana balance
 
       - name: Anchor test
         working-directory: apps/programs
-        run: anchor test --skip-lint --skip-local-validator
+        # Anchor.toml's provider is devnet. Without this override, `anchor test`
+        # deploys to devnet and the throwaway CI keypair has no SOL there.
+        # `localnet` is the validator this job already started on port 8899.
+        run: anchor test --skip-lint --skip-local-validator --provider.cluster localnet
 
       - name: Stop local validator
         if: always()

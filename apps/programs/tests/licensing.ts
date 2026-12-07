@@ -4,6 +4,7 @@ import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram } from '@solana/web
 import { expect } from 'chai';
 import { Licensing } from '../target/types/licensing';
 import { Rights } from '../target/types/rights';
+import { sharedRightsOperator } from './rights-operator';
 
 describe('licensing', () => {
   const provider = anchor.AnchorProvider.env();
@@ -15,7 +16,7 @@ describe('licensing', () => {
   const creator = Keypair.generate();
   const buyer = Keypair.generate();
   const intruder = Keypair.generate();
-  const rightsOperator = Keypair.generate();
+  const rightsOperator = sharedRightsOperator();
 
   const contentHash = Buffer.alloc(32, 0xaa);
   const fakeUniverse = Keypair.generate().publicKey;

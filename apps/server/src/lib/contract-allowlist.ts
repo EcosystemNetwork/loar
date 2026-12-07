@@ -15,7 +15,6 @@
  */
 import * as addresses from '@loar/abis/addresses';
 import { getAddress } from 'viem';
-import { db, firebaseAvailable } from './firebase';
 import { ponderQuery } from './ponder';
 
 const LOWER = (a: string) => a.toLowerCase();
@@ -85,26 +84,19 @@ function cacheKey(chainId: number, address: string) {
 }
 
 async function lookupDynamic(chainId: number, address: string): Promise<boolean> {
-  if (!firebaseAvailable) return false;
-
   const key = cacheKey(chainId, address);
   const cached = dynamicCache.get(key);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.allowed;
   }
 
-  const lowered = LOWER(address);
-  // Universe tokens are recorded with `tokenAddress: lowercase`. The Firestore
-  // collection is `cinematicUniverses` (the legacy name was kept for data
-  // continuity) — querying `universes` always returns empty, breaking the
-  // dynamic per-universe allowlist branch.
-  const snap = await db
-    .collection('cinematicUniverses')
-    .where('tokenAddress', '==', lowered)
-    .limit(1)
-    .get();
-
-  const allowed = !snap.empty || (await isIndexedLaunchpadContract(chainId, address));
+  // Do not trust cinematicUniverses.tokenAddress. create() and
+  // finalizeTokenDeployment store a caller-supplied address with no proof it
+  // was deployed by the factory, and the query was not scoped to chainId.
+  // One off-chain universe pointing tokenAddress at USDC allowlisted USDC
+  // for every Circle wallet. Dynamic entries come only from the indexer,
+  // which records factory deployments for this chain.
+  const allowed = await isIndexedLaunchpadContract(chainId, address);
   setDynamicCache(key, { allowed, expiresAt: Date.now() + DYNAMIC_TTL_MS });
   return allowed;
 }

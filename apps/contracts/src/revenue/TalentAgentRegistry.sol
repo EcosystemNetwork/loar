@@ -113,6 +113,11 @@ contract TalentAgentRegistry is
     error AmountMismatch();
     error TransferFailed();
 
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
+
     // ── Modifiers ───────────────────────────────────────────────────────
 
     modifier onlyPlatform() {

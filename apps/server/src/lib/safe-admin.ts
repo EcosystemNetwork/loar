@@ -188,8 +188,10 @@ export async function isUniverseAdminStrict(
   const doc = await universesCol().doc(normalizeUniverseId(universeId)).get();
   if (!doc.exists) return false;
   const data = doc.data()!;
-  const contractAddress = data.contractAddress as string | undefined;
-  if (!contractAddress) return baseline;
+  // createUniverse writes `address`. Older notes said `contractAddress`, which
+  // is never set, so the on-chain owner check always skipped.
+  const contractAddress = (data.contractAddress ?? data.address) as string | undefined;
+  if (!contractAddress || !contractAddress.startsWith('0x')) return baseline;
 
   // Multi-sig path already walks the chain via `getOwners()` inside
   // `isUniverseAdmin`; no additional read needed.

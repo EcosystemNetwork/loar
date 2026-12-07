@@ -1033,6 +1033,12 @@ app.get('/api/takedown/:id/status', async (c) => {
     if (!authedUser) {
       return c.json({ code: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
     }
+    if (authedUser.apiKeyId) {
+      return c.json(
+        { code: 'FORBIDDEN', message: 'This route requires a session token, not an API key' },
+        403
+      );
+    }
 
     const takedownDoc = await fireDb.collection('takedownRequests').doc(takedownId).get();
     if (!takedownDoc.exists) {

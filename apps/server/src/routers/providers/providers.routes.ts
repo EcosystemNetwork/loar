@@ -15,7 +15,7 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { protectedProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, router, sessionProcedure } from '../../lib/trpc';
 import {
   KNOWN_PROVIDERS,
   KeyVerificationUnavailableError,
@@ -61,7 +61,7 @@ export const providersRouter = router({
     return listForUser(ctx.user.uid);
   }),
 
-  upsertKey: protectedProcedure
+  upsertKey: sessionProcedure
     .input(
       z.object({
         provider: providerIdSchema,
@@ -99,7 +99,7 @@ export const providersRouter = router({
       }
     }),
 
-  setKeyEnabled: protectedProcedure
+  setKeyEnabled: sessionProcedure
     .input(
       z.object({
         provider: providerIdSchema,
@@ -114,7 +114,7 @@ export const providersRouter = router({
       return { ok: true as const };
     }),
 
-  deleteKey: protectedProcedure
+  deleteKey: sessionProcedure
     .input(z.object({ provider: providerIdSchema }))
     .mutation(async ({ input, ctx }) => {
       if (!isKnownProvider(input.provider)) {

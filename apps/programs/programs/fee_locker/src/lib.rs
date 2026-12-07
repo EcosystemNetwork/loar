@@ -326,12 +326,14 @@ pub struct StoreFees<'info> {
         payer = depositor_signer,
         associated_token::mint = mint,
         associated_token::authority = vault_authority,
+        associated_token::token_program = token_program,
     )]
     pub vault_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(
         mut,
         associated_token::mint = mint,
         associated_token::authority = depositor_signer,
+        associated_token::token_program = token_program,
     )]
     pub depositor_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(
@@ -362,6 +364,7 @@ pub struct Claim<'info> {
         mut,
         associated_token::mint = mint,
         associated_token::authority = vault_authority,
+        associated_token::token_program = token_program,
     )]
     pub vault_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(
@@ -369,6 +372,7 @@ pub struct Claim<'info> {
         payer = fee_owner,
         associated_token::mint = mint,
         associated_token::authority = fee_owner,
+        associated_token::token_program = token_program,
     )]
     pub fee_owner_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(

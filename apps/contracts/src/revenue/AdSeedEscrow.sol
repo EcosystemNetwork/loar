@@ -83,6 +83,11 @@ contract AdSeedEscrow is
     error ZeroAmount();
     error InvalidExpiry();
 
+    /// @custom:oz-upgrades-unsafe-allow constructor
+    constructor() {
+        _disableInitializers();
+    }
+
     // ── Modifiers ───────────────────────────────────────────────────────
 
     modifier onlyPlatform() {
@@ -153,6 +158,7 @@ contract AdSeedEscrow is
     function extendExpiry(bytes32 seedId, uint64 newExpiresAt) external nonReentrant whenNotPaused {
         Seed storage s = seeds[seedId];
         if (s.sponsor == address(0)) revert UnknownSeed();
+        if (s.refunded) revert AlreadyRefunded();
         if (msg.sender != s.sponsor) revert NotSponsor();
         if (newExpiresAt <= block.timestamp || newExpiresAt <= s.expiresAt) revert InvalidExpiry();
         s.expiresAt = newExpiresAt;
@@ -174,6 +180,7 @@ contract AdSeedEscrow is
 
         Seed storage s = seeds[seedId];
         if (s.sponsor == address(0)) revert UnknownSeed();
+        if (s.refunded) revert AlreadyRefunded();
         if (block.timestamp >= s.expiresAt) revert SeedExpired();
         uint256 remainingAmount = s.totalFunded - s.totalReleased;
         if (amount > remainingAmount) revert InsufficientEscrow();
@@ -194,7 +201,10 @@ contract AdSeedEscrow is
         if (block.timestamp < s.expiresAt) revert SeedNotExpired();
 
         uint256 remainingAmount = s.totalFunded - s.totalReleased;
+        // Zero the accounting before the transfer. A refunded seed must not
+        // still report a balance that approvePlacement can pay from the pool.
         s.refunded = true;
+        s.totalReleased = s.totalFunded;
         if (remainingAmount > 0) {
             IERC20(loarToken).safeTransfer(s.sponsor, remainingAmount);
         }
@@ -209,7 +219,7 @@ contract AdSeedEscrow is
 
     function remaining(bytes32 seedId) external view returns (uint256) {
         Seed memory s = seeds[seedId];
-        if (s.sponsor == address(0)) return 0;
+        if (s.sponsor == address(0) || s.refunded) return 0;
         return s.totalFunded - s.totalReleased;
     }
 }

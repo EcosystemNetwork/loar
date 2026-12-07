@@ -84,7 +84,7 @@ describe('staking', () => {
       loarMint,
       userAta,
       admin.publicKey,
-      Number(STAKE_AMOUNT) * 2
+      Number(STAKE_AMOUNT * 12n)
     );
   });
 

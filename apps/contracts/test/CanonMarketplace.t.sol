@@ -246,6 +246,7 @@ contract CanonMarketplaceTest is Test {
 
         bytes32 contentHash = keccak256("attacker-content");
         // defaultMonetizable is true in MockRightsRegistry
+        rights.setContentCreator(contentHash, attacker);
 
         // Attempt to submit with attacker's token instead of the real universe token
         vm.prank(attacker);
@@ -262,6 +263,7 @@ contract CanonMarketplaceTest is Test {
     function test_submit_success_correctToken() public {
         bytes32 contentHash = keccak256("legit-content");
         // defaultMonetizable is true in MockRightsRegistry
+        rights.setContentCreator(contentHash, creator);
 
         // Submit with the correct universe token — should succeed
         vm.prank(creator);
@@ -273,6 +275,21 @@ contract CanonMarketplaceTest is Test {
             "ipfs://legit"
         );
         assertEq(subId, 0);
+    }
+
+    function test_submit_revert_notContentCreator() public {
+        bytes32 contentHash = keccak256("someone-elses-content");
+        rights.setContentCreator(contentHash, creator);
+
+        vm.prank(attacker);
+        vm.expectRevert(CanonMarketplace.NotCreator.selector);
+        canon.submit{value: MIN_FEE}(
+            UNIVERSE_ID,
+            address(votesToken),
+            CanonMarketplace.SubmissionType.CHARACTER,
+            contentHash,
+            "ipfs://stolen"
+        );
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -298,6 +315,7 @@ contract CanonMarketplaceTest is Test {
     function test_vote_success() public {
         bytes32 contentHash = keccak256("vote-content");
         // defaultMonetizable is true in MockRightsRegistry
+        rights.setContentCreator(contentHash, creator);
 
         vm.prank(creator);
         uint256 subId = canon.submit{value: MIN_FEE}(
@@ -319,6 +337,7 @@ contract CanonMarketplaceTest is Test {
     function test_vote_revert_doubleVote() public {
         bytes32 contentHash = keccak256("double-vote");
         // defaultMonetizable is true in MockRightsRegistry
+        rights.setContentCreator(contentHash, creator);
 
         vm.prank(creator);
         uint256 subId = canon.submit{value: MIN_FEE}(
@@ -341,6 +360,7 @@ contract CanonMarketplaceTest is Test {
     function test_vote_revert_noVotingPower() public {
         bytes32 contentHash = keccak256("no-power");
         // defaultMonetizable is true in MockRightsRegistry
+        rights.setContentCreator(contentHash, creator);
 
         vm.prank(creator);
         uint256 subId = canon.submit{value: MIN_FEE}(
@@ -367,6 +387,7 @@ contract CanonMarketplaceTest is Test {
     function test_fullFlow_submitVoteFinalize() public {
         bytes32 contentHash = keccak256("full-flow");
         // defaultMonetizable is true in MockRightsRegistry
+        rights.setContentCreator(contentHash, creator);
 
         // Submit
         vm.prank(creator);

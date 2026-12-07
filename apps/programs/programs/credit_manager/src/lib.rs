@@ -467,6 +467,7 @@ pub struct Initialize<'info> {
         payer = admin,
         associated_token::mint = loar_mint,
         associated_token::authority = loar_vault,
+        associated_token::token_program = token_program,
     )]
     pub loar_vault_ata: InterfaceAccount<'info, TokenAccount>,
     pub token_program: Interface<'info, TokenInterface>,
@@ -556,12 +557,14 @@ pub struct PurchaseWithLoar<'info> {
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = loar_vault,
+        associated_token::token_program = token_program,
     )]
     pub loar_vault_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = buyer,
+        associated_token::token_program = token_program,
     )]
     pub buyer_loar_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(

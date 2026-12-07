@@ -10,6 +10,7 @@
 import { createPublicClient, http, type Hash } from 'viem';
 import { mainnet, sepolia } from 'viem/chains';
 import { db } from '../lib/firebase';
+import { resolvePaymentChainId } from '../lib/payment-chains';
 
 // ── Chain clients ──────────────────────────────────────────────────────
 const sepoliaClient = createPublicClient({
@@ -22,14 +23,11 @@ const mainnetClient = createPublicClient({
   transport: http(process.env.RPC_URL_MAINNET ?? ''),
 });
 
-const ALLOWED_CHAIN_IDS: Set<number> = new Set([sepolia.id, mainnet.id]);
-
 function getChainClient(chainId?: number) {
-  if (chainId !== undefined && !ALLOWED_CHAIN_IDS.has(chainId)) {
-    throw new Error(`Chain ID ${chainId} is not supported.`);
-  }
-  if (chainId === mainnet.id) return mainnetClient;
-  return sepoliaClient;
+  const id = resolvePaymentChainId(chainId);
+  if (id === mainnet.id) return mainnetClient;
+  if (id === sepolia.id) return sepoliaClient;
+  throw new Error(`No payment RPC client for chain ${id}.`);
 }
 
 // ── RPC response cache (prevents DoS via repeated verification calls) ──
@@ -87,6 +85,8 @@ export async function claimTxHash(params: {
   purpose: string;
   callerUid: string;
   chainId?: number;
+  /** `reject` throws even when the same user retries the same purpose. */
+  replay?: 'allow' | 'reject';
 }): Promise<void> {
   if (!params.txHash || !params.txHash.startsWith('0x') || params.txHash.length !== 66) {
     throw new Error('Invalid transaction hash format');
@@ -99,7 +99,13 @@ export async function claimTxHash(params: {
       const data = snap.data()!;
       // Idempotent: the original payer re-submitting for the SAME purpose is OK.
       // Anything else (different product/purpose or different user) is replay.
-      if (data.callerUid === params.callerUid && data.purpose === params.purpose) return;
+      if (
+        params.replay !== 'reject' &&
+        data.callerUid === params.callerUid &&
+        data.purpose === params.purpose
+      ) {
+        return;
+      }
       throw new Error(
         `Transaction ${params.txHash} has already been used for "${data.purpose}". Each transaction can only be claimed once.`
       );

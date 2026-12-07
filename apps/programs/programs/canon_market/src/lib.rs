@@ -585,12 +585,14 @@ pub struct Vote<'info> {
         payer = voter,
         associated_token::mint = token_mint,
         associated_token::authority = vote_vault_authority,
+        associated_token::token_program = token_program,
     )]
     pub vote_vault: InterfaceAccount<'info, TokenAccount>,
     #[account(
         mut,
         associated_token::mint = token_mint,
         associated_token::authority = voter,
+        associated_token::token_program = token_program,
     )]
     pub voter_token_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(
@@ -651,12 +653,14 @@ pub struct ClaimVoteLock<'info> {
         mut,
         associated_token::mint = token_mint,
         associated_token::authority = vote_vault_authority,
+        associated_token::token_program = token_program,
     )]
     pub vote_vault: InterfaceAccount<'info, TokenAccount>,
     #[account(
         mut,
         associated_token::mint = token_mint,
         associated_token::authority = voter,
+        associated_token::token_program = token_program,
     )]
     pub voter_token_ata: InterfaceAccount<'info, TokenAccount>,
     #[account(

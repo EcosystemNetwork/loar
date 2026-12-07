@@ -64,22 +64,22 @@ describe('contract-allowlist (static)', () => {
   });
 });
 
-describe('contract-allowlist (dynamic — universes.tokenAddress)', () => {
+describe('contract-allowlist (dynamic — universes.tokenAddress is not trusted)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('allows an address that matches a universe tokenAddress', async () => {
+  it('does not allow an address just because Firestore recorded it', async () => {
     const dynamicAddr = '0xaaaa000000000000000000000000000000000001';
-    // Override the Firestore stub for this one call.
     const mockSnap = { empty: false, docs: [{ data: () => ({ tokenAddress: dynamicAddr }) }] };
     const whereMock = vi.fn().mockReturnValue({
       limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue(mockSnap) }),
     });
     (db as any).collection = vi.fn().mockReturnValue({ where: whereMock });
+    vi.mocked(ponderQuery).mockResolvedValueOnce({ bondingCurve: null, token: null });
 
-    await expect(isContractAllowed(ETH_SEPOLIA, dynamicAddr)).resolves.toBe(true);
-    expect(whereMock).toHaveBeenCalledWith('tokenAddress', '==', dynamicAddr);
+    await expect(isContractAllowed(ETH_SEPOLIA, dynamicAddr)).resolves.toBe(false);
+    expect(whereMock).not.toHaveBeenCalled();
   });
 });
 

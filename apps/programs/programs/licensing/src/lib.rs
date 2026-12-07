@@ -81,6 +81,12 @@ pub mod licensing {
             ),
             LicensingError::NotMonetizable
         );
+        // The rights cache records who may monetize this hash. Without this,
+        // the first caller of register_content permanently receives buy_content.
+        require!(
+            rights.creator == ctx.accounts.creator.key(),
+            LicensingError::Unauthorized
+        );
 
         let registration = &mut ctx.accounts.registration;
         registration.content_hash = content_hash;
@@ -130,13 +136,15 @@ pub mod licensing {
     /// the v1 surface small enough to audit independently of payment.
     pub fn buy_content(ctx: Context<BuyContent>) -> Result<()> {
         require!(!ctx.accounts.config.paused, LicensingError::Paused);
-        let registration = &ctx.accounts.registration;
-        require!(registration.active, LicensingError::Inactive);
-        require!(registration.buy_price_lamports > 0, LicensingError::NotForSale);
+        let price = ctx.accounts.registration.buy_price_lamports;
+        let content_hash = ctx.accounts.registration.content_hash;
+        let creator = ctx.accounts.registration.creator;
+        require!(ctx.accounts.registration.active, LicensingError::Inactive);
+        require!(price > 0, LicensingError::NotForSale);
         // Creator must match the account passed as recipient — guards against
         // a forged `creator` pubkey rerouting the payout.
         require!(
-            registration.creator == ctx.accounts.creator.key(),
+            creator == ctx.accounts.creator.key(),
             LicensingError::CreatorMismatch
         );
 
@@ -150,19 +158,22 @@ pub mod licensing {
                 to: ctx.accounts.creator.to_account_info(),
             },
         );
-        system_program::transfer(cpi_ctx, registration.buy_price_lamports)?;
+        system_program::transfer(cpi_ctx, price)?;
+
+        // One permanent sale. A second buy of the same hash must not pay again.
+        ctx.accounts.registration.active = false;
 
         let deal = &mut ctx.accounts.buyer_deal;
-        deal.content_hash = registration.content_hash;
+        deal.content_hash = content_hash;
         deal.buyer = ctx.accounts.buyer.key();
-        deal.price_paid = registration.buy_price_lamports;
+        deal.price_paid = price;
         deal.purchased_at = Clock::get()?.unix_timestamp;
         deal.bump = ctx.bumps.buyer_deal;
 
         emit!(ContentBought {
-            content_hash: registration.content_hash,
+            content_hash,
             buyer: deal.buyer,
-            creator: registration.creator,
+            creator,
             price_paid: deal.price_paid,
         });
         Ok(())
@@ -303,6 +314,7 @@ pub struct BuyContent<'info> {
     pub config: Account<'info, Config>,
 
     #[account(
+        mut,
         seeds = [REGISTRATION_SEED, registration.content_hash.as_ref()],
         bump = registration.bump,
     )]

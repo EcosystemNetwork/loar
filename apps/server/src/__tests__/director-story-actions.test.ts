@@ -4,16 +4,26 @@
  * emulator (see off-chain-nodes.test.ts); the credit-spending
  * `generate_scene` branch is deliberately not exercised here.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TRPCError } from '@trpc/server';
 import './_real-firebase';
+
+// setup.ts stubs lib/safe-admin (every check -> false). Story actions create
+// nodes through the real collaborator check.
+vi.unmock('../lib/safe-admin');
 
 const ALICE = '0x1234567890abcdef1234567890abcdef12345678';
 const BOB = '0x2222222222222222222222222222222222222222';
 
 let universeId: string;
-beforeEach(() => {
+beforeEach(async () => {
   universeId = `0x${Math.random().toString(16).slice(2).padEnd(40, '0').slice(0, 40)}`;
+  // Node creation is gated on universe membership: make ALICE a team member.
+  const { db } = await import('../lib/firebase');
+  await db!
+    .collection('universeTeamMembers')
+    .doc(`${universeId}-${ALICE.toLowerCase()}`)
+    .set({ status: 'active' });
 });
 
 async function director(address: string | null = ALICE) {

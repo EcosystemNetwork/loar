@@ -27,6 +27,7 @@ import {
 } from '../credits/credits.routes';
 import { verifyStripePayment } from '../credits/stripe.routes';
 import { claimTxHash } from '../../services/tx-verify';
+import { resolvePaymentChainId } from '../../lib/payment-chains';
 import { getMembership } from '../universeTeam/universeTeam.routes';
 import { isUniverseAdmin, isUniverseAdminStrict } from '../../lib/safe-admin';
 
@@ -34,9 +35,6 @@ const TREASURY_ADDRESS = (process.env.TREASURY_ADDRESS || '0x') as `0x${string}`
 const LOAR_TOKEN_ADDRESS = (process.env.LOAR_TOKEN_ADDRESS || '0x') as `0x${string}`;
 const TRANSFER_TOPIC =
   '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef' as const;
-
-/** Allowed chain IDs for treasury payment verification. */
-const ALLOWED_CHAIN_IDS: Set<number> = new Set([sepolia.id, mainnet.id]);
 
 /**
  * Minimum block confirmations before a treasury payment / revenue deposit can be
@@ -75,16 +73,25 @@ async function assertEnoughConfirmations(
 }
 
 function getTreasuryChainClient(chainId?: number) {
-  if (chainId !== undefined && !ALLOWED_CHAIN_IDS.has(chainId)) {
+  let id: number;
+  try {
+    id = resolvePaymentChainId(chainId);
+  } catch (err) {
     throw new TRPCError({
       code: 'BAD_REQUEST',
-      message: `Chain ID ${chainId} is not supported for treasury operations.`,
+      message: err instanceof Error ? err.message : 'Chain is not accepted for payment',
     });
   }
-  if (chainId === mainnet.id) {
+  if (id === mainnet.id) {
     return createPublicClient({
       chain: mainnet,
       transport: http(process.env.RPC_URL_MAINNET ?? ''),
+    });
+  }
+  if (id !== sepolia.id) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: `No payment RPC client for chain ${id}.`,
     });
   }
   return createPublicClient({
