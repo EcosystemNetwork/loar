@@ -292,6 +292,10 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
 
         // ETH value from the integral: slope * (tokensSold² - (tokensSold - tokenAmount)²) / 2
         uint256 ethReturn = _getCostForTokens(tokenAmount, _tokensSold - tokenAmount);
+        // Buy and sell round independently. A dust buy can make the integral
+        // claim more ETH than the curve actually holds, and ethRaised -= ethReturn
+        // then reverts, bricking a full-balance sell. Pay out no more than the reserve.
+        if (ethReturn > ethRaised) ethReturn = ethRaised;
 
         // Apply sell fee (1%)
         uint256 fee = (ethReturn * SELL_FEE_BPS) / BPS;

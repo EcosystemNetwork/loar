@@ -44,6 +44,12 @@ adminCostRoutes.get('/export.csv', async (c) => {
   const cookieToken = getCookie(c, 'siwe-session');
   const user = await verifyAuth(c.req.raw.headers, cookieToken);
   if (!user) return c.json({ code: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
+  if (user.apiKeyId) {
+    return c.json(
+      { code: 'FORBIDDEN', message: 'Admin routes require a session token, not an API key' },
+      403
+    );
+  }
   if (!user.address) {
     return c.json({ code: 'FORBIDDEN', message: 'Admin requires a wallet address' }, 403);
   }

@@ -190,6 +190,9 @@ function ProductDetailPage() {
         txHash = await sendTransactionAsync({
           to: recipient,
           value: parseEther(l.price as string),
+          idempotencyKey: `ord_${l.id ?? ''}_${l.price}_${Math.floor(Date.now() / 300000)}`
+            .replace(/[^A-Za-z0-9_-]/g, '')
+            .slice(0, 80),
         });
         toast.info('ETH sent! Recording order…');
       }

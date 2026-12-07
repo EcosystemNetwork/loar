@@ -3,8 +3,8 @@
  *
  * Shows available tiers, benefits, and handles on-chain + off-chain subscription.
  */
-import { useState } from 'react';
-import { useWaitForTransactionReceipt } from 'wagmi';
+import { useRef, useState } from 'react';
+import { useChainId, useWaitForTransactionReceipt } from 'wagmi';
 import { useSendTransaction } from '@/hooks/useCircleWrite';
 import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
 import { parseEther } from 'viem';
@@ -55,6 +55,9 @@ const BENEFIT_ICONS: Record<string, typeof Eye> = {
 
 export function SubscribeDialog({ universeId, universeName, onClose }: SubscribeDialogProps) {
   const { address } = useAccount();
+  const chainId = useChainId();
+  const treasury = import.meta.env.VITE_TREASURY_ADDRESS as `0x${string}` | undefined;
+  const payIntent = useRef<string | null>(null);
   const queryClient = useQueryClient();
   const [selectedTier, setSelectedTier] = useState<string | null>(null);
   const [months, setMonths] = useState(1);
@@ -85,6 +88,7 @@ export function SubscribeDialog({ universeId, universeName, onClose }: Subscribe
       months: number;
       txHash: string;
       amount: string;
+      chainId?: number;
     }) => trpcClient.subscriptions.subscribe.mutate(data as any),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-sub', universeId] });
@@ -105,11 +109,18 @@ export function SubscribeDialog({ universeId, universeName, onClose }: Subscribe
       let txHashResult = 'free';
       let amountWei = '0';
       if (totalPrice > 0) {
+        if (!treasury || !/^0x[0-9a-fA-F]{40}$/.test(treasury)) {
+          toast.error('Treasury address not configured');
+          return;
+        }
         amountWei = parseEther(String(totalPrice)).toString();
+        if (!payIntent.current) {
+          payIntent.current = `sub_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
+        }
         const hash = await sendTransactionAsync({
-          to: (tier.treasuryAddress ||
-            '0x0000000000000000000000000000000000000000') as `0x${string}`,
+          to: treasury,
           value: parseEther(String(totalPrice)),
+          idempotencyKey: payIntent.current,
         });
         txHashResult = hash;
       }
@@ -120,7 +131,9 @@ export function SubscribeDialog({ universeId, universeName, onClose }: Subscribe
         months,
         txHash: txHashResult,
         amount: amountWei,
+        chainId,
       });
+      payIntent.current = null;
 
       onClose();
     } catch (err: any) {

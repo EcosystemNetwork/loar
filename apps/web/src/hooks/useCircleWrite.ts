@@ -125,7 +125,13 @@ export function useSendTransaction() {
   const [error, setError] = useState<Error | null>(null);
 
   const sendTransactionAsync = useCallback(
-    async (params: { to: string; value?: bigint; data?: string }): Promise<`0x${string}`> => {
+    async (params: {
+      to: string;
+      value?: bigint;
+      data?: string;
+      /** Stable per logical payment so a retry does not broadcast a second transfer. */
+      idempotencyKey?: string;
+    }): Promise<`0x${string}`> => {
       setIsPending(true);
       setError(null);
       setData(undefined);
@@ -141,6 +147,7 @@ export function useSendTransaction() {
             data: params.data ?? '0x',
             value: params.value?.toString(),
             chainId,
+            idempotencyKey: params.idempotencyKey,
           }),
         });
 

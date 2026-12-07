@@ -258,6 +258,27 @@ export interface SolanaTxResult {
 const TERMINAL_STATES = new Set(['COMPLETE', 'FAILED', 'CANCELLED', 'DENIED']);
 
 /**
+ * Solana confirmation is not success. A transaction can land and still fail;
+ * the error is on the status value, and confirmTransaction resolves anyway.
+ * Treating that as COMPLETE lets the custodial bridge mint against a reverted lock.
+ */
+export function solanaSignatureState(
+  confirmation: string | null | undefined,
+  err: unknown
+): 'PENDING' | 'PROCESSING' | 'COMPLETE' | 'FAILED' {
+  if (err != null) return 'FAILED';
+  if (!confirmation) return 'PENDING';
+  if (confirmation === 'finalized' || confirmation === 'confirmed') return 'COMPLETE';
+  return 'PROCESSING';
+}
+
+export function assertSolanaExecuted(signature: string, err: unknown): void {
+  if (err == null) return;
+  const detail = typeof err === 'string' ? err : JSON.stringify(err);
+  throw new Error(`Solana tx ${signature} failed on-chain: ${detail}`);
+}
+
+/**
  * Estimate priority fee per compute unit.
  *
  * Two-tier strategy so we work across providers without rewriting the call:
@@ -415,13 +436,18 @@ export async function executeSolanaTransaction(req: SolanaTxRequest): Promise<So
   }
 
   // Sync path: confirm with the standard (blockhash, lastValidBlockHeight) strategy.
+  // confirmTransaction resolves for a landed-but-failed transaction. The
+  // instruction error is on the result and must fail the call, or a reverted
+  // source lock is reported COMPLETE and the bridge mints unbacked LOAR.
   try {
-    await connection.confirmTransaction(
+    const confirmation = (await connection.confirmTransaction(
       { signature, blockhash, lastValidBlockHeight },
       'confirmed'
-    );
+    )) as { value?: { err?: unknown } };
+    assertSolanaExecuted(signature, confirmation.value?.err);
     return { txId, signature, state: 'COMPLETE' };
   } catch (err) {
+    if (err instanceof Error && err.message.includes('failed on-chain')) throw err;
     throw new Error(
       `Solana tx ${signature} failed to confirm: ${err instanceof Error ? err.message : String(err)}`
     );
@@ -435,11 +461,7 @@ export async function getSolanaTransactionStatus(signature: string): Promise<Sol
     searchTransactionHistory: true,
   });
   const confirmation = status.value?.confirmationStatus;
-  const state = !confirmation
-    ? 'PENDING'
-    : confirmation === 'finalized' || confirmation === 'confirmed'
-      ? 'COMPLETE'
-      : 'PROCESSING';
+  const state = solanaSignatureState(confirmation, status.value?.err);
   return { txId: signature, signature, state };
 }
 

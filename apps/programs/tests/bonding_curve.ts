@@ -183,7 +183,8 @@ describe('bonding_curve', () => {
   });
 
   it('buy: tokens come out of vault, SOL goes to vault', async () => {
-    const solIn = new BN(LAMPORTS_PER_SOL); // 1 SOL
+    // 1 SOL buys ~32% of supply on this curve, over the 20% per-tx cap.
+    const solIn = new BN(LAMPORTS_PER_SOL / 5);
     const deadline = new BN(Math.floor(Date.now() / 1000) + 300);
 
     const vaultSolBefore = await provider.connection.getBalance(solVaultPda);

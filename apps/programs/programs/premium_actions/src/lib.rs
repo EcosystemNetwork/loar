@@ -325,6 +325,7 @@ pub struct ExecuteAction<'info> {
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = user,
+        associated_token::token_program = token_program,
     )]
     pub user_loar_ata: InterfaceAccount<'info, TokenAccount>,
     /// LP destination — validated against config.liquidity_pool below.

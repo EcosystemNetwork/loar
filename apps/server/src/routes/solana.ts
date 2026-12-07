@@ -535,6 +535,9 @@ const universeInitBody = z.object({
 solanaRoutes.post('/universe/initialize', async (c) => {
   const auth = await requireAuth(c);
   if (!auth.user) return auth.res;
+  if (!requireScope(auth.user, 'solana.universe' as SolanaScope)) {
+    return denyScope(c, 'solana.universe');
+  }
 
   const parsed = universeInitBody.safeParse(await c.req.json());
   if (!parsed.success) {

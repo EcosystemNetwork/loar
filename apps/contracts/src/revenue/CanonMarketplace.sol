@@ -225,6 +225,9 @@ contract CanonMarketplace is
     ) external payable nonReentrant whenNotPaused returns (uint256 submissionId) {
         if (universeToken == address(0)) revert InvalidToken();
         if (!rightsRegistry.isMonetizable(contentHash)) revert ContentNotMonetizable();
+        // The registrant is the payee for licenseCanon. Bind it to the creator
+        // already recorded for this hash so a front-run cannot collect that revenue.
+        if (rightsRegistry.contentCreator(contentHash) != msg.sender) revert NotCreator();
         if (msg.value < minSubmissionFee) revert InsufficientFee();
 
         // C5 fix: Validate universeToken is the actual governance token for this universe.

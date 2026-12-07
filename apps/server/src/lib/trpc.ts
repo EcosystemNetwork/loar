@@ -103,6 +103,18 @@ export const protectedProcedure = t.procedure.use(costScopeMiddleware).use(({ ct
   });
 });
 
+/** Session cookie or bearer JWT. API keys cannot call these — they move
+ *  credentials or platform funds that a limited key must not touch. */
+export const sessionProcedure = protectedProcedure.use(({ ctx, next }) => {
+  if (ctx.user.apiKeyId) {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: 'This action requires a session, not an API key',
+    });
+  }
+  return next();
+});
+
 /**
  * INF-6: per-key concurrency slot — wrap tRPC procedures that hit expensive
  * paid external APIs (image / video / voice / 3D / VLM). Caps how many jobs a

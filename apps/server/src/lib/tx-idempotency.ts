@@ -14,6 +14,15 @@ export interface IdempotentTxRecord {
   pending?: boolean;
   createdAtMs: number;
   walletAddress?: string;
+  /** sha256 of the transaction the key was first claimed for. */
+  payloadHash?: string;
+}
+
+export class IdempotencyPayloadMismatch extends Error {
+  constructor() {
+    super('Idempotency key was already used for a different transaction');
+    this.name = 'IdempotencyPayloadMismatch';
+  }
 }
 
 const mem = new Map<string, IdempotentTxRecord>();
@@ -47,6 +56,7 @@ async function read(docId: string): Promise<IdempotentTxRecord | null> {
     pending: data.pending === true,
     createdAtMs,
     walletAddress: typeof data.walletAddress === 'string' ? data.walletAddress : undefined,
+    payloadHash: typeof data.payloadHash === 'string' ? data.payloadHash : undefined,
   };
 }
 
@@ -63,6 +73,7 @@ async function write(docId: string, record: IdempotentTxRecord): Promise<void> {
       pending: record.pending === true,
       createdAtMs: record.createdAtMs,
       walletAddress: record.walletAddress ?? null,
+      payloadHash: record.payloadHash ?? null,
       updatedAt: new Date(),
     });
 }
@@ -76,26 +87,45 @@ export async function readIdempotentTx(docId: string): Promise<IdempotentTxRecor
  * previous attempt is still authoritative (has a tx id, or a fresh pending
  * claim). Returns null when the caller should submit.
  */
+export function assertSameIdempotencyPayload(
+  existingHash: string | undefined,
+  nextHash: string | undefined
+): void {
+  if (!nextHash || !existingHash) return;
+  if (existingHash !== nextHash) throw new IdempotencyPayloadMismatch();
+}
+
+function assertPayload(existing: IdempotentTxRecord, payloadHash?: string): void {
+  assertSameIdempotencyPayload(existing.payloadHash, payloadHash);
+}
+
 export async function claimIdempotencyKey(
   docId: string,
   walletAddress: string,
-  now = Date.now()
+  nowOrPayload?: number | string,
+  payloadHash?: string
 ): Promise<IdempotentTxRecord | null> {
+  const now = typeof nowOrPayload === 'number' ? nowOrPayload : Date.now();
+  const hash = typeof nowOrPayload === 'string' ? nowOrPayload : payloadHash;
   while (claimLocks.has(docId)) {
     await new Promise((r) => setTimeout(r, 15));
   }
   claimLocks.add(docId);
   try {
     const existing = await read(docId);
-    if (existing?.txId) return existing;
+    if (existing?.txId) {
+      assertPayload(existing, hash);
+      return existing;
+    }
     if (
       existing?.pending &&
       existing.createdAtMs > 0 &&
       now - existing.createdAtMs < IDEMPOTENCY_PENDING_TTL_MS
     ) {
+      assertPayload(existing, hash);
       return existing;
     }
-    await write(docId, { pending: true, createdAtMs: now, walletAddress });
+    await write(docId, { pending: true, createdAtMs: now, walletAddress, payloadHash: hash });
     return null;
   } finally {
     claimLocks.delete(docId);
@@ -113,6 +143,7 @@ export async function saveIdempotentTxId(
     pending: false,
     createdAtMs: existing?.createdAtMs ?? Date.now(),
     walletAddress,
+    payloadHash: existing?.payloadHash,
   });
 }
 

@@ -30,6 +30,7 @@ import { firebaseAvailable } from '../../lib/firebase';
 import { getStripe } from '../credits/stripe.routes';
 import { getPlatformConfig } from '../../services/platformConfig';
 import { claimTxHash } from '../../services/tx-verify';
+import { allowedPaymentChainIds, resolvePaymentChainId } from '../../lib/payment-chains';
 import {
   EntitlementAlreadyActiveError,
   getEntitlement,
@@ -55,14 +56,16 @@ function getUnlockPriceCents(): number {
 
 // ── EVM verification (native ETH) ─────────────────────────────────────
 
-const ALLOWED_EVM_CHAINS = new Set<number>([sepolia.id, mainnet.id]);
-
 function getEvmClient(chainId: number) {
-  if (chainId === mainnet.id) {
+  const id = resolvePaymentChainId(chainId);
+  if (id === mainnet.id) {
     return createPublicClient({
       chain: mainnet,
       transport: http(process.env.RPC_URL_MAINNET || undefined),
     });
+  }
+  if (id !== sepolia.id) {
+    throw new Error(`No payment RPC client for chain ${id}.`);
   }
   return createPublicClient({
     chain: sepolia,
@@ -84,11 +87,6 @@ async function verifyEvmNativePayment(args: {
 }): Promise<void> {
   if (!TREASURY_ADDRESS || TREASURY_ADDRESS === '0x') {
     throw new Error('TREASURY_ADDRESS is not configured on the server.');
-  }
-  if (!ALLOWED_EVM_CHAINS.has(args.chainId)) {
-    throw new Error(
-      `Chain ${args.chainId} is not supported. Use Sepolia (${sepolia.id}) or Ethereum mainnet (${mainnet.id}).`
-    );
   }
   const client = getEvmClient(args.chainId);
   const tx = await client.getTransaction({ hash: args.txHash as Hash }).catch(() => {
@@ -159,7 +157,7 @@ export const entitlementsRouter = router({
       /** Approximate ETH amount user must transfer (display only — server enforces wei). */
       expectedEth,
       treasuryAddress: process.env.TREASURY_ADDRESS ?? null,
-      acceptedChainIds: [sepolia.id, mainnet.id],
+      acceptedChainIds: [...allowedPaymentChainIds()],
     };
   }),
 

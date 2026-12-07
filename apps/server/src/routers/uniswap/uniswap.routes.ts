@@ -14,6 +14,7 @@
  * Chains: Ethereum Sepolia (11155111, default) and Ethereum mainnet (1).
  * Both are routable by the Trading API; Sepolia is the default for demos.
  */
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { router, protectedProcedure } from '../../lib/trpc';
@@ -28,6 +29,12 @@ import { getOrCreateWalletForChain } from '../../lib/circle-wallets';
 import { consumeRateLimit } from '../../middleware/rate-limit';
 import { captureServerEvent } from '../../lib/analytics';
 import { LoarToken } from '@loar/abis/addresses';
+import {
+  claimIdempotencyKey,
+  IdempotencyPayloadMismatch,
+  idempotencyDocId,
+  saveIdempotentTxId,
+} from '../../lib/tx-idempotency';
 
 // ── Validation ────────────────────────────────────────────────────────────────
 
@@ -39,6 +46,30 @@ const SUPPORTED_CHAINS = [11155111, 1] as const;
 const CHAIN = z.union([z.literal(11155111), z.literal(1)]).default(11155111);
 
 const SWAP_TYPE = z.enum(['EXACT_INPUT', 'EXACT_OUTPUT']).default('EXACT_INPUT');
+const CLIENT_TOKEN = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{8,80}$/)
+  .optional();
+
+async function claimSwap(
+  wallet: { walletId: string; address: string },
+  clientToken: string | undefined,
+  payload: Record<string, unknown>
+): Promise<{ idempotencyKey?: string; replayTxId?: string }> {
+  if (!clientToken) return {};
+  const docId = idempotencyDocId(wallet.walletId, clientToken);
+  const payloadHash = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  try {
+    const existing = await claimIdempotencyKey(docId, wallet.address, payloadHash);
+    if (existing?.txId) return { idempotencyKey: clientToken, replayTxId: existing.txId };
+  } catch (err) {
+    if (err instanceof IdempotencyPayloadMismatch) {
+      throw new TRPCError({ code: 'CONFLICT', message: err.message });
+    }
+    throw err;
+  }
+  return { idempotencyKey: clientToken };
+}
 const SLIPPAGE = z
   .string()
   .regex(/^\d+(\.\d+)?$/, 'slippageTolerance is a percent string, e.g. "0.5"')
@@ -167,12 +198,31 @@ export const uniswapRouter = router({
         chainId: CHAIN,
         type: SWAP_TYPE,
         slippageTolerance: SLIPPAGE,
+        clientToken: CLIENT_TOKEN,
       })
     )
     .mutation(async ({ ctx, input }) => {
       assertConfigured();
       await guardExecution(ctx.user.uid, input.amount);
       const wallet = await getOrCreateWalletForChain(ctx.user.uid, input.chainId);
+      const claimed = await claimSwap(wallet, input.clientToken, {
+        tokenIn: input.tokenIn,
+        tokenOut: input.tokenOut,
+        amount: input.amount,
+        chainId: input.chainId,
+        type: input.type,
+      });
+      if (claimed.replayTxId) {
+        return {
+          txId: claimed.replayTxId,
+          txHash: claimed.replayTxId,
+          state: 'COMPLETE',
+          estimatedOut: '0',
+          routing: 'replay',
+          swapperAddress: wallet.address,
+          idempotentReplay: true,
+        };
+      }
       const result = await executeSwap({
         wallet: { walletId: wallet.walletId, address: wallet.address },
         tokenIn: input.tokenIn,
@@ -181,7 +231,15 @@ export const uniswapRouter = router({
         chainId: input.chainId,
         type: input.type as SwapType,
         slippageTolerance: input.slippageTolerance ?? DEFAULT_SLIPPAGE,
+        idempotencyKey: claimed.idempotencyKey,
       });
+      if (input.clientToken) {
+        await saveIdempotentTxId(
+          idempotencyDocId(wallet.walletId, input.clientToken),
+          result.txHash ?? result.txId,
+          wallet.address
+        );
+      }
       void captureServerEvent('uniswap:swap', {
         distinctId: ctx.user.uid,
         chainId: input.chainId,
@@ -206,6 +264,7 @@ export const uniswapRouter = router({
         amount: AMOUNT,
         chainId: CHAIN,
         slippageTolerance: SLIPPAGE,
+        clientToken: CLIENT_TOKEN,
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -219,6 +278,25 @@ export const uniswapRouter = router({
       }
       await guardExecution(ctx.user.uid, input.amount);
       const wallet = await getOrCreateWalletForChain(ctx.user.uid, input.chainId);
+      const claimed = await claimSwap(wallet, input.clientToken, {
+        tokenIn: input.tokenIn,
+        tokenOut: loar,
+        amount: input.amount,
+        chainId: input.chainId,
+        type: 'EXACT_INPUT',
+      });
+      if (claimed.replayTxId) {
+        return {
+          txId: claimed.replayTxId,
+          txHash: claimed.replayTxId,
+          state: 'COMPLETE',
+          estimatedOut: '0',
+          routing: 'replay',
+          tokenOut: loar,
+          swapperAddress: wallet.address,
+          idempotentReplay: true,
+        };
+      }
       const result = await executeSwap({
         wallet: { walletId: wallet.walletId, address: wallet.address },
         tokenIn: input.tokenIn,
@@ -226,7 +304,15 @@ export const uniswapRouter = router({
         amount: input.amount,
         chainId: input.chainId,
         slippageTolerance: input.slippageTolerance ?? DEFAULT_SLIPPAGE,
+        idempotencyKey: claimed.idempotencyKey,
       });
+      if (input.clientToken) {
+        await saveIdempotentTxId(
+          idempotencyDocId(wallet.walletId, input.clientToken),
+          result.txHash ?? result.txId,
+          wallet.address
+        );
+      }
       void captureServerEvent('uniswap:swap_to_loar', {
         distinctId: ctx.user.uid,
         chainId: input.chainId,

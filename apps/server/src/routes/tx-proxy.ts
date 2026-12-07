@@ -10,6 +10,7 @@
  * Authentication: Uses the existing siwe-session JWT cookie.
  * The JWT sub (wallet address) is mapped to the Circle wallet ID.
  */
+import { createHash } from 'node:crypto';
 import { Hono, type Context } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { verifySessionToken } from '../lib/siwe';
@@ -17,6 +18,7 @@ import { executeTransaction, getTransactionStatus } from '../lib/circle-wallets'
 import { circleTxOutcome, resolveCirclePoll } from '../lib/circle-tx-state';
 import {
   claimIdempotencyKey,
+  IdempotencyPayloadMismatch,
   idempotencyDocId,
   isValidIdempotencyKey,
   saveIdempotentTxId,
@@ -229,6 +231,17 @@ txProxyRoutes.post('/write', async (c) => {
 
     // F8: enforce the optional function-selector allowlist.
     const selector = selectorOf(calldata);
+    const selectorsRequired =
+      process.env.NODE_ENV === 'production' && process.env.TX_PROXY_ALLOW_ANY_SELECTOR !== 'true';
+    if (selectorsRequired && ALLOWED_SELECTORS.size === 0) {
+      return c.json(
+        {
+          error:
+            'TX_PROXY_ALLOWED_SELECTORS is not set. Refusing to sign arbitrary calls on allowlisted contracts.',
+        },
+        403
+      );
+    }
     if (ALLOWED_SELECTORS.size > 0 && (!selector || !ALLOWED_SELECTORS.has(selector))) {
       return c.json(
         {
@@ -248,8 +261,27 @@ txProxyRoutes.post('/write', async (c) => {
     }
     const idemDocId = idempotencyKey ? idempotencyDocId(wallet.walletId, idempotencyKey) : null;
 
+    const payloadHash = createHash('sha256')
+      .update(
+        JSON.stringify({
+          address: body.address.toLowerCase(),
+          calldata,
+          value: body.value ?? '0',
+          chainId,
+        })
+      )
+      .digest('hex');
+
     if (idemDocId) {
-      const existing = await claimIdempotencyKey(idemDocId, walletAddress);
+      let existing;
+      try {
+        existing = await claimIdempotencyKey(idemDocId, walletAddress, payloadHash);
+      } catch (err) {
+        if (err instanceof IdempotencyPayloadMismatch) {
+          return c.json({ error: err.message }, 409);
+        }
+        throw err;
+      }
       if (existing?.txId) {
         const status = await getTransactionStatus(existing.txId);
         const decision = resolveCirclePoll({

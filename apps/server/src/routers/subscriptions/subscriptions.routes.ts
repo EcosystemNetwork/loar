@@ -5,6 +5,9 @@
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { resolveActingUid, recordAgentCommission } from '../../services/agentAuth';
+import { claimTxHash, getSuccessfulTx } from '../../services/tx-verify';
+import { assertSubscriptionPayment, tierPriceToWei } from '../../lib/subscription-payment';
+import { resolvePaymentChainId } from '../../lib/payment-chains';
 import { z } from 'zod';
 
 const subscriptionsCol = () => {
@@ -85,7 +88,8 @@ export const subscriptionsRouter = router({
         tier: tierEnum,
         months: z.number().min(1).max(12),
         txHash: z.string(),
-        amount: z.string(), // wei paid
+        amount: z.string(), // ignored for paid tiers; the receipt value is used
+        chainId: z.number().int().positive().optional(),
         onBehalfOfUid: z.string().optional(),
       })
     )
@@ -95,6 +99,53 @@ export const subscriptionsRouter = router({
         input.onBehalfOfUid,
         'subscriptions'
       );
+
+      const tierId = `${input.universeId}-${input.tier}`;
+      const tierDoc = await subTiersCol().doc(tierId).get();
+      const pricePerMonthWei = tierPriceToWei(
+        tierDoc.exists ? String(tierDoc.data()?.pricePerMonth ?? '0') : '0'
+      );
+      if (input.tier !== 'FREE' && !tierDoc.exists) {
+        throw new Error('Subscription tier is not configured');
+      }
+      const chainId = input.tier === 'FREE' ? undefined : resolvePaymentChainId(input.chainId);
+
+      let receiptStatus: string | null = null;
+      let txTo: string | null = null;
+      let txFrom: string | null = null;
+      let txValueWei: bigint | null = null;
+      if (input.tier !== 'FREE') {
+        const verified = await getSuccessfulTx(input.txHash, chainId);
+        receiptStatus = verified.receipt?.status ?? null;
+        txTo = verified.tx?.to ?? null;
+        txFrom = verified.tx?.from ?? null;
+        txValueWei = verified.tx?.value ?? 0n;
+      }
+
+      const { grossWei } = assertSubscriptionPayment({
+        tier: input.tier,
+        months: input.months,
+        pricePerMonthWei,
+        txHash: input.txHash,
+        amount: input.amount,
+        receiptStatus,
+        txTo,
+        txFrom,
+        txValueWei,
+        treasury: process.env.TREASURY_ADDRESS,
+        payer: ctx.user.address,
+      });
+      const gross = grossWei.toString();
+
+      if (input.tier !== 'FREE') {
+        await claimTxHash({
+          txHash: input.txHash,
+          purpose: `subscription:${input.universeId}:${input.tier}`,
+          callerUid: actingUid,
+          chainId,
+          replay: 'reject',
+        });
+      }
 
       const subId = `${actingUid}-${input.universeId}`;
       const subRef = subscriptionsCol().doc(subId);
@@ -119,7 +170,7 @@ export const subscriptionsRouter = router({
         expiresAt,
         autoRenew: true,
         txHash: input.txHash,
-        amount: input.amount,
+        amount: gross,
         updatedAt: new Date(),
       };
 
@@ -130,7 +181,7 @@ export const subscriptionsRouter = router({
         universeId: input.universeId,
         subscriberUid: actingUid,
         tier: input.tier,
-        amount: input.amount,
+        amount: gross,
         months: input.months,
         txHash: input.txHash,
         createdAt: new Date(),
@@ -138,14 +189,14 @@ export const subscriptionsRouter = router({
 
       // Pay the talent agent their commission slice (if the subscribe was
       // initiated by an agent acting for the subscriber).
-      if (agentContract) {
+      if (agentContract && grossWei > 0n) {
         recordAgentCommission({
           agentContractId: agentContract.id,
           agentUid: ctx.user.uid,
           creatorUid: actingUid,
           sourceType: 'subscription',
           sourceId: subId,
-          grossAmountWei: input.amount,
+          grossAmountWei: gross,
           commissionBps: agentContract.commissionBps,
           txHash: input.txHash,
         }).catch(() => {});

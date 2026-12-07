@@ -6,10 +6,14 @@
  * likeness-marketplace.test.ts). Prereq:
  *   firebase emulators:start --only firestore --project loar-db
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TRPCError } from '@trpc/server';
 import { keccak256, toBytes } from 'viem';
 import './_real-firebase';
+
+// setup.ts stubs lib/safe-admin (every check -> false). Node creation is gated
+// on the real collaborator check, so this suite has to use the real module.
+vi.unmock('../lib/safe-admin');
 
 const ALICE = '0x1234567890abcdef1234567890abcdef12345678';
 const BOB = '0x2222222222222222222222222222222222222222';
@@ -17,8 +21,23 @@ const TEST_CLIENT_IP = '127.0.0.1';
 
 let universeId: string;
 
-beforeEach(() => {
+/**
+ * create is gated on isUniverseCollaborator: seed an active team-member doc
+ * so `member` may add nodes to `universe`.
+ */
+async function joinTeam(universe: string, member: string) {
+  const { db } = await import('../lib/firebase');
+  const { normalizeUniverseId } = await import('../lib/universe-id');
+  const m = member.startsWith('0x') ? member.toLowerCase() : member;
+  await db!
+    .collection('universeTeamMembers')
+    .doc(`${normalizeUniverseId(universe)}-${m}`)
+    .set({ status: 'active' });
+}
+
+beforeEach(async () => {
   universeId = `0x${Math.random().toString(16).slice(2).padEnd(40, '0').slice(0, 40)}`;
+  await joinTeam(universeId, ALICE);
 });
 
 async function mount() {
@@ -51,6 +70,11 @@ async function expectCode(p: Promise<unknown>, code: string) {
 describe('offChainNodes.create', () => {
   it('rejects unauthenticated callers', async () => {
     await expectCode((await anon()).create({ universeId, plot: 'x' }), 'UNAUTHORIZED');
+  });
+
+  it('forbids callers who are not a universe admin or team member', async () => {
+    await expectCode((await bob()).create({ universeId, plot: 'x' }), 'FORBIDDEN');
+    expect((await (await anon()).list({ universeId })).total).toBe(0);
   });
 
   it('creates a root node: nodeId 1, canon, empty children, hashes derived', async () => {
@@ -90,6 +114,8 @@ describe('offChainNodes.create', () => {
       uid: 'u1',
       address: '0xABCDEF1234567890ABCDEF1234567890ABCDEF12',
     });
+    await joinTeam(universeId, '0xabcdef1234567890abcdef1234567890abcdef12');
+    await joinTeam(universeId, 'uid-only');
     const n1 = await mixed.create({ universeId });
     expect(n1.creator).toBe('0xabcdef1234567890abcdef1234567890abcdef12');
 
@@ -101,6 +127,7 @@ describe('offChainNodes.create', () => {
   it('assigns sequential ids per universe, independently across universes', async () => {
     const a = await alice();
     const other = `${universeId.slice(0, -1)}f`;
+    await joinTeam(other, ALICE);
     const n1 = await a.create({ universeId });
     const n2 = await a.create({ universeId, previousNodeId: 1 });
     const o1 = await a.create({ universeId: other });
@@ -169,6 +196,7 @@ describe('offChainNodes.create', () => {
 
   it('keeps a Solana base58 universeId verbatim (case-sensitive)', async () => {
     const pda = `Sol${Math.random().toString(36).slice(2)}PdaAbCdEf1234567890`;
+    await joinTeam(pda, ALICE);
     const a = await alice();
     const n = await a.create({ universeId: pda });
     expect(n.universeId).toBe(pda);
@@ -212,6 +240,7 @@ describe('offChainNodes.list / get', () => {
     await a.create({ universeId, title: 'one' });
     await a.create({ universeId, title: 'two', previousNodeId: 1 });
     await a.create({ universeId, title: 'three', previousNodeId: 2 });
+    await joinTeam(`${universeId.slice(0, -1)}e`, ALICE);
     await a.create({ universeId: `${universeId.slice(0, -1)}e`, title: 'elsewhere' });
     const res = await (await anon()).list({ universeId });
     expect(res.total).toBe(3);

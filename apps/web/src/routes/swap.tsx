@@ -8,7 +8,7 @@
  * Demo chain: Ethereum Sepolia (11155111), the testnet the Trading API routes.
  */
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { parseUnits, formatUnits } from 'viem';
 import { toast } from 'sonner';
@@ -60,6 +60,8 @@ function SwapPage() {
   const [amount, setAmount] = useState('');
   const [debounced, setDebounced] = useState('');
   const [lastTx, setLastTx] = useState<string | null>(null);
+  const swapIntent = useRef<string | null>(null);
+  const swapFingerprint = useRef('');
 
   // Debounce the amount so we don't quote on every keystroke.
   useEffect(() => {
@@ -99,14 +101,25 @@ function SwapPage() {
   });
 
   const swap = useMutation({
-    mutationFn: () =>
-      trpcClient.uniswap.swap.mutate({
+    mutationFn: () => {
+      const fingerprint = `${CHAIN_ID}|${tokenIn.address}|${tokenOut.address}|${amountWei}`;
+      if (swapFingerprint.current !== fingerprint) {
+        swapFingerprint.current = fingerprint;
+        swapIntent.current = null;
+      }
+      if (!swapIntent.current) {
+        swapIntent.current = `swap_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
+      }
+      return trpcClient.uniswap.swap.mutate({
         tokenIn: tokenIn.address,
         tokenOut: tokenOut.address,
         amount: amountWei!,
         chainId: CHAIN_ID,
-      }),
+        clientToken: swapIntent.current,
+      });
+    },
     onSuccess: (r) => {
+      swapIntent.current = null;
       setLastTx(r.txHash ?? null);
       toast.success(r.txHash ? 'Swap submitted on-chain' : `Swap ${r.state}`);
     },

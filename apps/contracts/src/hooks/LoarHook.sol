@@ -19,6 +19,7 @@ import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {BaseHook} from "@uniswap/v4-periphery/src/utils/BaseHook.sol";
 import {ModifyLiquidityParams, SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {LoarSpecifiedFee} from "./LoarSpecifiedFee.sol";
 
 /// @title LoarHook
 /// @notice Abstract Uniswap v4 hook that collects protocol fees on swaps involving governance tokens.
@@ -190,11 +191,7 @@ abstract contract LoarHook is BaseHook, Ownable, ILoarHook {
             uint24 pFee = poolProtocolFee[pid];
             // forge-lint: disable-next-line(unsafe-typecast)
             uint128 scaledProtocolFee = (uint128(pFee) * 1e18) / (1_000_000 + pFee);
-            // forge-lint: disable-next-line(unsafe-typecast)
-            int128 fee = int128(
-                // forge-lint: disable-next-line(unsafe-typecast)
-                (swapParams.amountSpecified * -int128(scaledProtocolFee)) / 1e18
-            );
+            int128 fee = LoarSpecifiedFee.quote(swapParams.amountSpecified, scaledProtocolFee, true);
 
             delta = toBeforeSwapDelta(fee, 0);
             poolManager.mint(
@@ -215,11 +212,8 @@ abstract contract LoarHook is BaseHook, Ownable, ILoarHook {
             uint24 pFee = poolProtocolFee[pid];
             // forge-lint: disable-next-line(unsafe-typecast)
             uint128 scaledProtocolFee = (uint128(pFee) * 1e18) / (1_000_000 - pFee);
-            // forge-lint: disable-next-line(unsafe-typecast)
-            int128 fee = int128(
-                // forge-lint: disable-next-line(unsafe-typecast)
-                (swapParams.amountSpecified * int128(scaledProtocolFee)) / 1e18
-            );
+            int128 fee =
+                LoarSpecifiedFee.quote(swapParams.amountSpecified, scaledProtocolFee, false);
             delta = toBeforeSwapDelta(fee, 0);
 
             poolManager.mint(
