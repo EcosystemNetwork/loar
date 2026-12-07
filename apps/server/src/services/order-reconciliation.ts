@@ -14,6 +14,7 @@
  * All writes are idempotent — safe to call repeatedly without double-crediting.
  */
 
+import { canonicalOnchainRef } from '../lib/payment-chains';
 import { db } from '../lib/firebase';
 import { createPublicClient, http, type Hash } from 'viem';
 import { mainnet, sepolia } from 'viem/chains';
@@ -187,7 +188,8 @@ export async function reconcileSingleOrder(
 
   // Tx succeeded on-chain — grant credits atomically
   const totalCredits = (order.credits || 0) + (order.bonusCredits || 0);
-  const dedupKey = `reconcile-${txHash}-${chainId}`;
+  const hash = canonicalOnchainRef(txHash);
+  const dedupKey = `reconcile-${hash}-${chainId}`;
 
   try {
     await db.runTransaction(async (tx) => {
@@ -207,8 +209,8 @@ export async function reconcileSingleOrder(
 
       // Also check if the normal purchase flow already created a dedup doc
       // (fiat-<txHash> or loar-<txHash>-<chainId>)
-      const fiatDedupRef = creditTxCol().doc(`fiat-${txHash}`);
-      const loarDedupRef = creditTxCol().doc(`loar-${txHash}-${chainId}`);
+      const fiatDedupRef = creditTxCol().doc(`fiat-${hash}`);
+      const loarDedupRef = creditTxCol().doc(`loar-${hash}-${chainId}`);
       const [fiatDedupDoc, loarDedupDoc] = await Promise.all([
         tx.get(fiatDedupRef),
         tx.get(loarDedupRef),

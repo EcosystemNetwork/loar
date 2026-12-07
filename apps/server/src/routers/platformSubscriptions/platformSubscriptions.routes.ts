@@ -18,6 +18,8 @@ import { getStripe } from '../credits/stripe.routes';
 import { getPlatformConfig } from '../../services/platformConfig';
 import { createPublicClient, http, parseUnits, type Hash } from 'viem';
 import { mainnet, sepolia } from 'viem/chains';
+import { resolvePaymentChainId } from '../../lib/payment-chains';
+import { claimTxHash } from '../../services/tx-verify';
 
 // ── $LOAR pricing ────────────────────────────────────────────────────
 // Each $LOAR = $0.0025 (0.25 cents)
@@ -28,17 +30,39 @@ const TREASURY_ADDRESS = (process.env.TREASURY_ADDRESS ?? '') as `0x${string}`;
 const TRANSFER_TOPIC =
   '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef' as const;
 
+const LOAR_SUBSCRIPTION_MIN_CONFIRMATIONS = 6n;
+
 function getChainClient(chainId?: number) {
-  if (chainId === mainnet.id) {
+  const id = resolvePaymentChainId(chainId);
+  if (id === mainnet.id) {
     return createPublicClient({
       chain: mainnet,
       transport: http(process.env.RPC_URL_MAINNET ?? ''),
     });
   }
+  if (id !== sepolia.id) {
+    throw new Error(`No payment RPC client for chain ${id}.`);
+  }
   return createPublicClient({
     chain: sepolia,
     transport: http(process.env.RPC_URL ?? process.env.PONDER_RPC_URL_2 ?? ''),
   });
+}
+
+/** Annual price is the discounted per-month rate, so a year is that rate times 12. */
+export function platformSubscriptionLoarQuote(
+  tier: Pick<SubscriptionTier, 'monthlyPriceUsd' | 'annualPriceUsd' | 'monthlyCredits'>,
+  billing: 'monthly' | 'annual'
+): { periodMonths: number; priceUsd: number; expectedLoarTokens: number; credits: number } {
+  const periodMonths = billing === 'annual' ? 12 : 1;
+  const priceUsd =
+    (billing === 'annual' ? tier.annualPriceUsd : tier.monthlyPriceUsd) * periodMonths;
+  return {
+    periodMonths,
+    priceUsd,
+    expectedLoarTokens: usdToLoarTokens(priceUsd),
+    credits: tier.monthlyCredits * periodMonths,
+  };
 }
 
 /** Calculate $LOAR tokens needed for a USD price */
@@ -369,9 +393,13 @@ export const platformSubscriptionsRouter = router({
       const tier = PLATFORM_TIERS.find((t) => t.id === input.tierId);
       if (!tier) throw new Error('Invalid tier');
 
-      const priceUsd = input.billing === 'annual' ? tier.annualPriceUsd : tier.monthlyPriceUsd;
-      const expectedLoarTokens = usdToLoarTokens(priceUsd);
-      const expectedWei = parseUnits(expectedLoarTokens.toString(), 18);
+      const quote = platformSubscriptionLoarQuote(tier, input.billing);
+      const expectedWei = parseUnits(quote.expectedLoarTokens.toString(), 18);
+      const chainId = resolvePaymentChainId(input.chainId);
+      const txHash = input.txHash.toLowerCase();
+      if (!ctx.user.address) {
+        throw new Error('A wallet address is required to pay with $LOAR.');
+      }
 
       // Verify on-chain $LOAR transfer
       if (!LOAR_TOKEN_ADDRESS || LOAR_TOKEN_ADDRESS === '0x') {
@@ -381,11 +409,11 @@ export const platformSubscriptionsRouter = router({
         throw new Error('TREASURY_ADDRESS is not configured');
       }
 
-      const client = getChainClient(input.chainId);
+      const client = getChainClient(chainId);
 
       let receipt: Awaited<ReturnType<typeof client.getTransactionReceipt>>;
       try {
-        receipt = await client.getTransactionReceipt({ hash: input.txHash as Hash });
+        receipt = await client.getTransactionReceipt({ hash: txHash as Hash });
       } catch {
         throw new Error('Transaction not found on-chain. Wait for confirmation and try again.');
       }
@@ -394,29 +422,59 @@ export const platformSubscriptionsRouter = router({
         throw new Error('Transaction was reverted on-chain.');
       }
 
-      // Find $LOAR Transfer event to treasury
-      const transferLog = receipt.logs.find(
-        (log) =>
-          log.address.toLowerCase() === LOAR_TOKEN_ADDRESS.toLowerCase() &&
-          log.topics[0] === TRANSFER_TOPIC &&
-          log.topics[2] &&
-          `0x${log.topics[2].slice(26)}`.toLowerCase() === TREASURY_ADDRESS.toLowerCase()
-      );
+      let latestBlock: bigint;
+      try {
+        latestBlock = await client.getBlockNumber();
+      } catch {
+        throw new Error(
+          'Could not confirm transaction finality (RPC error reading latest block). Please retry shortly.'
+        );
+      }
+      const confirmations = latestBlock - receipt.blockNumber;
+      if (confirmations < LOAR_SUBSCRIPTION_MIN_CONFIRMATIONS) {
+        throw new Error(
+          `Transaction has only ${confirmations} confirmation(s); need ≥ ${LOAR_SUBSCRIPTION_MIN_CONFIRMATIONS}. Retry shortly.`
+        );
+      }
+
+      // Find $LOAR Transfer event from this user to the treasury.
+      const transferLog = receipt.logs.find((log) => {
+        if (
+          log.address.toLowerCase() !== LOAR_TOKEN_ADDRESS.toLowerCase() ||
+          log.topics[0] !== TRANSFER_TOPIC ||
+          !log.topics[1] ||
+          !log.topics[2]
+        ) {
+          return false;
+        }
+        const from = `0x${log.topics[1].slice(26)}`.toLowerCase();
+        const to = `0x${log.topics[2].slice(26)}`.toLowerCase();
+        return from === ctx.user.address!.toLowerCase() && to === TREASURY_ADDRESS.toLowerCase();
+      });
 
       if (!transferLog) {
-        throw new Error('No $LOAR transfer to treasury found in this transaction.');
+        throw new Error(
+          'No $LOAR transfer from your wallet to the treasury found in this transaction.'
+        );
       }
 
       const transferredWei = BigInt(transferLog.data);
       const minRequired = (expectedWei * 99n) / 100n; // 1% tolerance
       if (transferredWei < minRequired) {
         throw new Error(
-          `Insufficient $LOAR. Expected ${expectedLoarTokens} LOAR, got ${(transferredWei / 10n ** 18n).toString()}.`
+          `Insufficient $LOAR. Expected ${quote.expectedLoarTokens} LOAR, got ${(transferredWei / 10n ** 18n).toString()}.`
         );
       }
 
-      // Dedup
-      const dedupKey = `sub-loar-${input.txHash}`;
+      await claimTxHash({
+        txHash,
+        purpose: `platform-sub:${input.tierId}:${input.billing}`,
+        callerUid: ctx.user.uid,
+        chainId,
+        replay: 'reject',
+      });
+
+      const dedupKey = `sub-loar-${chainId}-${txHash}`;
       const existingTx = await db.collection('creditTransactions').doc(dedupKey).get();
       if (existingTx.exists) {
         throw new Error('This transaction has already been used.');
@@ -424,7 +482,7 @@ export const platformSubscriptionsRouter = router({
 
       // Calculate subscription period
       const now = new Date();
-      const periodMonths = input.billing === 'annual' ? 12 : 1;
+      const periodMonths = quote.periodMonths;
       const periodEnd = new Date(now);
       periodEnd.setMonth(periodEnd.getMonth() + periodMonths);
 
@@ -451,7 +509,7 @@ export const platformSubscriptionsRouter = router({
           cancelAtPeriodEnd: false,
           creditsRefreshedAt: now,
           loarPaid: input.loarAmount,
-          txHash: input.txHash,
+          txHash,
           createdAt: now,
           updatedAt: now,
         });
@@ -463,7 +521,7 @@ export const platformSubscriptionsRouter = router({
         const currentBalance = current?.balance ?? 0;
 
         // For annual, issue all 12 months up front
-        const totalCredits = tier.monthlyCredits * periodMonths;
+        const totalCredits = quote.credits;
 
         tx.set(
           creditsRef,
@@ -487,21 +545,20 @@ export const platformSubscriptionsRouter = router({
           totalCredits,
           paymentMethod: 'loar',
           loarTokensPaid: input.loarAmount,
-          pricePaidUsd: priceUsd * (input.billing === 'annual' ? 12 : 1),
-          txHash: input.txHash,
+          pricePaidUsd: quote.priceUsd,
+          txHash,
           createdAt: now,
         });
       });
 
-      const totalCredits = tier.monthlyCredits * periodMonths;
       return {
         ok: true,
         tierId: input.tierId,
         tierName: tier.name,
         billing: input.billing,
-        creditsIssued: totalCredits,
+        creditsIssued: quote.credits,
         periodEnd: periodEnd.toISOString(),
-        loarPaid: expectedLoarTokens,
+        loarPaid: quote.expectedLoarTokens,
       };
     }),
 });

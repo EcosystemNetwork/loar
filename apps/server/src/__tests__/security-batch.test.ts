@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { solanaSignatureState, assertSolanaExecuted } from '../lib/circle-solana';
-import { allowedPaymentChainIds, resolvePaymentChainId } from '../lib/payment-chains';
+import {
+  allowedPaymentChainIds,
+  canonicalOnchainRef,
+  resolvePaymentChainId,
+} from '../lib/payment-chains';
+import { txClaimDocId } from '../services/tx-verify';
+import { platformSubscriptionLoarQuote } from '../routers/platformSubscriptions/platformSubscriptions.routes';
 import { assertSubscriptionPayment, tierPriceToWei } from '../lib/subscription-payment';
 import { assertSameIdempotencyPayload, IdempotencyPayloadMismatch } from '../lib/tx-idempotency';
 
@@ -38,6 +44,79 @@ describe('payment chains', () => {
     process.env.PAYMENT_ALLOW_SEPOLIA = 'true';
     delete process.env.PAYMENT_CHAIN_IDS;
     expect(resolvePaymentChainId(11155111)).toBe(11155111);
+  });
+});
+
+describe('payment claim identity', () => {
+  const hash = '0x' + 'ab'.repeat(32);
+  const upper = '0x' + 'AB'.repeat(32);
+
+  it('records an omitted production chain id on mainnet, and ignores hash case', () => {
+    process.env.NODE_ENV = 'production';
+    delete process.env.PAYMENT_ALLOW_SEPOLIA;
+    delete process.env.PAYMENT_CHAIN_IDS;
+    expect(canonicalOnchainRef(upper)).toBe(hash);
+    expect(canonicalOnchainRef('pi_ABC')).toBe('pi_ABC');
+    expect(txClaimDocId(undefined, upper)).toBe(`1:${hash}`);
+    expect(txClaimDocId(1, hash)).toBe(`1:${hash}`);
+    expect(() => txClaimDocId(11155111, hash)).toThrow(/not accepted for payment/);
+  });
+});
+
+describe('platform LOAR subscription price', () => {
+  it('charges twelve discounted months for an annual Business plan', () => {
+    const quote = platformSubscriptionLoarQuote(
+      { monthlyPriceUsd: 150, annualPriceUsd: 120, monthlyCredits: 8000 },
+      'annual'
+    );
+    expect(quote.periodMonths).toBe(12);
+    expect(quote.priceUsd).toBe(1440);
+    expect(quote.expectedLoarTokens).toBe(576_000);
+    expect(quote.credits).toBe(96_000);
+  });
+
+  it('charges a single month at the monthly rate', () => {
+    const quote = platformSubscriptionLoarQuote(
+      { monthlyPriceUsd: 150, annualPriceUsd: 120, monthlyCredits: 8000 },
+      'monthly'
+    );
+    expect(quote.priceUsd).toBe(150);
+    expect(quote.expectedLoarTokens).toBe(60_000);
+    expect(quote.credits).toBe(8000);
+  });
+});
+
+describe('quest credit grants', () => {
+  it('rejects self-reported progress and api-key reward claims', async () => {
+    const { router } = await import('../lib/trpc');
+    const { questsRouter } = await import('../routers/quests/quests.routes');
+    const app = router({ quests: questsRouter });
+    const human = app.createCaller({
+      user: {
+        uid: 'human',
+        email: 'h@example.com',
+        address: '0x1111111111111111111111111111111111111111',
+      },
+      clientIp: '127.0.0.1',
+    } as never);
+    await expect(
+      human.quests.trackProgress({ questId: 'invite_friend', increment: 1 })
+    ).rejects.toThrow(/Admin access required/);
+
+    const agent = app.createCaller({
+      user: {
+        uid: 'agent',
+        email: 'a@example.com',
+        address: '0x1111111111111111111111111111111111111111',
+        apiKeyId: 'key-1',
+      },
+      clientIp: '127.0.0.1',
+    } as never);
+    await expect(agent.quests.claimReward({ questId: 'invite_friend' })).rejects.toThrow(/session/);
+    await expect(agent.quests.recordReferral({ referralCode: 'LOAR-TEST' })).rejects.toThrow(
+      /session/
+    );
+    await expect(agent.quests.dailyCheckin()).rejects.toThrow(/session/);
   });
 });
 
