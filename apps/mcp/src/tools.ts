@@ -336,7 +336,7 @@ const createAIAgent: ToolDefinition = {
       type: {
         type: 'string',
         description: 'Agent type',
-        enum: ['content_creator', 'curator', 'moderator', 'community_manager'],
+        enum: ['content_creator', 'universe_manager', 'moderator', 'universe_representative'],
       },
       description: { type: 'string', description: 'Optional agent bio' },
       universeId: {
@@ -346,7 +346,7 @@ const createAIAgent: ToolDefinition = {
       permissions: {
         type: 'string',
         description:
-          'Comma-separated permissions (e.g. "generation,content.create,marketplace.submit")',
+          'Comma-separated permissions from: create_entities, generate_assets, submit_canon, manage_storylines, negotiate_collabs, moderate (e.g. "create_entities,generate_assets")',
       },
       useBYOK: {
         type: 'boolean',

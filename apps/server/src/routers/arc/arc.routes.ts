@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { router, publicProcedure, protectedProcedure } from '../../lib/trpc';
+import { router, publicProcedure, protectedProcedure, requirePermission } from '../../lib/trpc';
 import {
   payUsdc,
   getUsdcBalance,
@@ -93,6 +93,9 @@ export const arcRouter = router({
 
   /** Pay another agent (or address) in USDC on Arc. */
   pay: protectedProcedure
+    // Pays from the PLATFORM signer, so API keys need an explicit scope.
+    // (mcp_server relay keys inherit it; session/JWT users pass as before.)
+    .use(requirePermission('payments.arc'))
     .input(
       z.object({
         to: ADDR,

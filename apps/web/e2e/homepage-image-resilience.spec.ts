@@ -323,16 +323,21 @@ test.describe('Homepage — Image Resilience', () => {
     await simulateTotalGatewayOutage(page);
     await page.goto('/');
 
-    const hero = page.getByRole('region', { name: 'Featured universes' });
-    await expect(hero).toBeVisible({ timeout: 15_000 });
-    await expect(hero.getByText('E2E Fixture Universe')).toBeVisible({ timeout: 10_000 });
+    // Signed-out visitors get HomePitch instead of the HeroBillboard, and
+    // HomePitch only shows proof posters once there are enough universes with
+    // art — so with the single fixture the universe's image surfaces in its
+    // "Browse every universe" card.
+    const card = page.getByRole('link', { name: /E2E Fixture Universe/ }).filter({
+      has: page.getByRole('heading', { name: 'E2E Fixture Universe' }),
+    });
+    await expect(card).toBeVisible({ timeout: 15_000 });
 
-    // SmartImage's terminal error state is a muted box with this copy — it
-    // must appear (bounded wait), rather than the test timing out with
-    // nothing ever rendered. Documents the intended graceful-degradation
-    // contract, distinct from the silent-forever-blank bug being guarded
-    // against above.
-    await expect(hero.getByText('Image unavailable').first()).toBeVisible({
+    // SmartImage's terminal error state is MediaFallback (role="img", labelled
+    // "Image unavailable") — it must appear (bounded wait), rather than the
+    // test timing out with nothing ever rendered. Documents the intended
+    // graceful-degradation contract, distinct from the silent-forever-blank
+    // bug being guarded against above.
+    await expect(card.getByRole('img', { name: 'Image unavailable' })).toBeVisible({
       timeout: 10_000,
     });
   });

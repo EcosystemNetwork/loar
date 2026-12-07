@@ -8,5 +8,6 @@ packages:
   - 'apps/solana-indexer'
   - 'apps/mcp'
   - 'apps/mcp-gateway'
+  - 'apps/cli'
   - 'apps/mobile'
   - 'packages/*'
