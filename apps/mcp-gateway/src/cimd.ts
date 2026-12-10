@@ -24,7 +24,12 @@ const BLOCKED_HOSTS = new Set(['localhost', 'metadata.google.internal']);
 export async function fetchClientMetadata(
   clientIdUrl: string,
   deps: {
-    fetchImpl: typeof fetch;
+    /**
+     * Tests only. With no fetchImpl the document is read over a socket pinned
+     * to the address checked above, so a DNS answer that changes between the
+     * check and the connect (rebinding) cannot reach a private host.
+     */
+    fetchImpl?: typeof fetch;
     lookupHost?: (hostname: string) => Promise<string[]>;
   }
 ): Promise<ClientMetadata | null> {
@@ -205,25 +210,42 @@ function readPinnedDocument(
   });
 }
 
-function isBlockedAddress(address: string): boolean {
+export function isBlockedAddress(address: string): boolean {
   const family = isIP(address);
   if (family === 0) return true;
   if (family === 4) {
-    const [a, b] = address.split('.').map(Number);
+    const [a, b, c] = address.split('.').map(Number) as [number, number, number, number];
     if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64/10
     if (a === 169 && b === 254) return true;
     if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 0 && c === 0) return true; // 192.0.0/24
     if (a === 192 && b === 168) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true; // 198.18/15
+    if (a >= 224) return true; // multicast and reserved
     return false;
   }
   const lower = address.toLowerCase();
+  // IPv4-mapped (::ffff:a.b.c.d) and its hex form (::ffff:7f00:1).
+  const mapped = lower.match(/^(?:0*:)*:?ffff:(.+)$/);
+  if (mapped) {
+    const tail = mapped[1]!;
+    if (isIP(tail) === 4) return isBlockedAddress(tail);
+    const hex = tail.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (hex) {
+      const hi = parseInt(hex[1]!, 16);
+      const lo = parseInt(hex[2]!, 16);
+      return isBlockedAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    }
+    return true;
+  }
   return (
+    lower === '::' ||
     lower === '::1' ||
     lower.startsWith('fc') ||
     lower.startsWith('fd') ||
-    lower.startsWith('fe80') ||
-    lower.startsWith('::ffff:127.') ||
-    lower.startsWith('::ffff:10.') ||
-    lower.startsWith('::ffff:192.168.')
+    /^fe[89ab]/.test(lower) || // link-local fe80::/10
+    lower.startsWith('ff') || // multicast
+    lower.startsWith('64:ff9b:') // NAT64 can reach IPv4 private space
   );
 }

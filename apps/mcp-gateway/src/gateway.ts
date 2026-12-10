@@ -49,6 +49,11 @@ export interface GatewayOptions {
   oauthState?: OAuthState;
   fetchImpl?: typeof fetch;
   lookupHost?: (hostname: string) => Promise<string[]>;
+  /**
+   * Tests only: replaces the pinned HTTPS read of client metadata documents.
+   * Leave unset in production so the fetch connects to the checked address.
+   */
+  clientMetadataFetch?: typeof fetch;
 }
 
 export interface GatewayListener extends http.RequestListener {
@@ -107,7 +112,7 @@ export function createGateway(options: GatewayOptions): GatewayListener {
       }
       if (req.method === 'GET' && url.pathname === '/authorize') {
         if (!authorizeLimit.allow(ip)) return rateLimited(res);
-        return handleAuthorize(req, res, url, options, sessions, oauthState, fetchImpl, allowlist);
+        return handleAuthorize(req, res, url, options, sessions, oauthState, allowlist);
       }
       if ((req.method === 'GET' || req.method === 'POST') && url.pathname === '/callback') {
         if (!callbackLimit.allow(ip)) return rateLimited(res);
@@ -230,7 +235,7 @@ async function resolveClient(
   redirectUri: string,
   allowlist: readonly OAuthClientRegistration[],
   oauthState: OAuthState,
-  fetchImpl: typeof fetch,
+  clientMetadataFetch?: typeof fetch,
   lookupHost?: (hostname: string) => Promise<string[]>
 ): Promise<{ clientName: string } | null> {
   const claimed = allowlist.some((entry) => entry.clientId === clientId);
@@ -239,7 +244,10 @@ async function resolveClient(
     return { clientName: clientId };
   }
   if (clientId.startsWith('https://')) {
-    const metadata = await fetchClientMetadata(clientId, { fetchImpl, lookupHost });
+    const metadata = await fetchClientMetadata(clientId, {
+      fetchImpl: clientMetadataFetch,
+      lookupHost,
+    });
     if (!metadata || !metadataAllowsRedirect(metadata, redirectUri)) return null;
     return { clientName: metadata.clientName };
   }
@@ -262,7 +270,6 @@ async function handleAuthorize(
   options: GatewayOptions,
   sessions: SessionStore,
   oauthState: OAuthState,
-  fetchImpl: typeof fetch,
   allowlist: readonly OAuthClientRegistration[]
 ) {
   const clientId = url.searchParams.get('client_id');
@@ -284,7 +291,7 @@ async function handleAuthorize(
     redirectUri,
     allowlist,
     oauthState,
-    fetchImpl,
+    options.clientMetadataFetch,
     options.lookupHost
   );
   if (!client) {

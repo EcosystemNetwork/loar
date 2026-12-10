@@ -19,6 +19,33 @@ describe('hosted OAuth flow', () => {
   let base: string;
   const minted: { wallet?: string; scope?: string }[] = [];
 
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith('/auth/verify')) {
+      return new Response(JSON.stringify({ address: WALLET }), { status: 200 });
+    }
+    if (url.endsWith('/api/internal/mint-mcp-key')) {
+      const body = JSON.parse(String(init?.body)) as { walletAddress: string; scope: string };
+      minted.push(body);
+      expect(body.scope ?? '').not.toContain('mcp_server');
+      expect(body.scope ?? '').not.toContain('payments');
+      return new Response(JSON.stringify({ result: { data: { rawKey: 'loar_global_testkey' } } }), {
+        status: 200,
+      });
+    }
+    if (url === 'https://client.example/oauth.json') {
+      return new Response(
+        JSON.stringify({
+          client_id: url,
+          client_name: 'Example Agent',
+          redirect_uris: ['https://client.example/callback'],
+        }),
+        { status: 200 }
+      );
+    }
+    return new Response('no', { status: 500 });
+  };
+
   beforeAll(async () => {
     process.env.OAUTH_JWT_SECRET = 'a'.repeat(48);
     process.env.MCP_KEY_CACHE_SECRET = 'b'.repeat(48);
@@ -36,33 +63,8 @@ describe('hosted OAuth flow', () => {
         ],
         sessionStore: createMemorySessionStore(),
         oauthState: createMemoryOAuthState(),
-        fetchImpl: async (input, init) => {
-          const url = String(input);
-          if (url.endsWith('/auth/verify')) {
-            return new Response(JSON.stringify({ address: WALLET }), { status: 200 });
-          }
-          if (url.endsWith('/api/internal/mint-mcp-key')) {
-            const body = JSON.parse(String(init?.body)) as { walletAddress: string; scope: string };
-            minted.push(body);
-            expect(body.scope ?? '').not.toContain('mcp_server');
-            expect(body.scope ?? '').not.toContain('payments');
-            return new Response(
-              JSON.stringify({ result: { data: { rawKey: 'loar_global_testkey' } } }),
-              { status: 200 }
-            );
-          }
-          if (url === 'https://client.example/oauth.json') {
-            return new Response(
-              JSON.stringify({
-                client_id: url,
-                client_name: 'Example Agent',
-                redirect_uris: ['https://client.example/callback'],
-              }),
-              { status: 200 }
-            );
-          }
-          return new Response('no', { status: 500 });
-        },
+        fetchImpl: fakeFetch,
+        clientMetadataFetch: fakeFetch,
         lookupHost: async () => ['1.1.1.1'],
       })
     );

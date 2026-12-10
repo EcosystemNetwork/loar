@@ -11,6 +11,7 @@
 import http from 'node:http';
 import { createGateway } from './gateway.js';
 import { parseOAuthAllowlist } from './oauth-allowlist.js';
+import { createOAuthStateFromEnv } from './oauth-state.js';
 
 const PORT = Number(process.env.PORT || 3334);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -29,6 +30,8 @@ if (!process.env.MCP_KEY_CACHE_SECRET || process.env.MCP_KEY_CACHE_SECRET.length
   process.exit(1);
 }
 
+const oauthState = await createOAuthStateFromEnv();
+
 const gateway = createGateway({
   issuer: ISSUER,
   loarServerUrl: process.env.LOAR_SERVER_URL || 'http://localhost:3000',
@@ -36,6 +39,7 @@ const gateway = createGateway({
   serviceKey: process.env.MCP_GATEWAY_SERVICE_KEY,
   allowlist: parseOAuthAllowlist(process.env.OAUTH_CLIENT_ALLOWLIST || ''),
   trustProxy: process.env.TRUST_PROXY === '1',
+  oauthState,
 });
 const server = http.createServer(gateway);
 
