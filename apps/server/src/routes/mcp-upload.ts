@@ -34,7 +34,11 @@ mcpUploadRoutes.post('/mcp/upload-url', async (c) => {
   }
   let checked: ReturnType<typeof assertUploadRequest>;
   try {
-    checked = assertUploadRequest(body);
+    checked = assertUploadRequest({
+      contentType: body.contentType,
+      sizeBytes: body.sizeBytes,
+      filename: body.filename,
+    });
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : 'invalid upload' }, 400);
   }
