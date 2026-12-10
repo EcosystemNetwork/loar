@@ -17,7 +17,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { router, protectedProcedure } from '../../lib/trpc';
+import { router, protectedProcedure, requirePermission } from '../../lib/trpc';
 import {
   getQuote,
   executeSwap,
@@ -190,6 +190,7 @@ export const uniswapRouter = router({
    * Circle wallet on the target chain so the tx never lands on the wrong network.
    */
   swap: protectedProcedure
+    .use(requirePermission('payments.swap'))
     .input(
       z.object({
         tokenIn: ADDR,
@@ -258,6 +259,7 @@ export const uniswapRouter = router({
    * then fund `credits.purchaseWithLoar`.
    */
   swapToLoar: protectedProcedure
+    .use(requirePermission('payments.swap'))
     .input(
       z.object({
         tokenIn: ADDR.default(NATIVE_TOKEN),

@@ -304,6 +304,12 @@ app.use('/api/internal/*', rateLimiter({ windowMs: 60_000, max: 30, name: 'mcp-i
 const { mcpGatewayRoutes } = await import('./routes/mcp-gateway');
 app.route('/api', mcpGatewayRoutes);
 
+// MCP upload grants. The PUT body is the file; the grant is an HMAC, so this
+// route never fetches a caller-supplied URL.
+app.use('/api/mcp/upload', rateLimiter({ windowMs: 60_000, max: 20, name: 'mcp-upload' }));
+const { mcpUploadRoutes } = await import('./routes/mcp-upload');
+app.route('/api', mcpUploadRoutes);
+
 // Paymaster proxy (POST /api/paymaster/sponsor). Pluggable provider —
 // pimlico / biconomy based on env. Stricter rate limit because each call
 // translates to a vendor-side spend.

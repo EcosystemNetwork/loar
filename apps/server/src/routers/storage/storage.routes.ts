@@ -5,8 +5,14 @@
  * Includes cost ledger queries (PRD 9).
  */
 import { adminProcedure, protectedProcedure, router } from '../../lib/trpc';
+import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { getStorageManager } from '../../services/storage';
+import {
+  MCP_UPLOAD_TTL_SEC,
+  assertUploadRequest,
+  signUploadGrant,
+} from '../../lib/mcp-upload-grant';
 import { getUploadQueue } from '../../lib/queue';
 import { getCostLedger } from '../../services/storage/cost-ledger';
 import type { StorageManifest } from '../../services/storage';
@@ -41,6 +47,56 @@ async function serializeUploadJob(job: any) {
 }
 
 export const storageRouter = router({
+  /**
+   * Mint a one-time PUT URL for a local file. The grant binds content type
+   * and size. The server does not fetch a remote URL.
+   */
+  createUploadUrl: protectedProcedure
+    .input(
+      z.object({
+        filename: z.string().max(200).optional(),
+        contentType: z.string().min(1).max(120),
+        sizeBytes: z.number().int().positive(),
+      })
+    )
+    .mutation(async ({ input, ctx }) => {
+      let checked: ReturnType<typeof assertUploadRequest>;
+      try {
+        checked = assertUploadRequest(input);
+      } catch (err) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: err instanceof Error ? err.message : 'invalid upload',
+        });
+      }
+      let token: string;
+      try {
+        token = signUploadGrant({
+          v: 1,
+          uid: ctx.user.uid,
+          filename: checked.filename,
+          contentType: checked.contentType,
+          maxBytes: checked.maxBytes,
+          exp: Date.now() + MCP_UPLOAD_TTL_SEC * 1000,
+        });
+      } catch (err) {
+        throw new TRPCError({
+          code: 'PRECONDITION_FAILED',
+          message: err instanceof Error ? err.message : 'upload grants are not configured',
+        });
+      }
+      const path = `/api/mcp/upload?grant=${encodeURIComponent(token)}`;
+      const base = process.env.PUBLIC_API_URL?.replace(/\/$/, '');
+      return {
+        uploadUrl: base ? `${base}${path}` : path,
+        method: 'PUT' as const,
+        headers: { 'Content-Type': checked.contentType },
+        contentType: checked.contentType,
+        maxBytes: checked.maxBytes,
+        expiresInSec: MCP_UPLOAD_TTL_SEC,
+      };
+    }),
+
   /** Upload a file from URL via the unified StorageManager. Returns manifest immediately. */
   upload: protectedProcedure
     .input(

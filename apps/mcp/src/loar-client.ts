@@ -56,6 +56,11 @@ export class LoarClient {
     this.endUserAddress = config.endUserAddress;
   }
 
+  /** Base URL of the LOAR API, with no trailing slash. */
+  get baseUrl(): string {
+    return this.serverUrl;
+  }
+
   private authHeaders(): Record<string, string> {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',

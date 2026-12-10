@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Streamable HTTP at `/mcp`, alongside stdio and legacy SSE.
+- Creation tools: model list, cost estimate, genre presets, editing, captions, lip-sync, dubbing, episodes, music, and a constrained upload URL.
+- Tool annotations for read-only and destructive calls.
+- Hosted gateway OAuth: refresh tokens, dynamic client registration, client-id metadata documents, and a narrower default key.
+
+
+
 All notable changes to `@loar/mcp-server`.
 
 ## 0.2.0 — 2026-04-19

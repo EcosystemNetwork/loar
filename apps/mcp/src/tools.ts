@@ -6,18 +6,57 @@
  * universe management, and more.
  */
 import type { LoarClient } from './loar-client';
+import { CREATION_TOOLS } from './creation-tools.js';
 
 // ── Tool Definition Type ───────────────────────────────────────────────
+
+export interface ToolAnnotations {
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+}
 
 export interface ToolDefinition {
   name: string;
   description: string;
   inputSchema: {
     type: 'object';
-    properties: Record<string, { type: string; description: string; enum?: string[] }>;
+    properties: Record<
+      string,
+      {
+        type: string;
+        description: string;
+        enum?: string[];
+        items?: { type: string };
+      }
+    >;
     required?: string[];
   };
+  annotations?: ToolAnnotations;
   handler: (client: LoarClient, args: Record<string, unknown>) => Promise<unknown>;
+}
+
+/** Money-moving, key-minting, and listing tools. Hidden on the hosted connector unless the token includes mcp_privileged. */
+export const PRIVILEGED_HOSTED_TOOL_NAMES = [
+  'loar_uniswap_swap',
+  'loar_uniswap_swap_to_loar',
+  'loar_arc_pay',
+  'loar_create_api_key',
+  'loar_mint_content_nft',
+  'loar_create_listing',
+] as const;
+
+const PRIVILEGED_HOSTED_TOOLS = new Set<string>(PRIVILEGED_HOSTED_TOOL_NAMES);
+
+export function toolsForSession(options?: {
+  profile?: 'full' | 'hosted';
+  scopes?: string[];
+}): ToolDefinition[] {
+  if (options?.profile !== 'hosted') return ALL_TOOLS;
+  const allowPrivileged = (options.scopes ?? []).includes('mcp_privileged');
+  if (allowPrivileged) return ALL_TOOLS;
+  return ALL_TOOLS.filter((tool) => !PRIVILEGED_HOSTED_TOOLS.has(tool.name));
 }
 
 // ── Entity Tools ───────────────────────────────────────────────────────
@@ -96,56 +135,151 @@ const getEntity: ToolDefinition = {
 const generateVideo: ToolDefinition = {
   name: 'loar_generate_video',
   description:
-    'Generate a video using AI. Supports text-to-video and image-to-video modes with smart model routing.',
+    'PAID. Call loar_estimate_cost and get the user\'s explicit approval before calling this. Generate a video. Pass preset (ugc, kids-stories, anime, sci-fi) to apply a genre bundle; any field you set overrides that preset. Pass clientToken (16-128 chars [A-Za-z0-9_-]) so a retry does not double-charge. Pass castMemberIds, referenceBundleEntityId, startFrameUrl, and endFrameUrl to keep characters and worlds consistent.',
   inputSchema: {
     type: 'object',
     properties: {
       prompt: { type: 'string', description: 'Text prompt describing the video' },
+      preset: {
+        type: 'string',
+        description: 'Genre preset. Explicit fields below override its defaults.',
+        enum: ['ugc', 'kids-stories', 'anime', 'sci-fi'],
+      },
       mode: {
         type: 'string',
         description: 'Generation mode',
         enum: ['text_to_video', 'image_to_video'],
       },
-      durationSec: { type: 'number', description: 'Video duration in seconds (1-20, default 5)' },
+      model: {
+        type: 'string',
+        description: 'Model id from loar_list_models or loar_list_presets. Overrides the preset model.',
+      },
+      durationSec: { type: 'number', description: 'Video duration in seconds (1-20). Overrides the preset.' },
+      aspectRatio: {
+        type: 'string',
+        description: 'Aspect ratio such as 9:16 or 16:9. Overrides the preset.',
+      },
+      resolution: { type: 'string', description: 'Resolution such as 720p or 1080p. Overrides the preset.' },
       imageUrl: {
         type: 'string',
         description: 'Input image URL (required for image_to_video mode)',
       },
       universeId: {
         type: 'string',
-        description: 'Universe ID for model preference routing (optional)',
+        description: 'Universe ID so generation follows that world',
+      },
+      castMemberIds: {
+        type: 'array',
+        description: 'Up to 5 cast member ids for character consistency',
+        items: { type: 'string' },
+      },
+      referenceBundleEntityId: {
+        type: 'string',
+        description: 'Entity whose reference bundle locks character identity',
+      },
+      startFrameUrl: { type: 'string', description: 'Start frame image URL' },
+      endFrameUrl: { type: 'string', description: 'End frame image URL' },
+      stylePreset: {
+        type: 'string',
+        description: 'Named style preset (anime, ghibli, cinematic, documentary, ...). Overrides the genre style.',
+      },
+      cameraPreset: { type: 'string', description: 'Camera move such as handheld_subtle or crane_up' },
+      clientToken: {
+        type: 'string',
+        description: 'Idempotency token, [A-Za-z0-9_-]{16,128}. Reuse on retry, never across different requests.',
       },
     },
     required: ['prompt'],
   },
   handler: async (client, args) => {
+    const model = typeof args.model === 'string' ? args.model : undefined;
+    const castMemberIds = stringList(args.castMemberIds);
     return client.mutate('generation.generate', {
-      ...args,
-      mode: args.mode || 'text_to_video',
-      durationSec: args.durationSec || 5,
-      routingMode: 'auto',
+      prompt: args.prompt,
+      preset: args.preset,
+      mode: args.mode,
+      durationSec: args.durationSec,
+      aspectRatio: args.aspectRatio,
+      resolution: args.resolution,
+      imageUrl: args.imageUrl,
+      universeId: args.universeId,
+      castMemberIds,
+      referenceBundleEntityId: args.referenceBundleEntityId,
+      useReferenceBundle: args.referenceBundleEntityId ? true : undefined,
+      startFrameUrl: args.startFrameUrl,
+      endFrameUrl: args.endFrameUrl,
+      stylePreset: args.stylePreset,
+      cameraPreset: args.cameraPreset,
+      clientToken: args.clientToken,
+      selectedModelId: model,
+      routingMode: model ? 'manual' : undefined,
     });
   },
 };
 
+function stringList(value: unknown): string[] | undefined {
+  if (Array.isArray(value)) {
+    const items = value.filter((item): item is string => typeof item === 'string' && item.length > 0);
+    return items.length ? items.slice(0, 5) : undefined;
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const items = value
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    return items.length ? items.slice(0, 5) : undefined;
+  }
+  return undefined;
+}
+
 const generateImage: ToolDefinition = {
   name: 'loar_generate_image',
-  description: 'Generate images using AI with smart model routing',
+  description:
+    'PAID. Call loar_estimate_cost and get the user\'s explicit approval before calling this. Generate images. Pass preset to apply a genre bundle; model, count, and aspectRatio override the preset. Pass clientToken so a retry does not double-charge. Pass referenceBundleEntityId to lock character identity.',
   inputSchema: {
     type: 'object',
     properties: {
       prompt: { type: 'string', description: 'Text prompt describing the image' },
+      preset: {
+        type: 'string',
+        description: 'Genre preset. Explicit fields override its defaults.',
+        enum: ['ugc', 'kids-stories', 'anime', 'sci-fi'],
+      },
+      model: { type: 'string', description: 'Image model id. Overrides the preset model.' },
       count: { type: 'number', description: 'Number of images to generate (1-4, default 1)' },
       aspectRatio: {
         type: 'string',
-        description: 'Aspect ratio',
-        enum: ['square_hd', 'landscape_16_9', 'portrait_9_16'],
+        description: 'Image size preset',
+        enum: ['square_hd', 'square', 'portrait_4_3', 'portrait_16_9', 'landscape_4_3', 'landscape_16_9'],
+      },
+      universeId: { type: 'string', description: 'Universe ID' },
+      referenceBundleEntityId: {
+        type: 'string',
+        description: 'Entity whose reference bundle locks character identity',
+      },
+      stylePackEntityId: { type: 'string', description: 'Style pack entity id' },
+      clientToken: {
+        type: 'string',
+        description: 'Idempotency token, [A-Za-z0-9_-]{16,128}',
       },
     },
     required: ['prompt'],
   },
   handler: async (client, args) => {
-    return client.mutate('image.generate', args);
+    const model = typeof args.model === 'string' ? args.model : undefined;
+    return client.mutate('image.generate', {
+      prompt: args.prompt,
+      preset: args.preset,
+      numImages: args.count,
+      imageSize: args.aspectRatio,
+      universeId: args.universeId,
+      referenceBundleEntityId: args.referenceBundleEntityId,
+      useReferenceBundle: args.referenceBundleEntityId ? true : undefined,
+      stylePackEntityId: args.stylePackEntityId,
+      clientToken: args.clientToken,
+      selectedModelId: model,
+      routingMode: model ? 'manual' : undefined,
+    });
   },
 };
 
@@ -475,19 +609,36 @@ const discoverTalentAgents: ToolDefinition = {
 
 const generateVoice: ToolDefinition = {
   name: 'loar_generate_voice',
-  description: 'Generate voice audio from text using ElevenLabs TTS',
+  description:
+    'PAID. Call loar_estimate_cost and get approval before calling this. Synthesize speech. Pass preset to use that genre\'s narration voice; voiceId and modelId override the preset. Kids-stories enforces the stricter safety check on the text.',
   inputSchema: {
     type: 'object',
     properties: {
       text: { type: 'string', description: 'Text to synthesize' },
-      voiceId: { type: 'string', description: 'ElevenLabs voice ID' },
-      modelId: { type: 'string', description: 'TTS model ID (optional)' },
+      preset: {
+        type: 'string',
+        description: 'Genre preset. Supplies the voice when voiceId is omitted.',
+        enum: ['ugc', 'kids-stories', 'anime', 'sci-fi'],
+      },
+      voiceId: { type: 'string', description: 'ElevenLabs voice ID. Overrides the preset voice.' },
+      modelId: { type: 'string', description: 'ElevenLabs model id. Overrides the preset.' },
       entityId: { type: 'string', description: 'Entity to attach audio to (optional)' },
+      clientToken: {
+        type: 'string',
+        description: 'Idempotency token, [A-Za-z0-9_-]{16,128}',
+      },
     },
-    required: ['text', 'voiceId'],
+    required: ['text'],
   },
   handler: async (client, args) => {
-    return client.mutate('voice.synthesize', args);
+    return client.mutate('voice.synthesize', {
+      text: args.text,
+      preset: args.preset,
+      voiceId: args.voiceId,
+      modelId: args.modelId,
+      entityId: args.entityId,
+      clientToken: args.clientToken,
+    });
   },
 };
 
@@ -985,7 +1136,53 @@ const agentReputation: ToolDefinition = {
 
 // ── Export All Tools ───────────────────────────────────────────────────
 
-export const ALL_TOOLS: ToolDefinition[] = [
+const READ_ONLY_TOOLS = new Set([
+  'loar_list_entities',
+  'loar_get_entity',
+  'loar_list_universes',
+  'loar_get_universe',
+  'loar_get_canon',
+  'loar_list_ai_agents',
+  'loar_get_pipeline_run',
+  'loar_get_profile',
+  'loar_discover_profiles',
+  'loar_discover_talent_agents',
+  'loar_get_credits',
+  'loar_get_job_status',
+  'loar_uniswap_quote',
+  'loar_ens_resolve',
+  'loar_ens_agent_card',
+  'loar_arc_balance',
+  'loar_agent_rank',
+  'loar_agent_reputation',
+  'loar_list_models',
+  'loar_list_presets',
+  'loar_estimate_cost',
+]);
+
+const DESTRUCTIVE_TOOLS = new Set([
+  'loar_cancel_generation',
+  'loar_uniswap_swap',
+  'loar_uniswap_swap_to_loar',
+  'loar_arc_pay',
+  'loar_mint_content_nft',
+]);
+
+function withAnnotations(tool: ToolDefinition): ToolDefinition {
+  if (tool.annotations) return tool;
+  const readOnly = READ_ONLY_TOOLS.has(tool.name);
+  return {
+    ...tool,
+    annotations: {
+      readOnlyHint: readOnly,
+      destructiveHint: DESTRUCTIVE_TOOLS.has(tool.name),
+      idempotentHint: readOnly,
+      openWorldHint: !readOnly,
+    },
+  };
+}
+
+const RAW_TOOLS: ToolDefinition[] = [
   // Z.AI integrations
   zaiWorldbuild,
   zaiSeedFromUrl,
@@ -1047,4 +1244,7 @@ export const ALL_TOOLS: ToolDefinition[] = [
   // Agent reputation (ERC-8004 via BigQuery)
   agentRank,
   agentReputation,
+  ...CREATION_TOOLS,
 ];
+
+export const ALL_TOOLS: ToolDefinition[] = RAW_TOOLS.map(withAnnotations);

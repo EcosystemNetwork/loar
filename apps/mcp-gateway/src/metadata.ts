@@ -1,38 +1,38 @@
 /**
- * OAuth 2.1 / RFC 8414 server metadata documents.
+ * OAuth 2.1 / RFC 8414 and protected-resource metadata.
  *
- * Discovery is what lets an MCP client (OpenClaw / Hermes / Claude Desktop
- * remote connector) learn our authorization + token endpoints without
- * hardcoding them — user pastes the hostname, the agent does the rest.
+ * Clients that paste https://mcp.loar.fun/mcp discover these documents,
+ * then run the authorization-code + PKCE flow with no API key.
  */
+
+const SCOPES = ['mcp', 'mcp_privileged'];
 
 export function authorizationServerMetadata(issuer: string) {
   return {
     issuer,
     authorization_endpoint: `${issuer}/authorize`,
     token_endpoint: `${issuer}/token`,
-    // We sign JWT access tokens ourselves — no JWKS for OAuth yet (tokens
-    // are verified with HMAC via the shared OAUTH_JWT_SECRET at the SSE
-    // endpoint). If/when we switch to RS256 we'll expose a JWKS URL here.
-    // jwks_uri: `${issuer}/.well-known/jwks.json`,
+    registration_endpoint: `${issuer}/register`,
+    revocation_endpoint: `${issuer}/revoke`,
     response_types_supported: ['code'],
-    grant_types_supported: ['authorization_code'],
-    token_endpoint_auth_methods_supported: ['none'], // public client + PKCE
+    grant_types_supported: ['authorization_code', 'refresh_token'],
+    token_endpoint_auth_methods_supported: ['none'],
     code_challenge_methods_supported: ['S256'],
-    scopes_supported: ['mcp_server'],
+    scopes_supported: SCOPES,
+    client_id_metadata_document_supported: true,
     service_documentation: 'https://loar.fun/docs/agent-integration',
   };
 }
 
 /**
- * MCP-specific protected-resource metadata. Tells clients which
- * authorization server to use for this MCP endpoint.
+ * MCP protected-resource metadata. `resourcePath` is `/mcp` or `/sse`.
  */
-export function protectedResourceMetadata(issuer: string) {
+export function protectedResourceMetadata(issuer: string, resourcePath = '/mcp') {
+  const path = resourcePath.startsWith('/') ? resourcePath : `/${resourcePath}`;
   return {
-    resource: `${issuer}/sse`,
+    resource: `${issuer}${path}`,
     authorization_servers: [issuer],
-    scopes_supported: ['mcp_server'],
+    scopes_supported: SCOPES,
     bearer_methods_supported: ['header'],
     resource_documentation: 'https://loar.fun/docs/agent-integration',
   };

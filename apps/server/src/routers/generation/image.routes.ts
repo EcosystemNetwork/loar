@@ -28,6 +28,8 @@ import {
 } from '../../lib/trpc';
 import { TRPCError } from '@trpc/server';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
+import { assessKidsPrompt } from '../../lib/kids-safety';
+import { applyImagePreset, SUPER_PRESET_IDS } from '../../lib/super-presets';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { falService } from '../../services/fal';
@@ -197,6 +199,9 @@ const generateSchema = z.object({
 
   // Webhook delivery — signed POST on terminal state. See docs/prd-mcp-integration.md §2.
   webhookUrl: webhookUrlSchema.optional(),
+
+  preset: z.enum(SUPER_PRESET_IDS).optional(),
+  safetyProfile: z.enum(['standard', 'kids']).optional(),
 });
 
 // ── Helpers ───────────────────────────────────────────────────────────
@@ -670,11 +675,22 @@ export const imageRouter = router({
   // INF-6: FAL / Google Imagen image generation ($0.04–0.12 per call).
   generate: expensiveProcedure
     .use(requirePermission('generation.image'))
-    .input(generateSchema)
+    .input(
+      z.preprocess((raw) => {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+        return applyImagePreset(raw as Record<string, unknown>);
+      }, generateSchema)
+    )
     .mutation(async ({ input, ctx }) => {
       // Sanitize user-supplied prompts
       input.prompt = sanitizePrompt(input.prompt);
       if (input.negativePrompt) input.negativePrompt = sanitizePrompt(input.negativePrompt);
+      if (input.safetyProfile === 'kids') {
+        const verdict = assessKidsPrompt(input.prompt);
+        if (!verdict.ok) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: verdict.message });
+        }
+      }
 
       // ── Wiki context injection ──────────────────────────────────────
       if (input.useWikiContext && (input.universeId || input.entityId)) {

@@ -41,6 +41,9 @@ const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3000';
 const searchSchema = z.object({
   authz: z.string().min(1).optional(),
   return_to: z.string().optional(),
+  client_name: z.string().max(120).optional(),
+  redirect_uri: z.string().max(2000).optional(),
+  scope: z.string().max(200).optional(),
 });
 
 export const Route = createFileRoute('/oauth/siwe')({
@@ -49,7 +52,7 @@ export const Route = createFileRoute('/oauth/siwe')({
 });
 
 function OAuthSiwePage() {
-  const { authz, return_to } = useSearch({ from: '/oauth/siwe' });
+  const { authz, return_to, client_name, redirect_uri, scope } = useSearch({ from: '/oauth/siwe' });
   const { address: wagmiAddress, chain } = useAccount();
   const { address: authAddress } = useWalletAuth();
   const address = (wagmiAddress ?? authAddress) as `0x${string}` | undefined;
@@ -127,7 +130,7 @@ function OAuthSiwePage() {
         `${host} wants you to sign in with your Ethereum account:`,
         address,
         '',
-        `Authorize MCP agent session (authz=${authz.slice(0, 8)}…).`,
+        `Authorize MCP client ${client_name || 'unknown'} (authz=${authz.slice(0, 8)}…).`,
         '',
         `URI: ${host}`,
         `Version: 1`,
@@ -156,13 +159,24 @@ function OAuthSiwePage() {
 
       setState('redirecting');
 
-      // Redirect back to the gateway with the signed payload.
-      const target = new URL(return_to);
-      target.searchParams.set('authz', authz);
-      target.searchParams.set('address', address);
-      target.searchParams.set('signature', signature);
-      target.searchParams.set('message', message);
-      window.location.replace(target.toString());
+      // POST the signature so it stays out of the URL, history, and Referer.
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = return_to;
+      for (const [name, value] of Object.entries({
+        authz,
+        address,
+        signature,
+        message,
+      })) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
+      form.submit();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sign-in failed';
       setError(msg);
@@ -203,9 +217,28 @@ function OAuthSiwePage() {
       </CardHeader>
       <CardContent className="space-y-5 text-sm">
         <p>
-          An agent client is asking to connect to <strong>{gatewayOrigin}</strong> on your behalf.
-          After you sign, the agent can call LOAR tools scoped to your wallet.
+          <strong>{client_name || 'An MCP client'}</strong> is asking to connect to{' '}
+          <strong>{gatewayOrigin}</strong> on your behalf. After you sign, it can call LOAR tools
+          scoped to your wallet.
         </p>
+        <div className="rounded-lg border bg-muted/50 p-3 text-xs space-y-1">
+          <div>
+            <span className="text-muted-foreground">Client </span>
+            <span className="font-medium">{client_name || 'Unnamed client'}</span>
+          </div>
+          {redirect_uri ? (
+            <div className="break-all">
+              <span className="text-muted-foreground">Will return to </span>
+              <code>{redirect_uri}</code>
+            </div>
+          ) : null}
+          {scope ? (
+            <div>
+              <span className="text-muted-foreground">Scope </span>
+              <code>{scope}</code>
+            </div>
+          ) : null}
+        </div>
 
         <div className="rounded-lg border bg-muted/50 p-3 text-xs">
           <div className="mb-1 font-medium uppercase tracking-wide text-muted-foreground">

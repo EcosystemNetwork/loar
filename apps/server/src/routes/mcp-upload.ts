@@ -1,0 +1,93 @@
+/**
+ * PUT target for loar_get_upload_url.
+ *
+ * The body is the file itself. The grant is an HMAC, so the handler does
+ * not fetch any URL. Content-Type and Content-Length must match the grant.
+ */
+import { Hono } from 'hono';
+import { verifyAuth } from '../lib/auth';
+import { getCookie } from 'hono/cookie';
+import {
+  MCP_UPLOAD_TTL_SEC,
+  assertUploadRequest,
+  magicMatchesContentType,
+  signUploadGrant,
+  verifyUploadGrant,
+  type UploadGrant,
+} from '../lib/mcp-upload-grant';
+import { getStorageManager } from '../services/storage';
+
+export const mcpUploadRoutes = new Hono();
+
+mcpUploadRoutes.post('/mcp/upload-url', async (c) => {
+  const user = await verifyAuth(c.req.raw.headers, getCookie(c, 'siwe-session'));
+  if (!user) return c.json({ error: 'unauthorized' }, 401);
+  const body = (await c.req.json().catch(() => null)) as {
+    filename?: string;
+    contentType?: string;
+    sizeBytes?: number;
+  } | null;
+  if (!body?.contentType || typeof body.sizeBytes !== 'number') {
+    return c.json({ error: 'contentType and sizeBytes are required' }, 400);
+  }
+  let checked: ReturnType<typeof assertUploadRequest>;
+  try {
+    checked = assertUploadRequest(body);
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : 'invalid upload' }, 400);
+  }
+  let token: string;
+  try {
+    const grant: UploadGrant = {
+      v: 1,
+      uid: user.uid,
+      filename: checked.filename,
+      contentType: checked.contentType,
+      maxBytes: checked.maxBytes,
+      exp: Date.now() + MCP_UPLOAD_TTL_SEC * 1000,
+    };
+    token = signUploadGrant(grant);
+  } catch (err) {
+    return c.json({ error: err instanceof Error ? err.message : 'upload grants are not configured' }, 503);
+  }
+  const path = `/api/mcp/upload?grant=${encodeURIComponent(token)}`;
+  const base = process.env.PUBLIC_API_URL?.replace(/\/$/, '');
+  return c.json({
+    uploadUrl: base ? `${base}${path}` : path,
+    method: 'PUT',
+    headers: { 'Content-Type': checked.contentType },
+    contentType: checked.contentType,
+    maxBytes: checked.maxBytes,
+    expiresAt: new Date(Date.now() + MCP_UPLOAD_TTL_SEC * 1000).toISOString(),
+  });
+});
+
+mcpUploadRoutes.put('/mcp/upload', async (c) => {
+  const token = c.req.query('grant') ?? '';
+  const grant = verifyUploadGrant(token);
+  if (!grant) return c.json({ error: 'invalid or expired upload grant' }, 401);
+  const declared = (c.req.header('content-type') ?? '').toLowerCase().split(';')[0]?.trim();
+  if (declared !== grant.contentType) {
+    return c.json({ error: 'Content-Type does not match the grant' }, 400);
+  }
+  const lengthHeader = c.req.header('content-length');
+  const length = lengthHeader ? Number(lengthHeader) : NaN;
+  if (!Number.isFinite(length) || length < 1 || length > grant.maxBytes) {
+    return c.json({ error: 'Content-Length is missing or over the granted size' }, 400);
+  }
+  const buf = Buffer.from(await c.req.arrayBuffer());
+  if (buf.length > grant.maxBytes) {
+    return c.json({ error: 'upload exceeds the granted size' }, 413);
+  }
+  if (!magicMatchesContentType(buf, grant.contentType)) {
+    return c.json({ error: 'file bytes do not match the declared content type' }, 400);
+  }
+  const manifest = await getStorageManager().upload(buf, grant.filename, grant.contentType, grant.uid);
+  const url = manifest.uploads.find((upload) => upload.url)?.url ?? null;
+  return c.json({
+    url,
+    contentHash: manifest.contentHash,
+    contentType: grant.contentType,
+    size: buf.length,
+  });
+});

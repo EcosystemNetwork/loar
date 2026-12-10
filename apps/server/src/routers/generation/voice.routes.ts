@@ -43,6 +43,8 @@ import { reserveClientToken } from '../../lib/jobIdempotency';
 import { fireJobWebhook, validateWebhookUrl, webhookUrlSchema } from '../../lib/webhooks';
 import { publishToGallery } from '../../lib/gallery-publish';
 import { TRPCError } from '@trpc/server';
+import { assessKidsPrompt } from '../../lib/kids-safety';
+import { applyVoicePreset, SUPER_PRESET_IDS } from '../../lib/super-presets';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import { withReservation } from '../../services/credits';
 
@@ -179,9 +181,16 @@ export const voiceRouter = router({
   synthesize: expensiveProcedure
     .use(requirePermission('generation.voice'))
     .input(
-      z.object({
+      z.preprocess(
+        (raw) => {
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+          return applyVoicePreset(raw as Record<string, unknown>);
+        },
+        z.object({
         text: z.string().min(1).max(5000),
         voiceId: z.string().min(1),
+        preset: z.enum(SUPER_PRESET_IDS).optional(),
+        safetyProfile: z.enum(['standard', 'kids']).optional(),
         modelId: voiceModelSchema.default('eleven_flash_v2_5'),
         stability: z.number().min(0).max(1).optional(),
         similarityBoost: z.number().min(0).max(1).optional(),
@@ -190,10 +199,17 @@ export const voiceRouter = router({
         universeId: z.string().optional(),
         clientToken: clientTokenSchema,
         webhookUrl: webhookUrlSchema.optional(),
-      })
+        })
+      )
     )
     .mutation(async ({ input, ctx }) => {
       input.text = sanitizePrompt(input.text);
+      if (input.safetyProfile === 'kids') {
+        const verdict = assessKidsPrompt(input.text);
+        if (!verdict.ok) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: verdict.message });
+        }
+      }
       const genId = randomUUID();
 
       // Validate webhookUrl early — fail before any billable work.

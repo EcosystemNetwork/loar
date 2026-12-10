@@ -20,9 +20,10 @@ pnpm --filter mcp dev
 | -------------------- | -------- | ----------------------- | --------------------------------------------------------------- |
 | `LOAR_API_KEY`       | Yes      | —                       | API key for authentication (prefix `loar_`).                    |
 | `LOAR_SERVER_URL`    | No       | `http://localhost:3000` | LOAR tRPC server URL.                                           |
-| `LOAR_MCP_TRANSPORT` | No       | `stdio`                 | `stdio` for local MCP hosts, `sse` for hosted HTTP deployments. |
-| `LOAR_MCP_PORT`      | No       | `3333`                  | Listen port (SSE mode only).                                    |
-| `LOAR_MCP_HOST`      | No       | `127.0.0.1`             | Bind host (SSE mode only). Use `0.0.0.0` for public listeners.  |
+| `LOAR_MCP_TRANSPORT` | No       | `stdio`                 | `stdio`, `http` (streamable HTTP), or `sse` (legacy SSE plus `/mcp`). |
+| `LOAR_MCP_PORT`      | No       | `3333`                  | Listen port for `http` and `sse`.                               |
+| `LOAR_MCP_HOST`      | No       | `127.0.0.1`             | Bind host. Use `0.0.0.0` for a public listener.                 |
+| `LOAR_MCP_HTTP_TOKEN`| Public bind | —                    | Bearer required when the host is not loopback. `LOAR_MCP_SSE_TOKEN` is still accepted. |
 
 ## Transports
 
@@ -34,6 +35,12 @@ spawns the process and communicates over stdin/stdout.
 ```bash
 LOAR_API_KEY=loar_... npx @loar/mcp-server
 ```
+
+### Streamable HTTP (`/mcp`)
+
+The URL a hosted client pastes in. `LOAR_MCP_TRANSPORT=http` serves `/mcp` and `/health`. `sse` serves that plus the legacy endpoints below. A public bind requires `LOAR_MCP_HTTP_TOKEN` or `LOAR_MCP_SSE_TOKEN` (16+ characters).
+
+For a browser sign-in with no API key, use the hosted gateway instead of this process. See [docs/mcp-hosted-sse-deploy.md](../../docs/mcp-hosted-sse-deploy.md). The connector URL is `https://mcp.loar.fun/mcp` once that checklist has been deployed.
 
 ### SSE (Server-Sent Events over HTTP)
 
@@ -80,7 +87,13 @@ Add to `~/.claude/claude_desktop_config.json`:
 }
 ```
 
-## Available Tools (22)
+## Available Tools (60)
+
+`loar_list_models` lists video, image, audio, and editing models. `loar_list_presets` lists the UGC, kids-stories, anime, and sci-fi bundles. `loar_estimate_cost` prices a job; paid tools tell the agent to get approval first. Pass `preset` on generate, voice, and music; an explicit model, duration, or aspect ratio overrides the preset. Pass `clientToken` so a retry does not charge twice.
+
+Hosted sessions (OAuth) omit swaps, Arc payments, API-key minting, NFT mint, and marketplace listings unless the token includes `mcp_privileged`.
+
+## Available Tools (detail)
 
 ### Entities
 
