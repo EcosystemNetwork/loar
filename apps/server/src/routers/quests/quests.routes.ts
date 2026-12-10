@@ -10,7 +10,14 @@
  * - Social: Invite friends (affiliate), comment, collaborate
  * - Power User: Use 5 different models, generate 100 videos, etc.
  */
-import { router, publicProcedure, protectedProcedure } from '../../lib/trpc';
+import { TRPCError } from '@trpc/server';
+import {
+  router,
+  publicProcedure,
+  protectedProcedure,
+  sessionProcedure,
+  adminProcedure,
+} from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
@@ -31,6 +38,20 @@ const affiliateRewardsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
   return db.collection('affiliateRewards');
 };
+
+/** Self-registered agents are created with zero credits. Quest and referral
+ *  grants must not be a way back to a balance. API keys are already rejected
+ *  by sessionProcedure; this catches an agent that also has a session, and
+ *  a human who tries to pay an agent-owned referral code. */
+async function assertHumanAccount(uid: string): Promise<void> {
+  const userDoc = await db.collection('users').doc(uid).get();
+  if (userDoc.exists && userDoc.data()?.kind === 'agent') {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: 'Agent accounts cannot earn quest or referral credits',
+    });
+  }
+}
 
 // ── Quest Definitions ─────────────────────────────────────────────────
 
@@ -270,10 +291,11 @@ export const questsRouter = router({
   }),
 
   /**
-   * Increment quest progress (called by server-side after relevant actions).
-   * Can also be called from client for certain quests.
+   * Increment quest progress. Server actions call `trackQuests` directly.
+   * This procedure is admin-only: a client that can add its own progress
+   * can claim invite_friend forever, because that quest has no cooldown.
    */
-  trackProgress: protectedProcedure
+  trackProgress: adminProcedure
     .input(
       z.object({
         questId: z.string(),
@@ -312,9 +334,10 @@ export const questsRouter = router({
   /**
    * Claim reward for a completed quest.
    */
-  claimReward: protectedProcedure
+  claimReward: sessionProcedure
     .input(z.object({ questId: z.string() }))
     .mutation(async ({ input, ctx }) => {
+      await assertHumanAccount(ctx.user.uid);
       const quest = questsById.get(input.questId);
       if (!quest) throw new Error('Quest not found');
 
@@ -341,50 +364,62 @@ export const questsRouter = router({
         throw new Error('Quest reward already claimed');
       }
 
-      // Grant $LOAR tokens as credits.
-      // Quest rewards are immediately spendable on the platform but subject
-      // to a 7-day transfer/swap lockup to prevent Sybil farming.
+      // Grant credits and burn the claim in one transaction so two callers
+      // cannot both observe "unclaimed" and both credit the balance.
       const creditsCol = db.collection('userCredits');
       const userRef = creditsCol.doc(ctx.user.uid);
-      const userDoc = await userRef.get();
+      const rewardRef = questRewardsCol().doc();
+      const now = new Date();
+      const lockupExpiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+      await db.runTransaction(async (t) => {
+        const fresh = await t.get(progressRef);
+        if (!fresh.exists) throw new Error('Quest not started');
+        const freshProgress = fresh.data()!;
+        if ((freshProgress.currentCount || 0) < quest.targetCount) {
+          throw new Error('Quest not yet completed');
+        }
+        if (quest.repeatable && freshProgress.lastRewardAt && quest.repeatCooldownHours) {
+          const cooldownMs = quest.repeatCooldownHours * 60 * 60 * 1000;
+          if (Date.now() - freshProgress.lastRewardAt.toDate().getTime() < cooldownMs) {
+            throw new Error('Quest reward on cooldown');
+          }
+        }
+        if (!quest.repeatable && freshProgress.lastRewardAt) {
+          throw new Error('Quest reward already claimed');
+        }
 
-      if (userDoc.exists) {
-        const data = userDoc.data()!;
-        await userRef.update({
-          balance: (data.balance || 0) + quest.loarReward,
-          totalBonusReceived: (data.totalBonusReceived || 0) + quest.loarReward,
-          updatedAt: new Date(),
+        const userDoc = await t.get(userRef);
+        if (userDoc.exists) {
+          const data = userDoc.data()!;
+          t.update(userRef, {
+            balance: (data.balance || 0) + quest.loarReward,
+            totalBonusReceived: (data.totalBonusReceived || 0) + quest.loarReward,
+            updatedAt: now,
+          });
+        } else {
+          t.set(userRef, {
+            uid: ctx.user.uid,
+            balance: quest.loarReward,
+            totalPurchased: 0,
+            totalSpent: 0,
+            totalBonusReceived: quest.loarReward,
+            totalLoarPurchases: 0,
+            totalFiatPurchases: 0,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+        t.set(rewardRef, {
+          userId: ctx.user.uid,
+          questId: input.questId,
+          loarTokens: quest.loarReward,
+          claimedAt: now,
+          lockupExpiresAt,
         });
-      } else {
-        await userRef.set({
-          uid: ctx.user.uid,
-          balance: quest.loarReward,
-          totalPurchased: 0,
-          totalSpent: 0,
-          totalBonusReceived: quest.loarReward,
-          totalLoarPurchases: 0,
-          totalFiatPurchases: 0,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        });
-      }
-
-      // Record reward with lockup metadata
-      const lockupExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
-      await questRewardsCol().add({
-        userId: ctx.user.uid,
-        questId: input.questId,
-        loarTokens: quest.loarReward,
-        claimedAt: new Date(),
-        lockupExpiresAt, // Quest rewards locked for 7 days before transfer/swap
+        const updateData: Record<string, any> = { lastRewardAt: now };
+        if (quest.repeatable) updateData.currentCount = 0;
+        t.update(progressRef, updateData);
       });
-
-      // Update progress
-      const updateData: Record<string, any> = { lastRewardAt: new Date() };
-      if (quest.repeatable) {
-        updateData.currentCount = 0; // Reset for repeatable quests
-      }
-      await progressRef.update(updateData);
 
       return {
         ok: true,
@@ -398,7 +433,8 @@ export const questsRouter = router({
   /**
    * Get or create affiliate referral code.
    */
-  getAffiliateCode: protectedProcedure.query(async ({ ctx }) => {
+  getAffiliateCode: sessionProcedure.query(async ({ ctx }) => {
+    await assertHumanAccount(ctx.user.uid);
     const affiliateRef = affiliatesCol().doc(ctx.user.uid);
     const affiliateDoc = await affiliateRef.get();
 
@@ -442,9 +478,10 @@ export const questsRouter = router({
    *    bot scripts that create+refer in rapid succession).
    * 4. Self-referral and duplicate referral checks remain.
    */
-  recordReferral: protectedProcedure
+  recordReferral: sessionProcedure
     .input(z.object({ referralCode: z.string() }))
     .mutation(async ({ input, ctx }) => {
+      await assertHumanAccount(ctx.user.uid);
       // Find the referrer
       const referrerSnap = await affiliatesCol()
         .where('code', '==', input.referralCode)
@@ -459,10 +496,11 @@ export const questsRouter = router({
       const referrerData = referrerDoc.data();
       const referrerUid = referrerData.userId;
 
-      // Don't allow self-referral
+      // Don't allow self-referral, or a code owned by an agent account.
       if (referrerUid === ctx.user.uid) {
         return { ok: false, reason: 'Cannot refer yourself' };
       }
+      await assertHumanAccount(referrerUid);
 
       // Check if this user was already referred
       const existingReferral = await affiliateRewardsCol()
@@ -485,14 +523,17 @@ export const questsRouter = router({
         return { ok: false, reason: 'Referrer daily limit reached (max 10/day)' };
       }
 
-      // Sybil check: account must be at least 1 hour old
+      // Account age is fail-closed. A missing credits doc used to skip the
+      // check and then create the doc with the reward — that is how a
+      // brand-new agent or signup collected +50.
       const userCreditsRef = db.collection('userCredits').doc(ctx.user.uid);
       const userCreditsDoc = await userCreditsRef.get();
-      if (userCreditsDoc.exists) {
-        const createdAt = userCreditsDoc.data()?.createdAt?.toDate?.();
-        if (createdAt && Date.now() - createdAt.getTime() < 60 * 60 * 1000) {
-          return { ok: false, reason: 'Account too new. Wait 1 hour before claiming a referral.' };
-        }
+      const userSnap = await db.collection('users').doc(ctx.user.uid).get();
+      const firstLogin =
+        userSnap.data()?.firstLoginAt?.toDate?.() ??
+        (userCreditsDoc.exists ? userCreditsDoc.data()?.createdAt?.toDate?.() : undefined);
+      if (!firstLogin || Date.now() - firstLogin.getTime() < 60 * 60 * 1000) {
+        return { ok: false, reason: 'Account too new. Wait 1 hour before claiming a referral.' };
       }
 
       const REFERRER_REWARD = 100; // $LOAR for referrer (PENDING until referee gates)
@@ -502,47 +543,58 @@ export const questsRouter = router({
       // Unlocked when referee performs a gated action (purchase, mint, etc.)
       // via the unlockReferralReward procedure.
 
-      // Reward referred user immediately (small amount, low abuse value)
-      const creditsCol = db.collection('userCredits');
-
-      if (userCreditsDoc.exists) {
-        const data = userCreditsDoc.data()!;
-        await userCreditsRef.update({
-          balance: (data.balance || 0) + REFERRED_REWARD,
-          totalBonusReceived: (data.totalBonusReceived || 0) + REFERRED_REWARD,
-          updatedAt: new Date(),
+      // One referral record per referee. A random auto-id let two parallel
+      // calls both pass the query above and both credit +50.
+      const rewardRef = affiliateRewardsCol().doc(ctx.user.uid);
+      const now = new Date();
+      try {
+        await db.runTransaction(async (t) => {
+          const existing = await t.get(rewardRef);
+          if (existing.exists) throw new Error('Already referred');
+          const credits = await t.get(userCreditsRef);
+          const affiliate = await t.get(referrerDoc.ref);
+          if (credits.exists) {
+            const data = credits.data()!;
+            t.update(userCreditsRef, {
+              balance: (data.balance || 0) + REFERRED_REWARD,
+              totalBonusReceived: (data.totalBonusReceived || 0) + REFERRED_REWARD,
+              updatedAt: now,
+            });
+          } else {
+            t.set(userCreditsRef, {
+              uid: ctx.user.uid,
+              balance: REFERRED_REWARD,
+              totalPurchased: 0,
+              totalSpent: 0,
+              totalBonusReceived: REFERRED_REWARD,
+              totalLoarPurchases: 0,
+              totalFiatPurchases: 0,
+              createdAt: now,
+              updatedAt: now,
+            });
+          }
+          const aData = affiliate.exists ? affiliate.data()! : referrerData;
+          t.update(referrerDoc.ref, {
+            totalReferrals: (aData.totalReferrals || 0) + 1,
+            pendingRewards: (aData.pendingRewards || 0) + REFERRER_REWARD,
+            updatedAt: now,
+          });
+          t.set(rewardRef, {
+            referrerUserId: referrerUid,
+            referredUserId: ctx.user.uid,
+            referralCode: input.referralCode,
+            referrerReward: REFERRER_REWARD,
+            referredReward: REFERRED_REWARD,
+            status: 'pending',
+            createdAt: now,
+          });
         });
-      } else {
-        await userCreditsRef.set({
-          uid: ctx.user.uid,
-          balance: REFERRED_REWARD,
-          totalPurchased: 0,
-          totalSpent: 0,
-          totalBonusReceived: REFERRED_REWARD,
-          totalLoarPurchases: 0,
-          totalFiatPurchases: 0,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        });
+      } catch (err) {
+        if (err instanceof Error && err.message === 'Already referred') {
+          return { ok: false, reason: 'Already referred' };
+        }
+        throw err;
       }
-
-      // Update referrer stats (but NOT balance — reward is pending)
-      await referrerDoc.ref.update({
-        totalReferrals: (referrerData.totalReferrals || 0) + 1,
-        pendingRewards: (referrerData.pendingRewards || 0) + REFERRER_REWARD,
-        updatedAt: new Date(),
-      });
-
-      // Record referral with pending status
-      await affiliateRewardsCol().add({
-        referrerUserId: referrerUid,
-        referredUserId: ctx.user.uid,
-        referralCode: input.referralCode,
-        referrerReward: REFERRER_REWARD,
-        referredReward: REFERRED_REWARD,
-        status: 'pending', // 'pending' | 'unlocked'
-        createdAt: new Date(),
-      });
 
       // Track quest progress for referrer
       const referrerProgressRef = questProgressCol().doc(`${referrerUid}_invite_friend`);
@@ -590,9 +642,10 @@ export const questsRouter = router({
    * (credit purchase, NFT mint, etc.). This prevents Sybil farming:
    * rewards only flow when the referee has real economic activity.
    */
-  unlockReferralReward: protectedProcedure
+  unlockReferralReward: sessionProcedure
     .input(z.object({ referredUserId: z.string() }))
     .mutation(async ({ input, ctx }) => {
+      await assertHumanAccount(ctx.user.uid);
       // Only the referred user themselves can trigger reward unlock
       // (called when they perform a gated action like purchase or mint)
       if (input.referredUserId !== ctx.user.uid) {
@@ -614,51 +667,69 @@ export const questsRouter = router({
       const rewardData = rewardDoc.data();
       const referrerUid = rewardData.referrerUserId;
       const reward = rewardData.referrerReward || 100;
+      await assertHumanAccount(referrerUid);
 
-      // Credit the referrer's balance
-      const creditsCol = db.collection('userCredits');
-      const referrerRef = creditsCol.doc(referrerUid);
-      const referrerDoc = await referrerRef.get();
-
-      if (referrerDoc.exists) {
-        const data = referrerDoc.data()!;
-        await referrerRef.update({
-          balance: (data.balance || 0) + reward,
-          totalBonusReceived: (data.totalBonusReceived || 0) + reward,
-          updatedAt: new Date(),
-        });
-      } else {
-        await referrerRef.set({
-          uid: referrerUid,
-          balance: reward,
-          totalPurchased: 0,
-          totalSpent: 0,
-          totalBonusReceived: reward,
-          totalLoarPurchases: 0,
-          totalFiatPurchases: 0,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        });
+      const buyerDoc = await db.collection('userCredits').doc(ctx.user.uid).get();
+      const buyer = buyerDoc.exists ? buyerDoc.data()! : {};
+      const paid =
+        (buyer.totalPurchased || 0) +
+        (buyer.totalFiatPurchases || 0) +
+        (buyer.totalLoarPurchases || 0);
+      if (paid <= 0) {
+        return { ok: false, reason: 'Referral reward unlocks after a paid purchase' };
       }
 
-      // Update affiliate stats
+      const referrerRef = db.collection('userCredits').doc(referrerUid);
       const affiliateRef = affiliatesCol().doc(referrerUid);
-      const affiliateDoc = await affiliateRef.get();
-      if (affiliateDoc.exists) {
-        const aData = affiliateDoc.data()!;
-        await affiliateRef.update({
-          totalEarned: (aData.totalEarned || 0) + reward,
-          pendingRewards: Math.max(0, (aData.pendingRewards || 0) - reward),
-          updatedAt: new Date(),
+      const now = new Date();
+      try {
+        await db.runTransaction(async (t) => {
+          const fresh = await t.get(rewardDoc.ref);
+          if (!fresh.exists || fresh.data()?.status !== 'pending') {
+            throw new Error('No pending referral reward found');
+          }
+          const referrerCredits = await t.get(referrerRef);
+          const affiliate = await t.get(affiliateRef);
+          if (referrerCredits.exists) {
+            const data = referrerCredits.data()!;
+            t.update(referrerRef, {
+              balance: (data.balance || 0) + reward,
+              totalBonusReceived: (data.totalBonusReceived || 0) + reward,
+              updatedAt: now,
+            });
+          } else {
+            t.set(referrerRef, {
+              uid: referrerUid,
+              balance: reward,
+              totalPurchased: 0,
+              totalSpent: 0,
+              totalBonusReceived: reward,
+              totalLoarPurchases: 0,
+              totalFiatPurchases: 0,
+              createdAt: now,
+              updatedAt: now,
+            });
+          }
+          if (affiliate.exists) {
+            const aData = affiliate.data()!;
+            t.update(affiliateRef, {
+              totalEarned: (aData.totalEarned || 0) + reward,
+              pendingRewards: Math.max(0, (aData.pendingRewards || 0) - reward),
+              updatedAt: now,
+            });
+          }
+          t.update(rewardDoc.ref, {
+            status: 'unlocked',
+            unlockedAt: now,
+            unlockedBy: ctx.user.uid,
+          });
         });
+      } catch (err) {
+        if (err instanceof Error && err.message === 'No pending referral reward found') {
+          return { ok: false, reason: 'No pending referral reward found' };
+        }
+        throw err;
       }
-
-      // Mark reward as unlocked
-      await rewardDoc.ref.update({
-        status: 'unlocked',
-        unlockedAt: new Date(),
-        unlockedBy: ctx.user.uid,
-      });
 
       return { ok: true, referrerUid, rewardUnlocked: reward };
     }),
@@ -712,79 +783,74 @@ export const questsRouter = router({
   /**
    * Claim daily check-in reward. Streak resets if a day was missed.
    */
-  dailyCheckin: protectedProcedure.mutation(async ({ ctx }) => {
+  dailyCheckin: sessionProcedure.mutation(async ({ ctx }) => {
+    await assertHumanAccount(ctx.user.uid);
     const DAY_REWARDS = [5, 10, 20, 35, 50, 75, 150];
     const streakRef = db.collection('dailyCheckins').doc(ctx.user.uid);
-    const streakDoc = await streakRef.get();
-
+    const userRef = db.collection('userCredits').doc(ctx.user.uid);
     const now = new Date();
     const todayStr = now.toISOString().slice(0, 10);
 
-    let currentStreak = 1;
+    const outcome = await db.runTransaction(async (t) => {
+      const streakDoc = await t.get(streakRef);
+      const userDoc = await t.get(userRef);
+      let currentStreak = 1;
 
-    if (streakDoc.exists) {
-      const data = streakDoc.data()!;
-
-      if (data.lastCheckinDate === todayStr) {
-        throw new Error('Already checked in today');
+      if (streakDoc.exists) {
+        const data = streakDoc.data()!;
+        if (data.lastCheckinDate === todayStr) {
+          throw new Error('Already checked in today');
+        }
+        const yesterday = new Date(now);
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayStr = yesterday.toISOString().slice(0, 10);
+        const isStreak = data.lastCheckinDate === yesterdayStr;
+        currentStreak = isStreak ? ((data.currentStreak as number) || 0) + 1 : 1;
+        t.update(streakRef, {
+          lastCheckinDate: todayStr,
+          currentStreak,
+          longestStreak: Math.max((data.longestStreak as number) || 0, currentStreak),
+          totalCheckins: ((data.totalCheckins as number) || 0) + 1,
+          updatedAt: now,
+        });
+      } else {
+        t.set(streakRef, {
+          userId: ctx.user.uid,
+          lastCheckinDate: todayStr,
+          currentStreak: 1,
+          longestStreak: 1,
+          totalCheckins: 1,
+          createdAt: now,
+          updatedAt: now,
+        });
       }
 
-      const yesterday = new Date(now);
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yesterdayStr = yesterday.toISOString().slice(0, 10);
-      const isStreak = data.lastCheckinDate === yesterdayStr;
+      const dayIndex = Math.min(currentStreak - 1, 6);
+      const reward = DAY_REWARDS[dayIndex];
+      if (userDoc.exists) {
+        const d = userDoc.data()!;
+        t.update(userRef, {
+          balance: (d.balance || 0) + reward,
+          totalBonusReceived: (d.totalBonusReceived || 0) + reward,
+          updatedAt: now,
+        });
+      } else {
+        t.set(userRef, {
+          uid: ctx.user.uid,
+          balance: reward,
+          totalPurchased: 0,
+          totalSpent: 0,
+          totalBonusReceived: reward,
+          totalLoarPurchases: 0,
+          totalFiatPurchases: 0,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
+      return { reward, currentStreak, dayIndex };
+    });
 
-      currentStreak = isStreak ? ((data.currentStreak as number) || 0) + 1 : 1;
-
-      await streakRef.update({
-        lastCheckinDate: todayStr,
-        currentStreak,
-        longestStreak: Math.max((data.longestStreak as number) || 0, currentStreak),
-        totalCheckins: ((data.totalCheckins as number) || 0) + 1,
-        updatedAt: now,
-      });
-    } else {
-      await streakRef.set({
-        userId: ctx.user.uid,
-        lastCheckinDate: todayStr,
-        currentStreak: 1,
-        longestStreak: 1,
-        totalCheckins: 1,
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
-
-    const dayIndex = Math.min(currentStreak - 1, 6);
-    const reward = DAY_REWARDS[dayIndex];
-
-    // Grant $LOAR tokens
-    const creditsCol = db.collection('userCredits');
-    const userRef = creditsCol.doc(ctx.user.uid);
-    const userDoc = await userRef.get();
-
-    if (userDoc.exists) {
-      const d = userDoc.data()!;
-      await userRef.update({
-        balance: (d.balance || 0) + reward,
-        totalBonusReceived: (d.totalBonusReceived || 0) + reward,
-        updatedAt: now,
-      });
-    } else {
-      await userRef.set({
-        uid: ctx.user.uid,
-        balance: reward,
-        totalPurchased: 0,
-        totalSpent: 0,
-        totalBonusReceived: reward,
-        totalLoarPurchases: 0,
-        totalFiatPurchases: 0,
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
-
-    return { ok: true, reward, currentStreak, dayIndex };
+    return { ok: true, ...outcome };
   }),
 
   /**

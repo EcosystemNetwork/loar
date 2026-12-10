@@ -10,7 +10,7 @@
 import { createPublicClient, http, type Hash } from 'viem';
 import { mainnet, sepolia } from 'viem/chains';
 import { db } from '../lib/firebase';
-import { resolvePaymentChainId } from '../lib/payment-chains';
+import { canonicalOnchainRef, resolvePaymentChainId } from '../lib/payment-chains';
 
 // ── Chain clients ──────────────────────────────────────────────────────
 const sepoliaClient = createPublicClient({
@@ -59,10 +59,21 @@ const usedTxCol = () => {
   return db.collection('usedTransactionHashes');
 };
 
-/** Dedup doc id — chain-scoped so the same hash on two chains is distinct, but
- *  one hash on a given chain can only ever be claimed once across ALL flows. */
-function txClaimDocId(chainId: number | undefined, normalizedHash: string): string {
-  return `${chainId ?? sepolia.id}:${normalizedHash}`;
+/**
+ * Dedup doc id — chain-scoped so the same hash on two chains is distinct, but
+ * one hash on a given chain can only ever be claimed once across ALL flows.
+ *
+ * The chain is the chain the receipt is actually read from
+ * (`resolvePaymentChainId`), not the raw caller value. Omitting chainId in
+ * production verifies on mainnet; recording that claim under Sepolia would
+ * leave the mainnet slot empty for a second product.
+ */
+export function txClaimDocId(chainId: number | undefined, txHash: string): string {
+  const hash = canonicalOnchainRef(txHash);
+  if (!/^0x[0-9a-f]{64}$/.test(hash)) {
+    throw new Error('Invalid transaction hash format');
+  }
+  return `${resolvePaymentChainId(chainId)}:${hash}`;
 }
 
 /**
@@ -88,11 +99,9 @@ export async function claimTxHash(params: {
   /** `reject` throws even when the same user retries the same purpose. */
   replay?: 'allow' | 'reject';
 }): Promise<void> {
-  if (!params.txHash || !params.txHash.startsWith('0x') || params.txHash.length !== 66) {
-    throw new Error('Invalid transaction hash format');
-  }
-  const normalizedHash = params.txHash.toLowerCase();
-  const ref = usedTxCol().doc(txClaimDocId(params.chainId, normalizedHash));
+  const docId = txClaimDocId(params.chainId, params.txHash);
+  const resolvedChainId = Number(docId.slice(0, docId.indexOf(':')));
+  const ref = usedTxCol().doc(docId);
   await db.runTransaction(async (t) => {
     const snap = await t.get(ref);
     if (snap.exists) {
@@ -113,7 +122,7 @@ export async function claimTxHash(params: {
     t.set(ref, {
       purpose: params.purpose,
       callerUid: params.callerUid,
-      chainId: params.chainId ?? sepolia.id,
+      chainId: resolvedChainId,
       claimedAt: new Date(),
     });
   });
@@ -132,24 +141,25 @@ export async function getSuccessfulTx(
   if (!txHash || !txHash.startsWith('0x') || txHash.length !== 66) {
     throw new Error('Invalid transaction hash format');
   }
-  const normalizedHash = txHash.toLowerCase();
-  const client = getChainClient(chainId);
+  const resolvedChainId = resolvePaymentChainId(chainId);
+  const normalizedHash = canonicalOnchainRef(txHash);
+  const client = getChainClient(resolvedChainId);
   let receipt: any;
   let tx: any;
   try {
     [receipt, tx] = await Promise.all([
       getCachedOrFetch<any>(
-        `receipt-${normalizedHash}`,
+        `receipt-${resolvedChainId}-${normalizedHash}`,
         () => client.getTransactionReceipt({ hash: normalizedHash as Hash }) as Promise<any>
       ),
       getCachedOrFetch<any>(
-        `tx-${normalizedHash}`,
+        `tx-${resolvedChainId}-${normalizedHash}`,
         () => client.getTransaction({ hash: normalizedHash as Hash }) as Promise<any>
       ),
     ]);
   } catch {
     throw new Error(
-      `Transaction not found on ${chainId === 1 ? 'Ethereum' : 'Sepolia'}. Confirm it has been broadcast and included in a block.`
+      `Transaction not found on ${resolvedChainId === mainnet.id ? 'Ethereum' : 'Sepolia'}. Confirm it has been broadcast and included in a block.`
     );
   }
   if (receipt.status !== 'success') {
@@ -262,10 +272,12 @@ export async function verifyAndClaimTx(
     typeof bindingOrChainId === 'number' ? { chainId: bindingOrChainId } : (bindingOrChainId ?? {});
   const chainId = binding.chainId;
 
-  const normalizedHash = txHash.toLowerCase();
+  const claimDocId = txClaimDocId(chainId, txHash);
+  const resolvedChainId = Number(claimDocId.slice(0, claimDocId.indexOf(':')));
+  const normalizedHash = canonicalOnchainRef(txHash);
 
   // 1. Deduplication — cheap pre-check (the authoritative atomic claim is step 4)
-  const existingDoc = await usedTxCol().doc(txClaimDocId(chainId, normalizedHash)).get();
+  const existingDoc = await usedTxCol().doc(claimDocId).get();
   if (existingDoc.exists) {
     const data = existingDoc.data()!;
     throw new Error(
@@ -274,19 +286,19 @@ export async function verifyAndClaimTx(
   }
 
   // 2. On-chain verification — tx must exist and succeed
-  const client = getChainClient(chainId);
-  const chainName = chainId === 1 ? 'Ethereum' : 'Sepolia';
+  const client = getChainClient(resolvedChainId);
+  const chainName = resolvedChainId === mainnet.id ? 'Ethereum' : 'Sepolia';
 
   let receipt: any;
   let tx: any;
   try {
     [receipt, tx] = await Promise.all([
       getCachedOrFetch<any>(
-        `receipt-${normalizedHash}`,
+        `receipt-${resolvedChainId}-${normalizedHash}`,
         () => client.getTransactionReceipt({ hash: normalizedHash as Hash }) as Promise<any>
       ),
       getCachedOrFetch<any>(
-        `tx-${normalizedHash}`,
+        `tx-${resolvedChainId}-${normalizedHash}`,
         () => client.getTransaction({ hash: normalizedHash as Hash }) as Promise<any>
       ),
     ]);
@@ -354,7 +366,7 @@ export async function verifyAndClaimTx(
   if (binding.assertReceipt) binding.assertReceipt(receipt, tx);
 
   // 4. Atomically claim the txHash (cross-flow dedup authority).
-  await claimTxHash({ txHash, purpose, callerUid, chainId });
+  await claimTxHash({ txHash: normalizedHash, purpose, callerUid, chainId: resolvedChainId });
 
   return { receipt, tx };
 }
