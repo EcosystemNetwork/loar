@@ -96,3 +96,46 @@ export function recordAssetEventAsync(input: RecordAssetEventInput): void {
     console.error('[lineage] recordAssetEventAsync error:', err)
   );
 }
+
+/**
+ * Remix linking. `remixOf` is client-supplied, so it is only trusted when it
+ * names an existing, completed asset event; anything else records the asset
+ * as an unlinked root. A verified remix is recorded as a `variation` child of
+ * the source, which also routes royalty splits to the source's creators
+ * (see services/royalty-splits/resolver.ts).
+ */
+export async function verifyRemixParent(
+  remixOf: string | null | undefined
+): Promise<string | null> {
+  if (!db || !remixOf) return null;
+  try {
+    const doc = await assetEventsCol().doc(remixOf).get();
+    if (!doc.exists) return null;
+    const parent = doc.data() as AssetEvent;
+    return parent.status === 'completed' ? remixOf : null;
+  } catch (err) {
+    console.error('[lineage] verifyRemixParent failed:', err);
+    return null;
+  }
+}
+
+/** recordAssetEventAsync, linking the event under `remixOf` when it verifies. */
+export function recordRemixAwareEventAsync(
+  input: RecordAssetEventInput,
+  remixOf: string | null | undefined
+): void {
+  if (!remixOf) return recordAssetEventAsync(input);
+  verifyRemixParent(remixOf)
+    .then((parentAssetId) =>
+      recordAssetEvent(
+        parentAssetId
+          ? {
+              ...input,
+              parentAssetId,
+              kind: input.kind === 'generate' ? 'variation' : input.kind,
+            }
+          : input
+      )
+    )
+    .catch((err) => console.error('[lineage] recordRemixAwareEventAsync error:', err));
+}

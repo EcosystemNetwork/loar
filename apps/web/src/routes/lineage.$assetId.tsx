@@ -32,6 +32,7 @@ import {
   Shield,
   ExternalLink,
 } from 'lucide-react';
+import { RemixLinkButton } from '@/components/RemixButton';
 
 export const Route = createFileRoute('/lineage/$assetId')({
   component: LineagePage,
@@ -164,14 +165,17 @@ function EventCard({ event, highlighted }: { event: AssetEvent; highlighted?: bo
             </Badge>
           )}
         </div>
-        <Link
-          to="/lineage/$assetId"
-          params={{ assetId: event.assetId }}
-          className="text-xs text-muted-foreground hover:text-cyan-400 flex items-center gap-1"
-          aria-label="Open this event"
-        >
-          <ExternalLink className="h-3 w-3" />
-        </Link>
+        <div className="flex items-center gap-2">
+          <RemixLinkButton event={event} />
+          <Link
+            to="/lineage/$assetId"
+            params={{ assetId: event.assetId }}
+            className="text-xs text-muted-foreground hover:text-cyan-400 flex items-center gap-1"
+            aria-label="Open this event"
+          >
+            <ExternalLink className="h-3 w-3" />
+          </Link>
+        </div>
       </div>
 
       <AssetPreview event={event} />

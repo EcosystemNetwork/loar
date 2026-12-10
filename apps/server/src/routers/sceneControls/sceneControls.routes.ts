@@ -22,7 +22,14 @@ import {
 import { translateCameraPreset } from '../../services/scene-controls/camera';
 import { listStylePresets } from '../../services/scene-controls/styles';
 import { listVfxPresets, buildVfxFilterChain } from '../../services/scene-controls/vfx';
-import { listViralPresets, getViralPreset } from '../../services/scene-controls/viral-presets';
+import {
+  listViralPresets,
+  getViralPreset,
+  buildViralPresetPrompt,
+} from '../../services/scene-controls/viral-presets';
+import { validateManualSelection } from '../../services/video-models/router';
+import { getModelById } from '../../services/video-models/registry';
+import { resolveProviderKey, type SecretProvider } from '../../lib/byok';
 
 // ── Collection refs ──────────────────────────────────────────────────
 
@@ -74,6 +81,64 @@ export const sceneControlsRouter = router({
    * Returns null if the id is unknown so the client can surface a clean error
    * instead of crashing the generate request.
    */
+  prepareViralPreset: publicProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        mode: z.enum(['text_to_video', 'image_to_video']),
+        userPrompt: z.string().max(4000).optional(),
+        durationSec: z.number().min(1).max(20).default(5),
+      })
+    )
+    .query(async ({ input, ctx }) => {
+      const preset = getViralPreset(input.id);
+      if (!preset) return null;
+
+      // Use the preset's tuned model only when it can actually run this
+      // request — enabled, healthy, and the caller has a BYOK key for its
+      // provider. Manual routing never falls back, so anything less goes to
+      // auto routing instead.
+      let routing:
+        | { routingMode: 'manual'; selectedModelId: string; resolution: string }
+        | { routingMode: 'auto'; resolution: string } = {
+        routingMode: 'auto',
+        resolution: '720p',
+      };
+      if (preset.preferredModel) {
+        const modelId =
+          input.mode === 'image_to_video' ? preset.preferredModel.i2v : preset.preferredModel.t2v;
+        const check = validateManualSelection(modelId, {
+          mode: input.mode,
+          durationSec: input.durationSec,
+          resolution: preset.preferredModel.resolution,
+          audio: false,
+        });
+        const provider = getModelById(modelId)?.provider;
+        const hasKey =
+          check.valid && provider
+            ? Boolean(await resolveProviderKey(ctx.user?.uid, provider as SecretProvider))
+            : false;
+        if (check.valid && hasKey) {
+          routing = {
+            routingMode: 'manual',
+            selectedModelId: modelId,
+            resolution: preset.preferredModel.resolution,
+          };
+        }
+      }
+
+      return {
+        prompt: buildViralPresetPrompt(preset, {
+          userPrompt: input.userPrompt,
+          hasImage: input.mode === 'image_to_video',
+        }),
+        cameraPreset: preset.camera,
+        cameraIntensity: preset.cameraIntensity,
+        stylePreset: preset.style,
+        ...routing,
+      };
+    }),
+
   getViralPreset: publicProcedure.input(z.object({ id: z.string() })).query(({ input }) => {
     const preset = getViralPreset(input.id);
     if (!preset) return null;

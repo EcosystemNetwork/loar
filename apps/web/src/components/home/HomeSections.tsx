@@ -53,6 +53,7 @@ import type { FirestoreUniverse } from '@/types/firestore';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { RemixAssetButton } from '@/components/RemixButton';
 
 /* ──────────────────────────────────────────
  * Utility: horizontal scroll row with arrows
@@ -1132,8 +1133,8 @@ export function CommunityCreations() {
     <section className="py-6">
       <SectionHeader
         icon={Sparkles}
-        title="Community Creations"
-        subtitle="Published by creators"
+        title="Remix the community"
+        subtitle="Tap Remix on anything to make your own version"
         action={
           <Link to="/discover">
             <Button
@@ -1166,81 +1167,86 @@ export function ContentCard({ item }: { item: any }) {
   const is3D = item.mediaType === '3d';
 
   return (
-    <Link
-      to="/lineage/$assetId"
-      params={{ assetId: item.id }}
-      className="group flex-shrink-0 w-[180px] md:w-[200px]"
-    >
-      <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-muted mb-2 ring-1 ring-white/5 group-hover:ring-primary/60 transition-all duration-300 group-hover:scale-[1.03] group-hover:shadow-xl group-hover:shadow-primary/20">
-        {is3D ? (
-          item.thumbnailUrl ? (
-            <SmartImage
-              src={item.thumbnailUrl}
-              alt=""
-              sizes="(max-width: 768px) 50vw, 320px"
-              className="w-full h-full"
-            />
+    <div className="group relative flex-shrink-0 w-[180px] md:w-[200px]">
+      <Link to="/lineage/$assetId" params={{ assetId: item.id }} className="block">
+        <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-muted mb-2 ring-1 ring-white/5 group-hover:ring-primary/60 transition-all duration-300 group-hover:scale-[1.03] group-hover:shadow-xl group-hover:shadow-primary/20">
+          {is3D ? (
+            item.thumbnailUrl ? (
+              <SmartImage
+                src={item.thumbnailUrl}
+                alt=""
+                sizes="(max-width: 768px) 50vw, 320px"
+                className="w-full h-full"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center relative">
+                <div className="absolute inset-0 bg-gradient-to-br from-amber-500/15 to-rose-500/15" />
+                <Box className="relative h-10 w-10 text-amber-200/70" />
+              </div>
+            )
+          ) : item.thumbnailUrl || item.mediaUrl ? (
+            isVideo && item.mediaUrl ? (
+              <HomeEpisodeVideo videoUrl={item.mediaUrl} thumbnailUrl={item.thumbnailUrl} />
+            ) : (
+              <SmartImage
+                src={item.thumbnailUrl || item.mediaUrl}
+                alt=""
+                sizes="(max-width: 768px) 50vw, 320px"
+                className="w-full h-full"
+              />
+            )
           ) : (
-            <div className="w-full h-full flex items-center justify-center relative">
-              <div className="absolute inset-0 bg-gradient-to-br from-amber-500/15 to-rose-500/15" />
-              <Box className="relative h-10 w-10 text-amber-200/70" />
+            <div className="w-full h-full bg-gradient-to-br from-amber-900/80 via-stone-900 to-stone-950" />
+          )}
+
+          {/* Gradient overlay */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-80 group-hover:opacity-90 transition-opacity" />
+
+          {/* Hover play for videos */}
+          {isVideo && (
+            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
+              <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center border border-white/30">
+                <Play className="h-5 w-5 text-white fill-white ml-0.5" />
+              </div>
             </div>
-          )
-        ) : item.thumbnailUrl || item.mediaUrl ? (
-          isVideo && item.mediaUrl ? (
-            <HomeEpisodeVideo videoUrl={item.mediaUrl} thumbnailUrl={item.thumbnailUrl} />
-          ) : (
-            <SmartImage
-              src={item.thumbnailUrl || item.mediaUrl}
-              alt=""
-              sizes="(max-width: 768px) 50vw, 320px"
-              className="w-full h-full"
-            />
-          )
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-amber-900/80 via-stone-900 to-stone-950" />
-        )}
+          )}
 
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-80 group-hover:opacity-90 transition-opacity" />
-
-        {/* Hover play for videos */}
-        {isVideo && (
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
-            <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center border border-white/30">
-              <Play className="h-5 w-5 text-white fill-white ml-0.5" />
+          {/* Bottom badges */}
+          <div className="absolute bottom-0 left-0 right-0 p-3">
+            <div className="flex gap-1.5 mb-1 flex-wrap">
+              <span className="text-[10px] font-semibold bg-primary/90 text-white px-1.5 py-0.5 rounded capitalize">
+                {item.mediaType?.replace('-', ' ') || 'Content'}
+              </span>
+              {item.classification === 'original' && (
+                <span className="text-[10px] font-semibold bg-green-500/90 text-white px-1.5 py-0.5 rounded">
+                  Original
+                </span>
+              )}
+              {(item.views ?? 0) > 0 && (
+                <span className="text-[10px] font-semibold bg-white/20 text-white px-1.5 py-0.5 rounded">
+                  <Eye className="inline h-2.5 w-2.5 mr-0.5" />
+                  {item.views}
+                </span>
+              )}
             </div>
-          </div>
-        )}
-
-        {/* Bottom badges */}
-        <div className="absolute bottom-0 left-0 right-0 p-3">
-          <div className="flex gap-1.5 mb-1 flex-wrap">
-            <span className="text-[10px] font-semibold bg-primary/90 text-white px-1.5 py-0.5 rounded capitalize">
-              {item.mediaType?.replace('-', ' ') || 'Content'}
-            </span>
-            {item.classification === 'original' && (
-              <span className="text-[10px] font-semibold bg-green-500/90 text-white px-1.5 py-0.5 rounded">
-                Original
-              </span>
-            )}
-            {(item.views ?? 0) > 0 && (
-              <span className="text-[10px] font-semibold bg-white/20 text-white px-1.5 py-0.5 rounded">
-                <Eye className="inline h-2.5 w-2.5 mr-0.5" />
-                {item.views}
-              </span>
-            )}
           </div>
         </div>
-      </div>
 
-      <h3 className="font-semibold text-sm text-foreground truncate group-hover:text-primary transition-colors px-0.5">
-        {item.title}
-      </h3>
-      <p className="text-xs text-muted-foreground truncate px-0.5">
-        {item.description || 'Community creation'}
-      </p>
-    </Link>
+        <h3 className="font-semibold text-sm text-foreground truncate group-hover:text-primary transition-colors px-0.5">
+          {item.title}
+        </h3>
+        <p className="text-xs text-muted-foreground truncate px-0.5">
+          {item.description || 'Community creation'}
+        </p>
+      </Link>
+      <div className="absolute right-2 top-2 z-10 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">
+        <RemixAssetButton
+          assetId={item.id}
+          mediaType={item.mediaType}
+          fallbackPrompt={item.description}
+        />
+      </div>
+    </div>
   );
 }
 

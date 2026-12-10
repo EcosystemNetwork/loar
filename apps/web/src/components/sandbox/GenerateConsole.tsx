@@ -45,6 +45,7 @@ import {
   T2V_CAPABLE_MODELS,
   IMAGE_SIZES,
   MODEL_REGISTRY_MAP,
+  videoModelFromRegistryId,
   MAX_CONCURRENT_GENS,
   QUEUE_MAX_PERSISTED,
   QUEUE_STORAGE_KEY,
@@ -159,6 +160,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { resolveIpfsUrl } from '@/utils/ipfs-url';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { cn } from '@/lib/utils';
+import { EffectsGallery } from '@/components/sandbox/EffectsGallery';
+import type { EffectTemplate } from '@/lib/effect-templates';
 
 export type GenerateConsoleVariant = 'full' | 'console';
 
@@ -176,6 +179,18 @@ export interface GenerateConsoleProps {
    */
   initialImageUrl?: string;
   initialPrompt?: string;
+  /**
+   * Preselect a model by registry id (Remix). Image mode uses it as the manual
+   * image model; video mode maps it back to its model family. Unknown ids are
+   * ignored and the console falls back to its defaults.
+   */
+  initialModelId?: string;
+  /**
+   * Lineage id of the asset being remixed. Sent as `remixOf` on image/video
+   * generations so the result links under the source (and shares royalties
+   * with its creators) until the user dismisses the Remix chip.
+   */
+  initialRemixOf?: string;
 }
 
 const WORLD_KINDS: WorldKind[] = [
@@ -355,6 +370,8 @@ export function GenerateConsole({
   initialMode,
   initialImageUrl,
   initialPrompt,
+  initialModelId,
+  initialRemixOf,
 }: GenerateConsoleProps) {
   const isConsole = variant === 'console';
   const { isAuthenticated, isAuthenticating, address } = useWalletAuth();
@@ -378,9 +395,17 @@ export function GenerateConsole({
   const [seed, setSeed] = useState<number | null>(null);
   const [stylePreset, setStylePreset] = useState<StylePresetId | null>(null);
   const [imageSize, setImageSize] = useState<ImageSize>('landscape_16_9');
-  const [videoModel, setVideoModel] = useState<VideoModel>('seedance');
-  const [imageModel, setImageModel] = useState<string>('');
+  const [videoModel, setVideoModel] = useState<VideoModel>(
+    () => (initialMode === 'video' && videoModelFromRegistryId(initialModelId)) || 'seedance'
+  );
+  const [imageModel, setImageModel] = useState<string>(() =>
+    initialMode !== 'video' && initialModelId ? initialModelId : ''
+  );
   const [variations, setVariations] = useState<number>(1);
+  const [remixOf, setRemixOf] = useState<string | null>(initialRemixOf ?? null);
+  // Read inside the generation callbacks without widening their deps.
+  const remixOfRef = useRef(remixOf);
+  remixOfRef.current = remixOf;
   const [referenceImage, setReferenceImage] = useState<{
     url: string;
     prompt: string;
@@ -883,6 +908,7 @@ export function GenerateConsole({
           ...(typeof opts.seed === 'number' ? { seed: opts.seed } : {}),
           routingMode: opts.imageModel ? 'manual' : 'auto',
           ...(opts.imageModel ? { selectedModelId: opts.imageModel } : {}),
+          ...(remixOfRef.current ? { remixOf: remixOfRef.current } : {}),
         });
         const url = result.imageUrls?.[0];
         if (!url) throw new Error('No image returned');
@@ -969,6 +995,7 @@ export function GenerateConsole({
           ...(opts.cameraPreset && opts.cameraIntensity
             ? { cameraIntensity: opts.cameraIntensity }
             : {}),
+          ...(remixOfRef.current ? { remixOf: remixOfRef.current } : {}),
         });
         // Queued server-side (Redis) → returns just an id; inline → returns the url.
         const url = await resolveVideoResult(r, {
@@ -1706,6 +1733,35 @@ export function GenerateConsole({
     [autoSaveDraft]
   );
 
+  // ── Effects: one-click templates ("photo in, effect out") ─────────
+  const [activeEffectId, setActiveEffectId] = useState<string | null>(null);
+  const pendingEffectRef = useRef<EffectTemplate | null>(null);
+  const effectFileInputRef = useRef<HTMLInputElement>(null);
+  const applyEffect = useCallback(
+    (effect: EffectTemplate) => {
+      setWorldKind(null);
+      setMode(effect.mode);
+      setPromptFor(effect.mode, effect.prompt);
+      if (effect.mode === 'video') {
+        setVideoModel(videoModelFromRegistryId(effect.modelId) ?? 'seedance');
+      } else {
+        setImageModel(effect.modelId);
+      }
+      setActiveEffectId(effect.id);
+      pendingEffectRef.current = effect;
+      const refMode: ReferenceMode = effect.mode === 'video' ? 'animate' : 'style';
+      if (referenceImage) {
+        // Already have a photo attached — reuse it, just retarget its role.
+        setReferenceImage({ ...referenceImage, mode: refMode });
+        toast(`${effect.name} ready — hit Generate`, { duration: 2500 });
+      } else {
+        toast(`Pick a photo for ${effect.name}`, { duration: 2500 });
+        effectFileInputRef.current?.click();
+      }
+    },
+    [referenceImage, setPromptFor]
+  );
+
   const onRefDrop = useCallback(
     (e: React.DragEvent<HTMLDivElement>) => {
       e.preventDefault();
@@ -2089,6 +2145,24 @@ export function GenerateConsole({
         </button>
       </span>
     ) : null;
+  const remixChip = remixOf ? (
+    <span
+      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 pl-2.5 pr-1 text-xs"
+      title="Results link to the original and share royalties with its creator"
+    >
+      <Wand2 className="h-3 w-3 text-violet-400" />
+      <span className="font-medium">Remixing</span>
+      <button
+        type="button"
+        onClick={() => setRemixOf(null)}
+        title="Stop remixing — generate as a new original"
+        aria-label="Stop remixing"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full hover:bg-violet-500/20"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  ) : null;
   const attachPill = (label: string, accept: string, uploadMode: ReferenceMode, title: string) => (
     <>
       <button
@@ -2581,6 +2655,7 @@ export function GenerateConsole({
                                     ? 'Add a first-frame image, or a video to import for restyle/extend/interpolate — or drop it on the prompt'
                                     : 'Add a style reference image — or drop it on the prompt'
                                 )}
+                            {remixChip}
                             <button
                               type="button"
                               className={TOOL_PILL}
@@ -2695,6 +2770,24 @@ export function GenerateConsole({
                           ))}
                         </div>
                       )}
+
+                      <EffectsGallery
+                        onPick={applyEffect}
+                        activeId={activeEffectId}
+                        disabled={isUploadingRef}
+                      />
+                      <input
+                        ref={effectFileInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          const effect = pendingEffectRef.current;
+                          if (f) uploadAsset(f, effect?.mode === 'video' ? 'animate' : 'style');
+                          e.target.value = '';
+                        }}
+                      />
 
                       {/* Settings */}
                       <div className="flex flex-wrap gap-4">

@@ -134,7 +134,8 @@ async function processGenerationBody(
       if (input.stylePreset) {
         input.prompt = applyStyleToPrompt(input.prompt, input.stylePreset);
       }
-      if (input.cameraPreset && model.provider !== 'bytedance') {
+      // ByteDance returns an empty suffix except for trick shots.
+      if (input.cameraPreset) {
         const cam = translateCameraPreset(
           model.provider,
           input.cameraPreset,

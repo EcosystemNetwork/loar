@@ -57,7 +57,7 @@ import {
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
 import { buildGenerationContext } from '../../services/wiki-context';
 import { publishToGallery, buildGalleryDoc } from '../../lib/gallery-publish';
-import { recordAssetEventAsync } from '../../services/lineage';
+import { recordRemixAwareEventAsync } from '../../services/lineage';
 import { reserveClientToken } from '../../lib/jobIdempotency';
 import { enqueueWebhook, validateWebhookUrl } from '../../lib/webhooks';
 import { withProviderRateLimit } from '../../lib/rate-limit';
@@ -111,6 +111,8 @@ const generationModeSchema = z.enum(['text_to_video', 'image_to_video']);
 
 export const generateInputSchema = z.object({
   prompt: z.string().min(1, 'Prompt is required'),
+  /** Lineage id of the asset this generation remixes (Remix button). Verified server-side. */
+  remixOf: z.string().min(1).max(128).optional(),
   imageUrl: z.string().url().optional(),
   mode: generationModeSchema,
   durationSec: z.number().min(1).max(20).default(5),
@@ -311,8 +313,10 @@ async function dispatchGenerationInner(
     input.prompt = applyStyleToPrompt(input.prompt, input.stylePreset as StylePresetId);
   }
 
-  // ── Scene Controls: Apply camera as prompt suffix for non-structured providers ──
-  if (input.cameraPreset && model.provider !== 'bytedance') {
+  // ── Scene Controls: Apply camera as prompt suffix ──
+  // ByteDance gets native camera params (buildByteDanceOptions) and an empty
+  // suffix for plain moves; trick shots return a suffix for every provider.
+  if (input.cameraPreset) {
     const cameraResult = translateCameraPreset(
       model.provider,
       input.cameraPreset as CameraPresetId,
@@ -1812,27 +1816,30 @@ export const generationRouter = router({
         }).catch((err) => console.error('[video] gallery publish failed:', err.message));
 
         // PRD 10: generate lineage event
-        recordAssetEventAsync({
-          assetId: generationId,
-          parentAssetId: null,
-          kind: 'generate',
-          tool: finalModelId,
-          step: input.mode === 'image_to_video' ? 'image_to_video' : 'text_to_video',
-          prompt: originalPrompt,
-          promptRefs: input.imageUrl
-            ? [{ kind: 'image', url: input.imageUrl }]
-            : (resolvedCastUrls?.map((url) => ({ kind: 'identity' as const, url })) ?? []),
-          modelId: finalModelId,
-          modelProvider: model.provider,
-          creditCost: creditsCharged,
-          latencyMs,
-          creatorUid: ctx.user.uid,
-          creatorAddress: ctx.user.address ?? null,
-          universeId: input.universeId ?? null,
-          outputUrl: finalVideoUrl,
-          outputKind: 'video',
-          status: 'completed',
-        });
+        recordRemixAwareEventAsync(
+          {
+            assetId: generationId,
+            parentAssetId: null,
+            kind: 'generate',
+            tool: finalModelId,
+            step: input.mode === 'image_to_video' ? 'image_to_video' : 'text_to_video',
+            prompt: originalPrompt,
+            promptRefs: input.imageUrl
+              ? [{ kind: 'image', url: input.imageUrl }]
+              : (resolvedCastUrls?.map((url) => ({ kind: 'identity' as const, url })) ?? []),
+            modelId: finalModelId,
+            modelProvider: model.provider,
+            creditCost: creditsCharged,
+            latencyMs,
+            creatorUid: ctx.user.uid,
+            creatorAddress: ctx.user.address ?? null,
+            universeId: input.universeId ?? null,
+            outputUrl: finalVideoUrl,
+            outputKind: 'video',
+            status: 'completed',
+          },
+          input.remixOf
+        );
 
         if (validatedWebhookUrl) {
           void enqueueWebhook({

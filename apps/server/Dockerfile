@@ -78,7 +78,9 @@ RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
 # Nuke the prepare script so pnpm doesn't try to run husky (a devDep not installed in --prod)
 # This preserves all other lifecycle scripts (postinstall for native addons like keccak)
 RUN npm pkg set scripts.prepare="echo skip"
-RUN pnpm install --frozen-lockfile --prod
+# Filter to the server and its workspace deps: an unfiltered --prod install also
+# pulls every other workspace member's runtime deps (web's React/three/wagmi stack, etc.).
+RUN pnpm install --frozen-lockfile --prod --filter "server..."
 
 # Copy built application
 COPY --from=builder /app/apps/server/dist ./apps/server/dist

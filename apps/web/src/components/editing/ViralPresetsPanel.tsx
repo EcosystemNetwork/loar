@@ -1,9 +1,11 @@
 /**
- * Viral Presets Panel — one-click branded camera/style/shot combos.
+ * Viral Presets Panel — one-click trick shots and branded camera/style/shot combos.
  *
  * Loads the preset catalog from `sceneControls.listViralPresets` and renders
- * it as a card grid. Clicking a card fires `generation.generate` with the
- * preset's underlying primitives pre-filled (image_to_video if an image is
+ * it as a grid of preview cards (looping clip when the preset has one).
+ * Clicking a card asks `sceneControls.prepareViralPreset` for generate-ready
+ * params (prompt, camera, style, and the preset's tuned model when it's
+ * available) and fires `generation.generate` (image_to_video if an image is
  * loaded in the editor, text_to_video otherwise).
  *
  * VFX presets are surfaced on the card for transparency but applied as a
@@ -12,7 +14,7 @@
  * through the prompt-expansion path, which is the dominant visual effect.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
 import { resolveVideoResult } from '@/lib/generation-job';
@@ -34,6 +36,7 @@ type ViralPresetListItem = {
   label: string;
   tagline: string;
   category: string;
+  previewUrl: string | null;
   cameraLabel: string;
   styleLabel: string;
   shotLabel: string;
@@ -41,6 +44,7 @@ type ViralPresetListItem = {
 };
 
 const CATEGORY_TINT: Record<string, string> = {
+  trick: 'bg-orange-500/10 text-orange-300 border-orange-500/30',
   action: 'bg-red-500/10 text-red-300 border-red-500/30',
   cinematic: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
   social: 'bg-pink-500/10 text-pink-300 border-pink-500/30',
@@ -66,31 +70,30 @@ export function ViralPresetsPanel({ imageUrl, onComplete }: ViralPresetsPanelPro
 
   const apply = useMutation({
     mutationFn: async (presetId: string) => {
-      const preset = await trpcClient.sceneControls.getViralPreset.query({ id: presetId });
-      if (!preset) throw new Error('Preset not found');
-
       const mode = imageUrl ? 'image_to_video' : 'text_to_video';
-      const finalPrompt =
-        prompt.trim() ||
-        (imageUrl
-          ? `${preset.label}: ${preset.tagline.toLowerCase()}`
-          : `${preset.label}. ${preset.tagline}`) +
-          (preset.promptHint ? `, ${preset.promptHint}` : '');
+      const durationSec = 5;
+      const prepared = await trpcClient.sceneControls.prepareViralPreset.query({
+        id: presetId,
+        mode,
+        userPrompt: prompt.trim() || undefined,
+        durationSec,
+      });
+      if (!prepared) throw new Error('Preset not found');
 
       const r: any = await trpcClient.generation.generate.mutate({
-        prompt: finalPrompt,
+        prompt: prepared.prompt,
         mode,
         imageUrl: imageUrl || undefined,
-        durationSec: 5,
-        resolution: '720p',
+        durationSec,
+        resolution: prepared.resolution,
         aspectRatio: '16:9',
         audio: false,
-        routingMode: 'auto',
-        cameraPreset: preset.camera,
-        cameraIntensity: preset.cameraIntensity,
-        stylePresetId: preset.style,
-        shotPresetId: preset.shot,
-      } as any);
+        routingMode: prepared.routingMode,
+        selectedModelId: prepared.routingMode === 'manual' ? prepared.selectedModelId : undefined,
+        cameraPreset: prepared.cameraPreset,
+        cameraIntensity: prepared.cameraIntensity,
+        stylePreset: prepared.stylePreset,
+      });
       // Queued jobs come back as an id — wait for the finished video.
       return { ...r, videoUrl: await resolveVideoResult(r) };
     },
@@ -126,7 +129,7 @@ export function ViralPresetsPanel({ imageUrl, onComplete }: ViralPresetsPanelPro
                 ? 'AI generation is temporarily disabled. Check back soon.'
                 : imageUrl
                   ? 'Click a preset to animate your image with that vibe.'
-                  : 'Load an image in the Input tab for image-to-video, or hit Apply for pure text-to-video.'}
+                  : 'Load an image in the Input tab to animate it, or click a preset for text-to-video.'}
             </p>
           </div>
         </div>
@@ -163,77 +166,124 @@ export function ViralPresetsPanel({ imageUrl, onComplete }: ViralPresetsPanelPro
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2">
-          {visible.map((p) => {
-            const isBusy = generatingId === p.id;
-            return (
-              <Card
-                key={p.id}
-                className={
-                  generationEnabled
-                    ? 'p-3 hover:border-orange-500/50 transition-colors cursor-pointer'
-                    : 'p-3 opacity-50 cursor-not-allowed'
-                }
-                onClick={() => generationEnabled && !apply.isPending && apply.mutate(p.id)}
-              >
-                <div className="flex items-start gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-sm font-semibold">{p.label}</span>
-                      <Badge
-                        variant="outline"
-                        className={`text-[9px] px-1.5 py-0 h-4 capitalize ${
-                          CATEGORY_TINT[p.category] || ''
-                        }`}
-                      >
-                        {p.category}
-                      </Badge>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mb-1.5">{p.tagline}</p>
-                    <div className="flex flex-wrap gap-1">
-                      <Badge variant="secondary" className="text-[9px] px-1.5 py-0 h-4">
-                        {p.cameraLabel}
-                      </Badge>
-                      <Badge variant="secondary" className="text-[9px] px-1.5 py-0 h-4">
-                        {p.styleLabel}
-                      </Badge>
-                      <Badge variant="secondary" className="text-[9px] px-1.5 py-0 h-4">
-                        {p.shotLabel}
-                      </Badge>
-                      {p.vfxLabels.slice(0, 2).map((v) => (
-                        <Badge
-                          key={v}
-                          variant="outline"
-                          className="text-[9px] px-1.5 py-0 h-4 opacity-60"
-                          title="VFX queued for post-process when worker is live"
-                        >
-                          {v}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={apply.isPending}
-                    className="shrink-0 h-7 w-7 p-0"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!apply.isPending) apply.mutate(p.id);
-                    }}
-                  >
-                    {isBusy ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Wand2 className="h-3.5 w-3.5" />
-                    )}
-                  </Button>
-                </div>
-              </Card>
-            );
-          })}
+        <div className="grid grid-cols-2 gap-2">
+          {visible.map((p) => (
+            <PresetCard
+              key={p.id}
+              preset={p}
+              disabled={!generationEnabled}
+              busy={generatingId === p.id}
+              pending={apply.isPending}
+              onApply={() => apply.mutate(p.id)}
+            />
+          ))}
         </div>
       )}
     </div>
+  );
+}
+
+function PresetCard({
+  preset: p,
+  disabled,
+  busy,
+  pending,
+  onApply,
+}: {
+  preset: ViralPresetListItem;
+  disabled: boolean;
+  busy: boolean;
+  pending: boolean;
+  onApply: () => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  // Only play previews that are on screen — a full grid of looping clips
+  // would otherwise decode dozens of videos at once.
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) el.play().catch(() => {});
+        else el.pause();
+      },
+      { threshold: 0.4 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [p.previewUrl]);
+
+  const handleClick = () => {
+    if (!disabled && !pending) onApply();
+  };
+
+  return (
+    <Card
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled || pending}
+      aria-busy={busy}
+      onClick={handleClick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleClick();
+        }
+      }}
+      className={
+        'group relative overflow-hidden p-0 gap-0 transition-colors ' +
+        (disabled
+          ? 'opacity-50 cursor-not-allowed'
+          : 'cursor-pointer hover:border-orange-500/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/60')
+      }
+    >
+      <div className="relative aspect-video bg-gradient-to-br from-orange-500/15 via-muted to-violet-500/15">
+        {p.previewUrl ? (
+          <video
+            ref={videoRef}
+            src={p.previewUrl}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">
+              {p.cameraLabel}
+            </span>
+          </div>
+        )}
+        <Badge
+          variant="outline"
+          className={`absolute left-1.5 top-1.5 text-[9px] px-1.5 py-0 h-4 capitalize backdrop-blur-sm ${
+            CATEGORY_TINT[p.category] || ''
+          }`}
+        >
+          {p.category}
+        </Badge>
+        {busy && (
+          <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+            <Loader2 className="h-5 w-5 animate-spin" />
+          </div>
+        )}
+        {!busy && !disabled && (
+          <div className="absolute inset-0 flex items-center justify-center bg-background/40 opacity-0 transition-opacity group-hover:opacity-100">
+            <span className="flex items-center gap-1 rounded-full bg-orange-500 px-2.5 py-1 text-[10px] font-medium text-white">
+              <Wand2 className="h-3 w-3" /> Use
+            </span>
+          </div>
+        )}
+      </div>
+      <div className="p-2">
+        <p className="text-xs font-semibold leading-tight">{p.label}</p>
+        <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-muted-foreground">
+          {p.tagline}
+        </p>
+      </div>
+    </Card>
   );
 }

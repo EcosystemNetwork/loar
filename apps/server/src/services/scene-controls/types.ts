@@ -98,6 +98,70 @@ export const CAMERA_PRESETS = {
     category: 'dolly',
     description: 'Camera walks toward subject at human pace — POV approach',
   },
+
+  // Trick shots — signature moves that need a full shot description, not just
+  // a direction. These always carry a prompt fragment, even on providers with
+  // native camera control (see TRICK_SHOT_IDS in camera.ts).
+  bullet_time: {
+    label: 'Bullet Time',
+    category: 'trick',
+    description: 'Time freezes mid-action while the camera sweeps around the subject',
+  },
+  dolly_zoom: {
+    label: 'Dolly Zoom',
+    category: 'trick',
+    description: 'Vertigo effect — subject holds size while the background warps',
+  },
+  fpv_dive: {
+    label: 'FPV Dive',
+    category: 'trick',
+    description: 'FPV drone plunges from height and banks toward the subject',
+  },
+  orbit_360: {
+    label: '360° Orbit',
+    category: 'trick',
+    description: 'One full continuous revolution around the subject',
+  },
+  fly_through: {
+    label: 'Fly-Through',
+    category: 'trick',
+    description: 'Camera flies through a gap — window, keyhole, crowd — into the scene',
+  },
+  snorricam: {
+    label: 'Body Cam',
+    category: 'trick',
+    description: 'Camera rigged to the subject; they stay fixed while the world sways',
+  },
+  earth_zoom_out: {
+    label: 'Earth Zoom-Out',
+    category: 'trick',
+    description: 'Continuous pull from the subject up to a view of the whole planet',
+  },
+  rack_focus: {
+    label: 'Rack Focus',
+    category: 'trick',
+    description: 'Focus pulls from foreground to background, revealing a second subject',
+  },
+  super_dolly: {
+    label: 'Super Dolly',
+    category: 'trick',
+    description: 'Long, ultra-smooth accelerating push through the whole scene',
+  },
+  crash_zoom_out: {
+    label: 'Snap Zoom Out',
+    category: 'trick',
+    description: 'Sudden snap-zoom away from the subject to reveal the situation',
+  },
+  car_mount: {
+    label: 'Car Mount',
+    category: 'trick',
+    description: 'Camera rigged to a speeding vehicle, road and scenery streaking past',
+  },
+  head_tracking: {
+    label: 'Lead Track',
+    category: 'trick',
+    description: 'Camera backs up ahead of the walking subject, locked on their face',
+  },
 } as const;
 
 export type CameraPresetId = keyof typeof CAMERA_PRESETS;

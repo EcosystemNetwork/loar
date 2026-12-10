@@ -6,11 +6,17 @@
  *   - 8 SAMPLE outlaws: the NFT base look. Linen smallclothes only, barefoot,
  *     A-pose, one per body type and sex (docs/universes/greenwood/BIBLE.md §5)
  *
- * Re-runnable: entities that already exist (same name in the universe) are skipped.
+ * Re-runnable: entities that already exist (same name) are reused — any without art get it
+ * drawn and saved; samples that already have a puppet job are not re-puppeted.
+ *
+ * Off-chain flow: scripts/create-greenwood-offchain.ts writes the universe + entities
+ * to Firestore first; this script then draws art and runs Tripo on them.
  *
  * Usage:
  *   GREENWOOD_UNIVERSE=0x… pnpm tsx scripts/seed-greenwood-wiki.ts [--only=world|samples] [--puppet]
  *
+ *   --setup-keys  save GOOGLE_API_KEY / TRIPO_API_KEY from .env as the operator's BYOK keys
+ *   --cover       draw universe hero art and print the command that sets it
  *   --puppet  also start a Tripo character-puppet job (T-pose → turnaround → mesh →
  *             biped rig → default clips) for every sample. Needs a Tripo key on the
  *             account; uses paid Tripo credits.
@@ -42,298 +48,12 @@ const ONLY = args.find((a) => a.startsWith('--only='))?.split('=')[1] as
   | 'samples'
   | undefined;
 const PUPPET = args.includes('--puppet');
+const SETUP_KEYS = args.includes('--setup-keys');
+const COVER = args.includes('--cover');
+const NANO_BANANA_MODEL = process.env.NANO_BANANA_MODEL ?? 'nano-banana-pro-google';
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-type Kind = 'person' | 'place' | 'faction' | 'organization' | 'lore';
-
-interface Seed {
-  name: string;
-  kind: Kind;
-  description: string;
-  imagePrompt: string;
-  metadata?: Record<string, unknown>;
-}
-
-const STYLE =
-  'Stylized hand-painted medieval fantasy game art, warm greens and golds, soft natural light, clean readable shapes, no text, no watermark.';
-
-// ── World: places, factions, named characters ─────────────────────────
-const WORLD: Seed[] = [
-  {
-    name: 'The Greenwood',
-    kind: 'place',
-    description:
-      "An ancient forest at the heart of Aldmere, older than the kingdom. The Sheriff's men fear its paths; the stripped and the outlawed call it home. The game's hub region.",
-    imagePrompt: `Vast ancient oak forest, golden light shafts through the canopy, mossy paths, hidden rope bridges between giant trees, drifting pollen. ${STYLE}`,
-  },
-  {
-    name: 'The Hollow Oak',
-    kind: 'place',
-    description:
-      'A colossal hollow oak deep in the Greenwood, the outlaw camp. Lantern-lit platforms, a cookfire, and the stash where every piece of gear taken back from the Sheriff is kept.',
-    imagePrompt: `A colossal hollow oak tree turned into an outlaw camp, lanterns, wooden platforms and ladders, cookfire smoke, racks of bows and stolen armour, dusk. ${STYLE}`,
-  },
-  {
-    name: 'Thornbury Keep',
-    kind: 'place',
-    description:
-      "The Sheriff's stone castle and counting-house, where the Stripping Tithe is stored: chests of coin, heaps of seized boots, cloaks and tools. The final raid.",
-    imagePrompt: `Imposing grey stone castle on a hill, crimson banners, iron portcullis, a counting-house tower, tax carts lined up at the gate, overcast sky. ${STYLE}`,
-  },
-  {
-    name: 'Kingsroad',
-    kind: 'place',
-    description:
-      'The dirt road that cuts through the Greenwood, carrying tax convoys from the villages to Thornbury Keep. Ambush country.',
-    imagePrompt: `Dirt road winding through dense forest, a red-bannered tax wagon with armoured guards, archers hidden in the leaves above. ${STYLE}`,
-  },
-  {
-    name: 'Millbrook',
-    kind: 'place',
-    description:
-      'A poor village of thatched cottages and a watermill, bled dry by the Tithe. The outlaws protect it; quest hub and market.',
-    imagePrompt: `Small medieval village, thatched cottages, a creaking watermill, muddy lanes, villagers in patched clothes, gentle morning light. ${STYLE}`,
-  },
-  {
-    name: 'The Weir',
-    kind: 'place',
-    description:
-      'A narrow log bridge over a river weir. Only one can cross at a time, which makes it the place where outlaws settle disputes with quarterstaffs.',
-    imagePrompt: `Narrow log bridge across a foaming river weir in a forest clearing, mossy stones, morning mist. ${STYLE}`,
-  },
-  {
-    name: 'The Greenwood Outlaws',
-    kind: 'faction',
-    description:
-      'Everyone the Sheriff stripped and drove out. They rob the tax convoys and give the coin back to the villages. Every member arrived with nothing but their linen; everything they wear was taken back. The NFT holders.',
-    imagePrompt: `A crest: a green oak leaf crossed by an arrow on a brown linen banner. ${STYLE}`,
-  },
-  {
-    name: "The Sheriff's Tithe-Men",
-    kind: 'faction',
-    description:
-      'Tax collectors and soldiers in crimson tabards and iron caps who enforce the Stripping Tithe. They carry ledgers, chains and halberds. The main enemy faction.',
-    imagePrompt: `A squad of medieval soldiers in crimson tabards and iron kettle helmets with halberds, a clerk holding a ledger. ${STYLE}`,
-  },
-  {
-    name: 'Abbey of St. Wendel',
-    kind: 'organization',
-    description:
-      'A wealthy monastery that blesses the Tithe and quietly takes a share. Its cellars hold more gold than the villages have seen in a generation. A raid target.',
-    imagePrompt: `Rich stone abbey with stained glass, plump monks counting gold coins by candlelight in a cellar. ${STYLE}`,
-  },
-  {
-    name: 'Wren Ashby',
-    kind: 'person',
-    description:
-      'Captain of the Greenwood Outlaws and the finest archer in Aldmere. The first person ever stripped under the Tithe, for speaking back to the Sheriff in Millbrook square. Quick-witted, reckless, fiercely loyal.',
-    imagePrompt: `Young woman outlaw captain, lean archer build, cropped auburn hair, freckles, green hooded cloak and leather jerkin, longbow, confident half-smile, forest background. ${STYLE}`,
-  },
-  {
-    name: 'Big Tobin',
-    kind: 'person',
-    description:
-      "A giant of a man with a quarterstaff and a soft heart. Lost his smithy to the Tithe. Wren's right hand; nobody crosses the Weir while he holds it.",
-    imagePrompt: `Huge broad-shouldered bearded man, gentle eyes, holding a long quarterstaff, patched brown tunic, standing on a log bridge. ${STYLE}`,
-  },
-  {
-    name: 'Brother Aldo',
-    kind: 'person',
-    description:
-      "A stout runaway friar who walked out of the Abbey of St. Wendel with its secret ledgers. The camp's cook, medic and worst-kept secret.",
-    imagePrompt: `Stout jolly friar with tonsure, brown habit, rope belt, ladle in one hand and a ledger book under his arm, cookfire. ${STYLE}`,
-  },
-  {
-    name: 'Mira Fenn',
-    kind: 'person',
-    description:
-      "A small, wiry tracker and lockpick who grew up poaching the king's deer. Can open any strongbox on a tax wagon before the guards turn around.",
-    imagePrompt: `Small wiry young woman, dark braided hair, sharp eyes, dark green hood, lockpicks between her fingers, crouching on a branch. ${STYLE}`,
-  },
-  {
-    name: 'Sheriff Morcant Vell',
-    kind: 'person',
-    description:
-      "Ruler of Aldmere in the king's absence and inventor of the Stripping Tithe. Thin, precise and smiling. Keeps a ledger of every debt, and every outlaw's name.",
-    imagePrompt: `Thin sharp-featured man in a black and crimson doublet with a gold chain of office, holding a quill over a ledger, cold smile, castle hall. ${STYLE}`,
-  },
-  {
-    name: 'Sir Garrick Thorne',
-    kind: 'person',
-    description:
-      "The Sheriff's champion: a towering knight in blackened plate who hunts outlaws for sport and keeps their stolen bows as trophies.",
-    imagePrompt: `Towering knight in blackened plate armour with a thorned helm crest, longsword, crimson cape, menacing stance. ${STYLE}`,
-  },
-];
-
-// ── Samples: the NFT base look ────────────────────────────────────────
-const SMALLCLOTHES =
-  'wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories';
-const POSE =
-  'Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, plain light grey studio background, even lighting';
-const SAMPLE_STYLE =
-  'Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark';
-
-interface Sample {
-  name: string;
-  bodyType: 'Archer' | 'Brawler' | 'Rogue' | 'Friar' | 'Ranger';
-  sex: 'male' | 'female';
-  build: string;
-  traits: {
-    skin: string;
-    hair: string;
-    facialHair: string;
-    eyes: string;
-    marks: string;
-    dye: string;
-  };
-}
-
-const SAMPLES: Sample[] = [
-  {
-    name: 'Outlaw #001 (Archer, f)',
-    bodyType: 'Archer',
-    sex: 'female',
-    build: 'young woman, lean athletic archer build, average height',
-    traits: {
-      skin: 'light olive',
-      hair: 'tied-back tail, chestnut',
-      facialHair: 'none',
-      eyes: 'green',
-      marks: 'freckles',
-      dye: 'undyed',
-    },
-  },
-  {
-    name: 'Outlaw #002 (Archer, m)',
-    bodyType: 'Archer',
-    sex: 'male',
-    build: 'young man, lean athletic archer build, average height',
-    traits: {
-      skin: 'deep brown',
-      hair: 'short curls, black',
-      facialHair: 'stubble',
-      eyes: 'brown',
-      marks: 'none',
-      dye: 'undyed',
-    },
-  },
-  {
-    name: 'Outlaw #003 (Brawler, m)',
-    bodyType: 'Brawler',
-    sex: 'male',
-    build: 'big man, broad heavy muscular brawler build, tall, thick arms and neck',
-    traits: {
-      skin: 'fair, ruddy',
-      hair: 'shaved',
-      facialHair: 'short beard, red',
-      eyes: 'blue',
-      marks: 'scar across the eyebrow',
-      dye: 'madder red',
-    },
-  },
-  {
-    name: 'Outlaw #004 (Brawler, f)',
-    bodyType: 'Brawler',
-    sex: 'female',
-    build: 'strong woman, broad heavy muscular brawler build, tall, powerful shoulders',
-    traits: {
-      skin: 'medium brown',
-      hair: 'braided crown, dark brown',
-      facialHair: 'none',
-      eyes: 'hazel',
-      marks: 'woad tattoo on the upper arm',
-      dye: 'undyed',
-    },
-  },
-  {
-    name: 'Outlaw #005 (Rogue, f)',
-    bodyType: 'Rogue',
-    sex: 'female',
-    build: 'young woman, slight wiry rogue build, short',
-    traits: {
-      skin: 'pale',
-      hair: 'cropped, jet black',
-      facialHair: 'none',
-      eyes: 'grey',
-      marks: 'Tithe brand on the shoulder (rare)',
-      dye: 'black (rare)',
-    },
-  },
-  {
-    name: 'Outlaw #006 (Rogue, m)',
-    bodyType: 'Rogue',
-    sex: 'male',
-    build: 'young man, slight wiry rogue build, short',
-    traits: {
-      skin: 'tan',
-      hair: 'tied-back tail, dark blond',
-      facialHair: 'moustache',
-      eyes: 'odd-eyed, one blue one brown (rare)',
-      marks: 'none',
-      dye: 'faded green',
-    },
-  },
-  {
-    name: 'Outlaw #007 (Friar, m)',
-    bodyType: 'Friar',
-    sex: 'male',
-    build:
-      'middle-aged man, stout round friar build with a big belly and strong arms, short-average height',
-    traits: {
-      skin: 'warm brown',
-      hair: 'bald',
-      facialHair: 'short beard, grey',
-      eyes: 'brown',
-      marks: 'none',
-      dye: 'woad blue',
-    },
-  },
-  {
-    name: 'Outlaw #008 (Ranger, f)',
-    bodyType: 'Ranger',
-    sex: 'female',
-    build: 'woman, tall long-limbed rangy ranger build',
-    traits: {
-      skin: 'deep brown',
-      hair: 'braided crown, black',
-      facialHair: 'none',
-      eyes: 'amber',
-      marks: 'freckles',
-      dye: 'gold-trim (legendary)',
-    },
-  },
-];
-
-function sampleSeed(s: Sample): Seed {
-  const t = s.traits;
-  const looks = [
-    `${t.skin} skin`,
-    `hair: ${t.hair} (kept close to the head)`,
-    t.facialHair !== 'none' ? `facial hair: ${t.facialHair}` : null,
-    `${t.eyes} eyes`,
-    t.marks !== 'none' ? t.marks : null,
-  ]
-    .filter(Boolean)
-    .join(', ');
-  const dye = t.dye.replace(/ \(.*\)$/, '');
-  const clothes =
-    dye === 'undyed' ? SMALLCLOTHES : SMALLCLOTHES.replace('undyed off-white', `${dye}-dyed`);
-  return {
-    name: s.name,
-    kind: 'person',
-    description: `Greenwood Outlaws genesis sample, ${s.bodyType} body type (${s.sex}). Stripped by the Tithe and arrived in the Greenwood with nothing but their linen; no equipment yet. Traits: ${looks}; smallclothes dye: ${t.dye}.`,
-    imagePrompt: `Medieval outlaw, ${s.build}, ${looks}, ${clothes}. ${POSE}. ${SAMPLE_STYLE}.`,
-    metadata: {
-      collection: 'Greenwood Outlaws Genesis',
-      sample: true,
-      bodyType: s.bodyType,
-      sex: s.sex,
-      role: `${s.bodyType} (base body)`,
-      traits: t,
-      equipment: [],
-    },
-  };
-}
+import { WORLD, SAMPLES, sampleSeed, type Seed } from './lib/greenwood-canon';
 
 // ── Auth + tRPC helpers ───────────────────────────────────────────────
 function log(step: string, msg: string) {
@@ -403,8 +123,8 @@ async function tRPCQuery<T>(procedure: string, input: unknown, token: string): P
 
 async function existingEntities(
   token: string
-): Promise<Map<string, { id: string; imageUrl?: string }>> {
-  const out = new Map<string, { id: string; imageUrl?: string }>();
+): Promise<Map<string, { id: string; imageUrl?: string; rigged: boolean }>> {
+  const out = new Map<string, { id: string; imageUrl?: string; rigged: boolean }>();
   let cursor: string | undefined;
   do {
     const page = await tRPCQuery<{ entities: any[]; nextCursor: string | null }>(
@@ -412,41 +132,90 @@ async function existingEntities(
       { universeAddress: UNIVERSE_ADDR, limit: 200, ...(cursor ? { cursor } : {}) },
       token
     );
-    for (const e of page.entities) out.set(e.name, { id: e.id, imageUrl: e.imageUrl });
+    for (const e of page.entities)
+      out.set(e.name, {
+        id: e.id,
+        imageUrl: e.imageUrl ?? undefined,
+        rigged: !!(e.metadata?.puppet?.riggedModelUrl || e.metadata?.puppet?.jobId),
+      });
     cursor = page.nextCursor ?? undefined;
   } while (cursor);
   return out;
 }
 
-async function generateArt(seed: Seed, label: string, token: string): Promise<string | null> {
-  try {
-    log(label, 'Generating 2D art...');
-    const img = await tRPCMutate<{
-      imageUrls?: string[];
-      images?: Array<{ url: string }>;
-      url?: string;
-    }>(
-      'image.generate',
-      {
-        prompt: seed.imagePrompt,
-        task: 'text_to_image',
-        // Samples need head-to-feet framing for the T-pose / turnaround steps.
-        imageSize: seed.metadata?.sample ? 'portrait_16_9' : 'square_hd',
-        numImages: 1,
-        routingMode: 'auto',
-        qualityTarget: 'premium',
-        universeId: UNIVERSE_ADDR,
-      },
-      token
-    );
-    const url = img?.imageUrls?.[0] || img?.images?.[0]?.url || img?.url || null;
-    log(label, url ? `Art: ${url.slice(0, 80)}...` : 'No image URL returned');
-    return url;
-  } catch (err: any) {
-    log(label, `Art failed: ${err.message?.slice(0, 150)}`);
-    return null;
+/** Samples: tall full-body frame for T-pose/turnaround. Places/factions: wide. People: square. */
+function sizeFor(seed: Seed): 'portrait_16_9' | 'landscape_16_9' | 'square_hd' {
+  if (seed.metadata?.sample) return 'portrait_16_9';
+  if (seed.kind === 'place' || seed.kind === 'faction' || seed.kind === 'organization')
+    return 'landscape_16_9';
+  return 'square_hd';
+}
+
+async function generateImage(
+  prompt: string,
+  imageSize: string,
+  label: string,
+  token: string
+): Promise<string | null> {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      log(label, `Generating art (${NANO_BANANA_MODEL}, ${imageSize})...`);
+      const img = await tRPCMutate<{ imageUrls?: string[]; modelUsed?: string }>(
+        'image.generate',
+        {
+          prompt,
+          task: 'text_to_image',
+          imageSize,
+          numImages: 1,
+          routingMode: 'manual',
+          selectedModelId: NANO_BANANA_MODEL,
+          allowFallback: true,
+          universeId: UNIVERSE_ADDR,
+        },
+        token
+      );
+      const url = img?.imageUrls?.[0] ?? null;
+      log(label, url ? `Art: ${url.slice(0, 90)}` : 'No image URL returned');
+      return url;
+    } catch (err: any) {
+      const msg = String(err.message ?? err);
+      if (/429|rate.?limit/i.test(msg) && attempt < 3) {
+        log(label, `Rate limited, retrying in ${4 * attempt}s`);
+        await sleep(4000 * attempt);
+        continue;
+      }
+      log(label, `Art failed: ${msg.slice(0, 200)}`);
+      return null;
+    }
+  }
+  return null;
+}
+
+const generateArt = (seed: Seed, label: string, token: string) =>
+  generateImage(seed.imagePrompt, sizeFor(seed), label, token);
+
+/** Save provider keys from .env onto the operator account (BYOK — the server has no fallback). */
+async function setupKeys(token: string) {
+  for (const [provider, env] of [
+    ['google', 'GOOGLE_API_KEY'],
+    ['tripo', 'TRIPO_API_KEY'],
+  ] as const) {
+    const key = process.env[env];
+    if (!key) {
+      log('KEYS', `${env} not set, skipping ${provider}`);
+      continue;
+    }
+    try {
+      await tRPCMutate('providers.upsertKey', { provider, apiKey: key }, token);
+      log('KEYS', `${provider} key saved on ${account.address}`);
+    } catch (err: any) {
+      log('KEYS', `${provider}: ${String(err.message).slice(0, 200)}`);
+    }
   }
 }
+
+const COVER_PROMPT =
+  'Stylized medieval adventure key art for "Greenwood Outlaws". A band of barefoot outlaws in plain linen smallclothes stand at the edge of an ancient sunlit forest, looking down a hill at a red-bannered tax convoy rolling along a dirt road toward a stone castle on the horizon. Giant oak trees, golden afternoon light through leaves, drifting pollen, a hidden hollow-oak camp glowing with lanterns. Hand-painted game concept art, warm greens and golds against crimson and iron. Mood: hopeful, mischievous, the moment before the raid. Wide cinematic composition, no on-image text, no watermark, no logo, no UI.';
 
 // ── Main ──────────────────────────────────────────────────────────────
 async function main() {
@@ -464,6 +233,14 @@ async function main() {
 
   const token = await getAuthToken();
   log('AUTH', `Authenticated as ${account.address}`);
+  if (SETUP_KEYS) await setupKeys(token);
+  if (COVER) {
+    const url = await generateImage(COVER_PROMPT, 'landscape_16_9', 'COVER', token);
+    if (url)
+      console.log(
+        `\n  Cover ready. Set it with:\n  pnpm tsx scripts/create-greenwood-offchain.ts --live --commit --cover=${url}\n`
+      );
+  }
   const existing = await existingEntities(token);
   log('AUTH', `${existing.size} entities already in the universe`);
 
@@ -471,7 +248,7 @@ async function main() {
     ...(ONLY === 'samples' ? [] : WORLD),
     ...(ONLY === 'world' ? [] : SAMPLES.map(sampleSeed)),
   ];
-  const samples: { name: string; id: string; imageUrl: string | null }[] = [];
+  const samples: { name: string; id: string; imageUrl: string | null; rigged?: boolean }[] = [];
 
   for (let i = 0; i < seeds.length; i++) {
     const seed = seeds[i];
@@ -480,9 +257,24 @@ async function main() {
 
     const found = existing.get(seed.name);
     if (found) {
-      log(label, `Exists (${found.id}), skipping`);
+      let imageUrl = found.imageUrl ?? null;
+      if (imageUrl) {
+        log(label, `Exists with art (${found.id})`);
+      } else {
+        imageUrl = await generateArt(seed, label, token);
+        if (imageUrl) {
+          try {
+            await tRPCMutate('entities.update', { entityId: found.id, imageUrl }, token);
+            log(label, `Art saved on ${found.id}`);
+          } catch (err: any) {
+            log(label, `Update failed: ${String(err.message).slice(0, 200)}`);
+            imageUrl = null;
+          }
+        }
+        await sleep(2000);
+      }
       if (seed.metadata?.sample)
-        samples.push({ name: seed.name, id: found.id, imageUrl: found.imageUrl ?? null });
+        samples.push({ name: seed.name, id: found.id, imageUrl, rigged: found.rigged });
       continue;
     }
 
@@ -514,6 +306,10 @@ async function main() {
     for (const s of samples) {
       if (!s.imageUrl) {
         log('PUPPET', `${s.name}: no art, skipped`);
+        continue;
+      }
+      if (s.rigged) {
+        log('PUPPET', `${s.name}: already has a puppet job, skipped`);
         continue;
       }
       try {
