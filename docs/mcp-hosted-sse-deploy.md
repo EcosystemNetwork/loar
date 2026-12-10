@@ -39,27 +39,27 @@ openssl rand -hex 32   # MCP_UPLOAD_GRANT_SECRET  (LOAR API only)
 
 Gateway (`apps/mcp-gateway`):
 
-| Variable | Required | Notes |
-| --- | --- | --- |
-| `OAUTH_ISSUER` | yes | `https://mcp.loar.fun` |
-| `OAUTH_JWT_SECRET` | yes | HS256 signing key, 32+ characters |
-| `MCP_GATEWAY_SERVICE_KEY` | yes | Same value on the API. 32+ characters |
-| `MCP_KEY_CACHE_SECRET` | yes | Encrypts cached `loar_` keys. Must not equal `OAUTH_JWT_SECRET` |
-| `LOAR_SERVER_URL` | yes | `https://api.loar.fun` |
-| `LOAR_WEB_URL` | yes | `https://loar.fun` (SIWE consent page) |
-| `OAUTH_CLIENT_ALLOWLIST` | recommended | `client_id:https://redirect/prefix` entries, comma or newline separated. Still the strict path for pre-registered clients |
-| `REDIS_URL` | recommended | Authorization codes and the key cache. See the limit below |
-| `TRUST_PROXY` | behind Railway | Set to `1` so per-IP OAuth limits use `X-Forwarded-For` |
-| `PORT` / `HOST` | | `3334` and `0.0.0.0` |
-| `PUBLIC_API_URL` | no | This one belongs on the API, not the gateway |
+| Variable                  | Required       | Notes                                                                                                                     |
+| ------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `OAUTH_ISSUER`            | yes            | `https://mcp.loar.fun`                                                                                                    |
+| `OAUTH_JWT_SECRET`        | yes            | HS256 signing key, 32+ characters                                                                                         |
+| `MCP_GATEWAY_SERVICE_KEY` | yes            | Same value on the API. 32+ characters                                                                                     |
+| `MCP_KEY_CACHE_SECRET`    | yes            | Encrypts cached `loar_` keys. Must not equal `OAUTH_JWT_SECRET`                                                           |
+| `LOAR_SERVER_URL`         | yes            | `https://api.loar.fun`                                                                                                    |
+| `LOAR_WEB_URL`            | yes            | `https://loar.fun` (SIWE consent page)                                                                                    |
+| `OAUTH_CLIENT_ALLOWLIST`  | recommended    | `client_id:https://redirect/prefix` entries, comma or newline separated. Still the strict path for pre-registered clients |
+| `REDIS_URL`               | recommended    | Authorization codes and the key cache. See the limit below                                                                |
+| `TRUST_PROXY`             | behind Railway | Set to `1` so per-IP OAuth limits use `X-Forwarded-For`                                                                   |
+| `PORT` / `HOST`           |                | `3334` and `0.0.0.0`                                                                                                      |
+| `PUBLIC_API_URL`          | no             | This one belongs on the API, not the gateway                                                                              |
 
 API (`apps/server`), in addition to the shared service key:
 
-| Variable | Required | Notes |
-| --- | --- | --- |
-| `MCP_GATEWAY_SERVICE_KEY` | yes | Matches the gateway |
-| `MCP_UPLOAD_GRANT_SECRET` | yes for uploads | Signs `loar_get_upload_url` grants. 32+ characters |
-| `PUBLIC_API_URL` | recommended | `https://api.loar.fun`. Absolute PUT URL returned to agents |
+| Variable                  | Required        | Notes                                                       |
+| ------------------------- | --------------- | ----------------------------------------------------------- |
+| `MCP_GATEWAY_SERVICE_KEY` | yes             | Matches the gateway                                         |
+| `MCP_UPLOAD_GRANT_SECRET` | yes for uploads | Signs `loar_get_upload_url` grants. 32+ characters          |
+| `PUBLIC_API_URL`          | recommended     | `https://api.loar.fun`. Absolute PUT URL returned to agents |
 
 `OAUTH_CLIENT_ALLOWLIST` examples (prefixes, same rules as PR #38):
 

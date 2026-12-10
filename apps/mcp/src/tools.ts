@@ -135,7 +135,7 @@ const getEntity: ToolDefinition = {
 const generateVideo: ToolDefinition = {
   name: 'loar_generate_video',
   description:
-    'PAID. Call loar_estimate_cost and get the user\'s explicit approval before calling this. Generate a video. Pass preset (ugc, kids-stories, anime, sci-fi) to apply a genre bundle; any field you set overrides that preset. Pass clientToken (16-128 chars [A-Za-z0-9_-]) so a retry does not double-charge. Pass castMemberIds, referenceBundleEntityId, startFrameUrl, and endFrameUrl to keep characters and worlds consistent.',
+    "PAID. Call loar_estimate_cost and get the user's explicit approval before calling this. Generate a video. Pass preset (ugc, kids-stories, anime, sci-fi) to apply a genre bundle; any field you set overrides that preset. Pass clientToken (16-128 chars [A-Za-z0-9_-]) so a retry does not double-charge. Pass castMemberIds, referenceBundleEntityId, startFrameUrl, and endFrameUrl to keep characters and worlds consistent.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -152,14 +152,21 @@ const generateVideo: ToolDefinition = {
       },
       model: {
         type: 'string',
-        description: 'Model id from loar_list_models or loar_list_presets. Overrides the preset model.',
+        description:
+          'Model id from loar_list_models or loar_list_presets. Overrides the preset model.',
       },
-      durationSec: { type: 'number', description: 'Video duration in seconds (1-20). Overrides the preset.' },
+      durationSec: {
+        type: 'number',
+        description: 'Video duration in seconds (1-20). Overrides the preset.',
+      },
       aspectRatio: {
         type: 'string',
         description: 'Aspect ratio such as 9:16 or 16:9. Overrides the preset.',
       },
-      resolution: { type: 'string', description: 'Resolution such as 720p or 1080p. Overrides the preset.' },
+      resolution: {
+        type: 'string',
+        description: 'Resolution such as 720p or 1080p. Overrides the preset.',
+      },
       imageUrl: {
         type: 'string',
         description: 'Input image URL (required for image_to_video mode)',
@@ -181,12 +188,17 @@ const generateVideo: ToolDefinition = {
       endFrameUrl: { type: 'string', description: 'End frame image URL' },
       stylePreset: {
         type: 'string',
-        description: 'Named style preset (anime, ghibli, cinematic, documentary, ...). Overrides the genre style.',
+        description:
+          'Named style preset (anime, ghibli, cinematic, documentary, ...). Overrides the genre style.',
       },
-      cameraPreset: { type: 'string', description: 'Camera move such as handheld_subtle or crane_up' },
+      cameraPreset: {
+        type: 'string',
+        description: 'Camera move such as handheld_subtle or crane_up',
+      },
       clientToken: {
         type: 'string',
-        description: 'Idempotency token, [A-Za-z0-9_-]{16,128}. Reuse on retry, never across different requests.',
+        description:
+          'Idempotency token, [A-Za-z0-9_-]{16,128}. Reuse on retry, never across different requests.',
       },
     },
     required: ['prompt'],
@@ -219,7 +231,9 @@ const generateVideo: ToolDefinition = {
 
 function stringList(value: unknown): string[] | undefined {
   if (Array.isArray(value)) {
-    const items = value.filter((item): item is string => typeof item === 'string' && item.length > 0);
+    const items = value.filter(
+      (item): item is string => typeof item === 'string' && item.length > 0
+    );
     return items.length ? items.slice(0, 5) : undefined;
   }
   if (typeof value === 'string' && value.trim()) {
@@ -235,7 +249,7 @@ function stringList(value: unknown): string[] | undefined {
 const generateImage: ToolDefinition = {
   name: 'loar_generate_image',
   description:
-    'PAID. Call loar_estimate_cost and get the user\'s explicit approval before calling this. Generate images. Pass preset to apply a genre bundle; model, count, and aspectRatio override the preset. Pass clientToken so a retry does not double-charge. Pass referenceBundleEntityId to lock character identity.',
+    "PAID. Call loar_estimate_cost and get the user's explicit approval before calling this. Generate images. Pass preset to apply a genre bundle; model, count, and aspectRatio override the preset. Pass clientToken so a retry does not double-charge. Pass referenceBundleEntityId to lock character identity.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -250,7 +264,14 @@ const generateImage: ToolDefinition = {
       aspectRatio: {
         type: 'string',
         description: 'Image size preset',
-        enum: ['square_hd', 'square', 'portrait_4_3', 'portrait_16_9', 'landscape_4_3', 'landscape_16_9'],
+        enum: [
+          'square_hd',
+          'square',
+          'portrait_4_3',
+          'portrait_16_9',
+          'landscape_4_3',
+          'landscape_16_9',
+        ],
       },
       universeId: { type: 'string', description: 'Universe ID' },
       referenceBundleEntityId: {
@@ -610,7 +631,7 @@ const discoverTalentAgents: ToolDefinition = {
 const generateVoice: ToolDefinition = {
   name: 'loar_generate_voice',
   description:
-    'PAID. Call loar_estimate_cost and get approval before calling this. Synthesize speech. Pass preset to use that genre\'s narration voice; voiceId and modelId override the preset. Kids-stories enforces the stricter safety check on the text.',
+    "PAID. Call loar_estimate_cost and get approval before calling this. Synthesize speech. Pass preset to use that genre's narration voice; voiceId and modelId override the preset. Kids-stories enforces the stricter safety check on the text.",
   inputSchema: {
     type: 'object',
     properties: {

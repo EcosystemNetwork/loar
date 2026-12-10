@@ -116,7 +116,10 @@ export function magicMatchesContentType(buf: Buffer, contentType: string): boole
     case 'video/mp4':
       return b.toString('ascii', 4, 8) === 'ftyp';
     case 'audio/mpeg':
-      return (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
+      return (
+        (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) ||
+        (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)
+      );
     case 'audio/wav':
       return b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WAVE';
     default:

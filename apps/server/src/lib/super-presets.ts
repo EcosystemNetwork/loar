@@ -220,7 +220,8 @@ export const SUPER_PRESETS: Record<SuperPresetId, SuperPreset> = {
   'sci-fi': {
     id: 'sci-fi',
     label: 'Sci-fi',
-    description: 'Cinematic science-fiction worlds, visual effects, and epic scale. Widescreen 16:9.',
+    description:
+      'Cinematic science-fiction worlds, visual effects, and epic scale. Widescreen 16:9.',
     safety: 'standard',
     stylePreset: 'cinematic',
     cameraPreset: 'crane_up',
@@ -308,10 +309,7 @@ function blank(value: unknown): boolean {
   return value === undefined || value === null || value === '';
 }
 
-function firstVideo(
-  ids: string[],
-  mode: 'text_to_video' | 'image_to_video'
-): string | undefined {
+function firstVideo(ids: string[], mode: 'text_to_video' | 'image_to_video'): string | undefined {
   for (const id of ids) {
     const model = getVideoModelById(id);
     if (!model || !model.isEnabled || !model.isVisibleToUsers) continue;
@@ -403,12 +401,17 @@ export function applyVideoPreset(raw: Record<string, unknown>): Record<string, u
   if (preset.safety === 'kids') {
     next.safetyProfile = 'kids';
     const requested = next.stylePreset;
-    if (blank(requested) || (typeof requested === 'string' && KIDS_FORBIDDEN_STYLES.has(requested))) {
+    if (
+      blank(requested) ||
+      (typeof requested === 'string' && KIDS_FORBIDDEN_STYLES.has(requested))
+    ) {
       next.stylePreset = preset.stylePreset;
     }
     const existing = typeof next.negativePrompt === 'string' ? next.negativePrompt : '';
     if (preset.negativePrompt && !existing.toLowerCase().includes('photorealistic violence')) {
-      next.negativePrompt = existing ? `${preset.negativePrompt}, ${existing}` : preset.negativePrompt;
+      next.negativePrompt = existing
+        ? `${preset.negativePrompt}, ${existing}`
+        : preset.negativePrompt;
     }
   } else if (blank(next.stylePreset)) {
     next.stylePreset = preset.stylePreset;
@@ -453,7 +456,9 @@ export function applyImagePreset(raw: Record<string, unknown>): Record<string, u
     next.safetyProfile = 'kids';
     const existing = typeof next.negativePrompt === 'string' ? next.negativePrompt : '';
     if (preset.negativePrompt && !existing.toLowerCase().includes('photorealistic violence')) {
-      next.negativePrompt = existing ? `${preset.negativePrompt}, ${existing}` : preset.negativePrompt;
+      next.negativePrompt = existing
+        ? `${preset.negativePrompt}, ${existing}`
+        : preset.negativePrompt;
     }
   }
   if (typeof next.prompt === 'string') next.prompt = scaffoldPrompt(preset, next.prompt);

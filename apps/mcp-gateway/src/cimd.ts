@@ -32,7 +32,11 @@ export async function fetchClientMetadata(
   }
   if (url.protocol !== 'https:' || url.username || url.password || url.hash) return null;
   if (url.port && url.port !== '443') return null;
-  if (BLOCKED_HOSTS.has(url.hostname) || url.hostname.endsWith('.local') || url.hostname.endsWith('.internal')) {
+  if (
+    BLOCKED_HOSTS.has(url.hostname) ||
+    url.hostname.endsWith('.local') ||
+    url.hostname.endsWith('.internal')
+  ) {
     return null;
   }
 
@@ -85,7 +89,8 @@ export async function fetchClientMetadata(
     (item): item is string => typeof item === 'string' && isRegisterableRedirectUri(item)
   );
   if (redirectUris.length === 0) return null;
-  const clientName = typeof body.client_name === 'string' ? body.client_name.slice(0, 80) : url.hostname;
+  const clientName =
+    typeof body.client_name === 'string' ? body.client_name.slice(0, 80) : url.hostname;
   return { clientId: clientIdUrl, clientName, redirectUris };
 }
 

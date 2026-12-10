@@ -48,7 +48,10 @@ mcpUploadRoutes.post('/mcp/upload-url', async (c) => {
     };
     token = signUploadGrant(grant);
   } catch (err) {
-    return c.json({ error: err instanceof Error ? err.message : 'upload grants are not configured' }, 503);
+    return c.json(
+      { error: err instanceof Error ? err.message : 'upload grants are not configured' },
+      503
+    );
   }
   const path = `/api/mcp/upload?grant=${encodeURIComponent(token)}`;
   const base = process.env.PUBLIC_API_URL?.replace(/\/$/, '');
@@ -82,7 +85,12 @@ mcpUploadRoutes.put('/mcp/upload', async (c) => {
   if (!magicMatchesContentType(buf, grant.contentType)) {
     return c.json({ error: 'file bytes do not match the declared content type' }, 400);
   }
-  const manifest = await getStorageManager().upload(buf, grant.filename, grant.contentType, grant.uid);
+  const manifest = await getStorageManager().upload(
+    buf,
+    grant.filename,
+    grant.contentType,
+    grant.uid
+  );
   const url = manifest.uploads.find((upload) => upload.url)?.url ?? null;
   return c.json({
     url,

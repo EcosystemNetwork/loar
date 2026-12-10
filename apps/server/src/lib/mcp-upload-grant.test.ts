@@ -14,9 +14,10 @@ describe('mcp upload grants', () => {
     expect(() =>
       assertUploadRequest({ contentType: 'image/png', sizeBytes: 30 * 1024 * 1024 })
     ).toThrow(/size/);
-    expect(assertUploadRequest({ contentType: 'image/png', sizeBytes: 100, filename: '../a.png' }).filename).toBe(
-      'a.png'
-    );
+    expect(
+      assertUploadRequest({ contentType: 'image/png', sizeBytes: 100, filename: '../a.png' })
+        .filename
+    ).toBe('a.png');
   });
 
   it('round-trips a grant and rejects tampering and expiry', () => {

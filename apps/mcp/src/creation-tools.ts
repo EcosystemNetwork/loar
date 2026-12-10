@@ -8,11 +8,13 @@ import type { ToolDefinition } from './tools.js';
 const PRESET_ENUM = ['ugc', 'kids-stories', 'anime', 'sci-fi'] as const;
 
 const PAID =
-  'PAID. Call loar_estimate_cost and get the user\'s explicit approval before calling this. Pass clientToken ([A-Za-z0-9_-]{16,128}) so a retry does not double-charge.';
+  "PAID. Call loar_estimate_cost and get the user's explicit approval before calling this. Pass clientToken ([A-Za-z0-9_-]{16,128}) so a retry does not double-charge.";
 
 function stringList(value: unknown, max = 5): string[] | undefined {
   if (Array.isArray(value)) {
-    const items = value.filter((item): item is string => typeof item === 'string' && item.length > 0);
+    const items = value.filter(
+      (item): item is string => typeof item === 'string' && item.length > 0
+    );
     return items.length ? items.slice(0, max) : undefined;
   }
   if (typeof value === 'string' && value.trim()) {
@@ -30,7 +32,12 @@ const listPresets: ToolDefinition = {
   description:
     'List curated genre presets (ugc, kids-stories, anime, sci-fi). Each preset names the video, image, voice, and music models, the style scaffold, aspect ratio, duration, and how to pass universe, cast, and reference-bundle ids. Explicit generation arguments override the preset.',
   inputSchema: { type: 'object', properties: {} },
-  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
   handler: async (client) => client.query('generation.listPresets'),
 };
 
@@ -48,14 +55,21 @@ const listModels: ToolDefinition = {
       },
     },
   },
-  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
   handler: async (client, args) => {
     const kind = typeof args.kind === 'string' ? args.kind : 'all';
     const out: Record<string, unknown> = {};
-    if (kind === 'video' || kind === 'all') out.video = await client.query('generation.listModels', {});
+    if (kind === 'video' || kind === 'all')
+      out.video = await client.query('generation.listModels', {});
     if (kind === 'image' || kind === 'all') out.image = await client.query('image.listModels', {});
     if (kind === 'audio' || kind === 'all') out.audio = await client.query('audio.listModels', {});
-    if (kind === 'editing' || kind === 'all') out.editing = await client.query('editing.listModels', {});
+    if (kind === 'editing' || kind === 'all')
+      out.editing = await client.query('editing.listModels', {});
     return out;
   },
 };
@@ -81,11 +95,19 @@ const estimateCost: ToolDefinition = {
         description: 'Editing operation when kind is editing',
         enum: ['upscale', 'restyle', 'remove_bg', 'extend'],
       },
-      mode: { type: 'string', description: 'text_to_video, image_to_video, text_to_music, or text_to_sound' },
+      mode: {
+        type: 'string',
+        description: 'text_to_video, image_to_video, text_to_music, or text_to_sound',
+      },
     },
     required: ['kind'],
   },
-  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
   handler: async (client, args) => {
     const kind = args.kind;
     const model = typeof args.model === 'string' ? args.model : undefined;
@@ -282,7 +304,8 @@ const dubVideo: ToolDefinition = {
             {
               voiceId: args.voiceId,
               text: args.text,
-              characterName: typeof args.characterName === 'string' ? args.characterName : undefined,
+              characterName:
+                typeof args.characterName === 'string' ? args.characterName : undefined,
             },
           ]
         : [];
@@ -425,7 +448,10 @@ const generateMusic: ToolDefinition = {
       prompt: { type: 'string', description: 'What the music should feel like' },
       preset: { type: 'string', description: 'Genre preset', enum: [...PRESET_ENUM] },
       model: { type: 'string', description: 'Audio model id. Overrides the preset.' },
-      durationSec: { type: 'number', description: 'Duration in seconds, up to 60. Overrides the preset.' },
+      durationSec: {
+        type: 'number',
+        description: 'Duration in seconds, up to 60. Overrides the preset.',
+      },
     },
     required: ['prompt'],
   },

@@ -108,7 +108,12 @@ interface Backend {
     pending: Omit<BoundAuthorization, 'walletAddress'>
   ): Promise<void>;
   consumeBoundAuthorization(code: string): Promise<BoundAuthorization | null>;
-  cacheApiKey(walletAddress: string, rawKey: string, ttlMs: number, scopeKey?: string): Promise<void>;
+  cacheApiKey(
+    walletAddress: string,
+    rawKey: string,
+    ttlMs: number,
+    scopeKey?: string
+  ): Promise<void>;
   getCachedApiKey(walletAddress: string, scopeKey?: string): Promise<string | null>;
 }
 

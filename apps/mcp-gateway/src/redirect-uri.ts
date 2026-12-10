@@ -47,12 +47,19 @@ function isIpLiteral(host: string): boolean {
 }
 
 function isBlockedIpLiteral(host: string): boolean {
-  if (host === '0.0.0.0' || host.startsWith('127.') || host.startsWith('10.') || host.startsWith('192.168.')) {
+  if (
+    host === '0.0.0.0' ||
+    host.startsWith('127.') ||
+    host.startsWith('10.') ||
+    host.startsWith('192.168.')
+  ) {
     return true;
   }
   if (host.startsWith('169.254.') || host.startsWith('172.')) {
     const second = Number(host.split('.')[1]);
     if (host.startsWith('169.254.') || (second >= 16 && second <= 31)) return true;
   }
-  return host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80');
+  return (
+    host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80')
+  );
 }

@@ -72,7 +72,9 @@ describe('hosted OAuth flow', () => {
   });
 
   afterAll(async () => {
-    await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve()))
+    );
   });
 
   it('registers a client, signs in, refreshes, lists, and revokes', async () => {

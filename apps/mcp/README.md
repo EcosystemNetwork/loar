@@ -16,14 +16,14 @@ pnpm --filter mcp dev
 
 ## Environment Variables
 
-| Variable             | Required | Default                 | Description                                                     |
-| -------------------- | -------- | ----------------------- | --------------------------------------------------------------- |
-| `LOAR_API_KEY`       | Yes      | —                       | API key for authentication (prefix `loar_`).                    |
-| `LOAR_SERVER_URL`    | No       | `http://localhost:3000` | LOAR tRPC server URL.                                           |
-| `LOAR_MCP_TRANSPORT` | No       | `stdio`                 | `stdio`, `http` (streamable HTTP), or `sse` (legacy SSE plus `/mcp`). |
-| `LOAR_MCP_PORT`      | No       | `3333`                  | Listen port for `http` and `sse`.                               |
-| `LOAR_MCP_HOST`      | No       | `127.0.0.1`             | Bind host. Use `0.0.0.0` for a public listener.                 |
-| `LOAR_MCP_HTTP_TOKEN`| Public bind | —                    | Bearer required when the host is not loopback. `LOAR_MCP_SSE_TOKEN` is still accepted. |
+| Variable              | Required    | Default                 | Description                                                                            |
+| --------------------- | ----------- | ----------------------- | -------------------------------------------------------------------------------------- |
+| `LOAR_API_KEY`        | Yes         | —                       | API key for authentication (prefix `loar_`).                                           |
+| `LOAR_SERVER_URL`     | No          | `http://localhost:3000` | LOAR tRPC server URL.                                                                  |
+| `LOAR_MCP_TRANSPORT`  | No          | `stdio`                 | `stdio`, `http` (streamable HTTP), or `sse` (legacy SSE plus `/mcp`).                  |
+| `LOAR_MCP_PORT`       | No          | `3333`                  | Listen port for `http` and `sse`.                                                      |
+| `LOAR_MCP_HOST`       | No          | `127.0.0.1`             | Bind host. Use `0.0.0.0` for a public listener.                                        |
+| `LOAR_MCP_HTTP_TOKEN` | Public bind | —                       | Bearer required when the host is not loopback. `LOAR_MCP_SSE_TOKEN` is still accepted. |
 
 ## Transports
 

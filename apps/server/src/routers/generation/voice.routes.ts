@@ -187,18 +187,18 @@ export const voiceRouter = router({
           return applyVoicePreset(raw as Record<string, unknown>);
         },
         z.object({
-        text: z.string().min(1).max(5000),
-        voiceId: z.string().min(1),
-        preset: z.enum(SUPER_PRESET_IDS).optional(),
-        safetyProfile: z.enum(['standard', 'kids']).optional(),
-        modelId: voiceModelSchema.default('eleven_flash_v2_5'),
-        stability: z.number().min(0).max(1).optional(),
-        similarityBoost: z.number().min(0).max(1).optional(),
-        style: z.number().min(0).max(1).optional(),
-        entityId: z.string().optional(),
-        universeId: z.string().optional(),
-        clientToken: clientTokenSchema,
-        webhookUrl: webhookUrlSchema.optional(),
+          text: z.string().min(1).max(5000),
+          voiceId: z.string().min(1),
+          preset: z.enum(SUPER_PRESET_IDS).optional(),
+          safetyProfile: z.enum(['standard', 'kids']).optional(),
+          modelId: voiceModelSchema.default('eleven_flash_v2_5'),
+          stability: z.number().min(0).max(1).optional(),
+          similarityBoost: z.number().min(0).max(1).optional(),
+          style: z.number().min(0).max(1).optional(),
+          entityId: z.string().optional(),
+          universeId: z.string().optional(),
+          clientToken: clientTokenSchema,
+          webhookUrl: webhookUrlSchema.optional(),
         })
       )
     )

@@ -494,15 +494,13 @@ export function createMcpHttpServer(cfg: {
 
     // ── GET /health: liveness check ──────────────────────────────────
     if (req.method === 'GET' && url.pathname === '/health') {
-      res
-        .writeHead(200, { 'Content-Type': 'application/json' })
-        .end(
-          JSON.stringify({
-            ok: true,
-            sessions: sessions.size + streamable.size,
-            version: '0.3.0',
-          })
-        );
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(
+        JSON.stringify({
+          ok: true,
+          sessions: sessions.size + streamable.size,
+          version: '0.3.0',
+        })
+      );
       return;
     }
 

@@ -88,7 +88,9 @@ export function createGateway(options: GatewayOptions): http.RequestListener {
     const ip = clientIp(req.headers, req.socket.remoteAddress, options.trustProxy === true);
     try {
       if (req.method === 'GET' && url.pathname === '/.well-known/oauth-authorization-server') {
-        return json(res, 200, authorizationServerMetadata(options.issuer), { 'Cache-Control': 'public, max-age=3600' });
+        return json(res, 200, authorizationServerMetadata(options.issuer), {
+          'Cache-Control': 'public, max-age=3600',
+        });
       }
       if (req.method === 'GET' && url.pathname === '/.well-known/oauth-protected-resource') {
         return json(res, 200, protectedResourceMetadata(options.issuer, '/mcp'));
@@ -232,7 +234,8 @@ async function resolveClient(
   }
   const registered = await oauthState.getClient(clientId);
   if (registered) {
-    if (!registered.redirectUris.some((allowed) => sameRedirectUri(allowed, redirectUri))) return null;
+    if (!registered.redirectUris.some((allowed) => sameRedirectUri(allowed, redirectUri)))
+      return null;
     return { clientName: registered.clientName };
   }
   if (allowlist.length === 0 && isRegisteredClient(allowlist, clientId, redirectUri)) {
@@ -399,7 +402,8 @@ async function handleToken(
     return oauthError(res, 'invalid_grant', 'client_id/redirect_uri mismatch');
   }
   const computed = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
-  if (computed !== bound.codeChallenge) return oauthError(res, 'invalid_grant', 'PKCE verifier mismatch');
+  if (computed !== bound.codeChallenge)
+    return oauthError(res, 'invalid_grant', 'PKCE verifier mismatch');
 
   const grant: ConnectedGrant = {
     grantId: `gr_${crypto.randomBytes(16).toString('hex')}`,
@@ -447,7 +451,11 @@ async function issuePair(
   );
 }
 
-async function handleRegister(req: http.IncomingMessage, res: http.ServerResponse, oauthState: OAuthState) {
+async function handleRegister(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  oauthState: OAuthState
+) {
   let body: {
     client_name?: string;
     redirect_uris?: unknown;
@@ -464,13 +472,21 @@ async function handleRegister(req: http.IncomingMessage, res: http.ServerRespons
   if (body.token_endpoint_auth_method && body.token_endpoint_auth_method !== 'none') {
     return oauthError(res, 'invalid_client_metadata', 'only public clients are accepted');
   }
-  if (!Array.isArray(body.redirect_uris) || body.redirect_uris.length < 1 || body.redirect_uris.length > 8) {
+  if (
+    !Array.isArray(body.redirect_uris) ||
+    body.redirect_uris.length < 1 ||
+    body.redirect_uris.length > 8
+  ) {
     return oauthError(res, 'invalid_client_metadata', 'redirect_uris must contain 1 to 8 URLs');
   }
   const redirectUris: string[] = [];
   for (const uri of body.redirect_uris) {
     if (typeof uri !== 'string' || !isRegisterableRedirectUri(uri)) {
-      return oauthError(res, 'invalid_redirect_uri', 'redirect_uri must be https, or http on loopback');
+      return oauthError(
+        res,
+        'invalid_redirect_uri',
+        'redirect_uri must be https, or http on loopback'
+      );
     }
     redirectUris.push(uri);
   }
@@ -556,7 +572,10 @@ async function handleSse(
   sessions: SessionStore,
   oauthState: OAuthState,
   fetchImpl: typeof fetch,
-  transports: Map<string, { transport: SSEServerTransport; walletAddress: string; close: () => Promise<void> }>
+  transports: Map<
+    string,
+    { transport: SSEServerTransport; walletAddress: string; close: () => Promise<void> }
+  >
 ) {
   const principal = await authenticateBearer(req, options, sessions, oauthState, fetchImpl);
   if (!principal) {
@@ -589,7 +608,10 @@ async function handleMessages(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   url: URL,
-  transports: Map<string, { transport: SSEServerTransport; walletAddress: string; close: () => Promise<void> }>
+  transports: Map<
+    string,
+    { transport: SSEServerTransport; walletAddress: string; close: () => Promise<void> }
+  >
 ) {
   const sessionId = url.searchParams.get('sessionId');
   const entry = sessionId ? transports.get(sessionId) : undefined;

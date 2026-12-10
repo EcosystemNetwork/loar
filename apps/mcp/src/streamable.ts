@@ -80,9 +80,9 @@ export function createStreamableEndpoint(options: {
     if (sessionId) {
       const existing = sessions.get(sessionId);
       if (!existing || existing.ownerKey !== principal.ownerKey) {
-        res.writeHead(404, { 'Content-Type': 'application/json' }).end(
-          JSON.stringify({ error: 'unknown session' })
-        );
+        res
+          .writeHead(404, { 'Content-Type': 'application/json' })
+          .end(JSON.stringify({ error: 'unknown session' }));
         return;
       }
       const parsed = req.method === 'POST' ? await parseJsonBody(req, res) : undefined;
@@ -92,9 +92,9 @@ export function createStreamableEndpoint(options: {
     }
 
     if (req.method !== 'POST') {
-      res.writeHead(400, { 'Content-Type': 'application/json' }).end(
-        JSON.stringify({ error: 'mcp-session-id required' })
-      );
+      res
+        .writeHead(400, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ error: 'mcp-session-id required' }));
       return;
     }
 
@@ -147,9 +147,9 @@ async function parseJsonBody(
     return JSON.parse(text) as unknown;
   } catch {
     if (!res.headersSent) {
-      res.writeHead(400, { 'Content-Type': 'application/json' }).end(
-        JSON.stringify({ error: 'invalid json body' })
-      );
+      res
+        .writeHead(400, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ error: 'invalid json body' }));
     }
     return null;
   }
