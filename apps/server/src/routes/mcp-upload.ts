@@ -4,15 +4,17 @@
  * The body is the file itself. The grant is an HMAC, so the handler does
  * not fetch any URL. Content-Type and Content-Length must match the grant.
  */
+import { randomBytes } from 'node:crypto';
 import { Hono } from 'hono';
 import { verifyAuth } from '../lib/auth';
 import { getCookie } from 'hono/cookie';
 import {
   MCP_UPLOAD_TTL_SEC,
   assertUploadRequest,
+  claimUploadGrant,
   magicMatchesContentType,
+  releaseUploadGrant,
   signUploadGrant,
-  verifyUploadGrant,
   type UploadGrant,
 } from '../lib/mcp-upload-grant';
 import { getStorageManager } from '../services/storage';
@@ -40,6 +42,7 @@ mcpUploadRoutes.post('/mcp/upload-url', async (c) => {
   try {
     const grant: UploadGrant = {
       v: 1,
+      jti: randomBytes(16).toString('hex'),
       uid: user.uid,
       filename: checked.filename,
       contentType: checked.contentType,
@@ -67,35 +70,44 @@ mcpUploadRoutes.post('/mcp/upload-url', async (c) => {
 
 mcpUploadRoutes.put('/mcp/upload', async (c) => {
   const token = c.req.query('grant') ?? '';
-  const grant = verifyUploadGrant(token);
-  if (!grant) return c.json({ error: 'invalid or expired upload grant' }, 401);
+  const grant = claimUploadGrant(token);
+  if (!grant) return c.json({ error: 'invalid, expired, or already used upload grant' }, 401);
   const declared = (c.req.header('content-type') ?? '').toLowerCase().split(';')[0]?.trim();
   if (declared !== grant.contentType) {
+    releaseUploadGrant(grant.jti);
     return c.json({ error: 'Content-Type does not match the grant' }, 400);
   }
   const lengthHeader = c.req.header('content-length');
   const length = lengthHeader ? Number(lengthHeader) : NaN;
   if (!Number.isFinite(length) || length < 1 || length > grant.maxBytes) {
+    releaseUploadGrant(grant.jti);
     return c.json({ error: 'Content-Length is missing or over the granted size' }, 400);
   }
   const buf = Buffer.from(await c.req.arrayBuffer());
   if (buf.length > grant.maxBytes) {
+    releaseUploadGrant(grant.jti);
     return c.json({ error: 'upload exceeds the granted size' }, 413);
   }
   if (!magicMatchesContentType(buf, grant.contentType)) {
+    releaseUploadGrant(grant.jti);
     return c.json({ error: 'file bytes do not match the declared content type' }, 400);
   }
-  const manifest = await getStorageManager().upload(
-    buf,
-    grant.filename,
-    grant.contentType,
-    grant.uid
-  );
-  const url = manifest.uploads.find((upload) => upload.url)?.url ?? null;
-  return c.json({
-    url,
-    contentHash: manifest.contentHash,
-    contentType: grant.contentType,
-    size: buf.length,
-  });
+  try {
+    const manifest = await getStorageManager().upload(
+      buf,
+      grant.filename,
+      grant.contentType,
+      grant.uid
+    );
+    const url = manifest.uploads.find((upload) => upload.url)?.url ?? null;
+    return c.json({
+      url,
+      contentHash: manifest.contentHash,
+      contentType: grant.contentType,
+      size: buf.length,
+    });
+  } catch (err) {
+    releaseUploadGrant(grant.jti);
+    throw err;
+  }
 });

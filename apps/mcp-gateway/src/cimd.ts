@@ -5,9 +5,13 @@
  * requested redirect_uri to be listed exactly. The fetch refuses private
  * and loopback addresses, credentials, and redirects.
  */
+import https from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { isRegisterableRedirectUri, sameRedirectUri } from './redirect-uri.js';
+
+const MAX_DOCUMENT_BYTES = 65_536;
+const FETCH_TIMEOUT_MS = 5_000;
 
 export interface ClientMetadata {
   clientId: string;
@@ -54,25 +58,34 @@ export async function fetchClientMetadata(
   }
   if (addresses.length === 0 || addresses.some((address) => isBlockedAddress(address))) return null;
 
+  const pinnedIp = addresses[0]!;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5_000);
-  let response: Response;
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  let status = 0;
+  let text = '';
   try {
-    response = await deps.fetchImpl(url.toString(), {
-      method: 'GET',
-      redirect: 'manual',
-      signal: controller.signal,
-      headers: { Accept: 'application/json' },
-    });
+    if (deps.fetchImpl) {
+      const response = await deps.fetchImpl(url.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+      status = response.status;
+      if (status < 300 || status >= 400) {
+        text = await readLimitedResponse(response, MAX_DOCUMENT_BYTES, controller.signal);
+      }
+    } else {
+      const pinned = await readPinnedDocument(url, pinnedIp, controller.signal);
+      status = pinned.status;
+      text = pinned.body;
+    }
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
-  if (response.status >= 300 && response.status < 400) return null;
-  if (!response.ok) return null;
-  const text = await response.text();
-  if (text.length > 65_536) return null;
+  if (status < 200 || status >= 300) return null;
   let body: {
     client_id?: string;
     client_name?: string;
@@ -96,6 +109,100 @@ export async function fetchClientMetadata(
 
 export function metadataAllowsRedirect(metadata: ClientMetadata, redirectUri: string): boolean {
   return metadata.redirectUris.some((allowed) => sameRedirectUri(allowed, redirectUri));
+}
+
+/** Connect to the address we already checked, and verify TLS against the hostname. */
+export function pinnedRequestOptions(url: URL, pinnedIp: string): https.RequestOptions {
+  const family = isIP(pinnedIp) === 6 ? 6 : 4;
+  return {
+    host: pinnedIp,
+    family,
+    servername: url.hostname,
+    method: 'GET',
+    path: `${url.pathname}${url.search}`,
+    headers: {
+      Host: url.hostname,
+      Accept: 'application/json',
+      Connection: 'close',
+    },
+    timeout: FETCH_TIMEOUT_MS,
+    rejectUnauthorized: true,
+  };
+}
+
+export async function readLimitedResponse(
+  response: Response,
+  maxBytes: number,
+  signal: AbortSignal
+): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) {
+    const text = await response.text();
+    if (text.length > maxBytes) throw new Error('metadata document is too large');
+    return text;
+  }
+  const chunks: Buffer[] = [];
+  let received = 0;
+  try {
+    for (;;) {
+      if (signal.aborted) throw new Error('metadata fetch aborted');
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      received += value.byteLength;
+      if (received > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error('metadata document is too large');
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function readPinnedDocument(
+  url: URL,
+  pinnedIp: string,
+  signal: AbortSignal
+): Promise<{ status: number; location: string | null; body: string }> {
+  return new Promise((resolve, reject) => {
+    const req = https.request(pinnedRequestOptions(url, pinnedIp), (res) => {
+      const chunks: Buffer[] = [];
+      let received = 0;
+      res.on('data', (chunk: Buffer) => {
+        received += chunk.length;
+        if (received > MAX_DOCUMENT_BYTES) {
+          res.destroy();
+          req.destroy();
+          reject(new Error('metadata document is too large'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      res.on('end', () => {
+        const locationHeader = res.headers.location;
+        resolve({
+          status: res.statusCode ?? 0,
+          location: Array.isArray(locationHeader)
+            ? (locationHeader[0] ?? null)
+            : (locationHeader ?? null),
+          body: Buffer.concat(chunks).toString('utf8'),
+        });
+      });
+      res.on('error', reject);
+    });
+    const abort = () => req.destroy(new Error('metadata fetch aborted'));
+    if (signal.aborted) {
+      abort();
+      return;
+    }
+    signal.addEventListener('abort', abort, { once: true });
+    req.on('timeout', () => req.destroy(new Error('metadata fetch timed out')));
+    req.on('error', reject);
+    req.end();
+  });
 }
 
 function isBlockedAddress(address: string): boolean {

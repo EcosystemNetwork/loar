@@ -29,16 +29,15 @@ if (!process.env.MCP_KEY_CACHE_SECRET || process.env.MCP_KEY_CACHE_SECRET.length
   process.exit(1);
 }
 
-const server = http.createServer(
-  createGateway({
-    issuer: ISSUER,
-    loarServerUrl: process.env.LOAR_SERVER_URL || 'http://localhost:3000',
-    loarWebUrl: process.env.LOAR_WEB_URL || 'http://localhost:3001',
-    serviceKey: process.env.MCP_GATEWAY_SERVICE_KEY,
-    allowlist: parseOAuthAllowlist(process.env.OAUTH_CLIENT_ALLOWLIST || ''),
-    trustProxy: process.env.TRUST_PROXY === '1',
-  })
-);
+const gateway = createGateway({
+  issuer: ISSUER,
+  loarServerUrl: process.env.LOAR_SERVER_URL || 'http://localhost:3000',
+  loarWebUrl: process.env.LOAR_WEB_URL || 'http://localhost:3001',
+  serviceKey: process.env.MCP_GATEWAY_SERVICE_KEY,
+  allowlist: parseOAuthAllowlist(process.env.OAUTH_CLIENT_ALLOWLIST || ''),
+  trustProxy: process.env.TRUST_PROXY === '1',
+});
+const server = http.createServer(gateway);
 
 server.listen(PORT, HOST, () => {
   console.error(`LOAR MCP Gateway v0.3.0 listening on http://${HOST}:${PORT}`);
@@ -49,8 +48,10 @@ server.listen(PORT, HOST, () => {
 });
 
 function shutdown(signal: string) {
-  console.error(`[gateway] ${signal} — closing`);
-  server.close(() => process.exit(0));
+  console.error(`[gateway] ${signal} — closing open MCP sessions`);
+  void gateway.close().finally(() => {
+    server.close(() => process.exit(0));
+  });
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));

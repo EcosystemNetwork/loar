@@ -51,7 +51,11 @@ export interface GatewayOptions {
   lookupHost?: (hostname: string) => Promise<string[]>;
 }
 
-export function createGateway(options: GatewayOptions): http.RequestListener {
+export interface GatewayListener extends http.RequestListener {
+  close(): Promise<void>;
+}
+
+export function createGateway(options: GatewayOptions): GatewayListener {
   const sessions = options.sessionStore ?? defaultSessionStore;
   const oauthState = options.oauthState ?? createMemoryOAuthState();
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -77,7 +81,7 @@ export function createGateway(options: GatewayOptions): http.RequestListener {
     },
   });
 
-  return async (req, res) => {
+  const listener = async (req: http.IncomingMessage, res: http.ServerResponse) => {
     let url: URL;
     try {
       url = new URL(req.url ?? '/', options.issuer);
@@ -148,6 +152,13 @@ export function createGateway(options: GatewayOptions): http.RequestListener {
       if (!res.headersSent) return json(res, 500, { error: 'server_error', message });
     }
   };
+  const gateway = listener as unknown as GatewayListener;
+  gateway.close = async () => {
+    await streamable.closeAll();
+    await Promise.allSettled([...sseTransports.values()].map((entry) => entry.close()));
+    sseTransports.clear();
+  };
+  return gateway;
 }
 
 function wwwAuthenticate(issuer: string, resourcePath: string): string {
@@ -539,6 +550,14 @@ async function handleGrants(
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   const payload = token ? await verifyAccessToken(token) : null;
   if (!payload?.sub) {
+    res.writeHead(401, { 'WWW-Authenticate': wwwAuthenticate(options.issuer, '/mcp') }).end();
+    return;
+  }
+  if (payload.grantId && (await oauthState.isGrantRevoked(payload.grantId))) {
+    res.writeHead(401, { 'WWW-Authenticate': wwwAuthenticate(options.issuer, '/mcp') }).end();
+    return;
+  }
+  if (payload.jti && (await oauthState.isJtiRevoked(payload.jti))) {
     res.writeHead(401, { 'WWW-Authenticate': wwwAuthenticate(options.issuer, '/mcp') }).end();
     return;
   }

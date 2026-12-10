@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assertUploadRequest,
+  claimUploadGrant,
   magicMatchesContentType,
   signUploadGrant,
   verifyUploadGrant,
@@ -24,6 +25,7 @@ describe('mcp upload grants', () => {
     process.env.MCP_UPLOAD_GRANT_SECRET = 'd'.repeat(40);
     const token = signUploadGrant({
       v: 1,
+      jti: 'ab'.repeat(16),
       uid: '0xabc',
       filename: 'a.png',
       contentType: 'image/png',
@@ -32,8 +34,11 @@ describe('mcp upload grants', () => {
     });
     expect(verifyUploadGrant(token)?.uid).toBe('0xabc');
     expect(verifyUploadGrant(`${token}x`)).toBeNull();
+    expect(claimUploadGrant(token)?.jti).toBe('ab'.repeat(16));
+    expect(claimUploadGrant(token)).toBeNull();
     const expired = signUploadGrant({
       v: 1,
+      jti: 'cd'.repeat(16),
       uid: '0xabc',
       filename: 'a.png',
       contentType: 'image/png',

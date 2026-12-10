@@ -24,6 +24,8 @@ export const MCP_UPLOAD_LIMITS: Record<string, number> = {
 
 export interface UploadGrant {
   v: 1;
+  /** Single-use id. A second PUT with the same grant is rejected. */
+  jti: string;
   uid: string;
   filename: string;
   contentType: string;
@@ -87,6 +89,7 @@ export function verifyUploadGrant(token: string, now = Date.now()): UploadGrant 
   try {
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as UploadGrant;
     if (parsed.v !== 1) return null;
+    if (typeof parsed.jti !== 'string' || !/^[a-f0-9]{32}$/.test(parsed.jti)) return null;
     if (typeof parsed.uid !== 'string' || !parsed.uid) return null;
     if (typeof parsed.exp !== 'number' || parsed.exp <= now) return null;
     if (!MCP_UPLOAD_LIMITS[parsed.contentType]) return null;
@@ -95,6 +98,31 @@ export function verifyUploadGrant(token: string, now = Date.now()): UploadGrant 
   } catch {
     return null;
   }
+}
+
+const spentGrants = new Map<string, number>();
+
+function pruneSpentGrants(now: number) {
+  for (const [jti, exp] of spentGrants) {
+    if (exp <= now) spentGrants.delete(jti);
+  }
+}
+
+/**
+ * Verify the grant and mark it used. A second claim returns null.
+ * Call {@link releaseUploadGrant} if validation fails before the file is stored.
+ */
+export function claimUploadGrant(token: string, now = Date.now()): UploadGrant | null {
+  const grant = verifyUploadGrant(token, now);
+  if (!grant) return null;
+  pruneSpentGrants(now);
+  if (spentGrants.has(grant.jti)) return null;
+  spentGrants.set(grant.jti, grant.exp);
+  return grant;
+}
+
+export function releaseUploadGrant(jti: string) {
+  spentGrants.delete(jti);
 }
 
 /** Magic-byte check so a declared image type cannot carry HTML or another payload. */

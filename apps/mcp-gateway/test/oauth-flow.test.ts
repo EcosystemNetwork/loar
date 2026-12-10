@@ -158,6 +158,10 @@ describe('hosted OAuth flow', () => {
       headers: { Authorization: `Bearer ${next.access_token}` },
     });
     expect(removed.status).toBe(200);
+    const afterRevoke = await fetch(`${base}/grants`, {
+      headers: { Authorization: `Bearer ${next.access_token}` },
+    });
+    expect(afterRevoke.status).toBe(401);
 
     const reused = await fetch(`${base}/token`, {
       method: 'POST',

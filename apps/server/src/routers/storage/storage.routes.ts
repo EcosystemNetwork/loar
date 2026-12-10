@@ -4,6 +4,7 @@
  * resolving content hashes to URLs. Supports sync and async uploads.
  * Includes cost ledger queries (PRD 9).
  */
+import { randomBytes } from 'node:crypto';
 import { adminProcedure, protectedProcedure, router } from '../../lib/trpc';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -73,6 +74,7 @@ export const storageRouter = router({
       try {
         token = signUploadGrant({
           v: 1,
+          jti: randomBytes(16).toString('hex'),
           uid: ctx.user.uid,
           filename: checked.filename,
           contentType: checked.contentType,
