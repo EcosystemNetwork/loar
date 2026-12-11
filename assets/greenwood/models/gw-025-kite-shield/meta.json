@@ -1,0 +1,18 @@
+{
+  "id": "gw-025-kite-shield",
+  "name": "Knight Kite Shield",
+  "category": "shield",
+  "slot": "off_hand",
+  "faction": "knight",
+  "rarity": "uncommon",
+  "prompt": "freshly forged kite shield of oak planks with iron rim, polished steel with engraved thorn vines, champion's quality, with small decorative details. stylized hand-painted medieval fantasy game asset, warm slightly comic tone, chunky readable silhouette, PBR materials, clean topology, single object, centered pivot, isolated, no ground plane, no text",
+  "task_id": "7ee74be9-04f7-4c69-adba-32d578d99812",
+  "credits_consumed": 30.0,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "gw-054-wrapped-foot-cloths",
+  "name": "Knight Wrapped Foot-Cloths",
+  "category": "feet",
+  "slot": "feet",
+  "faction": "knight",
+  "rarity": "uncommon",
+  "prompt": "pristine wrapped foot-cloths of suede, polished steel with engraved thorn vines, champion's quality, with small decorative details. stylized hand-painted medieval fantasy game asset, warm slightly comic tone, chunky readable silhouette, PBR materials, clean topology, single object, centered pivot, isolated, no ground plane, no text",
+  "task_id": "f75a7cee-095d-436e-9816-3b6e872ac93a",
+  "credits_consumed": 30.0,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  }
+}

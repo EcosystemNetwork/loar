@@ -235,6 +235,9 @@ export interface TripoTask {
     rig_type?: string;
   };
   credits_consumed?: number;
+  /** True once Tripo has dropped the outputs (7-day retention); `output` is then absent. */
+  files_expired?: boolean;
+  files_expire_at?: string;
   /** Present when status is `failed`. */
   error_code?: number;
   /** Present when status is `failed`. */
@@ -269,8 +272,12 @@ interface TripoErrorBody {
  */
 const TRIPO_USER_FACING: Record<number, string> = {
   2: 'Your Tripo3D API key was rejected — use the secret key (starts with tsk_) from /settings/api-keys',
-  1000: 'Your Tripo3D API key is invalid or was deleted — update it at /settings/api-keys',
-  1001: 'Your Tripo3D API key is missing — add one at /settings/api-keys',
+  // 1000/1001 are Tripo-side server errors (HTTP 500), not key problems.
+  1000: 'Tripo3D had a server error — try again in a moment',
+  1001: 'Tripo3D had a server error — try again in a moment',
+  1004: 'Tripo3D rejected a request parameter',
+  2006: 'The Tripo3D output this step needs has expired (outputs are kept 7 days) — regenerate it',
+  2007: 'The Tripo3D task this step builds on did not succeed',
   2008: 'Tripo3D blocked this input under its content policy — try a different image or prompt',
   2010: 'Your Tripo3D account is out of credits — top up at platform.tripo3d.ai',
   2015: 'Tripo3D retired this model version',
@@ -809,8 +816,16 @@ class Tripo3dService {
     const deadline = Date.now() + maxWaitMs;
     while (Date.now() < deadline) {
       const task = await this.getTask(taskId, apiKey);
-      if (task.status === 'success') return task;
-      if (task.status !== 'queued' && task.status !== 'running') {
+      if (task.status === 'success') {
+        // Outputs are dropped after 7 days; an expired task has no `output`.
+        if (task.files_expired) {
+          throw new Error(`Tripo3D task ${taskId} succeeded but its files have expired`);
+        }
+        return task;
+      }
+      // Tripo's docs: treat only these as terminal and keep waiting (bounded by
+      // the deadline) on any status we don't know yet.
+      if (TERMINAL_STATUSES.has(task.status)) {
         throw new Error(
           `Tripo3D task ${taskId} ${task.status}: ${
             task.error_message || task.error_code || 'unknown'
@@ -823,6 +838,8 @@ class Tripo3dService {
   }
 }
 
+const TERMINAL_STATUSES = new Set<string>(['failed', 'cancelled', 'banned', 'expired']);
+
 /** Geometry models: H3.1 maximises fidelity, P1 gives clean engine-ready topology. */
 export const TRIPO_MODEL_HIFI = 'v3.1-20260211';
 export const TRIPO_MODEL_GAME = 'P1-20260311';
@@ -832,6 +849,7 @@ export const TRIPO_MODEL_GAME = 'P1-20260311';
  * (on by default) strips lighting baked into the reference image, so assets
  * don't carry the cover art's shadows into a lit 3D scene.
  */
+const HIFI_MIN_FACES = 20_000;
 export const TRIPO_TEXTURE_MODEL = 'v3.5-20260815';
 const SEGMENT_MODEL = 'v2.0-20260430';
 const MULTIVIEW_ORDER = ['front', 'left', 'back', 'right'] as const;
@@ -883,7 +901,8 @@ export function generateBody(o: TripoGenerateOptions): Record<string, unknown> {
         ? undefined
         : game
           ? Math.min(Math.max(o.faceLimit, 50), 20_000)
-          : o.faceLimit,
+          : // Tripo: v3.x hi-fi meshes must not go below 20,000 faces.
+            Math.max(o.faceLimit, HIFI_MIN_FACES),
     generate_parts: parts || undefined,
     // Not in the v3 reference (Tripo ignores unknown fields); kept so a
     // turntable/multiview comes back if the account still gets one.

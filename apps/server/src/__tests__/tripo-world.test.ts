@@ -126,6 +126,8 @@ describe('Tripo3D v3 request bodies', () => {
     expect(generateBody({ quality: 'game', faceLimit: 300_000 }).face_limit).toBe(20_000);
     expect(generateBody({ quality: 'game', faceLimit: 10 }).face_limit).toBe(50);
     expect(generateBody({ faceLimit: 300_000 }).face_limit).toBe(300_000);
+    // v3.x hi-fi floor: Tripo rejects/undercooks meshes below 20k faces.
+    expect(generateBody({ faceLimit: 8_000 }).face_limit).toBe(20_000);
   });
 
   it('retries a transient 503 on submit and 500 on a poll', async () => {
