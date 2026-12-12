@@ -23,7 +23,7 @@ function findTool(name: string): ToolDefinition {
 describe('MCP tools', () => {
   it('registers expected tools', () => {
     const names = ALL_TOOLS.map((t) => t.name);
-    expect(ALL_TOOLS).toHaveLength(68);
+    expect(ALL_TOOLS).toHaveLength(75);
     expect(names).toEqual(
       expect.arrayContaining([
         'loar_create_entity',
