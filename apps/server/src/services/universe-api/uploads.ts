@@ -45,7 +45,8 @@ export function resolveUploadType(filename: string | undefined): {
   if (!name) {
     throw new UniverseApiError('BAD_REQUEST', 'Pass the file name as ?filename=ari.glb');
   }
-  if (name.length > 200 || /[\\/\x00-\x1f]/.test(name)) {
+  const hasControlChar = [...name].some((ch) => ch.charCodeAt(0) < 0x20);
+  if (name.length > 200 || /[\\/]/.test(name) || hasControlChar) {
     throw new UniverseApiError('BAD_REQUEST', 'filename must be a plain file name');
   }
   const ext = name.split('.').pop()?.toLowerCase() ?? '';
