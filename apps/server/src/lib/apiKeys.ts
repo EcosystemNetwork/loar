@@ -46,6 +46,14 @@ export const API_KEY_SCOPES = {
   // Write — collaboration
   'collab.propose': 'Propose collaborations',
 
+  // Universe API for game devs and artists. See docs/universe-api.md.
+  // Submissions land in the owner's review queue; nothing touches canon
+  // until the owner approves.
+  'universes.submit': 'Request access to a universe and submit assets for review',
+  // Owner side: approve submissions, grant/revoke collaborator access, and
+  // change the universe's API settings.
+  'universes.manage': 'Review submissions and manage API access for universes you own',
+
   // Payments — moves USDC out of the PLATFORM signer on Arc (arc.pay).
   // Never granted to self-registered agent keys; agents pay from their own
   // wallet over x402 instead.
@@ -97,6 +105,7 @@ export const AGENT_SELF_REGISTER_SCOPES: ApiKeyScope[] = [
   'generation.create',
   'marketplace.submit',
   'collab.propose',
+  'universes.submit',
 ];
 
 /**

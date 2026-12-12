@@ -22,6 +22,8 @@ function CreateHub() {
     mode: initialMode,
     image: initialImageUrl,
     prompt: initialPrompt,
+    model: initialModelId,
+    remixOf: initialRemixOf,
   } = useSearch({ from: '/create/' });
   const { address } = useWalletAuth();
 
@@ -43,6 +45,8 @@ function CreateHub() {
         initialMode={initialMode}
         initialImageUrl={initialImageUrl}
         initialPrompt={initialPrompt}
+        initialModelId={initialModelId}
+        initialRemixOf={initialRemixOf}
       />
       {universeAddress && (
         <div className="container mx-auto px-4 pb-bottom-nav md:pb-12 max-w-6xl">
@@ -62,6 +66,10 @@ const createHubSearchSchema = z.object({
   mode: z.enum(['image', 'video']).optional(),
   image: z.string().url().optional(),
   prompt: z.string().max(2000).optional(),
+  /** Registry model id to preselect (Remix from /lineage). */
+  model: z.string().max(120).optional(),
+  /** Lineage id of the asset being remixed — links the result under it. */
+  remixOf: z.string().max(128).optional(),
 });
 
 export const Route = createFileRoute('/create/')({

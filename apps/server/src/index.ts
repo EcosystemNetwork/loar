@@ -247,6 +247,19 @@ app.use('/api/agents/register', rateLimiter({ windowMs: 60_000, max: 5, name: 'a
 const { agentRoutes } = await import('./routes/agents');
 app.route('/api/agents', agentRoutes);
 
+// Universe API — REST mirror of the universeApi tRPC router for game engines
+// and art tools (docs/universe-api.md). Reads are cheap; submissions can carry
+// up to 12MB of base64 and write a review-queue doc, so they get a lower cap.
+app.use('/v1/universes/*', rateLimiter({ windowMs: 60_000, max: 120, name: 'universe-api' }));
+const universeApiWriteLimiter = rateLimiter({
+  windowMs: 60_000,
+  max: 20,
+  name: 'universe-api-write',
+});
+app.on(['POST', 'DELETE'], '/v1/universes/*', universeApiWriteLimiter);
+const { universeApiRoutes } = await import('./routes/universe-api');
+app.route('/v1/universes', universeApiRoutes);
+
 // x402 — pay-per-call demo settled in USDC on Arc. Each settle is an on-chain
 // `transferWithAuthorization` (RPC + gas paid by the platform signer) on an
 // UNAUTHENTICATED request. An attacker rotating IPs/addresses on the shared

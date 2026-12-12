@@ -1,0 +1,20 @@
+{
+  "id": "gw-char-037-brawler-f",
+  "name": "Outlaw #037 (Brawler, f)",
+  "category": "character",
+  "slot": "base_body",
+  "faction": "outlaw",
+  "rarity": "genesis",
+  "prompt": "Medieval outlaw, strong woman, broad heavy muscular brawler build, tall, powerful shoulders, light olive skin, hair: tied-back tail, dark brown (kept close to the head), brown eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
+  "task_id": "ecc9891f-0302-4d51-8bb8-ff2ac3dcb6bd",
+  "credits_consumed": 30,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F92%2F92d0ddd7afeed47249fd80d2166ea85f7ba8210c62295e71faf92b811cb0dd91.glb?alt=media&token=ed48c58add650b9a7c285f6c88ee193785a2f4d23dccbe50207aa85a91c73bbf",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F91%2F919a014b57e161e0016a3727cdb99e8d0c3b10ff9bcdddcee41edfab32f7c2c1.webp?alt=media&token=8078824b0d320d749e75f0b9a8065b1bfe5f8770f8be84248bfac6b4b7185a94"
+}

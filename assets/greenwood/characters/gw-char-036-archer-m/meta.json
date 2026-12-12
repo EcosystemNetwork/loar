@@ -1,0 +1,13 @@
+{
+  "id": "gw-char-036-archer-m",
+  "name": "Outlaw #036 (Archer, m)",
+  "category": "character",
+  "slot": "base_body",
+  "faction": "outlaw",
+  "rarity": "genesis",
+  "prompt": "(original batch-2 prompt; Tripo rendered gold skin, kept as one of a kind)",
+  "task_id": "5e558090-817d-4789-b927-3fdfbb9da7ec",
+  "credits_consumed": 30,
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Ff4%2Ff41b9d688faf1f038d3f4ffd651e5d79e6dd83975e81255ad5109535b8ed8701.glb?alt=media&token=fe81444b1334b35a8676210f60593066aa341188f825260c12f220ae1a572894",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F9a%2F9a3d9f486dd3b523c1f2a5a3d9752dee86cc4df071f569d3b14a713cdac55bb7.webp?alt=media&token=03b94d2dca9fb8510d7c711cd7890c741d6e4618f66818ba8362430cef173e65"
+}

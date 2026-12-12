@@ -1,0 +1,20 @@
+{
+  "id": "gw-027-padded-coif",
+  "name": "Tithe-Men Padded Coif",
+  "category": "helmet",
+  "slot": "head",
+  "faction": "tithe-men",
+  "rarity": "epic",
+  "prompt": "weathered and mossy padded coif of felted wool, crimson-lacquered, riveted iron, the Sheriff's black key emblem, with intricate gold filigree and a glowing amber gem. stylized hand-painted medieval fantasy game asset, warm slightly comic tone, chunky readable silhouette, PBR materials, clean topology, single object, centered pivot, isolated, no ground plane, no text",
+  "task_id": "501ccae1-d758-4310-b52d-2ea1081dbf21",
+  "credits_consumed": 30,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fb4%2Fb406e6f1b73d2d30cde8dd0b6e1fb5734b392aabdcbbc11ec3fa612db0be67b8.glb?alt=media&token=ed2ac6a7b1d8fdf0cca3b9e78cb48fdc0ce84fd236906aae9e8b7c425ef9670c",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F78%2F78358d23a8373089fcffe2e8fef407a73b99e8ca10e0a32b41cdbafe001af343.webp?alt=media&token=6782cf2c2b521f28ea6fa2c10d12cf632e2e35bab0ed0fe0e9199a6afa29c8a4"
+}

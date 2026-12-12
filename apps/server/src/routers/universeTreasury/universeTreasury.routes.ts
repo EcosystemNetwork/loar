@@ -27,7 +27,7 @@ import {
 } from '../credits/credits.routes';
 import { verifyStripePayment } from '../credits/stripe.routes';
 import { claimTxHash } from '../../services/tx-verify';
-import { resolvePaymentChainId } from '../../lib/payment-chains';
+import { canonicalOnchainRef, resolvePaymentChainId } from '../../lib/payment-chains';
 import { getMembership } from '../universeTeam/universeTeam.routes';
 import { isUniverseAdmin, isUniverseAdminStrict } from '../../lib/safe-admin';
 
@@ -115,9 +115,10 @@ async function verifyTreasuryEthPayment(
   }
 
   // Dedup against universe credit transactions
+  const paymentRef = canonicalOnchainRef(txHash);
   const existing = await db
     .collection('universeCreditTransactions')
-    .where('paymentRef', '==', txHash)
+    .where('paymentRef', '==', paymentRef)
     .limit(1)
     .get();
   if (!existing.empty) {
@@ -128,7 +129,7 @@ async function verifyTreasuryEthPayment(
   }
 
   const client = getTreasuryChainClient(chainId);
-  const tx = await client.getTransaction({ hash: txHash as Hash }).catch(() => {
+  const tx = await client.getTransaction({ hash: paymentRef as Hash }).catch(() => {
     throw new TRPCError({
       code: 'NOT_FOUND',
       message:
@@ -136,7 +137,7 @@ async function verifyTreasuryEthPayment(
     });
   });
 
-  const receipt = await client.getTransactionReceipt({ hash: txHash as Hash });
+  const receipt = await client.getTransactionReceipt({ hash: paymentRef as Hash });
   if (receipt.status !== 'success') {
     throw new TRPCError({ code: 'BAD_REQUEST', message: 'Transaction was reverted on-chain.' });
   }
@@ -197,9 +198,10 @@ async function verifyTreasuryLoarPayment(
     });
   }
 
+  const paymentRef = canonicalOnchainRef(txHash);
   const existing = await db
     .collection('universeCreditTransactions')
-    .where('paymentRef', '==', txHash)
+    .where('paymentRef', '==', paymentRef)
     .limit(1)
     .get();
   if (!existing.empty) {
@@ -210,7 +212,7 @@ async function verifyTreasuryLoarPayment(
   }
 
   const client = getTreasuryChainClient(chainId);
-  const receipt = await client.getTransactionReceipt({ hash: txHash as Hash }).catch(() => {
+  const receipt = await client.getTransactionReceipt({ hash: paymentRef as Hash }).catch(() => {
     throw new TRPCError({ code: 'NOT_FOUND', message: 'Transaction not found on-chain.' });
   });
 
@@ -363,6 +365,7 @@ export const universeTreasuryRouter = router({
           purpose: `treasury:fund:${input.universeId.toLowerCase()}`,
           callerUid: ctx.user.uid,
           chainId: input.chainId,
+          replay: 'reject',
         });
       } else if (input.paymentMethod === 'loar') {
         if (!input.loarAmount)
@@ -382,6 +385,7 @@ export const universeTreasuryRouter = router({
           purpose: `treasury:fund:${input.universeId.toLowerCase()}`,
           callerUid: ctx.user.uid,
           chainId: input.chainId,
+          replay: 'reject',
         });
       } else {
         // card: verify Stripe PaymentIntent
@@ -398,7 +402,8 @@ export const universeTreasuryRouter = router({
       const universeId = input.universeId.toLowerCase();
 
       // Atomic: dedup + pool credit + tx record
-      const txDocId = `fund-${universeId}-${input.paymentRef}`;
+      const paymentRef = canonicalOnchainRef(input.paymentRef);
+      const txDocId = `fund-${universeId}-${paymentRef}`;
       const newBalance = await db.runTransaction(async (tx) => {
         const dedupRef = universeCreditTxCol().doc(txDocId);
         const dedupDoc = await tx.get(dedupRef);
@@ -434,7 +439,7 @@ export const universeTreasuryRouter = router({
           packageId: input.packageId,
           packageName: pkg.name,
           paymentMethod: input.paymentMethod,
-          paymentRef: input.paymentRef,
+          paymentRef,
           loarAmount: input.loarAmount ?? null,
           credits: totalCredits,
           pricePaidUsd: isLoar ? pkg.loarPriceUsd : pkg.fiatPriceUsd,
@@ -745,8 +750,9 @@ export const universeTreasuryRouter = router({
       }
 
       // Dedup check
+      const depositHash = canonicalOnchainRef(input.txHash);
       const existing = await universeCreditTxCol()
-        .where('txHash', '==', input.txHash)
+        .where('txHash', '==', depositHash)
         .limit(1)
         .get();
       if (!existing.empty) {
@@ -768,14 +774,14 @@ export const universeTreasuryRouter = router({
         });
       }
       const client = getTreasuryChainClient(input.chainId);
-      const tx = await client.getTransaction({ hash: input.txHash as Hash }).catch(() => {
+      const tx = await client.getTransaction({ hash: depositHash as Hash }).catch(() => {
         throw new TRPCError({
           code: 'NOT_FOUND',
           message:
             'Deposit transaction not found on-chain. Confirm it has been broadcast and included in a block.',
         });
       });
-      const receipt = await client.getTransactionReceipt({ hash: input.txHash as Hash });
+      const receipt = await client.getTransactionReceipt({ hash: depositHash as Hash });
       if (receipt.status !== 'success') {
         throw new TRPCError({
           code: 'BAD_REQUEST',
@@ -817,10 +823,11 @@ export const universeTreasuryRouter = router({
       // Cross-flow dedup (PAY-01): burn this txHash so the same deposit can't
       // also be cashed in via credits/entitlements/fundPool.
       await claimTxHash({
-        txHash: input.txHash,
+        txHash: depositHash,
         purpose: `treasury:deposit:${universeId}`,
         callerUid: ctx.user.uid,
         chainId: input.chainId,
+        replay: 'reject',
       });
 
       // Convert ETH to credits using a rate
@@ -833,7 +840,7 @@ export const universeTreasuryRouter = router({
       const stakerPortion = totalCredits - creditsPortion;
 
       // Atomic: dedup + pool credit + tx record
-      const depositTxDocId = `deposit-${universeId}-${input.txHash}`;
+      const depositTxDocId = `deposit-${universeId}-${depositHash}`;
       await db.runTransaction(async (txn) => {
         const dedupRef = universeCreditTxCol().doc(depositTxDocId);
         const dedupDoc = await txn.get(dedupRef);
@@ -868,7 +875,7 @@ export const universeTreasuryRouter = router({
           universeId,
           type: 'revenue_deposit',
           depositedByUid: ctx.user.uid.toLowerCase(),
-          txHash: input.txHash,
+          txHash: depositHash,
           source: input.source,
           amountEth: input.amountEth,
           totalCredits,

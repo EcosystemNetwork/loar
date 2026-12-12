@@ -32,6 +32,7 @@ export type CostProvider =
   | 'deepgram'
   | 'tripo'
   | 'minimax'
+  | 'pollo'
   | 'hume'
   | 'sambanova'
   | 'other';

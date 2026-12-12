@@ -134,7 +134,8 @@ async function processGenerationBody(
       if (input.stylePreset) {
         input.prompt = applyStyleToPrompt(input.prompt, input.stylePreset);
       }
-      if (input.cameraPreset && model.provider !== 'bytedance') {
+      // ByteDance returns an empty suffix except for trick shots.
+      if (input.cameraPreset) {
         const cam = translateCameraPreset(
           model.provider,
           input.cameraPreset,
@@ -187,6 +188,27 @@ async function processGenerationBody(
           );
         }
         return googleResult;
+      }
+
+      if (model.provider === 'pollo') {
+        const { resolveProviderKey: resolvePollo } = await import('../lib/byok');
+        const { dispatchPollo } = await import('../services/video-models/pollo-dispatch');
+        const polloKey = await resolvePollo(data.userId, 'pollo');
+        return dispatchPollo(
+          model,
+          {
+            prompt: input.prompt,
+            imageUrl: input.imageUrl,
+            endImageUrl: input.endFrameUrl,
+            referenceImageUrls: data.resolvedCastUrls,
+            durationSec: input.durationSec,
+            resolution: input.resolution,
+            aspectRatio: input.aspectRatio,
+            audio: input.audio,
+            negativePrompt: input.negativePrompt,
+          },
+          polloKey
+        );
       }
 
       if (model.provider === 'bytedance') {

@@ -1,0 +1,20 @@
+{
+  "id": "gw-char-049-friar-m",
+  "name": "Outlaw #049 (Friar, m)",
+  "category": "character",
+  "slot": "base_body",
+  "faction": "outlaw",
+  "rarity": "genesis",
+  "prompt": "Medieval outlaw, older man, stout round friar build with a big belly and strong arms, short-average height, fair, ruddy skin, hair: short curls, chestnut (kept close to the head), facial hair: short beard, brown eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
+  "task_id": "58bd6620-dfed-4e00-8754-8336f0912f5d",
+  "credits_consumed": 30,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F7a%2F7a52d1b256eaf2053f3e729f69bf060a696350df53b4f5e2094c6ea658b0e3b5.glb?alt=media&token=bf8e2cb2af1ad4fa3b767c2d456a1ed7eecd1d9cf84ab2ccdb4247e00d6adfa0",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F76%2F7693a8346b279fff4bee10e6b833fc5dae858888c1382d3bbc88c401d91752bc.webp?alt=media&token=465720c2db2447939205e9c6342eec60c3839ef03e334bf71dffca9e14bf4362"
+}

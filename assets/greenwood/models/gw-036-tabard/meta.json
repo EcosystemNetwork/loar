@@ -1,0 +1,20 @@
+{
+  "id": "gw-036-tabard",
+  "name": "Village Tabard",
+  "category": "torso",
+  "slot": "torso",
+  "faction": "village",
+  "rarity": "uncommon",
+  "prompt": "well-used tabard of studded leather, humble, worn wood and rough iron, simple honest craftsmanship, with small decorative details. stylized hand-painted medieval fantasy game asset, warm slightly comic tone, chunky readable silhouette, PBR materials, clean topology, single object, centered pivot, isolated, no ground plane, no text",
+  "task_id": "528e139c-6e2d-44fe-9b83-b779fc8ac0b9",
+  "credits_consumed": 30,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fa8%2Fa81898169b2e53d9195383a3a3c829d92496bb39d051b467b70760837092b585.glb?alt=media&token=654642bffb6f7a7d35cbe4c2f4bfd8193ed4983cfda885ad2bf20434ad2369ce",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fdb%2Fdbedbe67c486d0888bccf113fb77d411355b1a6857e00cf393a01860a02eb418.webp?alt=media&token=b333d235d6dc21a21e2c613d6e50d361f08daab03bcd481c733512cde9c6d77e"
+}

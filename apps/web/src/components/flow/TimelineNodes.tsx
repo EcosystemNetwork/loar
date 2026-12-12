@@ -52,7 +52,22 @@ export type CameraPresetId =
   | 'orbit_right_fast'
   | 'crane_up'
   | 'crane_down'
-  | 'whip_pan_right';
+  | 'whip_pan_right'
+  | 'crash_zoom'
+  | 'walk_up'
+  // Trick shots (server: scene-controls/types.ts, category 'trick')
+  | 'bullet_time'
+  | 'dolly_zoom'
+  | 'fpv_dive'
+  | 'orbit_360'
+  | 'fly_through'
+  | 'snorricam'
+  | 'earth_zoom_out'
+  | 'rack_focus'
+  | 'super_dolly'
+  | 'crash_zoom_out'
+  | 'car_mount'
+  | 'head_tracking';
 
 export type CameraIntensity = 'subtle' | 'standard' | 'pronounced';
 

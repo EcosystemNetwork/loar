@@ -127,6 +127,18 @@ export const CAMERA_PRESET_OPTIONS = [
   { id: 'whip_pan_right', label: 'Whip Pan' },
   { id: 'crash_zoom', label: 'Crash Zoom' },
   { id: 'walk_up', label: 'Walk Up (POV)' },
+  { id: 'bullet_time', label: 'Trick: Bullet Time' },
+  { id: 'dolly_zoom', label: 'Trick: Dolly Zoom' },
+  { id: 'fpv_dive', label: 'Trick: FPV Dive' },
+  { id: 'orbit_360', label: 'Trick: 360° Orbit' },
+  { id: 'fly_through', label: 'Trick: Fly-Through' },
+  { id: 'snorricam', label: 'Trick: Body Cam' },
+  { id: 'earth_zoom_out', label: 'Trick: Earth Zoom-Out' },
+  { id: 'rack_focus', label: 'Trick: Rack Focus' },
+  { id: 'super_dolly', label: 'Trick: Super Dolly' },
+  { id: 'crash_zoom_out', label: 'Trick: Snap Zoom Out' },
+  { id: 'car_mount', label: 'Trick: Car Mount' },
+  { id: 'head_tracking', label: 'Trick: Lead Track' },
 ] as const;
 
 export const QUICK_RELIGHT_PRESETS = [
@@ -197,6 +209,21 @@ export const MODEL_REGISTRY_MAP: Record<VideoModel, { t2v: string; i2v: string }
   'veo-30-google': { t2v: 'veo-30-google', i2v: 'veo-30-google' },
   'veo-30-fast-google': { t2v: 'veo-30-fast-google', i2v: 'veo-30-fast-google' },
 };
+
+/**
+ * Reverse of MODEL_REGISTRY_MAP: map a stored registry model id (as recorded
+ * in lineage/generation history) back to the console's video model family.
+ * Used by Remix to reopen a generation with the same model selected.
+ */
+export function videoModelFromRegistryId(modelId: string | null | undefined): VideoModel | null {
+  if (!modelId) return null;
+  for (const [family, ids] of Object.entries(MODEL_REGISTRY_MAP) as Array<
+    [VideoModel, { t2v: string; i2v: string }]
+  >) {
+    if (ids.t2v === modelId || ids.i2v === modelId) return family;
+  }
+  return null;
+}
 
 export type EditOp =
   | 'upscale'

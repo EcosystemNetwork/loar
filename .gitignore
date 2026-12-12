@@ -74,3 +74,6 @@ zzz-*.ts
 
 # Local Netlify folder
 .netlify
+
+# Greenwood 3D models live in Firebase Storage (URL in each meta.json), not git
+assets/greenwood/**/*.glb

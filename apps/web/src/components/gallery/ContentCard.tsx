@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { RemixAssetButton } from '@/components/RemixButton';
 import {
   ShoppingCart,
   Clock,
@@ -246,6 +247,14 @@ export function ContentCard({ content, onBuy, onRent, onLicense, onClick }: Cont
             </div>
           </div>
         )}
+        {/* Remix — everyone, not just owners; hover-reveal on desktop, always on touch */}
+        <div className="absolute bottom-2 left-2 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">
+          <RemixAssetButton
+            assetId={content.id}
+            mediaType={content.mediaType}
+            fallbackPrompt={content.description}
+          />
+        </div>
         {/* Stats overlay */}
         <div className="absolute bottom-2 right-2 flex items-center gap-2 text-xs text-white">
           {content.views !== undefined && (

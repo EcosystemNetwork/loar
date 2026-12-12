@@ -295,6 +295,8 @@ function HomeComponent() {
       */}
       {!universesLoading && (
         <div className="flex flex-col">
+          {/* Feed-first: remixable community work leads, right under the hero. */}
+          <CommunityCreations />
           <ContinueWatchingRow />
           {/* A "Top 10" of three is a stub that repeats the browse grid. */}
           {universes.length >= TOP10_MIN_UNIVERSES && <Top10Strip universes={universes} />}
@@ -308,7 +310,6 @@ function HomeComponent() {
               <MostEpisodesRow universes={universes} />
             </>
           )}
-          <CommunityCreations />
           <AllUniversesRow universes={universes} />
           <CreateBanner universes={universes} />
         </div>

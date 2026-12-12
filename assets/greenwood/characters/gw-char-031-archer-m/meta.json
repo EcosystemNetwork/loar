@@ -1,0 +1,20 @@
+{
+  "id": "gw-char-031-archer-m",
+  "name": "Outlaw #031 (Archer, m)",
+  "category": "character",
+  "slot": "base_body",
+  "faction": "outlaw",
+  "rarity": "genesis",
+  "prompt": "Medieval outlaw, young man, lean athletic archer build, average height, fair skin, hair: bald (kept close to the head), facial hair: short beard, brown eyes, scar on the cheek, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
+  "task_id": "d1a2340f-d0f2-41cb-a33e-971431cdea0d",
+  "credits_consumed": 30,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F56%2F5693bf75e9ac11cafe9bcd58d145f91d8673f0e373133caefec6a00a9e0dad7e.glb?alt=media&token=7e9bf5e633d693eaba8c4abdfdf0dcc083696cc7089f891a3899ef710114ee79",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F4f%2F4f490a73f3ed18ae502902dfc537ddf48a8277c9066dd5e23fe0872b9fcfcc0f.webp?alt=media&token=6c6d40dc55ef90c27df01b3b994eb707701ed000a35cd7ebfd3bb4c9169c7ecd"
+}

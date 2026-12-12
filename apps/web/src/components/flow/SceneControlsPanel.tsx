@@ -51,6 +51,20 @@ const CAMERA_PRESETS: Array<{
   { id: 'crane_up', label: 'Crane Up', category: 'Crane' },
   { id: 'crane_down', label: 'Crane Down', category: 'Crane' },
   { id: 'whip_pan_right', label: 'Whip Pan', category: 'Push' },
+  { id: 'crash_zoom', label: 'Snap Zoom', category: 'Dolly' },
+  { id: 'walk_up', label: 'Walk-Up', category: 'Dolly' },
+  { id: 'bullet_time', label: 'Bullet Time', category: 'Trick' },
+  { id: 'dolly_zoom', label: 'Dolly Zoom', category: 'Trick' },
+  { id: 'fpv_dive', label: 'FPV Dive', category: 'Trick' },
+  { id: 'orbit_360', label: '360° Orbit', category: 'Trick' },
+  { id: 'fly_through', label: 'Fly-Through', category: 'Trick' },
+  { id: 'snorricam', label: 'Body Cam', category: 'Trick' },
+  { id: 'earth_zoom_out', label: 'Earth Zoom-Out', category: 'Trick' },
+  { id: 'rack_focus', label: 'Rack Focus', category: 'Trick' },
+  { id: 'super_dolly', label: 'Super Dolly', category: 'Trick' },
+  { id: 'crash_zoom_out', label: 'Snap Zoom Out', category: 'Trick' },
+  { id: 'car_mount', label: 'Car Mount', category: 'Trick' },
+  { id: 'head_tracking', label: 'Lead Track', category: 'Trick' },
 ];
 
 const STYLE_PRESETS = STYLE_PRESET_LIBRARY;

@@ -1,0 +1,20 @@
+{
+  "id": "gw-char-010-ranger-m",
+  "name": "Outlaw #010 (Ranger, m)",
+  "category": "character",
+  "slot": "base_body",
+  "faction": "outlaw",
+  "rarity": "genesis",
+  "prompt": "Medieval outlaw, man, tall long-limbed rangy ranger build, fair, ruddy skin, hair: braided crown, sandy (kept close to the head), green eyes, wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
+  "task_id": "8aa4873c-cdb7-47c7-a87a-356d0bdc11e0",
+  "credits_consumed": 30,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fc1%2Fc155ecd222c5f8b6efaa8ff92f96ed51933701ab064ea5261fec905e62ecdc51.glb?alt=media&token=127c323dde422a4a0c57fedb444ed43d7df652afb5876145639b0b3161333a3f",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fd2%2Fd23dd96cb9bc0135729ece54cf8410b988185234cb297e110eb97a95df6c54f3.webp?alt=media&token=47de6933f8d1744c5e1276717dbbc1d5a35786b06fa6474327560c5a26e81eb2"
+}

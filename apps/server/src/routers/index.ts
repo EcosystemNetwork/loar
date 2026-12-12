@@ -125,6 +125,7 @@ import { universeTonePacksRouter } from './universeStyle/tonePacks.routes';
 import { revenueDashboardRouter } from './revenueDashboard/revenueDashboard.routes';
 import { episodesRouter } from './episodes/episodes.routes';
 import { pipelineRouter } from './pipeline/pipeline.routes';
+import { universeApiRouter } from './universeApi/universeApi.routes';
 import { clipLibraryRouter } from './clipLibrary/clipLibrary.routes';
 import { shotTemplatesRouter } from './shotTemplates/shotTemplates.routes';
 import { lineageRouter } from './lineage/lineage.routes';
@@ -354,6 +355,9 @@ export const appRouter = router({
 
   // ── Headless studio (external generation pipelines) ───────────────
   pipeline: pipelineRouter,
+
+  // ── Universe API (game devs + artists: manifest, submissions, grants) ──
+  universeApi: universeApiRouter,
 
   // ── Clip Library (trim/merge/import standalone reusable clips) ────
   clipLibrary: clipLibraryRouter,

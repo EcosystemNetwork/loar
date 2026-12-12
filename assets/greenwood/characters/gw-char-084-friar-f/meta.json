@@ -1,0 +1,20 @@
+{
+  "id": "gw-char-084-friar-f",
+  "name": "Outlaw #084 (Friar, f)",
+  "category": "character",
+  "slot": "base_body",
+  "faction": "outlaw",
+  "rarity": "genesis",
+  "prompt": "Medieval outlaw, middle-aged woman, stout round friar build with a big belly and strong arms, short-average height, warm brown skin, hair: braided crown, red (kept close to the head), brown eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
+  "task_id": "871cac66-04e4-4771-8d4a-b2495782fe0e",
+  "credits_consumed": 30,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F8d%2F8d735fda5060ba9e18fd5f325db05025f2a3c140f03a91b24d74a6b026451122.glb?alt=media&token=ef4133aab6cbe7d58bf43cba582466eeda6190f06d66ed8880d6daee937b7933",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F31%2F313afc88f15c8859272b9399b57b49e1e57720c3121119ab25c34948b22d1027.webp?alt=media&token=1807f3c5b1e5036685abd86b4811eae75c8046dc249c7f8dbaad7d2c9917507c"
+}

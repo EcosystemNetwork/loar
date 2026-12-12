@@ -24,6 +24,7 @@ export type Provider =
   | 'meshy'
   | 'tripo'
   | 'minimax'
+  | 'pollo'
   | 'assemblyai'
   | 'deepgram'
   | 'groq';
@@ -120,6 +121,15 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
     docsUrl: 'https://platform.minimaxi.com/document/Fast%20access?key=66719005a427f0c8a5701643',
     placeholder: 'Paste your MiniMax API key…',
     lockedNote: 'Add a key to unlock Hailuo video generation.',
+  },
+  pollo: {
+    category: 'media',
+    label: 'Pollo.ai',
+    blurb:
+      'One key for Pollo 2.5, Kling 4, Veo 3.1, Seedance 2.5, Hailuo 2.3, Vidu Q3, PixVerse 6, Wan 3, Happy Horse and MAGI-2 video.',
+    docsUrl: 'https://api.pollo.ai/api-keys',
+    placeholder: 'Paste your Pollo API key…',
+    lockedNote: 'Add a Pollo key to unlock the Pollo model catalog.',
   },
   assemblyai: {
     category: 'transcription',

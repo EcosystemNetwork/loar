@@ -89,7 +89,7 @@ async function deductLegacyCredits(_uid: string, _cost: number): Promise<void> {
   // Credits/points retired — generation is BYOK. No-op.
 }
 import { googleImagenService } from '../../services/google-imagen';
-import { recordAssetEventAsync } from '../../services/lineage';
+import { recordRemixAwareEventAsync } from '../../services/lineage';
 import { reserveClientToken } from '../../lib/jobIdempotency';
 import { fireJobWebhook, validateWebhookUrl, webhookUrlSchema } from '../../lib/webhooks';
 import type { PromptRef } from '../../services/lineage/types';
@@ -146,6 +146,8 @@ const imageSizeSchema = z.enum([
 
 const generateSchema = z.object({
   prompt: z.string().min(1, 'Prompt is required'),
+  /** Lineage id of the asset this generation remixes (Remix button). Verified server-side. */
+  remixOf: z.string().min(1).max(128).optional(),
   task: z.enum(['text_to_image', 'image_to_image']).default('text_to_image'),
   imageUrls: z.array(z.string().url()).optional(), // required for image_to_image
   imageSize: imageSizeSchema.default('square_hd'),
@@ -1187,25 +1189,28 @@ export const imageRouter = router({
             kind: 'image',
             url,
           }));
-          recordAssetEventAsync({
-            assetId: genId,
-            parentAssetId: null,
-            kind: 'generate',
-            tool: finalModelId,
-            step: input.task === 'image_to_image' ? 'image_to_image' : 'text_to_image',
-            prompt: input.prompt,
-            promptRefs,
-            modelId: finalModelId,
-            modelProvider: model.provider,
-            creditCost: totalCredits,
-            latencyMs,
-            creatorUid: ctx.user.uid,
-            creatorAddress: ctx.user.address ?? null,
-            universeId: input.universeId ?? null,
-            outputUrl: imageUrls[0] ?? null,
-            outputKind: 'image',
-            status: 'completed',
-          });
+          recordRemixAwareEventAsync(
+            {
+              assetId: genId,
+              parentAssetId: null,
+              kind: 'generate',
+              tool: finalModelId,
+              step: input.task === 'image_to_image' ? 'image_to_image' : 'text_to_image',
+              prompt: input.prompt,
+              promptRefs,
+              modelId: finalModelId,
+              modelProvider: model.provider,
+              creditCost: totalCredits,
+              latencyMs,
+              creatorUid: ctx.user.uid,
+              creatorAddress: ctx.user.address ?? null,
+              universeId: input.universeId ?? null,
+              outputUrl: imageUrls[0] ?? null,
+              outputKind: 'image',
+              status: 'completed',
+            },
+            input.remixOf
+          );
         }
 
         fireJobWebhook({

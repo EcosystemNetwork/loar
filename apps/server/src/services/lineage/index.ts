@@ -1,2 +1,8 @@
 export * from './types';
-export { recordAssetEvent, recordAssetEventAsync, ASSET_EVENTS_COLLECTION } from './record';
+export {
+  recordAssetEvent,
+  recordAssetEventAsync,
+  recordRemixAwareEventAsync,
+  verifyRemixParent,
+  ASSET_EVENTS_COLLECTION,
+} from './record';

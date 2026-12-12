@@ -320,6 +320,7 @@ export const entitlementsRouter = router({
         purpose: 'byok-unlock:eth',
         callerUid: ctx.user.uid,
         chainId: input.chainId,
+        replay: 'reject',
       });
 
       try {

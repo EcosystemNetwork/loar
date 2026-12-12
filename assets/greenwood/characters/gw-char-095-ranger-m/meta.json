@@ -1,0 +1,20 @@
+{
+  "id": "gw-char-095-ranger-m",
+  "name": "Outlaw #095 (Ranger, m)",
+  "category": "character",
+  "slot": "base_body",
+  "faction": "outlaw",
+  "rarity": "genesis",
+  "prompt": "Medieval outlaw, older man, tall long-limbed rangy ranger build, weathered, pale skin, hair: tied-back tail, red (kept close to the head), facial hair: stubble, hazel eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
+  "task_id": "0802c73a-bd44-402e-a797-bcc2da6fc6dd",
+  "credits_consumed": 30,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F9c%2F9c36e761525968286c81dabea8af9754d09e327da46dde1ba1830c38c697a2fa.glb?alt=media&token=83774febbc01386ba02deca45947ba215957a2d58b1b94dea5a6a95720422ac3",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Ffa%2Ffa895cf2e23dfcdfd090b36587a109e4dab32533ef7418e3ca8c642817a3c8c7.webp?alt=media&token=cf0829b690a5088fa532e99ea70e38cffa7699fc3da394e618095937372846f7"
+}

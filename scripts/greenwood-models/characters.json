@@ -1,0 +1,1015 @@
+{
+  "count": 101,
+  "items": [
+    {
+      "id": "gw-char-001-archer-f",
+      "name": "Outlaw #001 (Archer, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, lean athletic archer build, average height, light olive skin, hair: tied-back tail, chestnut (kept close to the head), green eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-002-archer-m",
+      "name": "Outlaw #002 (Archer, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young man, lean athletic archer build, average height, deep brown skin, hair: short curls, black (kept close to the head), facial hair: stubble, brown eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-003-brawler-m",
+      "name": "Outlaw #003 (Brawler, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, big man, broad heavy muscular brawler build, tall, thick arms and neck, fair, ruddy skin, hair: shaved (kept close to the head), facial hair: short beard, red, blue eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-004-brawler-f",
+      "name": "Outlaw #004 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, strong woman, broad heavy muscular brawler build, tall, powerful shoulders, medium brown skin, hair: braided crown, dark brown (kept close to the head), hazel eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-005-rogue-f",
+      "name": "Outlaw #005 (Rogue, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, slight wiry rogue build, short, pale skin, hair: cropped, jet black (kept close to the head), grey eyes, Tithe brand on the shoulder (rare), clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain black-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-006-rogue-m",
+      "name": "Outlaw #006 (Rogue, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young man, slight wiry rogue build, short, tan skin, hair: tied-back tail, dark blond (kept close to the head), facial hair: moustache, odd-eyed, one blue one brown (rare) eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-007-friar-m",
+      "name": "Outlaw #007 (Friar, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, middle-aged man, stout round friar build with a big belly and strong arms, short-average height, warm brown skin, hair: bald (kept close to the head), facial hair: short beard, grey, brown eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-008-ranger-f",
+      "name": "Outlaw #008 (Ranger, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, woman, tall long-limbed rangy ranger build, deep brown skin, hair: braided crown, black (kept close to the head), amber eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain gold-trim-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-009-friar-f",
+      "name": "Outlaw #009 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, middle-aged woman, stout round friar build with a big belly and strong arms, short-average height, warm brown skin, hair: tied-back tail, chestnut (kept close to the head), hazel eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-010-ranger-m",
+      "name": "Outlaw #010 (Ranger, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, tall long-limbed rangy ranger build, fair, ruddy skin, hair: braided crown, sandy (kept close to the head), green eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-011-archer-m",
+      "name": "Outlaw #011 (Archer, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young man, lean athletic archer build, average height, tan skin, hair: bald (kept close to the head), facial hair: short beard, brown eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-012-brawler-m",
+      "name": "Outlaw #012 (Brawler, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, big man, broad heavy muscular brawler build, tall, thick arms and neck, medium brown skin, hair: cropped, sandy (kept close to the head), facial hair: stubble, brown eyes, scar on the cheek, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain black-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-013-rogue-f",
+      "name": "Outlaw #013 (Rogue, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, slight wiry rogue build, short, tan skin, hair: tied-back tail, grey (kept close to the head), amber eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-014-friar-f",
+      "name": "Outlaw #014 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, middle-aged woman, stout round friar build with a big belly and strong arms, short-average height, light olive skin, hair: bald (kept close to the head), brown eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-015-ranger-m",
+      "name": "Outlaw #015 (Ranger, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, tall long-limbed rangy ranger build, deep brown skin, hair: tied-back tail, grey (kept close to the head), brown eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-016-archer-f",
+      "name": "Outlaw #016 (Archer, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, lean athletic archer build, average height, medium brown skin, hair: braided crown, grey (kept close to the head), blue eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-017-brawler-m",
+      "name": "Outlaw #017 (Brawler, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, big man, broad heavy muscular brawler build, tall, thick arms and neck, pale skin, hair: short curls, red (kept close to the head), facial hair: short beard, odd-eyed, one blue one brown (rare) eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-018-rogue-m",
+      "name": "Outlaw #018 (Rogue, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young man, slight wiry rogue build, short, deep brown skin, hair: tied-back tail, auburn (kept close to the head), facial hair: short beard, brown eyes, Tithe brand on the shoulder (rare), clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-019-friar-m",
+      "name": "Outlaw #019 (Friar, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, older man, stout round friar build with a big belly and strong arms, short-average height, warm brown skin, hair: braided crown, sandy (kept close to the head), facial hair: short beard, green eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-020-ranger-m",
+      "name": "Outlaw #020 (Ranger, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, tall long-limbed rangy ranger build, medium brown skin, hair: bald (kept close to the head), facial hair: moustache, hazel eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-021-archer-f",
+      "name": "Outlaw #021 (Archer, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, lean athletic archer build, average height, fair, ruddy skin, hair: braided crown, auburn (kept close to the head), hazel eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-022-brawler-f",
+      "name": "Outlaw #022 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, strong woman, broad heavy muscular brawler build, tall, powerful shoulders, fair skin, hair: cropped, chestnut (kept close to the head), blue eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-023-rogue-m",
+      "name": "Outlaw #023 (Rogue, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, slight wiry rogue build, short, sharp-featured, warm brown skin, hair: braided crown, jet black (kept close to the head), facial hair: stubble, grey eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-024-friar-m",
+      "name": "Outlaw #024 (Friar, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, older man, stout round friar build with a big belly and strong arms, short-average height, deep brown skin, hair: cropped, dark brown (kept close to the head), green eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-025-ranger-f",
+      "name": "Outlaw #025 (Ranger, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, woman, tall long-limbed rangy ranger build, warm brown skin, hair: cropped, sandy (kept close to the head), green eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-026-archer-f",
+      "name": "Outlaw #026 (Archer, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, woman, lean athletic archer build, average height, strong shoulders, medium brown skin, hair: cropped, grey (kept close to the head), grey eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-027-brawler-m",
+      "name": "Outlaw #027 (Brawler, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, huge man, broad heavy muscular brawler build, tall, barrel chest, light olive skin, hair: cropped, red (kept close to the head), brown eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-028-rogue-f",
+      "name": "Outlaw #028 (Rogue, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, woman, slight wiry rogue build, short, quick and nimble, tan skin, hair: shaved (kept close to the head), brown eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-029-friar-f",
+      "name": "Outlaw #029 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, older woman, stout round friar build with a big belly and strong arms, short-average height, fair, ruddy skin, hair: short curls, dark brown (kept close to the head), grey eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain black-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-030-ranger-m",
+      "name": "Outlaw #030 (Ranger, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, tall long-limbed rangy ranger build, warm brown skin, hair: cropped, white (kept close to the head), green eyes, Tithe brand on the shoulder (rare), clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-031-archer-m",
+      "name": "Outlaw #031 (Archer, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young man, lean athletic archer build, average height, fair skin, hair: bald (kept close to the head), facial hair: short beard, brown eyes, scar on the cheek, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-032-brawler-f",
+      "name": "Outlaw #032 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, strong woman, broad heavy muscular brawler build, tall, powerful shoulders, warm brown skin, hair: short curls, red (kept close to the head), odd-eyed, one blue one brown (rare) eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-033-rogue-m",
+      "name": "Outlaw #033 (Rogue, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young man, slight wiry rogue build, short, tan skin, hair: cropped, dark blond (kept close to the head), facial hair: short beard, brown eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-034-friar-m",
+      "name": "Outlaw #034 (Friar, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, older man, stout round friar build with a big belly and strong arms, short-average height, light olive skin, hair: short curls, dark blond (kept close to the head), facial hair: moustache, hazel eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-035-ranger-m",
+      "name": "Outlaw #035 (Ranger, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, older man, tall long-limbed rangy ranger build, weathered, tan skin, hair: shaved (kept close to the head), facial hair: moustache, hazel eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-036-archer-m",
+      "name": "Outlaw #036 (Archer, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, lean athletic archer build, average height, wiry forearms, gold (one of a kind) skin, hair: shaved (kept close to the head), hazel eyes, scar on the cheek, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-037-brawler-f",
+      "name": "Outlaw #037 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, strong woman, broad heavy muscular brawler build, tall, powerful shoulders, light olive skin, hair: tied-back tail, dark brown (kept close to the head), brown eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-038-rogue-f",
+      "name": "Outlaw #038 (Rogue, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, woman, slight wiry rogue build, short, quick and nimble, deep brown skin, hair: shaved (kept close to the head), amber eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-039-friar-f",
+      "name": "Outlaw #039 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, middle-aged woman, stout round friar build with a big belly and strong arms, short-average height, medium brown skin, hair: cropped, dark brown (kept close to the head), green eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-040-ranger-f",
+      "name": "Outlaw #040 (Ranger, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, woman, tall long-limbed rangy ranger build, tan skin, hair: short curls, grey (kept close to the head), grey eyes, scar on the cheek, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-041-archer-f",
+      "name": "Outlaw #041 (Archer, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, lean athletic archer build, average height, light olive skin, hair: bald (kept close to the head), grey eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-042-brawler-f",
+      "name": "Outlaw #042 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, strong woman, broad heavy muscular brawler build, tall, powerful shoulders, medium brown skin, hair: bald (kept close to the head), amber eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-043-rogue-m",
+      "name": "Outlaw #043 (Rogue, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, slight wiry rogue build, short, sharp-featured, warm brown skin, hair: bald (kept close to the head), odd-eyed, one blue one brown (rare) eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-044-friar-f",
+      "name": "Outlaw #044 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, older woman, stout round friar build with a big belly and strong arms, short-average height, light olive skin, hair: bald (kept close to the head), brown eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-045-ranger-f",
+      "name": "Outlaw #045 (Ranger, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, tall long-limbed rangy ranger build, weathered, fair, ruddy skin, hair: shaved (kept close to the head), brown eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-046-archer-f",
+      "name": "Outlaw #046 (Archer, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, lean athletic archer build, average height, tan skin, hair: cropped, red (kept close to the head), hazel eyes, Tithe brand on the shoulder (rare), clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-047-brawler-f",
+      "name": "Outlaw #047 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, strong woman, broad heavy muscular brawler build, tall, powerful shoulders, fair skin, hair: tied-back tail, chestnut (kept close to the head), brown eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain gold-trim-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-048-rogue-m",
+      "name": "Outlaw #048 (Rogue, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, slight wiry rogue build, short, sharp-featured, medium brown skin, hair: bald (kept close to the head), facial hair: moustache, brown eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-049-friar-m",
+      "name": "Outlaw #049 (Friar, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, older man, stout round friar build with a big belly and strong arms, short-average height, fair, ruddy skin, hair: short curls, chestnut (kept close to the head), facial hair: short beard, brown eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-050-ranger-f",
+      "name": "Outlaw #050 (Ranger, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, tall long-limbed rangy ranger build, weathered, light olive skin, hair: bald (kept close to the head), brown eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain black-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-051-archer-m",
+      "name": "Outlaw #051 (Archer, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, lean athletic archer build, average height, wiry forearms, fair, ruddy skin, hair: short curls, chestnut (kept close to the head), facial hair: moustache, grey eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-052-brawler-m",
+      "name": "Outlaw #052 (Brawler, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, huge man, broad heavy muscular brawler build, tall, barrel chest, tan skin, hair: bald (kept close to the head), facial hair: stubble, blue eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-053-rogue-m",
+      "name": "Outlaw #053 (Rogue, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, slight wiry rogue build, short, sharp-featured, fair skin, hair: short curls, grey (kept close to the head), facial hair: stubble, blue eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-054-friar-f",
+      "name": "Outlaw #054 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, middle-aged woman, stout round friar build with a big belly and strong arms, short-average height, fair skin, hair: braided crown, auburn (kept close to the head), brown eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-055-ranger-f",
+      "name": "Outlaw #055 (Ranger, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, woman, tall long-limbed rangy ranger build, pale skin, hair: shaved (kept close to the head), hazel eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-056-archer-f",
+      "name": "Outlaw #056 (Archer, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, lean athletic archer build, average height, tan skin, hair: bald (kept close to the head), grey eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain black-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-057-brawler-f",
+      "name": "Outlaw #057 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, strong woman, broad heavy muscular brawler build, tall, powerful shoulders, medium brown skin, hair: bald (kept close to the head), brown eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain black-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-058-rogue-f",
+      "name": "Outlaw #058 (Rogue, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, woman, slight wiry rogue build, short, quick and nimble, pale skin, hair: cropped, black (kept close to the head), green eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-059-friar-f",
+      "name": "Outlaw #059 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, middle-aged woman, stout round friar build with a big belly and strong arms, short-average height, medium brown skin, hair: cropped, dark brown (kept close to the head), green eyes, scar on the cheek, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-060-ranger-f",
+      "name": "Outlaw #060 (Ranger, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, tall long-limbed rangy ranger build, weathered, fair, ruddy skin, hair: shaved (kept close to the head), blue eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-061-archer-f",
+      "name": "Outlaw #061 (Archer, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, lean athletic archer build, average height, light olive skin, hair: tied-back tail, chestnut (kept close to the head), grey eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain black-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-062-brawler-f",
+      "name": "Outlaw #062 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, big woman, broad heavy muscular brawler build, tall, thick arms, fair skin, hair: shaved (kept close to the head), hazel eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-063-rogue-f",
+      "name": "Outlaw #063 (Rogue, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, slight wiry rogue build, short, medium brown skin, hair: tied-back tail, red (kept close to the head), hazel eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-064-friar-f",
+      "name": "Outlaw #064 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, older woman, stout round friar build with a big belly and strong arms, short-average height, light olive skin, hair: bald (kept close to the head), green eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-065-ranger-f",
+      "name": "Outlaw #065 (Ranger, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, woman, tall long-limbed rangy ranger build, deep brown skin, hair: braided crown, white (kept close to the head), green eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-066-archer-m",
+      "name": "Outlaw #066 (Archer, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, lean athletic archer build, average height, wiry forearms, fair, ruddy skin, hair: shaved (kept close to the head), facial hair: short beard, hazel eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-067-brawler-m",
+      "name": "Outlaw #067 (Brawler, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, huge man, broad heavy muscular brawler build, tall, barrel chest, deep brown skin, hair: bald (kept close to the head), blue eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-068-rogue-f",
+      "name": "Outlaw #068 (Rogue, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, slight wiry rogue build, short, fair skin, hair: bald (kept close to the head), brown eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-069-friar-f",
+      "name": "Outlaw #069 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, middle-aged woman, stout round friar build with a big belly and strong arms, short-average height, medium brown skin, hair: shaved (kept close to the head), hazel eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-070-ranger-f",
+      "name": "Outlaw #070 (Ranger, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, tall long-limbed rangy ranger build, weathered, warm brown skin, hair: tied-back tail, red (kept close to the head), brown eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-071-archer-m",
+      "name": "Outlaw #071 (Archer, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, lean athletic archer build, average height, wiry forearms, warm brown skin, hair: cropped, chestnut (kept close to the head), facial hair: short beard, amber eyes, scar on the cheek, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-072-brawler-f",
+      "name": "Outlaw #072 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, big woman, broad heavy muscular brawler build, tall, thick arms, deep brown skin, hair: shaved (kept close to the head), brown eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-073-rogue-f",
+      "name": "Outlaw #073 (Rogue, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, slight wiry rogue build, short, warm brown skin, hair: tied-back tail, grey (kept close to the head), hazel eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-074-friar-f",
+      "name": "Outlaw #074 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, middle-aged woman, stout round friar build with a big belly and strong arms, short-average height, medium brown skin, hair: shaved (kept close to the head), hazel eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-075-ranger-f",
+      "name": "Outlaw #075 (Ranger, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, tall long-limbed rangy ranger build, weathered, medium brown skin, hair: braided crown, chestnut (kept close to the head), brown eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-076-archer-f",
+      "name": "Outlaw #076 (Archer, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, woman, lean athletic archer build, average height, strong shoulders, pale skin, hair: tied-back tail, sandy (kept close to the head), blue eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-077-brawler-f",
+      "name": "Outlaw #077 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, big woman, broad heavy muscular brawler build, tall, thick arms, deep brown skin, hair: short curls, dark blond (kept close to the head), hazel eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-078-rogue-f",
+      "name": "Outlaw #078 (Rogue, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, slight wiry rogue build, short, fair, ruddy skin, hair: tied-back tail, dark blond (kept close to the head), grey eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-079-friar-f",
+      "name": "Outlaw #079 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, middle-aged woman, stout round friar build with a big belly and strong arms, short-average height, tan skin, hair: cropped, dark blond (kept close to the head), green eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-080-ranger-m",
+      "name": "Outlaw #080 (Ranger, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, tall long-limbed rangy ranger build, fair, ruddy skin, hair: cropped, jet black (kept close to the head), facial hair: short beard, blue eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-081-archer-m",
+      "name": "Outlaw #081 (Archer, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young man, lean athletic archer build, average height, warm brown skin, hair: shaved (kept close to the head), facial hair: moustache, grey eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-082-brawler-f",
+      "name": "Outlaw #082 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, big woman, broad heavy muscular brawler build, tall, thick arms, light olive skin, hair: tied-back tail, grey (kept close to the head), blue eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-083-rogue-m",
+      "name": "Outlaw #083 (Rogue, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, slight wiry rogue build, short, sharp-featured, light olive skin, hair: cropped, jet black (kept close to the head), facial hair: moustache, brown eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-084-friar-f",
+      "name": "Outlaw #084 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, middle-aged woman, stout round friar build with a big belly and strong arms, short-average height, warm brown skin, hair: braided crown, red (kept close to the head), brown eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-085-ranger-f",
+      "name": "Outlaw #085 (Ranger, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, tall long-limbed rangy ranger build, weathered, warm brown skin, hair: short curls, auburn (kept close to the head), hazel eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-086-archer-f",
+      "name": "Outlaw #086 (Archer, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, lean athletic archer build, average height, medium brown skin, hair: bald (kept close to the head), blue eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-087-brawler-f",
+      "name": "Outlaw #087 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, strong woman, broad heavy muscular brawler build, tall, powerful shoulders, tan skin, hair: cropped, sandy (kept close to the head), amber eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-088-rogue-f",
+      "name": "Outlaw #088 (Rogue, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young woman, slight wiry rogue build, short, fair skin, hair: short curls, chestnut (kept close to the head), green eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-089-friar-m",
+      "name": "Outlaw #089 (Friar, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, older man, stout round friar build with a big belly and strong arms, short-average height, fair, ruddy skin, hair: braided crown, sandy (kept close to the head), facial hair: moustache, blue eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-090-ranger-m",
+      "name": "Outlaw #090 (Ranger, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, tall long-limbed rangy ranger build, warm brown skin, hair: braided crown, grey (kept close to the head), facial hair: short beard, brown eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain madder red-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-091-archer-m",
+      "name": "Outlaw #091 (Archer, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, young man, lean athletic archer build, average height, medium brown skin, hair: tied-back tail, dark brown (kept close to the head), facial hair: stubble, blue eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain gold-trim-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-092-brawler-m",
+      "name": "Outlaw #092 (Brawler, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, huge man, broad heavy muscular brawler build, tall, barrel chest, tan skin, hair: tied-back tail, red (kept close to the head), brown eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-093-rogue-m",
+      "name": "Outlaw #093 (Rogue, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, slight wiry rogue build, short, sharp-featured, fair, ruddy skin, hair: cropped, jet black (kept close to the head), facial hair: moustache, hazel eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-094-friar-f",
+      "name": "Outlaw #094 (Friar, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, middle-aged woman, stout round friar build with a big belly and strong arms, short-average height, fair, ruddy skin, hair: bald (kept close to the head), blue eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-095-ranger-m",
+      "name": "Outlaw #095 (Ranger, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, older man, tall long-limbed rangy ranger build, weathered, pale skin, hair: tied-back tail, red (kept close to the head), facial hair: stubble, hazel eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-096-archer-m",
+      "name": "Outlaw #096 (Archer, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, lean athletic archer build, average height, wiry forearms, warm brown skin, hair: cropped, auburn (kept close to the head), facial hair: short beard, odd-eyed, one blue one brown (rare) eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-097-brawler-f",
+      "name": "Outlaw #097 (Brawler, f)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, strong woman, broad heavy muscular brawler build, tall, powerful shoulders, fair skin, hair: cropped, dark blond (kept close to the head), green eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-098-rogue-m",
+      "name": "Outlaw #098 (Rogue, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, slight wiry rogue build, short, sharp-featured, medium brown skin, hair: bald (kept close to the head), facial hair: moustache, hazel eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-099-friar-m",
+      "name": "Outlaw #099 (Friar, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, middle-aged man, stout round friar build with a big belly and strong arms, short-average height, warm brown skin, hair: bald (kept close to the head), brown eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain black-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-100-ranger-m",
+      "name": "Outlaw #100 (Ranger, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, tall long-limbed rangy ranger build, fair skin, hair: tied-back tail, jet black (kept close to the head), facial hair: stubble, green eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    },
+    {
+      "id": "gw-char-101-archer-m",
+      "name": "Outlaw #101 (Archer, m)",
+      "category": "character",
+      "slot": "base_body",
+      "faction": "outlaw",
+      "rarity": "genesis",
+      "prompt": "Medieval outlaw, man, lean athletic archer build, average height, wiry forearms, light olive skin, hair: shaved (kept close to the head), hazel eyes, scar on the cheek, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, tunic, dress, robe, skirt, rope belt, sash, crop top, bare midriff, armor, weapon, cloak, hood, shoes, boots, jewelry, bag, props, nudity, background"
+    }
+  ]
+}

@@ -20,6 +20,26 @@ export interface VideoModelConfig {
   googleModelId?: string; // Gemini API model id (used when provider='google'), e.g. 'veo-3.1-generate-preview'
   openaiModelId?: string; // OpenAI model id (used when provider='openai'), e.g. 'sora-2-pro'
   minimaxModelId?: string; // MiniMax model id (used when provider='minimax'), e.g. 'MiniMax-Hailuo-02'
+  /** Pollo.ai `{provider}/{model}` path (used when provider='pollo'), e.g. 'kling-ai/kling-v4'. */
+  polloModelPath?: string;
+  /** Which optional fields this model's Pollo request schema accepts. */
+  polloOptions?: {
+    i2vAspectRatio?: boolean;
+    negativePrompt?: boolean;
+    seed?: boolean;
+    imageTail?: boolean;
+    audio?: boolean;
+    /**
+     * Reference-To-Video support: cast/identity images are sent as `refs`
+     * instead of being used as a first frame. Duration/resolution lists
+     * override the model's defaults when that variant is narrower.
+     */
+    refs?: { maxImages: number; durations?: number[]; resolutions?: string[] };
+    /** Max duration at a given resolution, e.g. { '1080p': 6 } (Hailuo 2.3). */
+    maxDurationAt?: Record<string, number>;
+    /** Durations above this need generateAudio=true (Pollo 2.5: 15s). */
+    audioRequiredAbove?: number;
+  };
   comfyModelId?: string; // ComfyUI workflow hint (used when provider='comfyui'), e.g. 'ltx-video'
   mode: VideoGenerationMode[];
   qualityTier: QualityTier;

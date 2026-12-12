@@ -18,8 +18,11 @@ import type {
   VfxPresetId,
 } from './types';
 import { CAMERA_PRESETS, STYLE_PRESETS, SHOT_PRESETS, VFX_PRESETS } from './types';
+import { applyShotToPrompt } from './styles';
+import { PRESET_PREVIEWS } from './preset-previews';
 
 export type ViralPresetCategory =
+  | 'trick'
   | 'action'
   | 'cinematic'
   | 'social'
@@ -41,9 +44,179 @@ export interface ViralPreset {
   vfx: VfxPresetId[];
   /** Optional prompt seed appended after style/shot expansion. Use sparingly. */
   promptHint?: string;
+  /**
+   * Model this look is tuned for (registry ids per mode + a resolution the
+   * model supports). Used only if the model is enabled and healthy at request
+   * time; otherwise the request falls back to auto routing.
+   */
+  preferredModel?: { t2v: string; i2v: string; resolution: string };
+  /** Default subject for text-to-video when the user gives no prompt. */
+  demoSubject?: string;
 }
 
+/** Seedance 2 has native camera control and is the cheapest premium model. */
+const SEEDANCE = { t2v: 'seedance2-t2v', i2v: 'seedance2-i2v', resolution: '720p' } as const;
+
 const VIRAL_PRESETS: ViralPreset[] = [
+  // ── Trick shots ────────────────────────────────────────────────────
+  {
+    id: 'bullet_time',
+    label: 'Bullet Time',
+    tagline: 'Freeze the moment mid-air and sweep the camera around it',
+    category: 'trick',
+    camera: 'bullet_time',
+    cameraIntensity: 'pronounced',
+    style: 'cinematic',
+    shot: 'ms',
+    vfx: ['slow_motion'],
+    preferredModel: SEEDANCE,
+    demoSubject: 'a martial artist mid-leap kicking through a shower of shattered glass',
+  },
+  {
+    id: 'vertigo',
+    label: 'Vertigo',
+    tagline: 'Dolly zoom — the world stretches while they stand still',
+    category: 'trick',
+    camera: 'dolly_zoom',
+    cameraIntensity: 'pronounced',
+    style: 'cinematic',
+    shot: 'mcu',
+    vfx: ['film_grain'],
+    preferredModel: SEEDANCE,
+    demoSubject: 'a woman at the end of a long hallway realizing something terrible',
+  },
+  {
+    id: 'fpv_dive',
+    label: 'FPV Dive',
+    tagline: 'Drone drops out of the sky and swoops onto the subject',
+    category: 'trick',
+    camera: 'fpv_dive',
+    cameraIntensity: 'pronounced',
+    style: 'cinematic',
+    shot: 'ews',
+    vfx: ['speed_ramp'],
+    preferredModel: SEEDANCE,
+    demoSubject: 'a lone surfer on a giant wave at sunrise',
+  },
+  {
+    id: 'hero_360',
+    label: '360 Hero',
+    tagline: 'Full spin around your character — instant hero shot',
+    category: 'trick',
+    camera: 'orbit_360',
+    cameraIntensity: 'standard',
+    style: 'cinematic',
+    shot: 'low_angle',
+    vfx: ['lens_flare'],
+    preferredModel: SEEDANCE,
+    demoSubject: 'an armored warrior standing on a cliff edge, cape blowing',
+  },
+  {
+    id: 'keyhole',
+    label: 'Through the Keyhole',
+    tagline: 'Fly through the gap and into the scene in one move',
+    category: 'trick',
+    camera: 'fly_through',
+    cameraIntensity: 'pronounced',
+    style: 'cinematic',
+    shot: 'ws',
+    vfx: ['dust_motes'],
+    preferredModel: SEEDANCE,
+    demoSubject: 'a candlelit ballroom full of dancers seen through an old door',
+  },
+  {
+    id: 'body_cam',
+    label: 'Body Cam',
+    tagline: 'Rigged to the face — they hold still, the world lurches',
+    category: 'trick',
+    camera: 'snorricam',
+    cameraIntensity: 'pronounced',
+    style: 'neo_noir',
+    shot: 'cu',
+    vfx: ['film_grain'],
+    preferredModel: SEEDANCE,
+    demoSubject: 'a dazed man stumbling through a crowded neon nightclub',
+  },
+  {
+    id: 'planet_pullback',
+    label: 'Planet Pullback',
+    tagline: 'From one face to the whole Earth in a single pull',
+    category: 'trick',
+    camera: 'earth_zoom_out',
+    cameraIntensity: 'pronounced',
+    style: 'cinematic',
+    shot: 'cu',
+    vfx: [],
+    preferredModel: SEEDANCE,
+    demoSubject: 'a girl looking up from a rooftop garden in a big city',
+  },
+  {
+    id: 'focus_reveal',
+    label: 'Focus Reveal',
+    tagline: 'Rack focus from foreground to the thing they should fear',
+    category: 'trick',
+    camera: 'rack_focus',
+    cameraIntensity: 'pronounced',
+    style: 'cinematic',
+    shot: 'shallow_focus',
+    vfx: ['vignette'],
+    preferredModel: SEEDANCE,
+    demoSubject: 'a detective in the foreground, a hooded figure appearing in the background',
+  },
+  {
+    id: 'super_dolly',
+    label: 'Super Dolly',
+    tagline: 'Glide through every layer of the scene to land on the subject',
+    category: 'trick',
+    camera: 'super_dolly',
+    cameraIntensity: 'standard',
+    style: 'golden_hour',
+    shot: 'ws',
+    vfx: ['light_leak'],
+    preferredModel: SEEDANCE,
+    demoSubject: 'a busy night market, ending on a street-food chef flipping a wok',
+  },
+  {
+    id: 'snap_reveal',
+    label: 'Snap Reveal',
+    tagline: 'Crash zoom out — the punchline is the wide shot',
+    category: 'trick',
+    camera: 'crash_zoom_out',
+    cameraIntensity: 'pronounced',
+    style: 'cinematic',
+    shot: 'cu',
+    vfx: [],
+    preferredModel: SEEDANCE,
+    demoSubject: 'a calm man sipping coffee, revealed to be on a raft in a shark-filled ocean',
+  },
+  {
+    id: 'street_racer',
+    label: 'Street Racer',
+    tagline: 'Car-mount rig, asphalt streaking inches below the lens',
+    category: 'trick',
+    camera: 'car_mount',
+    cameraIntensity: 'pronounced',
+    style: 'cyberpunk',
+    shot: 'low_angle',
+    vfx: ['speed_ramp', 'lens_flare'],
+    preferredModel: SEEDANCE,
+    demoSubject: 'a matte black sports car tearing through a rainy neon city at night',
+  },
+  {
+    id: 'main_character',
+    label: 'Main Character',
+    tagline: 'Camera walks backwards ahead of you, face locked in frame',
+    category: 'trick',
+    camera: 'head_tracking',
+    cameraIntensity: 'standard',
+    style: 'golden_hour',
+    shot: 'mcu',
+    vfx: ['film_grain'],
+    preferredModel: SEEDANCE,
+    demoSubject: 'a confident young woman striding down a city sidewalk at golden hour',
+  },
+
+  // ── Looks ──────────────────────────────────────────────────────────
   {
     id: 'neon_pulse',
     label: 'Neon Pulse',
@@ -335,6 +508,11 @@ function validateViralPresets(): void {
       }
     }
   }
+  const ids = new Set<string>();
+  for (const p of VIRAL_PRESETS) {
+    if (ids.has(p.id)) throw new Error(`Duplicate viral preset id '${p.id}'`);
+    ids.add(p.id);
+  }
 }
 validateViralPresets();
 
@@ -344,6 +522,7 @@ export function getViralPreset(id: string): ViralPreset | null {
 
 export function listViralPresets(): Array<
   Pick<ViralPreset, 'id' | 'label' | 'tagline' | 'category'> & {
+    previewUrl: string | null;
     cameraLabel: string;
     styleLabel: string;
     shotLabel: string;
@@ -355,9 +534,34 @@ export function listViralPresets(): Array<
     label: p.label,
     tagline: p.tagline,
     category: p.category,
+    previewUrl: PRESET_PREVIEWS[p.id] ?? null,
     cameraLabel: CAMERA_PRESETS[p.camera].label,
     styleLabel: STYLE_PRESETS[p.style].label,
     shotLabel: SHOT_PRESETS[p.shot].label,
     vfxLabels: p.vfx.map((v) => VFX_PRESETS[v].label),
   }));
+}
+
+/**
+ * Build the text prompt for a preset: the user's prompt (or the preset's
+ * demo subject / label), framed by the shot preset, plus the prompt hint.
+ * Camera and style are NOT applied here — the generation pipeline applies
+ * them from `cameraPreset` / `stylePreset` so provider-specific handling
+ * (native camera params) still works.
+ */
+export function buildViralPresetPrompt(
+  preset: ViralPreset,
+  opts: { userPrompt?: string; hasImage: boolean }
+): string {
+  const base =
+    opts.userPrompt?.trim() ||
+    (opts.hasImage
+      ? `the subject of the image, ${preset.tagline.toLowerCase()}`
+      : preset.demoSubject || `${preset.label}. ${preset.tagline}`);
+  const framed = applyShotToPrompt(base, preset.shot);
+  return preset.promptHint ? `${framed}, ${preset.promptHint}` : framed;
+}
+
+export function listAllViralPresets(): readonly ViralPreset[] {
+  return VIRAL_PRESETS;
 }

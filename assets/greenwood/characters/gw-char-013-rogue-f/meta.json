@@ -1,0 +1,20 @@
+{
+  "id": "gw-char-013-rogue-f",
+  "name": "Outlaw #013 (Rogue, f)",
+  "category": "character",
+  "slot": "base_body",
+  "faction": "outlaw",
+  "rarity": "genesis",
+  "prompt": "Medieval outlaw, young woman, slight wiry rogue build, short, tan skin, hair: tied-back tail, grey (kept close to the head), amber eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
+  "task_id": "d486abf5-0aba-4b83-b776-4944dbcd82e2",
+  "credits_consumed": 30,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F00%2F004aca30ce86a9ebaa0c163caac398a2f0fd57cdfff54d0f3832d958cecf3df7.glb?alt=media&token=09916f214d7e8eee3a7f27dd9bbba4a43e55274d014a430ded9c6498498d6745",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Feb%2Feb9803482b5fc488c03e48fa557d826cfda3fabbd434bb269c73f425cca85a90.webp?alt=media&token=bf49182280e67a90a4ac16de0a9b6a1f36eab95d7707382e1da40bab88a77eef"
+}

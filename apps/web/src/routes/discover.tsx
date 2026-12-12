@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ContentLaneBadge } from '@/components/ContentLaneBadge';
+import { RemixAssetButton } from '@/components/RemixButton';
 import { QueryState } from '@/components/QueryState';
 import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 import { SmartImage } from '@/components/SmartImage';
@@ -856,6 +857,15 @@ function MobileShortCard({ item, isActive }: { item: any; isActive: boolean }) {
           </div>
         )}
 
+        <div className="absolute bottom-14 right-14">
+          <RemixAssetButton
+            assetId={item.id}
+            mediaType={item.mediaType}
+            fallbackPrompt={item.description}
+            className="rounded-full"
+          />
+        </div>
+
         {isActive && (
           <button
             className="absolute bottom-14 right-3 p-2 rounded-full bg-black/50 text-white"
@@ -1322,9 +1332,16 @@ function ContentFeedCard({ item }: { item: any }) {
                   </Badge>
                 ))}
             </div>
-            {(item.views ?? 0) > 0 && (
-              <span className="text-xs text-muted-foreground">{formatViews(item.views)}</span>
-            )}
+            <div className="flex items-center gap-2">
+              {(item.views ?? 0) > 0 && (
+                <span className="text-xs text-muted-foreground">{formatViews(item.views)}</span>
+              )}
+              <RemixAssetButton
+                assetId={item.id}
+                mediaType={item.mediaType}
+                fallbackPrompt={item.description}
+              />
+            </div>
           </div>
         </div>
       </CardContent>
@@ -1382,6 +1399,13 @@ function TrendingCard({ item, rank }: { item: any; rank: number }) {
         </div>
       )}
       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+      <div className="absolute top-2 right-2 z-10 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">
+        <RemixAssetButton
+          assetId={item.contentId || item.id}
+          mediaType={item.mediaType}
+          fallbackPrompt={item.description}
+        />
+      </div>
       <div className="absolute bottom-0 inset-x-0 p-2.5">
         {item.pinned ? (
           <div className="flex items-center gap-1 mb-1">

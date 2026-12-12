@@ -1,0 +1,65 @@
+{
+  "count": 6,
+  "items": [
+    {
+      "id": "gw-lore-wren-ashby",
+      "name": "Wren Ashby",
+      "category": "character",
+      "slot": "lore",
+      "faction": "outlaw",
+      "rarity": "canon",
+      "prompt": "Young woman outlaw captain, lean athletic archer build, cropped auburn hair, freckles, confident half-smile, green hooded cloak with the hood down, fitted brown leather jerkin over a linen shirt, dark green breeches, soft leather boots, leather bracer on the left forearm, quiver on her back. Full body from head to feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, empty hands, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, weapon in hand, held props, background, base, pedestal, text, watermark"
+    },
+    {
+      "id": "gw-lore-big-tobin",
+      "name": "Big Tobin",
+      "category": "character",
+      "slot": "lore",
+      "faction": "outlaw",
+      "rarity": "canon",
+      "prompt": "Huge broad-shouldered gentle giant of a man, thick brown beard, kind eyes, patched brown wool tunic belted with leather, rough linen trousers, wrapped leather boots, a quarterstaff strapped across his back. Full body from head to feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, empty hands, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, weapon in hand, held props, background, base, pedestal, text, watermark"
+    },
+    {
+      "id": "gw-lore-brother-aldo",
+      "name": "Brother Aldo",
+      "category": "character",
+      "slot": "lore",
+      "faction": "outlaw",
+      "rarity": "canon",
+      "prompt": "Stout jolly friar, round belly, tonsured head, rosy cheeks, warm smile, plain brown hooded habit with the hood down, rope belt with a wooden ladle and a small ledger book hanging from it, sandals. Full body from head to feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, empty hands, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, weapon in hand, held props, background, base, pedestal, text, watermark"
+    },
+    {
+      "id": "gw-lore-mira-fenn",
+      "name": "Mira Fenn",
+      "category": "character",
+      "slot": "lore",
+      "faction": "outlaw",
+      "rarity": "canon",
+      "prompt": "Small wiry young woman thief, dark hair in a long braid, sharp watchful eyes, dark green short hooded mantle with the hood down, close-fitting dark leather vest, dark trousers, soft wrapped boots, a belt of small pouches and a ring of lockpicks. Full body from head to feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, empty hands, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, weapon in hand, held props, background, base, pedestal, text, watermark"
+    },
+    {
+      "id": "gw-lore-sheriff-morcant-vell",
+      "name": "Sheriff Morcant Vell",
+      "category": "character",
+      "slot": "lore",
+      "faction": "tithe-men",
+      "rarity": "canon",
+      "prompt": "Thin sharp-featured middle-aged man, slicked dark hair, narrow cold smile, black and crimson doublet with puffed sleeves, heavy gold chain of office with a black key pendant, black hose, polished black shoes, a quill tucked behind one ear. Full body from head to feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, empty hands, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, weapon in hand, held props, background, base, pedestal, text, watermark"
+    },
+    {
+      "id": "gw-lore-sir-garrick-thorne",
+      "name": "Sir Garrick Thorne",
+      "category": "character",
+      "slot": "lore",
+      "faction": "knight",
+      "rarity": "canon",
+      "prompt": "Towering menacing knight in blackened full plate armour engraved with thorn vines, closed helm with a thorned crest, long crimson cape, sheathed longsword at the hip. Full body from head to feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, empty hands, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, one single figure, natural skin tones, no text, no watermark.",
+      "negative_prompt": "turnaround, two views, multiple characters, gold skin, weapon in hand, held props, background, base, pedestal, text, watermark"
+    }
+  ]
+}

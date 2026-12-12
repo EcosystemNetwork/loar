@@ -57,9 +57,9 @@ import {
   type VfxPresetId,
 } from '../../services/scene-controls';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
-import { buildGenerationContext } from '../../services/wiki-context';
+import { buildGenerationContext, resolveWikiReferences } from '../../services/wiki-context';
 import { publishToGallery, buildGalleryDoc } from '../../lib/gallery-publish';
-import { recordAssetEventAsync } from '../../services/lineage';
+import { recordRemixAwareEventAsync } from '../../services/lineage';
 import { reserveClientToken } from '../../lib/jobIdempotency';
 import { enqueueWebhook, validateWebhookUrl } from '../../lib/webhooks';
 import { withProviderRateLimit } from '../../lib/rate-limit';
@@ -88,6 +88,8 @@ function videoCostProviderFor(p: string): CostProvider {
       return 'zai';
     case 'minimax':
       return 'minimax';
+    case 'pollo':
+      return 'pollo';
     case 'fal':
       return 'fal';
     default:
@@ -113,6 +115,8 @@ const generationModeSchema = z.enum(['text_to_video', 'image_to_video']);
 
 export const generateInputSchema = z.object({
   prompt: z.string().min(1, 'Prompt is required'),
+  /** Lineage id of the asset this generation remixes (Remix button). Verified server-side. */
+  remixOf: z.string().min(1).max(128).optional(),
   imageUrl: z.string().url().optional(),
   mode: generationModeSchema,
   durationSec: z.number().min(1).max(20).default(5),
@@ -318,8 +322,10 @@ async function dispatchGenerationInner(
     input.prompt = applyStyleToPrompt(input.prompt, input.stylePreset as StylePresetId);
   }
 
-  // ── Scene Controls: Apply camera as prompt suffix for non-structured providers ──
-  if (input.cameraPreset && model.provider !== 'bytedance') {
+  // ── Scene Controls: Apply camera as prompt suffix ──
+  // ByteDance gets native camera params (buildByteDanceOptions) and an empty
+  // suffix for plain moves; trick shots return a suffix for every provider.
+  if (input.cameraPreset) {
     const cameraResult = translateCameraPreset(
       model.provider,
       input.cameraPreset as CameraPresetId,
@@ -338,7 +344,15 @@ async function dispatchGenerationInner(
   }
 
   // ── Scene Controls: Cast reference images as prompt description for non-identity providers ──
-  if (resolvedCastUrls && resolvedCastUrls.length > 0 && model.provider !== 'bytedance') {
+  // Pollo models with a Reference To Video variant take the cast as `refs`
+  // (see pollo-dispatch.ts), so don't burn the first cast image as a frame.
+  const takesPolloRefs = model.provider === 'pollo' && Boolean(model.polloOptions?.refs);
+  if (
+    resolvedCastUrls &&
+    resolvedCastUrls.length > 0 &&
+    model.provider !== 'bytedance' &&
+    !takesPolloRefs
+  ) {
     // For FAL and other providers without identity conditioning, we'll pass
     // the first reference image as the input image for I2V mode if not already set
     if (!input.imageUrl && resolvedCastUrls[0]) {
@@ -601,6 +615,30 @@ async function dispatchGenerationInner(
       videoUrl: result.videoUrl,
       error: result.error,
     };
+  }
+
+  if (model.provider === 'pollo') {
+    // Pollo.ai: one BYOK key covers Pollo, Kling, Veo, Seedance, Hailuo, Vidu,
+    // PixVerse, Wan, Happy Horse and MAGI. See services/video-models/pollo-dispatch.ts.
+    const { resolveProviderKey } = await import('../../lib/byok');
+    const { dispatchPollo } = await import('../../services/video-models/pollo-dispatch');
+    const userKey = callerUid ? await resolveProviderKey(callerUid, 'pollo') : undefined;
+    return dispatchPollo(
+      model,
+      {
+        prompt: input.prompt,
+        imageUrl: input.imageUrl,
+        endImageUrl: input.endFrameUrl,
+        referenceImageUrls: resolvedCastUrls,
+        durationSec: input.durationSec,
+        resolution: input.resolution,
+        aspectRatio: input.aspectRatio,
+        audio: input.audio,
+        negativePrompt: input.negativePrompt,
+        signal: callerSignal,
+      },
+      userKey
+    );
   }
 
   if (model.provider === 'comfyui') {
@@ -1213,6 +1251,9 @@ export const generationRouter = router({
 
       // Sanitize user-supplied prompt before any processing
       input.prompt = sanitizePrompt(input.prompt);
+      // The user's own words, before presets/wiki context are added. Used to
+      // find which wiki entities the shot is about (reference images).
+      const userPromptForWikiRefs = input.prompt;
       if (input.negativePrompt) input.negativePrompt = sanitizePrompt(input.negativePrompt);
       if (input.safetyProfile === 'kids') {
         const verdict = assessKidsPrompt(input.prompt);
@@ -1511,6 +1552,43 @@ export const generationRouter = router({
         } catch (err) {
           console.error('[generation] Failed to resolve reference bundle:', err);
           // Non-fatal — generation continues without the bundle
+        }
+      }
+
+      // ── Wiki-sourced reference images ────────────────────────────
+      // The universe wiki is the primary source for identity references: the
+      // targeted entity plus every wiki entity named in the prompt contributes
+      // its reference bundle / cover image. Wiki refs go first; manually
+      // picked cast fills any remaining slots. Providers with structured
+      // reference support (ByteDance, Pollo refs models) get them as identity
+      // refs. Other providers would turn the first ref into the literal start
+      // frame (see dispatchGenerationInner), silently converting a
+      // text-to-video request into image-to-video just because the prompt
+      // named a wiki entity — so wiki refs are only added for providers that
+      // take them as identity conditioning.
+      const takesStructuredRefs =
+        model.provider === 'bytedance' ||
+        (model.provider === 'pollo' && Boolean(model.polloOptions?.refs));
+      if (takesStructuredRefs && input.useWikiContext && (input.universeId || input.entityId)) {
+        try {
+          const wikiRefs = await resolveWikiReferences({
+            universeId: input.universeId,
+            entityId: input.entityId,
+            prompt: userPromptForWikiRefs,
+          });
+          if (wikiRefs.length > 0) {
+            const merged = Array.from(
+              new Set([...wikiRefs.map((r) => r.url), ...(resolvedCastUrls ?? [])])
+            ).slice(0, 5);
+            resolvedCastUrls = merged;
+            console.log(
+              `[generation] ${generationId}: ${wikiRefs.length} wiki reference(s) from`,
+              Array.from(new Set(wikiRefs.map((r) => r.entityName))).join(', ')
+            );
+          }
+        } catch (err) {
+          console.warn('[generation] Failed to resolve wiki references:', err);
+          // Non-fatal — generation continues with cast/bundle refs only
         }
       }
 
@@ -1833,27 +1911,30 @@ export const generationRouter = router({
         }).catch((err) => console.error('[video] gallery publish failed:', err.message));
 
         // PRD 10: generate lineage event
-        recordAssetEventAsync({
-          assetId: generationId,
-          parentAssetId: null,
-          kind: 'generate',
-          tool: finalModelId,
-          step: input.mode === 'image_to_video' ? 'image_to_video' : 'text_to_video',
-          prompt: originalPrompt,
-          promptRefs: input.imageUrl
-            ? [{ kind: 'image', url: input.imageUrl }]
-            : (resolvedCastUrls?.map((url) => ({ kind: 'identity' as const, url })) ?? []),
-          modelId: finalModelId,
-          modelProvider: model.provider,
-          creditCost: creditsCharged,
-          latencyMs,
-          creatorUid: ctx.user.uid,
-          creatorAddress: ctx.user.address ?? null,
-          universeId: input.universeId ?? null,
-          outputUrl: finalVideoUrl,
-          outputKind: 'video',
-          status: 'completed',
-        });
+        recordRemixAwareEventAsync(
+          {
+            assetId: generationId,
+            parentAssetId: null,
+            kind: 'generate',
+            tool: finalModelId,
+            step: input.mode === 'image_to_video' ? 'image_to_video' : 'text_to_video',
+            prompt: originalPrompt,
+            promptRefs: input.imageUrl
+              ? [{ kind: 'image', url: input.imageUrl }]
+              : (resolvedCastUrls?.map((url) => ({ kind: 'identity' as const, url })) ?? []),
+            modelId: finalModelId,
+            modelProvider: model.provider,
+            creditCost: creditsCharged,
+            latencyMs,
+            creatorUid: ctx.user.uid,
+            creatorAddress: ctx.user.address ?? null,
+            universeId: input.universeId ?? null,
+            outputUrl: finalVideoUrl,
+            outputKind: 'video',
+            status: 'completed',
+          },
+          input.remixOf
+        );
 
         if (validatedWebhookUrl) {
           void enqueueWebhook({

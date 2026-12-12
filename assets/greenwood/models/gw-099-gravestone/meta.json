@@ -1,0 +1,20 @@
+{
+  "id": "gw-099-gravestone",
+  "name": "Abbey Gravestone",
+  "category": "prop",
+  "slot": "prop",
+  "faction": "abbey",
+  "rarity": "uncommon",
+  "prompt": "well-used gravestone of oak, gilded, ornate, carved saints and gold leaf, ostentatiously rich, with small decorative details. stylized hand-painted medieval fantasy game asset, warm slightly comic tone, chunky readable silhouette, PBR materials, clean topology, single object, centered pivot, isolated, no ground plane, no text",
+  "task_id": "6f371623-765e-4ae4-b0a1-762e91717914",
+  "credits_consumed": 30,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F63%2F63dc4fc38d5940c73a31c37b5c5fbc203ac3e756076cff4bc6d667ee64028b65.glb?alt=media&token=5e1ad213a4e702803860040b77968b14ea01ba6f0b37d6c67b1d936f6211807f",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F6e%2F6e97c739e500e14eacdd8bb6e60bec076389d8a30ace246b697987191cceeac0.webp?alt=media&token=b71d197ef18207b2b3e4d35644af34b1a239793fc939fba9f61b8eb6f7b9fe89"
+}

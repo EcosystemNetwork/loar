@@ -44,3 +44,12 @@ export function resolvePaymentChainId(chainId?: number): number {
   }
   return resolved;
 }
+
+/**
+ * Firestore document ids are case-sensitive. A 32-byte tx hash is not:
+ * `0xAb` and `0xab` are the same payment. Lowercase hashes before they
+ * become dedup keys. Non-hash refs (Stripe payment intent ids) are unchanged.
+ */
+export function canonicalOnchainRef(ref: string): string {
+  return /^0x[0-9a-fA-F]{64}$/.test(ref) ? ref.toLowerCase() : ref;
+}

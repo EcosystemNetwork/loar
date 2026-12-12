@@ -9,7 +9,12 @@
 export * from './types';
 
 // Camera
-export { translateCameraPreset, getCameraPromptFragment, getByteDanceCameraParams } from './camera';
+export {
+  translateCameraPreset,
+  getCameraPromptFragment,
+  getByteDanceCameraParams,
+  isTrickShot,
+} from './camera';
 
 // Style + Shot grammar
 export {

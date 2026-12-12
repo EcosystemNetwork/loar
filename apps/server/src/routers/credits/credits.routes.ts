@@ -18,7 +18,7 @@ import { getPlatformConfig, getPublicFeatureFlags } from '../../services/platfor
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { verifyStripePayment } from './stripe.routes';
 import { claimTxHash } from '../../services/tx-verify';
-import { resolvePaymentChainId } from '../../lib/payment-chains';
+import { canonicalOnchainRef, resolvePaymentChainId } from '../../lib/payment-chains';
 import { reconcileSingleOrder, reconcileOrders } from '../../services/order-reconciliation';
 import { createPublicClient, http, parseUnits, type Hash } from 'viem';
 import { sepolia, mainnet } from 'viem/chains';
@@ -126,18 +126,19 @@ async function verifyEthPayment(
   // but the transaction correctly rejects the second one.
 
   const client = getChainClient(chainId);
-  const chainName = getChainName(chainId);
+  const resolvedChainId = resolvePaymentChainId(chainId);
+  const chainName = getChainName(resolvedChainId);
+  const hash = canonicalOnchainRef(paymentRef);
 
-  // SRV-8: cache keys include chainId so a hash that exists on one chain can't
-  // satisfy a lookup for a different chain during the TTL window. (Verification
-  // still re-checks every field per call, but keeping the cache tight prevents
-  // future refactors from accidentally shipping a replay.)
-  const cacheChain = String(chainId ?? sepolia.id);
+  // Cache keys use the chain the receipt is read from, and a lowercased hash.
+  // A raw caller chainId of `undefined` is mainnet in production; keying the
+  // cache as Sepolia would reuse a testnet payload for that mainnet read.
+  const cacheChain = String(resolvedChainId);
   let tx: any;
   try {
     tx = await getCachedOrFetch(
-      `tx-${cacheChain}-${paymentRef}`,
-      () => client.getTransaction({ hash: paymentRef as Hash }) as any
+      `tx-${cacheChain}-${hash}`,
+      () => client.getTransaction({ hash: hash as Hash }) as any
     );
   } catch {
     throw new Error(
@@ -145,8 +146,8 @@ async function verifyEthPayment(
     );
   }
 
-  const receipt = await getCachedOrFetch(`receipt-${cacheChain}-${paymentRef}`, () =>
-    client.getTransactionReceipt({ hash: paymentRef as Hash })
+  const receipt = await getCachedOrFetch(`receipt-${cacheChain}-${hash}`, () =>
+    client.getTransactionReceipt({ hash: hash as Hash })
   );
   if (receipt.status !== 'success') {
     throw new Error('Transaction was reverted on-chain. No credits will be issued.');
@@ -502,6 +503,7 @@ export const creditsRouter = router({
           purpose: `credits:${input.packageId}`,
           callerUid: ctx.user.uid,
           chainId: input.chainId,
+          replay: 'reject',
         });
       } else {
         // card: Verify Stripe PaymentIntent succeeded with correct package and amount
@@ -512,14 +514,17 @@ export const creditsRouter = router({
 
       const totalCredits = pkg.credits + pkg.bonusCredits;
 
-      // Atomic: dedup + balance update + tx record in one Firestore transaction
-      // Dedup key uses raw paymentRef only — tx hashes are globally unique across chains
+      // Dedup key lowercases tx hashes. Firestore ids are case-sensitive, so
+      // `0xAb` and `0xab` would otherwise be two credit grants for one payment.
+      // Stripe intent ids are not hashes and are left unchanged.
       //
       // Idempotency: if the same authenticated user re-submits the same paymentRef
       // (Stripe Elements double-confirm on an already-succeeded intent, page refresh
       // after success, etc.) we return the originally-issued credits instead of
       // throwing. A different uid hitting the same ref still gets rejected.
-      const txDocId = `fiat-${input.paymentRef}`;
+      // On-chain methods claim the hash with replay: 'reject' before this, so a
+      // second ETH submit fails closed instead of minting again.
+      const txDocId = `fiat-${canonicalOnchainRef(input.paymentRef)}`;
       const txResult = await db.runTransaction(async (tx) => {
         const dedupRef = creditTxCol().doc(txDocId);
         const dedupDoc = await tx.get(dedupRef);
@@ -566,7 +571,7 @@ export const creditsRouter = router({
           totalCredits,
           pricePaidUsd: pkg.fiatPriceUsd,
           marginPercent: 35,
-          paymentRef: input.paymentRef,
+          paymentRef: canonicalOnchainRef(input.paymentRef),
           amountPaid: input.amountPaid || null,
           createdAt: new Date(),
         });

@@ -43,8 +43,6 @@ Never call any of these without explicit user confirmation in the same turn:
 - `loar_mint_content_nft`
 - `loar_create_listing`
 - `loar_submit_to_canon`
-- `loar_propose_collab`
-- `loar_record_collab_episode`
 
 These write to the blockchain, publish to public marketplaces, or commit revenue splits. User confirmation means a direct "yes, mint it" / "yes, list for 0.05 ETH" — not inferred intent. If the user says "make a scene and sell it", render the scene, show the result, then ask about pricing before listing.
 
