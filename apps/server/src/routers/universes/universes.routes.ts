@@ -334,7 +334,9 @@ export const universesRouter = router({
       items = items.filter(
         (u: any) =>
           !u.isHidden &&
-          (!u.isPrivate || isAdminAddress(viewer) || (viewer && u.creator?.toLowerCase() === viewer))
+          (!u.isPrivate ||
+            isAdminAddress(viewer) ||
+            (viewer && u.creator?.toLowerCase() === viewer))
       );
 
       // Client-side filter — universeType is stored on a per-doc basis and may be missing
