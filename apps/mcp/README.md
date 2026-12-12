@@ -16,13 +16,14 @@ pnpm --filter mcp dev
 
 ## Environment Variables
 
-| Variable             | Required | Default                 | Description                                                     |
-| -------------------- | -------- | ----------------------- | --------------------------------------------------------------- |
-| `LOAR_API_KEY`       | Yes      | —                       | API key for authentication (prefix `loar_`).                    |
-| `LOAR_SERVER_URL`    | No       | `http://localhost:3000` | LOAR tRPC server URL.                                           |
-| `LOAR_MCP_TRANSPORT` | No       | `stdio`                 | `stdio` for local MCP hosts, `sse` for hosted HTTP deployments. |
-| `LOAR_MCP_PORT`      | No       | `3333`                  | Listen port (SSE mode only).                                    |
-| `LOAR_MCP_HOST`      | No       | `127.0.0.1`             | Bind host (SSE mode only). Use `0.0.0.0` for public listeners.  |
+| Variable              | Required    | Default                 | Description                                                                            |
+| --------------------- | ----------- | ----------------------- | -------------------------------------------------------------------------------------- |
+| `LOAR_API_KEY`        | Yes         | —                       | API key for authentication (prefix `loar_`).                                           |
+| `LOAR_SERVER_URL`     | No          | `http://localhost:3000` | LOAR tRPC server URL.                                                                  |
+| `LOAR_MCP_TRANSPORT`  | No          | `stdio`                 | `stdio`, `http` (streamable HTTP), or `sse` (legacy SSE plus `/mcp`).                  |
+| `LOAR_MCP_PORT`       | No          | `3333`                  | Listen port for `http` and `sse`.                                                      |
+| `LOAR_MCP_HOST`       | No          | `127.0.0.1`             | Bind host. Use `0.0.0.0` for a public listener.                                        |
+| `LOAR_MCP_HTTP_TOKEN` | Public bind | —                       | Bearer required when the host is not loopback. `LOAR_MCP_SSE_TOKEN` is still accepted. |
 
 ## Transports
 
@@ -34,6 +35,12 @@ spawns the process and communicates over stdin/stdout.
 ```bash
 LOAR_API_KEY=loar_... npx @loar/mcp-server
 ```
+
+### Streamable HTTP (`/mcp`)
+
+The URL a hosted client pastes in. `LOAR_MCP_TRANSPORT=http` serves `/mcp` and `/health`. `sse` serves that plus the legacy endpoints below. A public bind requires `LOAR_MCP_HTTP_TOKEN` or `LOAR_MCP_SSE_TOKEN` (16+ characters).
+
+For a browser sign-in with no API key, use the hosted gateway instead of this process. See [docs/mcp-hosted-sse-deploy.md](../../docs/mcp-hosted-sse-deploy.md). The connector URL is `https://mcp.loar.fun/mcp` once that checklist has been deployed.
 
 ### SSE (Server-Sent Events over HTTP)
 
@@ -80,7 +87,13 @@ Add to `~/.claude/claude_desktop_config.json`:
 }
 ```
 
-## Available Tools (22)
+## Available Tools (60)
+
+`loar_list_models` lists video, image, audio, and editing models. `loar_list_presets` lists the UGC, kids-stories, anime, and sci-fi bundles. `loar_estimate_cost` prices a job; paid tools tell the agent to get approval first. Pass `preset` on generate, voice, and music; an explicit model, duration, or aspect ratio overrides the preset. Pass `clientToken` so a retry does not charge twice.
+
+Hosted sessions (OAuth) omit swaps, Arc payments, API-key minting, NFT mint, and marketplace listings unless the token includes `mcp_privileged`.
+
+## Available Tools (detail)
 
 ### Entities
 
@@ -104,10 +117,6 @@ Add to `~/.claude/claude_desktop_config.json`:
 - `loar_submit_to_canon` — Submit content for canon voting
 - `loar_get_canon` — Get accepted canon entries
 
-### Collaborations
-
-- `loar_propose_collab` — Propose cross-universe collab
-
 ### Profiles & Discovery
 
 - `loar_get_profile` — Get user profile
@@ -116,15 +125,22 @@ Add to `~/.claude/claude_desktop_config.json`:
 ### Media Generation (Extended)
 
 - `loar_generate_voice` — AI voice generation (TTS/cloning)
-- `loar_generate_3d` — AI 3D model generation
+- `loar_generate_3d` — AI 3D model from a prompt or 1–4 reference images
 - `loar_generate_sound_effect` — AI sound effect generation
+
+### Characters in 3D (Tripo)
+
+- `loar_entity_to_3d` — Wiki entity art → 3D model on the entity
+- `loar_make_character_puppet` — Art → rigged, animated puppet in one job
+- `loar_rig_character` — Rig a character's existing model
+- `loar_animation_catalog` — Clip ids a skeleton type accepts
+- `loar_animate_character` — Add motion clips to a rigged character
 
 ### Content & Commerce
 
 - `loar_create_content` — Create content entry
 - `loar_mint_content_nft` — Mint content as NFT
 - `loar_create_listing` — Create a marketplace listing
-- `loar_record_collab_episode` — Record a collaboration episode
 
 ### Credits
 

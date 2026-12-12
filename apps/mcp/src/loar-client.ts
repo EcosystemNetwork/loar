@@ -10,11 +10,44 @@ export class LoarApiError extends Error {
   readonly body: string;
   readonly errorCode: string;
   constructor(status: number, body: string, errorCode: string) {
-    super(`LOAR API error (${status}): ${body}`);
+    super(`LOAR API error (${status}): ${extractErrorMessage(body)}`);
     this.name = 'LoarApiError';
     this.status = status;
     this.body = body;
     this.errorCode = errorCode;
+  }
+}
+
+/**
+ * Pull the human message out of a tRPC error envelope
+ * (`{ error: { message, data: { code } } }`, or `{ error: { json: … } }`
+ * with a transformer). Zod validation failures arrive as a JSON-encoded
+ * issue list in `message`; those are flattened to `path: message` lines.
+ * Anything unparseable is returned trimmed, so the agent still sees it.
+ */
+export function extractErrorMessage(body: string): string {
+  try {
+    const parsed = JSON.parse(body);
+    const envelope = Array.isArray(parsed) ? parsed[0] : parsed;
+    const err = envelope?.error?.json ?? envelope?.error;
+    const message = typeof err?.message === 'string' ? err.message : null;
+    if (!message) return body.slice(0, 2000);
+    try {
+      const issues = JSON.parse(message);
+      if (Array.isArray(issues) && issues.every((i) => i && typeof i.message === 'string')) {
+        return issues
+          .map(
+            (i) =>
+              (Array.isArray(i.path) && i.path.length ? `${i.path.join('.')}: ` : '') + i.message
+          )
+          .join('; ');
+      }
+    } catch {
+      /* plain message */
+    }
+    return message;
+  } catch {
+    return body.slice(0, 2000);
   }
 }
 
@@ -28,6 +61,7 @@ function classifyHttpError(status: number, body: string): string {
   }
   if (status === 400 || status === 422) return 'INVALID_INPUT';
   if (status === 404) return 'NOT_FOUND';
+  if (status === 409) return 'CONFLICT';
   if (status >= 500) return 'UPSTREAM_TIMEOUT';
   return 'INTERNAL_ERROR';
 }
@@ -54,6 +88,11 @@ export class LoarClient {
     this.serverUrl = config.serverUrl.replace(/\/$/, '');
     this.apiKey = config.apiKey;
     this.endUserAddress = config.endUserAddress;
+  }
+
+  /** Base URL of the LOAR API, with no trailing slash. */
+  get baseUrl(): string {
+    return this.serverUrl;
   }
 
   private authHeaders(): Record<string, string> {

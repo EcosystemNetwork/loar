@@ -43,8 +43,6 @@ Never call any of these without explicit user confirmation in the same turn:
 - `loar_mint_content_nft`
 - `loar_create_listing`
 - `loar_submit_to_canon`
-- `loar_propose_collab`
-- `loar_record_collab_episode`
 
 These write to the blockchain, publish to public marketplaces, or commit revenue splits. User confirmation means a direct "yes, mint it" / "yes, list for 0.05 ETH" — not inferred intent. If the user says "make a scene and sell it", render the scene, show the result, then ask about pricing before listing.
 
@@ -68,11 +66,15 @@ Video jobs take 30s–5min. Image jobs take 5–30s. **Return control to the cha
 
 ### 4. Every mutation gets a `clientToken`
 
-When calling any generation tool, pass `clientToken: <random-16-byte-hex>`. This prevents double-charging on retries. Generate it once per user request; reuse it across automatic retries within the same request; **never** reuse it across different user requests. If the tool signature doesn't accept `clientToken` yet, proceed without it and note the risk internally.
+When calling any generation, edit, lip-sync, or music tool, pass `clientToken: <random-16-byte-hex>` (16–128 characters, `[A-Za-z0-9_-]`). This prevents double-charging on retries. Generate it once per user request; reuse it across automatic retries within the same request; **never** reuse it across different user requests.
 
 ### 5. Credit awareness
 
-Before any `generation.*` or `image.generate` call, check `loar://credits` once per session. If the balance is < the typical cost of the operation the user requested:
+Before any paid tool (`loar_generate_video`, `loar_generate_image`, `loar_generate_voice`, `loar_generate_music`, upscale, extend, restyle, background removal, lip-sync, captions, or episode export), call `loar_estimate_cost` and `loar_get_credits`. Show the estimate and the balance, and wait for an explicit yes. Do not start the job because the user described the scene.
+
+`loar_list_presets` returns genre bundles (`ugc`, `kids-stories`, `anime`, `sci-fi`) with models, framing, and a style. Pass `preset` on the generation tool. Any field you set (model, duration, aspect, style) overrides the preset. For a recurring character, also pass `castMemberIds` and `referenceBundleEntityId`. `kids-stories` blocks realistic violence; do not try to talk the filter out of that.
+
+If the balance is under the estimate:
 
 - Image: ~5 credits
 - Short video (5s): ~50 credits

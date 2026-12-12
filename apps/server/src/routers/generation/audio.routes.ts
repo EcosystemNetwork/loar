@@ -23,6 +23,9 @@ import {
   expensiveProcedure,
 } from '../../lib/trpc';
 import { z } from 'zod';
+import { TRPCError } from '@trpc/server';
+import { assessKidsPrompt } from '../../lib/kids-safety';
+import { applyAudioPreset, SUPER_PRESET_IDS } from '../../lib/super-presets';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import { falService } from '../../services/fal';
@@ -201,20 +204,34 @@ export const audioRouter = router({
   generate: expensiveProcedure
     .use(requirePermission('generation.audio'))
     .input(
-      z.object({
-        prompt: z.string().min(1).max(2000),
-        mode: audioModeSchema.default('text_to_music'),
-        durationSec: z.number().min(1).max(60).default(15),
-        routingMode: routingModeSchema.default('auto'),
-        selectedModelId: z.string().optional(),
-        entityId: z.string().optional(),
-        universeId: z.string().optional(),
-        genre: z.string().max(100).optional(),
-        style: z.string().max(200).optional(),
-      })
+      z.preprocess(
+        (raw) => {
+          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+          return applyAudioPreset(raw as Record<string, unknown>);
+        },
+        z.object({
+          prompt: z.string().min(1).max(2000),
+          mode: audioModeSchema.default('text_to_music'),
+          durationSec: z.number().min(1).max(60).default(15),
+          routingMode: routingModeSchema.default('auto'),
+          selectedModelId: z.string().optional(),
+          preset: z.enum(SUPER_PRESET_IDS).optional(),
+          safetyProfile: z.enum(['standard', 'kids']).optional(),
+          entityId: z.string().optional(),
+          universeId: z.string().optional(),
+          genre: z.string().max(100).optional(),
+          style: z.string().max(200).optional(),
+        })
+      )
     )
     .mutation(async ({ input, ctx }) => {
       input.prompt = sanitizePrompt(input.prompt);
+      if (input.safetyProfile === 'kids') {
+        const verdict = assessKidsPrompt(input.prompt);
+        if (!verdict.ok) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: verdict.message });
+        }
+      }
       const genId = randomUUID();
       const startTime = Date.now();
       const { fiatMargin, loarMargin } = await getMargins();

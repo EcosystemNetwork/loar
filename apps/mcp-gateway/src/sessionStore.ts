@@ -80,6 +80,7 @@ function decryptCachedKey(blob: string): string | null {
 
 export interface PendingAuthorization {
   clientId: string;
+  clientName?: string;
   redirectUri: string;
   codeChallenge: string;
   scope: string;
@@ -89,6 +90,7 @@ export interface PendingAuthorization {
 
 export interface BoundAuthorization {
   clientId: string;
+  clientName?: string;
   redirectUri: string;
   codeChallenge: string;
   scope: string;
@@ -106,8 +108,13 @@ interface Backend {
     pending: Omit<BoundAuthorization, 'walletAddress'>
   ): Promise<void>;
   consumeBoundAuthorization(code: string): Promise<BoundAuthorization | null>;
-  cacheApiKey(walletAddress: string, rawKey: string, ttlMs: number): Promise<void>;
-  getCachedApiKey(walletAddress: string): Promise<string | null>;
+  cacheApiKey(
+    walletAddress: string,
+    rawKey: string,
+    ttlMs: number,
+    scopeKey?: string
+  ): Promise<void>;
+  getCachedApiKey(walletAddress: string, scopeKey?: string): Promise<string | null>;
 }
 
 // ── In-memory backend ──────────────────────────────────────────────────
@@ -167,18 +174,18 @@ class MemoryBackend implements Backend {
     return rest;
   }
 
-  async cacheApiKey(walletAddress: string, rawKey: string, ttlMs: number) {
-    this.keys.set(walletAddress.toLowerCase(), {
+  async cacheApiKey(walletAddress: string, rawKey: string, ttlMs: number, scopeKey = 'default') {
+    this.keys.set(cacheKey(walletAddress, scopeKey), {
       rawKey: encryptCachedKey(rawKey),
       expiresAt: Date.now() + ttlMs,
     });
   }
 
-  async getCachedApiKey(walletAddress: string): Promise<string | null> {
-    const entry = this.keys.get(walletAddress.toLowerCase());
+  async getCachedApiKey(walletAddress: string, scopeKey = 'default'): Promise<string | null> {
+    const entry = this.keys.get(cacheKey(walletAddress, scopeKey));
     if (!entry) return null;
     if (Date.now() > entry.expiresAt) {
-      this.keys.delete(walletAddress.toLowerCase());
+      this.keys.delete(cacheKey(walletAddress, scopeKey));
       return null;
     }
     return decryptCachedKey(entry.rawKey);
@@ -189,7 +196,12 @@ class MemoryBackend implements Backend {
 
 const KEY_PENDING = (code: string) => `mcp:oauth:pending:${code}`;
 const KEY_BOUND = (code: string) => `mcp:oauth:bound:${code}`;
-const KEY_API = (address: string) => `mcp:oauth:key:${address.toLowerCase()}`;
+const KEY_API = (address: string, scopeKey = 'default') =>
+  `mcp:oauth:key:${address.toLowerCase()}:${scopeKey}`;
+
+function cacheKey(address: string, scopeKey: string): string {
+  return `${address.toLowerCase()}:${scopeKey}`;
+}
 
 class RedisBackend implements Backend {
   constructor(private client: Redis) {}
@@ -240,12 +252,12 @@ class RedisBackend implements Backend {
     }
   }
 
-  async cacheApiKey(walletAddress: string, rawKey: string, ttlMs: number) {
-    await this.client.set(KEY_API(walletAddress), encryptCachedKey(rawKey), 'PX', ttlMs);
+  async cacheApiKey(walletAddress: string, rawKey: string, ttlMs: number, scopeKey = 'default') {
+    await this.client.set(KEY_API(walletAddress, scopeKey), encryptCachedKey(rawKey), 'PX', ttlMs);
   }
 
-  async getCachedApiKey(walletAddress: string): Promise<string | null> {
-    const blob = await this.client.get(KEY_API(walletAddress));
+  async getCachedApiKey(walletAddress: string, scopeKey = 'default'): Promise<string | null> {
+    const blob = await this.client.get(KEY_API(walletAddress, scopeKey));
     if (!blob) return null;
     return decryptCachedKey(blob);
   }
@@ -302,10 +314,23 @@ export const sessionStore = {
   async consumeBoundAuthorization(code: string) {
     return (await getBackend()).consumeBoundAuthorization(code);
   },
-  async cacheApiKey(walletAddress: string, rawKey: string, ttlMs: number) {
-    return (await getBackend()).cacheApiKey(walletAddress, rawKey, ttlMs);
+  async cacheApiKey(walletAddress: string, rawKey: string, ttlMs: number, scopeKey = 'default') {
+    return (await getBackend()).cacheApiKey(walletAddress, rawKey, ttlMs, scopeKey);
   },
-  async getCachedApiKey(walletAddress: string) {
-    return (await getBackend()).getCachedApiKey(walletAddress);
+  async getCachedApiKey(walletAddress: string, scopeKey = 'default') {
+    return (await getBackend()).getCachedApiKey(walletAddress, scopeKey);
   },
 };
+
+/** Isolated in-memory store for tests. */
+export function createMemorySessionStore() {
+  const memory = new MemoryBackend();
+  return {
+    savePendingAuthorization: memory.savePendingAuthorization.bind(memory),
+    consumePendingAuthorization: memory.consumePendingAuthorization.bind(memory),
+    bindAuthorizationToWallet: memory.bindAuthorizationToWallet.bind(memory),
+    consumeBoundAuthorization: memory.consumeBoundAuthorization.bind(memory),
+    cacheApiKey: memory.cacheApiKey.bind(memory),
+    getCachedApiKey: memory.getCachedApiKey.bind(memory),
+  };
+}

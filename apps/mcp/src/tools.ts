@@ -6,19 +6,144 @@
  * universe management, and more.
  */
 import type { LoarClient } from './loar-client';
+import { CREATION_TOOLS } from './creation-tools.js';
 
 // ── Tool Definition Type ───────────────────────────────────────────────
+
+export interface JsonSchemaProperty {
+  type: string;
+  description?: string;
+  enum?: string[];
+  items?: JsonSchemaProperty;
+  properties?: Record<string, JsonSchemaProperty>;
+  required?: string[];
+  minimum?: number;
+  maximum?: number;
+  minItems?: number;
+  maxItems?: number;
+}
+
+/** MCP tool annotations: hints clients use to decide what needs user approval. */
+export interface ToolAnnotations {
+  title?: string;
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
+}
 
 export interface ToolDefinition {
   name: string;
   description: string;
   inputSchema: {
     type: 'object';
-    properties: Record<string, { type: string; description: string; enum?: string[] }>;
+    properties: Record<string, JsonSchemaProperty>;
     required?: string[];
   };
+  annotations?: ToolAnnotations;
   handler: (client: LoarClient, args: Record<string, unknown>) => Promise<unknown>;
 }
+
+/** Money-moving, key-minting, and listing tools. Hidden on the hosted connector unless the token includes mcp_privileged. */
+export const PRIVILEGED_HOSTED_TOOL_NAMES = [
+  'loar_uniswap_swap',
+  'loar_uniswap_swap_to_loar',
+  'loar_arc_pay',
+  'loar_create_api_key',
+  'loar_mint_content_nft',
+  'loar_create_listing',
+] as const;
+
+const PRIVILEGED_HOSTED_TOOLS = new Set<string>(PRIVILEGED_HOSTED_TOOL_NAMES);
+
+export function toolsForSession(options?: {
+  profile?: 'full' | 'hosted';
+  scopes?: string[];
+}): ToolDefinition[] {
+  if (options?.profile !== 'hosted') return ALL_TOOLS;
+  const allowPrivileged = (options.scopes ?? []).includes('mcp_privileged');
+  if (allowPrivileged) return ALL_TOOLS;
+  return ALL_TOOLS.filter((tool) => !PRIVILEGED_HOSTED_TOOLS.has(tool.name));
+}
+
+// ── Argument coercion ──────────────────────────────────────────────────
+//
+// Schemas advertise real arrays and booleans. Older agents and prompts sent
+// comma-separated strings and "true"/"false", so both shapes are accepted.
+
+export function toStringArray(value: unknown): string[] | undefined {
+  if (Array.isArray(value)) return value.map((v) => String(v).trim()).filter(Boolean);
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return undefined;
+}
+
+export function toBoolean(value: unknown): boolean | undefined {
+  if (typeof value === 'boolean') return value;
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return undefined;
+}
+
+const stringArray = (description: string, values?: string[]): JsonSchemaProperty => ({
+  type: 'array',
+  description,
+  items: values ? { type: 'string', enum: values } : { type: 'string' },
+});
+
+/** Every entity kind the server accepts (entityKindSchema). */
+const ENTITY_KINDS = [
+  'person',
+  'place',
+  'thing',
+  'faction',
+  'event',
+  'lore',
+  'species',
+  'vehicle',
+  'technology',
+  'organization',
+  'moodboard',
+  'style_pack',
+  'voice',
+  'likeness',
+  'persona',
+  'timeline',
+  'reality',
+  'dimension',
+  'plane',
+  'realm',
+  'domain',
+];
+
+const PACK_CAPABILITIES = [
+  'portrait',
+  'hero_image',
+  'product_shot',
+  'keyframe_image',
+  'voice',
+  'sound_motif',
+  'ambience_sound',
+  'sound_effect',
+  'intro_video',
+  'establishing_shot',
+  'animated_short',
+  '3d_model',
+  'lore_card',
+];
+
+const AGENT_PERMISSIONS = [
+  'create_entities',
+  'generate_assets',
+  'submit_canon',
+  'manage_storylines',
+  'negotiate_collabs',
+  'moderate',
+];
 
 // ── Entity Tools ───────────────────────────────────────────────────────
 
@@ -67,7 +192,9 @@ const listEntities: ToolDefinition = {
     type: 'object',
     properties: {
       universeAddress: { type: 'string', description: 'Universe contract address' },
-      kind: { type: 'string', description: 'Filter by entity kind (optional)' },
+      kind: { type: 'string', description: 'Filter by entity kind (optional)', enum: ENTITY_KINDS },
+      limit: { type: 'number', description: 'Page size, max 200 (optional)', maximum: 200 },
+      cursor: { type: 'string', description: 'nextCursor from the previous page (optional)' },
     },
     required: ['universeAddress'],
   },
@@ -96,81 +223,220 @@ const getEntity: ToolDefinition = {
 const generateVideo: ToolDefinition = {
   name: 'loar_generate_video',
   description:
-    'Generate a video using AI. Supports text-to-video and image-to-video modes with smart model routing.',
+    "PAID. Call loar_estimate_cost and get the user's explicit approval before calling this. Generate a video. Pass preset (ugc, kids-stories, anime, sci-fi) to apply a genre bundle; any field you set overrides that preset. Pass clientToken (16-128 chars [A-Za-z0-9_-]) so a retry does not double-charge. Pass castMemberIds, referenceBundleEntityId, startFrameUrl, and endFrameUrl to keep characters and worlds consistent.",
   inputSchema: {
     type: 'object',
     properties: {
       prompt: { type: 'string', description: 'Text prompt describing the video' },
+      preset: {
+        type: 'string',
+        description: 'Genre preset. Explicit fields below override its defaults.',
+        enum: ['ugc', 'kids-stories', 'anime', 'sci-fi'],
+      },
       mode: {
         type: 'string',
         description: 'Generation mode',
         enum: ['text_to_video', 'image_to_video'],
       },
-      durationSec: { type: 'number', description: 'Video duration in seconds (1-20, default 5)' },
+      model: {
+        type: 'string',
+        description:
+          'Model id from loar_list_models or loar_list_presets. Overrides the preset model.',
+      },
+      durationSec: {
+        type: 'number',
+        description: 'Video duration in seconds (1-20). Overrides the preset.',
+      },
+      aspectRatio: {
+        type: 'string',
+        description: 'Aspect ratio such as 9:16 or 16:9. Overrides the preset.',
+      },
+      resolution: {
+        type: 'string',
+        description: 'Resolution such as 720p or 1080p. Overrides the preset.',
+      },
       imageUrl: {
         type: 'string',
         description: 'Input image URL (required for image_to_video mode)',
       },
       universeId: {
         type: 'string',
-        description: 'Universe ID for model preference routing (optional)',
+        description: 'Universe ID so generation follows that world',
+      },
+      castMemberIds: {
+        type: 'array',
+        description: 'Up to 5 cast member ids for character consistency',
+        items: { type: 'string' },
+      },
+      referenceBundleEntityId: {
+        type: 'string',
+        description: 'Entity whose reference bundle locks character identity',
+      },
+      startFrameUrl: { type: 'string', description: 'Start frame image URL' },
+      endFrameUrl: { type: 'string', description: 'End frame image URL' },
+      stylePreset: {
+        type: 'string',
+        description:
+          'Named style preset (anime, ghibli, cinematic, documentary, ...). Overrides the genre style.',
+      },
+      cameraPreset: {
+        type: 'string',
+        description: 'Camera move such as handheld_subtle or crane_up',
+      },
+      clientToken: {
+        type: 'string',
+        description:
+          'Idempotency token, [A-Za-z0-9_-]{16,128}. Reuse on retry, never across different requests.',
       },
     },
     required: ['prompt'],
   },
   handler: async (client, args) => {
+    const model = typeof args.model === 'string' ? args.model : undefined;
+    const castMemberIds = stringList(args.castMemberIds);
     return client.mutate('generation.generate', {
-      ...args,
-      mode: args.mode || 'text_to_video',
-      durationSec: args.durationSec || 5,
-      routingMode: 'auto',
+      prompt: args.prompt,
+      preset: args.preset,
+      mode: args.mode,
+      durationSec: args.durationSec,
+      aspectRatio: args.aspectRatio,
+      resolution: args.resolution,
+      imageUrl: args.imageUrl,
+      universeId: args.universeId,
+      castMemberIds,
+      referenceBundleEntityId: args.referenceBundleEntityId,
+      useReferenceBundle: args.referenceBundleEntityId ? true : undefined,
+      startFrameUrl: args.startFrameUrl,
+      endFrameUrl: args.endFrameUrl,
+      stylePreset: args.stylePreset,
+      cameraPreset: args.cameraPreset,
+      clientToken: args.clientToken,
+      selectedModelId: model,
+      routingMode: model ? 'manual' : undefined,
     });
   },
 };
 
+function stringList(value: unknown): string[] | undefined {
+  if (Array.isArray(value)) {
+    const items = value.filter(
+      (item): item is string => typeof item === 'string' && item.length > 0
+    );
+    return items.length ? items.slice(0, 5) : undefined;
+  }
+  if (typeof value === 'string' && value.trim()) {
+    const items = value
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    return items.length ? items.slice(0, 5) : undefined;
+  }
+  return undefined;
+}
+
 const generateImage: ToolDefinition = {
   name: 'loar_generate_image',
-  description: 'Generate images using AI with smart model routing',
+  description:
+    "PAID. Call loar_estimate_cost and get the user's explicit approval before calling this. Generate images. Pass preset to apply a genre bundle; model, count, and aspectRatio override the preset. Pass clientToken so a retry does not double-charge. Pass referenceBundleEntityId to lock character identity.",
   inputSchema: {
     type: 'object',
     properties: {
       prompt: { type: 'string', description: 'Text prompt describing the image' },
+      preset: {
+        type: 'string',
+        description: 'Genre preset. Explicit fields override its defaults.',
+        enum: ['ugc', 'kids-stories', 'anime', 'sci-fi'],
+      },
+      model: { type: 'string', description: 'Image model id. Overrides the preset model.' },
       count: { type: 'number', description: 'Number of images to generate (1-4, default 1)' },
       aspectRatio: {
         type: 'string',
-        description: 'Aspect ratio',
-        enum: ['square_hd', 'landscape_16_9', 'portrait_9_16'],
+        description: 'Image size preset',
+        enum: [
+          'square_hd',
+          'square',
+          'portrait_4_3',
+          'portrait_16_9',
+          'landscape_4_3',
+          'landscape_16_9',
+        ],
       },
+      universeId: { type: 'string', description: 'Universe ID' },
+      referenceBundleEntityId: {
+        type: 'string',
+        description: 'Entity whose reference bundle locks character identity',
+      },
+      stylePackEntityId: { type: 'string', description: 'Style pack entity id' },
+      clientToken: {
+        type: 'string',
+        description: 'Idempotency token, [A-Za-z0-9_-]{16,128}',
+      },
+      negativePrompt: { type: 'string', description: 'What to avoid (optional)' },
+      entityId: { type: 'string', description: 'Entity for wiki context (optional)' },
     },
     required: ['prompt'],
   },
   handler: async (client, args) => {
-    return client.mutate('image.generate', args);
+    const model = typeof args.model === 'string' ? args.model : undefined;
+    return client.mutate('image.generate', {
+      prompt: args.prompt,
+      preset: args.preset,
+      // numImages / imageSize are the server's own names; accept them too.
+      // portrait_9_16 was advertised before 0.3.0 but never existed.
+      numImages: args.numImages ?? args.count,
+      imageSize:
+        (args.imageSize ?? args.aspectRatio) === 'portrait_9_16'
+          ? 'portrait_16_9'
+          : (args.imageSize ?? args.aspectRatio),
+      negativePrompt: args.negativePrompt,
+      universeId: args.universeId,
+      entityId: args.entityId,
+      referenceBundleEntityId: args.referenceBundleEntityId,
+      useReferenceBundle: args.referenceBundleEntityId ? true : undefined,
+      stylePackEntityId: args.stylePackEntityId,
+      clientToken: args.clientToken,
+      selectedModelId: model,
+      routingMode: model ? 'manual' : undefined,
+    });
   },
 };
 
 const createAssetPack: ToolDefinition = {
   name: 'loar_create_asset_pack',
   description:
-    'Generate a complete asset pack for an entity (portrait, voice, 3D model, lore card, etc.)',
+    'Generate a complete asset pack for an entity (portrait, voice, 3D model, lore card, etc.). Spends credits; returns a jobId.',
   inputSchema: {
     type: 'object',
     properties: {
       entityId: { type: 'string', description: 'Entity to generate assets for' },
-      capabilities: {
-        type: 'string',
-        description:
-          'Comma-separated list of capabilities: portrait, voice, sound_motif, intro_video, 3d_model, lore_card, hero_image, ambience_sound, establishing_shot, product_shot, sound_effect, keyframe_image, animated_short',
-      },
+      capabilities: stringArray(
+        'What to generate (default portrait + lore_card)',
+        PACK_CAPABILITIES
+      ),
     },
     required: ['entityId'],
   },
   handler: async (client, args) => {
-    const capabilities =
-      typeof args.capabilities === 'string'
-        ? args.capabilities.split(',').map((s: string) => s.trim())
-        : args.capabilities || ['portrait', 'lore_card'];
-    return client.mutate('studio.createEntityPack', { ...args, capabilities });
+    const capabilities = toStringArray(args.capabilities) ?? ['portrait', 'lore_card'];
+    // studio.createEntityPack needs the entity's kind, name and description;
+    // look them up so the agent only has to name the entity.
+    let { entityKind, entityName, entityDescription } = args;
+    if (!entityKind || !entityName || !entityDescription) {
+      const entity = await client.query<{ kind?: string; name?: string; description?: string }>(
+        'entities.get',
+        { entityId: args.entityId }
+      );
+      entityKind ??= entity?.kind;
+      entityName ??= entity?.name;
+      entityDescription ??= entity?.description || entity?.name;
+    }
+    return client.mutate('studio.createEntityPack', {
+      ...args,
+      entityKind,
+      entityName,
+      entityDescription,
+      capabilities,
+    });
   },
 };
 
@@ -254,28 +520,6 @@ const getCanon: ToolDefinition = {
   },
 };
 
-// ── Collab Tools ───────────────────────────────────────────────────────
-
-const proposeCollab: ToolDefinition = {
-  name: 'loar_propose_collab',
-  description: 'Propose a cross-universe collaboration with revenue sharing',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      universeA: { type: 'string', description: 'First universe ID' },
-      universeB: { type: 'string', description: 'Second universe ID' },
-      title: { type: 'string', description: 'Collab title' },
-      description: { type: 'string', description: 'Collab description' },
-      revenueShareBps: { type: 'number', description: 'Revenue share in basis points (0-10000)' },
-      durationDays: { type: 'number', description: 'Collab duration in days' },
-    },
-    required: ['universeA', 'universeB', 'title', 'description', 'revenueShareBps', 'durationDays'],
-  },
-  handler: async (client, args) => {
-    return client.mutate('collabs.propose', args);
-  },
-};
-
 // ── AI Agent Tools ─────────────────────────────────────────────────────
 
 const listAIAgents: ToolDefinition = {
@@ -343,11 +587,7 @@ const createAIAgent: ToolDefinition = {
         type: 'string',
         description: 'Universe scope (optional — omit for cross-universe agents)',
       },
-      permissions: {
-        type: 'string',
-        description:
-          'Comma-separated permissions from: create_entities, generate_assets, submit_canon, manage_storylines, negotiate_collabs, moderate (e.g. "create_entities,generate_assets")',
-      },
+      permissions: stringArray('Permissions the agent gets (at least one)', AGENT_PERMISSIONS),
       useBYOK: {
         type: 'boolean',
         description: "Bill generations against the owner's BYOK keys instead of platform credits",
@@ -356,13 +596,7 @@ const createAIAgent: ToolDefinition = {
     required: ['name', 'type', 'permissions'],
   },
   handler: async (client, args) => {
-    const permissions =
-      typeof args.permissions === 'string'
-        ? args.permissions
-            .split(',')
-            .map((s: string) => s.trim())
-            .filter(Boolean)
-        : [];
+    const permissions = toStringArray(args.permissions) ?? [];
     return client.mutate('aiAgents.create', { ...args, permissions });
   },
 };
@@ -392,11 +626,9 @@ const createApiKey: ToolDefinition = {
     type: 'object',
     properties: {
       name: { type: 'string', description: 'Human-readable key name' },
-      permissions: {
-        type: 'string',
-        description:
-          "Comma-separated permissions the key may use (subset of the caller's permissions)",
-      },
+      permissions: stringArray(
+        "Permissions the key may use (a subset of the caller's permissions)"
+      ),
       expiresInDays: {
         type: 'number',
         description: 'Optional expiry in days; omit for no expiry',
@@ -405,13 +637,7 @@ const createApiKey: ToolDefinition = {
     required: ['name', 'permissions'],
   },
   handler: async (client, args) => {
-    const permissions =
-      typeof args.permissions === 'string'
-        ? args.permissions
-            .split(',')
-            .map((s: string) => s.trim())
-            .filter(Boolean)
-        : [];
+    const permissions = toStringArray(args.permissions) ?? [];
     return client.mutate('apiKeys.create', { ...args, permissions });
   },
 };
@@ -458,15 +684,12 @@ const discoverTalentAgents: ToolDefinition = {
     type: 'object',
     properties: {
       search: { type: 'string', description: 'Search by name or agency' },
-      specialties: { type: 'string', description: 'Comma-separated specialties filter' },
+      specialties: stringArray('Specialties filter'),
       verifiedOnly: { type: 'boolean', description: 'Only show verified agents' },
     },
   },
   handler: async (client, args) => {
-    const specialties =
-      typeof args.specialties === 'string'
-        ? args.specialties.split(',').map((s: string) => s.trim())
-        : undefined;
+    const specialties = toStringArray(args.specialties);
     return client.query('talentAgents.discover', { ...args, specialties });
   },
 };
@@ -475,40 +698,176 @@ const discoverTalentAgents: ToolDefinition = {
 
 const generateVoice: ToolDefinition = {
   name: 'loar_generate_voice',
-  description: 'Generate voice audio from text using ElevenLabs TTS',
+  description:
+    "PAID. Call loar_estimate_cost and get approval before calling this. Synthesize speech. Pass preset to use that genre's narration voice; voiceId and modelId override the preset. Kids-stories enforces the stricter safety check on the text.",
   inputSchema: {
     type: 'object',
     properties: {
       text: { type: 'string', description: 'Text to synthesize' },
-      voiceId: { type: 'string', description: 'ElevenLabs voice ID' },
-      modelId: { type: 'string', description: 'TTS model ID (optional)' },
+      preset: {
+        type: 'string',
+        description: 'Genre preset. Supplies the voice when voiceId is omitted.',
+        enum: ['ugc', 'kids-stories', 'anime', 'sci-fi'],
+      },
+      voiceId: { type: 'string', description: 'ElevenLabs voice ID. Overrides the preset voice.' },
+      modelId: {
+        type: 'string',
+        description: 'TTS model. Overrides the preset (default eleven_flash_v2_5).',
+        enum: ['eleven_flash_v2_5', 'eleven_multilingual_v2', 'eleven_turbo_v2', 'eleven_v3'],
+      },
       entityId: { type: 'string', description: 'Entity to attach audio to (optional)' },
+      clientToken: {
+        type: 'string',
+        description: 'Idempotency token, [A-Za-z0-9_-]{16,128}',
+      },
     },
-    required: ['text', 'voiceId'],
+    required: ['text'],
   },
   handler: async (client, args) => {
-    return client.mutate('voice.synthesize', args);
+    return client.mutate('voice.synthesize', {
+      text: args.text,
+      preset: args.preset,
+      voiceId: args.voiceId,
+      modelId: args.modelId,
+      entityId: args.entityId,
+      clientToken: args.clientToken,
+    });
   },
 };
 
 const generate3D: ToolDefinition = {
   name: 'loar_generate_3d',
-  description: 'Generate a 3D model from text or image via Meshy',
+  description:
+    'Generate a 3D model from a text prompt or from 1–4 reference images (Tripo3D when the user has a Tripo key, else Meshy). For a wiki character or prop, prefer loar_entity_to_3d. Returns a jobId.',
   inputSchema: {
     type: 'object',
     properties: {
-      prompt: { type: 'string', description: 'Text prompt for 3D generation' },
-      imageUrl: { type: 'string', description: 'Reference image URL (for image-to-3D)' },
-      entityId: { type: 'string', description: 'Entity to attach model to (optional)' },
+      prompt: { type: 'string', description: 'Text prompt (text-to-3D)' },
+      imageUrls: stringArray(
+        'Reference image URLs for image-to-3D. With Tripo, 2–4 images are read as front, left, back, right.'
+      ),
+      quality: {
+        type: 'string',
+        description: 'Tripo only: hifi (detailed) or game (clean low-poly topology)',
+        enum: ['hifi', 'game'],
+      },
+      entityId: { type: 'string', description: 'Entity to attach the model to (optional)' },
+      universeId: { type: 'string', description: 'Universe (optional)' },
     },
-    required: ['prompt'],
   },
   handler: async (client, args) => {
-    if (args.imageUrl) {
-      return client.mutate('threed.imageToModel', args);
+    // `imageUrl` (single) was this tool's input before 0.3.0.
+    const { imageUrl, imageUrls, ...rest } = args;
+    const urls = toStringArray(imageUrls) ?? (imageUrl ? [String(imageUrl)] : []);
+    if (urls.length > 0) {
+      const { prompt: _prompt, ...imageArgs } = rest;
+      return client.mutate('threed.imageTo3D', { ...imageArgs, imageUrls: urls });
     }
-    return client.mutate('threed.textToPreview', args);
+    if (!rest.prompt) throw new Error('Provide a prompt or at least one image URL');
+    return client.mutate('threed.textTo3DPreview', rest);
   },
+};
+
+// ── Characters in 3D (Tripo: model → rig → animate) ────────────────────
+
+const RIG_TYPES = ['biped', 'quadruped', 'hexapod', 'octopod', 'avian', 'serpentine', 'aquatic'];
+
+const entityTo3D: ToolDefinition = {
+  name: 'loar_entity_to_3d',
+  description:
+    "Turn a wiki entity's cover art into a 3D model saved on the entity. Needs the user's Tripo key and manage rights on the entity. Returns a jobId; check it with loar_get_job_status.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      entityId: { type: 'string', description: 'Entity to model' },
+      quality: {
+        type: 'string',
+        description: 'hifi (default, detailed) or game (clean low-poly topology)',
+        enum: ['hifi', 'game'],
+      },
+      imageUrl: { type: 'string', description: 'Override the source art (defaults to the cover)' },
+    },
+    required: ['entityId'],
+  },
+  handler: async (client, args) => client.mutate('tripo.entityTo3D', args),
+};
+
+const characterPuppet: ToolDefinition = {
+  name: 'loar_make_character_puppet',
+  description:
+    "One step from a character's art to a rigged, animated 3D puppet: model, rig and default clips (idle/walk/run for bipeds). Use loar_rig_character instead if the entity already has a model. Returns a jobId.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      entityId: { type: 'string', description: 'Character entity' },
+      rigType: { type: 'string', description: 'Skeleton (default biped)', enum: RIG_TYPES },
+      animations: stringArray('Clip ids, max 10 (see loar_animation_catalog). Omit for defaults.'),
+      imageUrl: { type: 'string', description: 'Override the source art (defaults to the cover)' },
+    },
+    required: ['entityId'],
+  },
+  handler: async (client, args) =>
+    client.mutate('tripo.characterPuppet', {
+      ...args,
+      ...(args.animations !== undefined ? { animations: toStringArray(args.animations) } : {}),
+    }),
+};
+
+const rigCharacter: ToolDefinition = {
+  name: 'loar_rig_character',
+  description:
+    'Rig the 3D model a character entity already has (no new body is generated), optionally adding clips. rigType auto lets Tripo pick the skeleton. Returns a jobId.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      entityId: { type: 'string', description: 'Character entity with a 3D model' },
+      rigType: {
+        type: 'string',
+        description: 'Skeleton (default auto)',
+        enum: ['auto', ...RIG_TYPES],
+      },
+      animations: stringArray('Clip ids, max 10 (see loar_animation_catalog). Optional.'),
+    },
+    required: ['entityId'],
+  },
+  handler: async (client, args) =>
+    client.mutate('tripo.rigEntityModel', {
+      ...args,
+      ...(args.animations !== undefined ? { animations: toStringArray(args.animations) } : {}),
+    }),
+};
+
+const animateCharacter: ToolDefinition = {
+  name: 'loar_animate_character',
+  description:
+    'Add motion clips to an already-rigged character. Clips merge into its library (same clip id replaces). Only one animate job per character at a time. Returns a jobId.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      entityId: { type: 'string', description: 'Rigged character entity' },
+      animations: stringArray('Clip ids, 1–10 (see loar_animation_catalog)'),
+    },
+    required: ['entityId', 'animations'],
+  },
+  handler: async (client, args) =>
+    client.mutate('tripo.animateCharacter', {
+      ...args,
+      animations: toStringArray(args.animations) ?? [],
+    }),
+};
+
+const animationCatalog: ToolDefinition = {
+  name: 'loar_animation_catalog',
+  description:
+    'List the animation clip ids a skeleton type accepts, grouped, plus the per-job maximum. Call before loar_animate_character.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      rigType: { type: 'string', description: 'Skeleton type', enum: RIG_TYPES },
+    },
+    required: ['rigType'],
+  },
+  handler: async (client, args) => client.query('tripo.animationCatalog', args),
 };
 
 const generateSoundEffect: ToolDefinition = {
@@ -517,14 +876,21 @@ const generateSoundEffect: ToolDefinition = {
   inputSchema: {
     type: 'object',
     properties: {
-      prompt: { type: 'string', description: 'Description of the sound effect' },
-      durationSeconds: { type: 'number', description: 'Duration in seconds (optional)' },
+      text: { type: 'string', description: 'Description of the sound effect (max 500 chars)' },
+      durationSeconds: {
+        type: 'number',
+        description: 'Duration in seconds, 0.5–22 (optional)',
+        minimum: 0.5,
+        maximum: 22,
+      },
       entityId: { type: 'string', description: 'Entity to attach audio to (optional)' },
     },
-    required: ['prompt'],
+    required: ['text'],
   },
   handler: async (client, args) => {
-    return client.mutate('voice.soundEffect', args);
+    // The server reads `text`; this tool asked for `prompt` before 0.3.0.
+    const { prompt, ...rest } = args;
+    return client.mutate('voice.soundEffect', { ...rest, text: rest.text ?? prompt });
   },
 };
 
@@ -539,20 +905,52 @@ const createContent: ToolDefinition = {
       mediaUrl: { type: 'string', description: 'URL of the media file' },
       mediaType: {
         type: 'string',
-        description: 'Media type (image, video, audio, model)',
-        enum: ['image', 'video', 'audio', 'model'],
+        description: 'Media type (use ai-image / ai-video for AI-generated media)',
+        enum: ['image', 'video', 'ai-image', 'ai-video', 'audio', '3d'],
       },
       universeId: { type: 'string', description: 'Universe to associate with (optional)' },
       classification: {
         type: 'string',
-        description: 'Rights classification',
+        description:
+          "Rights: original (the user made it), fan (fan work on someone else's IP), licensed (they hold a licence). Ask the user; do not guess.",
         enum: ['fan', 'original', 'licensed'],
       },
+      license: {
+        type: 'string',
+        description: 'Licence the user publishes under (default all-rights-reserved)',
+        enum: ['all-rights-reserved', 'cc-by', 'cc-by-sa', 'cc-by-nc', 'cc0', 'fan-work'],
+      },
+      usesCopyrightedMaterial: {
+        type: 'boolean',
+        description: 'Whether it includes copyrighted material owned by others (default false)',
+      },
+      visibility: {
+        type: 'string',
+        description: 'Default public',
+        enum: ['public', 'private', 'unlisted'],
+      },
+      sourceGenerationId: {
+        type: 'string',
+        description: 'Generation this media came from (optional)',
+      },
     },
-    required: ['title', 'mediaUrl', 'mediaType'],
+    required: ['title', 'mediaUrl', 'mediaType', 'classification'],
   },
   handler: async (client, args) => {
-    return client.mutate('content.create', args);
+    // content.create requires an ipDeclaration; build it from the flat fields.
+    const { license, usesCopyrightedMaterial, mediaType, ...rest } = args;
+    const declaration =
+      (rest.ipDeclaration as Record<string, unknown> | undefined) ??
+      ({
+        isOriginal: rest.classification === 'original',
+        usesCopyrightedMaterial: toBoolean(usesCopyrightedMaterial) ?? false,
+        license: license ?? (rest.classification === 'fan' ? 'fan-work' : 'all-rights-reserved'),
+      } as Record<string, unknown>);
+    return client.mutate('content.create', {
+      ...rest,
+      mediaType: mediaType === 'model' ? '3d' : mediaType,
+      ipDeclaration: declaration,
+    });
   },
 };
 
@@ -609,24 +1007,6 @@ const createListing: ToolDefinition = {
   },
   handler: async (client, args) => {
     return client.mutate('listings.create', args);
-  },
-};
-
-const recordEpisode: ToolDefinition = {
-  name: 'loar_record_collab_episode',
-  description: 'Record an episode produced by a collaboration',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      collabId: { type: 'string', description: 'Collaboration ID' },
-      episodeTitle: { type: 'string', description: 'Episode title' },
-      episodeUrl: { type: 'string', description: 'URL to the episode content' },
-      revenueWei: { type: 'string', description: 'Revenue generated in wei' },
-    },
-    required: ['collabId', 'episodeTitle'],
-  },
-  handler: async (client, args) => {
-    return client.mutate('collabs.recordEpisode', args);
   },
 };
 
@@ -707,14 +1087,14 @@ const zaiWorldbuild: ToolDefinition = {
         description: 'Universe contract address to attach entities to (optional)',
       },
       persist: {
-        type: 'string',
-        description: 'Set "false" to preview without writing entities. Default true.',
+        type: 'boolean',
+        description: 'Set false to preview without writing entities. Default true.',
       },
     },
     required: ['prompt'],
   },
   handler: async (client, args) => {
-    const persist = args.persist === 'false' ? false : true;
+    const persist = toBoolean(args.persist) ?? true;
     return client.mutate('zai.worldbuild', { ...args, persist });
   },
 };
@@ -737,22 +1117,26 @@ const zaiSeedFromUrl: ToolDefinition = {
 const zaiGenerateVideo: ToolDefinition = {
   name: 'loar_zai_generate_video',
   description:
-    'Generate a video via Z.AI CogVideoX-3 (text-to-video or image-to-video). Output is rehosted on LOAR storage.',
+    "Generate a video with Google Veo 3.1 (text-to-video, or image-to-video with imageUrl). Uses the user's Google key if set, else platform credits. Output is rehosted on LOAR storage.",
   inputSchema: {
     type: 'object',
     properties: {
       prompt: { type: 'string', description: 'Motion prompt' },
       imageUrl: { type: 'string', description: 'Reference frame for image-to-video (optional)' },
       duration: { type: 'number', description: 'Duration in seconds (2–15)' },
-      aspectRatio: { type: 'string', description: '1:1 | 16:9 | 9:16 | 4:3 | 3:4 | 21:9' },
-      withAudio: { type: 'string', description: 'Set "true" for inline audio track' },
+      aspectRatio: {
+        type: 'string',
+        description: 'Aspect ratio',
+        enum: ['1:1', '16:9', '9:16', '4:3', '3:4', '21:9'],
+      },
+      withAudio: { type: 'boolean', description: 'Include an inline audio track' },
     },
     required: ['prompt'],
   },
   handler: async (client, args) =>
     client.mutate('zai.generateVideo', {
       ...args,
-      withAudio: args.withAudio === 'true' ? true : undefined,
+      withAudio: toBoolean(args.withAudio) ? true : undefined,
     }),
 };
 
@@ -763,20 +1147,14 @@ const zaiCanonCheck: ToolDefinition = {
   inputSchema: {
     type: 'object',
     properties: {
-      imageUrls: {
-        type: 'string',
-        description: 'Comma-separated image URLs to evaluate',
-      },
+      imageUrls: stringArray('Image URLs to evaluate'),
       universeName: { type: 'string', description: 'Universe display name' },
       loreSummary: { type: 'string', description: 'Lore summary to score against' },
     },
     required: ['imageUrls', 'universeName', 'loreSummary'],
   },
   handler: async (client, args) => {
-    const urls = String(args.imageUrls ?? '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const urls = toStringArray(args.imageUrls) ?? [];
     return client.mutate('zai.canonCheck', { ...args, imageUrls: urls });
   },
 };
@@ -985,7 +1363,221 @@ const agentReputation: ToolDefinition = {
 
 // ── Export All Tools ───────────────────────────────────────────────────
 
-export const ALL_TOOLS: ToolDefinition[] = [
+// ── Universe API (game devs + artists, docs/universe-api.md) ──────────
+
+const universeAccess: ToolDefinition = {
+  name: 'loar_universe_access',
+  description:
+    'What the caller can do in a universe (owner, team, grant, license, public, or none) and how to get more access.',
+  inputSchema: {
+    type: 'object',
+    properties: { universeId: { type: 'string', description: 'Universe ID or address' } },
+    required: ['universeId'],
+  },
+  handler: async (client, args) => client.query('universeApi.access', args),
+};
+
+const universeManifest: ToolDefinition = {
+  name: 'loar_universe_manifest',
+  description:
+    "Pull a universe's canon as one JSON manifest: entities, relations, house style, and (if allowed) 3D models, rigs, animation clips, reference sheets, and audio. Cache by `version`.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId: { type: 'string', description: 'Universe ID or address' },
+      kinds: stringArray('Optional entity kinds to include', ENTITY_KINDS),
+      includeAssets: {
+        type: 'boolean',
+        description: 'Set false to skip asset URLs and get a smaller response',
+      },
+    },
+    required: ['universeId'],
+  },
+  handler: async (client, args) => client.query('universeApi.manifest', args),
+};
+
+const universeRequestAccess: ToolDefinition = {
+  name: 'loar_universe_request_access',
+  description:
+    "Ask a universe's owner for access to its assets and, optionally, permission to submit work.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId: { type: 'string', description: 'Universe ID or address' },
+      wantSubmit: { type: 'boolean', description: 'Also ask to submit work (default true)' },
+      message: {
+        type: 'string',
+        description: 'Note to the owner: who you are, what you are building',
+      },
+    },
+    required: ['universeId'],
+  },
+  handler: async (client, args) => client.mutate('universeApi.requestAccess', args),
+};
+
+const universeSubmit: ToolDefinition = {
+  name: 'loar_universe_submit',
+  description:
+    "Submit an image, 3D model, audio, or a proposed new entity to a universe. It waits in the owner's review queue; nothing changes canon until approved.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId: { type: 'string', description: 'Universe ID or address' },
+      kind: {
+        type: 'string',
+        description: 'What is being submitted',
+        enum: ['image', 'model', 'audio', 'entity'],
+      },
+      title: { type: 'string', description: 'Short title' },
+      rights: {
+        type: 'string',
+        description: 'original (you made it) or licensed (you hold the rights)',
+        enum: ['original', 'licensed'],
+      },
+      url: { type: 'string', description: 'Public https URL of the file (not for kind=entity)' },
+      entityId: { type: 'string', description: 'Existing entity this is for' },
+      proposedEntity: {
+        type: 'object',
+        description: 'New entity to propose instead of entityId',
+        properties: {
+          name: { type: 'string', description: 'Entity name' },
+          kind: { type: 'string', description: 'Entity kind, e.g. person, place, thing' },
+          description: { type: 'string', description: 'What it is' },
+        },
+        required: ['name', 'kind', 'description'],
+      },
+      referenceSlot: {
+        type: 'string',
+        description: 'Image slot',
+        enum: ['character', 'outfit', 'prop', 'environment', 'style'],
+      },
+      audioRole: {
+        type: 'string',
+        description: 'Audio role',
+        enum: ['voice', 'sfx', 'music', 'ambience'],
+      },
+      notes: { type: 'string', description: 'Notes for the reviewer' },
+      credit: { type: 'string', description: 'How to credit you (defaults to your wallet)' },
+    },
+    required: ['universeId', 'kind', 'title', 'rights'],
+  },
+  handler: async (client, args) => client.mutate('universeApi.submit', args),
+};
+
+const universeListSubmissions: ToolDefinition = {
+  name: 'loar_universe_list_submissions',
+  description:
+    'List submissions to a universe: all of them if you own it, otherwise your own. Filter by status.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId: { type: 'string', description: 'Universe ID or address' },
+      status: {
+        type: 'string',
+        description: 'Filter',
+        enum: ['pending', 'approved', 'rejected', 'withdrawn'],
+      },
+    },
+    required: ['universeId'],
+  },
+  handler: async (client, args) => client.query('universeApi.listSubmissions', args),
+};
+
+// ── Annotations ────────────────────────────────────────────────────────
+//
+// Hints that let MCP clients decide what to auto-approve and what to confirm
+// with the user. Read-only tools are safe to call freely; destructive ones
+// move money, sign on-chain, or mint credentials and should be confirmed.
+// Everything else writes (and usually spends credits) but is not destructive.
+
+const READ_ONLY = new Set([
+  'loar_list_models',
+  'loar_list_presets',
+  'loar_estimate_cost',
+  'loar_list_entities',
+  'loar_get_entity',
+  'loar_list_universes',
+  'loar_get_universe',
+  'loar_get_canon',
+  'loar_list_ai_agents',
+  'loar_get_pipeline_run',
+  'loar_get_profile',
+  'loar_discover_profiles',
+  'loar_discover_talent_agents',
+  'loar_get_credits',
+  'loar_get_job_status',
+  'loar_animation_catalog',
+  'loar_zai_canon_check',
+  'loar_zai_governance_agent',
+  'loar_uniswap_quote',
+  'loar_ens_resolve',
+  'loar_ens_agent_card',
+  'loar_arc_balance',
+  'loar_agent_rank',
+  'loar_agent_reputation',
+  'loar_universe_access',
+  'loar_universe_manifest',
+  'loar_universe_list_submissions',
+]);
+
+const DESTRUCTIVE = new Set([
+  // Stops a running job; work done so far is lost.
+  'loar_cancel_generation',
+  'loar_uniswap_swap',
+  'loar_uniswap_swap_to_loar',
+  'loar_arc_pay',
+  'loar_mint_content_nft',
+  'loar_create_api_key',
+  'loar_ens_claim_agent_subname',
+]);
+
+/** Tools that reach outside LOAR: chains, ENS, external URLs. */
+const OPEN_WORLD = new Set([
+  'loar_uniswap_quote',
+  'loar_uniswap_swap',
+  'loar_uniswap_swap_to_loar',
+  'loar_arc_pay',
+  'loar_arc_balance',
+  'loar_ens_resolve',
+  'loar_ens_agent_card',
+  'loar_ens_claim_agent_subname',
+  'loar_agent_rank',
+  'loar_agent_reputation',
+  'loar_mint_content_nft',
+  'loar_zai_seed_from_url',
+]);
+
+const IDEMPOTENT = new Set(['loar_cancel_generation', 'loar_universe_accept_terms']);
+
+function titleFromName(name: string): string {
+  const words = name.replace(/^loar_/, '').split('_');
+  const text = words
+    .join(' ')
+    .replace(/\bai\b/g, 'AI')
+    .replace(/\bapi\b/g, 'API')
+    .replace(/\bnft\b/g, 'NFT')
+    .replace(/\bens\b/g, 'ENS')
+    .replace(/\bzai\b/g, 'Z.AI')
+    .replace(/\b3d\b/g, '3D');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function annotate(tool: ToolDefinition): ToolDefinition {
+  const readOnly = READ_ONLY.has(tool.name);
+  return {
+    ...tool,
+    annotations: {
+      title: titleFromName(tool.name),
+      readOnlyHint: readOnly,
+      ...(readOnly ? {} : { destructiveHint: DESTRUCTIVE.has(tool.name) }),
+      ...(readOnly ? {} : { idempotentHint: IDEMPOTENT.has(tool.name) }),
+      openWorldHint: OPEN_WORLD.has(tool.name),
+      ...tool.annotations,
+    },
+  };
+}
+
+const TOOLS: ToolDefinition[] = [
   // Z.AI integrations
   zaiWorldbuild,
   zaiSeedFromUrl,
@@ -1006,8 +1598,6 @@ export const ALL_TOOLS: ToolDefinition[] = [
   // Marketplace
   submitToCanon,
   getCanon,
-  // Collabs
-  proposeCollab,
   // AI Agents
   listAIAgents,
   createAIAgent,
@@ -1027,7 +1617,12 @@ export const ALL_TOOLS: ToolDefinition[] = [
   createContent,
   mintContentNFT,
   createListing,
-  recordEpisode,
+  // Characters in 3D (Tripo)
+  entityTo3D,
+  characterPuppet,
+  rigCharacter,
+  animateCharacter,
+  animationCatalog,
   // Credits
   getCredits,
   // Job control (polling + cancellation)
@@ -1047,4 +1642,14 @@ export const ALL_TOOLS: ToolDefinition[] = [
   // Agent reputation (ERC-8004 via BigQuery)
   agentRank,
   agentReputation,
+  // Universe API (game devs + artists)
+  universeAccess,
+  universeManifest,
+  universeRequestAccess,
+  universeSubmit,
+  universeListSubmissions,
+  // Creation (genre presets, editing, episodes, music)
+  ...CREATION_TOOLS,
 ];
+
+export const ALL_TOOLS: ToolDefinition[] = TOOLS.map(annotate);

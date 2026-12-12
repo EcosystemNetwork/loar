@@ -159,6 +159,7 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `kling3-i2v` | fal | premium | high | $0.1500 | $0.2000 | $0.1900 | 20 | ✅ live |
 | `viduq1-t2v` | zai | standard | medium | $0.1600 | $0.2200 | $0.2000 | 22 | 🚫 disabled |
 | `viduq1-i2v` | zai | standard | medium | $0.1800 | $0.2400 | $0.2200 | 24 | 🚫 disabled |
+| `pollo-v2` | pollo | standard | low | $0.2000 | $0.2700 | $0.2500 | 27 | ✅ live |
 | `cogvideox-3` | zai | premium | medium | $0.2200 | $0.3000 | $0.2800 | 30 | 🚫 disabled |
 | `veo31-t2v` | fal | premium | high | $0.2500 | $0.3400 | $0.3100 | 34 | ✅ live |
 | `veo31-i2v` | fal | premium | high | $0.2500 | $0.3400 | $0.3100 | 34 | ✅ live |
@@ -169,21 +170,32 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `sora2-i2v` | fal | premium | high | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
 | `seedance-2-0-fast-t2v` | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
 | `seedance-2-0-fast-i2v` | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
+| `pollo-v2-5` | pollo | premium | medium | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
+| `pollo-hailuo-2-3` | pollo | standard | medium | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
+| `pollo-pixverse-v6` | pollo | standard | medium | $0.3500 | $0.4700 | $0.4400 | 47 | ✅ live |
 | `veo31-lite-t2v` | fal | standard | low | $0.4000 | $0.5400 | $0.5000 | 54 | ✅ live |
 | `veo31-lite-i2v` | fal | standard | low | $0.4000 | $0.5400 | $0.5000 | 54 | ✅ live |
 | `pixverse-v6-i2v` | fal | standard | medium | $0.4000 | $0.5400 | $0.5000 | 54 | ✅ live |
+| `pollo-vidu-q3-pro` | pollo | premium | medium | $0.4000 | $0.5400 | $0.5000 | 54 | ✅ live |
+| `pollo-wan-v3` | pollo | standard | medium | $0.4000 | $0.5400 | $0.5000 | 54 | ✅ live |
+| `pollo-happyhorse-1` | pollo | standard | medium | $0.4000 | $0.5400 | $0.5000 | 54 | ✅ live |
 | `wan27-t2v` | fal | standard | medium | $0.5000 | $0.6800 | $0.6300 | 68 | ✅ live |
 | `wan27-i2v` | fal | standard | medium | $0.5000 | $0.6800 | $0.6300 | 68 | ✅ live |
+| `pollo-seedance-2-5` | pollo | premium | medium | $0.5000 | $0.6800 | $0.6300 | 68 | ✅ live |
 | `veo-31-lite-preview-google` | google | standard | low | $0.6000 | $0.8100 | $0.7500 | 81 | ✅ live |
+| `pollo-veo-3-1-fast` | pollo | standard | medium | $0.6000 | $0.8100 | $0.7500 | 81 | ✅ live |
 | `seedance-2-0-std-t2v` | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
 | `seedance-2-0-std-i2v` | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
+| `pollo-kling-v4` | pollo | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
 | `sora-2-openai` | openai | premium | medium | $0.8000 | $1.0800 | $1.0000 | 108 | ✅ live |
 | `happy-horse-t2v` | fal | premium | medium | $0.8000 | $1.0800 | $1.0000 | 108 | ✅ live |
 | `happy-horse-i2v` | fal | premium | medium | $0.8000 | $1.0800 | $1.0000 | 108 | ✅ live |
 | `veo-31-fast-preview-google` | google | premium | medium | $0.9000 | $1.2200 | $1.1300 | 122 | ✅ live |
+| `pollo-magi-2` | pollo | premium | high | $0.9000 | $1.2200 | $1.1300 | 122 | ✅ live |
 | `seedance-2-0-fal-t2v` | fal | premium | medium | $1.0500 | $1.4200 | $1.3100 | 142 | 🔒 hidden |
 | `seedance-2-0-fal-i2v` | fal | premium | medium | $1.0500 | $1.4200 | $1.3100 | 142 | 🔒 hidden |
 | `veo-30-fast-google` | google | standard | medium | $1.2000 | $1.6200 | $1.5000 | 162 | 🚫 disabled |
+| `pollo-veo-3-1` | pollo | premium | high | $1.2000 | $1.6200 | $1.5000 | 162 | ✅ live |
 | `kling-v3-pro-t2v` | fal | premium | high | $1.6000 | $2.1600 | $2.0000 | 216 | ✅ live |
 | `kling-v3-pro-i2v` | fal | premium | high | $1.6000 | $2.1600 | $2.0000 | 216 | ✅ live |
 | `veo-20-google` | google | standard | medium | $2.1000 | $2.8400 | $2.6300 | 284 | 🔒 hidden |
@@ -357,12 +369,12 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | --- | --- | --- |
 | LLM | 31 | 23 |
 | Image | 44 | 41 |
-| Video | 61 | 55 |
+| Video | 73 | 67 |
 | TTS | 17 | 17 |
 | Transcription | 21 | 20 |
 | 3D | 21 | 21 |
 | Audio | 20 | 20 |
 | Editing | 37 | 37 |
-| **TOTAL** | **252** | **234** |
+| **TOTAL** | **264** | **246** |
 
 _End of generated document._
