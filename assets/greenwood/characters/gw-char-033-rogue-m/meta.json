@@ -7,12 +7,14 @@
   "rarity": "genesis",
   "prompt": "Medieval outlaw, young man, slight wiry rogue build, short, tan skin, hair: cropped, dark blond (kept close to the head), facial hair: short beard, brown eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
   "task_id": "eaf63bed-f3e3-427b-ab47-6da652d36cef",
-  "credits_consumed": 30.0,
+  "credits_consumed": 30,
   "settings": {
     "model": "v3.1-20260211",
     "texture_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "face_limit": 30000,
     "pbr": true
-  }
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F47%2F479c185ba8078eeee0fd6832d41f76a57797341275ae51e0ba0dc01ff331db68.glb?alt=media&token=2d56ce15fadaec66e98ceed038a83fd6855ecc60a8ea0dcaebb907cc18296402",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fc1%2Fc100ba1116054a8a18cf72264ea02c712ddc5b3fd38e4e52502e72e12440e51d.webp?alt=media&token=d0feb2ec68e0412e356bc88752015b3f40fa4225efa0abbfb3d24870469c3b13"
 }

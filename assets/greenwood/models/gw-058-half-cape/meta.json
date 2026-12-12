@@ -7,12 +7,14 @@
   "rarity": "uncommon",
   "prompt": "pristine half-cape of fur-trimmed wool, gilded, ornate, carved saints and gold leaf, ostentatiously rich, with small decorative details. stylized hand-painted medieval fantasy game asset, warm slightly comic tone, chunky readable silhouette, PBR materials, clean topology, single object, centered pivot, isolated, no ground plane, no text",
   "task_id": "f49bfcbb-703d-4c51-8081-7626c5c4a9d4",
-  "credits_consumed": 30.0,
+  "credits_consumed": 30,
   "settings": {
     "model": "v3.1-20260211",
     "texture_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "face_limit": 30000,
     "pbr": true
-  }
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F24%2F2420f2e2fa0e2eb15096faa162bd9574b42dc237609da4d15532548c269470ed.glb?alt=media&token=8d0ef329bb7bf93164ed4640ce243d47c04f05e450256bd57e3fe1987a9a492a",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F6f%2F6f786dd6873926ad220896c119bb729c85676915dc0318eef70168b3d4c8f002.webp?alt=media&token=f8d00dddf9fbd24ab860ae55da001115d40813ede36ff92c7179b0b584575c48"
 }

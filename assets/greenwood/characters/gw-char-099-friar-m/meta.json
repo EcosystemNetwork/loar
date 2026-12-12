@@ -7,12 +7,14 @@
   "rarity": "genesis",
   "prompt": "Medieval outlaw, middle-aged man, stout round friar build with a big belly and strong arms, short-average height, warm brown skin, hair: bald (kept close to the head), brown eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain black-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
   "task_id": "711e5d11-4777-4080-bac7-fd1960c36211",
-  "credits_consumed": 30.0,
+  "credits_consumed": 30,
   "settings": {
     "model": "v3.1-20260211",
     "texture_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "face_limit": 30000,
     "pbr": true
-  }
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fd6%2Fd6d604fa8fd6bf9a8e85bf543036a2133b3e736b405e1f818a9d8c7b19f2ba7f.glb?alt=media&token=c56fce80a8311f428f67d29abe1530ade720a7c9950f4608fca17b196041402d",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F5a%2F5ac6153b3fbc1adf7c89f5543879964e793a0fcb4aef21c5c051d4c23023cbc4.webp?alt=media&token=d5904d3a685a70057ca5ee578d1bac86c01f5c49cd35456ddd2cbd256629f485"
 }

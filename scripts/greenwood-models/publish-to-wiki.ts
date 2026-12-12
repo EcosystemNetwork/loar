@@ -16,11 +16,14 @@
  * --characters publishes assets/greenwood/characters instead: each model is attached
  * to the existing canon outlaw entity of the same name (created from the canon
  * if missing), keeping its other metadata.
+ *
+ * --characters --dir=lore-characters publishes the named lore cast (Wren Ashby, ...) from
+ * lore-characters.json onto their existing wiki entities.
  */
 import dotenv from 'dotenv';
 import path from 'path';
 import os from 'os';
-import { existsSync, readdirSync, readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 const args = process.argv.slice(2);
@@ -53,9 +56,12 @@ import { ROSTER } from '../lib/greenwood-roster';
 const UNIVERSE_ID = (
   '0x' + keccak256(toBytes('loar:offchain:greenwood-outlaws')).slice(-40)
 ).toLowerCase();
+// --dir=lore-characters: publish another assets/greenwood/<dir> (e.g. the named lore cast).
+const DIR = args.find((a) => a.startsWith('--dir='))?.slice('--dir='.length);
 const MODELS_DIR = path.resolve(
   process.cwd(),
-  CHARACTERS ? 'assets/greenwood/characters' : 'assets/greenwood/models'
+  'assets/greenwood',
+  DIR ?? (CHARACTERS ? 'characters' : 'models')
 );
 
 interface ItemMeta {
@@ -68,6 +74,9 @@ interface ItemMeta {
   prompt: string;
   task_id: string;
   credits_consumed?: number;
+  /** Firebase Storage URLs, written back after upload. */
+  glb_url?: string;
+  thumbnail_url?: string | null;
 }
 
 const FACTION_LORE: Record<string, string> = {
@@ -157,6 +166,12 @@ async function main() {
           )
         )
       : null;
+    // GLBs are not kept in git (see .gitignore): Firebase Storage is the source
+    // of truth, and meta.json records where each model lives.
+    writeFileSync(
+      path.join(dir, 'meta.json'),
+      JSON.stringify({ ...meta, glb_url: glbUrl, thumbnail_url: thumbnailUrl }, null, 2) + '\n'
+    );
 
     const now = new Date();
     const model3d = {

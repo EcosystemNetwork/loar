@@ -7,12 +7,14 @@
   "rarity": "genesis",
   "prompt": "Medieval outlaw, older woman, stout round friar build with a big belly and strong arms, short-average height, light olive skin, hair: bald (kept close to the head), green eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
   "task_id": "bfc23afe-221e-4369-a00d-6444cf218171",
-  "credits_consumed": 30.0,
+  "credits_consumed": 30,
   "settings": {
     "model": "v3.1-20260211",
     "texture_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "face_limit": 30000,
     "pbr": true
-  }
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F94%2F944e7568eafaebe223015bad6156ea0ecc293e3ac2f2fb2e6964eb47f4d2a6ce.glb?alt=media&token=7dba5b837082164920a9e30538b0a4a0959c76764da44e448aedfc3d50f2fa61",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F9a%2F9a6faf66713adf07d8fd5e398e50ae9a2a3233ad5366d89ffeaff393ddaeab57.webp?alt=media&token=794a71a01603dcb1a249d895b196ac25625623fbfd8a42e4014b245dab188d13"
 }

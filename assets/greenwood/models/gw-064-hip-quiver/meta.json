@@ -7,12 +7,14 @@
   "rarity": "rare",
   "prompt": "battle-worn and chipped hip quiver of birch bark, gilded, ornate, carved saints and gold leaf, ostentatiously rich, with fine engraving and coloured inlay. stylized hand-painted medieval fantasy game asset, warm slightly comic tone, chunky readable silhouette, PBR materials, clean topology, single object, centered pivot, isolated, no ground plane, no text",
   "task_id": "e6b44ace-b179-4aff-8cb5-3151223a0965",
-  "credits_consumed": 30.0,
+  "credits_consumed": 30,
   "settings": {
     "model": "v3.1-20260211",
     "texture_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "face_limit": 30000,
     "pbr": true
-  }
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F09%2F0906739511e486d65b950270716b54fe57686d5321d54e50094a7baad064376d.glb?alt=media&token=0cfc9c057d060d2ca99eac400a7592bcb4c7b09593b5f668e23fe8fc0bd8fdbd",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Ffe%2Ffeaf14cfd6abcd841e6d1d0f7bcc693febcd11f195bf7abef3f00bcb521504bd.webp?alt=media&token=a8b5be3a1479414ca9b66346ac5640c7452afd1c9d689885449a728ce8be2dad"
 }

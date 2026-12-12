@@ -1540,8 +1540,15 @@ export const generationRouter = router({
       // its reference bundle / cover image. Wiki refs go first; manually
       // picked cast fills any remaining slots. Providers with structured
       // reference support (ByteDance, Pollo refs models) get them as identity
-      // refs; others use the first one as a start frame.
-      if (input.useWikiContext && (input.universeId || input.entityId)) {
+      // refs. Other providers would turn the first ref into the literal start
+      // frame (see dispatchGenerationInner), silently converting a
+      // text-to-video request into image-to-video just because the prompt
+      // named a wiki entity — so wiki refs are only added for providers that
+      // take them as identity conditioning.
+      const takesStructuredRefs =
+        model.provider === 'bytedance' ||
+        (model.provider === 'pollo' && Boolean(model.polloOptions?.refs));
+      if (takesStructuredRefs && input.useWikiContext && (input.universeId || input.entityId)) {
         try {
           const wikiRefs = await resolveWikiReferences({
             universeId: input.universeId,

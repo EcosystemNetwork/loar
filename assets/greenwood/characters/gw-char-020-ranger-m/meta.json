@@ -7,12 +7,14 @@
   "rarity": "genesis",
   "prompt": "Medieval outlaw, man, tall long-limbed rangy ranger build, medium brown skin, hair: bald (kept close to the head), facial hair: moustache, hazel eyes, woad tattoo on the upper arm, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
   "task_id": "62fc43e0-8e4b-4f80-a478-1d7ab77fe0b6",
-  "credits_consumed": 30.0,
+  "credits_consumed": 30,
   "settings": {
     "model": "v3.1-20260211",
     "texture_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "face_limit": 30000,
     "pbr": true
-  }
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fab%2Fab1f5c576d8f9c5f13916fed2c5d34f5da54d6ace59c4ae3a302021336e760da.glb?alt=media&token=d867788b46b6ec915cbb30e30aa7875e8e5acc6d231dfca87d52f52f6c0a0392",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F4b%2F4bdd39aad3cf8d499a3de1fcf4e74b6ab499b84df8a24e20280ad63489a06af0.webp?alt=media&token=217e473a7803e03c54df75e37669f15f0ebe0a9b8113d94269a9c29e24597ab1"
 }

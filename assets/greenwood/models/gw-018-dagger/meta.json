@@ -7,12 +7,14 @@
   "rarity": "uncommon",
   "prompt": "pristine dagger of yew and horn, crimson-lacquered, riveted iron, the Sheriff's black key emblem, with small decorative details. stylized hand-painted medieval fantasy game asset, warm slightly comic tone, chunky readable silhouette, PBR materials, clean topology, single object, centered pivot, isolated, no ground plane, no text",
   "task_id": "3e49509d-8b13-483c-b04a-03e5beb96fc9",
-  "credits_consumed": 30.0,
+  "credits_consumed": 30,
   "settings": {
     "model": "v3.1-20260211",
     "texture_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "face_limit": 30000,
     "pbr": true
-  }
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F50%2F50b758f1097d9846f5865f80d8dacf1f7641a7b2cb37c9a9c3b54c10d0c6ec3b.glb?alt=media&token=eebdd16985d38e2093a9bfbcf99ad6b8914e1a49f1ebd9ed6db339eb90bf8515",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F21%2F21c3db64eaeda550ed6b6f02a877fca5727447d280737617fb2c210c9904474a.webp?alt=media&token=b0f2336509b2abbe5ef5a1b25d6d1f2a2ad73649a1cef7f5f9e5ac2a71bee922"
 }

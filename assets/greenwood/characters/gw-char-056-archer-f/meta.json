@@ -7,12 +7,14 @@
   "rarity": "genesis",
   "prompt": "Medieval outlaw, young woman, lean athletic archer build, average height, tan skin, hair: bald (kept close to the head), grey eyes, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain black-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
   "task_id": "3ab9153b-9fb3-49fd-b65b-37b7b5f75295",
-  "credits_consumed": 30.0,
+  "credits_consumed": 30,
   "settings": {
     "model": "v3.1-20260211",
     "texture_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "face_limit": 30000,
     "pbr": true
-  }
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F7b%2F7ba736fa8fa03fa9a42abc1ef8674bd66830faf5e9856cbbe3960cfc6eadfdd6.glb?alt=media&token=c5ea534154f5856cb1bb32a5b41bb3ab2da3b20ec4279c6a19dd463d3c53fae3",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fe8%2Fe82c246cbc3eddd135b80d0a622188d60750d0adc4b26cecdc345d244e20ccfe.webp?alt=media&token=0b1e0fc5af4dcfd13916af7cd0037bae4f2c7b09e5d9bb57d46d8e450177c57f"
 }

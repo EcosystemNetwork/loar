@@ -7,12 +7,14 @@
   "rarity": "rare",
   "prompt": "battle-worn and chipped lute of brass, humble, worn wood and rough iron, simple honest craftsmanship, with fine engraving and coloured inlay. stylized hand-painted medieval fantasy game asset, warm slightly comic tone, chunky readable silhouette, PBR materials, clean topology, single object, centered pivot, isolated, no ground plane, no text",
   "task_id": "738eb86e-56bd-4493-95c9-f9c1d6e82b80",
-  "credits_consumed": 30.0,
+  "credits_consumed": 30,
   "settings": {
     "model": "v3.1-20260211",
     "texture_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "face_limit": 30000,
     "pbr": true
-  }
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Ffa%2Ffa743e1fcde1ad8d80edf841aea6973343a188fd27e5f2148158cfd6d38b2afa.glb?alt=media&token=08cf996fc7086200022a056d7a0fc64ba578138747f4fa55d52a7a39427ce0f2",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F79%2F79fee6caece6dc4586e119078c8ff8a99bfa7656016433faf21894f69d94c559.webp?alt=media&token=0b05ebf9a4d6532514bfe5cd18361e638ccfee40bcd1cdc372b8e9eebce2e324"
 }

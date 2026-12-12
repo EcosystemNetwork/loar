@@ -7,12 +7,14 @@
   "rarity": "genesis",
   "prompt": "Medieval outlaw, strong woman, broad heavy muscular brawler build, tall, powerful shoulders, medium brown skin, hair: braided crown, dark brown (kept close to the head), hazel eyes, woad tattoo on the upper arm, wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
   "task_id": "bcead754-9cb4-4727-829f-5634ad77d569",
-  "credits_consumed": 30.0,
+  "credits_consumed": 30,
   "settings": {
     "model": "v3.1-20260211",
     "texture_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "face_limit": 30000,
     "pbr": true
-  }
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F08%2F08b50f5c31a07c7d5784d4ff2f971aee14ee3d6250f69b66dcc41d489dda114a.glb?alt=media&token=50afd9c2acc57bfd211eb638286e24165824d85523fa7e1d4fe3cb698d7a5ee7",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F2e%2F2e464199649c9c97ac79cdadb357e3f92736739b25b440d2b281b05390883210.webp?alt=media&token=3451a34f45838d0c8e525cb2696e11c7ba045be0cca6d9d1ed72c7d65dd6dc88"
 }

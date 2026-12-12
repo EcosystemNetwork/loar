@@ -15,6 +15,7 @@
  * Usage:
  *   GREENWOOD_UNIVERSE=0x… pnpm tsx scripts/seed-greenwood-wiki.ts [--only=world|samples] [--puppet]
  *
+ *   --kind=person only world entities of this kind (with --only=world)
  *   --setup-keys  save GOOGLE_API_KEY / TRIPO_API_KEY from .env as the operator's BYOK keys
  *   --cover       draw universe hero art and print the command that sets it
  *   --puppet  also start a Tripo character-puppet job (T-pose → turnaround → mesh →
@@ -47,6 +48,7 @@ const ONLY = args.find((a) => a.startsWith('--only='))?.split('=')[1] as
   | 'world'
   | 'samples'
   | undefined;
+const KIND = args.find((a) => a.startsWith('--kind='))?.split('=')[1];
 const PUPPET = args.includes('--puppet');
 const SETUP_KEYS = args.includes('--setup-keys');
 const COVER = args.includes('--cover');
@@ -245,7 +247,7 @@ async function main() {
   log('AUTH', `${existing.size} entities already in the universe`);
 
   const seeds: Seed[] = [
-    ...(ONLY === 'samples' ? [] : WORLD),
+    ...(ONLY === 'samples' ? [] : WORLD.filter((w) => !KIND || w.kind === KIND)),
     ...(ONLY === 'world' ? [] : SAMPLES.map(sampleSeed)),
   ];
   const samples: { name: string; id: string; imageUrl: string | null; rigged?: boolean }[] = [];

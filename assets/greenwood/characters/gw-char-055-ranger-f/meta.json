@@ -7,12 +7,14 @@
   "rarity": "genesis",
   "prompt": "Medieval outlaw, woman, tall long-limbed rangy ranger build, pale skin, hair: shaved (kept close to the head), hazel eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain undyed off-white linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
   "task_id": "99c32bcf-f182-4b7e-abc5-f7051d807463",
-  "credits_consumed": 30.0,
+  "credits_consumed": 30,
   "settings": {
     "model": "v3.1-20260211",
     "texture_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "face_limit": 30000,
     "pbr": true
-  }
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fbd%2Fbd751ce94ea5ce2c308bf5f5b83167268b22ff6286c66343a0fe3a25a60703ba.glb?alt=media&token=a1acc0f598360cc8c743a125352f6938146f00538376194f9aa3cf16f84fa1f3",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F01%2F010fa4603dad09c7f120ed6bd743f52e287eed2202f9f89648acd95a67851367.webp?alt=media&token=8ec6c813d001af87c8acbd3e268f75a96b3bc9ad86bd3e228bd59315fa12de80"
 }

@@ -7,12 +7,14 @@
   "rarity": "uncommon",
   "prompt": "pristine crossbow of yew and horn, patched, hand-made, wrapped in green cloth and twine, oak-leaf motif, with small decorative details. stylized hand-painted medieval fantasy game asset, warm slightly comic tone, chunky readable silhouette, PBR materials, clean topology, single object, centered pivot, isolated, no ground plane, no text",
   "task_id": "4d866c56-0a84-429a-ad3f-e61936de942f",
-  "credits_consumed": 30.0,
+  "credits_consumed": 30,
   "settings": {
     "model": "v3.1-20260211",
     "texture_version": "v3.5-20260815",
     "texture_quality": "detailed",
     "face_limit": 30000,
     "pbr": true
-  }
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F72%2F7251a059de87a9b385a3af77f5a76f5f5b6a49ae40488fdebc8f193b9d2241b2.glb?alt=media&token=75c0f7548aa8b8224f81a58913cf53f2416729fb00c1d69f208f4893b6910c38",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Ff1%2Ff1dda36aa5ca3a4a99af02051f6cb385c8de4bbc795f38fbafab4100eb43345c.webp?alt=media&token=67dba98fb4523f593b1829c60b3113d2fbaa6971389d7713f491e8b3797fa3d3"
 }
