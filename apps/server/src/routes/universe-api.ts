@@ -36,6 +36,11 @@ import { createContext } from '../lib/context';
 import { hasScope } from '../lib/apiKeys';
 import { UniverseApiError } from '../services/universe-api/errors';
 import { readCapped, resolveUploadType, storeUpload } from '../services/universe-api/uploads';
+import {
+  SANDBOX_UPLOAD_MAX_BYTES,
+  isSandbox,
+  sandboxFileUrl,
+} from '../services/universe-api/sandbox';
 import { router } from '../lib/trpc';
 import { universeApiRouter } from '../routers/universeApi/universeApi.routes';
 
@@ -303,6 +308,12 @@ universeApiRoutes.post('/:id/uploads', async (c) => {
     }
     const lengthHeader = c.req.header('Content-Length');
     const declared = lengthHeader && /^\d+$/.test(lengthHeader) ? Number(lengthHeader) : null;
+    if (isSandbox(c.req.param('id') as string)) {
+      // Checked and hashed, never stored.
+      const bytes = await readCapped(c.req.raw.body, declared, SANDBOX_UPLOAD_MAX_BYTES);
+      const { url, hash } = sandboxFileUrl(bytes, type.filename);
+      return c.json({ url, bytes: bytes.length, contentHash: hash, mimeType: type.mimeType }, 201);
+    }
     const buffer = await readCapped(c.req.raw.body, declared);
     const stored = await storeUpload(
       { uid: ctx.user.uid, address: ctx.user.address ?? null },

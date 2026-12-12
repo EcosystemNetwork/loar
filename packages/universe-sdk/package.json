@@ -1,0 +1,18 @@
+{
+  "name": "@loar/universe-sdk",
+  "version": "0.1.0",
+  "description": "TypeScript client for the LOAR Universe API: canon, game-ready assets, usage terms, licenses, submissions, and webhooks.",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

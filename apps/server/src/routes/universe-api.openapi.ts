@@ -1,0 +1,824 @@
+/**
+ * OpenAPI 3.1 description of the Universe API REST surface (/v1/universes),
+ * served at GET /v1/openapi.json.
+ *
+ * Nothing here is written twice by hand:
+ *   - request bodies come from the tRPC procedures' own zod input schemas;
+ *   - response schemas are zod, and the type checks at the bottom of this
+ *     file fail the build if one stops matching what its procedure returns;
+ *   - universe-api.openapi.test.ts fails if a REST route has no entry here.
+ */
+import type { inferRouterOutputs } from '@trpc/server';
+import { z } from 'zod';
+import { universeApiRouter } from '../routers/universeApi/universeApi.routes';
+import { ENTITY_KINDS } from '../routers/entities/entities.types';
+import { COVERED_KINDS } from '../services/universe-api/terms';
+import { WEBHOOK_EVENTS } from '../services/universe-api/webhooks';
+import {
+  DAILY_UPLOAD_BYTES,
+  MAX_UPLOAD_BYTES,
+  UPLOAD_TYPES,
+} from '../services/universe-api/uploads';
+
+// ── Response schemas ──────────────────────────────────────────────────
+
+const nullableString = z.string().nullable();
+
+export const UsageTerms = z
+  .object({
+    commercial: z.boolean().describe('May be used in a work that is sold or monetized'),
+    derivatives: z.boolean().describe('May be modified: remeshed, restyled, re-rigged, adapted'),
+    royaltyBps: z.number().int().describe('Owed on revenue from the work, in basis points'),
+    attribution: z.enum(['required', 'none']),
+    attributionText: nullableString,
+    covers: z.array(z.enum(COVERED_KINDS)),
+    notes: nullableString,
+  })
+  .meta({ id: 'UsageTerms' });
+
+const AccessLevel = z.enum(['owner', 'team', 'grant', 'license', 'public', 'none']);
+
+export const UniverseAccess = z
+  .object({
+    level: AccessLevel,
+    canRead: z.boolean(),
+    canReadAssets: z.boolean(),
+    canSubmit: z.boolean(),
+    canManage: z.boolean(),
+    expiresAt: nullableString,
+  })
+  .meta({ id: 'UniverseAccess' });
+
+export const LicenseBlock = z
+  .object({
+    basis: AccessLevel,
+    termsId: nullableString,
+    terms: UsageTerms.nullable(),
+    summary: z.string(),
+    acceptRequired: z.boolean(),
+    accepted: z.boolean(),
+    acceptedAt: nullableString,
+    assetsWithheld: z
+      .boolean()
+      .describe('True until the current termsId is accepted. Assets are null meanwhile.'),
+  })
+  .meta({ id: 'LicenseBlock' });
+
+export const AccessSummary = z
+  .object({
+    universeId: z.string(),
+    name: z.string(),
+    ...UniverseAccess.shape,
+    license: LicenseBlock,
+    settings: z
+      .object({
+        publicRead: z.boolean(),
+        publicAssets: z.boolean(),
+        openSubmissions: z.boolean(),
+        publicTerms: UsageTerms,
+        customPublicTerms: z.boolean(),
+      })
+      .optional()
+      .describe('Owners only'),
+    howToGetAccess: z.object({ requestGrant: z.string(), licenseOffers: z.string() }).nullable(),
+  })
+  .meta({ id: 'AccessSummary' });
+
+const ManifestModel = z
+  .object({
+    glbUrl: z.string().describe('Best body to load: rigged if there is one, else static'),
+    webGlbUrl: nullableString.describe('Compressed copy for WebGL and mobile'),
+    rigged: z.boolean(),
+    rigType: nullableString,
+    riggedGlbUrl: nullableString,
+    staticGlbUrl: nullableString,
+    thumbnailUrl: nullableString,
+    turntableUrl: nullableString,
+    usdzUrl: nullableString,
+    provider: nullableString,
+    animations: z.array(
+      z.object({
+        name: z.string(),
+        preset: z.string(),
+        url: z.string(),
+        webUrl: nullableString,
+      })
+    ),
+    alternates: z.array(
+      z.object({ glbUrl: z.string(), label: nullableString, contributor: nullableString })
+    ),
+  })
+  .meta({ id: 'ManifestModel' });
+
+export const ManifestEntity = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    kind: z.string(),
+    description: z.string(),
+    parentId: nullableString,
+    portraitUrl: nullableString,
+    appearance: nullableString,
+    fields: z.record(
+      z.string(),
+      z.union([z.string(), z.number(), z.boolean(), z.array(z.string())])
+    ),
+    assets: z
+      .object({
+        references: z.partialRecord(
+          z.enum(['character', 'outfit', 'prop', 'environment', 'style']),
+          z.array(z.string())
+        ),
+        locks: z.record(z.string(), z.boolean()),
+        visualReferenceUrls: z.array(z.string()),
+        model: ManifestModel.nullable(),
+        voiceSampleUrl: nullableString,
+        audio: z.array(z.object({ url: z.string(), role: z.string(), title: nullableString })),
+      })
+      .nullable()
+      .describe('null when your access does not include assets, or terms are not accepted'),
+    contributors: z.array(z.object({ uid: z.string(), credit: nullableString })),
+    updatedAt: nullableString,
+  })
+  .meta({ id: 'ManifestEntity' });
+
+export const Manifest = z
+  .object({
+    schemaVersion: z.number(),
+    version: z.string().describe('Content hash. Same value as the ETag.'),
+    generatedAt: z.string(),
+    universe: z.object({
+      id: z.string(),
+      name: z.string(),
+      description: z.string(),
+      imageUrl: nullableString,
+      creator: nullableString,
+      chain: nullableString,
+      isPrivate: z.boolean(),
+    }),
+    access: UniverseAccess,
+    license: LicenseBlock.nullable(),
+    style: z.object({
+      styleGuide: z.string(),
+      loreRules: z.array(z.object({ rule: z.string(), type: z.string() })),
+      negativePrompts: z.array(z.string()),
+      referenceImageUrls: z.array(z.string()),
+      canonStylePackEntityId: nullableString,
+    }),
+    entities: z.array(ManifestEntity),
+    relations: z.array(z.object({ sourceId: z.string(), targetId: z.string(), type: z.string() })),
+    truncated: z.boolean().describe('More than 1,000 entities; filter with kinds'),
+  })
+  .meta({ id: 'Manifest' });
+
+const SubmissionKind = z.enum(['image', 'model', 'audio', 'entity']);
+
+export const Submission = z
+  .object({
+    id: z.string(),
+    universeId: z.string(),
+    submitter: z.string(),
+    submitterAccess: z.string(),
+    kind: SubmissionKind,
+    url: nullableString,
+    mimeType: nullableString,
+    entityId: nullableString,
+    proposedEntity: z
+      .object({ name: z.string(), kind: z.enum(ENTITY_KINDS), description: z.string() })
+      .nullable(),
+    referenceSlot: nullableString,
+    audioRole: nullableString,
+    title: z.string(),
+    notes: nullableString,
+    credit: nullableString,
+    rights: z.string(),
+    status: z.enum(['pending', 'reviewing', 'approved', 'rejected', 'withdrawn']),
+    review: z
+      .object({
+        by: z.string(),
+        at: nullableString,
+        note: nullableString,
+        appliedTo: nullableString.describe('The entity the work was applied to'),
+      })
+      .nullable(),
+    createdAt: nullableString,
+    updatedAt: nullableString,
+  })
+  .meta({ id: 'Submission' });
+
+export const Grant = z
+  .object({
+    universeId: z.string(),
+    grantee: z.string(),
+    status: z.enum(['pending', 'active', 'revoked']),
+    permissions: z.array(z.string()),
+    expiresAt: nullableString,
+    label: nullableString,
+    message: nullableString,
+    terms: UsageTerms,
+    termsSummary: z.string(),
+    createdBy: nullableString,
+    createdAt: nullableString,
+    updatedAt: nullableString,
+  })
+  .meta({ id: 'Grant' });
+
+export const Offer = z
+  .object({
+    id: z.string(),
+    universeId: z.string(),
+    title: z.string(),
+    description: z.string(),
+    dealType: z.enum(['LICENSE', 'BUY']),
+    priceWei: z.string().describe('Price in wei, as a decimal string'),
+    durationDays: z.number().nullable().describe('null = perpetual'),
+    terms: UsageTerms,
+    termsSummary: z.string(),
+    payoutAddress: z.string().describe('Send priceWei here from your own wallet'),
+    active: z.boolean(),
+    totalSales: z.number(),
+    createdAt: nullableString,
+    updatedAt: nullableString,
+  })
+  .meta({ id: 'Offer' });
+
+export const License = z
+  .object({
+    id: z.string(),
+    offerId: z.string(),
+    universeId: z.string(),
+    buyer: z.string(),
+    dealType: z.string(),
+    pricePaid: z.string(),
+    txHash: nullableString,
+    terms: UsageTerms,
+    startTime: nullableString,
+    endTime: nullableString,
+    status: z.string(),
+  })
+  .meta({ id: 'License' });
+
+export const RoyaltyReport = z
+  .object({
+    id: z.string(),
+    universeId: z.string(),
+    licensee: z.string(),
+    basis: z.string(),
+    royaltyBps: z.number(),
+    periodStart: z.string(),
+    periodEnd: z.string(),
+    grossRevenue: z.string(),
+    currency: z.string(),
+    amountWei: z.string(),
+    txHash: z.string(),
+    notes: nullableString,
+    createdAt: nullableString,
+  })
+  .meta({ id: 'RoyaltyReport' });
+
+export const Webhook = z
+  .object({
+    id: z.string(),
+    universeId: z.string(),
+    subscriber: z.string(),
+    audience: z.enum(['owner', 'self']),
+    url: z.string(),
+    events: z.array(z.enum(WEBHOOK_EVENTS)),
+    active: z.boolean(),
+    disabledReason: nullableString,
+    consecutiveFailures: z.number(),
+    lastDelivery: z
+      .object({
+        at: nullableString,
+        ok: z.boolean(),
+        statusCode: z.number().nullable(),
+        error: nullableString,
+      })
+      .nullable(),
+    createdAt: nullableString,
+  })
+  .meta({ id: 'Webhook' });
+
+export const WebhookWithSecret = z
+  .object({
+    ...Webhook.shape,
+    secret: z.string().describe('whsec_… Shown once. Verifies X-Loar-Signature.'),
+  })
+  .meta({ id: 'WebhookWithSecret' });
+
+export const WebhookUpdated = z
+  .object({ ...Webhook.shape, secret: z.string().optional().describe('Only when rotated') })
+  .meta({ id: 'WebhookUpdated' });
+
+export const Upload = z
+  .object({
+    url: z.string().describe('Pass as `url` in POST …/submissions'),
+    bytes: z.number(),
+    contentHash: z.string(),
+    mimeType: z.string(),
+  })
+  .meta({ id: 'Upload' });
+
+export const ApiError = z
+  .object({
+    error: z.object({
+      code: z.string().describe('tRPC error code, e.g. FORBIDDEN, NOT_FOUND, CONFLICT'),
+      message: z.string(),
+      issues: z.array(z.unknown()).optional().describe('Validation problems, if any'),
+    }),
+  })
+  .meta({ id: 'Error' });
+
+// ── Routes ────────────────────────────────────────────────────────────
+
+type Procedure = keyof typeof universeApiRouter._def.procedures;
+
+export interface RouteSpec {
+  method: 'get' | 'post' | 'patch' | 'delete';
+  /** Hono path under /v1/universes, e.g. /:id/webhooks/:webhookId */
+  path: string;
+  operationId: string;
+  summary: string;
+  description?: string;
+  scope: string;
+  tag: string;
+  /** Procedure whose zod input becomes the JSON body (minus path params). */
+  bodyFrom?: Procedure;
+  /** Raw file body instead of JSON. */
+  binaryBody?: boolean;
+  query?: Array<{ name: string; description: string; schema: Record<string, unknown> }>;
+  status: number;
+  response: z.ZodType | null;
+  array?: boolean;
+  /** Extra non-2xx responses worth naming. */
+  extra?: Record<string, string>;
+}
+
+/** Path params and the procedure input fields they fill. */
+const PATH_PARAMS: Record<string, { field: string; description: string }> = {
+  id: { field: 'universeId', description: 'Universe ID or contract address' },
+  entityId: { field: 'entityId', description: 'Entity ID' },
+  submissionId: { field: 'submissionId', description: 'Submission ID' },
+  webhookId: { field: 'webhookId', description: 'Webhook ID (whk_…)' },
+};
+
+export const ROUTES: RouteSpec[] = [
+  {
+    method: 'get',
+    path: '/:id',
+    operationId: 'getAccess',
+    summary: 'Your access, usage terms, and how to get more',
+    scope: 'universes.read',
+    tag: 'Read',
+    status: 200,
+    response: AccessSummary,
+  },
+  {
+    method: 'get',
+    path: '/:id/manifest',
+    operationId: 'getManifest',
+    summary: 'The whole universe as one JSON document',
+    description:
+      'Canon, relations, house style, and every asset you may have. Send the ETag back as If-None-Match to get 304 until canon changes.',
+    scope: 'universes.read',
+    tag: 'Read',
+    query: [
+      {
+        name: 'kinds',
+        description: 'Comma-separated entity kinds to include, e.g. person,place,thing',
+        schema: { type: 'string' },
+      },
+      {
+        name: 'assets',
+        description: '0 to leave assets out even if you may have them',
+        schema: { type: 'string', enum: ['0', '1'] },
+      },
+    ],
+    status: 200,
+    response: Manifest,
+    extra: { '304': 'Not modified since the ETag you sent' },
+  },
+  {
+    method: 'get',
+    path: '/:id/entities/:entityId',
+    operationId: 'getEntity',
+    summary: 'One entity, as it appears in the manifest',
+    scope: 'universes.read',
+    tag: 'Read',
+    status: 200,
+    response: ManifestEntity,
+  },
+  {
+    method: 'post',
+    path: '/:id/terms/accept',
+    operationId: 'acceptTerms',
+    summary: 'Accept the current usage terms',
+    description:
+      'Assets are withheld until you accept. Binding on your wallet. 409 if the terms changed since you read them.',
+    scope: 'universes.read',
+    tag: 'Terms & licenses',
+    bodyFrom: 'acceptTerms',
+    status: 200,
+    response: LicenseBlock,
+  },
+  {
+    method: 'post',
+    path: '/:id/access-requests',
+    operationId: 'requestAccess',
+    summary: 'Ask the owner for a grant',
+    scope: 'universes.submit',
+    tag: 'Access',
+    bodyFrom: 'requestAccess',
+    status: 201,
+    response: Grant,
+  },
+  {
+    method: 'get',
+    path: '/:id/submissions',
+    operationId: 'listSubmissions',
+    summary: 'Your submissions (every submission, for the owner)',
+    scope: 'universes.submit',
+    tag: 'Submissions',
+    query: [
+      {
+        name: 'status',
+        description: 'Filter by status',
+        schema: { type: 'string', enum: ['pending', 'approved', 'rejected', 'withdrawn'] },
+      },
+    ],
+    status: 200,
+    response: Submission,
+    array: true,
+  },
+  {
+    method: 'post',
+    path: '/:id/submissions',
+    operationId: 'submit',
+    summary: 'Submit an image, model, audio, or a new entity for review',
+    description:
+      'Nothing reaches canon until the owner approves it. Send `url` or `dataBase64` (≤12MB); for bigger files use POST /uploads first.',
+    scope: 'universes.submit',
+    tag: 'Submissions',
+    bodyFrom: 'submit',
+    status: 201,
+    response: Submission,
+  },
+  {
+    method: 'delete',
+    path: '/:id/submissions/:submissionId',
+    operationId: 'withdrawSubmission',
+    summary: 'Withdraw a pending submission',
+    scope: 'universes.submit',
+    tag: 'Submissions',
+    status: 200,
+    response: Submission,
+  },
+  {
+    method: 'post',
+    path: '/:id/uploads',
+    operationId: 'upload',
+    summary: 'Upload a file too big for dataBase64',
+    description: `The body is the file itself. Up to ${MAX_UPLOAD_BYTES / 1024 / 1024}MB a file and ${DAILY_UPLOAD_BYTES / 1024 / 1024 / 1024}GB a wallet a day. Allowed: ${Object.keys(UPLOAD_TYPES).join(', ')}. An upload is not a submission.`,
+    scope: 'universes.submit',
+    tag: 'Submissions',
+    binaryBody: true,
+    query: [
+      {
+        name: 'filename',
+        description: 'File name with extension; picks the stored type',
+        schema: { type: 'string' },
+      },
+    ],
+    status: 201,
+    response: Upload,
+    extra: { '413': 'File too large', '415': 'File type not allowed' },
+  },
+  {
+    method: 'get',
+    path: '/:id/offers',
+    operationId: 'listOffers',
+    summary: 'License offers you can buy',
+    scope: 'universes.read',
+    tag: 'Terms & licenses',
+    status: 200,
+    response: Offer,
+    array: true,
+  },
+  {
+    method: 'post',
+    path: '/:id/licenses',
+    operationId: 'buyLicense',
+    summary: 'Buy a license offer',
+    description:
+      'Pay priceWei to payoutAddress from your wallet first, then send the txHash. Free offers need no txHash.',
+    scope: 'universes.license',
+    tag: 'Terms & licenses',
+    bodyFrom: 'buyLicense',
+    status: 201,
+    response: License,
+  },
+  {
+    method: 'get',
+    path: '/:id/licenses',
+    operationId: 'listLicenses',
+    summary: 'Your licenses (every license, for the owner)',
+    scope: 'universes.read',
+    tag: 'Terms & licenses',
+    status: 200,
+    response: License,
+    array: true,
+  },
+  {
+    method: 'post',
+    path: '/:id/royalties',
+    operationId: 'reportRoyalty',
+    summary: 'Report a royalty period and its on-chain payment',
+    scope: 'universes.license',
+    tag: 'Terms & licenses',
+    bodyFrom: 'reportRoyalty',
+    status: 201,
+    response: RoyaltyReport,
+  },
+  {
+    method: 'get',
+    path: '/:id/royalties',
+    operationId: 'listRoyaltyReports',
+    summary: 'Your royalty reports (every report, for the owner)',
+    scope: 'universes.read',
+    tag: 'Terms & licenses',
+    status: 200,
+    response: RoyaltyReport,
+    array: true,
+  },
+  {
+    method: 'get',
+    path: '/:id/webhooks',
+    operationId: 'listWebhooks',
+    summary: 'Your webhooks on this universe',
+    scope: 'universes.read',
+    tag: 'Webhooks',
+    status: 200,
+    response: Webhook,
+    array: true,
+  },
+  {
+    method: 'post',
+    path: '/:id/webhooks',
+    operationId: 'createWebhook',
+    summary: 'Register a webhook endpoint',
+    description:
+      'Owners (with universes.manage) may take owner events; everyone may take events about themselves. The secret is in this response only.',
+    scope: 'universes.read',
+    tag: 'Webhooks',
+    bodyFrom: 'createWebhook',
+    status: 201,
+    response: WebhookWithSecret,
+    extra: { '412': 'Webhooks are not enabled on this server' },
+  },
+  {
+    method: 'patch',
+    path: '/:id/webhooks/:webhookId',
+    operationId: 'updateWebhook',
+    summary: 'Change a webhook, switch it on or off, or rotate its secret',
+    scope: 'universes.read',
+    tag: 'Webhooks',
+    bodyFrom: 'updateWebhook',
+    status: 200,
+    response: WebhookUpdated,
+  },
+  {
+    method: 'delete',
+    path: '/:id/webhooks/:webhookId',
+    operationId: 'deleteWebhook',
+    summary: 'Delete a webhook',
+    scope: 'universes.read',
+    tag: 'Webhooks',
+    status: 200,
+    response: z.object({ id: z.string(), deleted: z.boolean() }),
+  },
+  {
+    method: 'post',
+    path: '/:id/webhooks/:webhookId/test',
+    operationId: 'testWebhook',
+    summary: 'Queue a signed ping to the webhook',
+    scope: 'universes.read',
+    tag: 'Webhooks',
+    status: 202,
+    response: z.object({ queued: z.boolean(), eventId: z.string() }),
+  },
+];
+
+// ── Document ──────────────────────────────────────────────────────────
+
+type Json = Record<string, any>;
+
+const COMPONENT_PREFIX = '#/components/schemas/';
+
+/** Point zod's $defs refs at OpenAPI components. */
+function toComponentRefs(node: Json): Json {
+  const text = JSON.stringify(node).replaceAll('"#/$defs/', `"${COMPONENT_PREFIX}`);
+  const out = JSON.parse(text) as Json;
+  delete out.$schema;
+  delete out.$defs;
+  delete out.id;
+  return out;
+}
+
+function idOf(schema: z.ZodType): string | undefined {
+  return z.globalRegistry.get(schema)?.id as string | undefined;
+}
+
+function jsonSchema(schema: z.ZodType, io: 'input' | 'output'): Json {
+  const id = idOf(schema);
+  if (id && io === 'output') return { $ref: `${COMPONENT_PREFIX}${id}` };
+  return toComponentRefs(z.toJSONSchema(schema, { io, unrepresentable: 'any' }) as Json);
+}
+
+const COMPONENTS: z.ZodType[] = [
+  UsageTerms,
+  UniverseAccess,
+  LicenseBlock,
+  AccessSummary,
+  ManifestModel,
+  ManifestEntity,
+  Manifest,
+  Submission,
+  Grant,
+  Offer,
+  License,
+  RoyaltyReport,
+  Webhook,
+  WebhookWithSecret,
+  WebhookUpdated,
+  Upload,
+  ApiError,
+];
+
+function toOpenApiPath(path: string) {
+  return '/v1/universes' + path.replace(/:([A-Za-z]+)/g, (_m, p) => `{${p}}`);
+}
+
+function inputSchema(procedure: Procedure): z.ZodType {
+  const def = (universeApiRouter._def.procedures[procedure] as any)._def;
+  return def.inputs[0] as z.ZodType;
+}
+
+function bodySchema(route: RouteSpec): Json | null {
+  if (!route.bodyFrom) return null;
+  const schema = jsonSchema(inputSchema(route.bodyFrom), 'input');
+  const fromPath = new Set(
+    [...route.path.matchAll(/:([A-Za-z]+)/g)].map((m) => PATH_PARAMS[m[1]]?.field)
+  );
+  for (const field of fromPath) {
+    if (!field) continue;
+    delete schema.properties?.[field];
+  }
+  if (Array.isArray(schema.required)) {
+    schema.required = schema.required.filter((f: string) => !fromPath.has(f));
+    if (schema.required.length === 0) delete schema.required;
+  }
+  return schema;
+}
+
+let cached: Json | null = null;
+
+export function buildOpenApiDocument(): Json {
+  if (cached) return cached;
+  // One pass over the registry: shared schemas reference each other by id.
+  const all = z.toJSONSchema(z.globalRegistry, {
+    io: 'output',
+    unrepresentable: 'any',
+    uri: (id) => `${COMPONENT_PREFIX}${id}`,
+  }).schemas as Record<string, Json>;
+  const schemas: Json = {};
+  for (const s of COMPONENTS) {
+    const id = idOf(s);
+    if (!id || !all[id]) throw new Error(`OpenAPI component ${id ?? '?'} is missing`);
+    schemas[id] = toComponentRefs(all[id]);
+  }
+
+  const paths: Json = {};
+  for (const route of ROUTES) {
+    const params = [...route.path.matchAll(/:([A-Za-z]+)/g)].map((m) => ({
+      name: m[1],
+      in: 'path',
+      required: true,
+      description: PATH_PARAMS[m[1]]?.description,
+      schema: { type: 'string' },
+    }));
+    for (const q of route.query ?? []) {
+      params.push({
+        name: q.name,
+        in: 'query',
+        required: !!route.binaryBody && q.name === 'filename',
+        description: q.description,
+        schema: q.schema as never,
+      });
+    }
+    const body = bodySchema(route);
+    const ok = route.response ? jsonSchema(route.response, 'output') : null;
+    const responses: Json = {
+      [String(route.status)]: {
+        description: route.summary,
+        ...(ok
+          ? {
+              content: {
+                'application/json': { schema: route.array ? { type: 'array', items: ok } : ok },
+              },
+            }
+          : {}),
+        ...(route.operationId === 'getManifest'
+          ? { headers: { ETag: { schema: { type: 'string' }, description: 'W/"<version>"' } } }
+          : {}),
+      },
+      default: {
+        description: 'Error',
+        content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
+      },
+    };
+    for (const [code, description] of Object.entries(route.extra ?? {})) {
+      responses[code] = { description };
+    }
+    const op: Json = {
+      operationId: route.operationId,
+      summary: route.summary,
+      ...(route.description ? { description: route.description } : {}),
+      tags: [route.tag],
+      'x-required-scope': route.scope,
+      ...(params.length ? { parameters: params } : {}),
+      ...(body
+        ? { requestBody: { required: true, content: { 'application/json': { schema: body } } } }
+        : {}),
+      ...(route.binaryBody
+        ? {
+            requestBody: {
+              required: true,
+              content: {
+                'application/octet-stream': { schema: { type: 'string', format: 'binary' } },
+              },
+            },
+          }
+        : {}),
+      responses,
+    };
+    const key = toOpenApiPath(route.path);
+    paths[key] = { ...(paths[key] ?? {}), [route.method]: op };
+  }
+
+  cached = {
+    openapi: '3.1.0',
+    info: {
+      title: 'LOAR Universe API',
+      version: '1.0.0',
+      description:
+        "Pull a LOAR universe's canon and game-ready assets into an engine or art tool, accept its usage terms, buy licenses, report royalties, and send work back for the owner to review. Try any call against the universe id `sandbox`, a built-in demo that works with any key and never takes money. Guide: https://github.com/EcosystemNetwork/loar/blob/main/docs/universe-api.md",
+    },
+    servers: [{ url: 'https://api.loar.fun' }],
+    security: [{ bearer: [] }, { apiKey: [] }],
+    tags: [
+      { name: 'Read' },
+      { name: 'Terms & licenses' },
+      { name: 'Access' },
+      { name: 'Submissions' },
+      { name: 'Webhooks' },
+    ],
+    paths,
+    components: {
+      securitySchemes: {
+        bearer: { type: 'http', scheme: 'bearer', description: 'Authorization: Bearer loar_…' },
+        apiKey: { type: 'apiKey', in: 'header', name: 'X-API-Key' },
+      },
+      schemas,
+    },
+    'x-webhook-events': [...WEBHOOK_EVENTS],
+  };
+  return cached;
+}
+
+// ── Compile-time drift checks ─────────────────────────────────────────
+// Each line fails `tsc` if a response schema stops matching its procedure.
+
+type Out = inferRouterOutputs<typeof universeApiRouter>;
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Check<T extends true> = T;
+
+export type _DriftChecks = [
+  Check<Same<z.infer<typeof AccessSummary>, Out['access']>>,
+  Check<Same<z.infer<typeof Manifest>, Out['manifest']>>,
+  Check<Same<z.infer<typeof ManifestEntity>, Out['entity']>>,
+  Check<Same<z.infer<typeof LicenseBlock>, Out['acceptTerms']>>,
+  Check<Same<z.infer<typeof Grant>, Out['requestAccess']>>,
+  Check<Same<z.infer<typeof Submission>, Out['submit']>>,
+  Check<Same<z.infer<typeof Submission>[], Out['listSubmissions']>>,
+  Check<Same<z.infer<typeof Submission>, Out['withdrawSubmission']>>,
+  Check<Same<z.infer<typeof Offer>[], Out['listOffers']>>,
+  Check<Same<z.infer<typeof License>, Out['buyLicense']>>,
+  Check<Same<z.infer<typeof License>[], Out['listLicenses']>>,
+  Check<Same<z.infer<typeof RoyaltyReport>, Out['reportRoyalty']>>,
+  Check<Same<z.infer<typeof RoyaltyReport>[], Out['listRoyaltyReports']>>,
+  Check<Same<z.infer<typeof Webhook>[], Out['listWebhooks']>>,
+  Check<Same<z.infer<typeof WebhookWithSecret>, Out['createWebhook']>>,
+  Check<Same<z.infer<typeof WebhookUpdated>, Out['updateWebhook']>>,
+  Check<Same<{ id: string; deleted: boolean }, Out['deleteWebhook']>>,
+  Check<Same<{ queued: boolean; eventId: string }, Out['testWebhook']>>,
+];

@@ -880,6 +880,8 @@ importers:
 
   packages/shared: {}
 
+  packages/universe-sdk: {}
+
 packages:
 
   '@0no-co/graphql.web@1.2.0':

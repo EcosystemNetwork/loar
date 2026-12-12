@@ -194,3 +194,6 @@ export async function updateSettings(
     .update({ gameApi: { ...next, publicTerms: publicTermsRaw }, updatedAt: new Date() });
   return { ...next, publicTerms: parseTerms(publicTermsRaw, base) };
 }
+
+/** Shape a stored grant for the API. Used by the sandbox. */
+export const grantView = view;

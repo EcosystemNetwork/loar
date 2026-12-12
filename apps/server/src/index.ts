@@ -258,6 +258,13 @@ const universeApiWriteLimiter = rateLimiter({
   name: 'universe-api-write',
 });
 app.on(['POST', 'PATCH', 'DELETE'], '/v1/universes/*', universeApiWriteLimiter);
+// Public, machine-readable description of the routes below (OpenAPI 3.1).
+const { buildOpenApiDocument } = await import('./routes/universe-api.openapi');
+app.get('/v1/openapi.json', (c) => {
+  c.header('Cache-Control', 'public, max-age=300');
+  c.header('Access-Control-Allow-Origin', '*');
+  return c.json(buildOpenApiDocument());
+});
 const { universeApiRoutes } = await import('./routes/universe-api');
 app.route('/v1/universes', universeApiRoutes);
 
