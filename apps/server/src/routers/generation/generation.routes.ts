@@ -14,6 +14,8 @@ import {
 } from '../../lib/trpc';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
+import { assessKidsPrompt } from '../../lib/kids-safety';
+import { applyVideoPreset, listSuperPresets, SUPER_PRESET_IDS } from '../../lib/super-presets';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import { falService } from '../../services/fal';
@@ -177,6 +179,11 @@ export const generateInputSchema = z.object({
   // Webhook delivery — signed POST fires on terminal job state transition.
   // See docs/prd-mcp-integration.md §2 and apps/server/src/lib/webhooks.ts.
   webhookUrl: z.string().url().max(2000).optional(),
+
+  /** Curated genre preset. Omitted fields take the preset; explicit fields win. */
+  preset: z.enum(SUPER_PRESET_IDS).optional(),
+  /** kids forces the stricter prompt gate. The kids-stories preset sets this itself. */
+  safetyProfile: z.enum(['standard', 'kids']).optional(),
 });
 
 // ── Helpers ───────────────────────────────────────────────────────────
@@ -1041,6 +1048,9 @@ function snapToSupportedDuration(want: number | undefined, supported?: number[])
 // ── Router ────────────────────────────────────────────────────────────
 
 export const generationRouter = router({
+  /** Curated genre presets (UGC, kids stories, anime, sci-fi) and their model bundles. */
+  listPresets: publicProcedure.query(() => listSuperPresets()),
+
   /**
    * List available models for the client UI.
    * Returns models filtered by generation mode with metadata for display.
@@ -1185,7 +1195,12 @@ export const generationRouter = router({
    */
   generate: protectedProcedure
     .use(requirePermission('generation.video'))
-    .input(generateInputSchema)
+    .input(
+      z.preprocess((raw) => {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+        return applyVideoPreset(raw as Record<string, unknown>);
+      }, generateInputSchema)
+    )
     .mutation(async ({ input, ctx }) => {
       const generationId = randomUUID();
 
@@ -1240,6 +1255,12 @@ export const generationRouter = router({
       // find which wiki entities the shot is about (reference images).
       const userPromptForWikiRefs = input.prompt;
       if (input.negativePrompt) input.negativePrompt = sanitizePrompt(input.negativePrompt);
+      if (input.safetyProfile === 'kids') {
+        const verdict = assessKidsPrompt(input.prompt);
+        if (!verdict.ok) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: verdict.message });
+        }
+      }
 
       const startTime = Date.now();
 

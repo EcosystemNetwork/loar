@@ -38,12 +38,14 @@ import {
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { LoarApiError, LoarClient } from './loar-client.js';
-import { ALL_TOOLS } from './tools.js';
+import { ALL_TOOLS, type ToolDefinition } from './tools.js';
+import { createStreamableEndpoint } from './streamable.js';
 
 // Public surface — consumed by @loar/mcp-gateway for hosted SSE deployments.
 // Everything else in this module is the stdio/SSE entry point.
 export { LoarClient, LoarApiError } from './loar-client.js';
-export { ALL_TOOLS } from './tools.js';
+export { ALL_TOOLS, toolsForSession } from './tools.js';
+export { createStreamableEndpoint } from './streamable.js';
 
 // ── Entry-point detection ──────────────────────────────────────────────
 //
@@ -63,6 +65,22 @@ function isCliEntrypoint(): boolean {
     return false;
   }
 }
+
+export const SERVER_VERSION = '0.3.0';
+
+/**
+ * Sent to the client at initialize. Hosts put this in the model's context,
+ * so it carries the rules an agent needs before its first call.
+ */
+export const SERVER_INSTRUCTIONS = `LOAR: a cinematic universe studio. Tokenized story universes (characters, places, lore) plus AI image, video, voice, music and 3D generation and editing.
+
+- Generation and edits spend the user's credits. Before any paid call, run loar_estimate_cost and loar_get_credits, show the credit cost, and wait for the user to approve. Pass a new clientToken on every paid call so a retry does not charge twice. INSUFFICIENT_CREDITS means they need to buy credits, not that you should retry.
+- Genre presets (ugc, kids-stories, anime, sci-fi) set models, framing and style; explicit arguments override a preset. Pass castMemberIds and referenceBundleEntityId to keep characters consistent. The kids-stories preset refuses realistic violence.
+- Generation tools return a jobId (or generationId). Ask the client for progress, or call loar_get_job_status once when the user asks; do not poll in a loop. loar_cancel_generation stops a job and refunds unused credits.
+- Universes and entities are also readable as resources (loar://universe/<id>, loar://entity/<id>) without spending anything.
+- For characters in 3D: loar_entity_to_3d (model), loar_rig_character or loar_make_character_puppet (rig), loar_animation_catalog then loar_animate_character (clips).
+- Game devs and artists working with someone else's universe: start with loar_universe_access, then loar_universe_manifest.
+- Swaps, payments, minting, licence purchases, accepting terms and creating API keys move money or grant rights. Do them only when the user has asked for that exact action.`;
 
 // ── Input Size Validation (defense-in-depth) ───────────────────────────
 
@@ -91,6 +109,7 @@ type ErrorCode =
   | 'INVALID_INPUT'
   | 'UPSTREAM_TIMEOUT'
   | 'NOT_FOUND'
+  | 'CONFLICT'
   | 'FORBIDDEN'
   | 'UNKNOWN_TOOL'
   | 'INTERNAL_ERROR';
@@ -211,14 +230,21 @@ async function pollAndStream(
 //   register a competing handler. For agent-visible cancellation, use the
 //   `loar_cancel_generation` tool — see skills/loar-video/SKILL.md Example 10.
 
-export function setupHandlers(server: Server, client: LoarClient) {
+export function setupHandlers(
+  server: Server,
+  client: LoarClient,
+  options?: { tools?: ToolDefinition[] }
+) {
+  const tools = options?.tools ?? ALL_TOOLS;
   // ── List Tools ──────────────────────────────────────────────────────
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     return {
-      tools: ALL_TOOLS.map((tool) => ({
+      tools: tools.map((tool) => ({
         name: tool.name,
+        ...(tool.annotations?.title ? { title: tool.annotations.title } : {}),
         description: tool.description,
         inputSchema: tool.inputSchema,
+        ...(tool.annotations ? { annotations: tool.annotations } : {}),
       })),
     };
   });
@@ -278,7 +304,7 @@ export function setupHandlers(server: Server, client: LoarClient) {
   // ── Call Tool ───────────────────────────────────────────────────────
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const { name, arguments: args } = request.params;
-    const tool = ALL_TOOLS.find((t) => t.name === name);
+    const tool = tools.find((t) => t.name === name);
 
     if (!tool) {
       return errorResponse(`Unknown tool: ${name}`, 'UNKNOWN_TOOL');
@@ -295,12 +321,16 @@ export function setupHandlers(server: Server, client: LoarClient) {
     // Validate Ethereum addresses in input (format-level check only; the server
     // does its own checksum + existence checks)
     const ETH_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+    const ADDRESS_KEYS = new Set([
+      'universeAddress',
+      'address',
+      'walletAddress',
+      'to',
+      'tokenIn',
+      'tokenOut',
+    ]);
     for (const [key, value] of Object.entries(inputArgs)) {
-      if (
-        (key === 'universeAddress' || key === 'address' || key === 'walletAddress') &&
-        typeof value === 'string' &&
-        !ETH_ADDRESS_RE.test(value)
-      ) {
+      if (ADDRESS_KEYS.has(key) && typeof value === 'string' && !ETH_ADDRESS_RE.test(value)) {
         return errorResponse(`Invalid Ethereum address for "${key}": ${value}`, 'INVALID_INPUT');
       }
     }
@@ -344,13 +374,14 @@ export function createServer(): Server {
   return new Server(
     {
       name: 'loar',
-      version: '0.2.0',
+      version: SERVER_VERSION,
     },
     {
       capabilities: {
         tools: {},
         resources: {},
       },
+      instructions: SERVER_INSTRUCTIONS,
     }
   );
 }
@@ -362,7 +393,7 @@ async function startStdio(client: LoarClient, upstreamUrl: string) {
   setupHandlers(server, client);
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error(`LOAR MCP Server v0.2.0 started (stdio, upstream: ${upstreamUrl})`);
+  console.error(`LOAR MCP Server v${SERVER_VERSION} started (stdio, upstream: ${upstreamUrl})`);
 }
 
 /**
@@ -374,11 +405,28 @@ async function startStdio(client: LoarClient, upstreamUrl: string) {
  *   POST /messages?sessionId=<id>      — send a JSON-RPC message to an open session
  *   GET  /health                       — { ok, sessions, version }
  */
-async function startSse(
-  client: LoarClient,
-  cfg: { host: string; port: number; upstreamUrl: string; sseToken?: string }
-) {
+export function createMcpHttpServer(cfg: {
+  client: LoarClient;
+  host: string;
+  sseToken?: string;
+  /** When false, only /mcp and /health are served. */
+  enableSse?: boolean;
+}): http.Server {
+  const enableSse = cfg.enableSse !== false;
   const sessions = new Map<string, { server: Server; transport: SSEServerTransport }>();
+  const streamable = createStreamableEndpoint({
+    wwwAuthenticate: 'Bearer',
+    authenticate: async (req) => {
+      if (!sseRequestAuthorized(req.headers.authorization, cfg.sseToken, cfg.host)) return null;
+      return { ownerKey: 'local', client: cfg.client };
+    },
+    bindServer: async (principal, transport) => {
+      const mcp = createServer();
+      setupHandlers(mcp, principal.client, { tools: principal.tools });
+      await mcp.connect(transport);
+      return { close: () => mcp.close() };
+    },
+  });
 
   const httpServer = http.createServer(async (req, res) => {
     let url: URL;
@@ -389,10 +437,15 @@ async function startSse(
       return;
     }
 
+    if (url.pathname === '/mcp') {
+      await streamable.handle(req, res);
+      return;
+    }
+
     const authed =
       url.pathname === '/health' ||
       sseRequestAuthorized(req.headers.authorization, cfg.sseToken, cfg.host);
-    if (!authed && (url.pathname === '/sse' || url.pathname === '/messages')) {
+    if (!authed && enableSse && (url.pathname === '/sse' || url.pathname === '/messages')) {
       res
         .writeHead(401, { 'Content-Type': 'application/json' })
         .end(JSON.stringify({ error: 'Bearer token required' }));
@@ -400,10 +453,10 @@ async function startSse(
     }
 
     // ── GET /sse: open a session ─────────────────────────────────────
-    if (req.method === 'GET' && url.pathname === '/sse') {
+    if (enableSse && req.method === 'GET' && url.pathname === '/sse') {
       const transport = new SSEServerTransport('/messages', res);
       const server = createServer();
-      setupHandlers(server, client);
+      setupHandlers(server, cfg.client);
       try {
         await server.connect(transport);
       } catch (err) {
@@ -431,7 +484,7 @@ async function startSse(
     }
 
     // ── POST /messages: route to an existing session ─────────────────
-    if (req.method === 'POST' && url.pathname === '/messages') {
+    if (enableSse && req.method === 'POST' && url.pathname === '/messages') {
       const sessionId = url.searchParams.get('sessionId');
       if (!sessionId) {
         res
@@ -460,29 +513,48 @@ async function startSse(
 
     // ── GET /health: liveness check ──────────────────────────────────
     if (req.method === 'GET' && url.pathname === '/health') {
-      res
-        .writeHead(200, { 'Content-Type': 'application/json' })
-        .end(JSON.stringify({ ok: true, sessions: sessions.size, version: '0.2.0' }));
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(
+        JSON.stringify({
+          ok: true,
+          sessions: sessions.size + streamable.size,
+          version: SERVER_VERSION,
+        })
+      );
       return;
     }
 
     res.writeHead(404).end();
   });
 
+  return httpServer;
+}
+
+async function startSse(
+  client: LoarClient,
+  cfg: { host: string; port: number; upstreamUrl: string; sseToken?: string; enableSse?: boolean }
+) {
+  const httpServer = createMcpHttpServer({
+    client,
+    host: cfg.host,
+    sseToken: cfg.sseToken,
+    enableSse: cfg.enableSse,
+  });
+
+  const mode = cfg.enableSse === false ? 'HTTP' : 'SSE+HTTP';
   httpServer.listen(cfg.port, cfg.host, () => {
-    console.error(`LOAR MCP Server v0.2.0 (SSE) listening on http://${cfg.host}:${cfg.port}`);
+    console.error(
+      `LOAR MCP Server v${SERVER_VERSION} (${mode}) listening on http://${cfg.host}:${cfg.port}`
+    );
     console.error(`  Upstream: ${cfg.upstreamUrl}`);
-    console.error(`  Agents connect to: http://${cfg.host}:${cfg.port}/sse`);
-    console.error(`  Health:            http://${cfg.host}:${cfg.port}/health`);
+    console.error(`  Streamable HTTP: http://${cfg.host}:${cfg.port}/mcp`);
+    if (cfg.enableSse !== false) {
+      console.error(`  Legacy SSE:      http://${cfg.host}:${cfg.port}/sse`);
+    }
+    console.error(`  Health:          http://${cfg.host}:${cfg.port}/health`);
   });
 
   const shutdown = () => {
-    console.error(`[sse] shutting down, closing ${sessions.size} session(s)…`);
-    for (const { server, transport } of sessions.values()) {
-      void transport.close().catch(() => {});
-      void server.close().catch(() => {});
-    }
-    sessions.clear();
+    console.error('[mcp] shutting down');
     httpServer.close(() => process.exit(0));
   };
   process.on('SIGINT', shutdown);
@@ -511,13 +583,13 @@ async function main() {
     console.error("ERROR: LOAR_API_KEY does not look valid (expected prefix 'loar_')");
     process.exit(1);
   }
-  if (LOAR_MCP_TRANSPORT !== 'stdio' && LOAR_MCP_TRANSPORT !== 'sse') {
+  if (!['stdio', 'sse', 'http'].includes(LOAR_MCP_TRANSPORT)) {
     console.error(
-      `ERROR: LOAR_MCP_TRANSPORT must be "stdio" or "sse" (got: "${LOAR_MCP_TRANSPORT}")`
+      `ERROR: LOAR_MCP_TRANSPORT must be "stdio", "sse", or "http" (got: "${LOAR_MCP_TRANSPORT}")`
     );
     process.exit(1);
   }
-  if (LOAR_MCP_TRANSPORT === 'sse') {
+  if (LOAR_MCP_TRANSPORT === 'sse' || LOAR_MCP_TRANSPORT === 'http') {
     if (!Number.isInteger(LOAR_MCP_PORT) || LOAR_MCP_PORT < 1 || LOAR_MCP_PORT > 65535) {
       console.error(`ERROR: LOAR_MCP_PORT must be a valid port (got: ${LOAR_MCP_PORT_RAW})`);
       process.exit(1);
@@ -527,11 +599,11 @@ async function main() {
   const client = new LoarClient({ serverUrl: LOAR_SERVER_URL, apiKey: LOAR_API_KEY });
   const LOAR_MCP_HOST = process.env.LOAR_MCP_HOST || '127.0.0.1';
 
-  if (LOAR_MCP_TRANSPORT === 'sse') {
-    const sseToken = process.env.LOAR_MCP_SSE_TOKEN;
+  if (LOAR_MCP_TRANSPORT === 'sse' || LOAR_MCP_TRANSPORT === 'http') {
+    const sseToken = process.env.LOAR_MCP_HTTP_TOKEN || process.env.LOAR_MCP_SSE_TOKEN;
     if (!sseListenerAllowed(LOAR_MCP_HOST, sseToken)) {
       console.error(
-        'ERROR: LOAR_MCP_SSE_TOKEN (at least 16 chars) is required when LOAR_MCP_HOST is not loopback'
+        'ERROR: LOAR_MCP_HTTP_TOKEN or LOAR_MCP_SSE_TOKEN (at least 16 chars) is required when LOAR_MCP_HOST is not loopback'
       );
       process.exit(1);
     }
@@ -540,6 +612,7 @@ async function main() {
       port: LOAR_MCP_PORT,
       upstreamUrl: LOAR_SERVER_URL,
       sseToken,
+      enableSse: LOAR_MCP_TRANSPORT !== 'http',
     });
   } else {
     await startStdio(client, LOAR_SERVER_URL);

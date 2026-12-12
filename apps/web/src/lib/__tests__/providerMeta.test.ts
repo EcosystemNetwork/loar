@@ -25,6 +25,7 @@ const ALL_PROVIDERS: Provider[] = [
   'meshy',
   'tripo',
   'minimax',
+  'pollo',
   'assemblyai',
   'deepgram',
   'groq',

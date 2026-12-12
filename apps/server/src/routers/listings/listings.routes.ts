@@ -4,7 +4,7 @@
  * Abstracts across all product types (NFT, subscription, merch, license, etc.)
  * into a single listing model for mobile browse/buy/sell flows.
  */
-import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, publicProcedure, requirePermission, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { parseEther } from 'viem';
@@ -115,6 +115,7 @@ export const listingsRouter = router({
 
   /** Create a new listing (DRAFT or ACTIVE) */
   create: protectedProcedure
+    .use(requirePermission('marketplace.list'))
     .input(
       z.object({
         productType: z.enum(PRODUCT_TYPES),

@@ -13,7 +13,7 @@
  *   - Records the mint and increments the sold counter
  *   - For character NFTs: `purchaseCharacterNFT` follows the same pattern
  */
-import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, publicProcedure, requirePermission, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
@@ -75,6 +75,7 @@ export const nftRouter = router({
    * 3. Marks the content record as minted (immutable media)
    */
   mintContent: protectedProcedure
+    .use(requirePermission('marketplace.list'))
     .input(
       z.object({
         /** ID of the content item in the gallery (Firebase content collection) */

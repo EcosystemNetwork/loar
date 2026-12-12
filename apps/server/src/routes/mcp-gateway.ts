@@ -7,14 +7,14 @@
  * every endpoint requires the service key.
  *
  * Endpoints:
- *   POST /api/internal/mint-mcp-key   — mint-or-reuse mcp_server-scoped key
+ *   POST /api/internal/mint-mcp-key   — mint-or-reuse a narrow hosted MCP key
  *
  * See docs/prd-mcp-integration.md §Week 4 and docs/mcp-hosted-sse-deploy.md.
  */
 import { Hono } from 'hono';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { generateApiKey } from '../lib/apiKeys';
+import { generateApiKey, hostedApiKeyPermissions, revokeLegacyHostedMcpKeys } from '../lib/apiKeys';
 import { db, firebaseAvailable } from '../lib/firebase';
 import { seal, unseal } from '../services/provider-keys/crypto';
 
@@ -134,7 +134,17 @@ export const mcpGatewayRoutes = new Hono();
 
 const mintInputSchema = z.object({
   walletAddress: z.string().regex(ETH_ADDRESS_RE, 'Invalid Ethereum address'),
+  /** OAuth scope string. `mcp` is the default creative set. `mcp_privileged` adds payments and listings. */
+  scope: z.string().max(200).optional(),
 });
+
+function hostedCacheDocId(walletAddress: string, permissions: readonly string[]): string {
+  const fingerprint = createHash('sha256')
+    .update([...permissions].sort().join('\n'))
+    .digest('hex')
+    .slice(0, 16);
+  return `${walletAddress}:${fingerprint}`;
+}
 
 /**
  * Mint-or-reuse a per-wallet MCP-scoped API key for an OAuth gateway session.
@@ -161,22 +171,35 @@ mcpGatewayRoutes.post('/internal/mint-mcp-key', async (c) => {
   }
   const walletAddress = parsed.data.walletAddress.toLowerCase();
 
-  const cached = await getCachedKey(walletAddress);
+  let permissions: string[];
+  try {
+    permissions = hostedApiKeyPermissions(parsed.data.scope);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'invalid scope';
+    return c.json({ error: 'invalid_scope', message: msg }, 400);
+  }
+  const cacheId = hostedCacheDocId(walletAddress, permissions);
+
+  const cached = await getCachedKey(cacheId);
   if (cached) {
     return c.json({ result: { data: { rawKey: cached, cached: true } } });
   }
+
+  // Drop any previously minted wide mcp_server key for this wallet. The
+  // legacy cache doc (keyed by the bare address) is left unread.
+  await revokeLegacyHostedMcpKeys(walletAddress).catch(() => 0);
 
   // Mint a new one.
   try {
     const { rawKey, keyDoc } = await generateApiKey({
       name: `oauth-gateway:${walletAddress.slice(0, 10)}`,
       ownerUid: walletAddress,
-      permissions: ['mcp_server'],
+      permissions,
       expiresInDays: OAUTH_KEY_TTL_DAYS,
     });
 
     await saveCachedKey({
-      walletAddress,
+      walletAddress: cacheId,
       rawKey,
       keyId: keyDoc.id,
       issuedAt: new Date(),

@@ -59,6 +59,10 @@ export const API_KEY_SCOPES = {
   // wallet over x402 instead.
   'payments.arc': 'Send USDC on Arc from the platform signer',
 
+  // On-chain token swaps from the caller's wallet. Not part of the default
+  // hosted MCP key. mcp_server still inherits it.
+  'payments.swap': 'Execute on-chain token swaps',
+
   // Headless studio for an external generation pipeline. Does not mint tokens.
   // See docs/pipeline-integration.md.
   'pipeline.studio': 'Create off-chain universes, canon, scenes, and register assets',
@@ -103,6 +107,78 @@ export const AGENT_SELF_REGISTER_SCOPES: ApiKeyScope[] = [
   'collab.propose',
   'universes.submit',
 ];
+
+/**
+ * Permissions minted for a hosted MCP connector (OAuth at mcp.loar.fun).
+ * This is the creative surface: reads, entity writes, generation, canon
+ * submit, and collab proposals. It does not include payments, swaps,
+ * marketplace listing, key minting, or the mcp_server meta-scope.
+ */
+export const MCP_HOSTED_DEFAULT_SCOPES: ApiKeyScope[] = [...AGENT_SELF_REGISTER_SCOPES];
+
+/**
+ * Added only when the OAuth token includes the explicit `mcp_privileged` scope.
+ * Money-moving and listing tools stay off the default hosted connector.
+ */
+export const MCP_HOSTED_PRIVILEGED_SCOPES: ApiKeyScope[] = [
+  'marketplace.list',
+  'payments.arc',
+  'payments.swap',
+];
+
+const HOSTED_OAUTH_SCOPES = new Set(['mcp', 'mcp_privileged']);
+
+/**
+ * Derive the API-key permission list for a hosted connector from the OAuth
+ * scope string. Unknown scopes and `mcp_server` are refused. An empty scope
+ * is the default creative set.
+ */
+export function hostedApiKeyPermissions(scope: string | undefined | null): ApiKeyScope[] {
+  const requested = new Set(
+    (scope ?? '')
+      .split(/\s+/)
+      .map((part) => part.trim())
+      .filter(Boolean)
+  );
+  if (requested.size === 0) return [...MCP_HOSTED_DEFAULT_SCOPES];
+  for (const part of requested) {
+    if (part === 'mcp_server' || part === 'admin.all' || !HOSTED_OAUTH_SCOPES.has(part)) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: `Refused hosted MCP scope: ${part}`,
+      });
+    }
+  }
+  const perms = [...MCP_HOSTED_DEFAULT_SCOPES];
+  if (requested.has('mcp_privileged')) {
+    for (const extra of MCP_HOSTED_PRIVILEGED_SCOPES) {
+      if (!perms.includes(extra)) perms.push(extra);
+    }
+  }
+  return perms;
+}
+
+/**
+ * Revoke previously minted hosted keys that carried the wide mcp_server
+ * meta-scope. Called when a wallet next connects, so a cached broad key
+ * is not reused after the connector was narrowed.
+ */
+export async function revokeLegacyHostedMcpKeys(ownerUid: string): Promise<number> {
+  if (!db) return 0;
+  const snap = await apiKeysCol().where('ownerUid', '==', ownerUid.toLowerCase()).get();
+  let revoked = 0;
+  for (const doc of snap.docs) {
+    const data = doc.data();
+    if (data.status !== 'active') continue;
+    const name = typeof data.name === 'string' ? data.name : '';
+    const perms: string[] = Array.isArray(data.permissions) ? data.permissions : [];
+    if (name.startsWith('oauth-gateway:') && perms.includes('mcp_server')) {
+      await doc.ref.update({ status: 'revoked', updatedAt: new Date() });
+      revoked += 1;
+    }
+  }
+  return revoked;
+}
 
 /**
  * Validate that all permissions in an array are known scopes.
