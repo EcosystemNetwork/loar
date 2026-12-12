@@ -70,6 +70,14 @@ export function EntityCard({ entity, showActions = true }: EntityCardProps) {
   const [likeQueryEnabled, setLikeQueryEnabled] = useState(false);
 
   const classification: 'fan' | 'original' | 'licensed' = entity.rightsDeclaration ?? 'fan';
+  const meta = (entity.metadata ?? {}) as {
+    model3d?: { thumbnailUrl?: string | null };
+    puppet?: { thumbnailUrl?: string | null };
+  };
+  const isModelRender =
+    !!entity.imageUrl &&
+    (entity.imageUrl === meta.model3d?.thumbnailUrl ||
+      entity.imageUrl === meta.puppet?.thumbnailUrl);
 
   const { data: likedData } = useQuery({
     queryKey: ['social', 'isLiked', entity.id],
@@ -102,17 +110,27 @@ export function EntityCard({ entity, showActions = true }: EntityCardProps) {
             <div className="absolute inset-0 flex items-center justify-center">
               <KindIcon className="h-10 w-10 text-foreground/20" />
             </div>
-            {entity.imageUrl && (
-              <SmartImage
-                src={entity.imageUrl}
-                alt={entity.name}
-                decoding="async"
-                className="absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-500"
-                onLoad={(e) => {
-                  e.currentTarget.style.opacity = '1';
-                }}
-              />
-            )}
+            {entity.imageUrl &&
+              (isModelRender ? (
+                // A square 3D-model render: show it whole, not center-cropped
+                // to 16:9 (which cuts off heads and feet). Not IPFS, so no
+                // gateway fallback is needed.
+                <img
+                  src={entity.imageUrl}
+                  alt={entity.name}
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-contain"
+                />
+              ) : (
+                // SmartImage fades its own <img> in on load. `className` lands on
+                // its wrapper div, so an `opacity-0` here hid every thumbnail.
+                <SmartImage
+                  src={entity.imageUrl}
+                  alt={entity.name}
+                  className="absolute inset-0 w-full h-full"
+                />
+              ))}
             <div className="absolute top-2 left-2">
               <ContentLaneBadge classification={classification} size="sm" />
             </div>

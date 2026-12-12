@@ -11,7 +11,7 @@
  *   Card / ETH / other crypto → 35% margin
  *   $LOAR token → 25% margin (+ 10% bonus credits)
  */
-import type { VideoModelConfig, VideoGenerationMode } from './types';
+import type { VideoModelConfig, VideoGenerationMode, QualityTier, SpeedTier } from './types';
 
 /** Margin for credit card / ETH / other crypto purchases */
 export const FIAT_MARGIN = 1.35;
@@ -1801,7 +1801,285 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     tags: ['standard', 'minimax', 'hailuo', 'i2v'],
     bestFor: 'Animating a still with cinematic motion (last-frame chain)',
   },
+
+  // ── Pollo.ai (direct API, one BYOK key → many model families) ────
+  // services/pollo.ts. Paths and parameter enums come from docs.pollo.ai.
+  // Pollo bills $0.06/credit, but the docs list no per-model credit costs
+  // (they're on api.pollo.ai/pricing), so providerCostUsd values are
+  // ESTIMATES for a ~5s 720p clip. The actual charge is read from each task's
+  // status response and recorded in the cost ledger. Check estimates against
+  // the ledger before relying on margins.
+  polloModel({
+    id: 'pollo-v2-5',
+    audioRequiredAbove: 12,
+    path: 'pollo-ai/pollo-v2-5',
+    displayName: 'Pollo 2.5',
+    shortDescription: 'Multi-shot storytelling with native audio, up to 15s',
+    qualityTier: 'premium',
+    speedTier: 'medium',
+    costUsd: 0.3,
+    audio: true,
+    durations: [4, 5, 6, 8, 10, 12, 15],
+    resolutions: ['480p', '720p', '1080p'],
+    aspectRatios: ['16:9', '9:16'],
+    tags: ['pollo', 'multi-shot', 'audio'],
+    bestFor: 'Multi-shot scenes with built-in sound',
+  }),
+  polloModel({
+    id: 'pollo-v2',
+    refs: { maxImages: 7, durations: [5, 8], resolutions: ['540p', '720p', '1080p'] },
+    path: 'pollo-ai/pollo-v2',
+    displayName: 'Pollo 2.0',
+    shortDescription: 'Fast, affordable Pollo generations with audio',
+    qualityTier: 'standard',
+    speedTier: 'fast',
+    costUsd: 0.2,
+    audio: true,
+    seed: true,
+    durations: [5, 10],
+    resolutions: ['480p', '720p', '1080p'],
+    aspectRatios: ['16:9', '9:16', '4:3', '3:4', '1:1'],
+    tags: ['pollo', 'audio', 'draft'],
+    bestFor: 'Cheap iteration with sound',
+  }),
+  polloModel({
+    id: 'pollo-kling-v4',
+    refs: { maxImages: 10 },
+    path: 'kling-ai/kling-v4',
+    displayName: 'Kling 4.0 (Pollo)',
+    shortDescription: 'Kling 4.0: 4K HDR, up to 30s, start and end frames',
+    qualityTier: 'premium',
+    speedTier: 'slow',
+    costUsd: 0.7,
+    imageTail: true,
+    durations: [5, 10, 15, 20],
+    resolutions: ['720p', '1080p', '4K'],
+    aspectRatios: ['16:9', '9:16', '21:9', '1:1'],
+    tags: ['kling', '4k', 'hdr', 'long'],
+    bestFor: 'Hero shots in 4K and long takes',
+  }),
+  polloModel({
+    id: 'pollo-veo-3-1',
+    refs: { maxImages: 3, durations: [8], resolutions: ['720p', '1080p'] },
+    path: 'google/veo-3-1',
+    displayName: 'Veo 3.1 (Pollo)',
+    shortDescription: 'Google Veo 3.1 with audio, billed through your Pollo key',
+    qualityTier: 'premium',
+    speedTier: 'slow',
+    costUsd: 1.2,
+    audio: true,
+    seed: true,
+    imageTail: true,
+    i2vAspectRatio: true,
+    durations: [4, 6, 8],
+    resolutions: ['720p', '1080p', '4K'],
+    aspectRatios: ['16:9', '9:16'],
+    tags: ['veo', 'google', 'audio'],
+    bestFor: 'Photoreal dialogue scenes with sound',
+  }),
+  polloModel({
+    id: 'pollo-veo-3-1-fast',
+    path: 'google/veo-3-1-fast',
+    displayName: 'Veo 3.1 Fast (Pollo)',
+    shortDescription: 'Cheaper, faster Veo 3.1 with audio',
+    qualityTier: 'standard',
+    speedTier: 'fast',
+    costUsd: 0.6,
+    audio: true,
+    seed: true,
+    imageTail: true,
+    i2vAspectRatio: true,
+    durations: [4, 6, 8],
+    resolutions: ['720p', '1080p', '4K'],
+    aspectRatios: ['16:9', '9:16'],
+    tags: ['veo', 'google', 'audio', 'fast'],
+    bestFor: 'Veo-quality drafts',
+  }),
+  polloModel({
+    id: 'pollo-seedance-2-5',
+    refs: { maxImages: 30 },
+    path: 'bytedance/seedance-2-5',
+    displayName: 'Seedance 2.5 (Pollo)',
+    shortDescription: 'ByteDance Seedance 2.5: 4K, up to 30s, audio',
+    qualityTier: 'premium',
+    speedTier: 'medium',
+    costUsd: 0.5,
+    audio: true,
+    seed: true,
+    imageTail: true,
+    durations: [5, 10, 15, 20],
+    resolutions: ['480p', '720p', '1080p', '4K'],
+    aspectRatios: ['16:9', '9:16', '4:3', '3:4', '1:1', '21:9'],
+    tags: ['seedance', 'bytedance', 'audio', '4k'],
+    bestFor: 'Long cinematic shots with sound',
+  }),
+  polloModel({
+    id: 'pollo-hailuo-2-3',
+    maxDurationAt: { '1080p': 6 },
+    path: 'minimax/hailuo-2-3',
+    displayName: 'Hailuo 2.3 (Pollo)',
+    shortDescription: 'MiniMax Hailuo 2.3: expressive faces and physics',
+    qualityTier: 'standard',
+    speedTier: 'medium',
+    costUsd: 0.3,
+    durations: [6, 10],
+    resolutions: ['768p', '1080p'],
+    aspectRatios: [],
+    tags: ['hailuo', 'minimax', 'faces'],
+    bestFor: 'Character acting and facial motion',
+  }),
+  polloModel({
+    id: 'pollo-vidu-q3-pro',
+    path: 'vidu/viduq3-pro',
+    displayName: 'Vidu Q3 Pro (Pollo)',
+    shortDescription: 'Vidu Q3 Pro: anime-friendly, up to 2K, audio',
+    qualityTier: 'premium',
+    speedTier: 'medium',
+    costUsd: 0.4,
+    audio: true,
+    seed: true,
+    imageTail: true,
+    durations: [4, 5, 8, 10, 16],
+    resolutions: ['540p', '720p', '1080p', '2K'],
+    aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4'],
+    tags: ['vidu', 'anime', 'audio'],
+    bestFor: 'Stylized and anime sequences',
+  }),
+  polloModel({
+    id: 'pollo-pixverse-v6',
+    path: 'pixverse/pixverse-v6',
+    displayName: 'PixVerse 6.0 (Pollo)',
+    shortDescription: 'PixVerse 6: multi-shot, effects-heavy, audio',
+    qualityTier: 'standard',
+    speedTier: 'fast',
+    costUsd: 0.35,
+    audio: true,
+    seed: true,
+    imageTail: true,
+    negativePrompt: true,
+    durations: [5, 8, 10, 15],
+    resolutions: ['540p', '720p', '1080p'],
+    aspectRatios: ['16:9', '9:16', '1:1', '3:4', '4:3', '2:3', '3:2', '21:9'],
+    tags: ['pixverse', 'effects', 'audio'],
+    bestFor: 'Stylized social clips',
+  }),
+  polloModel({
+    id: 'pollo-wan-v3',
+    refs: { maxImages: 10 },
+    path: 'alibaba/wan-v3-0',
+    displayName: 'Wan 3.0 (Pollo)',
+    shortDescription: 'Alibaba Wan 3.0: long takes with audio',
+    qualityTier: 'standard',
+    speedTier: 'medium',
+    costUsd: 0.4,
+    audio: true,
+    seed: true,
+    imageTail: true,
+    durations: [5, 10, 15, 20],
+    resolutions: ['480p', '720p', '1080p'],
+    aspectRatios: ['16:9', '9:16', '4:3', '3:4', '1:1'],
+    tags: ['wan', 'alibaba', 'audio'],
+    bestFor: 'Open-style long takes',
+  }),
+  polloModel({
+    id: 'pollo-happyhorse-1',
+    refs: { maxImages: 9 },
+    path: 'alibaba/happyhorse-1-0',
+    displayName: 'Happy Horse 1.0 (Pollo)',
+    shortDescription: 'Character-consistent video with precise lip-sync',
+    qualityTier: 'standard',
+    speedTier: 'medium',
+    costUsd: 0.4,
+    seed: true,
+    durations: [5, 8, 10, 15],
+    resolutions: ['720p', '1080p'],
+    aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4'],
+    tags: ['happyhorse', 'lipsync', 'characters'],
+    bestFor: 'Talking characters',
+  }),
+  polloModel({
+    id: 'pollo-magi-2',
+    refs: { maxImages: 10 },
+    path: 'sand-ai/magi-2',
+    displayName: 'MAGI-2 (Pollo)',
+    shortDescription: 'Sand AI MAGI-2: 1080p long-form, up to 30s, audio',
+    qualityTier: 'premium',
+    speedTier: 'slow',
+    costUsd: 0.9,
+    audio: true,
+    imageTail: true,
+    i2vAspectRatio: true,
+    durations: [5, 10, 15, 20],
+    resolutions: ['1080p'],
+    aspectRatios: ['16:9', '9:16', '21:9', '4:3', '1:1', '3:4'],
+    tags: ['magi', 'long', 'audio'],
+    bestFor: 'Long continuous shots',
+  }),
 ];
+
+/** Compact constructor for Pollo-routed catalog entries (T2V + I2V in one entry). */
+function polloModel(m: {
+  id: string;
+  path: string;
+  displayName: string;
+  shortDescription: string;
+  qualityTier: QualityTier;
+  speedTier: SpeedTier;
+  costUsd: number;
+  audio?: boolean;
+  seed?: boolean;
+  imageTail?: boolean;
+  negativePrompt?: boolean;
+  i2vAspectRatio?: boolean;
+  refs?: { maxImages: number; durations?: number[]; resolutions?: string[] };
+  maxDurationAt?: Record<string, number>;
+  audioRequiredAbove?: number;
+  durations: number[];
+  resolutions: string[];
+  aspectRatios: string[];
+  tags: string[];
+  bestFor: string;
+}): VideoModelConfig {
+  const lower = m.resolutions.map((r) => r.toLowerCase());
+  return {
+    id: m.id,
+    provider: 'pollo',
+    displayName: m.displayName,
+    shortDescription: m.shortDescription,
+    falModelId: '',
+    polloModelPath: m.path,
+    polloOptions: {
+      audio: m.audio,
+      seed: m.seed,
+      imageTail: m.imageTail,
+      negativePrompt: m.negativePrompt,
+      i2vAspectRatio: m.i2vAspectRatio,
+      refs: m.refs,
+      maxDurationAt: m.maxDurationAt,
+      audioRequiredAbove: m.audioRequiredAbove,
+    },
+    mode: ['text_to_video', 'image_to_video'],
+    qualityTier: m.qualityTier,
+    speedTier: m.speedTier,
+    priceTier: m.costUsd >= 0.8 ? 'high' : m.costUsd >= 0.3 ? 'medium' : 'low',
+    supportsAudio: Boolean(m.audio),
+    supports1080p: lower.includes('1080p') || lower.includes('2k') || lower.includes('4k'),
+    supports4k: lower.includes('4k'),
+    maxDurationSec: Math.max(...m.durations),
+    supportedDurations: m.durations,
+    supportedAspectRatios: m.aspectRatios,
+    supportedResolutions: m.resolutions,
+    creditCost: usdToLoar(withFiatMargin(m.costUsd)),
+    providerCostUsd: m.costUsd,
+    fiatPriceUsd: withFiatMargin(m.costUsd),
+    loarPriceUsd: withLoarMargin(m.costUsd),
+    isEnabled: true,
+    isVisibleToUsers: true,
+    allowedPlans: [],
+    tags: ['pollo', ...m.tags, ...(m.refs ? ['cast-refs'] : [])],
+    bestFor: m.bestFor,
+  };
+}
 
 // ── Lookup Helpers ────────────────────────────────────────────────────
 

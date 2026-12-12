@@ -1,0 +1,18 @@
+{
+  "id": "gw-char-045-ranger-f",
+  "name": "Outlaw #045 (Ranger, f)",
+  "category": "character",
+  "slot": "base_body",
+  "faction": "outlaw",
+  "rarity": "genesis",
+  "prompt": "Medieval outlaw, young woman, tall long-limbed rangy ranger build, weathered, fair, ruddy skin, hair: shaved (kept close to the head), brown eyes, scar across the eyebrow, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain woad blue-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
+  "task_id": "859fad0c-7fc5-470e-b06a-dd63a77af9ef",
+  "credits_consumed": 30.0,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  }
+}

@@ -8,6 +8,11 @@
  * available) and fires `generation.generate` (image_to_video if an image is
  * loaded in the editor, text_to_video otherwise).
  *
+ * The Effects tab lists subject effects (inflate, melt, hug, age-up, restyle…)
+ * from `sceneControls.listEffects`. Effects are model-agnostic prompt recipes;
+ * the model picker runs any look or effect on any video model the user has a
+ * key for (blank = auto routing / the preset's tuned model).
+ *
  * VFX presets are surfaced on the card for transparency but applied as a
  * post-processing step downstream — the actual ffmpeg composite worker is
  * not live yet; the viral preset still controls camera + style + shot
@@ -25,6 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Loader2, Sparkles, Wand2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
+import { ModelSelector } from '@/components/ModelSelector';
 
 interface ViralPresetsPanelProps {
   imageUrl: string | null;
@@ -32,6 +38,7 @@ interface ViralPresetsPanelProps {
 }
 
 type ViralPresetListItem = {
+  kind: 'look' | 'effect';
   id: string;
   label: string;
   tagline: string;
@@ -53,41 +60,101 @@ const CATEGORY_TINT: Record<string, string> = {
   horror: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
   retro: 'bg-fuchsia-500/10 text-fuchsia-300 border-fuchsia-500/30',
   documentary: 'bg-sky-500/10 text-sky-300 border-sky-500/30',
+  // Effects
+  transform: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30',
+  physics: 'bg-indigo-500/10 text-indigo-300 border-indigo-500/30',
+  together: 'bg-rose-500/10 text-rose-300 border-rose-500/30',
+  character: 'bg-lime-500/10 text-lime-300 border-lime-500/30',
+  restyle: 'bg-purple-500/10 text-purple-300 border-purple-500/30',
+  magic: 'bg-blue-500/10 text-blue-300 border-blue-500/30',
+  party: 'bg-yellow-500/10 text-yellow-300 border-yellow-500/30',
+};
+
+type EffectListItem = {
+  id: string;
+  label: string;
+  tagline: string;
+  category: string;
+  pair?: boolean;
+  durationSec: number;
+  cameraLabel: string;
+  styleLabel: string | null;
 };
 
 export function ViralPresetsPanel({ imageUrl, onComplete }: ViralPresetsPanelProps) {
   const { generationEnabled } = useFeatureFlags();
+  const [kind, setKind] = useState<'look' | 'effect'>('effect');
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [prompt, setPrompt] = useState('');
+  const [modelId, setModelId] = useState('');
   const [generatingId, setGeneratingId] = useState<string | null>(null);
+  const mode = imageUrl ? 'image_to_video' : 'text_to_video';
 
-  const { data: presets, isLoading } = useQuery<ViralPresetListItem[]>({
+  const { data: looks, isLoading: looksLoading } = useQuery<ViralPresetListItem[]>({
     queryKey: ['sceneControls', 'viralPresets'],
-    queryFn: () =>
-      trpcClient.sceneControls.listViralPresets.query() as Promise<ViralPresetListItem[]>,
+    queryFn: async () =>
+      (
+        (await trpcClient.sceneControls.listViralPresets.query()) as Omit<
+          ViralPresetListItem,
+          'kind'
+        >[]
+      ).map((p) => ({ ...p, kind: 'look' as const })),
     staleTime: 5 * 60 * 1000,
   });
 
+  const { data: effects, isLoading: effectsLoading } = useQuery<ViralPresetListItem[]>({
+    queryKey: ['sceneControls', 'effects'],
+    queryFn: async () =>
+      ((await trpcClient.sceneControls.listEffects.query()) as EffectListItem[]).map((e) => ({
+        kind: 'effect' as const,
+        id: e.id,
+        label: e.label,
+        tagline: e.pair ? `${e.tagline} (needs 2 people)` : e.tagline,
+        category: e.category,
+        previewUrl: null,
+        cameraLabel: e.styleLabel ?? e.cameraLabel,
+        styleLabel: e.styleLabel ?? '',
+        shotLabel: '',
+        vfxLabels: [],
+      })),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const presets = kind === 'effect' ? effects : looks;
+  const isLoading = kind === 'effect' ? effectsLoading : looksLoading;
+
   const apply = useMutation({
-    mutationFn: async (presetId: string) => {
-      const mode = imageUrl ? 'image_to_video' : 'text_to_video';
-      const durationSec = 5;
-      const prepared = await trpcClient.sceneControls.prepareViralPreset.query({
-        id: presetId,
-        mode,
-        userPrompt: prompt.trim() || undefined,
-        durationSec,
-      });
+    mutationFn: async (item: ViralPresetListItem) => {
+      const userPrompt = prompt.trim() || undefined;
+      const chosenModel = modelId || undefined;
+      const prepared: any =
+        item.kind === 'effect'
+          ? await trpcClient.sceneControls.prepareEffect.query({
+              id: item.id,
+              mode,
+              userPrompt,
+              audio: true,
+              modelId: chosenModel,
+            })
+          : await trpcClient.sceneControls.prepareViralPreset.query({
+              id: item.id,
+              mode,
+              userPrompt,
+              durationSec: 5,
+              modelId: chosenModel,
+            });
       if (!prepared) throw new Error('Preset not found');
+      const durationSec = prepared.durationSec ?? 5;
 
       const r: any = await trpcClient.generation.generate.mutate({
         prompt: prepared.prompt,
+        negativePrompt: prepared.negativePrompt,
         mode,
         imageUrl: imageUrl || undefined,
         durationSec,
         resolution: prepared.resolution,
         aspectRatio: '16:9',
-        audio: false,
+        audio: Boolean(prepared.audio),
         routingMode: prepared.routingMode,
         selectedModelId: prepared.routingMode === 'manual' ? prepared.selectedModelId : undefined,
         cameraPreset: prepared.cameraPreset,
@@ -97,14 +164,14 @@ export function ViralPresetsPanel({ imageUrl, onComplete }: ViralPresetsPanelPro
       // Queued jobs come back as an id — wait for the finished video.
       return { ...r, videoUrl: await resolveVideoResult(r) };
     },
-    onMutate: (id: string) => setGeneratingId(id),
+    onMutate: (item: ViralPresetListItem) => setGeneratingId(item.id),
     onSuccess: (r: any) => {
       const url = r?.videoUrl;
       if (!url) {
         toast.error('No video returned');
         return;
       }
-      toast.success('Viral preset applied');
+      toast.success(kind === 'effect' ? 'Effect applied' : 'Viral preset applied');
       onComplete(url);
     },
     onError: (err: any) => toast.error(err?.message || 'Generation failed'),
@@ -135,14 +202,47 @@ export function ViralPresetsPanel({ imageUrl, onComplete }: ViralPresetsPanelPro
         </div>
       </Card>
 
+      <div className="flex gap-1.5">
+        {(['effect', 'look'] as const).map((k) => (
+          <Button
+            key={k}
+            variant={kind === k ? 'default' : 'outline'}
+            size="sm"
+            className="h-7 flex-1 text-[11px]"
+            onClick={() => {
+              setKind(k);
+              setActiveCategory('all');
+            }}
+          >
+            {k === 'effect' ? 'Effects' : 'Looks'}
+          </Button>
+        ))}
+      </div>
+
+      <ModelSelector
+        type="video"
+        value={modelId}
+        onChange={setModelId}
+        task={mode}
+        showAuto
+        compact
+        label="Model (any; Auto picks for you)"
+      />
+
       <div>
         <label className="text-xs text-muted-foreground mb-1.5 block">
-          Prompt override (optional)
+          {kind === 'effect' ? 'Subject (optional)' : 'Prompt override (optional)'}
         </label>
         <Input
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          placeholder="Leave blank to use the preset's built-in prompt"
+          placeholder={
+            kind === 'effect'
+              ? imageUrl
+                ? 'Describe who is in the image (optional)'
+                : 'Who or what the effect happens to (blank = demo subject)'
+              : "Leave blank to use the preset's built-in prompt"
+          }
           className="h-8 text-xs"
         />
       </div>
@@ -174,7 +274,7 @@ export function ViralPresetsPanel({ imageUrl, onComplete }: ViralPresetsPanelPro
               disabled={!generationEnabled}
               busy={generatingId === p.id}
               pending={apply.isPending}
-              onApply={() => apply.mutate(p.id)}
+              onApply={() => apply.mutate(p)}
             />
           ))}
         </div>

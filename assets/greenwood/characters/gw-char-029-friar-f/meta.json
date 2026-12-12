@@ -1,0 +1,18 @@
+{
+  "id": "gw-char-029-friar-f",
+  "name": "Outlaw #029 (Friar, f)",
+  "category": "character",
+  "slot": "base_body",
+  "faction": "outlaw",
+  "rarity": "genesis",
+  "prompt": "Medieval outlaw, older woman, stout round friar build with a big belly and strong arms, short-average height, fair, ruddy skin, hair: short curls, dark brown (kept close to the head), grey eyes, freckles, clothing is exactly two separate garments, short shorts-like braies and a sleeveless tank undershirt tucked into them, no tunic, no belt; wearing ONLY plain black-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
+  "task_id": "adf34476-9b7d-4792-b1a7-c87d98129e37",
+  "credits_consumed": 30.0,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  }
+}

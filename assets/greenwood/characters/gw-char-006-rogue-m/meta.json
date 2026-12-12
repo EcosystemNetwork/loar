@@ -1,0 +1,18 @@
+{
+  "id": "gw-char-006-rogue-m",
+  "name": "Outlaw #006 (Rogue, m)",
+  "category": "character",
+  "slot": "base_body",
+  "faction": "outlaw",
+  "rarity": "genesis",
+  "prompt": "Medieval outlaw, young man, slight wiry rogue build, short, tan skin, hair: tied-back tail, dark blond (kept close to the head), facial hair: moustache, odd-eyed, one blue one brown (rare) eyes, wearing ONLY plain faded green-dyed linen smallclothes: fitted mid-thigh linen braies with a drawstring waist and a fitted sleeveless linen undershirt tucked in. Barefoot. No belt, no jewellery, no hood, no cloak, no weapon, no bag, no accessories. Full body from head to bare feet, standing in a neutral A-pose with arms held about 45 degrees away from the body, feet shoulder-width apart, facing the camera, neutral expression, single character, game-ready. Stylized 3D game character, hand-painted textures, clean readable silhouette, character turnaround reference quality, no text, no watermark.",
+  "task_id": "13ad0d8e-3fda-4ac7-b585-beb7b3401219",
+  "credits_consumed": 30.0,
+  "settings": {
+    "model": "v3.1-20260211",
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "detailed",
+    "face_limit": 30000,
+    "pbr": true
+  }
+}

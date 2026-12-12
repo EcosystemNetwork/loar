@@ -274,3 +274,125 @@ export async function buildGenerationContext(opts: {
 
   return parts.join('\n\n');
 }
+
+// ── Wiki-sourced reference images ─────────────────────────────────────
+
+/** Kinds whose look matters for identity references, in priority order. */
+const REF_KIND_PRIORITY: EntityKind[] = [
+  'person',
+  'species',
+  'vehicle',
+  'thing',
+  'technology',
+  'place',
+  'faction',
+  'organization',
+];
+const MAX_REFS_PER_ENTITY = 2;
+const MIN_REF_NAME_LENGTH = 3;
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Index of the entity's first whole-name mention in `text`, or -1. */
+function mentionIndex(name: string, text: string): number {
+  const n = name.trim();
+  if (n.length < MIN_REF_NAME_LENGTH) return -1;
+  const m = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(n)}(?![\\p{L}\\p{N}])`, 'iu').exec(text);
+  return m ? m.index : -1;
+}
+
+/** An entity's identity images: its reference bundle (identity-relevant slots first), then its cover image. */
+function entityRefUrls(entity: Entity, cap = MAX_REFS_PER_ENTITY): string[] {
+  const urls: string[] = [];
+  const slots = (entity.referenceBundle?.slots ?? {}) as Record<string, string[] | undefined>;
+  for (const slot of Object.keys(slots)) {
+    for (const url of slots[slot] ?? []) {
+      if (urls.length >= cap) return urls;
+      if (url && !urls.includes(url)) urls.push(url);
+    }
+  }
+  if (urls.length < cap && entity.imageUrl && !urls.includes(entity.imageUrl)) {
+    urls.push(entity.imageUrl);
+  }
+  return urls;
+}
+
+/** Order entities for reference selection: by where they're mentioned, then by kind priority. */
+export function rankWikiReferenceEntities(
+  entities: Entity[],
+  prompt: string
+): Array<{ entity: Entity; index: number }> {
+  const kindRank = (k: EntityKind) => {
+    const i = REF_KIND_PRIORITY.indexOf(k);
+    return i === -1 ? REF_KIND_PRIORITY.length : i;
+  };
+  return entities
+    .map((entity) => ({ entity, index: mentionIndex(entity.name ?? '', prompt) }))
+    .filter((e) => e.index >= 0)
+    .sort((a, b) => a.index - b.index || kindRank(a.entity.kind) - kindRank(b.entity.kind));
+}
+
+export interface WikiReference {
+  url: string;
+  entityId: string;
+  entityName: string;
+}
+
+/**
+ * Resolve identity reference images for a generation from the universe wiki.
+ *
+ * Sources, in order:
+ *   1. The entity the generation targets (`entityId`), when given.
+ *   2. Wiki entities in the universe whose names appear in the user's prompt,
+ *      in order of first mention.
+ *
+ * Pass the user's own prompt, before the wiki context block is prepended
+ * (that block names every entity, so every entity would match).
+ */
+export async function resolveWikiReferences(opts: {
+  universeId?: string;
+  entityId?: string;
+  prompt: string;
+  cap?: number;
+}): Promise<WikiReference[]> {
+  if (!db) return [];
+  const cap = opts.cap ?? 5;
+  const out: WikiReference[] = [];
+  const seen = new Set<string>();
+  const push = (entity: Entity, urls: string[]) => {
+    for (const url of urls) {
+      if (out.length >= cap) return;
+      if (seen.has(url)) continue;
+      seen.add(url);
+      out.push({ url, entityId: entity.id, entityName: entity.name });
+    }
+  };
+
+  let universeAddress = opts.universeId?.toLowerCase() ?? null;
+  if (opts.entityId) {
+    const doc = await db.collection('entities').doc(opts.entityId).get();
+    if (doc.exists) {
+      const target = { id: doc.id, ...doc.data() } as Entity;
+      push(target, entityRefUrls(target));
+      universeAddress = universeAddress ?? target.universeAddress?.toLowerCase() ?? null;
+    }
+  }
+
+  if (universeAddress && out.length < cap) {
+    const snapshot = await db
+      .collection('entities')
+      .where('universeAddress', '==', universeAddress)
+      .limit(200)
+      .get();
+    const entities = snapshot.docs
+      .map((d) => ({ id: d.id, ...d.data() }) as Entity)
+      .filter((e) => e.id !== opts.entityId);
+    for (const { entity } of rankWikiReferenceEntities(entities, opts.prompt)) {
+      if (out.length >= cap) break;
+      push(entity, entityRefUrls(entity));
+    }
+  }
+  return out;
+}

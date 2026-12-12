@@ -264,6 +264,35 @@ export const SAMPLES: Sample[] = [
       dye: 'gold-trim (legendary)',
     },
   },
+  {
+    name: 'Outlaw #009 (Friar, f)',
+    bodyType: 'Friar',
+    sex: 'female',
+    build:
+      'middle-aged woman, stout round friar build with a big belly and strong arms, short-average height',
+    traits: {
+      skin: 'warm brown',
+      hair: 'tied-back tail, chestnut',
+      facialHair: 'none',
+      eyes: 'hazel',
+      marks: 'none',
+      dye: 'faded green',
+    },
+  },
+  {
+    name: 'Outlaw #010 (Ranger, m)',
+    bodyType: 'Ranger',
+    sex: 'male',
+    build: 'man, tall long-limbed rangy ranger build',
+    traits: {
+      skin: 'fair, ruddy',
+      hair: 'braided crown, sandy',
+      facialHair: 'none',
+      eyes: 'green',
+      marks: 'none',
+      dye: 'madder red',
+    },
+  },
 ];
 
 export function sampleSeed(s: Sample): Seed {

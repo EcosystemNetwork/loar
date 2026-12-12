@@ -30,6 +30,66 @@ import {
 import { validateManualSelection } from '../../services/video-models/router';
 import { getModelById } from '../../services/video-models/registry';
 import { resolveProviderKey, type SecretProvider } from '../../lib/byok';
+import {
+  listEffects,
+  getEffect,
+  buildEffectPrompt,
+  type EffectModelProfile,
+} from '../../services/scene-controls/effects';
+import { TRPCError } from '@trpc/server';
+
+type GenMode = 'text_to_video' | 'image_to_video';
+type PreparedRouting =
+  | { routingMode: 'manual'; selectedModelId: string; resolution: string; durationSec: number }
+  | { routingMode: 'auto'; resolution: string; durationSec: number };
+
+function nearest(want: number, options: number[]): number {
+  if (!options.length) return want;
+  return options.reduce((b, d) => (Math.abs(d - want) < Math.abs(b - want) ? d : b), options[0]);
+}
+
+/**
+ * Route a preset/effect to the model the user picked. A user's explicit
+ * choice is honoured or refused with the reason; it is never silently
+ * swapped for another model.
+ */
+async function routeToChosenModel(
+  uid: string | undefined,
+  modelId: string,
+  mode: GenMode,
+  durationSec: number
+): Promise<{ routing: PreparedRouting; profile: EffectModelProfile }> {
+  const model = getModelById(modelId);
+  if (!model) throw new TRPCError({ code: 'BAD_REQUEST', message: 'Unknown model' });
+  const duration = nearest(durationSec, model.supportedDurations);
+  const resolution = model.supportedResolutions.includes('720p')
+    ? '720p'
+    : (model.supportedResolutions[0] ?? '720p');
+  const check = validateManualSelection(modelId, {
+    mode,
+    durationSec: duration,
+    resolution,
+    audio: false,
+  });
+  if (!check.valid) {
+    throw new TRPCError({ code: 'BAD_REQUEST', message: check.reason ?? 'Model unavailable' });
+  }
+  const hasKey = Boolean(await resolveProviderKey(uid, model.provider as SecretProvider));
+  if (!hasKey && model.provider !== 'comfyui') {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: `Add a ${model.provider} API key in Settings to use ${model.displayName}.`,
+    });
+  }
+  return {
+    routing: { routingMode: 'manual', selectedModelId: modelId, resolution, durationSec: duration },
+    profile: {
+      provider: model.provider,
+      qualityTier: model.qualityTier,
+      supportsAudio: model.supportsAudio,
+    },
+  };
+}
 
 // ── Collection refs ──────────────────────────────────────────────────
 
@@ -88,11 +148,32 @@ export const sceneControlsRouter = router({
         mode: z.enum(['text_to_video', 'image_to_video']),
         userPrompt: z.string().max(4000).optional(),
         durationSec: z.number().min(1).max(20).default(5),
+        /** Run the look on this model instead of the preset's tuned/auto choice. */
+        modelId: z.string().max(128).optional(),
       })
     )
     .query(async ({ input, ctx }) => {
       const preset = getViralPreset(input.id);
       if (!preset) return null;
+
+      if (input.modelId) {
+        const { routing } = await routeToChosenModel(
+          ctx.user?.uid,
+          input.modelId,
+          input.mode,
+          input.durationSec
+        );
+        return {
+          prompt: buildViralPresetPrompt(preset, {
+            userPrompt: input.userPrompt,
+            hasImage: input.mode === 'image_to_video',
+          }),
+          cameraPreset: preset.camera,
+          cameraIntensity: preset.cameraIntensity,
+          stylePreset: preset.style,
+          ...routing,
+        };
+      }
 
       // Use the preset's tuned model only when it can actually run this
       // request — enabled, healthy, and the caller has a BYOK key for its
@@ -135,6 +216,65 @@ export const sceneControlsRouter = router({
         cameraPreset: preset.camera,
         cameraIntensity: preset.cameraIntensity,
         stylePreset: preset.style,
+        ...routing,
+      };
+    }),
+
+  /**
+   * List subject effects (inflate, melt, hug, age-up, restyle, …). Effects are
+   * model-agnostic prompt recipes: the same effect runs on any video model.
+   */
+  listEffects: publicProcedure.query(() => listEffects()),
+
+  /**
+   * Resolve an effect into generate-ready params, with the prompt shaped for
+   * the chosen model (short form for draft/local models, sound cue for
+   * audio models). No modelId → auto routing.
+   */
+  prepareEffect: publicProcedure
+    .input(
+      z.object({
+        id: z.string(),
+        mode: z.enum(['text_to_video', 'image_to_video']),
+        userPrompt: z.string().max(4000).optional(),
+        durationSec: z.number().min(1).max(20).optional(),
+        audio: z.boolean().default(false),
+        modelId: z.string().max(128).optional(),
+      })
+    )
+    .query(async ({ input, ctx }) => {
+      const effect = getEffect(input.id);
+      if (!effect) return null;
+      const wantDuration = input.durationSec ?? effect.durationSec;
+
+      let routing: PreparedRouting = {
+        routingMode: 'auto',
+        resolution: '720p',
+        durationSec: wantDuration,
+      };
+      let profile: EffectModelProfile | undefined;
+      if (input.modelId) {
+        ({ routing, profile } = await routeToChosenModel(
+          ctx.user?.uid,
+          input.modelId,
+          input.mode,
+          wantDuration
+        ));
+      }
+
+      const audio = Boolean(input.audio && profile?.supportsAudio);
+      return {
+        prompt: buildEffectPrompt(effect, {
+          userPrompt: input.userPrompt,
+          hasImage: input.mode === 'image_to_video',
+          audio,
+          model: profile,
+        }),
+        negativePrompt: effect.negative,
+        cameraPreset: effect.camera,
+        cameraIntensity: effect.cameraIntensity,
+        stylePreset: effect.style,
+        audio,
         ...routing,
       };
     }),

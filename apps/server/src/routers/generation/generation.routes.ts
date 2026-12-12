@@ -55,7 +55,7 @@ import {
   type VfxPresetId,
 } from '../../services/scene-controls';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
-import { buildGenerationContext } from '../../services/wiki-context';
+import { buildGenerationContext, resolveWikiReferences } from '../../services/wiki-context';
 import { publishToGallery, buildGalleryDoc } from '../../lib/gallery-publish';
 import { recordRemixAwareEventAsync } from '../../services/lineage';
 import { reserveClientToken } from '../../lib/jobIdempotency';
@@ -86,6 +86,8 @@ function videoCostProviderFor(p: string): CostProvider {
       return 'zai';
     case 'minimax':
       return 'minimax';
+    case 'pollo':
+      return 'pollo';
     case 'fal':
       return 'fal';
     default:
@@ -335,7 +337,15 @@ async function dispatchGenerationInner(
   }
 
   // ── Scene Controls: Cast reference images as prompt description for non-identity providers ──
-  if (resolvedCastUrls && resolvedCastUrls.length > 0 && model.provider !== 'bytedance') {
+  // Pollo models with a Reference To Video variant take the cast as `refs`
+  // (see pollo-dispatch.ts), so don't burn the first cast image as a frame.
+  const takesPolloRefs = model.provider === 'pollo' && Boolean(model.polloOptions?.refs);
+  if (
+    resolvedCastUrls &&
+    resolvedCastUrls.length > 0 &&
+    model.provider !== 'bytedance' &&
+    !takesPolloRefs
+  ) {
     // For FAL and other providers without identity conditioning, we'll pass
     // the first reference image as the input image for I2V mode if not already set
     if (!input.imageUrl && resolvedCastUrls[0]) {
@@ -598,6 +608,30 @@ async function dispatchGenerationInner(
       videoUrl: result.videoUrl,
       error: result.error,
     };
+  }
+
+  if (model.provider === 'pollo') {
+    // Pollo.ai: one BYOK key covers Pollo, Kling, Veo, Seedance, Hailuo, Vidu,
+    // PixVerse, Wan, Happy Horse and MAGI. See services/video-models/pollo-dispatch.ts.
+    const { resolveProviderKey } = await import('../../lib/byok');
+    const { dispatchPollo } = await import('../../services/video-models/pollo-dispatch');
+    const userKey = callerUid ? await resolveProviderKey(callerUid, 'pollo') : undefined;
+    return dispatchPollo(
+      model,
+      {
+        prompt: input.prompt,
+        imageUrl: input.imageUrl,
+        endImageUrl: input.endFrameUrl,
+        referenceImageUrls: resolvedCastUrls,
+        durationSec: input.durationSec,
+        resolution: input.resolution,
+        aspectRatio: input.aspectRatio,
+        audio: input.audio,
+        negativePrompt: input.negativePrompt,
+        signal: callerSignal,
+      },
+      userKey
+    );
   }
 
   if (model.provider === 'comfyui') {
@@ -1202,6 +1236,9 @@ export const generationRouter = router({
 
       // Sanitize user-supplied prompt before any processing
       input.prompt = sanitizePrompt(input.prompt);
+      // The user's own words, before presets/wiki context are added. Used to
+      // find which wiki entities the shot is about (reference images).
+      const userPromptForWikiRefs = input.prompt;
       if (input.negativePrompt) input.negativePrompt = sanitizePrompt(input.negativePrompt);
 
       const startTime = Date.now();
@@ -1494,6 +1531,36 @@ export const generationRouter = router({
         } catch (err) {
           console.error('[generation] Failed to resolve reference bundle:', err);
           // Non-fatal — generation continues without the bundle
+        }
+      }
+
+      // ── Wiki-sourced reference images ────────────────────────────
+      // The universe wiki is the primary source for identity references: the
+      // targeted entity plus every wiki entity named in the prompt contributes
+      // its reference bundle / cover image. Wiki refs go first; manually
+      // picked cast fills any remaining slots. Providers with structured
+      // reference support (ByteDance, Pollo refs models) get them as identity
+      // refs; others use the first one as a start frame.
+      if (input.useWikiContext && (input.universeId || input.entityId)) {
+        try {
+          const wikiRefs = await resolveWikiReferences({
+            universeId: input.universeId,
+            entityId: input.entityId,
+            prompt: userPromptForWikiRefs,
+          });
+          if (wikiRefs.length > 0) {
+            const merged = Array.from(
+              new Set([...wikiRefs.map((r) => r.url), ...(resolvedCastUrls ?? [])])
+            ).slice(0, 5);
+            resolvedCastUrls = merged;
+            console.log(
+              `[generation] ${generationId}: ${wikiRefs.length} wiki reference(s) from`,
+              Array.from(new Set(wikiRefs.map((r) => r.entityName))).join(', ')
+            );
+          }
+        } catch (err) {
+          console.warn('[generation] Failed to resolve wiki references:', err);
+          // Non-fatal — generation continues with cast/bundle refs only
         }
       }
 

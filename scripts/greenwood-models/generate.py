@@ -109,9 +109,10 @@ def run_item(it, key):
             "auto_size": True,
             "face_limit": FACE_LIMIT,  # v3.x: keep >= 20,000
             "delight": True,  # strip baked lighting so props sit right in a lit scene
-            "model_seed": it["model_seed"],
-            "texture_seed": it["texture_seed"],
         }
+        for k in ("model_seed", "texture_seed"):
+            if it.get(k) is not None:
+                body[k] = it[k]
         res = api("POST", "/generation/text-to-model", key, body, tries=1)
         st = {"task_id": res["data"]["task_id"], "submitted": time.time()}
         sf.write_text(json.dumps(st))
@@ -179,7 +180,7 @@ def write_review(items):
     done = [it for it in items if (OUT / it["id"] / "model.glb").exists()]
     cards = "\n".join(f"""
   <figure>
-    <model-viewer src="models/{it['id']}/model.glb" camera-controls auto-rotate
+    <model-viewer src="{OUT.name}/{it['id']}/model.glb" camera-controls auto-rotate
       shadow-intensity="1" exposure="1.1" loading="lazy"></model-viewer>
     <figcaption><b>{it['name']}</b><span class="r {it['rarity']}">{it['rarity']}</span>
       <small>{it['category']} · {it['slot']} · {it['id']}</small>
@@ -199,7 +200,7 @@ small{{color:#a9a48f}} details{{color:#c8c2ad;font-size:12px}}
 .uncommon{{background:#2f6b3a}}.rare{{background:#2c5a8a}}.epic{{background:#6b3a8a}}.legendary{{background:#9a7420}}
 </style></head><body><h1>Greenwood models: {len(done)} of {len(items)}</h1><main>{cards}
 </main></body></html>"""
-    p = OUT.parent / "review.html"
+    p = OUT.parent / ("review.html" if OUT.name == "models" else f"review-{OUT.name}.html")
     p.write_text(html)
     return p, len(done)
 
@@ -212,7 +213,15 @@ def main():
     g.add_argument("--ids", help="comma-separated catalog ids")
     g.add_argument("--review", action="store_true", help="only rebuild review.html")
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--catalog", help="catalog JSON (default catalog.json)")
+    ap.add_argument("--out", help="output dir under assets/greenwood (default models)")
     a = ap.parse_args()
+    global CATALOG, OUT, STATE
+    if a.catalog:
+        CATALOG = Path(a.catalog).resolve()
+    if a.out:
+        OUT = ROOT / "assets" / "greenwood" / a.out
+        STATE = ROOT / "assets" / "greenwood" / f"state-{a.out}"
 
     items = json.loads(CATALOG.read_text())["items"]
     if a.review:

@@ -102,6 +102,10 @@ const testTripoKey = (key: string) =>
     Authorization: `Bearer ${key}`,
   });
 
+// Pollo's free, keyed endpoint — credit balance.
+const testPolloKey = (key: string) =>
+  probeKey('pollo', 'https://pollo.ai/api/platform/v1/credit/balance', { 'x-api-key': key });
+
 export const PROVIDER_REGISTRY: Record<ProviderId, ProviderRegistryEntry> = {
   fal: {
     id: 'fal',
@@ -187,6 +191,13 @@ export const PROVIDER_REGISTRY: Record<ProviderId, ProviderRegistryEntry> = {
       'https://platform.minimaxi.com/document/Fast%20access?key=66719005a427f0c8a5701643',
     serverPoolEnvVar: 'MINIMAX_API_KEY',
     testKey: testMiniMaxKey,
+  },
+  pollo: {
+    id: 'pollo',
+    displayName: 'Pollo.ai',
+    apiKeyDocsUrl: 'https://api.pollo.ai/api-keys',
+    serverPoolEnvVar: 'POLLO_API_KEY',
+    testKey: testPolloKey,
   },
 };
 
