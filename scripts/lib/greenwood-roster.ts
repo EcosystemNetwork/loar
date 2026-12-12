@@ -167,4 +167,23 @@ function buildRoster(): Sample[] {
   return out;
 }
 
-export const ROSTER: Sample[] = buildRoster();
+/**
+ * Hand edits after the seeded roll (keep the roll itself untouched so #001-#100
+ * never shift):
+ *  - #036 came out of Tripo with gold skin; kept as a one-of-a-kind trait.
+ *  - #101 is #036's light-olive regeneration, kept as its own outlaw.
+ */
+function withExtras(roster: Sample[]): Sample[] {
+  const out = roster.map((s) => ({ ...s, traits: { ...s.traits } }));
+  const i036 = out.findIndex((s) => s.name.startsWith('Outlaw #036 '));
+  const original036 = out[i036];
+  out[i036] = { ...original036, traits: { ...original036.traits, skin: 'gold (one of a kind)' } };
+  out.push({
+    ...original036,
+    name: original036.name.replace('#036', '#101'),
+    traits: { ...original036.traits },
+  });
+  return out;
+}
+
+export const ROSTER: Sample[] = withExtras(buildRoster());

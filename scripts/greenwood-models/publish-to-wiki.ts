@@ -27,6 +27,13 @@ const args = process.argv.slice(2);
 const LIVE = args.includes('--live');
 const COMMIT = args.includes('--commit');
 const CHARACTERS = args.includes('--characters');
+// --replace=gw-char-036-archer-m,...: re-point entities that already have a model
+// to the model now on disk, and refresh their traits/description from the roster.
+const REPLACE = new Set(
+  (args.find((a) => a.startsWith('--replace='))?.slice('--replace='.length) ?? '')
+    .split(',')
+    .filter(Boolean)
+);
 if (LIVE) {
   // Same switch as scripts/create-greenwood-offchain.ts: .env targets the emulator.
   delete process.env.FIRESTORE_EMULATOR_HOST;
@@ -114,7 +121,9 @@ async function main() {
     existing.docs.filter((d) => d.data().kind === 'person').map((d) => [d.data().name as string, d])
   );
   const todo = items.filter((i) =>
-    CHARACTERS ? !byName.get(i.meta.name)?.data().metadata?.model3d?.glbUrl : !have.has(i.meta.id)
+    CHARACTERS
+      ? REPLACE.has(i.meta.id) || !byName.get(i.meta.name)?.data().metadata?.model3d?.glbUrl
+      : !have.has(i.meta.id)
   );
 
   console.log(
@@ -161,11 +170,20 @@ async function main() {
     if (CHARACTERS) {
       const doc = byName.get(meta.name);
       if (doc) {
+        const rosterSample = REPLACE.has(meta.id) ? ROSTER.find((r) => r.name === meta.name) : null;
+        const rosterSeed = rosterSample ? sampleSeed(rosterSample) : null;
         await doc.ref.update({
+          ...(rosterSeed
+            ? {
+                description: rosterSeed.description,
+                'metadata.traits': (rosterSeed.metadata as { traits: unknown }).traits,
+                imageUrl: thumbnailUrl,
+              }
+            : {}),
           'metadata.modelUrl': glbUrl,
           'metadata.model3d': model3d,
           'metadata.greenwood': { id: meta.id, category: 'character' },
-          ...(doc.data().imageUrl ? {} : { imageUrl: thumbnailUrl }),
+          ...(rosterSeed || doc.data().imageUrl ? {} : { imageUrl: thumbnailUrl }),
           updatedAt: now,
         });
         console.log(`  ✔ ${meta.name} → updated entity ${doc.id}`);
