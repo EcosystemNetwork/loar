@@ -16,5 +16,41 @@
     "pbr": true
   },
   "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F37%2F37312def1b9b5bce8a763b469069ed2fa0ae7d65474587504568ec90ca239e5e.glb?alt=media&token=32ae65033dcf427b9dff20f65b702923b7a5da8c2cca01a100082406a9d53186",
-  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fb6%2Fb6cb7f560eedc339ee3d3bf2333f138bc95d78167cad71733ab7813ede161fd1.webp?alt=media&token=bed4b5f7a9a566c41af77c3b4cc8d5d8c1fdf13591113e1543e43442d23be9c7"
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fb6%2Fb6cb7f560eedc339ee3d3bf2333f138bc95d78167cad71733ab7813ede161fd1.webp?alt=media&token=bed4b5f7a9a566c41af77c3b4cc8d5d8c1fdf13591113e1543e43442d23be9c7",
+  "rig": {
+    "task_id": "42ec995f-148a-4a93-9d09-3036fcabe014",
+    "rig_type": "biped",
+    "model": "v1.0-20240301",
+    "spec": "tripo",
+    "credits_consumed": 25
+  },
+  "rigged_glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fb0%2Fb006dc209bc594c893c2d64990eb53cf09bfb0d54eef2dd680a5fefcf78f5105.glb?alt=media&token=52f5c49af77f9b26bb658e12b39ab6e9b44e842ffb635e41ed43636ffc4ccac8",
+  "stats": {
+    "method": "4d6 drop lowest, assigned by archetype priority",
+    "abilities": {
+      "STR": 13,
+      "DEX": 15,
+      "CON": 14,
+      "INT": 14,
+      "WIS": 13,
+      "CHA": 14
+    },
+    "modifiers": {
+      "STR": 1,
+      "DEX": 2,
+      "CON": 2,
+      "INT": 2,
+      "WIS": 1,
+      "CHA": 2
+    },
+    "rolls": {
+      "STR": [6, 5, 2, 1],
+      "DEX": [2, 4, 5, 6],
+      "CON": [4, 4, 6, 3],
+      "INT": [3, 2, 6, 5],
+      "WIS": [4, 5, 4, 1],
+      "CHA": [6, 5, 3, 2]
+    },
+    "total": 83
+  }
 }

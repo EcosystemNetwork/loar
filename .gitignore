@@ -77,3 +77,7 @@ zzz-*.ts
 
 # Greenwood 3D models live in Firebase Storage (URL in each meta.json), not git
 assets/greenwood/**/*.glb
+
+# Python bytecode
+__pycache__/
+*.pyc

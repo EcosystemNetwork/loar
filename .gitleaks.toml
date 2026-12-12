@@ -1,0 +1,13 @@
+# Extends gitleaks' default rules; only the allowlist below is added.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Firebase Storage download URLs in Greenwood character metadata"
+# A ?alt=media&token=... value is a per-object read token for a public asset
+# (the same URL the wiki serves), not an account credential. Scoped to the
+# Greenwood character meta.json files so the rule still fires everywhere else.
+paths = ['''assets/greenwood/characters/[^/]+/meta\.json''']
+regexes = ['''firebasestorage\.googleapis\.com/v0/b/[^/]+/o/[^?"]+\?alt=media&token=[0-9a-f-]{36,}''']
+regexTarget = "line"
+condition = "AND"
