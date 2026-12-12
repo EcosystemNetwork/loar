@@ -7,14 +7,15 @@ import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  LoarApiError,
-  LoarClient,
-  parseWebhook,
-  verifyWebhook,
-} from '../src';
+import { LoarApiError, LoarClient, parseWebhook, verifyWebhook } from '../src';
 import { deriveWebhookSecret, signWebhookBody } from '../../../apps/server/src/lib/webhooks';
 import { renderSdkTypes } from '../../../apps/server/src/routes/universe-api.sdk-gen';
+import { renderPythonTypes } from '../../../apps/server/src/routes/universe-api.sdk-gen-python';
+import { renderCSharpTypes } from '../../../apps/server/src/routes/universe-api.sdk-gen-csharp';
+import {
+  sandboxManifest,
+  sandboxOffers,
+} from '../../../apps/server/src/services/universe-api/sandbox';
 
 // lib/webhooks reads its key at import time, and imports are hoisted.
 vi.hoisted(() => {
@@ -41,10 +42,44 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 
 describe('generated SDK types', () => {
   it('match the OpenAPI document (regenerate with scripts/gen-universe-sdk-types.ts)', () => {
-    const file = fileURLToPath(
-      new URL('../src/types.gen.ts', import.meta.url)
-    );
+    const file = fileURLToPath(new URL('../src/types.gen.ts', import.meta.url));
     expect(readFileSync(file, 'utf8')).toBe(renderSdkTypes());
+  });
+
+  it('Python types match the OpenAPI document too', () => {
+    const file = fileURLToPath(
+      new URL('../../universe-sdk-python/loar_universe/types.py', import.meta.url)
+    );
+    expect(readFileSync(file, 'utf8')).toBe(renderPythonTypes());
+  });
+
+  it('C# types match the OpenAPI document too', () => {
+    const file = fileURLToPath(
+      new URL('../../universe-sdk-csharp/Loar.Universe/Types.g.cs', import.meta.url)
+    );
+    expect(readFileSync(file, 'utf8')).toBe(renderCSharpTypes());
+  });
+
+  it('C# test fixtures are real sandbox output', () => {
+    const dir = '../../universe-sdk-csharp/Loar.Universe.Tests/';
+    const read = (name: string) =>
+      JSON.parse(readFileSync(fileURLToPath(new URL(dir + name, import.meta.url)), 'utf8'));
+    const access = {
+      level: 'grant' as const,
+      canRead: true,
+      canReadAssets: true,
+      canSubmit: true,
+      canManage: false,
+      expiresAt: null,
+    };
+    expect(read('sandbox-manifest.json')).toEqual(
+      JSON.parse(
+        JSON.stringify(
+          sandboxManifest({ access, license: null, now: new Date('2026-12-12T00:00:00Z') })
+        )
+      )
+    );
+    expect(read('sandbox-offers.json')).toEqual(JSON.parse(JSON.stringify(sandboxOffers())));
   });
 });
 

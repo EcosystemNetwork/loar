@@ -8,7 +8,7 @@ For game developers and artists who want to build on a LOAR universe: pull its c
 
 Production origin: `https://api.loar.fun`.
 
-Machine-readable description: [`GET /v1/openapi.json`](https://api.loar.fun/v1/openapi.json) (OpenAPI 3.1, no key needed). Import it into Postman or Insomnia, or generate a client in any language. For TypeScript there is a typed client, [`@loar/universe-sdk`](../packages/universe-sdk/README.md).
+Machine-readable description: [`GET /v1/openapi.json`](https://api.loar.fun/v1/openapi.json) (OpenAPI 3.1, no key needed). Import it into Postman or Insomnia, or generate a client in any language. Typed clients: [TypeScript](../packages/universe-sdk/README.md) (`@loar/universe-sdk`), [Python](../packages/universe-sdk-python/README.md) (`loar-universe`, no dependencies, runs in Blender), and [C#](../packages/universe-sdk-csharp/README.md) (`Loar.Universe`, for Unity editor tools and .NET servers).
 
 ## Getting a key
 

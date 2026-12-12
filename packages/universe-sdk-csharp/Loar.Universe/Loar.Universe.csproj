@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- .NET Standard 2.1: Unity 2021.2+ and .NET Core 3.0+ / .NET 5+. -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Loar.Universe</RootNamespace>
+    <AssemblyName>Loar.Universe</AssemblyName>
+    <PackageId>Loar.Universe</PackageId>
+    <Version>0.1.0</Version>
+    <Description>C# client for the LOAR Universe API: canon, game-ready assets, usage terms, licenses, submissions, and webhooks.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Unity: install com.unity.nuget.newtonsoft-json instead. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

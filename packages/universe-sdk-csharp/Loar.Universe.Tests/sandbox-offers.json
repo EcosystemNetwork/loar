@@ -1,0 +1,62 @@
+[
+  {
+    "id": "sbx_offer_eval",
+    "universeId": "sandbox",
+    "title": "Evaluation license (free, sandbox)",
+    "description": "Free 30-day license. Buy it with no txHash.",
+    "dealType": "LICENSE",
+    "priceWei": "0",
+    "durationDays": 30,
+    "terms": {
+      "commercial": false,
+      "derivatives": true,
+      "royaltyBps": 0,
+      "attribution": "required",
+      "attributionText": "Sample models from the Khronos glTF Sample Assets (CC BY 4.0 / CC0).",
+      "covers": [
+        "lore",
+        "images",
+        "models",
+        "animations",
+        "audio"
+      ],
+      "notes": "Sandbox: for testing integrations only. Do not ship these assets as LOAR canon."
+    },
+    "termsSummary": "Non-commercial use only; changes and adaptations allowed; no royalty; credit required. Covers: lore, images, models, animations, audio.",
+    "payoutAddress": "SANDBOX-DO-NOT-PAY",
+    "active": true,
+    "totalSales": 0,
+    "createdAt": "2026-12-12T00:00:00.000Z",
+    "updatedAt": "2026-12-12T00:00:00.000Z"
+  },
+  {
+    "id": "sbx_offer_commercial",
+    "universeId": "sandbox",
+    "title": "Indie commercial license (simulated, sandbox)",
+    "description": "Simulated paid license with a 5% royalty, for testing purchase and royalty code. Do not pay: send any well-formed txHash.",
+    "dealType": "LICENSE",
+    "priceWei": "10000000000000000",
+    "durationDays": 365,
+    "terms": {
+      "commercial": true,
+      "derivatives": true,
+      "royaltyBps": 500,
+      "attribution": "required",
+      "attributionText": "Sample models from the Khronos glTF Sample Assets (CC BY 4.0 / CC0).",
+      "covers": [
+        "lore",
+        "images",
+        "models",
+        "animations",
+        "audio"
+      ],
+      "notes": "Sandbox: for testing integrations only. Do not ship these assets as LOAR canon."
+    },
+    "termsSummary": "Commercial use allowed; changes and adaptations allowed; 5% royalty on revenue; credit required. Covers: lore, images, models, animations, audio.",
+    "payoutAddress": "SANDBOX-DO-NOT-PAY",
+    "active": true,
+    "totalSales": 0,
+    "createdAt": "2026-12-12T00:00:00.000Z",
+    "updatedAt": "2026-12-12T00:00:00.000Z"
+  }
+]

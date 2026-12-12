@@ -2,7 +2,7 @@
  * Renders packages/universe-sdk/src/types.gen.ts from the OpenAPI document,
  * so the SDK's types are the server's schemas. Regenerate with
  *   pnpm -F server exec tsx scripts/gen-universe-sdk-types.ts
- * universe-api.sdk-gen.test.ts fails when the checked-in file is stale.
+ * packages/universe-sdk/test/client.test.ts fails when the checked-in file is stale.
  */
 import { ROUTES, buildOpenApiDocument } from './universe-api.openapi';
 
