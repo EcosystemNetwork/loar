@@ -1,0 +1,131 @@
+name: Deploy to Railway
+
+# Railway's GitHub trigger for the `loar` service is gone, and `mcp-gateway`
+# never had one, so pushes to main deploy from here instead.
+# Needs the repo secret RAILWAY_TOKEN: a Railway *project* token for the
+# Loar project's production environment.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Which service to deploy'
+        type: choice
+        options: [both, loar, mcp-gateway]
+        default: both
+
+concurrency:
+  group: deploy-railway
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RAILWAY_API: https://backboard.railway.com/graphql/v2
+  ENVIRONMENT_ID: ba3b91e1-67d1-4bde-a558-fc3ca0d40f0d
+  LOAR_SERVICE_ID: 84b362c6-c85f-4008-a5b1-1b8e42c736a6
+
+jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-24.04
+    outputs:
+      loar: ${{ steps.pick.outputs.loar }}
+      gateway: ${{ steps.pick.outputs.gateway }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          CHOICE: ${{ inputs.service }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            [ "$CHOICE" != "mcp-gateway" ] && echo "loar=true" >> "$GITHUB_OUTPUT"
+            [ "$CHOICE" != "loar" ] && echo "gateway=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Same watch paths as apps/server/railway.toml and apps/mcp-gateway/railway.json.
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          else
+            files=$(git diff --name-only HEAD~1 HEAD)
+          fi
+          shared='^(packages/|pnpm-lock\.yaml$|package\.json$|patches/)'
+          if echo "$files" | grep -Eq "^apps/server/|$shared"; then echo "loar=true" >> "$GITHUB_OUTPUT"; fi
+          if echo "$files" | grep -Eq "^apps/(mcp|mcp-gateway)/|$shared"; then echo "gateway=true" >> "$GITHUB_OUTPUT"; fi
+          echo "$files" | head -50
+
+  loar:
+    name: Deploy loar (api.loar.fun)
+    needs: changes
+    if: needs.changes.outputs.loar == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Start deployment of this commit
+        id: deploy
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          body=$(jq -nc --arg s "$LOAR_SERVICE_ID" --arg e "$ENVIRONMENT_ID" --arg c "$GITHUB_SHA" \
+            '{query:"mutation($s:String!,$e:String!,$c:String!){ serviceInstanceDeployV2(serviceId:$s, environmentId:$e, commitSha:$c) }", variables:{s:$s,e:$e,c:$c}}')
+          res=$(curl -sS "$RAILWAY_API" -H "Project-Access-Token: $RAILWAY_TOKEN" -H 'Content-Type: application/json' --data-binary "$body")
+          id=$(echo "$res" | jq -r '.data.serviceInstanceDeployV2 // empty')
+          if [ -z "$id" ]; then echo "::error::Railway refused the deploy: $(echo "$res" | jq -c '.errors')"; exit 1; fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Deployment $id"
+      - name: Wait for build, deploy and health check
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          DEPLOYMENT_ID: ${{ steps.deploy.outputs.id }}
+        run: |
+          body=$(jq -nc --arg d "$DEPLOYMENT_ID" '{query:"query($d:String!){ deployment(id:$d){ status } }", variables:{d:$d}}')
+          prev=""
+          for _ in $(seq 1 110); do
+            s=$(curl -sS "$RAILWAY_API" -H "Project-Access-Token: $RAILWAY_TOKEN" -H 'Content-Type: application/json' --data-binary "$body" | jq -r '.data.deployment.status // "UNKNOWN"')
+            [ "$s" != "$prev" ] && echo "$(date -u +%H:%M:%S) $s" && prev=$s
+            case "$s" in
+              SUCCESS) exit 0 ;;
+              FAILED|CRASHED|REMOVED) echo "::error::Railway deployment $DEPLOYMENT_ID ended $s"; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Timed out waiting for deployment $DEPLOYMENT_ID"; exit 1
+      - name: Check https://api.loar.fun/health
+        run: |
+          for _ in 1 2 3 4 5 6; do
+            if curl -fsS -m 15 https://api.loar.fun/health | jq -e '.status == "healthy"' >/dev/null; then echo healthy; exit 0; fi
+            sleep 10
+          done
+          echo "::error::api.loar.fun/health is not healthy"; exit 1
+
+  gateway:
+    name: Deploy mcp-gateway (mcp.loar.fun)
+    needs: changes
+    if: needs.changes.outputs.gateway == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # mcp-gateway has no repo source on Railway; it is uploaded. The service
+      # variable RAILWAY_DOCKERFILE_PATH points the build at apps/mcp-gateway/Dockerfile.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Upload and deploy
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: npx -y @railway/cli@5.81.1 up --service mcp-gateway --ci
+      - name: Check https://mcp.loar.fun/health
+        run: |
+          for _ in 1 2 3 4 5 6; do
+            if curl -fsS -m 15 https://mcp.loar.fun/health | jq -e '.ok == true' >/dev/null; then echo healthy; exit 0; fi
+            sleep 10
+          done
+          echo "::error::mcp.loar.fun/health is not healthy"; exit 1
