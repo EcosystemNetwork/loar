@@ -247,7 +247,11 @@ export async function getAllUniverses(options?: {
     }
 
     const viewer = options?.viewerAddress?.toLowerCase();
-    data = data.filter((u) => !u.isPrivate || (viewer && u.creator?.toLowerCase() === viewer));
+    // Nothing is private from a platform admin.
+    const { isAdminAddress } = await import('../../lib/trpc');
+    if (!isAdminAddress(viewer)) {
+      data = data.filter((u) => !u.isPrivate || (viewer && u.creator?.toLowerCase() === viewer));
+    }
 
     return {
       success: true,
@@ -410,11 +414,16 @@ export async function getExcludedUniverseIds(options?: {
 }): Promise<Set<string>> {
   const { facts, byId } = await loadExcludedUniverseFacts();
   const viewer = options?.viewerAddress?.toLowerCase();
+  // Nothing is private from a platform admin. Admin-hidden (soft-deleted)
+  // universes stay out of feeds; admins still open them by id via
+  // universes.get / assertUniverseReadable.
+  const { isAdminAddress } = await import('../../lib/trpc');
+  const viewerIsAdmin = isAdminAddress(viewer);
   const excluded = new Set<string>();
   for (let i = 0; i < facts.length; i++) {
     const { creator, hidden, isPrivate } = facts[i];
     if (!hidden && !isPrivate) continue;
-    if (isPrivate && !hidden && viewer && creator === viewer) {
+    if (isPrivate && !hidden && viewer && (viewerIsAdmin || creator === viewer)) {
       continue; // owner sees their own private universe content
     }
     excluded.add(byId[i]);

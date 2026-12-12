@@ -54,6 +54,7 @@ import { sortEntities } from '@/components/wiki/sort';
 import { WikiHero, type ScopedUniverse } from '@/components/wiki/WikiHero';
 import type { SwitcherUniverse } from '@/components/wiki/UniverseSwitcher';
 import { WikiNav } from '@/components/wiki/WikiNav';
+import { UniverseUnavailable } from '@/components/UniverseUnavailable';
 import { buildWikiSearch, findWikiTab, resolveWikiTab } from '@/components/wiki/nav';
 import { EpisodesTab } from '@/components/wiki/EpisodesTab';
 import { AudioTab } from '@/components/wiki/AudioTab';
@@ -1425,10 +1426,13 @@ function WikiPage() {
     navigate({ to: '/wiki', search: buildWikiSearch(activeTab, universe) });
   };
 
-  const { data: universeResult } = useQuery({
+  const { data: universeResult, isError: universeUnavailable } = useQuery({
     queryKey: ['universe', universeAddress],
     queryFn: () => trpcClient.universes.get.query({ id: universeAddress! }),
     enabled: !!universeAddress,
+    // 404 = missing or private: show the inline notice below instead of a toast.
+    meta: { silent: true },
+    retry: false,
   });
   const universeInfo = universeResult?.data as ScopedUniverse | undefined;
 
@@ -1444,6 +1448,7 @@ function WikiPage() {
 
   return (
     <div className="container mx-auto px-4 py-6 md:py-8 max-w-7xl pb-bottom-nav md:pb-12">
+      {universeAddress && universeUnavailable && <UniverseUnavailable compact />}
       <WikiHero
         universeAddress={universeAddress}
         universe={universeInfo}

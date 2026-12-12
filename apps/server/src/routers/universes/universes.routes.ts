@@ -195,7 +195,10 @@ export const universesRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       await assertFeatureEnabledOrForbidden('minting');
-      const creator = ctx.user?.uid;
+      // An MCP relay key acts for the end user it forwards (verified in
+      // verifyAuth). Credit them, not the relay's own wallet — otherwise the
+      // universe is private to the relay and invisible to its real owner.
+      const creator = ctx.user?.endUserAddress ?? ctx.user?.uid;
       if (!creator || !isEvmAddress(creator)) {
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'An EVM wallet is required' });
       }
@@ -206,8 +209,11 @@ export const universesRouter = router({
           message: 'You can save up to 5 universes a day this way.',
         });
       }
-      const result = await createOffchainFunUniverse({ ...input, creator });
-      void awardUniverseCreationPoints(ctx.user.uid, result.data.id);
+      // Agents (API-key callers) publish public by default so what they make is
+      // viewable; browser saves keep the private default unless they opt out.
+      const isPrivate = input.isPrivate ?? (ctx.user?.apiKeyId ? false : undefined);
+      const result = await createOffchainFunUniverse({ ...input, isPrivate, creator });
+      void awardUniverseCreationPoints(creator, result.data.id);
       return result;
     }),
 
@@ -265,7 +271,8 @@ export const universesRouter = router({
     const viewer = ctx.user?.address?.toLowerCase();
     const creator = (data.creator as string | undefined)?.toLowerCase();
     const isOwner = !!viewer && !!creator && viewer === creator;
-    if (!isOwner && (data.isHidden || data.isPrivate)) {
+    // Platform admins (ADMIN_ADDRESSES) can open any universe, private or hidden.
+    if (!isOwner && !isAdminAddress(viewer) && (data.isHidden || data.isPrivate)) {
       throw new TRPCError({ code: 'NOT_FOUND', message: 'Universe not found' });
     }
     return result;
@@ -325,7 +332,11 @@ export const universesRouter = router({
 
       const viewer = ctx.user?.address?.toLowerCase();
       items = items.filter(
-        (u: any) => !u.isHidden && (!u.isPrivate || (viewer && u.creator?.toLowerCase() === viewer))
+        (u: any) =>
+          !u.isHidden &&
+          (!u.isPrivate ||
+            isAdminAddress(viewer) ||
+            (viewer && u.creator?.toLowerCase() === viewer))
       );
 
       // Client-side filter — universeType is stored on a per-doc basis and may be missing
