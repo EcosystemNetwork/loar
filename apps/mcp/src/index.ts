@@ -370,7 +370,6 @@ export function setupHandlers(
   });
 }
 
-
 export function createServer(): Server {
   return new Server(
     {
@@ -543,7 +542,9 @@ async function startSse(
 
   const mode = cfg.enableSse === false ? 'HTTP' : 'SSE+HTTP';
   httpServer.listen(cfg.port, cfg.host, () => {
-    console.error(`LOAR MCP Server v${SERVER_VERSION} (${mode}) listening on http://${cfg.host}:${cfg.port}`);
+    console.error(
+      `LOAR MCP Server v${SERVER_VERSION} (${mode}) listening on http://${cfg.host}:${cfg.port}`
+    );
     console.error(`  Upstream: ${cfg.upstreamUrl}`);
     console.error(`  Streamable HTTP: http://${cfg.host}:${cfg.port}/mcp`);
     if (cfg.enableSse !== false) {
