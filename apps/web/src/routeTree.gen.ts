@@ -138,6 +138,7 @@ import { Route as UniverseIdLineageRouteImport } from './routes/universe/$id/lin
 import { Route as UniverseIdGenConfigRouteImport } from './routes/universe/$id/gen-config'
 import { Route as UniverseIdGalleryRouteImport } from './routes/universe/$id/gallery'
 import { Route as UniverseIdDeployTokenRouteImport } from './routes/universe/$id.deploy-token'
+import { Route as UniverseIdApiRouteImport } from './routes/universe/$id/api'
 import { Route as UniverseAddressPollsRouteImport } from './routes/universe.$address.polls'
 import { Route as UniverseAddressPhysicsRouteImport } from './routes/universe.$address.physics'
 import { Route as TokensCreatorAddressRouteImport } from './routes/tokens/creator.$address'
@@ -801,6 +802,11 @@ const UniverseIdDeployTokenRoute = UniverseIdDeployTokenRouteImport.update({
   path: '/deploy-token',
   getParentRoute: () => UniverseIdRoute,
 } as any)
+const UniverseIdApiRoute = UniverseIdApiRouteImport.update({
+  id: '/api',
+  path: '/api',
+  getParentRoute: () => UniverseIdRoute,
+} as any)
 const UniverseAddressPollsRoute = UniverseAddressPollsRouteImport.update({
   id: '/universe/$address/polls',
   path: '/universe/$address/polls',
@@ -1015,6 +1021,7 @@ export interface FileRoutesByFullPath {
   '/tokens/creator/$address': typeof TokensCreatorAddressRoute
   '/universe/$address/physics': typeof UniverseAddressPhysicsRoute
   '/universe/$address/polls': typeof UniverseAddressPollsRoute
+  '/universe/$id/api': typeof UniverseIdApiRoute
   '/universe/$id/deploy-token': typeof UniverseIdDeployTokenRoute
   '/universe/$id/gallery': typeof UniverseIdGalleryRoute
   '/universe/$id/gen-config': typeof UniverseIdGenConfigRoute
@@ -1162,6 +1169,7 @@ export interface FileRoutesByTo {
   '/tokens/creator/$address': typeof TokensCreatorAddressRoute
   '/universe/$address/physics': typeof UniverseAddressPhysicsRoute
   '/universe/$address/polls': typeof UniverseAddressPollsRoute
+  '/universe/$id/api': typeof UniverseIdApiRoute
   '/universe/$id/deploy-token': typeof UniverseIdDeployTokenRoute
   '/universe/$id/gallery': typeof UniverseIdGalleryRoute
   '/universe/$id/gen-config': typeof UniverseIdGenConfigRoute
@@ -1310,6 +1318,7 @@ export interface FileRoutesById {
   '/tokens/creator/$address': typeof TokensCreatorAddressRoute
   '/universe/$address/physics': typeof UniverseAddressPhysicsRoute
   '/universe/$address/polls': typeof UniverseAddressPollsRoute
+  '/universe/$id/api': typeof UniverseIdApiRoute
   '/universe/$id/deploy-token': typeof UniverseIdDeployTokenRoute
   '/universe/$id/gallery': typeof UniverseIdGalleryRoute
   '/universe/$id/gen-config': typeof UniverseIdGenConfigRoute
@@ -1459,6 +1468,7 @@ export interface FileRouteTypes {
     | '/tokens/creator/$address'
     | '/universe/$address/physics'
     | '/universe/$address/polls'
+    | '/universe/$id/api'
     | '/universe/$id/deploy-token'
     | '/universe/$id/gallery'
     | '/universe/$id/gen-config'
@@ -1606,6 +1616,7 @@ export interface FileRouteTypes {
     | '/tokens/creator/$address'
     | '/universe/$address/physics'
     | '/universe/$address/polls'
+    | '/universe/$id/api'
     | '/universe/$id/deploy-token'
     | '/universe/$id/gallery'
     | '/universe/$id/gen-config'
@@ -1753,6 +1764,7 @@ export interface FileRouteTypes {
     | '/tokens/creator/$address'
     | '/universe/$address/physics'
     | '/universe/$address/polls'
+    | '/universe/$id/api'
     | '/universe/$id/deploy-token'
     | '/universe/$id/gallery'
     | '/universe/$id/gen-config'
@@ -2816,6 +2828,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UniverseIdDeployTokenRouteImport
       parentRoute: typeof UniverseIdRoute
     }
+    '/universe/$id/api': {
+      id: '/universe/$id/api'
+      path: '/api'
+      fullPath: '/universe/$id/api'
+      preLoaderRoute: typeof UniverseIdApiRouteImport
+      parentRoute: typeof UniverseIdRoute
+    }
     '/universe/$address/polls': {
       id: '/universe/$address/polls'
       path: '/universe/$address/polls'
@@ -2932,6 +2951,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface UniverseIdRouteChildren {
+  UniverseIdApiRoute: typeof UniverseIdApiRoute
   UniverseIdDeployTokenRoute: typeof UniverseIdDeployTokenRoute
   UniverseIdGalleryRoute: typeof UniverseIdGalleryRoute
   UniverseIdGenConfigRoute: typeof UniverseIdGenConfigRoute
@@ -2945,6 +2965,7 @@ interface UniverseIdRouteChildren {
 }
 
 const UniverseIdRouteChildren: UniverseIdRouteChildren = {
+  UniverseIdApiRoute: UniverseIdApiRoute,
   UniverseIdDeployTokenRoute: UniverseIdDeployTokenRoute,
   UniverseIdGalleryRoute: UniverseIdGalleryRoute,
   UniverseIdGenConfigRoute: UniverseIdGenConfigRoute,

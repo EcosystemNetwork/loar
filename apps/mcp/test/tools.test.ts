@@ -23,7 +23,7 @@ function findTool(name: string): ToolDefinition {
 describe('MCP tools', () => {
   it('registers expected tools', () => {
     const names = ALL_TOOLS.map((t) => t.name);
-    expect(ALL_TOOLS).toHaveLength(68);
+    expect(ALL_TOOLS).toHaveLength(75);
     expect(names).toEqual(
       expect.arrayContaining([
         'loar_create_entity',
@@ -54,6 +54,15 @@ describe('MCP tools', () => {
     expect(client.mutate).toHaveBeenCalledWith('universeApi.submit', submission);
   });
 
+  it('universe webhook tools call the universeApi router', async () => {
+    const client = createClient();
+    const hook = { universeId: 'u1', url: 'https://studio.example/loar' };
+    await findTool('loar_universe_create_webhook').handler(client as any, hook);
+    expect(client.mutate).toHaveBeenCalledWith('universeApi.createWebhook', hook);
+    await findTool('loar_universe_list_webhooks').handler(client as any, { universeId: 'u1' });
+    expect(client.query).toHaveBeenCalledWith('universeApi.listWebhooks', { universeId: 'u1' });
+  });
+
   it('every tool has annotations and array schemas carry items', () => {
     for (const tool of ALL_TOOLS) {
       expect(tool.annotations?.title, tool.name).toBeTruthy();
@@ -68,6 +77,8 @@ describe('MCP tools', () => {
     expect(findTool('loar_arc_pay').annotations?.destructiveHint).toBe(true);
     expect(findTool('loar_get_credits').annotations?.readOnlyHint).toBe(true);
     expect(findTool('loar_generate_video').annotations?.destructiveHint).toBe(false);
+    expect(findTool('loar_universe_buy_license').annotations?.destructiveHint).toBe(true);
+    expect(findTool('loar_universe_list_offers').annotations?.readOnlyHint).toBe(true);
   });
 
   it('tool names are unique and collab tools (no server router) are gone', () => {

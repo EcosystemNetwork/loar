@@ -24,10 +24,22 @@ import {
 } from '../entities/entities.types';
 import {
   GRANT_PERMISSIONS,
+  callerId,
   peekUniverseAccess,
   resolveUniverseAccess,
   type Caller,
+  type ResolvedUniverse,
 } from '../../services/universe-api/access';
+import {
+  buildLicenseBlock,
+  computeTermsId,
+  getAcceptedAt,
+  listAcceptances,
+  recordAcceptance,
+  termsFor,
+  usageTermsInput,
+  type TermsBasis,
+} from '../../services/universe-api/terms';
 import { UniverseApiError } from '../../services/universe-api/errors';
 import {
   listGrants,
@@ -38,6 +50,15 @@ import {
 } from '../../services/universe-api/grants';
 import { loadManifest, loadManifestEntity } from '../../services/universe-api/manifest';
 import {
+  buyLicense,
+  createOffer,
+  listDeals,
+  listOffers,
+  listRoyaltyReports,
+  reportRoyalty,
+  updateOffer,
+} from '../../services/universe-api/licensing';
+import {
   AUDIO_ROLES,
   SUBMISSION_KINDS,
   listSubmissions,
@@ -45,11 +66,22 @@ import {
   submit,
   withdrawSubmission,
 } from '../../services/universe-api/submissions';
+import {
+  WEBHOOK_EVENTS,
+  createWebhook,
+  deleteWebhook,
+  emitUniverseEvent,
+  listWebhooks,
+  testWebhook,
+  updateWebhook,
+} from '../../services/universe-api/webhooks';
 
 const creatorKinds = CREATOR_KINDS as unknown as [EntityKind, ...EntityKind[]];
 const allKinds = ENTITY_KINDS as unknown as [EntityKind, ...EntityKind[]];
 const slots = REFERENCE_SLOTS as unknown as [ReferenceSlot, ...ReferenceSlot[]];
 const universeId = z.string().min(1).max(200);
+const webhookEvents = z.array(z.enum(WEBHOOK_EVENTS)).min(1).max(WEBHOOK_EVENTS.length);
+const webhookId = z.string().min(1).max(64);
 
 async function run<T>(fn: () => Promise<T>): Promise<T> {
   try {
@@ -66,6 +98,30 @@ function asCaller(user: { uid: string; address?: string | null }): Caller {
   return { uid: user.uid, address: user.address ?? null };
 }
 
+/** The caller's usage terms and whether they have accepted them. */
+async function licenseFor(r: ResolvedUniverse, user: Caller) {
+  const terms = termsFor({
+    level: r.access.level,
+    universe: r.data,
+    publicAssets: r.settings.publicAssets,
+    grant: r.grant,
+    license: r.license,
+  });
+  const acceptedAt = terms
+    ? await getAcceptedAt(
+        r.id,
+        callerId(user),
+        computeTermsId(r.id, r.access.level as TermsBasis, terms)
+      )
+    : null;
+  return buildLicenseBlock({ universeId: r.id, access: r.access, terms, acceptedAt });
+}
+
+/** Owner with the manage scope: may subscribe to owner events. */
+function managesUniverse(r: ResolvedUniverse, perms: string[] | undefined | null) {
+  return r.access.canManage && hasScope(perms, 'universes.manage');
+}
+
 async function requireOwner(id: string, user: Caller) {
   const resolved = await resolveUniverseAccess(id, user);
   if (!resolved.access.canManage) {
@@ -77,6 +133,17 @@ async function requireOwner(id: string, user: Caller) {
 const readProcedure = protectedProcedure.use(requirePermission('universes.read'));
 const submitProcedure = protectedProcedure.use(requirePermission('universes.submit'));
 const manageProcedure = protectedProcedure.use(requirePermission('universes.manage'));
+const licenseProcedure = protectedProcedure.use(requirePermission('universes.license'));
+
+const wei = z.string().regex(/^\d{1,40}$/, 'A whole number of wei');
+const offerFields = {
+  title: z.string().min(1).max(200),
+  description: z.string().max(4000).optional(),
+  dealType: z.enum(['LICENSE', 'BUY']),
+  priceWei: wei,
+  durationDays: z.number().int().min(1).max(3650).nullable().optional(),
+  terms: usageTermsInput.optional(),
+};
 
 export const submitInputSchema = z
   .object({
@@ -110,17 +177,32 @@ export const universeApiRouter = router({
    */
   access: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>
     run(async () => {
-      const r = await peekUniverseAccess(input.universeId, asCaller(ctx.user));
+      const user = asCaller(ctx.user);
+      const r = await peekUniverseAccess(input.universeId, user);
       return {
         universeId: r.id,
         name: String(r.data.name ?? ''),
         ...r.access,
-        settings: r.access.canManage ? r.settings : undefined,
+        license: await licenseFor(r, user),
+        settings: r.access.canManage
+          ? {
+              ...r.settings,
+              publicTerms: termsFor({
+                level: 'public',
+                universe: r.data,
+                publicAssets: r.settings.publicAssets,
+                grant: null,
+                license: null,
+              })!,
+              customPublicTerms:
+                ((r.data.gameApi ?? {}) as Record<string, unknown>).publicTerms != null,
+            }
+          : undefined,
         howToGetAccess:
           r.access.level === 'none' || !r.access.canSubmit
             ? {
                 requestGrant: 'universeApi.requestAccess',
-                licenseOffers: 'contentLicensing.getByUniverse',
+                licenseOffers: 'universeApi.listOffers',
               }
             : null,
       };
@@ -138,13 +220,15 @@ export const universeApiRouter = router({
     )
     .query(({ ctx, input }) =>
       run(async () => {
-        const r = await resolveUniverseAccess(input.universeId, asCaller(ctx.user));
+        const user = asCaller(ctx.user);
+        const r = await resolveUniverseAccess(input.universeId, user);
         return loadManifest({
           universeId: r.id,
           universe: r.data,
           access: r.access,
           kinds: input.kinds,
           includeAssets: input.includeAssets,
+          license: await licenseFor(r, user),
         });
       })
     ),
@@ -153,8 +237,53 @@ export const universeApiRouter = router({
     .input(z.object({ universeId, entityId: z.string().min(1).max(200) }))
     .query(({ ctx, input }) =>
       run(async () => {
-        const r = await resolveUniverseAccess(input.universeId, asCaller(ctx.user));
-        return loadManifestEntity({ universeId: r.id, entityId: input.entityId, access: r.access });
+        const user = asCaller(ctx.user);
+        const r = await resolveUniverseAccess(input.universeId, user);
+        return loadManifestEntity({
+          universeId: r.id,
+          entityId: input.entityId,
+          access: r.access,
+          license: await licenseFor(r, user),
+        });
+      })
+    ),
+
+  /**
+   * Accept the usage terms shown in `access` or the manifest's `license`
+   * block. Assets are withheld until the current termsId is accepted. If the
+   * owner changed the terms since you read them, this fails with CONFLICT.
+   */
+  acceptTerms: readProcedure
+    .input(z.object({ universeId, termsId: z.string().min(4).max(64) }))
+    .mutation(({ ctx, input }) =>
+      run(async () => {
+        const user = asCaller(ctx.user);
+        const r = await resolveUniverseAccess(input.universeId, user);
+        const current = await licenseFor(r, user);
+        if (!current.termsId || !current.terms) {
+          throw new UniverseApiError('BAD_REQUEST', current.summary || 'No terms to accept');
+        }
+        if (current.termsId !== input.termsId) {
+          throw new UniverseApiError(
+            'CONFLICT',
+            `The terms changed. Read them again and accept ${current.termsId}.`
+          );
+        }
+        await recordAcceptance({
+          universeId: r.id,
+          wallet: callerId(user),
+          basis: r.access.level,
+          termsId: current.termsId,
+          terms: current.terms,
+          apiKeyId: (ctx.user as { apiKeyId?: string | null }).apiKeyId ?? null,
+        });
+        emitUniverseEvent(r.id, 'terms.accepted', {
+          wallet: callerId(user),
+          basis: r.access.level,
+          termsId: current.termsId,
+          summary: current.summary,
+        });
+        return licenseFor(r, user);
       })
     ),
 
@@ -174,7 +303,14 @@ export const universeApiRouter = router({
         if (r.access.level === 'owner' || r.access.level === 'team') {
           throw new UniverseApiError('BAD_REQUEST', 'You already have full access');
         }
-        return requestGrant(r.id, user, input);
+        const grant = await requestGrant(r.id, user, input);
+        // requestGrant returns an existing pending grant unchanged; only a new
+        // request is news to the owner.
+        const created = grant.createdAt ? Date.parse(grant.createdAt) : 0;
+        if (grant.status === 'pending' && Date.now() - created < 10_000) {
+          emitUniverseEvent(r.id, 'access.requested', grant);
+        }
+        return grant;
       })
     ),
 
@@ -189,7 +325,9 @@ export const universeApiRouter = router({
         );
       }
       const { universeId: _u, ...rest } = input;
-      return submit(r.id, user, r.access.level, rest);
+      const created = await submit(r.id, user, r.access.level, rest);
+      emitUniverseEvent(r.id, 'submission.created', created, created.submitter);
+      return created;
     })
   ),
 
@@ -225,7 +363,15 @@ export const universeApiRouter = router({
   withdrawSubmission: submitProcedure
     .input(z.object({ universeId, submissionId: z.string().min(1).max(200) }))
     .mutation(({ ctx, input }) =>
-      run(() => withdrawSubmission(input.universeId, asCaller(ctx.user), input.submissionId))
+      run(async () => {
+        const withdrawn = await withdrawSubmission(
+          input.universeId,
+          asCaller(ctx.user),
+          input.submissionId
+        );
+        emitUniverseEvent(withdrawn.universeId, 'submission.withdrawn', withdrawn);
+        return withdrawn;
+      })
     ),
 
   // ── Owner ────────────────────────────────────────────────────────────
@@ -247,7 +393,9 @@ export const universeApiRouter = router({
         const user = asCaller(ctx.user);
         const r = await requireOwner(input.universeId, user);
         const { universeId: _u, ...rest } = input;
-        return reviewSubmission(r.id, user, rest);
+        const reviewed = await reviewSubmission(r.id, user, rest);
+        emitUniverseEvent(r.id, 'submission.reviewed', reviewed, reviewed.submitter);
+        return reviewed;
       })
     ),
 
@@ -260,6 +408,8 @@ export const universeApiRouter = router({
         permissions: z.array(z.enum(GRANT_PERMISSIONS)).max(2).default(['read']),
         expiresAt: z.string().datetime().nullable().optional(),
         label: z.string().max(120).optional(),
+        /** What the grantee may do with the IP. Omitted: keep current (or defaults). */
+        terms: usageTermsInput.optional(),
       })
     )
     .mutation(({ ctx, input }) =>
@@ -267,7 +417,9 @@ export const universeApiRouter = router({
         const user = asCaller(ctx.user);
         const r = await requireOwner(input.universeId, user);
         const { universeId: _u, ...rest } = input;
-        return upsertGrant(r.id, user, rest);
+        const grant = await upsertGrant(r.id, user, rest);
+        emitUniverseEvent(r.id, 'grant.updated', grant, grant.grantee);
+        return grant;
       })
     ),
 
@@ -277,7 +429,9 @@ export const universeApiRouter = router({
       run(async () => {
         const user = asCaller(ctx.user);
         const r = await requireOwner(input.universeId, user);
-        return revokeGrant(r.id, user, input.grantee);
+        const grant = await revokeGrant(r.id, user, input.grantee);
+        emitUniverseEvent(r.id, 'grant.updated', grant, grant.grantee);
+        return grant;
       })
     ),
 
@@ -297,6 +451,8 @@ export const universeApiRouter = router({
         publicRead: z.boolean().optional(),
         publicAssets: z.boolean().optional(),
         openSubmissions: z.boolean().optional(),
+        /** Terms for public readers. null resets to "reference only". */
+        publicTerms: usageTermsInput.nullable().optional(),
       })
     )
     .mutation(({ ctx, input }) =>
@@ -305,5 +461,222 @@ export const universeApiRouter = router({
         const { universeId: _u, ...patch } = input;
         return updateSettings(r.id, r.data, patch);
       })
+    ),
+
+  /** Who accepted which terms, and when. The record behind every grant and license. */
+  listAcceptances: manageProcedure
+    .input(z.object({ universeId, wallet: z.string().min(3).max(100).optional() }))
+    .query(({ ctx, input }) =>
+      run(async () => {
+        const r = await requireOwner(input.universeId, asCaller(ctx.user));
+        return listAcceptances(r.id, input.wallet);
+      })
+    ),
+
+  // ── Paid licenses ────────────────────────────────────────────────────
+
+  /** License offers a dev can buy. Owners also see inactive ones. */
+  listOffers: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>
+    run(async () => {
+      const r = await peekUniverseAccess(input.universeId, asCaller(ctx.user));
+      return listOffers(r.id, { includeInactive: r.access.canManage });
+    })
+  ),
+
+  createOffer: manageProcedure
+    .input(z.object({ universeId, ...offerFields }))
+    .mutation(({ ctx, input }) =>
+      run(async () => {
+        const user = asCaller(ctx.user);
+        const r = await requireOwner(input.universeId, user);
+        const { universeId: _u, ...rest } = input;
+        return createOffer(r.id, r.data, user, rest);
+      })
+    ),
+
+  /** Changes apply to future buyers only. `active: false` stops new sales. */
+  updateOffer: manageProcedure
+    .input(
+      z.object({
+        universeId,
+        offerId: z.string().min(1).max(200),
+        title: offerFields.title.optional(),
+        description: offerFields.description,
+        dealType: offerFields.dealType.optional(),
+        priceWei: wei.optional(),
+        durationDays: offerFields.durationDays,
+        terms: offerFields.terms,
+        active: z.boolean().optional(),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      run(async () => {
+        const r = await requireOwner(input.universeId, asCaller(ctx.user));
+        const { universeId: _u, offerId, ...patch } = input;
+        return updateOffer(r.id, offerId, patch);
+      })
+    ),
+
+  /**
+   * Buy an offer. Pay the offer's priceWei to its payoutAddress from your
+   * wallet first, then pass the txHash. Free offers need no txHash.
+   */
+  buyLicense: licenseProcedure
+    .input(
+      z.object({
+        universeId,
+        offerId: z.string().min(1).max(200),
+        txHash: z
+          .string()
+          .regex(/^0x[0-9a-fA-F]{64}$/)
+          .optional(),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      run(async () => {
+        const user = asCaller(ctx.user);
+        const r = await peekUniverseAccess(input.universeId, user);
+        const deal = await buyLicense(r.id, user, {
+          offerId: input.offerId,
+          txHash: input.txHash,
+        });
+        emitUniverseEvent(r.id, 'license.purchased', deal);
+        return deal;
+      })
+    ),
+
+  /** Owners see every license sold; everyone else sees their own. */
+  listLicenses: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>
+    run(async () => {
+      const user = asCaller(ctx.user);
+      const r = await peekUniverseAccess(input.universeId, user);
+      const reviewer =
+        r.access.canManage && hasScope(ctx.user.apiKeyPermissions, 'universes.manage');
+      return listDeals(r.id, { buyer: reviewer ? undefined : callerId(user) });
+    })
+  ),
+
+  /**
+   * Report a royalty period and the on-chain payment for it. Only for callers
+   * whose terms carry a royalty. The tx must go from your wallet to the
+   * universe's payout address for at least amountWei.
+   */
+  reportRoyalty: licenseProcedure
+    .input(
+      z.object({
+        universeId,
+        periodStart: z.string().datetime(),
+        periodEnd: z.string().datetime(),
+        grossRevenue: z.string().max(30),
+        currency: z.string().min(2).max(10),
+        amountWei: wei,
+        txHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
+        notes: z.string().max(2000).optional(),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      run(async () => {
+        const user = asCaller(ctx.user);
+        const r = await resolveUniverseAccess(input.universeId, user);
+        const license = await licenseFor(r, user);
+        if (!license.terms || license.terms.royaltyBps <= 0) {
+          throw new UniverseApiError(
+            'BAD_REQUEST',
+            'Your terms for this universe carry no royalty'
+          );
+        }
+        const { universeId: _u, ...report } = input;
+        const filed = await reportRoyalty({
+          universeId: r.id,
+          universe: r.data,
+          licensee: user,
+          basis: r.access.level,
+          royaltyBps: license.terms.royaltyBps,
+          input: report,
+        });
+        emitUniverseEvent(r.id, 'royalty.reported', filed);
+        return filed;
+      })
+    ),
+
+  /** Owners see every royalty report; licensees see their own. */
+  listRoyaltyReports: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>
+    run(async () => {
+      const user = asCaller(ctx.user);
+      const r = await peekUniverseAccess(input.universeId, user);
+      const reviewer =
+        r.access.canManage && hasScope(ctx.user.apiKeyPermissions, 'universes.manage');
+      return listRoyaltyReports(r.id, { licensee: reviewer ? undefined : callerId(user) });
+    })
+  ),
+  // ── Webhooks ─────────────────────────────────────────────────────────
+
+  /**
+   * Your webhooks on this universe. Owners (with universes.manage) can take
+   * owner events; everyone can take events about themselves.
+   */
+  listWebhooks: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>
+    run(async () => {
+      const user = asCaller(ctx.user);
+      const r = await peekUniverseAccess(input.universeId, user);
+      return listWebhooks(r.id, user);
+    })
+  ),
+
+  /** The response carries `secret` once. Keep it to verify X-Loar-Signature. */
+  createWebhook: readProcedure
+    .input(
+      z.object({ universeId, url: z.string().url().max(2000), events: webhookEvents.optional() })
+    )
+    .mutation(({ ctx, input }) =>
+      run(async () => {
+        const user = asCaller(ctx.user);
+        const r = await peekUniverseAccess(input.universeId, user);
+        return createWebhook(r.id, user, {
+          url: input.url,
+          events: input.events,
+          isOwner: managesUniverse(r, ctx.user.apiKeyPermissions),
+        });
+      })
+    ),
+
+  /** Change url or events, switch it on or off, or rotate the secret. */
+  updateWebhook: readProcedure
+    .input(
+      z.object({
+        universeId,
+        webhookId,
+        url: z.string().url().max(2000).optional(),
+        events: webhookEvents.optional(),
+        active: z.boolean().optional(),
+        rotateSecret: z.boolean().optional(),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      run(async () => {
+        const user = asCaller(ctx.user);
+        const r = await peekUniverseAccess(input.universeId, user);
+        const { universeId: _u, webhookId: hookId, ...patch } = input;
+        return updateWebhook(
+          r.id,
+          user,
+          hookId,
+          patch,
+          managesUniverse(r, ctx.user.apiKeyPermissions)
+        );
+      })
+    ),
+
+  deleteWebhook: readProcedure
+    .input(z.object({ universeId, webhookId }))
+    .mutation(({ ctx, input }) =>
+      run(() => deleteWebhook(input.universeId, asCaller(ctx.user), input.webhookId))
+    ),
+
+  /** Queue a signed `ping` delivery to check your receiver. */
+  testWebhook: readProcedure
+    .input(z.object({ universeId, webhookId }))
+    .mutation(({ ctx, input }) =>
+      run(() => testWebhook(input.universeId, asCaller(ctx.user), input.webhookId))
     ),
 });

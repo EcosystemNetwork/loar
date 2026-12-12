@@ -40,7 +40,7 @@ function getConnectionOpts() {
 const DELIVERY_TIMEOUT_MS = 10_000;
 
 async function deliver(job: Job<WebhookJobData, WebhookJobResult>): Promise<WebhookJobResult> {
-  const { url, event, payload, clientToken, ownerUid } = job.data;
+  const { url, event, payload, clientToken, ownerUid, signingKeyContext } = job.data;
 
   // Re-resolve the hostname at delivery time and reject if it now points at
   // a private IP or metadata endpoint. Registration-time validation alone is
@@ -63,7 +63,7 @@ async function deliver(job: Job<WebhookJobData, WebhookJobResult>): Promise<Webh
   });
 
   const timestampSec = Math.floor(Date.now() / 1000);
-  const signature = signWebhookBody(body, timestampSec);
+  const signature = signWebhookBody(body, timestampSec, signingKeyContext);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DELIVERY_TIMEOUT_MS);
@@ -77,6 +77,8 @@ async function deliver(job: Job<WebhookJobData, WebhookJobResult>): Promise<Webh
         'X-Loar-Event': event,
         'X-Loar-Signature': signature,
         'X-Loar-Timestamp': String(timestampSec),
+        // Same on every retry of one delivery, so receivers can dedupe.
+        'X-Loar-Delivery': String(job.id ?? ''),
       },
       body,
       signal: controller.signal,
@@ -102,6 +104,45 @@ async function deliver(job: Job<WebhookJobData, WebhookJobResult>): Promise<Webh
   }
 }
 
+// ── Subscription bookkeeping ───────────────────────────────────────────
+
+/** Turn an endpoint off after this many deliveries in a row fail for good. */
+const DISABLE_AFTER_FINAL_FAILURES = 25;
+
+async function recordOutcome(
+  data: WebhookJobData,
+  outcome: { ok: true; statusCode?: number } | { ok: false; error: string }
+): Promise<void> {
+  if (!data.subscriptionPath) return;
+  try {
+    const { db } = await import('../lib/firebase');
+    if (!db) return;
+    const ref = db.doc(data.subscriptionPath);
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return;
+      const now = new Date();
+      if (outcome.ok) {
+        tx.update(ref, {
+          consecutiveFailures: 0,
+          lastDelivery: { at: now, ok: true, statusCode: outcome.statusCode ?? null, error: null },
+        });
+        return;
+      }
+      const failures = Number(snap.data()?.consecutiveFailures ?? 0) + 1;
+      tx.update(ref, {
+        consecutiveFailures: failures,
+        lastDelivery: { at: now, ok: false, statusCode: null, error: outcome.error.slice(0, 300) },
+        ...(failures >= DISABLE_AFTER_FINAL_FAILURES
+          ? { active: false, disabledReason: 'too_many_failures', updatedAt: now }
+          : {}),
+      });
+    });
+  } catch (err) {
+    console.error('[webhook] could not record delivery outcome:', err);
+  }
+}
+
 // ── Worker Bootstrap ───────────────────────────────────────────────────
 
 let worker: Worker<WebhookJobData, WebhookJobResult> | null = null;
@@ -123,6 +164,7 @@ export function startWebhookWorker(): Worker<WebhookJobData, WebhookJobResult> {
     console.error(
       `${prefix} ${job.data.event} → ${job.data.url} (attempt ${job.attemptsMade}): ${err.message}`
     );
+    if (final) void recordOutcome(job.data, { ok: false, error: err.message });
   });
 
   worker.on('completed', (job, result) => {
@@ -130,6 +172,7 @@ export function startWebhookWorker(): Worker<WebhookJobData, WebhookJobResult> {
       `[webhook delivered] ${job.data.event} → ${job.data.url} ` +
         `(HTTP ${result.statusCode}, attempts=${result.attempts})`
     );
+    void recordOutcome(job.data, { ok: true, statusCode: result.statusCode });
   });
 
   console.error(`Webhook worker started (concurrency=${concurrency})`);

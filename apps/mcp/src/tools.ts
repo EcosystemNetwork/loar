@@ -1415,6 +1415,81 @@ const universeRequestAccess: ToolDefinition = {
   handler: async (client, args) => client.mutate('universeApi.requestAccess', args),
 };
 
+const universeAcceptTerms: ToolDefinition = {
+  name: 'loar_universe_accept_terms',
+  description:
+    "Accept a universe's usage terms (commercial use, royalty, credit, what is covered). Read them first from loar_universe_access or the manifest's license block; assets are withheld until the current termsId is accepted. Only accept terms the user has agreed to.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId: { type: 'string', description: 'Universe ID or address' },
+      termsId: { type: 'string', description: 'The termsId shown in the license block' },
+    },
+    required: ['universeId', 'termsId'],
+  },
+  handler: async (client, args) => client.mutate('universeApi.acceptTerms', args),
+};
+
+const universeListOffers: ToolDefinition = {
+  name: 'loar_universe_list_offers',
+  description:
+    "License offers for using a universe's IP in a game: price in wei, duration, payout address, and usage terms.",
+  inputSchema: {
+    type: 'object',
+    properties: { universeId: { type: 'string', description: 'Universe ID or address' } },
+    required: ['universeId'],
+  },
+  handler: async (client, args) => client.query('universeApi.listOffers', args),
+};
+
+const universeBuyLicense: ToolDefinition = {
+  name: 'loar_universe_buy_license',
+  description:
+    "Record the purchase of a universe license offer. For a priced offer the user must first send priceWei to the offer's payoutAddress from their own wallet; pass that txHash. The server verifies it. Free offers need no txHash. Only do this when the user has agreed to buy.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId: { type: 'string', description: 'Universe ID or address' },
+      offerId: { type: 'string', description: 'Offer to buy' },
+      txHash: { type: 'string', description: 'Payment transaction hash (priced offers)' },
+    },
+    required: ['universeId', 'offerId'],
+  },
+  handler: async (client, args) => client.mutate('universeApi.buyLicense', args),
+};
+
+const universeReportRoyalty: ToolDefinition = {
+  name: 'loar_universe_report_royalty',
+  description:
+    "Report a royalty period for a universe license and the on-chain royalty payment the user already sent to the universe's payout address.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId: { type: 'string', description: 'Universe ID or address' },
+      periodStart: { type: 'string', description: 'ISO date-time' },
+      periodEnd: { type: 'string', description: 'ISO date-time' },
+      grossRevenue: {
+        type: 'string',
+        description: 'What the work earned in the period, e.g. 1250.00',
+      },
+      currency: { type: 'string', description: 'Currency of grossRevenue, e.g. USD' },
+      amountWei: { type: 'string', description: 'Royalty paid, in wei' },
+      txHash: { type: 'string', description: 'Royalty payment transaction hash' },
+      notes: { type: 'string', description: 'Optional notes' },
+    },
+    required: [
+      'universeId',
+      'periodStart',
+      'periodEnd',
+      'grossRevenue',
+      'currency',
+      'amountWei',
+      'txHash',
+    ],
+  },
+  handler: async (client, args) => client.mutate('universeApi.reportRoyalty', args),
+};
+
 const universeSubmit: ToolDefinition = {
   name: 'loar_universe_submit',
   description:
@@ -1483,6 +1558,64 @@ const universeListSubmissions: ToolDefinition = {
   handler: async (client, args) => client.query('universeApi.listSubmissions', args),
 };
 
+const universeCreateWebhook: ToolDefinition = {
+  name: 'loar_universe_create_webhook',
+  description:
+    'Register an https endpoint that LOAR POSTs to when something happens in a universe, instead of polling. The owner can take owner events (submission.created, access.requested, license.purchased, royalty.reported, terms.accepted, submission.withdrawn); anyone can take events about themselves (submission.reviewed, grant.updated). The response includes `secret` once: the receiver checks X-Loar-Signature = sha256=HMAC(secret, `${X-Loar-Timestamp}.${body}`).',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId: { type: 'string', description: 'Universe ID or address' },
+      url: { type: 'string', description: 'https endpoint that receives the events' },
+      events: {
+        type: 'array',
+        description: 'Events to receive. Default: every event you may have.',
+        items: {
+          type: 'string',
+          enum: [
+            'submission.created',
+            'submission.withdrawn',
+            'access.requested',
+            'terms.accepted',
+            'license.purchased',
+            'royalty.reported',
+            'submission.reviewed',
+            'grant.updated',
+          ],
+        },
+      },
+    },
+    required: ['universeId', 'url'],
+  },
+  handler: async (client, args) => client.mutate('universeApi.createWebhook', args),
+};
+
+const universeListWebhooks: ToolDefinition = {
+  name: 'loar_universe_list_webhooks',
+  description:
+    'List your webhooks on a universe, with their events, whether they are on, and how the last delivery went.',
+  inputSchema: {
+    type: 'object',
+    properties: { universeId: { type: 'string', description: 'Universe ID or address' } },
+    required: ['universeId'],
+  },
+  handler: async (client, args) => client.query('universeApi.listWebhooks', args),
+};
+
+const universeDeleteWebhook: ToolDefinition = {
+  name: 'loar_universe_delete_webhook',
+  description: 'Delete one of your webhooks on a universe. Deliveries to it stop.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId: { type: 'string', description: 'Universe ID or address' },
+      webhookId: { type: 'string', description: 'Webhook ID (whk_…)' },
+    },
+    required: ['universeId', 'webhookId'],
+  },
+  handler: async (client, args) => client.mutate('universeApi.deleteWebhook', args),
+};
+
 // ── Annotations ────────────────────────────────────────────────────────
 //
 // Hints that let MCP clients decide what to auto-approve and what to confirm
@@ -1518,6 +1651,8 @@ const READ_ONLY = new Set([
   'loar_universe_access',
   'loar_universe_manifest',
   'loar_universe_list_submissions',
+  'loar_universe_list_offers',
+  'loar_universe_list_webhooks',
 ]);
 
 const DESTRUCTIVE = new Set([
@@ -1529,6 +1664,9 @@ const DESTRUCTIVE = new Set([
   'loar_mint_content_nft',
   'loar_create_api_key',
   'loar_ens_claim_agent_subname',
+  // Pays nothing itself, but records a purchase against an on-chain payment.
+  'loar_universe_buy_license',
+  'loar_universe_delete_webhook',
 ]);
 
 /** Tools that reach outside LOAR: chains, ENS, external URLs. */
@@ -1538,6 +1676,9 @@ const OPEN_WORLD = new Set([
   'loar_uniswap_swap_to_loar',
   'loar_arc_pay',
   'loar_arc_balance',
+  'loar_universe_buy_license',
+  'loar_universe_accept_terms',
+  'loar_universe_report_royalty',
   'loar_ens_resolve',
   'loar_ens_agent_card',
   'loar_ens_claim_agent_subname',
@@ -1547,7 +1688,11 @@ const OPEN_WORLD = new Set([
   'loar_zai_seed_from_url',
 ]);
 
-const IDEMPOTENT = new Set(['loar_cancel_generation', 'loar_universe_accept_terms']);
+const IDEMPOTENT = new Set([
+  'loar_cancel_generation',
+  'loar_universe_accept_terms',
+  'loar_universe_delete_webhook',
+]);
 
 function titleFromName(name: string): string {
   const words = name.replace(/^loar_/, '').split('_');
@@ -1648,6 +1793,13 @@ const TOOLS: ToolDefinition[] = [
   universeRequestAccess,
   universeSubmit,
   universeListSubmissions,
+  universeAcceptTerms,
+  universeListOffers,
+  universeBuyLicense,
+  universeReportRoyalty,
+  universeCreateWebhook,
+  universeListWebhooks,
+  universeDeleteWebhook,
   // Creation (genre presets, editing, episodes, music)
   ...CREATION_TOOLS,
 ];

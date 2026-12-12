@@ -53,6 +53,11 @@ export const API_KEY_SCOPES = {
   // Owner side: approve submissions, grant/revoke collaborator access, and
   // change the universe's API settings.
   'universes.manage': 'Review submissions and manage API access for universes you own',
+  // Buy universe licenses and report royalties. LOAR never moves funds for
+  // this: the key holder pays on-chain from their own wallet and passes the
+  // txHash, which the server verifies against the offer price.
+  'universes.license':
+    'Buy universe licenses and report royalties (you pay on-chain from your wallet)',
 
   // Payments — moves USDC out of the PLATFORM signer on Arc (arc.pay).
   // Never granted to self-registered agent keys; agents pay from their own

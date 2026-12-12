@@ -53,6 +53,7 @@ import {
   DollarSign,
   Palette,
   GitBranch,
+  Gamepad2,
   Box,
 } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
@@ -563,6 +564,22 @@ export function UniverseSidebar({
                       >
                         <Sparkles className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-cyan-600 dark:text-cyan-400" />
                         Gen Config
+                      </Button>
+                    </Link>
+                  </div>
+                )}
+
+                {/* Game & Artist API — owners decide who can build with the universe */}
+                {isAdmin && (
+                  <div>
+                    <Link to="/universe/$id/api" params={{ id: universeIdOrAddress || '' }}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full bg-gradient-to-r from-violet-50 to-indigo-50 dark:from-violet-950/30 dark:to-indigo-950/30 hover:from-violet-100 hover:to-indigo-100 dark:hover:from-violet-950/50 dark:hover:to-indigo-950/50 border-violet-200 dark:border-violet-800 transition-all duration-300 group/btn h-10"
+                      >
+                        <Gamepad2 className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-violet-600 dark:text-violet-400" />
+                        Game &amp; Artist API
                       </Button>
                     </Link>
                   </div>

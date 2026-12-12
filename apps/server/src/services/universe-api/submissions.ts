@@ -25,7 +25,7 @@ export const SUBMISSION_KINDS = ['image', 'model', 'audio', 'entity'] as const;
 export type SubmissionKind = (typeof SUBMISSION_KINDS)[number];
 export const AUDIO_ROLES = ['voice', 'sfx', 'music', 'ambience'] as const;
 export type AudioRole = (typeof AUDIO_ROLES)[number];
-export type SubmissionStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
+export type SubmissionStatus = 'pending' | 'reviewing' | 'approved' | 'rejected' | 'withdrawn';
 
 export const MAX_PENDING_PER_SUBMITTER = 25;
 
@@ -282,6 +282,17 @@ export async function reviewSubmission(
   const reviewerId = callerId(reviewer);
   const now = new Date();
 
+  // Claim the submission so two reviewers (or a double-click) cannot both
+  // apply it. Only the call that flips pending → reviewing goes on.
+  await requireDb().runTransaction(async (tx) => {
+    const fresh = await tx.get(ref);
+    const status = fresh.data()?.status;
+    if (status !== 'pending') {
+      throw new UniverseApiError('CONFLICT', `Submission is already ${status ?? 'gone'}`);
+    }
+    tx.update(ref, { status: 'reviewing', updatedAt: now });
+  });
+
   if (input.decision === 'reject') {
     const review = { by: reviewerId, at: now, note: input.note ?? null, appliedTo: null };
     await ref.update({ status: 'rejected', review, updatedAt: now });
@@ -391,6 +402,8 @@ export async function reviewSubmission(
       appliedTo = entityId;
     }
   } catch (err) {
+    // Put it back in the queue so the owner can retry or reject.
+    await ref.update({ status: 'pending', updatedAt: new Date() }).catch(() => undefined);
     if (err instanceof UniverseApiError) throw err;
     if (err instanceof PipelineError) throw new UniverseApiError(err.code, err.message);
     throw new UniverseApiError(

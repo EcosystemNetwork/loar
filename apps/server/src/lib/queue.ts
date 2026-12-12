@@ -113,10 +113,21 @@ export interface WebhookJobData {
   url: string;
   /** Idempotency token echoed back so receivers can dedupe. */
   clientToken?: string;
-  /** Terminal job state this webhook reports. */
-  event: 'job.completed' | 'job.failed' | 'job.cancelled';
+  /**
+   * What this webhook reports: a terminal job state, or a Universe API
+   * event such as `submission.created` (services/universe-api/webhooks.ts).
+   */
+  event: 'job.completed' | 'job.failed' | 'job.cancelled' | `universe.${string}`;
   /** Arbitrary body serialized as the webhook payload. */
   payload: Record<string, unknown>;
+  /**
+   * Sign with a per-endpoint key derived from this context instead of the
+   * platform key, so a third-party receiver can verify with its own secret.
+   * See deriveWebhookSecret in lib/webhooks.ts.
+   */
+  signingKeyContext?: string;
+  /** Firestore doc path of the subscription, for delivery bookkeeping. */
+  subscriptionPath?: string;
 }
 
 export interface WebhookJobResult {
