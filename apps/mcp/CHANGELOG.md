@@ -2,6 +2,36 @@
 
 All notable changes to `@loar/mcp-server`.
 
+## 0.3.0 — 2026-12-12
+
+### Fixed
+
+- `loar_generate_3d` called `threed.textToPreview` / `threed.imageToModel`, which do not exist, so every call failed. It now calls `threed.textTo3DPreview` / `threed.imageTo3D` and takes `imageUrls` (1–4) and `quality`; a single `imageUrl` is still accepted.
+- `loar_generate_image` sent `count` / `aspectRatio`, which the server ignored. It now sends `numImages` / `imageSize`, and offers the sizes the server accepts (`portrait_9_16` did not exist). The old names are still mapped.
+- `loar_universe_manifest.kinds` was an array schema without `items`, which strict clients reject.
+- `loar_generate_sound_effect` sent `prompt`; the server reads `text`, so every call failed validation. It now takes `text` (`prompt` still mapped).
+- `loar_create_asset_pack` could never succeed: the server requires `entityKind`, `entityName` and `entityDescription`. The tool now looks them up with `entities.get`.
+- `loar_create_content` could never succeed: the server requires `classification` and an `ipDeclaration`. `classification` is now required and the declaration is built from it (plus optional `license` and `usesCopyrightedMaterial`). `mediaType` offers the server's values (`model` → `3d`).
+- Enums advertised from the server's schemas: entity kinds (list + manifest), pack capabilities, agent permissions, TTS models.
+- Error text is the server's message (zod issues flattened to `path: message`), not the raw tRPC JSON envelope. HTTP 409 now reports `CONFLICT` instead of `INTERNAL_ERROR`.
+
+### Added
+
+- Tool annotations on every tool (`title`, `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) so clients can auto-approve reads and confirm payments, swaps, mints, licence purchases and key creation.
+- Server `instructions` sent at initialize: credits, jobs, resources, the 3D character flow, and which tools need explicit user intent.
+- Tripo character tools: `loar_entity_to_3d`, `loar_make_character_puppet`, `loar_rig_character`, `loar_animate_character`, `loar_animation_catalog`. They return a `jobId` that `loar_get_job_status` and progress streaming already understand.
+- Address format checks also cover `to`, `tokenIn` and `tokenOut`.
+
+### Changed
+
+- List and flag inputs are real arrays and booleans in the schemas (`capabilities`, `permissions`, `specialties`, `imageUrls`, `persist`, `withAudio`). Comma-separated strings and `"true"`/`"false"` still work.
+- `loar_zai_generate_video` description now names Veo 3.1, which is what the server runs.
+- `@modelcontextprotocol/sdk` range corrected to `^1.29.0` (the version actually installed) in this package and the gateway.
+
+### Removed
+
+- `loar_propose_collab` and `loar_record_collab_episode`: there is no `collabs` router on the server, so they always returned 404.
+
 ## 0.2.0 — 2026-04-19
 
 First public release. Production-hardened from the hackathon stdio prototype.

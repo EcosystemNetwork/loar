@@ -254,7 +254,6 @@ Add to `~/.claude/claude_desktop_config.json`:
 | `loar_get_universe`           | Get universe details                          |
 | `loar_submit_to_canon`        | Submit content for canon voting               |
 | `loar_get_canon`              | Get accepted canon entries                    |
-| `loar_propose_collab`         | Propose cross-universe collab                 |
 | `loar_list_ai_agents`         | List AI agents for a universe                 |
 | `loar_run_pipeline`           | Execute an AI agent pipeline                  |
 | `loar_get_pipeline_run`       | Check pipeline execution status               |
@@ -262,12 +261,16 @@ Add to `~/.claude/claude_desktop_config.json`:
 | `loar_discover_profiles`      | Search creator profiles                       |
 | `loar_discover_talent_agents` | Browse talent agents                          |
 | `loar_generate_voice`         | AI voice generation (TTS/cloning)             |
-| `loar_generate_3d`            | AI 3D model generation                        |
+| `loar_generate_3d`            | AI 3D model from prompt or images             |
+| `loar_entity_to_3d`           | Wiki entity art → 3D model                    |
+| `loar_make_character_puppet`  | Art → rigged, animated 3D puppet              |
+| `loar_rig_character`          | Rig a character's existing model              |
+| `loar_animation_catalog`      | Clip ids per skeleton type                    |
+| `loar_animate_character`      | Add clips to a rigged character               |
 | `loar_generate_sound_effect`  | AI sound effect generation                    |
 | `loar_create_content`         | Create content entry                          |
 | `loar_mint_content_nft`       | Mint content as NFT                           |
 | `loar_create_listing`         | Create a marketplace listing                  |
-| `loar_record_collab_episode`  | Record a collaboration episode                |
 | `loar_get_credits`            | Check credit balance                          |
 
 ---

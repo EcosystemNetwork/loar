@@ -64,6 +64,21 @@ function isCliEntrypoint(): boolean {
   }
 }
 
+export const SERVER_VERSION = '0.3.0';
+
+/**
+ * Sent to the client at initialize. Hosts put this in the model's context,
+ * so it carries the rules an agent needs before its first call.
+ */
+export const SERVER_INSTRUCTIONS = `LOAR: tokenized AI story universes (characters, places, lore) plus AI image, video, voice and 3D generation.
+
+- Generation spends the user's credits. Check loar_get_credits before large or batch work, and tell the user what a job will make before starting it. INSUFFICIENT_CREDITS means they need to buy credits, not that you should retry.
+- Generation tools return a jobId (or generationId). Ask the client for progress, or call loar_get_job_status once when the user asks; do not poll in a loop. loar_cancel_generation stops a job and refunds unused credits.
+- Universes and entities are also readable as resources (loar://universe/<id>, loar://entity/<id>) without spending anything.
+- For characters in 3D: loar_entity_to_3d (model), loar_rig_character or loar_make_character_puppet (rig), loar_animation_catalog then loar_animate_character (clips).
+- Game devs and artists working with someone else's universe: start with loar_universe_access, then loar_universe_manifest.
+- Swaps, payments, minting, licence purchases, accepting terms and creating API keys move money or grant rights. Do them only when the user has asked for that exact action.`;
+
 // ── Input Size Validation (defense-in-depth) ───────────────────────────
 
 const MAX_STRING_LENGTH = 10_000; // 10 KB per string field
@@ -91,6 +106,7 @@ type ErrorCode =
   | 'INVALID_INPUT'
   | 'UPSTREAM_TIMEOUT'
   | 'NOT_FOUND'
+  | 'CONFLICT'
   | 'FORBIDDEN'
   | 'UNKNOWN_TOOL'
   | 'INTERNAL_ERROR';
@@ -217,8 +233,10 @@ export function setupHandlers(server: Server, client: LoarClient) {
     return {
       tools: ALL_TOOLS.map((tool) => ({
         name: tool.name,
+        ...(tool.annotations?.title ? { title: tool.annotations.title } : {}),
         description: tool.description,
         inputSchema: tool.inputSchema,
+        ...(tool.annotations ? { annotations: tool.annotations } : {}),
       })),
     };
   });
@@ -295,12 +313,16 @@ export function setupHandlers(server: Server, client: LoarClient) {
     // Validate Ethereum addresses in input (format-level check only; the server
     // does its own checksum + existence checks)
     const ETH_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+    const ADDRESS_KEYS = new Set([
+      'universeAddress',
+      'address',
+      'walletAddress',
+      'to',
+      'tokenIn',
+      'tokenOut',
+    ]);
     for (const [key, value] of Object.entries(inputArgs)) {
-      if (
-        (key === 'universeAddress' || key === 'address' || key === 'walletAddress') &&
-        typeof value === 'string' &&
-        !ETH_ADDRESS_RE.test(value)
-      ) {
+      if (ADDRESS_KEYS.has(key) && typeof value === 'string' && !ETH_ADDRESS_RE.test(value)) {
         return errorResponse(`Invalid Ethereum address for "${key}": ${value}`, 'INVALID_INPUT');
       }
     }
@@ -344,13 +366,14 @@ export function createServer(): Server {
   return new Server(
     {
       name: 'loar',
-      version: '0.2.0',
+      version: SERVER_VERSION,
     },
     {
       capabilities: {
         tools: {},
         resources: {},
       },
+      instructions: SERVER_INSTRUCTIONS,
     }
   );
 }
@@ -362,7 +385,7 @@ async function startStdio(client: LoarClient, upstreamUrl: string) {
   setupHandlers(server, client);
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error(`LOAR MCP Server v0.2.0 started (stdio, upstream: ${upstreamUrl})`);
+  console.error(`LOAR MCP Server v${SERVER_VERSION} started (stdio, upstream: ${upstreamUrl})`);
 }
 
 /**
@@ -462,7 +485,7 @@ async function startSse(
     if (req.method === 'GET' && url.pathname === '/health') {
       res
         .writeHead(200, { 'Content-Type': 'application/json' })
-        .end(JSON.stringify({ ok: true, sessions: sessions.size, version: '0.2.0' }));
+        .end(JSON.stringify({ ok: true, sessions: sessions.size, version: SERVER_VERSION }));
       return;
     }
 
@@ -470,7 +493,9 @@ async function startSse(
   });
 
   httpServer.listen(cfg.port, cfg.host, () => {
-    console.error(`LOAR MCP Server v0.2.0 (SSE) listening on http://${cfg.host}:${cfg.port}`);
+    console.error(
+      `LOAR MCP Server v${SERVER_VERSION} (SSE) listening on http://${cfg.host}:${cfg.port}`
+    );
     console.error(`  Upstream: ${cfg.upstreamUrl}`);
     console.error(`  Agents connect to: http://${cfg.host}:${cfg.port}/sse`);
     console.error(`  Health:            http://${cfg.host}:${cfg.port}/health`);

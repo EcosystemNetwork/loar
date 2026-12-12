@@ -104,10 +104,6 @@ Add to `~/.claude/claude_desktop_config.json`:
 - `loar_submit_to_canon` — Submit content for canon voting
 - `loar_get_canon` — Get accepted canon entries
 
-### Collaborations
-
-- `loar_propose_collab` — Propose cross-universe collab
-
 ### Profiles & Discovery
 
 - `loar_get_profile` — Get user profile
@@ -116,15 +112,22 @@ Add to `~/.claude/claude_desktop_config.json`:
 ### Media Generation (Extended)
 
 - `loar_generate_voice` — AI voice generation (TTS/cloning)
-- `loar_generate_3d` — AI 3D model generation
+- `loar_generate_3d` — AI 3D model from a prompt or 1–4 reference images
 - `loar_generate_sound_effect` — AI sound effect generation
+
+### Characters in 3D (Tripo)
+
+- `loar_entity_to_3d` — Wiki entity art → 3D model on the entity
+- `loar_make_character_puppet` — Art → rigged, animated puppet in one job
+- `loar_rig_character` — Rig a character's existing model
+- `loar_animation_catalog` — Clip ids a skeleton type accepts
+- `loar_animate_character` — Add motion clips to a rigged character
 
 ### Content & Commerce
 
 - `loar_create_content` — Create content entry
 - `loar_mint_content_nft` — Mint content as NFT
 - `loar_create_listing` — Create a marketplace listing
-- `loar_record_collab_episode` — Record a collaboration episode
 
 ### Credits
 
