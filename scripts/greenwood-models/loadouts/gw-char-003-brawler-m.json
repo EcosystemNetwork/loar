@@ -1,0 +1,24 @@
+{
+  "garments": {
+    "shirt": {
+      "colors": [
+        [0.06, 0.1, 0.04],
+        [0.04, 0.07, 0.03]
+      ],
+      "hem": 0.14,
+      "flare": 0.25
+    },
+    "trousers": {
+      "colors": [
+        [0.12, 0.07, 0.04],
+        [0.08, 0.05, 0.03]
+      ]
+    }
+  },
+  "items": {
+    "back": "gw-058-half-cape",
+    "main_hand": "gw-018-dagger",
+    "quiver": "gw-064-hip-quiver",
+    "feet": "gw-054-wrapped-foot-cloths"
+  }
+}

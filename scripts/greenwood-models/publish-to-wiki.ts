@@ -17,6 +17,10 @@
  * to the existing canon outlaw entity of the same name (created from the canon
  * if missing), keeping its other metadata.
  *
+ * --rigged uploads each <dir>/<id>/rigged.glb (from rig.py) and sets the entity's
+ * metadata.puppet (riggedModelUrl, rigType, rigTaskId), the fields rigModelPipeline
+ * writes, on the entity matched by metadata.greenwood.id. Default dir: characters.
+ *
  * --characters --dir=lore-characters publishes the named lore cast (Wren Ashby, ...) from
  * lore-characters.json onto their existing wiki entities.
  */
@@ -29,7 +33,8 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 const args = process.argv.slice(2);
 const LIVE = args.includes('--live');
 const COMMIT = args.includes('--commit');
-const CHARACTERS = args.includes('--characters');
+const RIGGED = args.includes('--rigged');
+const CHARACTERS = args.includes('--characters') || RIGGED;
 // --replace=gw-char-036-archer-m,...: re-point entities that already have a model
 // to the model now on disk, and refresh their traits/description from the roster.
 const REPLACE = new Set(
@@ -37,6 +42,8 @@ const REPLACE = new Set(
     .split(',')
     .filter(Boolean)
 );
+// --replace=all re-points every entity (e.g. after regenerating the bodies).
+const replacing = (id: string) => REPLACE.has('all') || REPLACE.has(id);
 if (LIVE) {
   // Same switch as scripts/create-greenwood-offchain.ts: .env targets the emulator.
   delete process.env.FIRESTORE_EMULATOR_HOST;
@@ -74,6 +81,9 @@ interface ItemMeta {
   prompt: string;
   task_id: string;
   credits_consumed?: number;
+  /** Written by rig.py. */
+  rig?: { task_id: string; rig_type: string; model: string; spec: string };
+  rigged_glb_url?: string;
   /** Firebase Storage URLs, written back after upload. */
   glb_url?: string;
   thumbnail_url?: string | null;
@@ -125,13 +135,17 @@ async function main() {
   const have = new Set(
     existing.docs.map((d) => (d.data().metadata?.greenwood?.id as string | undefined) ?? '')
   );
+  if (RIGGED) {
+    await publishRigged(items, existing.docs, storage, LIVE ? `LIVE (${projectId})` : 'EMULATOR');
+    return;
+  }
   // Characters: the canon outlaw entity with the same name, if any.
   const byName = new Map(
     existing.docs.filter((d) => d.data().kind === 'person').map((d) => [d.data().name as string, d])
   );
   const todo = items.filter((i) =>
     CHARACTERS
-      ? REPLACE.has(i.meta.id) || !byName.get(i.meta.name)?.data().metadata?.model3d?.glbUrl
+      ? replacing(i.meta.id) || !byName.get(i.meta.name)?.data().metadata?.model3d?.glbUrl
       : !have.has(i.meta.id)
   );
 
@@ -185,7 +199,7 @@ async function main() {
     if (CHARACTERS) {
       const doc = byName.get(meta.name);
       if (doc) {
-        const rosterSample = REPLACE.has(meta.id) ? ROSTER.find((r) => r.name === meta.name) : null;
+        const rosterSample = replacing(meta.id) ? ROSTER.find((r) => r.name === meta.name) : null;
         const rosterSeed = rosterSample ? sampleSeed(rosterSample) : null;
         await doc.ref.update({
           ...(rosterSeed
@@ -275,6 +289,76 @@ async function main() {
     console.log(`  ✔ ${meta.name} → entity ${id}`);
   }
   console.log(`\nDone. Wiki: https://loar.fun/universe/${UNIVERSE_ID}`);
+}
+
+type Doc = FirebaseFirestore.QueryDocumentSnapshot;
+
+async function publishRigged(
+  items: { dir: string; meta: ItemMeta }[],
+  docs: Doc[],
+  storage: {
+    upload(buf: Buffer, name: string): Promise<string>;
+    getPublicUrl(key: string): string;
+  },
+  target: string
+) {
+  // By metadata.greenwood.id, else the person entity with the same name (lore cast).
+  const ids = new Map(docs.map((d) => [d.data().metadata?.greenwood?.id as string, d]));
+  const names = new Map(
+    docs.filter((d) => d.data().kind === 'person').map((d) => [d.data().name as string, d])
+  );
+  const nameOf = new Map(items.map((i) => [i.meta.id, i.meta.name]));
+  const byGwId = {
+    get: (id: string) => ids.get(id) ?? names.get(nameOf.get(id) ?? ''),
+    has: (id: string) => !!(ids.get(id) ?? names.get(nameOf.get(id) ?? '')),
+  };
+  const rigged = items.filter((i) => i.meta.rig && existsSync(path.join(i.dir, 'rigged.glb')));
+  const todo = rigged.filter(
+    (i) =>
+      replacing(i.meta.id) ||
+      byGwId.get(i.meta.id)?.data().metadata?.puppet?.rigTaskId !== i.meta.rig!.task_id
+  );
+  const orphans = todo.filter((i) => !byGwId.has(i.meta.id));
+  console.log(`Target:   ${target}`);
+  console.log(
+    `Rigged:   ${rigged.length} on disk, ${rigged.length - todo.length} already in wiki, ${todo.length} to publish`
+  );
+  for (const { meta } of todo)
+    console.log(
+      `  + ${meta.id}  ${meta.name}${byGwId.has(meta.id) ? '' : '  (NO ENTITY: publish --characters first)'}`
+    );
+  if (!COMMIT) {
+    console.log('\nDry run: re-run with --commit to upload and update entities.');
+    return;
+  }
+  for (const { dir, meta } of todo) {
+    const doc = byGwId.get(meta.id);
+    if (!doc) continue;
+    const url =
+      meta.rigged_glb_url ??
+      storage.getPublicUrl(
+        await storage.upload(readFileSync(path.join(dir, 'rigged.glb')), `${meta.id}-rigged.glb`)
+      );
+    writeFileSync(
+      path.join(dir, 'meta.json'),
+      JSON.stringify({ ...meta, rigged_glb_url: url }, null, 2) + '\n'
+    );
+    const now = new Date();
+    await doc.ref.update({
+      'metadata.puppet.riggedModelUrl': url,
+      'metadata.puppet.webRiggedModelUrl': null,
+      'metadata.puppet.rigType': meta.rig!.rig_type,
+      'metadata.puppet.rigSpec': meta.rig!.spec,
+      'metadata.puppet.rigTaskId': meta.rig!.task_id,
+      'metadata.puppet.provider': 'tripo',
+      'metadata.puppet.riggedFrom': meta.glb_url ?? null,
+      'metadata.puppet.generatedAt': now,
+      updatedAt: now,
+    });
+    console.log(`  ✔ ${meta.name} → rigged (${doc.id})`);
+  }
+  if (orphans.length)
+    console.log(`\n${orphans.length} rigged models had no wiki entity (skipped).`);
 }
 
 main().catch((err) => {
