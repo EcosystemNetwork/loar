@@ -8,6 +8,7 @@
 
 import { createFileRoute, Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { UniverseUnavailable } from '@/components/UniverseUnavailable';
 import { useMemo, useRef, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -60,6 +61,9 @@ function WatchPage() {
     queryKey: ['universe', 'watch', idLower],
     queryFn: () =>
       trpcClient.universes.get.query({ id: idLower }).then((r: any) => (r?.data ?? r) as any),
+    // A 404 (missing or private) renders <UniverseUnavailable/>; no toast/retries.
+    meta: { silent: true },
+    retry: false,
   });
 
   // Fun-mode universes have no Universe.sol contract — their address field is
@@ -300,14 +304,7 @@ function WatchPage() {
   }
 
   if (!universe) {
-    return (
-      <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-4">
-        <p className="text-lg text-muted-foreground">Universe not found.</p>
-        <Button asChild variant="outline">
-          <Link to="/">Back to home</Link>
-        </Button>
-      </div>
-    );
+    return <UniverseUnavailable />;
   }
 
   const title = universe.name || ponderUniverse?.name || `Universe ${idLower.slice(0, 8)}`;

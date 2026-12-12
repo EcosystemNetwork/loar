@@ -18,7 +18,7 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { protectedProcedure, router } from '../../lib/trpc';
+import { isAdminAddress, protectedProcedure, router } from '../../lib/trpc';
 import { getUniverse, getUniversesByCreator } from '../universes/universes.handlers';
 import { getEntity, getEntitiesByCreator } from '../entities/entities.handlers';
 import { db, firebaseAvailable } from '../../lib/firebase';
@@ -204,7 +204,11 @@ export const mcpRouter = router({
           const uData = (u as any)?.data ?? {};
           const uCreator = (uData.creator as string | undefined)?.toLowerCase();
           const isUniverseOwner = !!callerAddress && !!uCreator && callerAddress === uCreator;
-          if (!isUniverseOwner && (uData.isHidden || uData.isPrivate)) {
+          if (
+            !isUniverseOwner &&
+            !isAdminAddress(callerAddress) &&
+            (uData.isHidden || uData.isPrivate)
+          ) {
             throw new TRPCError({ code: 'NOT_FOUND', message: 'Universe not found' });
           }
           payload = u;
