@@ -248,15 +248,16 @@ const { agentRoutes } = await import('./routes/agents');
 app.route('/api/agents', agentRoutes);
 
 // Universe API — REST mirror of the universeApi tRPC router for game engines
-// and art tools (docs/universe-api.md). Reads are cheap; submissions can carry
-// up to 12MB of base64 and write a review-queue doc, so they get a lower cap.
+// and art tools (docs/universe-api.md). Reads are cheap; writes can carry up
+// to 12MB of base64 (100MB raw on /uploads) and write docs, so they get a
+// lower cap. Uploads also have a per-wallet daily byte allowance.
 app.use('/v1/universes/*', rateLimiter({ windowMs: 60_000, max: 120, name: 'universe-api' }));
 const universeApiWriteLimiter = rateLimiter({
   windowMs: 60_000,
   max: 20,
   name: 'universe-api-write',
 });
-app.on(['POST', 'DELETE'], '/v1/universes/*', universeApiWriteLimiter);
+app.on(['POST', 'PATCH', 'DELETE'], '/v1/universes/*', universeApiWriteLimiter);
 const { universeApiRoutes } = await import('./routes/universe-api');
 app.route('/v1/universes', universeApiRoutes);
 

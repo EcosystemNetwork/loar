@@ -55,11 +55,17 @@ export interface GrantFact {
   status: string;
   permissions: string[];
   expiresAt: Date | null;
+  /** Owner-set usage terms, as stored. Parsed by terms.ts. */
+  terms?: unknown;
 }
 
 export interface LicenseFact {
   dealType: string;
   endTime: Date | null;
+  dealId?: string | null;
+  offerId?: string | null;
+  /** Usage terms frozen on the deal at purchase. Parsed by terms.ts. */
+  terms?: unknown;
 }
 
 export interface AccessFacts {
@@ -204,18 +210,29 @@ async function loadLicense(universeId: string, caller: string, now: Date) {
     .collection('contentDeals')
     .where('universeId', '==', universeId)
     .where('buyerUid', '==', caller)
+    .where('offerKind', '==', 'universe_api')
     .where('status', '==', 'ACTIVE')
-    .limit(20)
+    .limit(50)
     .get();
   let best: LicenseFact | null = null;
   for (const doc of snap.docs) {
     const data = doc.data();
+    // Only universe-wide licenses bought through universeApi.buyLicense count.
+    // A deal for a single piece of content (contentLicensing) licenses that
+    // piece, not the universe's models and characters.
+    if (data.offerKind !== 'universe_api') continue;
     const fact: LicenseFact = {
       dealType: String(data.dealType ?? ''),
       endTime: toDate(data.endTime),
+      dealId: doc.id,
+      offerId: typeof data.offerId === 'string' ? data.offerId : null,
+      terms: data.terms ?? null,
     };
     if (!licenseIsLive(fact, now)) continue;
-    if (fact.dealType === 'BUY') return fact;
+    if (fact.dealType === 'BUY') {
+      best = fact;
+      break;
+    }
     if (!best || (fact.endTime && best.endTime && fact.endTime > best.endTime)) best = fact;
   }
   return best;
@@ -226,6 +243,9 @@ export interface ResolvedUniverse {
   data: Record<string, unknown>;
   access: UniverseAccess;
   settings: UniverseApiSettings;
+  /** The grant or license behind `access`, for working out usage terms. */
+  grant: GrantFact | null;
+  license: LicenseFact | null;
 }
 
 /**
@@ -262,6 +282,7 @@ export async function resolveUniverseAccess(
         status: String(g.status ?? ''),
         permissions: Array.isArray(g.permissions) ? g.permissions.map(String) : [],
         expiresAt: toDate(g.expiresAt),
+        terms: g.terms ?? null,
       };
     }
     if (!isTeam && !grantIsLive(grant, now)) {
@@ -281,7 +302,14 @@ export async function resolveUniverseAccess(
     now,
   });
   if (!access.canRead) throw new UniverseApiError('NOT_FOUND', 'Universe not found');
-  return { id, data, access, settings };
+  return {
+    id,
+    data,
+    access,
+    settings,
+    grant: access.level === 'grant' ? grant : null,
+    license: access.level === 'license' ? license : null,
+  };
 }
 
 /**
@@ -299,6 +327,13 @@ export async function peekUniverseAccess(universeIdRaw: string, user: Caller) {
     const doc = await firestore.collection('cinematicUniverses').doc(id).get();
     const data = (doc.data() ?? {}) as Record<string, unknown>;
     if (!doc.exists || data.isHidden === true || data.isPrivate === true) throw err;
-    return { id, data, access: NONE, settings: readSettings(data) } satisfies ResolvedUniverse;
+    return {
+      id,
+      data,
+      access: NONE,
+      settings: readSettings(data),
+      grant: null,
+      license: null,
+    } satisfies ResolvedUniverse;
   }
 }

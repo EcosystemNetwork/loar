@@ -28,6 +28,8 @@
 | `GET`  | `/images/*`                               | No     | Serve stored images                                                                          |
 | `GET`  | `/api/filecoin/:pieceCid`                 | No     | Stream content from Filecoin by PieceCID                                                     |
 
+The Universe API for game developers and artists (`/v1/universes/*`, tRPC `universeApi.*`) has its own reference: [universe-api.md](universe-api.md).
+
 ### tRPC API
 
 All tRPC procedures are accessed at `/trpc/<procedure>`. The web app uses a tRPC client (`apps/web/src/utils/trpc.ts`).

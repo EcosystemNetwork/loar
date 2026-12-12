@@ -12,6 +12,7 @@ import { LIKENESS_KINDS, REFERENCE_SLOTS } from '../../routers/entities/entities
 import type { UniverseAccess } from './access';
 import { toDate } from './access';
 import { UniverseApiError } from './errors';
+import type { LicenseBlock } from './terms';
 
 export const MANIFEST_SCHEMA_VERSION = 1;
 export const MANIFEST_ENTITY_LIMIT = 1000;
@@ -110,6 +111,8 @@ export interface UniverseManifest {
     isPrivate: boolean;
   };
   access: UniverseAccess;
+  /** What you may do with this IP, and whether you have accepted it. */
+  license: LicenseBlock | null;
   style: {
     styleGuide: string;
     loreRules: Array<{ rule: string; type: string }>;
@@ -284,11 +287,15 @@ export interface BuildManifestInput {
   kinds?: string[];
   includeAssets?: boolean;
   truncated?: boolean;
+  license?: LicenseBlock | null;
   now?: Date;
 }
 
 export function buildManifest(input: BuildManifestInput): UniverseManifest {
-  const withAssets = input.access.canReadAssets && input.includeAssets !== false;
+  const withAssets =
+    input.access.canReadAssets &&
+    input.includeAssets !== false &&
+    input.license?.assetsWithheld !== true;
   const kindFilter = input.kinds?.length ? new Set(input.kinds) : null;
   const entities = input.entities
     .filter((e) => isEntityVisible(e.data))
@@ -348,6 +355,7 @@ export function buildManifest(input: BuildManifestInput): UniverseManifest {
         relations,
         truncated,
         withAssets,
+        termsId: input.license?.termsId ?? null,
       })
     )
     .digest('hex')
@@ -359,6 +367,7 @@ export function buildManifest(input: BuildManifestInput): UniverseManifest {
     generatedAt: (input.now ?? new Date()).toISOString(),
     universe,
     access: input.access,
+    license: input.license ?? null,
     style,
     entities,
     relations,
@@ -377,6 +386,7 @@ export async function loadManifest(args: {
   access: UniverseAccess;
   kinds?: string[];
   includeAssets?: boolean;
+  license?: LicenseBlock | null;
 }): Promise<UniverseManifest> {
   const firestore = requireDb();
   const [entitySnap, relationSnap, genDoc] = await Promise.all([
@@ -402,6 +412,7 @@ export async function loadManifest(args: {
     genConfig: genDoc.exists ? ((genDoc.data() ?? null) as Record<string, unknown> | null) : null,
     kinds: args.kinds,
     includeAssets: args.includeAssets,
+    license: args.license,
     truncated: entitySnap.docs.length > MANIFEST_ENTITY_LIMIT,
   });
 }
@@ -410,11 +421,16 @@ export async function loadManifestEntity(args: {
   universeId: string;
   entityId: string;
   access: UniverseAccess;
+  license?: LicenseBlock | null;
 }): Promise<ManifestEntity> {
   const doc = await requireDb().collection('entities').doc(args.entityId).get();
   const data = (doc.data() ?? {}) as Record<string, any>;
   if (!doc.exists || data.universeAddress !== args.universeId || !isEntityVisible(data)) {
     throw new UniverseApiError('NOT_FOUND', 'Entity not found in this universe');
   }
-  return toManifestEntity(doc.id, data, args.access.canReadAssets);
+  return toManifestEntity(
+    doc.id,
+    data,
+    args.access.canReadAssets && args.license?.assetsWithheld !== true
+  );
 }

@@ -19,6 +19,14 @@ import {
   type UniverseApiSettings,
 } from './access';
 import { UniverseApiError } from './errors';
+import {
+  DEFAULT_GRANT_TERMS,
+  defaultPublicTerms,
+  parseTerms,
+  summarizeTerms,
+  type UsageTerms,
+  type UsageTermsInput,
+} from './terms';
 
 export type GrantStatus = 'pending' | 'active' | 'revoked';
 
@@ -30,6 +38,9 @@ export interface GrantView {
   expiresAt: string | null;
   label: string | null;
   message: string | null;
+  /** What the grantee may do with the IP. */
+  terms: UsageTerms;
+  termsSummary: string;
   createdBy: string | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -51,6 +62,8 @@ function view(data: Record<string, unknown>): GrantView {
     expiresAt: toDate(data.expiresAt)?.toISOString() ?? null,
     label: typeof data.label === 'string' ? data.label : null,
     message: typeof data.message === 'string' ? data.message : null,
+    terms: parseTerms(data.terms, DEFAULT_GRANT_TERMS),
+    termsSummary: summarizeTerms(parseTerms(data.terms, DEFAULT_GRANT_TERMS)),
     createdBy: typeof data.createdBy === 'string' ? data.createdBy : null,
     createdAt: toDate(data.createdAt)?.toISOString() ?? null,
     updatedAt: toDate(data.updatedAt)?.toISOString() ?? null,
@@ -100,6 +113,8 @@ export async function upsertGrant(
     permissions: GrantPermission[];
     expiresAt?: string | null;
     label?: string;
+    /** Omitted: keep the grant's current terms (or the defaults for a new grant). */
+    terms?: UsageTermsInput;
   }
 ): Promise<GrantView> {
   const id = normalizeUniverseId(universeId);
@@ -125,6 +140,9 @@ export async function upsertGrant(
     expiresAt,
     label: input.label?.slice(0, 120) ?? (typeof prior.label === 'string' ? prior.label : null),
     message: typeof prior.message === 'string' ? prior.message : null,
+    // Store the full terms, not the patch, so the grant reads the same even
+    // if the defaults change later.
+    terms: parseTerms(input.terms ?? {}, parseTerms(prior.terms, DEFAULT_GRANT_TERMS)),
     createdBy: typeof prior.createdBy === 'string' ? prior.createdBy : callerId(owner),
     approvedBy: callerId(owner),
     createdAt: prior.createdAt ?? now,
@@ -157,12 +175,22 @@ export async function listGrants(universeId: string, status?: GrantStatus) {
 export async function updateSettings(
   universeId: string,
   universe: Record<string, unknown>,
-  patch: Partial<UniverseApiSettings>
-): Promise<UniverseApiSettings> {
-  const next = { ...readSettings(universe), ...patch };
+  patch: Partial<UniverseApiSettings> & { publicTerms?: UsageTermsInput | null }
+): Promise<UniverseApiSettings & { publicTerms: UsageTerms }> {
+  const { publicTerms: termsPatch, ...flags } = patch;
+  const next = { ...readSettings(universe), ...flags };
+  const stored = ((universe.gameApi ?? {}) as Record<string, unknown>).publicTerms;
+  const base = defaultPublicTerms(next.publicAssets);
+  // null resets to the defaults; omitted keeps what the owner set before.
+  const publicTermsRaw =
+    termsPatch === null
+      ? null
+      : termsPatch
+        ? parseTerms(termsPatch, parseTerms(stored, base))
+        : (stored ?? null);
   await requireDb()
     .collection('cinematicUniverses')
     .doc(normalizeUniverseId(universeId))
-    .update({ gameApi: next, updatedAt: new Date() });
-  return next;
+    .update({ gameApi: { ...next, publicTerms: publicTermsRaw }, updatedAt: new Date() });
+  return { ...next, publicTerms: parseTerms(publicTermsRaw, base) };
 }
