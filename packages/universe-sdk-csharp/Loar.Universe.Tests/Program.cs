@@ -74,7 +74,7 @@ sealed class Fake : HttpMessageHandler
 static class Tests
 {
     // Signed by the server's own code (apps/server/src/lib/webhooks.ts) with a test-only key.
-    const string Secret = "whsec_7ab506a2829d56b76b9c2b711f304d67bc474985aa56e09ee6c3403d0c021fe3";
+    const string Secret = "whsec_7ab506a2829d56b76b9c2b711f304d67bc474985aa56e09ee6c3403d0c021fe3"; // gitleaks:allow
     const string Body = "{\"event\":\"universe.submission.reviewed\",\"id\":\"evt_vector\",\"type\":\"submission.reviewed\",\"universeId\":\"sandbox\",\"test\":false,\"data\":{\"status\":\"approved\"}}";
     const long Ts = 1765531200;
     const string Signature = "sha256=f63ea8d87f4145c40f9288f9527cb87ce10eb7bef4e7943dfcc9a1a3cef5766b";

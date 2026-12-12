@@ -13,13 +13,7 @@
       "royaltyBps": 0,
       "attribution": "required",
       "attributionText": "Sample models from the Khronos glTF Sample Assets (CC BY 4.0 / CC0).",
-      "covers": [
-        "lore",
-        "images",
-        "models",
-        "animations",
-        "audio"
-      ],
+      "covers": ["lore", "images", "models", "animations", "audio"],
       "notes": "Sandbox: for testing integrations only. Do not ship these assets as LOAR canon."
     },
     "termsSummary": "Non-commercial use only; changes and adaptations allowed; no royalty; credit required. Covers: lore, images, models, animations, audio.",
@@ -43,13 +37,7 @@
       "royaltyBps": 500,
       "attribution": "required",
       "attributionText": "Sample models from the Khronos glTF Sample Assets (CC BY 4.0 / CC0).",
-      "covers": [
-        "lore",
-        "images",
-        "models",
-        "animations",
-        "audio"
-      ],
+      "covers": ["lore", "images", "models", "animations", "audio"],
       "notes": "Sandbox: for testing integrations only. Do not ship these assets as LOAR canon."
     },
     "termsSummary": "Commercial use allowed; changes and adaptations allowed; 5% royalty on revenue; credit required. Covers: lore, images, models, animations, audio.",

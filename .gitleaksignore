@@ -6,3 +6,8 @@ eb4d24d4e9f9167e95a8b74e2faf1f780ed40b74:docs/pipeline-integration.md:generic-ap
 # Test fixture hex in the first SSE-auth commit. The tip of the branch uses a
 # plain label. Not a credential.
 ce76696655aeec708b555c85b4e3d4fdfd27deb7:apps/mcp/test/sse-auth.test.ts:generic-api-key:13
+
+# Published webhook test vector shared by the Python and C# SDK tests: signed
+# with the test-only platform key "vector-platform-secret". Not a credential.
+8268084f03f45480ff4ba08d421fa0ad52a99dff:packages/universe-sdk-python/tests/test_client.py:generic-api-key:29
+8268084f03f45480ff4ba08d421fa0ad52a99dff:packages/universe-sdk-csharp/Loar.Universe.Tests/Program.cs:generic-api-key:77

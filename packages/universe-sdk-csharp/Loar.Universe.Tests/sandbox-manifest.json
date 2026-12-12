@@ -32,10 +32,7 @@
         "type": "DONT"
       }
     ],
-    "negativePrompts": [
-      "photoreal",
-      "neon"
-    ],
+    "negativePrompts": ["photoreal", "neon"],
     "referenceImageUrls": [
       "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/screenshot/screenshot.jpg"
     ],
@@ -95,9 +92,7 @@
       "fields": {
         "personality": "Stubborn, quick-witted",
         "age": 23,
-        "animationClips": [
-          "Walk"
-        ],
+        "animationClips": ["Walk"],
         "assetLicense": "CesiumMan model © 2017 Cesium. CC BY 4.0."
       },
       "assets": {
@@ -139,15 +134,8 @@
       "appearance": "Low-poly red fox, amber eyes, bushy tail.",
       "fields": {
         "personality": "Curious, skittish, loyal once paid",
-        "tags": [
-          "guide",
-          "animal"
-        ],
-        "animationClips": [
-          "Survey",
-          "Walk",
-          "Run"
-        ],
+        "tags": ["guide", "animal"],
+        "animationClips": ["Survey", "Walk", "Run"],
         "assetLicense": "Fox model © 2014 tomkranis; glTF conversion © 2017 @AsoboStudio and @scurest. CC BY 4.0."
       },
       "assets": {
