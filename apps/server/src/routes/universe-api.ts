@@ -7,17 +7,35 @@
  *   GET    /v1/universes/:id/manifest           ETag / If-None-Match → 304
  *          ?kinds=person,place&assets=0
  *   GET    /v1/universes/:id/entities/:eid
+ *   POST   /v1/universes/:id/terms/accept       { termsId }  (assets need accepted terms)
  *   POST   /v1/universes/:id/access-requests    { wantSubmit?, message? }
  *   GET    /v1/universes/:id/submissions        ?status=pending
  *   POST   /v1/universes/:id/submissions        submit body (see docs/universe-api.md)
  *   DELETE /v1/universes/:id/submissions/:sid   withdraw your own pending submission
  *
- * Owner actions (review, grants, settings) stay on tRPC.
+ *   GET    /v1/universes/:id/offers             license offers you can buy
+ *   POST   /v1/universes/:id/licenses           { offerId, txHash? }  buy an offer
+ *   GET    /v1/universes/:id/licenses           your licenses (all, for the owner)
+ *   POST   /v1/universes/:id/royalties          report a period + on-chain royalty payment
+ *   GET    /v1/universes/:id/royalties          your reports (all, for the owner)
+ *
+ *   POST   /v1/universes/:id/uploads?filename=  raw file body (≤100MB) → { url } for a submission
+ *
+ *   GET    /v1/universes/:id/webhooks           your webhooks
+ *   POST   /v1/universes/:id/webhooks           { url, events? } → includes `secret`, once
+ *   PATCH  /v1/universes/:id/webhooks/:wid      { url?, events?, active?, rotateSecret? }
+ *   DELETE /v1/universes/:id/webhooks/:wid
+ *   POST   /v1/universes/:id/webhooks/:wid/test queue a signed ping
+ *
+ * Owner actions (review, grants, settings, offers) stay on tRPC.
  */
 import { Hono, type Context } from 'hono';
 import { TRPCError } from '@trpc/server';
 import { getHTTPStatusCodeFromError } from '@trpc/server/http';
 import { createContext } from '../lib/context';
+import { hasScope } from '../lib/apiKeys';
+import { UniverseApiError } from '../services/universe-api/errors';
+import { readCapped, resolveUploadType, storeUpload } from '../services/universe-api/uploads';
 import { router } from '../lib/trpc';
 import { universeApiRouter } from '../routers/universeApi/universeApi.routes';
 
@@ -29,6 +47,9 @@ async function callerFor(c: Context) {
 }
 
 function fail(c: Context, err: unknown) {
+  if (err instanceof UniverseApiError) {
+    err = new TRPCError({ code: err.code, message: err.message });
+  }
   if (err instanceof TRPCError) {
     const status = getHTTPStatusCodeFromError(err) as 400;
     // Zod failures arrive as BAD_REQUEST with the issue list in `cause`.
@@ -102,6 +123,19 @@ async function jsonBody(c: Context): Promise<Record<string, unknown>> {
   }
 }
 
+universeApiRoutes.post('/:id/terms/accept', async (c) => {
+  try {
+    const body = await jsonBody(c);
+    return c.json(
+      await (
+        await callerFor(c)
+      ).acceptTerms({ termsId: body.termsId, universeId: c.req.param('id') } as never)
+    );
+  } catch (err) {
+    return fail(c, err);
+  }
+});
+
 universeApiRoutes.post('/:id/access-requests', async (c) => {
   try {
     const body = await jsonBody(c);
@@ -156,6 +190,125 @@ universeApiRoutes.delete('/:id/submissions/:submissionId', async (c) => {
         submissionId: c.req.param('submissionId'),
       })
     );
+  } catch (err) {
+    return fail(c, err);
+  }
+});
+
+function getRoute(
+  path: string,
+  pick: (api: Awaited<ReturnType<typeof callerFor>>, id: string) => Promise<unknown>
+) {
+  universeApiRoutes.get(path, async (c) => {
+    try {
+      return c.json(await pick(await callerFor(c), c.req.param('id') as string));
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+}
+
+function postRoute(
+  path: string,
+  pick: (
+    api: Awaited<ReturnType<typeof callerFor>>,
+    body: Record<string, unknown>
+  ) => Promise<unknown>
+) {
+  universeApiRoutes.post(path, async (c) => {
+    try {
+      const body = { ...(await jsonBody(c)), universeId: c.req.param('id') };
+      return c.json(await pick(await callerFor(c), body), 201);
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+}
+
+getRoute('/:id/offers', (api, universeId) => api.listOffers({ universeId }));
+getRoute('/:id/licenses', (api, universeId) => api.listLicenses({ universeId }));
+getRoute('/:id/royalties', (api, universeId) => api.listRoyaltyReports({ universeId }));
+postRoute('/:id/licenses', (api, body) => api.buyLicense(body as never));
+postRoute('/:id/royalties', (api, body) => api.reportRoyalty(body as never));
+postRoute('/:id/webhooks', (api, body) => api.createWebhook(body as never));
+getRoute('/:id/webhooks', (api, universeId) => api.listWebhooks({ universeId }));
+
+universeApiRoutes.patch('/:id/webhooks/:webhookId', async (c) => {
+  try {
+    const body = await jsonBody(c);
+    return c.json(
+      await (
+        await callerFor(c)
+      ).updateWebhook({
+        ...(body as object),
+        universeId: c.req.param('id'),
+        webhookId: c.req.param('webhookId'),
+      } as never)
+    );
+  } catch (err) {
+    return fail(c, err);
+  }
+});
+
+universeApiRoutes.delete('/:id/webhooks/:webhookId', async (c) => {
+  try {
+    return c.json(
+      await (
+        await callerFor(c)
+      ).deleteWebhook({ universeId: c.req.param('id'), webhookId: c.req.param('webhookId') })
+    );
+  } catch (err) {
+    return fail(c, err);
+  }
+});
+
+universeApiRoutes.post('/:id/webhooks/:webhookId/test', async (c) => {
+  try {
+    return c.json(
+      await (
+        await callerFor(c)
+      ).testWebhook({ universeId: c.req.param('id'), webhookId: c.req.param('webhookId') }),
+      202
+    );
+  } catch (err) {
+    return fail(c, err);
+  }
+});
+
+/**
+ * Upload a file too big for `dataBase64`. The body is the file itself; name
+ * it with ?filename=. Returns an https `url` to pass to POST …/submissions.
+ * Same gate as submitting: universes.submit scope and submit access.
+ */
+universeApiRoutes.post('/:id/uploads', async (c) => {
+  try {
+    const ctx = await createContext({ context: c });
+    if (!ctx.user) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'API key required' });
+    if (!hasScope(ctx.user.apiKeyPermissions, 'universes.submit')) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'API key lacks required permission: universes.submit',
+      });
+    }
+    // Check the type and the caller's access before reading the body.
+    const type = resolveUploadType(c.req.query('filename'));
+    const access = await api.createCaller(ctx as never).universeApi.access({
+      universeId: c.req.param('id'),
+    });
+    if (!access.canSubmit) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'You cannot submit to this universe, so you cannot upload to it.',
+      });
+    }
+    const lengthHeader = c.req.header('Content-Length');
+    const declared = lengthHeader && /^\d+$/.test(lengthHeader) ? Number(lengthHeader) : null;
+    const buffer = await readCapped(c.req.raw.body, declared);
+    const stored = await storeUpload(
+      { uid: ctx.user.uid, address: ctx.user.address ?? null },
+      { buffer, ...type }
+    );
+    return c.json(stored, 201);
   } catch (err) {
     return fail(c, err);
   }

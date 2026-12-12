@@ -21,6 +21,7 @@ All notable changes to `@loar/mcp-server`.
 - Server `instructions` sent at initialize: credits, jobs, resources, the 3D character flow, and which tools need explicit user intent.
 - Tripo character tools: `loar_entity_to_3d`, `loar_make_character_puppet`, `loar_rig_character`, `loar_animate_character`, `loar_animation_catalog`. They return a `jobId` that `loar_get_job_status` and progress streaming already understand.
 - Address format checks also cover `to`, `tokenIn` and `tokenOut`.
+- Universe API tools for game devs and artists: `loar_universe_access`, `loar_universe_manifest`, `loar_universe_request_access`, `loar_universe_accept_terms`, `loar_universe_submit`, `loar_universe_list_submissions`, `loar_universe_list_offers`, `loar_universe_buy_license`, `loar_universe_report_royalty`, and webhooks: `loar_universe_create_webhook`, `loar_universe_list_webhooks`, `loar_universe_delete_webhook`.
 
 ### Changed
 

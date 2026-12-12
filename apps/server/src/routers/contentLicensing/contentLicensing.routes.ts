@@ -28,6 +28,79 @@ const dealsCol = () => {
 };
 
 const dealTypeEnum = z.enum(['BUY', 'RENT', 'LICENSE']);
+type DealType = z.infer<typeof dealTypeEnum>;
+
+const MAX_RENT_DAYS = 365;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function toWei(value: unknown): bigint {
+  try {
+    const n = BigInt(String(value ?? '0'));
+    return n > 0n ? n : 0n;
+  } catch {
+    return 0n;
+  }
+}
+
+/**
+ * What a deal costs and how long it runs, decided by the server — never by
+ * the buyer. Either the seller's list price for the deal type, or the price
+ * agreed in an APPROVED license request (counterPrice wins over the buyer's
+ * proposal). A list price of 0 means the seller does not offer that deal type.
+ *
+ * Throws TRPCError when the deal is not available on those terms.
+ */
+export function quoteDeal(args: {
+  registration: Record<string, unknown>;
+  dealType: DealType;
+  durationDays?: number;
+  request?: Record<string, unknown> | null;
+}): { priceWei: bigint; durationDays: number | null } {
+  const { registration: reg, dealType, request } = args;
+  if (request) {
+    const agreed = toWei(request.counterPrice ?? request.proposedPrice);
+    if (agreed <= 0n) {
+      throw new TRPCError({ code: 'BAD_REQUEST', message: 'The approved request has no price' });
+    }
+    const days = typeof request.durationDays === 'number' ? request.durationDays : null;
+    return { priceWei: agreed, durationDays: dealType === 'BUY' ? null : days };
+  }
+  if (dealType === 'BUY') {
+    const price = toWei(reg.buyPrice);
+    if (price <= 0n) {
+      throw new TRPCError({ code: 'BAD_REQUEST', message: 'This content is not for sale' });
+    }
+    return { priceWei: price, durationDays: null };
+  }
+  if (dealType === 'LICENSE') {
+    const price = toWei(reg.licenseFee);
+    if (price <= 0n) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'This content has no list license fee. Use requestLicense to negotiate one.',
+      });
+    }
+    // The fee is flat, so the length is the seller's, not the buyer's.
+    const days =
+      typeof reg.licenseDurationDays === 'number' && reg.licenseDurationDays > 0
+        ? reg.licenseDurationDays
+        : null;
+    return { priceWei: price, durationDays: days };
+  }
+  // RENT: priced per day, so the buyer picks the days and pays for each one.
+  const perDay = toWei(reg.rentPricePerDay);
+  if (perDay <= 0n) {
+    throw new TRPCError({ code: 'BAD_REQUEST', message: 'This content is not for rent' });
+  }
+  const days = args.durationDays;
+  if (!days || !Number.isInteger(days) || days < 1 || days > MAX_RENT_DAYS) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: `A rental needs durationDays between 1 and ${MAX_RENT_DAYS}`,
+    });
+  }
+  return { priceWei: perDay * BigInt(days), durationDays: days };
+}
 
 export const contentLicensingRouter = router({
   /** Register content for sale/rent/license */
@@ -41,6 +114,8 @@ export const contentLicensingRouter = router({
         rentPricePerDay: z.string().default('0'),
         licenseFee: z.string().default('0'),
         licenseRoyaltyBps: z.number().int().min(0).max(5000).default(0),
+        /** How long a list-price LICENSE runs. Omitted: no end date. */
+        licenseDurationDays: z.number().int().min(1).max(3650).optional(),
         title: z.string().min(1).max(200),
         description: z.string().max(2000).default(''),
         thumbnailUrl: z.string().optional(),
@@ -158,8 +233,12 @@ export const contentLicensingRouter = router({
         contentHash: z.string(),
         registrationId: z.string(),
         dealType: dealTypeEnum,
-        pricePaid: z.string(),
+        /** What the buyer says they paid. Must cover the server's price. */
+        pricePaid: z.string().regex(/^\d{1,40}$/, 'pricePaid must be a whole number of wei'),
+        /** Rentals only: how many days. Ignored for BUY and LICENSE. */
         durationDays: z.number().int().optional(),
+        /** Pay the price agreed in an APPROVED license request instead of the list price. */
+        requestId: z.string().optional(),
         txHash: z.string(),
         onBehalfOfUid: z.string().optional(),
       })
@@ -177,8 +256,61 @@ export const contentLicensingRouter = router({
       if (!regDoc.exists)
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Registration not found' });
       const regData = regDoc.data()!;
+      if (!regData.active) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Content is no longer available' });
+      }
+      if (regData.contentHash && regData.contentHash !== input.contentHash) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'contentHash does not match this registration',
+        });
+      }
+      if (regData.contentId) {
+        await assertContentOperable(regData.contentId);
+      }
 
-      // Bind tx to buyer → registration creator with the quoted price.
+      // A negotiated deal: the request must be this buyer's, for this
+      // registration and deal type, and approved by the seller.
+      let requestRef: FirebaseFirestore.DocumentReference | null = null;
+      let request: Record<string, unknown> | null = null;
+      if (input.requestId) {
+        requestRef = db.collection('licenseRequests').doc(input.requestId);
+        const reqDoc = await requestRef.get();
+        request = reqDoc.exists ? (reqDoc.data() ?? null) : null;
+        if (
+          !request ||
+          request.buyerUid !== actingUid ||
+          request.registrationId !== input.registrationId ||
+          request.dealType !== input.dealType
+        ) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'License request not found' });
+        }
+        if (request.status !== 'APPROVED') {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: `License request is ${String(request.status).toLowerCase()}, not approved`,
+          });
+        }
+      }
+
+      // The price comes from the listing or the approved request — never from
+      // the buyer. Previously the tx was checked against input.pricePaid, so
+      // any 1-wei transfer bought any license.
+      const quote = quoteDeal({
+        registration: regData,
+        dealType: input.dealType,
+        durationDays: input.durationDays,
+        request,
+      });
+      if (toWei(input.pricePaid) < quote.priceWei) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: `This deal costs ${quote.priceWei.toString()} wei`,
+        });
+      }
+      const price = quote.priceWei.toString();
+
+      // Bind tx to buyer → registration creator with the server's price.
       if (!regData.creatorAddress) {
         throw new TRPCError({
           code: 'PRECONDITION_FAILED',
@@ -198,34 +330,43 @@ export const contentLicensingRouter = router({
         {
           expectedFrom: ctx.user.address,
           expectedTo: regData.creatorAddress,
-          minValueWei: input.pricePaid,
+          minValueWei: price,
         }
       );
 
       const now = new Date();
-      const { onBehalfOfUid, ...dealInput } = input;
       const deal = {
-        ...dealInput,
+        contentHash: input.contentHash,
+        registrationId: input.registrationId,
+        dealType: input.dealType,
+        // The verified price, not the buyer's claim.
+        pricePaid: price,
+        durationDays: quote.durationDays,
+        requestId: input.requestId ?? null,
+        txHash: input.txHash,
         buyerUid: actingUid,
         buyerAddress: ctx.user.address || null,
         sellerUid: regDoc.data()?.creatorUid || null,
         universeId: regDoc.data()?.universeId || null,
         startTime: now,
-        endTime: input.durationDays
-          ? new Date(now.getTime() + input.durationDays * 24 * 60 * 60 * 1000)
-          : null,
+        endTime: quote.durationDays ? new Date(now.getTime() + quote.durationDays * DAY_MS) : null,
         status: 'ACTIVE' as const,
         createdAt: now,
       };
 
       const ref = await dealsCol().add(deal);
 
+      // A negotiated price is good for one deal.
+      if (requestRef) {
+        await requestRef.update({ status: 'COMPLETED', dealId: ref.id, updatedAt: now });
+      }
+
       // Update registration stats
       await registrationsCol()
         .doc(input.registrationId)
         .update({
           totalSales: (regData.totalSales || 0) + 1,
-          totalRevenue: (BigInt(regData.totalRevenue || '0') + BigInt(input.pricePaid)).toString(),
+          totalRevenue: (BigInt(regData.totalRevenue || '0') + BigInt(price)).toString(),
           updatedAt: now,
         });
 
@@ -234,7 +375,7 @@ export const contentLicensingRouter = router({
         creatorUid: regData.creatorUid,
         creatorAddress: regData.creatorAddress,
         source: 'licensing',
-        amountWei: input.pricePaid,
+        amountWei: price,
         universeId: regData.universeId,
         metadata: { dealType: input.dealType, registrationId: input.registrationId },
       }).catch((err) => console.error('[contentLicensing] revenue recording failed:', err));
@@ -254,7 +395,7 @@ export const contentLicensingRouter = router({
           creatorUid: actingUid,
           sourceType: sourceTypeForCommission as 'license',
           sourceId: ref.id,
-          grossAmountWei: input.pricePaid,
+          grossAmountWei: price,
           commissionBps: agentContract.commissionBps,
           txHash: input.txHash,
         }).catch(() => {});

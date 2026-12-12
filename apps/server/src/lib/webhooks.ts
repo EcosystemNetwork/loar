@@ -137,13 +137,37 @@ export function validateWebhookUrl(raw: unknown): WebhookValidationResult | Webh
  * Compute the signature header value for a given body + timestamp.
  * Throws if WEBHOOK_SIGNING_SECRET is missing — callers should guard.
  */
-export function signWebhookBody(body: string, timestampSec: number): string {
+export function signWebhookBody(
+  body: string,
+  timestampSec: number,
+  signingKeyContext?: string
+): string {
+  if (!SIGNING_SECRET) {
+    throw new Error('WEBHOOK_SIGNING_SECRET is not configured');
+  }
+  const key = signingKeyContext ? deriveWebhookSecret(signingKeyContext) : SIGNING_SECRET;
+  const mac = createHmac('sha256', key);
+  mac.update(`${timestampSec}.${body}`);
+  return `sha256=${mac.digest('hex')}`;
+}
+
+/** Whether webhook delivery is configured on this server. */
+export function webhooksEnabled(): boolean {
+  return !!SIGNING_SECRET && !!process.env.REDIS_URL;
+}
+
+/**
+ * A per-endpoint signing secret, derived from the platform key so nothing
+ * secret is stored: the subscription keeps only a random nonce, and rotating
+ * the nonce rotates the secret. Shown to the subscriber once, as `whsec_…`.
+ */
+export function deriveWebhookSecret(context: string): string {
   if (!SIGNING_SECRET) {
     throw new Error('WEBHOOK_SIGNING_SECRET is not configured');
   }
   const mac = createHmac('sha256', SIGNING_SECRET);
-  mac.update(`${timestampSec}.${body}`);
-  return `sha256=${mac.digest('hex')}`;
+  mac.update(`derived-webhook-secret:v1:${context}`);
+  return `whsec_${mac.digest('hex')}`;
 }
 
 /**
