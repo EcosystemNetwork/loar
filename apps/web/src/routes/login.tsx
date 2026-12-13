@@ -10,6 +10,7 @@ import { useWalletAuth, requestEmailOTP } from '@/lib/wallet-auth';
 import { CHAIN_NAMES, SUPPORTED_CHAIN_IDS } from '@/configs/chains';
 import { useState, useEffect, useRef } from 'react';
 import { z } from 'zod';
+import { LoarLogo } from '@/components/LoarLogo';
 import { BRAND } from '@/lib/brand';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID as string | undefined;
@@ -171,18 +172,22 @@ function LoginPage() {
   }, [signInWithSocial, step]);
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="w-full max-w-sm space-y-10">
+    <div className="relative isolate min-h-[calc(100svh-3.5rem)] bg-background flex items-center justify-center p-4">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_0%,color-mix(in_oklch,var(--primary)_14%,transparent),transparent_60%)]"
+      />
+      <div className="w-full max-w-sm space-y-8">
         {/* Brand */}
-        <div className="text-center space-y-3">
-          <img src="/loarIconTextLogo.png" alt="LOAR" className="h-10 w-auto mx-auto" />
-          <p className="text-sm text-muted-foreground font-light">{BRAND.tagline}</p>
+        <div className="flex flex-col items-center gap-3 text-center">
+          <LoarLogo size="lg" />
+          <p className="text-sm text-muted-foreground">{BRAND.tagline}</p>
         </div>
 
         {/* Sign In Form */}
-        <div className="space-y-6">
+        <div className="space-y-6 rounded-2xl border border-border bg-card/70 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-8">
           <div className="text-center space-y-1.5">
-            <h1 className="text-2xl font-display font-semibold">Sign in</h1>
+            <h1 className="font-lore text-3xl font-semibold tracking-tight">Sign in</h1>
             <p className="text-sm text-muted-foreground">
               {step === 'email' ? 'Enter your email to get started' : `We sent a code to ${email}`}
             </p>
@@ -199,13 +204,13 @@ function LoginPage() {
                   placeholder="you@example.com"
                   required
                   autoFocus
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all"
+                  className="w-full px-4 py-3 bg-background/60 border border-border rounded-xl text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all"
                 />
               </div>
               <button
                 type="submit"
                 disabled={isSending || !email}
-                className="w-full py-3 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground font-medium rounded-lg shadow-lg shadow-primary/25 transition-all duration-200"
+                className="w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
               >
                 {isSending ? (
                   <span className="flex items-center justify-center gap-2">
@@ -242,13 +247,13 @@ function LoginPage() {
                   placeholder="Enter 6-digit code"
                   required
                   autoFocus
-                  className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white text-center text-2xl tracking-[0.3em] font-mono placeholder:text-white/30 placeholder:text-base placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all"
+                  className="w-full px-4 py-3 bg-background/60 border border-border rounded-xl text-foreground text-center text-2xl tracking-[0.3em] font-mono placeholder:text-muted-foreground/60 placeholder:text-base placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all"
                 />
               </div>
               <button
                 type="submit"
                 disabled={isAuthenticating || otpCode.length < 6}
-                className="w-full py-3 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground font-medium rounded-lg shadow-lg shadow-primary/25 transition-all duration-200"
+                className="w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
               >
                 {isAuthenticating ? (
                   <span className="flex items-center justify-center gap-2">
@@ -277,7 +282,7 @@ function LoginPage() {
                   setOtpCode('');
                   setError(null);
                 }}
-                className="w-full py-2 text-sm text-white/50 hover:text-white/70 transition-colors"
+                className="w-full py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
               >
                 ← Use a different email
               </button>
@@ -312,7 +317,7 @@ function LoginPage() {
         </div>
 
         {/* Footer */}
-        <p className="text-center text-[11px] text-muted-foreground/40">Secured by Circle</p>
+        <p className="text-center text-[11px] text-muted-foreground/60">Secured by Circle</p>
       </div>
     </div>
   );

@@ -206,7 +206,9 @@ export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
         className={
           size === 'sm'
             ? // Header: same height as other header controls, no glow (audit #24).
-              'inline-flex h-8 items-center gap-1.5 px-3.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-[13px] rounded-full transition-colors duration-100'
+              // Header pairs this with the amber "Start creating" CTA, so sign-in
+              // stays a quiet text button (one filled primary per region).
+              'inline-flex h-8 items-center gap-1.5 px-3 text-muted-foreground hover:text-foreground font-medium text-[13px] rounded-full transition-colors duration-100'
             : 'inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-sm rounded-lg shadow-lg shadow-primary/25 transition-all duration-200 hover:shadow-primary/40'
         }
       >

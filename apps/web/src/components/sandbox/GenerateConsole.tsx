@@ -10,6 +10,7 @@
  */
 
 import { Link, useNavigate } from '@tanstack/react-router';
+import { WORLD_BUILD_ENABLED } from '@/lib/features';
 import { createKindSearch } from '@/lib/create-scope';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
@@ -2248,8 +2249,14 @@ export function GenerateConsole({
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-[1440px] px-4 pb-bottom-nav pt-5 sm:pt-8 md:pb-12 lg:px-6">
-        {/* Studio header — title on the left, where-it-goes controls on the right */}
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6">
+        {/* Studio header — title on the left, where-it-goes controls on the right.
+            Signed-out visitors get the composer pitch below instead, so the
+            page doesn't carry two competing titles. */}
+        <div
+          className={`mb-5 flex flex-wrap items-end justify-between gap-4 sm:mb-6 ${
+            !isAuthenticated && !isAuthenticating ? 'sr-only' : ''
+          }`}
+        >
           <div className="min-w-0">
             <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-primary/80">
               {isConsole ? 'Studio' : 'Lab'}
@@ -2392,43 +2399,56 @@ export function GenerateConsole({
         )}
 
         {!isAuthenticated && !isAuthenticating ? (
-          <div className="relative overflow-hidden rounded-3xl border border-border bg-card/60 px-6 py-12 sm:px-10 sm:py-16">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.12),transparent_60%)]" />
-            <div className="relative mx-auto flex max-w-2xl flex-col items-center gap-6 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/15 text-primary">
-                <Wand2 className="h-6 w-6" />
-              </span>
-              <div className="space-y-2">
-                <h2 className="font-lore text-2xl font-semibold sm:text-3xl">
-                  Images, video, voice, music, 3D — and whole worlds
+          <div className="relative isolate overflow-hidden rounded-3xl border border-border bg-card/60 px-5 py-12 sm:px-10 sm:py-16">
+            <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,color-mix(in_oklch,var(--primary)_14%,transparent),transparent_60%)]" />
+            <div className="mx-auto flex max-w-2xl flex-col items-center gap-8 text-center">
+              <div className="space-y-3">
+                <h2 className="font-lore text-3xl font-semibold tracking-[-0.015em] sm:text-5xl">
+                  What do you want to make?
                 </h2>
                 <p className="text-sm text-muted-foreground sm:text-base">
-                  Sign in to start generating. Everything you make is saved to your account and can
-                  publish straight into a universe's wiki.
+                  Images, video, voice, music, 3D and whole worlds, all from one prompt. Sign in to
+                  start; everything you make is saved and can publish straight into a universe's
+                  wiki.
                 </p>
               </div>
-              <div className="flex flex-wrap justify-center gap-2">
-                {SANDBOX_TABS.map((t) => {
-                  const Icon = MODE_ICONS[t.id as SandboxMode];
-                  return (
-                    <span
-                      key={t.id}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/60 px-3 py-1.5 text-xs text-muted-foreground"
-                    >
-                      <Icon className="h-3.5 w-3.5 text-primary" />
-                      {t.label}
-                    </span>
-                  );
-                })}
+
+              {/* Composer preview: shows the shape of the tool before sign-in. */}
+              <div className="w-full rounded-2xl border border-border bg-background/70 p-3 text-left shadow-2xl shadow-black/30 sm:p-4">
+                <p className="min-h-[72px] px-1 pt-1 text-[15px] leading-relaxed text-muted-foreground/70">
+                  A rain-soaked neon market at dusk, wide cinematic shot, lanterns reflecting in
+                  puddles…
+                </p>
+                <div className="mt-3 flex flex-col gap-3 border-t border-border/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 scrollbar-none">
+                    {SANDBOX_TABS.map((t) => {
+                      const Icon = MODE_ICONS[t.id as SandboxMode];
+                      return (
+                        <span
+                          key={t.id}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground"
+                        >
+                          <Icon className="h-3.5 w-3.5 text-primary" />
+                          {t.label}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <div className="shrink-0 self-end sm:self-auto">
+                    <WalletConnectButton />
+                  </div>
+                </div>
+              </div>
+
+              {WORLD_BUILD_ENABLED && (
                 <Link
                   to="/world"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/20"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
                 >
-                  <Globe2 className="h-3.5 w-3.5" />
-                  3D World →
+                  <Globe2 className="h-4 w-4" />
+                  Or build a walkable 3D world →
                 </Link>
-              </div>
-              <WalletConnectButton />
+              )}
             </div>
           </div>
         ) : (

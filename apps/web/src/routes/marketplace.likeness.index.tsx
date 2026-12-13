@@ -6,6 +6,7 @@
  * newest / price / popularity. Cards link into /marketplace/likeness/$id.
  */
 
+import { FilterBar, FilterGroup, FilterPill } from '@/components/ui/filter-pill';
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -105,65 +106,47 @@ function LikenessMarketplacePage() {
       </header>
 
       {/* Filter bar */}
-      <div className="flex flex-wrap gap-2 mb-6">
-        <div className="relative flex-1 min-w-[200px] max-w-md">
+      <div className="flex flex-wrap items-center gap-2 mb-6">
+        <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search voices and likenesses…"
-            className="pl-9"
+            className="h-10 rounded-full bg-card/70 pl-9"
           />
         </div>
 
-        {/* Kind */}
-        <div className="flex gap-1">
-          <Button
-            size="sm"
-            variant={kind === null ? 'default' : 'outline'}
-            onClick={() => setKind(null)}
-          >
-            All
-          </Button>
-          <Button
-            size="sm"
-            variant={kind === 'voice' ? 'default' : 'outline'}
-            onClick={() => setKind('voice')}
-          >
-            <Mic className="size-3.5 mr-1" />
-            Voices
-          </Button>
-          <Button
-            size="sm"
-            variant={kind === 'likeness' ? 'default' : 'outline'}
-            onClick={() => setKind('likeness')}
-          >
-            <Sparkles className="size-3.5 mr-1" />
-            Likenesses
-          </Button>
-          <Button
-            size="sm"
-            variant={kind === 'persona' ? 'default' : 'outline'}
-            onClick={() => setKind('persona')}
-          >
-            <UserCircle2 className="size-3.5 mr-1" />
-            Personas
-          </Button>
-        </div>
-
-        {/* Deal type */}
-        <div className="flex gap-1">
-          {(['BUY', 'LEASE', 'LICENSE'] as const).map((dt) => (
-            <Button
-              key={dt}
-              size="sm"
-              variant={dealType === dt ? 'default' : 'outline'}
-              onClick={() => setDealType(dealType === dt ? null : dt)}
-            >
-              {dt}
-            </Button>
-          ))}
-        </div>
+        <FilterBar className="w-full order-last">
+          <FilterGroup label="Kind">
+            <FilterPill active={kind === null} onClick={() => setKind(null)}>
+              All
+            </FilterPill>
+            <FilterPill active={kind === 'voice'} onClick={() => setKind('voice')}>
+              <Mic />
+              Voices
+            </FilterPill>
+            <FilterPill active={kind === 'likeness'} onClick={() => setKind('likeness')}>
+              <Sparkles />
+              Likenesses
+            </FilterPill>
+            <FilterPill active={kind === 'persona'} onClick={() => setKind('persona')}>
+              <UserCircle2 />
+              Personas
+            </FilterPill>
+          </FilterGroup>
+          <FilterGroup label="Deal">
+            {(['BUY', 'LEASE', 'LICENSE'] as const).map((dt) => (
+              <FilterPill
+                key={dt}
+                active={dealType === dt}
+                onClick={() => setDealType(dealType === dt ? null : dt)}
+              >
+                {dt.charAt(0) + dt.slice(1).toLowerCase()}
+              </FilterPill>
+            ))}
+          </FilterGroup>
+        </FilterBar>
 
         {/* Sort */}
         <select
@@ -171,7 +154,8 @@ function LikenessMarketplacePage() {
           onChange={(e) =>
             setSortBy(e.target.value as 'newest' | 'price_asc' | 'price_desc' | 'popular')
           }
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+          aria-label="Sort"
+          className="h-10 rounded-full border border-border bg-card/70 px-4 text-sm"
         >
           <option value="newest">Newest</option>
           <option value="popular">Most popular</option>
@@ -185,17 +169,13 @@ function LikenessMarketplacePage() {
         <div className="flex flex-wrap gap-1.5 mb-4">
           <span className="text-xs text-muted-foreground mr-1 self-center">Modality:</span>
           {LIKENESS_MODALITIES.map((m) => (
-            <button
+            <FilterPill
               key={m}
+              active={modality === m}
               onClick={() => setModality(modality === m ? null : m)}
-              className={`px-2 py-1 rounded-full text-xs border ${
-                modality === m
-                  ? 'bg-primary text-primary-foreground border-primary'
-                  : 'bg-background border-border hover:bg-muted'
-              }`}
             >
               {m}
-            </button>
+            </FilterPill>
           ))}
         </div>
       )}

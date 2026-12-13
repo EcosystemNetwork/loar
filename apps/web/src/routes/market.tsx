@@ -8,7 +8,6 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import {
   Search,
-  TrendingUp,
   Sparkles,
   Film,
   Users,
@@ -25,8 +24,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
+import { FilterBar, FilterGroup, FilterPill } from '@/components/ui/filter-pill';
 import {
   Select,
   SelectContent,
@@ -83,116 +81,139 @@ function MarketPage() {
 
   const listings = listingsData?.listings ?? [];
 
+  const statChips = [
+    { label: 'universes', value: stats?.universeCount ?? 0 },
+    { label: 'mints', value: stats?.totalMints ?? 0 },
+  ];
+
   return (
     <div className="min-h-screen bg-background pb-bottom-nav md:pb-12">
-      {/* Hero */}
-      <div className="bg-gradient-to-b from-primary/10 to-background px-4 pt-6 pb-4">
-        <div className="max-w-2xl lg:max-w-6xl mx-auto">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h1 className="text-2xl font-bold">LOAR Market</h1>
-              <p className="text-sm text-muted-foreground">
-                {stats?.universeCount ?? 0} universes · {stats?.totalMints ?? 0} mints
-              </p>
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        {/* Page header */}
+        <header className="flex flex-col gap-4 pt-8 pb-6 sm:flex-row sm:items-end sm:justify-between sm:pt-12">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-primary mb-2">
+              Marketplace
+            </p>
+            <h1 className="font-lore text-3xl sm:text-5xl font-semibold tracking-[-0.02em] leading-[1.05]">
+              Market
+            </h1>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {statChips.map((c) => (
+                <span
+                  key={c.label}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1 text-xs text-muted-foreground"
+                >
+                  <span className="font-semibold text-foreground tabular-nums">
+                    {c.value.toLocaleString()}
+                  </span>
+                  {c.label}
+                </span>
+              ))}
             </div>
-            {isAuthenticated && (
-              <Link to="/sell">
-                <Button size="sm" variant="outline" className="gap-1">
-                  <Plus className="w-4 h-4" />
-                  Sell
-                </Button>
-              </Link>
-            )}
           </div>
+          {isAuthenticated && (
+            <Button asChild className="rounded-full gap-1.5 self-start sm:self-auto">
+              <Link to="/sell">
+                <Plus className="w-4 h-4" />
+                Sell
+              </Link>
+            </Button>
+          )}
+        </header>
 
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        {/* Toolbar — one row, shared left edge */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search listings…"
-              className="pl-9"
+              aria-label="Search listings"
+              className="h-11 rounded-full bg-card/70 pl-11"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+          <div className="flex gap-2">
+            <Select value={rightsLane} onValueChange={setRightsLane}>
+              <SelectTrigger
+                aria-label="Rights"
+                className="h-11 flex-1 gap-2 rounded-full bg-card/70 px-4 text-[13px] sm:w-44 sm:flex-none [&>span]:flex-1 [&>span]:text-left"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(RIGHTS_LABELS).map(([v, l]) => (
+                  <SelectItem key={v} value={v}>
+                    {l}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={sortBy} onValueChange={(v) => setSortBy(v as any)}>
+              <SelectTrigger
+                aria-label="Sort"
+                className="h-11 flex-1 rounded-full bg-card/70 px-4 text-[13px] sm:w-44 sm:flex-none [&>span]:text-left"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="newest">Newest</SelectItem>
+                <SelectItem value="popular">Most Popular</SelectItem>
+                <SelectItem value="price_asc">Price: Low → High</SelectItem>
+                <SelectItem value="price_desc">Price: High → Low</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-      </div>
 
-      <div className="max-w-2xl lg:max-w-6xl mx-auto px-4 sm:px-6">
         {/* Category pills */}
-        <div className="flex gap-2 overflow-x-auto py-3 scrollbar-none -mx-4 sm:-mx-6 px-4 sm:px-6">
-          {Object.entries(PRODUCT_TYPE_LABELS).map(([type, { label, icon }]) => (
-            <button
-              key={type}
-              onClick={() => setProductType(type)}
-              className={`flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-                productType === type
-                  ? 'bg-primary text-primary-foreground border-primary'
-                  : 'bg-background border-border text-muted-foreground hover:border-primary/50'
-              }`}
-            >
-              {icon}
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Filters row */}
-        <div className="flex gap-2 mb-6">
-          <Select value={rightsLane} onValueChange={setRightsLane}>
-            <SelectTrigger className="h-8 text-xs flex-1">
-              <SlidersHorizontal className="w-3 h-3 mr-1" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.entries(RIGHTS_LABELS).map(([v, l]) => (
-                <SelectItem key={v} value={v}>
-                  {l}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={sortBy} onValueChange={(v) => setSortBy(v as any)}>
-            <SelectTrigger className="h-8 text-xs flex-1">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="newest">Newest</SelectItem>
-              <SelectItem value="popular">Most Popular</SelectItem>
-              <SelectItem value="price_asc">Price: Low → High</SelectItem>
-              <SelectItem value="price_desc">Price: High → Low</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <FilterBar className="mt-4 mb-8">
+          <FilterGroup label="Category">
+            {Object.entries(PRODUCT_TYPE_LABELS).map(([type, { label, icon }]) => (
+              <FilterPill
+                key={type}
+                active={productType === type}
+                onClick={() => setProductType(type)}
+              >
+                {icon}
+                {label}
+              </FilterPill>
+            ))}
+          </FilterGroup>
+        </FilterBar>
 
         {/* Trending universes */}
         {!search && productType === 'ALL' && ((trending as any)?.universes?.length ?? 0) > 0 && (
-          <section className="mb-6">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-semibold flex items-center gap-1.5">
-                <TrendingUp className="w-4 h-4 text-primary" />
-                Trending
-              </h2>
-            </div>
-            <div className="flex gap-3 overflow-x-auto scrollbar-none -mx-4 sm:-mx-6 px-4 sm:px-6">
+          <section className="mb-10">
+            <h2 className="font-lore text-xl sm:text-2xl font-semibold tracking-tight mb-4">
+              Trending storefronts
+            </h2>
+            <div className="flex gap-4 overflow-x-auto scrollbar-none -mx-4 sm:-mx-6 px-4 sm:px-6">
               {((trending as any)?.universes ?? []).slice(0, 6).map((u: any) => (
-                <Link key={u.id} to="/shop/$universeId" params={{ universeId: u.id }}>
-                  <div className="shrink-0 w-28">
-                    <div className="w-28 h-28 rounded-xl bg-muted flex items-center justify-center overflow-hidden mb-1.5">
-                      {u.thumbnailUrl ? (
-                        <SmartImage
-                          src={u.thumbnailUrl}
-                          alt={u.name}
-                          sizes="112px"
-                          className="w-full h-full"
-                        />
-                      ) : (
-                        <Store className="w-8 h-8 text-muted-foreground" />
-                      )}
-                    </div>
-                    <p className="text-xs font-medium truncate">{u.name}</p>
-                    <p className="text-xs text-muted-foreground">{u.views ?? 0} views</p>
+                <Link
+                  key={u.id}
+                  to="/shop/$universeId"
+                  params={{ universeId: u.id }}
+                  className="group shrink-0 w-32"
+                >
+                  <div className="w-32 h-32 rounded-xl bg-card ring-1 ring-border flex items-center justify-center overflow-hidden mb-2 transition-all group-hover:ring-primary/50">
+                    {u.thumbnailUrl ? (
+                      <SmartImage
+                        src={u.thumbnailUrl}
+                        alt={u.name}
+                        sizes="128px"
+                        className="w-full h-full"
+                      />
+                    ) : (
+                      <Store className="w-8 h-8 text-muted-foreground" />
+                    )}
                   </div>
+                  <p className="text-sm font-medium truncate group-hover:text-primary transition-colors">
+                    {u.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{u.views ?? 0} views</p>
                 </Link>
               ))}
             </div>
@@ -201,29 +222,46 @@ function MarketPage() {
 
         {/* Listings grid */}
         <section>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-semibold">
-              {productType === 'ALL' ? 'All Listings' : PRODUCT_TYPE_LABELS[productType]?.label}
+          <div className="flex items-baseline justify-between mb-4">
+            <h2 className="font-lore text-xl sm:text-2xl font-semibold tracking-tight">
+              {productType === 'ALL' ? 'All listings' : PRODUCT_TYPE_LABELS[productType]?.label}
             </h2>
-            <span className="text-xs text-muted-foreground">{listings.length} items</span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {listings.length} {listings.length === 1 ? 'item' : 'items'}
+            </span>
           </div>
 
           {isLoading ? (
             <WikiGridSkeleton count={8} aspect="square" />
           ) : listings.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <Package className="w-10 h-10 mx-auto mb-3 opacity-30" />
-              <p className="font-medium">No listings found</p>
-              {isAuthenticated && (
-                <Link to="/sell/new">
-                  <Button variant="outline" size="sm" className="mt-3">
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-border bg-card/30 px-6 py-16 text-center">
+              <span className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-primary/20">
+                <Package className="w-6 h-6 text-primary" />
+              </span>
+              <h3 className="font-lore text-2xl font-semibold">Nothing here yet</h3>
+              <p className="mt-2 max-w-sm text-sm text-muted-foreground">
+                {search || productType !== 'ALL' || rightsLane !== 'all'
+                  ? 'No listings match these filters. Try a different category or clear your search.'
+                  : 'Be the first to list a character, episode or artifact from your universe.'}
+              </p>
+              {isAuthenticated ? (
+                <Button asChild className="mt-6 rounded-full">
+                  <Link to="/sell/new">
+                    <Plus className="w-4 h-4 mr-1.5" />
                     Create a listing
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
+              ) : (
+                <Button asChild variant="outline" className="mt-6 rounded-full">
+                  <Link to="/discover">
+                    Browse universes
+                    <ArrowRight className="w-4 h-4 ml-1.5" />
+                  </Link>
+                </Button>
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {listings.map((listing: any) => (
                 <ListingCard key={listing.id} listing={listing} />
               ))}
@@ -239,37 +277,42 @@ function ListingCard({ listing }: { listing: any }) {
   const typeInfo = PRODUCT_TYPE_LABELS[listing.productType] ?? PRODUCT_TYPE_LABELS.ALL;
 
   return (
-    <Link to="/product/$id" params={{ id: listing.id }}>
-      <Card className="overflow-hidden hover:border-primary/50 transition-colors cursor-pointer">
-        <div className="aspect-square bg-muted flex items-center justify-center relative">
-          {listing.thumbnailUrl ? (
-            <SmartImage
-              src={listing.thumbnailUrl}
-              alt={listing.title}
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className="w-full h-full"
-            />
-          ) : (
-            <div className="text-muted-foreground opacity-30">{typeInfo.icon}</div>
+    <Link
+      to="/product/$id"
+      params={{ id: listing.id }}
+      className="group block overflow-hidden rounded-xl border border-border bg-card transition-all duration-200 hover:border-primary/50 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      <div className="aspect-square bg-muted flex items-center justify-center relative overflow-hidden">
+        {listing.thumbnailUrl ? (
+          <SmartImage
+            src={listing.thumbnailUrl}
+            alt={listing.title}
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="w-full h-full transition-transform duration-500 group-hover:scale-[1.04]"
+          />
+        ) : (
+          <div className="text-muted-foreground opacity-30 [&_svg]:size-8">{typeInfo.icon}</div>
+        )}
+        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md border border-white/15 bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-sm [&_svg]:size-3">
+          {typeInfo.icon}
+          {typeInfo.label}
+        </span>
+      </div>
+      <div className="p-3">
+        <p className="text-sm font-medium truncate group-hover:text-primary transition-colors">
+          {listing.title}
+        </p>
+        <div className="flex items-end justify-between mt-2">
+          <ListingPrice
+            amount={listing.price}
+            currency={listing.currency}
+            className="text-base font-semibold tabular-nums text-foreground"
+          />
+          {listing.sold > 0 && (
+            <span className="text-xs text-muted-foreground">{listing.sold} sold</span>
           )}
-          <Badge variant="secondary" className="absolute top-1.5 left-1.5 text-xs px-1.5 py-0.5">
-            {typeInfo.label}
-          </Badge>
         </div>
-        <CardContent className="p-2">
-          <p className="text-xs font-medium truncate">{listing.title}</p>
-          <div className="flex items-center justify-between mt-1">
-            <ListingPrice
-              amount={listing.price}
-              currency={listing.currency}
-              className="text-xs text-primary font-semibold"
-            />
-            {listing.sold > 0 && (
-              <span className="text-xs text-muted-foreground">{listing.sold} sold</span>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+      </div>
     </Link>
   );
 }

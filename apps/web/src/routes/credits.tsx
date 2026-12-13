@@ -52,7 +52,6 @@ function CreditsPage() {
   });
 
   const credits = balance?.balance ?? 0;
-  const isLow = credits < 10;
 
   return (
     <div className="bg-background flex flex-col">
@@ -67,7 +66,7 @@ function CreditsPage() {
           <ArrowLeft className="w-4 h-4" />
         </Button>
         <h1 className="font-bold flex items-center gap-2">
-          <Zap className="w-4 h-4 text-amber-400" />
+          <Zap className="w-4 h-4 text-primary" />
           Credits
         </h1>
         {!showStore && purchaseEnabled && (
@@ -87,21 +86,25 @@ function CreditsPage() {
         ) : (
           <>
             {/* Balance card */}
-            <Card className={isLow ? 'border-red-700/50' : undefined}>
-              <CardContent className="p-5">
+            <Card className="relative overflow-hidden">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_0%_0%,color-mix(in_oklch,var(--primary)_14%,transparent),transparent_60%)]"
+              />
+              <CardContent className="relative p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
-                      Available Credits
+                    <p className="text-[11px] font-semibold text-primary uppercase tracking-[0.2em] mb-2">
+                      Available credits
                     </p>
                     {balanceLoading ? (
                       <div className="h-10 w-24 bg-muted animate-pulse rounded" />
                     ) : (
-                      <p className="text-4xl font-bold text-amber-400">
+                      <p className="font-lore text-5xl font-semibold tabular-nums text-foreground">
                         {credits.toLocaleString()}
                       </p>
                     )}
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-2 max-w-sm">
                       Credits track usage. Generation runs on your own provider keys — no balance
                       required.
                     </p>
@@ -124,7 +127,7 @@ function CreditsPage() {
                         {(balance.totalBonusReceived ?? 0) > 0 && (
                           <p>
                             Bonus:{' '}
-                            <span className="text-amber-400">
+                            <span className="text-primary">
                               {balance.totalBonusReceived?.toLocaleString()}
                             </span>
                           </p>
