@@ -19,6 +19,8 @@ export type Offer = Out['listOffers'][number];
 export type License = Out['listLicenses'][number];
 export type RoyaltyReport = Out['listRoyaltyReports'][number];
 export type Acceptance = Out['listAcceptances'][number];
+export type Webhook = Out['listWebhooks'][number];
+export type WebhookEvent = Webhook['events'][number];
 export type UsageTerms = Grant['terms'];
 export type UsageTermsInput = NonNullable<In['setGrant']['terms']>;
 

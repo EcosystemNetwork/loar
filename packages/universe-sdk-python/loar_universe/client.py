@@ -1,0 +1,400 @@
+"""Client for the LOAR Universe API. Standard library only."""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple, Union, cast
+
+from .types import (
+    AccessSummary,
+    Grant,
+    License,
+    LicenseBlock,
+    Manifest,
+    ManifestEntity,
+    Offer,
+    RoyaltyReport,
+    Submission,
+    Upload,
+    Webhook,
+    WebhookEvent,
+    WebhookUpdated,
+    WebhookWithSecret,
+)
+
+DEFAULT_BASE_URL = "https://api.loar.fun"
+USER_AGENT = "loar-universe-python/0.1.0"
+
+
+class LoarApiError(Exception):
+    """An error response. ``code`` is the server's code, e.g. ``FORBIDDEN``."""
+
+    def __init__(self, status: int, code: str, message: str, issues: Optional[list] = None):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+        self.issues = issues
+
+    def __repr__(self) -> str:
+        return f"LoarApiError(status={self.status}, code={self.code!r}, message={self.message!r})"
+
+
+@dataclass
+class Response:
+    status: int
+    headers: Dict[str, str]
+    body: bytes
+
+    def json(self) -> Any:
+        return json.loads(self.body.decode("utf-8")) if self.body else None
+
+
+#: (method, url, headers, body, timeout) -> Response. Swap it out in tests or
+#: to route through your own HTTP stack.
+Transport = Callable[[str, str, Dict[str, str], Optional[bytes], float], Response]
+
+
+def urllib_transport(
+    method: str, url: str, headers: Dict[str, str], body: Optional[bytes], timeout: float
+) -> Response:
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:  # noqa: S310 (https only by default)
+            return Response(res.status, {k.lower(): v for k, v in res.headers.items()}, res.read())
+    except urllib.error.HTTPError as err:
+        return Response(err.code, {k.lower(): v for k, v in err.headers.items()}, err.read())
+
+
+@dataclass
+class ManifestResult:
+    """``not_modified`` is True when the ETag you sent still matches."""
+
+    not_modified: bool
+    etag: Optional[str]
+    manifest: Optional[Manifest] = None
+
+
+class LoarClient:
+    """
+    Client for the LOAR Universe API.
+
+    >>> loar = LoarClient(api_key=os.environ["LOAR_API_KEY"])
+    >>> brassport = loar.universe("0xabc…")
+    >>> brassport.access()["level"]
+
+    Keep the key in your build pipeline's secrets, never in a shipped game.
+    """
+
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        *,
+        base_url: str = DEFAULT_BASE_URL,
+        timeout: float = 60.0,
+        max_retries: int = 2,
+        transport: Optional[Transport] = None,
+    ):
+        key = api_key or os.environ.get("LOAR_API_KEY")
+        if not key:
+            raise ValueError("LoarClient needs an api_key (or LOAR_API_KEY in the environment)")
+        self._key = key
+        self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
+        self.max_retries = max_retries
+        self._transport = transport or urllib_transport
+
+    def universe(self, universe_id: str) -> "Universe":
+        """Everything you can do in one universe. ``"sandbox"`` is a free demo."""
+        return Universe(self, universe_id)
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        query: Optional[Mapping[str, Optional[str]]] = None,
+        json_body: Any = None,
+        body: Optional[bytes] = None,
+        headers: Optional[Mapping[str, str]] = None,
+        pass_status: Iterable[int] = (),
+    ) -> Response:
+        url = self.base_url + path
+        params = {k: v for k, v in (query or {}).items() if v is not None}
+        if params:
+            url += "?" + urllib.parse.urlencode(params)
+        all_headers = {
+            "Authorization": f"Bearer {self._key}",
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+            **(headers or {}),
+        }
+        if json_body is not None:
+            all_headers["Content-Type"] = "application/json"
+            body = json.dumps(json_body).encode("utf-8")
+        # Only reads are safe to repeat: a write could record a payment twice.
+        attempts = self.max_retries + 1 if method == "GET" else 1
+        res: Optional[Response] = None
+        for attempt in range(attempts):
+            res = self._transport(method, url, all_headers, body, self.timeout)
+            retryable = res.status == 429 or res.status >= 500
+            if not retryable or attempt == attempts - 1:
+                break
+            after = res.headers.get("retry-after", "")
+            time.sleep(float(after) if after.isdigit() else 0.5 * 2**attempt)
+        assert res is not None
+        if 200 <= res.status < 300 or res.status in pass_status:
+            return res
+        raise _to_error(res)
+
+    def _json(self, method: str, path: str, **kwargs: Any) -> Any:
+        return self.request(method, path, **kwargs).json()
+
+
+def _to_error(res: Response) -> LoarApiError:
+    code, message, issues = f"HTTP_{res.status}", f"Request failed with {res.status}", None
+    try:
+        err = (res.json() or {}).get("error") or {}
+        code = err.get("code", code)
+        message = err.get("message", message)
+        issues = err.get("issues")
+    except (ValueError, AttributeError):
+        pass
+    return LoarApiError(res.status, code, message, issues)
+
+
+def _quote(value: str) -> str:
+    return urllib.parse.quote(value, safe="")
+
+
+def _drop_none(d: Mapping[str, Any]) -> Dict[str, Any]:
+    return {k: v for k, v in d.items() if v is not None}
+
+
+class Universe:
+    def __init__(self, client: LoarClient, universe_id: str):
+        self._c = client
+        self.id = universe_id
+        self._base = f"/v1/universes/{_quote(universe_id)}"
+
+    # ── Read ──────────────────────────────────────────────────────────
+
+    def access(self) -> AccessSummary:
+        """Your access level, usage terms, and how to get more."""
+        return cast(AccessSummary, self._c._json("GET", self._base))
+
+    def manifest(
+        self,
+        *,
+        kinds: Optional[List[str]] = None,
+        assets: Optional[bool] = None,
+        etag: Optional[str] = None,
+    ) -> ManifestResult:
+        """The whole universe. Pass the last ``etag`` to skip unchanged canon."""
+        res = self._c.request(
+            "GET",
+            f"{self._base}/manifest",
+            query={
+                "kinds": ",".join(kinds) if kinds else None,
+                "assets": None if assets is None else ("1" if assets else "0"),
+            },
+            headers={"If-None-Match": etag} if etag else None,
+            pass_status=(304,),
+        )
+        if res.status == 304:
+            return ManifestResult(not_modified=True, etag=etag)
+        return ManifestResult(
+            not_modified=False, etag=res.headers.get("etag"), manifest=cast(Manifest, res.json())
+        )
+
+    def entity(self, entity_id: str) -> ManifestEntity:
+        return cast(ManifestEntity, self._c._json("GET", f"{self._base}/entities/{_quote(entity_id)}"))
+
+    # ── Terms and access ──────────────────────────────────────────────
+
+    def accept_terms(self, terms_id: str) -> LicenseBlock:
+        """Accept usage terms. Binding on your wallet: only accept what you agreed to."""
+        return cast(
+            LicenseBlock,
+            self._c._json("POST", f"{self._base}/terms/accept", json_body={"termsId": terms_id}),
+        )
+
+    def request_access(self, *, want_submit: bool = True, message: Optional[str] = None) -> Grant:
+        return cast(
+            Grant,
+            self._c._json(
+                "POST",
+                f"{self._base}/access-requests",
+                json_body=_drop_none({"wantSubmit": want_submit, "message": message}),
+            ),
+        )
+
+    # ── Submissions ───────────────────────────────────────────────────
+
+    def list_submissions(self, *, status: Optional[str] = None) -> List[Submission]:
+        return cast(
+            List[Submission],
+            self._c._json("GET", f"{self._base}/submissions", query={"status": status}),
+        )
+
+    def submit(self, **fields: Any) -> Submission:
+        """
+        Submit work for review. Fields as in the API (camelCase), e.g.
+        ``submit(kind="model", entityId="ent_ari", url="https://…", title="…", rights="original")``.
+        """
+        return cast(
+            Submission, self._c._json("POST", f"{self._base}/submissions", json_body=fields)
+        )
+
+    def withdraw_submission(self, submission_id: str) -> Submission:
+        return cast(
+            Submission,
+            self._c._json("DELETE", f"{self._base}/submissions/{_quote(submission_id)}"),
+        )
+
+    def upload(self, data: Union[bytes, str, "os.PathLike[str]"], filename: Optional[str] = None) -> Upload:
+        """
+        Upload a file (up to 100MB) and get a URL for a submission. ``data`` is
+        bytes or a path. Not a submission by itself.
+        """
+        if isinstance(data, (str, os.PathLike)):
+            path = os.fspath(data)
+            filename = filename or os.path.basename(path)
+            with open(path, "rb") as f:
+                data = f.read()
+        if not filename:
+            raise ValueError("upload() needs a filename when given bytes")
+        return cast(
+            Upload,
+            self._c._json(
+                "POST",
+                f"{self._base}/uploads",
+                query={"filename": filename},
+                body=bytes(data),
+                headers={"Content-Type": "application/octet-stream"},
+            ),
+        )
+
+    def submit_file(
+        self, data: Union[bytes, str, "os.PathLike[str]"], filename: Optional[str] = None, **fields: Any
+    ) -> Submission:
+        """Upload a file, then submit it for review in one call."""
+        up = self.upload(data, filename)
+        return self.submit(**fields, url=up["url"], mimeType=up["mimeType"])
+
+    # ── Licenses and royalties ────────────────────────────────────────
+
+    def offers(self) -> List[Offer]:
+        return cast(List[Offer], self._c._json("GET", f"{self._base}/offers"))
+
+    def buy_license(self, offer_id: str, tx_hash: Optional[str] = None) -> License:
+        """Pay the offer's priceWei to its payoutAddress first. Free offers need no tx_hash."""
+        return cast(
+            License,
+            self._c._json(
+                "POST",
+                f"{self._base}/licenses",
+                json_body=_drop_none({"offerId": offer_id, "txHash": tx_hash}),
+            ),
+        )
+
+    def licenses(self) -> List[License]:
+        return cast(List[License], self._c._json("GET", f"{self._base}/licenses"))
+
+    def report_royalty(
+        self,
+        *,
+        period_start: str,
+        period_end: str,
+        gross_revenue: str,
+        currency: str,
+        amount_wei: str,
+        tx_hash: str,
+        notes: Optional[str] = None,
+    ) -> RoyaltyReport:
+        return cast(
+            RoyaltyReport,
+            self._c._json(
+                "POST",
+                f"{self._base}/royalties",
+                json_body=_drop_none(
+                    {
+                        "periodStart": period_start,
+                        "periodEnd": period_end,
+                        "grossRevenue": gross_revenue,
+                        "currency": currency,
+                        "amountWei": amount_wei,
+                        "txHash": tx_hash,
+                        "notes": notes,
+                    }
+                ),
+            ),
+        )
+
+    def royalties(self) -> List[RoyaltyReport]:
+        return cast(List[RoyaltyReport], self._c._json("GET", f"{self._base}/royalties"))
+
+    # ── Webhooks ──────────────────────────────────────────────────────
+
+    def list_webhooks(self) -> List[Webhook]:
+        return cast(List[Webhook], self._c._json("GET", f"{self._base}/webhooks"))
+
+    def create_webhook(
+        self, url: str, events: Optional[List[WebhookEvent]] = None
+    ) -> WebhookWithSecret:
+        """The returned ``secret`` is shown once. Store it to verify deliveries."""
+        return cast(
+            WebhookWithSecret,
+            self._c._json(
+                "POST", f"{self._base}/webhooks", json_body=_drop_none({"url": url, "events": events})
+            ),
+        )
+
+    def update_webhook(
+        self,
+        webhook_id: str,
+        *,
+        url: Optional[str] = None,
+        events: Optional[List[WebhookEvent]] = None,
+        active: Optional[bool] = None,
+        rotate_secret: Optional[bool] = None,
+    ) -> WebhookUpdated:
+        return cast(
+            WebhookUpdated,
+            self._c._json(
+                "PATCH",
+                f"{self._base}/webhooks/{_quote(webhook_id)}",
+                json_body=_drop_none(
+                    {"url": url, "events": events, "active": active, "rotateSecret": rotate_secret}
+                ),
+            ),
+        )
+
+    def delete_webhook(self, webhook_id: str) -> Dict[str, Any]:
+        return cast(
+            Dict[str, Any], self._c._json("DELETE", f"{self._base}/webhooks/{_quote(webhook_id)}")
+        )
+
+    def test_webhook(self, webhook_id: str) -> Dict[str, Any]:
+        return cast(
+            Dict[str, Any],
+            self._c._json("POST", f"{self._base}/webhooks/{_quote(webhook_id)}/test"),
+        )
+
+
+__all__: Tuple[str, ...] = (
+    "DEFAULT_BASE_URL",
+    "LoarApiError",
+    "LoarClient",
+    "ManifestResult",
+    "Response",
+    "Transport",
+    "Universe",
+    "urllib_transport",
+)

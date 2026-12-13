@@ -25,8 +25,8 @@ import {
 import {
   GRANT_PERMISSIONS,
   callerId,
-  peekUniverseAccess,
-  resolveUniverseAccess,
+  peekUniverseAccess as peekRealUniverse,
+  resolveUniverseAccess as resolveRealUniverse,
   type Caller,
   type ResolvedUniverse,
 } from '../../services/universe-api/access';
@@ -75,6 +75,21 @@ import {
   testWebhook,
   updateWebhook,
 } from '../../services/universe-api/webhooks';
+import {
+  isSandbox,
+  resolveSandbox,
+  sandboxBuyLicense,
+  sandboxEntity,
+  sandboxListLicenses,
+  sandboxListRoyalties,
+  sandboxListSubmissions,
+  sandboxManifest,
+  sandboxOffers,
+  sandboxReportRoyalty,
+  sandboxRequestAccess,
+  sandboxSubmit,
+  sandboxWithdraw,
+} from '../../services/universe-api/sandbox';
 
 const creatorKinds = CREATOR_KINDS as unknown as [EntityKind, ...EntityKind[]];
 const allKinds = ENTITY_KINDS as unknown as [EntityKind, ...EntityKind[]];
@@ -92,6 +107,15 @@ async function run<T>(fn: () => Promise<T>): Promise<T> {
     }
     throw err;
   }
+}
+
+/** The `sandbox` universe resolves to a built-in demo (services/universe-api/sandbox.ts). */
+function resolveUniverseAccess(id: string, user: Caller) {
+  return isSandbox(id) ? resolveSandbox(user) : resolveRealUniverse(id, user);
+}
+
+function peekUniverseAccess(id: string, user: Caller) {
+  return isSandbox(id) ? resolveSandbox(user) : peekRealUniverse(id, user);
 }
 
 function asCaller(user: { uid: string; address?: string | null }): Caller {
@@ -222,13 +246,22 @@ export const universeApiRouter = router({
       run(async () => {
         const user = asCaller(ctx.user);
         const r = await resolveUniverseAccess(input.universeId, user);
+        const license = await licenseFor(r, user);
+        if (isSandbox(r.id)) {
+          return sandboxManifest({
+            access: r.access,
+            kinds: input.kinds,
+            includeAssets: input.includeAssets,
+            license,
+          });
+        }
         return loadManifest({
           universeId: r.id,
           universe: r.data,
           access: r.access,
           kinds: input.kinds,
           includeAssets: input.includeAssets,
-          license: await licenseFor(r, user),
+          license,
         });
       })
     ),
@@ -239,11 +272,18 @@ export const universeApiRouter = router({
       run(async () => {
         const user = asCaller(ctx.user);
         const r = await resolveUniverseAccess(input.universeId, user);
+        const license = await licenseFor(r, user);
+        if (isSandbox(r.id)) {
+          return sandboxEntity(
+            input.entityId,
+            r.access.canReadAssets && license.assetsWithheld !== true
+          );
+        }
         return loadManifestEntity({
           universeId: r.id,
           entityId: input.entityId,
           access: r.access,
-          license: await licenseFor(r, user),
+          license,
         });
       })
     ),
@@ -303,6 +343,7 @@ export const universeApiRouter = router({
         if (r.access.level === 'owner' || r.access.level === 'team') {
           throw new UniverseApiError('BAD_REQUEST', 'You already have full access');
         }
+        if (isSandbox(r.id)) return sandboxRequestAccess(user, input);
         const grant = await requestGrant(r.id, user, input);
         // requestGrant returns an existing pending grant unchanged; only a new
         // request is news to the owner.
@@ -325,6 +366,8 @@ export const universeApiRouter = router({
         );
       }
       const { universeId: _u, ...rest } = input;
+      // Sandbox review is instant and sends its own events.
+      if (isSandbox(r.id)) return sandboxSubmit(user, r.access.level, rest);
       const created = await submit(r.id, user, r.access.level, rest);
       emitUniverseEvent(r.id, 'submission.created', created, created.submitter);
       return created;
@@ -352,6 +395,9 @@ export const universeApiRouter = router({
         }
         const user = asCaller(ctx.user);
         const r = await peekUniverseAccess(input.universeId, user);
+        if (isSandbox(r.id)) {
+          return sandboxListSubmissions(user, { status: input.status, limit: input.limit });
+        }
         return listSubmissions(r.id, user, {
           asReviewer: r.access.canManage && canManageScope,
           status: input.status,
@@ -364,6 +410,9 @@ export const universeApiRouter = router({
     .input(z.object({ universeId, submissionId: z.string().min(1).max(200) }))
     .mutation(({ ctx, input }) =>
       run(async () => {
+        if (isSandbox(input.universeId)) {
+          return sandboxWithdraw(asCaller(ctx.user), input.submissionId);
+        }
         const withdrawn = await withdrawSubmission(
           input.universeId,
           asCaller(ctx.user),
@@ -479,6 +528,7 @@ export const universeApiRouter = router({
   listOffers: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>
     run(async () => {
       const r = await peekUniverseAccess(input.universeId, asCaller(ctx.user));
+      if (isSandbox(r.id)) return sandboxOffers();
       return listOffers(r.id, { includeInactive: r.access.canManage });
     })
   ),
@@ -536,6 +586,9 @@ export const universeApiRouter = router({
       run(async () => {
         const user = asCaller(ctx.user);
         const r = await peekUniverseAccess(input.universeId, user);
+        if (isSandbox(r.id)) {
+          return sandboxBuyLicense(user, { offerId: input.offerId, txHash: input.txHash });
+        }
         const deal = await buyLicense(r.id, user, {
           offerId: input.offerId,
           txHash: input.txHash,
@@ -550,6 +603,7 @@ export const universeApiRouter = router({
     run(async () => {
       const user = asCaller(ctx.user);
       const r = await peekUniverseAccess(input.universeId, user);
+      if (isSandbox(r.id)) return sandboxListLicenses(user);
       const reviewer =
         r.access.canManage && hasScope(ctx.user.apiKeyPermissions, 'universes.manage');
       return listDeals(r.id, { buyer: reviewer ? undefined : callerId(user) });
@@ -586,6 +640,14 @@ export const universeApiRouter = router({
           );
         }
         const { universeId: _u, ...report } = input;
+        if (isSandbox(r.id)) {
+          return sandboxReportRoyalty({
+            licensee: user,
+            basis: r.access.level,
+            royaltyBps: license.terms.royaltyBps,
+            input: report,
+          });
+        }
         const filed = await reportRoyalty({
           universeId: r.id,
           universe: r.data,
@@ -604,6 +666,7 @@ export const universeApiRouter = router({
     run(async () => {
       const user = asCaller(ctx.user);
       const r = await peekUniverseAccess(input.universeId, user);
+      if (isSandbox(r.id)) return sandboxListRoyalties(user);
       const reviewer =
         r.access.canManage && hasScope(ctx.user.apiKeyPermissions, 'universes.manage');
       return listRoyaltyReports(r.id, { licensee: reviewer ? undefined : callerId(user) });

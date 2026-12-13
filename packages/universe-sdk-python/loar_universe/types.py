@@ -1,0 +1,450 @@
+# Generated from the LOAR Universe API OpenAPI document. Do not edit.
+# Regenerate: pnpm -F server exec tsx scripts/gen-universe-sdk-types.ts
+# fmt: off
+from __future__ import annotations
+
+from typing import Any, Dict, List, Literal, Optional, TypedDict, Union
+
+
+class UsageTerms(TypedDict):
+    #: May be used in a work that is sold or monetized
+    commercial: bool
+    #: May be modified: remeshed, restyled, re-rigged, adapted
+    derivatives: bool
+    #: Owed on revenue from the work, in basis points
+    royaltyBps: int
+    attribution: Literal["required", "none"]
+    attributionText: Optional[str]
+    covers: List[Literal["lore", "images", "models", "animations", "audio"]]
+    notes: Optional[str]
+
+
+class UniverseAccess(TypedDict):
+    level: Literal["owner", "team", "grant", "license", "public", "none"]
+    canRead: bool
+    canReadAssets: bool
+    canSubmit: bool
+    canManage: bool
+    expiresAt: Optional[str]
+
+
+class LicenseBlock(TypedDict):
+    basis: Literal["owner", "team", "grant", "license", "public", "none"]
+    termsId: Optional[str]
+    terms: Optional[UsageTerms]
+    summary: str
+    acceptRequired: bool
+    accepted: bool
+    acceptedAt: Optional[str]
+    #: True until the current termsId is accepted. Assets are null meanwhile.
+    assetsWithheld: bool
+
+
+class _AccessSummaryRequired(TypedDict):
+    universeId: str
+    name: str
+    level: Literal["owner", "team", "grant", "license", "public", "none"]
+    canRead: bool
+    canReadAssets: bool
+    canSubmit: bool
+    canManage: bool
+    expiresAt: Optional[str]
+    license: LicenseBlock
+    howToGetAccess: Optional[AccessSummaryHowToGetAccess]
+
+
+class AccessSummary(_AccessSummaryRequired, total=False):
+    #: Owners only
+    settings: AccessSummarySettings
+
+
+class AccessSummarySettings(TypedDict):
+    """Owners only"""
+
+    publicRead: bool
+    publicAssets: bool
+    openSubmissions: bool
+    publicTerms: UsageTerms
+    customPublicTerms: bool
+
+
+class AccessSummaryHowToGetAccess(TypedDict):
+    requestGrant: str
+    licenseOffers: str
+
+
+class ManifestModel(TypedDict):
+    #: Best body to load: rigged if there is one, else static
+    glbUrl: str
+    #: Compressed copy for WebGL and mobile
+    webGlbUrl: Optional[str]
+    rigged: bool
+    rigType: Optional[str]
+    riggedGlbUrl: Optional[str]
+    staticGlbUrl: Optional[str]
+    thumbnailUrl: Optional[str]
+    turntableUrl: Optional[str]
+    usdzUrl: Optional[str]
+    provider: Optional[str]
+    animations: List[ManifestModelAnimationsItem]
+    alternates: List[ManifestModelAlternatesItem]
+
+
+class ManifestModelAnimationsItem(TypedDict):
+    name: str
+    preset: str
+    url: str
+    webUrl: Optional[str]
+
+
+class ManifestModelAlternatesItem(TypedDict):
+    glbUrl: str
+    label: Optional[str]
+    contributor: Optional[str]
+
+
+class ManifestEntity(TypedDict):
+    id: str
+    name: str
+    kind: str
+    description: str
+    parentId: Optional[str]
+    portraitUrl: Optional[str]
+    appearance: Optional[str]
+    fields: Dict[str, Union[str, float, bool, List[str]]]
+    #: null when your access does not include assets, or terms are not accepted
+    assets: Optional[ManifestEntityAssets]
+    contributors: List[ManifestEntityContributorsItem]
+    updatedAt: Optional[str]
+
+
+class ManifestEntityAssets(TypedDict):
+    references: Dict[str, List[str]]
+    locks: Dict[str, bool]
+    visualReferenceUrls: List[str]
+    model: Optional[ManifestModel]
+    voiceSampleUrl: Optional[str]
+    audio: List[ManifestEntityAssetsAudioItem]
+
+
+class ManifestEntityAssetsAudioItem(TypedDict):
+    url: str
+    role: str
+    title: Optional[str]
+
+
+class ManifestEntityContributorsItem(TypedDict):
+    uid: str
+    credit: Optional[str]
+
+
+class Manifest(TypedDict):
+    schemaVersion: float
+    #: Content hash. Same value as the ETag.
+    version: str
+    generatedAt: str
+    universe: ManifestUniverse
+    access: UniverseAccess
+    license: Optional[LicenseBlock]
+    style: ManifestStyle
+    entities: List[ManifestEntity]
+    relations: List[ManifestRelationsItem]
+    #: More than 1,000 entities; filter with kinds
+    truncated: bool
+
+
+class ManifestUniverse(TypedDict):
+    id: str
+    name: str
+    description: str
+    imageUrl: Optional[str]
+    creator: Optional[str]
+    chain: Optional[str]
+    isPrivate: bool
+
+
+class ManifestStyle(TypedDict):
+    styleGuide: str
+    loreRules: List[ManifestStyleLoreRulesItem]
+    negativePrompts: List[str]
+    referenceImageUrls: List[str]
+    canonStylePackEntityId: Optional[str]
+
+
+class ManifestStyleLoreRulesItem(TypedDict):
+    rule: str
+    type: str
+
+
+class ManifestRelationsItem(TypedDict):
+    sourceId: str
+    targetId: str
+    type: str
+
+
+class Submission(TypedDict):
+    id: str
+    universeId: str
+    submitter: str
+    submitterAccess: str
+    kind: Literal["image", "model", "audio", "entity"]
+    url: Optional[str]
+    mimeType: Optional[str]
+    entityId: Optional[str]
+    proposedEntity: Optional[SubmissionProposedEntity]
+    referenceSlot: Optional[str]
+    audioRole: Optional[str]
+    title: str
+    notes: Optional[str]
+    credit: Optional[str]
+    rights: str
+    status: Literal["pending", "reviewing", "approved", "rejected", "withdrawn"]
+    review: Optional[SubmissionReview]
+    createdAt: Optional[str]
+    updatedAt: Optional[str]
+
+
+class SubmissionProposedEntity(TypedDict):
+    name: str
+    kind: Literal["person", "place", "thing", "faction", "event", "lore", "species", "vehicle", "technology", "organization", "moodboard", "style_pack", "voice", "likeness", "persona", "timeline", "reality", "dimension", "plane", "realm", "domain"]
+    description: str
+
+
+class SubmissionReview(TypedDict):
+    by: str
+    at: Optional[str]
+    note: Optional[str]
+    #: The entity the work was applied to
+    appliedTo: Optional[str]
+
+
+class Grant(TypedDict):
+    universeId: str
+    grantee: str
+    status: Literal["pending", "active", "revoked"]
+    permissions: List[str]
+    expiresAt: Optional[str]
+    label: Optional[str]
+    message: Optional[str]
+    terms: UsageTerms
+    termsSummary: str
+    createdBy: Optional[str]
+    createdAt: Optional[str]
+    updatedAt: Optional[str]
+
+
+class Offer(TypedDict):
+    id: str
+    universeId: str
+    title: str
+    description: str
+    dealType: Literal["LICENSE", "BUY"]
+    #: Price in wei, as a decimal string
+    priceWei: str
+    #: null = perpetual
+    durationDays: Optional[float]
+    terms: UsageTerms
+    termsSummary: str
+    #: Send priceWei here from your own wallet
+    payoutAddress: str
+    active: bool
+    totalSales: float
+    createdAt: Optional[str]
+    updatedAt: Optional[str]
+
+
+class License(TypedDict):
+    id: str
+    offerId: str
+    universeId: str
+    buyer: str
+    dealType: str
+    pricePaid: str
+    txHash: Optional[str]
+    terms: UsageTerms
+    startTime: Optional[str]
+    endTime: Optional[str]
+    status: str
+
+
+class RoyaltyReport(TypedDict):
+    id: str
+    universeId: str
+    licensee: str
+    basis: str
+    royaltyBps: float
+    periodStart: str
+    periodEnd: str
+    grossRevenue: str
+    currency: str
+    amountWei: str
+    txHash: str
+    notes: Optional[str]
+    createdAt: Optional[str]
+
+
+class Webhook(TypedDict):
+    id: str
+    universeId: str
+    subscriber: str
+    audience: Literal["owner", "self"]
+    url: str
+    events: List[Literal["submission.created", "submission.withdrawn", "access.requested", "terms.accepted", "license.purchased", "royalty.reported", "submission.reviewed", "grant.updated"]]
+    active: bool
+    disabledReason: Optional[str]
+    consecutiveFailures: float
+    lastDelivery: Optional[WebhookLastDelivery]
+    createdAt: Optional[str]
+
+
+class WebhookLastDelivery(TypedDict):
+    at: Optional[str]
+    ok: bool
+    statusCode: Optional[float]
+    error: Optional[str]
+
+
+class WebhookWithSecret(TypedDict):
+    id: str
+    universeId: str
+    subscriber: str
+    audience: Literal["owner", "self"]
+    url: str
+    events: List[Literal["submission.created", "submission.withdrawn", "access.requested", "terms.accepted", "license.purchased", "royalty.reported", "submission.reviewed", "grant.updated"]]
+    active: bool
+    disabledReason: Optional[str]
+    consecutiveFailures: float
+    lastDelivery: Optional[WebhookWithSecretLastDelivery]
+    createdAt: Optional[str]
+    #: whsec_… Shown once. Verifies X-Loar-Signature.
+    secret: str
+
+
+class WebhookWithSecretLastDelivery(TypedDict):
+    at: Optional[str]
+    ok: bool
+    statusCode: Optional[float]
+    error: Optional[str]
+
+
+class _WebhookUpdatedRequired(TypedDict):
+    id: str
+    universeId: str
+    subscriber: str
+    audience: Literal["owner", "self"]
+    url: str
+    events: List[Literal["submission.created", "submission.withdrawn", "access.requested", "terms.accepted", "license.purchased", "royalty.reported", "submission.reviewed", "grant.updated"]]
+    active: bool
+    disabledReason: Optional[str]
+    consecutiveFailures: float
+    lastDelivery: Optional[WebhookUpdatedLastDelivery]
+    createdAt: Optional[str]
+
+
+class WebhookUpdated(_WebhookUpdatedRequired, total=False):
+    #: Only when rotated
+    secret: str
+
+
+class WebhookUpdatedLastDelivery(TypedDict):
+    at: Optional[str]
+    ok: bool
+    statusCode: Optional[float]
+    error: Optional[str]
+
+
+class Upload(TypedDict):
+    #: Pass as `url` in POST …/submissions
+    url: str
+    bytes: float
+    contentHash: str
+    mimeType: str
+
+
+class Error(TypedDict):
+    error: ErrorError
+
+
+class _ErrorErrorRequired(TypedDict):
+    #: tRPC error code, e.g. FORBIDDEN, NOT_FOUND, CONFLICT
+    code: str
+    message: str
+
+
+class ErrorError(_ErrorErrorRequired, total=False):
+    #: Validation problems, if any
+    issues: List[Any]
+
+
+class AcceptTermsInput(TypedDict):
+    termsId: str
+
+
+class RequestAccessInput(TypedDict, total=False):
+    wantSubmit: bool
+    message: str
+
+
+class _SubmitInputRequired(TypedDict):
+    kind: Literal["image", "model", "audio", "entity"]
+    title: str
+    rights: Literal["original", "licensed"]
+
+
+class SubmitInput(_SubmitInputRequired, total=False):
+    url: str
+    dataBase64: str
+    filename: str
+    mimeType: str
+    entityId: str
+    proposedEntity: SubmitInputProposedEntity
+    referenceSlot: Literal["character", "outfit", "prop", "environment", "style"]
+    audioRole: Literal["voice", "sfx", "music", "ambience"]
+    notes: str
+    credit: str
+
+
+class SubmitInputProposedEntity(TypedDict):
+    name: str
+    kind: Literal["person", "place", "thing", "faction", "event", "lore", "species", "vehicle", "technology", "organization", "moodboard", "style_pack"]
+    description: str
+
+
+class _BuyLicenseInputRequired(TypedDict):
+    offerId: str
+
+
+class BuyLicenseInput(_BuyLicenseInputRequired, total=False):
+    txHash: str
+
+
+class _ReportRoyaltyInputRequired(TypedDict):
+    periodStart: str
+    periodEnd: str
+    grossRevenue: str
+    currency: str
+    amountWei: str
+    txHash: str
+
+
+class ReportRoyaltyInput(_ReportRoyaltyInputRequired, total=False):
+    notes: str
+
+
+class _CreateWebhookInputRequired(TypedDict):
+    url: str
+
+
+class CreateWebhookInput(_CreateWebhookInputRequired, total=False):
+    events: List[Literal["submission.created", "submission.withdrawn", "access.requested", "terms.accepted", "license.purchased", "royalty.reported", "submission.reviewed", "grant.updated"]]
+
+
+class UpdateWebhookInput(TypedDict, total=False):
+    url: str
+    events: List[Literal["submission.created", "submission.withdrawn", "access.requested", "terms.accepted", "license.purchased", "royalty.reported", "submission.reviewed", "grant.updated"]]
+    active: bool
+    rotateSecret: bool
+
+
+WEBHOOK_EVENTS = ("submission.created", "submission.withdrawn", "access.requested", "terms.accepted", "license.purchased", "royalty.reported", "submission.reviewed", "grant.updated",)
+WebhookEvent = Literal["submission.created", "submission.withdrawn", "access.requested", "terms.accepted", "license.purchased", "royalty.reported", "submission.reviewed", "grant.updated"]

@@ -56,7 +56,7 @@ export interface SubmissionView {
   url: string | null;
   mimeType: string | null;
   entityId: string | null;
-  proposedEntity: SubmitInput['proposedEntity'] | null;
+  proposedEntity: NonNullable<SubmitInput['proposedEntity']> | null;
   referenceSlot: string | null;
   audioRole: string | null;
   title: string;
@@ -416,3 +416,6 @@ export async function reviewSubmission(
   await ref.update({ status: 'approved', review, updatedAt: now });
   return view(doc.id, { ...s, status: 'approved', review, updatedAt: now });
 }
+
+/** Shape a stored submission for the API. Used by the sandbox. */
+export const submissionView = view;

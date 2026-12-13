@@ -8,6 +8,8 @@ For game developers and artists who want to build on a LOAR universe: pull its c
 
 Production origin: `https://api.loar.fun`.
 
+Machine-readable description: [`GET /v1/openapi.json`](https://api.loar.fun/v1/openapi.json) (OpenAPI 3.1, no key needed). Import it into Postman or Insomnia, or generate a client in any language. Typed clients: [TypeScript](../packages/universe-sdk/README.md) (`@loar/universe-sdk`), [Python](../packages/universe-sdk-python/README.md) (`loar-universe`, no dependencies, runs in Blender), and [C#](../packages/universe-sdk-csharp/README.md) (`Loar.Universe`, for Unity editor tools and .NET servers).
+
 ## Getting a key
 
 Sign in at [loar.fun/settings/api-keys?tab=agents](https://loar.fun/settings/api-keys?tab=agents) with the wallet you want to act as, and mint a key with these scopes:
@@ -20,6 +22,23 @@ Sign in at [loar.fun/settings/api-keys?tab=agents](https://loar.fun/settings/api
 | `universes.license` | Buy a license offer and report royalties. You pay on-chain from your own wallet; LOAR only checks the payment. |
 
 Send the key on every request as `Authorization: Bearer loar_…` or `X-API-Key: loar_…`. Keys are stored hashed and shown once, so keep yours out of your game build and your repo. Call the API from your build tools or a backend. Browsers on other sites are blocked by CORS.
+
+## Sandbox
+
+Try everything before you touch a real universe. The universe id `sandbox` is a built-in demo, Lanternfall, that works with any key:
+
+- You start with a grant that can read and submit. Accept its terms, and the manifest carries real, openly licensed glTF models from the [Khronos sample assets](https://github.com/KhronosGroup/glTF-Sample-Assets): a rigged fox with Survey, Walk, and Run clips (CC BY 4.0), a rigged walking character (CC BY 4.0), and a lantern prop (CC0). Credit lines are in each entity's `fields.assetLicense`.
+- Submissions are reviewed instantly: approved, or rejected when the title contains `reject`. Canon never changes, and a withdraw always returns `409`.
+- Uploads (up to 25MB) are checked and hashed, not stored. The URL you get back points at `sandbox.invalid` and is only good for sandbox submissions.
+- Two license offers: a free one, and a simulated paid one with a 5% royalty. Its `payoutAddress` is `SANDBOX-DO-NOT-PAY`. **Do not send money.** Any well-formed `txHash` is accepted, and nothing is checked on-chain. Royalty reports work the same way.
+- Access requests are approved at once.
+- Webhooks are delivered for real. In the sandbox you can subscribe to every event, including the owner events, but you only receive events about your own wallet.
+- Owner actions return `403`: nobody owns the sandbox.
+- Your sandbox records are visible only to you. They may be deleted after 7 days.
+
+```bash
+curl -s "$LOAR/v1/universes/sandbox" -H "Authorization: Bearer $KEY"
+```
 
 ## Who can see what
 
@@ -405,6 +424,20 @@ There is no event for canon edits made in the app. To track canon, poll the mani
 
 ## Examples
 
+### TypeScript
+
+```ts
+import { LoarClient } from '@loar/universe-sdk';
+
+const brassport = new LoarClient({ apiKey: process.env.LOAR_API_KEY! }).universe(UNIVERSE);
+const { license } = await brassport.access();
+if (license.acceptRequired && !license.accepted) await brassport.acceptTerms(license.termsId!);
+const res = await brassport.manifest();
+if (!res.notModified) console.log(res.manifest.entities.length, 'entities');
+```
+
+See the [SDK README](../packages/universe-sdk/README.md) for submitting, licenses, and webhook verification.
+
 ### curl
 
 ```bash
@@ -520,16 +553,17 @@ Defaults: `publicRead: true`, `publicAssets: false`, `openSubmissions: false`. S
 
 ## Data
 
-| Collection                                   | Holds                                                                                                      |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `universeApiGrants`                          | One doc per universe and wallet, id `<universeId>__<wallet>`. Status `pending`, `active`, or `revoked`.    |
-| `universeApiSubmissions`                     | Submissions and their review outcome.                                                                      |
-| `universeApiTermsAcceptances`                | One doc per universe, wallet, and termsId. A full copy of the accepted terms, the key used, and the time.  |
-| `universeApiOffers`                          | License offers: price, length, payout address, terms.                                                      |
-| `universeApiRoyaltyReports`                  | Royalty reports and their verified payments.                                                               |
-| `contentDeals` (`offerKind: "universe_api"`) | Licenses bought from offers, each with a frozen copy of its terms. Only these count as a universe license. |
-| `universeApiWebhooks`                        | Webhook endpoints: url, events, audience, a nonce the secret is derived from, last delivery. No secrets.   |
-| `universeApiUploadQuota`                     | Bytes uploaded per wallet per UTC day.                                                                     |
-| `cinematicUniverses.gameApi`                 | The owner's settings, including `publicTerms`.                                                             |
+| Collection                                                 | Holds                                                                                                            |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `universeApiGrants`                                        | One doc per universe and wallet, id `<universeId>__<wallet>`. Status `pending`, `active`, or `revoked`.          |
+| `universeApiSubmissions`                                   | Submissions and their review outcome.                                                                            |
+| `universeApiTermsAcceptances`                              | One doc per universe, wallet, and termsId. A full copy of the accepted terms, the key used, and the time.        |
+| `universeApiOffers`                                        | License offers: price, length, payout address, terms.                                                            |
+| `universeApiRoyaltyReports`                                | Royalty reports and their verified payments.                                                                     |
+| `contentDeals` (`offerKind: "universe_api"`)               | Licenses bought from offers, each with a frozen copy of its terms. Only these count as a universe license.       |
+| `universeApiWebhooks`                                      | Webhook endpoints: url, events, audience, a nonce the secret is derived from, last delivery. No secrets.         |
+| `universeApiSandboxSubmissions`, `…Licenses`, `…Royalties` | Sandbox records, each with an `expiresAt` 7 days out. Set a Firestore TTL policy on that field to clean them up. |
+| `universeApiUploadQuota`                                   | Bytes uploaded per wallet per UTC day.                                                                           |
+| `cinematicUniverses.gameApi`                               | The owner's settings, including `publicTerms`.                                                                   |
 
 Access also reads `universeTeamMembers` and `contentDeals`. The code is in `apps/server/src/services/universe-api/`, the router in `apps/server/src/routers/universeApi/`, and the REST mirror in `apps/server/src/routes/universe-api.ts`.

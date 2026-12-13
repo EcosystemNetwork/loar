@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "loar-universe"
+version = "0.1.0"
+description = "Python client for the LOAR Universe API: canon, game-ready assets, usage terms, licenses, submissions, and webhooks."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[tool.setuptools]
+packages = ["loar_universe"]
+
+[tool.setuptools.package-data]
+loar_universe = ["py.typed"]

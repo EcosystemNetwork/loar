@@ -14,6 +14,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AccessTab, SettingsTab } from '@/components/universe-api/AccessTab';
 import { SubmissionsTab } from '@/components/universe-api/SubmissionsTab';
 import { LicensesTab, RecordsTab } from '@/components/universe-api/LicensesTab';
+import { OverviewTab } from '@/components/universe-api/OverviewTab';
+import { WebhooksTab } from '@/components/universe-api/WebhooksTab';
 
 export const Route = createFileRoute('/universe/$id/api')({
   component: UniverseApiPage,
@@ -116,14 +118,19 @@ function UniverseApiPage() {
   return (
     <div className="container mx-auto max-w-4xl px-4 py-6">
       {header}
-      <Tabs defaultValue={requestCount ? 'access' : submissionCount ? 'submissions' : 'access'}>
+      <Tabs defaultValue={requestCount ? 'access' : submissionCount ? 'submissions' : 'overview'}>
         <TabsList className="mb-6 flex h-auto flex-wrap justify-start">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="access">Access{count(requestCount)}</TabsTrigger>
           <TabsTrigger value="submissions">Submissions{count(submissionCount)}</TabsTrigger>
           <TabsTrigger value="licenses">Licenses</TabsTrigger>
           <TabsTrigger value="records">Terms accepted</TabsTrigger>
+          <TabsTrigger value="webhooks">Webhooks</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
         </TabsList>
+        <TabsContent value="overview">
+          <OverviewTab universeId={id} />
+        </TabsContent>
         <TabsContent value="access">
           <AccessTab universeId={id} />
         </TabsContent>
@@ -135,6 +142,9 @@ function UniverseApiPage() {
         </TabsContent>
         <TabsContent value="records">
           <RecordsTab universeId={id} />
+        </TabsContent>
+        <TabsContent value="webhooks">
+          <WebhooksTab universeId={id} />
         </TabsContent>
         <TabsContent value="settings">
           <SettingsTab universeId={id} settings={access.data.settings} />

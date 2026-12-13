@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 1,
+  "version": "2320bacafb9a5317",
+  "generatedAt": "2026-12-12T00:00:00.000Z",
+  "universe": {
+    "id": "sandbox",
+    "name": "Lanternfall (sandbox)",
+    "description": "A tiny demo universe for testing the LOAR Universe API. Any key can read it, submit to it, and buy its simulated licenses. Nothing here is real canon and nothing is ever paid.",
+    "imageUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/screenshot/screenshot.jpg",
+    "creator": null,
+    "chain": null,
+    "isPrivate": false
+  },
+  "access": {
+    "level": "grant",
+    "canRead": true,
+    "canReadAssets": true,
+    "canSubmit": true,
+    "canManage": false,
+    "expiresAt": null
+  },
+  "license": null,
+  "style": {
+    "styleGuide": "Low-poly, warm lantern light against cold blue dusk.",
+    "loreRules": [
+      {
+        "rule": "Lanterns are always lit by hand",
+        "type": "DO"
+      },
+      {
+        "rule": "No electric light",
+        "type": "DONT"
+      }
+    ],
+    "negativePrompts": ["photoreal", "neon"],
+    "referenceImageUrls": [
+      "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/screenshot/screenshot.jpg"
+    ],
+    "canonStylePackEntityId": null
+  },
+  "entities": [
+    {
+      "id": "ent_sbx_guild",
+      "name": "The Lamplighters",
+      "kind": "faction",
+      "description": "The guild that lights the lanterns and carries messages between them.",
+      "parentId": null,
+      "portraitUrl": null,
+      "appearance": null,
+      "fields": {
+        "motto": "Nobody walks in the dark"
+      },
+      "assets": {
+        "references": {},
+        "locks": {},
+        "visualReferenceUrls": [],
+        "model": null,
+        "voiceSampleUrl": null,
+        "audio": []
+      },
+      "contributors": [],
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "id": "ent_sbx_dusk",
+      "name": "The Long Dusk",
+      "kind": "lore",
+      "description": "Why the sun takes six hours to set over Lanternfall, and what lives in the shadows.",
+      "parentId": null,
+      "portraitUrl": null,
+      "appearance": null,
+      "fields": {},
+      "assets": {
+        "references": {},
+        "locks": {},
+        "visualReferenceUrls": [],
+        "model": null,
+        "voiceSampleUrl": null,
+        "audio": []
+      },
+      "contributors": [],
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "id": "ent_sbx_courier",
+      "name": "Ari the Courier",
+      "kind": "person",
+      "description": "A courier of the Lamplighters who never takes the same route twice.",
+      "parentId": null,
+      "portraitUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/screenshot/screenshot.gif",
+      "appearance": null,
+      "fields": {
+        "personality": "Stubborn, quick-witted",
+        "age": 23,
+        "animationClips": ["Walk"],
+        "assetLicense": "CesiumMan model © 2017 Cesium. CC BY 4.0."
+      },
+      "assets": {
+        "references": {},
+        "locks": {},
+        "visualReferenceUrls": [],
+        "model": {
+          "glbUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb",
+          "webGlbUrl": null,
+          "rigged": true,
+          "rigType": "biped",
+          "riggedGlbUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/glTF-Binary/CesiumMan.glb",
+          "staticGlbUrl": null,
+          "thumbnailUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CesiumMan/screenshot/screenshot.gif",
+          "turntableUrl": null,
+          "usdzUrl": null,
+          "provider": "khronos-sample-assets",
+          "animations": [],
+          "alternates": []
+        },
+        "voiceSampleUrl": null,
+        "audio": []
+      },
+      "contributors": [
+        {
+          "uid": "cesium",
+          "credit": "CesiumMan model by Cesium (CC BY 4.0)"
+        }
+      ],
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "id": "ent_sbx_ember",
+      "name": "Ember",
+      "kind": "person",
+      "description": "A fox who guides travellers through the dusk, for a price.",
+      "parentId": null,
+      "portraitUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/screenshot/screenshot.jpg",
+      "appearance": "Low-poly red fox, amber eyes, bushy tail.",
+      "fields": {
+        "personality": "Curious, skittish, loyal once paid",
+        "tags": ["guide", "animal"],
+        "animationClips": ["Survey", "Walk", "Run"],
+        "assetLicense": "Fox model © 2014 tomkranis; glTF conversion © 2017 @AsoboStudio and @scurest. CC BY 4.0."
+      },
+      "assets": {
+        "references": {},
+        "locks": {},
+        "visualReferenceUrls": [],
+        "model": {
+          "glbUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/glTF-Binary/Fox.glb",
+          "webGlbUrl": null,
+          "rigged": true,
+          "rigType": "quadruped",
+          "riggedGlbUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/glTF-Binary/Fox.glb",
+          "staticGlbUrl": null,
+          "thumbnailUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Fox/screenshot/screenshot.jpg",
+          "turntableUrl": null,
+          "usdzUrl": null,
+          "provider": "khronos-sample-assets",
+          "animations": [],
+          "alternates": []
+        },
+        "voiceSampleUrl": null,
+        "audio": []
+      },
+      "contributors": [
+        {
+          "uid": "tomkranis",
+          "credit": "Fox model by tomkranis (CC BY 4.0)"
+        }
+      ],
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "id": "ent_sbx_town",
+      "name": "Lanternfall",
+      "kind": "place",
+      "description": "A hill town where the sun sets for six hours and the lanterns never go out.",
+      "parentId": null,
+      "portraitUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/screenshot/screenshot.jpg",
+      "appearance": null,
+      "fields": {
+        "climate": "Long dusks, cold nights",
+        "population": 4200
+      },
+      "assets": {
+        "references": {},
+        "locks": {},
+        "visualReferenceUrls": [],
+        "model": null,
+        "voiceSampleUrl": null,
+        "audio": []
+      },
+      "contributors": [],
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    },
+    {
+      "id": "ent_sbx_lantern",
+      "name": "Dusk Lantern",
+      "kind": "thing",
+      "description": "An old wooden street light. Every lantern in town is lit by hand at dusk.",
+      "parentId": null,
+      "portraitUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/screenshot/screenshot.jpg",
+      "appearance": null,
+      "fields": {
+        "material": "Oak and iron",
+        "assetLicense": "Lantern model © 2017 Microsoft. CC0 1.0."
+      },
+      "assets": {
+        "references": {},
+        "locks": {},
+        "visualReferenceUrls": [],
+        "model": {
+          "glbUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/glTF-Binary/Lantern.glb",
+          "webGlbUrl": null,
+          "rigged": false,
+          "rigType": null,
+          "riggedGlbUrl": null,
+          "staticGlbUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/glTF-Binary/Lantern.glb",
+          "thumbnailUrl": "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/screenshot/screenshot.jpg",
+          "turntableUrl": null,
+          "usdzUrl": null,
+          "provider": "khronos-sample-assets",
+          "animations": [],
+          "alternates": []
+        },
+        "voiceSampleUrl": null,
+        "audio": []
+      },
+      "contributors": [],
+      "updatedAt": "2026-12-12T00:00:00.000Z"
+    }
+  ],
+  "relations": [
+    {
+      "sourceId": "ent_sbx_courier",
+      "targetId": "ent_sbx_guild",
+      "type": "member_of"
+    },
+    {
+      "sourceId": "ent_sbx_courier",
+      "targetId": "ent_sbx_lantern",
+      "type": "uses"
+    },
+    {
+      "sourceId": "ent_sbx_ember",
+      "targetId": "ent_sbx_town",
+      "type": "located_in"
+    },
+    {
+      "sourceId": "ent_sbx_guild",
+      "targetId": "ent_sbx_town",
+      "type": "located_in"
+    },
+    {
+      "sourceId": "ent_sbx_lantern",
+      "targetId": "ent_sbx_town",
+      "type": "located_in"
+    }
+  ],
+  "truncated": false
+}

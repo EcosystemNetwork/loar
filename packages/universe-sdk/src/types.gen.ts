@@ -1,0 +1,394 @@
+// Generated from the LOAR Universe API OpenAPI document. Do not edit.
+// Regenerate: pnpm -F server exec tsx scripts/gen-universe-sdk-types.ts
+/* eslint-disable */
+
+export type UsageTerms = {
+  /** May be used in a work that is sold or monetized */
+  commercial: boolean;
+  /** May be modified: remeshed, restyled, re-rigged, adapted */
+  derivatives: boolean;
+  /** Owed on revenue from the work, in basis points */
+  royaltyBps: number;
+  attribution: 'required' | 'none';
+  attributionText: string | null;
+  covers: Array<'lore' | 'images' | 'models' | 'animations' | 'audio'>;
+  notes: string | null;
+};
+
+export type UniverseAccess = {
+  level: 'owner' | 'team' | 'grant' | 'license' | 'public' | 'none';
+  canRead: boolean;
+  canReadAssets: boolean;
+  canSubmit: boolean;
+  canManage: boolean;
+  expiresAt: string | null;
+};
+
+export type LicenseBlock = {
+  basis: 'owner' | 'team' | 'grant' | 'license' | 'public' | 'none';
+  termsId: string | null;
+  terms: UsageTerms | null;
+  summary: string;
+  acceptRequired: boolean;
+  accepted: boolean;
+  acceptedAt: string | null;
+  /** True until the current termsId is accepted. Assets are null meanwhile. */
+  assetsWithheld: boolean;
+};
+
+export type AccessSummary = {
+  universeId: string;
+  name: string;
+  level: 'owner' | 'team' | 'grant' | 'license' | 'public' | 'none';
+  canRead: boolean;
+  canReadAssets: boolean;
+  canSubmit: boolean;
+  canManage: boolean;
+  expiresAt: string | null;
+  license: LicenseBlock;
+  /** Owners only */
+  settings?: {
+    publicRead: boolean;
+    publicAssets: boolean;
+    openSubmissions: boolean;
+    publicTerms: UsageTerms;
+    customPublicTerms: boolean;
+  };
+  howToGetAccess: {
+    requestGrant: string;
+    licenseOffers: string;
+  } | null;
+};
+
+export type ManifestModel = {
+  /** Best body to load: rigged if there is one, else static */
+  glbUrl: string;
+  /** Compressed copy for WebGL and mobile */
+  webGlbUrl: string | null;
+  rigged: boolean;
+  rigType: string | null;
+  riggedGlbUrl: string | null;
+  staticGlbUrl: string | null;
+  thumbnailUrl: string | null;
+  turntableUrl: string | null;
+  usdzUrl: string | null;
+  provider: string | null;
+  animations: Array<{
+    name: string;
+    preset: string;
+    url: string;
+    webUrl: string | null;
+  }>;
+  alternates: Array<{
+    glbUrl: string;
+    label: string | null;
+    contributor: string | null;
+  }>;
+};
+
+export type ManifestEntity = {
+  id: string;
+  name: string;
+  kind: string;
+  description: string;
+  parentId: string | null;
+  portraitUrl: string | null;
+  appearance: string | null;
+  fields: Record<string, string | number | boolean | Array<string>>;
+  /** null when your access does not include assets, or terms are not accepted */
+  assets: {
+    references: Partial<Record<'character' | 'outfit' | 'prop' | 'environment' | 'style', Array<string>>>;
+    locks: Record<string, boolean>;
+    visualReferenceUrls: Array<string>;
+    model: ManifestModel | null;
+    voiceSampleUrl: string | null;
+    audio: Array<{
+      url: string;
+      role: string;
+      title: string | null;
+    }>;
+  } | null;
+  contributors: Array<{
+    uid: string;
+    credit: string | null;
+  }>;
+  updatedAt: string | null;
+};
+
+export type Manifest = {
+  schemaVersion: number;
+  /** Content hash. Same value as the ETag. */
+  version: string;
+  generatedAt: string;
+  universe: {
+    id: string;
+    name: string;
+    description: string;
+    imageUrl: string | null;
+    creator: string | null;
+    chain: string | null;
+    isPrivate: boolean;
+  };
+  access: UniverseAccess;
+  license: LicenseBlock | null;
+  style: {
+    styleGuide: string;
+    loreRules: Array<{
+      rule: string;
+      type: string;
+    }>;
+    negativePrompts: Array<string>;
+    referenceImageUrls: Array<string>;
+    canonStylePackEntityId: string | null;
+  };
+  entities: Array<ManifestEntity>;
+  relations: Array<{
+    sourceId: string;
+    targetId: string;
+    type: string;
+  }>;
+  /** More than 1,000 entities; filter with kinds */
+  truncated: boolean;
+};
+
+export type Submission = {
+  id: string;
+  universeId: string;
+  submitter: string;
+  submitterAccess: string;
+  kind: 'image' | 'model' | 'audio' | 'entity';
+  url: string | null;
+  mimeType: string | null;
+  entityId: string | null;
+  proposedEntity: {
+    name: string;
+    kind: 'person' | 'place' | 'thing' | 'faction' | 'event' | 'lore' | 'species' | 'vehicle' | 'technology' | 'organization' | 'moodboard' | 'style_pack' | 'voice' | 'likeness' | 'persona' | 'timeline' | 'reality' | 'dimension' | 'plane' | 'realm' | 'domain';
+    description: string;
+  } | null;
+  referenceSlot: string | null;
+  audioRole: string | null;
+  title: string;
+  notes: string | null;
+  credit: string | null;
+  rights: string;
+  status: 'pending' | 'reviewing' | 'approved' | 'rejected' | 'withdrawn';
+  review: {
+    by: string;
+    at: string | null;
+    note: string | null;
+    /** The entity the work was applied to */
+    appliedTo: string | null;
+  } | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+
+export type Grant = {
+  universeId: string;
+  grantee: string;
+  status: 'pending' | 'active' | 'revoked';
+  permissions: Array<string>;
+  expiresAt: string | null;
+  label: string | null;
+  message: string | null;
+  terms: UsageTerms;
+  termsSummary: string;
+  createdBy: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+
+export type Offer = {
+  id: string;
+  universeId: string;
+  title: string;
+  description: string;
+  dealType: 'LICENSE' | 'BUY';
+  /** Price in wei, as a decimal string */
+  priceWei: string;
+  /** null = perpetual */
+  durationDays: number | null;
+  terms: UsageTerms;
+  termsSummary: string;
+  /** Send priceWei here from your own wallet */
+  payoutAddress: string;
+  active: boolean;
+  totalSales: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+
+export type License = {
+  id: string;
+  offerId: string;
+  universeId: string;
+  buyer: string;
+  dealType: string;
+  pricePaid: string;
+  txHash: string | null;
+  terms: UsageTerms;
+  startTime: string | null;
+  endTime: string | null;
+  status: string;
+};
+
+export type RoyaltyReport = {
+  id: string;
+  universeId: string;
+  licensee: string;
+  basis: string;
+  royaltyBps: number;
+  periodStart: string;
+  periodEnd: string;
+  grossRevenue: string;
+  currency: string;
+  amountWei: string;
+  txHash: string;
+  notes: string | null;
+  createdAt: string | null;
+};
+
+export type Webhook = {
+  id: string;
+  universeId: string;
+  subscriber: string;
+  audience: 'owner' | 'self';
+  url: string;
+  events: Array<'submission.created' | 'submission.withdrawn' | 'access.requested' | 'terms.accepted' | 'license.purchased' | 'royalty.reported' | 'submission.reviewed' | 'grant.updated'>;
+  active: boolean;
+  disabledReason: string | null;
+  consecutiveFailures: number;
+  lastDelivery: {
+    at: string | null;
+    ok: boolean;
+    statusCode: number | null;
+    error: string | null;
+  } | null;
+  createdAt: string | null;
+};
+
+export type WebhookWithSecret = {
+  id: string;
+  universeId: string;
+  subscriber: string;
+  audience: 'owner' | 'self';
+  url: string;
+  events: Array<'submission.created' | 'submission.withdrawn' | 'access.requested' | 'terms.accepted' | 'license.purchased' | 'royalty.reported' | 'submission.reviewed' | 'grant.updated'>;
+  active: boolean;
+  disabledReason: string | null;
+  consecutiveFailures: number;
+  lastDelivery: {
+    at: string | null;
+    ok: boolean;
+    statusCode: number | null;
+    error: string | null;
+  } | null;
+  createdAt: string | null;
+  /** whsec_… Shown once. Verifies X-Loar-Signature. */
+  secret: string;
+};
+
+export type WebhookUpdated = {
+  id: string;
+  universeId: string;
+  subscriber: string;
+  audience: 'owner' | 'self';
+  url: string;
+  events: Array<'submission.created' | 'submission.withdrawn' | 'access.requested' | 'terms.accepted' | 'license.purchased' | 'royalty.reported' | 'submission.reviewed' | 'grant.updated'>;
+  active: boolean;
+  disabledReason: string | null;
+  consecutiveFailures: number;
+  lastDelivery: {
+    at: string | null;
+    ok: boolean;
+    statusCode: number | null;
+    error: string | null;
+  } | null;
+  createdAt: string | null;
+  /** Only when rotated */
+  secret?: string;
+};
+
+export type Upload = {
+  /** Pass as `url` in POST …/submissions */
+  url: string;
+  bytes: number;
+  contentHash: string;
+  mimeType: string;
+};
+
+export type Error = {
+  error: {
+    /** tRPC error code, e.g. FORBIDDEN, NOT_FOUND, CONFLICT */
+    code: string;
+    message: string;
+    /** Validation problems, if any */
+    issues?: Array<unknown>;
+  };
+};
+
+/** Body of POST /v1/universes/{id}/terms/accept. */
+export type AcceptTermsInput = {
+  termsId: string;
+};
+
+/** Body of POST /v1/universes/{id}/access-requests. */
+export type RequestAccessInput = {
+  wantSubmit?: boolean;
+  message?: string;
+};
+
+/** Body of POST /v1/universes/{id}/submissions. */
+export type SubmitInput = {
+  kind: 'image' | 'model' | 'audio' | 'entity';
+  url?: string;
+  dataBase64?: string;
+  filename?: string;
+  mimeType?: string;
+  entityId?: string;
+  proposedEntity?: {
+    name: string;
+    kind: 'person' | 'place' | 'thing' | 'faction' | 'event' | 'lore' | 'species' | 'vehicle' | 'technology' | 'organization' | 'moodboard' | 'style_pack';
+    description: string;
+  };
+  referenceSlot?: 'character' | 'outfit' | 'prop' | 'environment' | 'style';
+  audioRole?: 'voice' | 'sfx' | 'music' | 'ambience';
+  title: string;
+  notes?: string;
+  credit?: string;
+  rights: 'original' | 'licensed';
+};
+
+/** Body of POST /v1/universes/{id}/licenses. */
+export type BuyLicenseInput = {
+  offerId: string;
+  txHash?: string;
+};
+
+/** Body of POST /v1/universes/{id}/royalties. */
+export type ReportRoyaltyInput = {
+  periodStart: string;
+  periodEnd: string;
+  grossRevenue: string;
+  currency: string;
+  amountWei: string;
+  txHash: string;
+  notes?: string;
+};
+
+/** Body of POST /v1/universes/{id}/webhooks. */
+export type CreateWebhookInput = {
+  url: string;
+  events?: Array<'submission.created' | 'submission.withdrawn' | 'access.requested' | 'terms.accepted' | 'license.purchased' | 'royalty.reported' | 'submission.reviewed' | 'grant.updated'>;
+};
+
+/** Body of PATCH /v1/universes/{id}/webhooks/{webhookId}. */
+export type UpdateWebhookInput = {
+  url?: string;
+  events?: Array<'submission.created' | 'submission.withdrawn' | 'access.requested' | 'terms.accepted' | 'license.purchased' | 'royalty.reported' | 'submission.reviewed' | 'grant.updated'>;
+  active?: boolean;
+  rotateSecret?: boolean;
+};
+
+export const WEBHOOK_EVENTS = ['submission.created','submission.withdrawn','access.requested','terms.accepted','license.purchased','royalty.reported','submission.reviewed','grant.updated'] as const;
+export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];

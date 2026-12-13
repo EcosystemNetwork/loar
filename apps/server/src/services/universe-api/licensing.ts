@@ -60,7 +60,7 @@ export interface OfferView {
   updatedAt: string | null;
 }
 
-function offerView(id: string, d: Record<string, any>): OfferView {
+export function offerView(id: string, d: Record<string, any>): OfferView {
   const terms = parseTerms(d.terms, LICENSE_DEFAULT_TERMS);
   return {
     id,
@@ -203,7 +203,7 @@ export interface DealView {
   status: string;
 }
 
-function dealView(id: string, d: Record<string, any>): DealView {
+export function dealView(id: string, d: Record<string, any>): DealView {
   return {
     id,
     offerId: String(d.offerId ?? ''),
@@ -435,7 +435,7 @@ export async function reportRoyalty(args: {
   return royaltyView(id, doc);
 }
 
-function royaltyView(id: string, d: Record<string, any>): RoyaltyReportView {
+export function royaltyView(id: string, d: Record<string, any>): RoyaltyReportView {
   return {
     id,
     universeId: String(d.universeId ?? ''),

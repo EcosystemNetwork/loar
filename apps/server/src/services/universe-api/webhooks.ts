@@ -31,6 +31,7 @@ import {
 } from '../../lib/webhooks';
 import { callerId, normalizeWallet, toDate, type Caller } from './access';
 import { UniverseApiError } from './errors';
+import { isSandbox } from './sandbox-id';
 
 export const OWNER_EVENTS = [
   'submission.created',
@@ -151,7 +152,10 @@ export async function createWebhook(
   assertEnabled();
   const id = normalizeUniverseId(universeId);
   const subscriber = callerId(user);
-  const clean = validateWebhookInput(input, input.isOwner);
+  // In the sandbox anyone may take every event, but only about themselves
+  // (see routeEvent), so receivers can be tested without owning a universe.
+  const sandbox = isSandbox(id);
+  const clean = validateWebhookInput(input, input.isOwner || sandbox);
 
   const mine = await col()
     .where('universeId', '==', id)
@@ -171,7 +175,7 @@ export async function createWebhook(
   const doc = {
     universeId: id,
     subscriber,
-    audience: input.isOwner ? ('owner' as const) : ('self' as const),
+    audience: input.isOwner && !sandbox ? ('owner' as const) : ('self' as const),
     url: clean.url,
     events: clean.events,
     nonce,
@@ -235,7 +239,7 @@ export async function updateWebhook(
     // An owner who lost the universe cannot keep owner events by editing.
     const clean = validateWebhookInput(
       { url: patch.url ?? data.url, events: patch.events ?? data.events },
-      isOwner && data.audience === 'owner'
+      (isOwner && data.audience === 'owner') || isSandbox(String(data.universeId ?? ''))
     );
     update.url = clean.url;
     update.events = clean.events;
@@ -297,14 +301,16 @@ export async function testWebhook(universeId: string, user: Caller, webhookId: s
 
 /**
  * Which subscriptions an event goes to. Owner events go to owner-audience
- * endpoints; own events go only to the subject's endpoints. Exported for tests.
+ * endpoints; own events go only to the subject's endpoints. In the sandbox
+ * every event goes only to the subject's endpoints. Exported for tests.
  */
 export function routeEvent(
   type: UniverseEventType,
   subject: string | null,
-  subs: Array<{ id: string; data: Record<string, any> }>
+  subs: Array<{ id: string; data: Record<string, any> }>,
+  sandbox = false
 ) {
-  const isOwnerEvent = (OWNER_EVENTS as readonly string[]).includes(type);
+  const isOwnerEvent = !sandbox && (OWNER_EVENTS as readonly string[]).includes(type);
   const who = subject ? normalizeWallet(subject) : null;
   return subs.filter(({ data }) => {
     if (data.active !== true) return false;
@@ -335,7 +341,8 @@ export function emitUniverseEvent(
       const targets = routeEvent(
         type,
         subject,
-        snap.docs.map((d) => ({ id: d.id, data: d.data() }))
+        snap.docs.map((d) => ({ id: d.id, data: d.data() })),
+        isSandbox(id)
       );
       await Promise.all(
         targets.map((t) =>
