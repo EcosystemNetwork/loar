@@ -93,6 +93,8 @@ def axis_point(p, segs=None):
 
 # Collision layers: (mesh, world matrix) of everything already worn, innermost first.
 COLL = [(body.data, MW.copy())]
+CLOTH = []  # indices into COLL of the body-derived garments (open shells, normals out)
+SOFT = []  # indices into COLL of fitted Tripo garments (tabard, cape, boots)
 
 
 def _world_bm(me, M):
@@ -129,12 +131,17 @@ def exit_beyond(bvh, p, below, reach):
     return t0 + dist, r, d
 
 
-def coll_bm(entries=None):
+def coll_bm(entries=None, no_head=False):
     """Outer envelope of the worn layers: geometry already covered by a later layer is dropped,
-    so queries always find the outermost surface."""
+    so queries always find the outermost surface. no_head drops the head and hair from the body,
+    so a cape or collar lies under long hair instead of ballooning out over it."""
     from mathutils.bvhtree import BVHTree
     entries = entries or COLL
     parts = [_world_bm(me, M) for me, M in entries]
+    if no_head and entries[0][0] is body.data:
+        hw = weights(["Head", "NeckTwist02"])
+        parts[0].verts.ensure_lookup_table()
+        bmesh.ops.delete(parts[0], geom=[v for v in parts[0].verts if hw[v.index] > 0.3], context="VERTS")
     for k in range(1, len(parts)):
         bvh = BVHTree.FromBMesh(parts[k])
         for j in range(k):
@@ -148,8 +155,8 @@ def coll_bm(entries=None):
     return bm
 
 
-def collider():
-    bm = coll_bm()
+def collider(entries=None):
+    bm = coll_bm(entries)
     me = bpy.data.meshes.new("Collider"); bm.to_mesh(me); bm.free()
     old = bpy.data.objects.get("Collider")
     if old:
@@ -223,6 +230,7 @@ def fabric(ob, name, c1, c2, weave=True, rough=0.85, size=1024):
     nt.links.new(col, mx.inputs["A"]); nt.links.new(grain.outputs["Color"], mx.inputs["B"])
     col = mx.outputs["Result"]
     ao = n("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = 0.04 * H
+    ao.only_local = True  # the garment's own folds only: the body's knots and ties would print as dark blots
     mx2 = n("ShaderNodeMix"); mx2.data_type = "RGBA"; mx2.blend_type = "MULTIPLY"; mx2.inputs["Factor"].default_value = 0.65
     nt.links.new(col, mx2.inputs["A"]); nt.links.new(ao.outputs["AO"], mx2.inputs["B"])
     nt.links.new(mx2.outputs["Result"], emit.inputs["Color"])
@@ -290,14 +298,141 @@ def declump(bm, groups, ratio=1.12):
 COVER = set()
 
 
-def body_garment(name, groups, offset, zmin=None, zmax=None, thr=0.45, hem=0.0, flare=0.0):
-    w = weights(groups)
-    ob = body.copy(); ob.data = body.data.copy(); ob.name = name
+def leg_center(side, z):
+    """xy of a leg's bone axis at height z (hip joint, knee, ankle), clamped at the ends."""
+    pts = [bw(f"{side}_Thigh"), bw(f"{side}_Calf"), bw(f"{side}_Foot")]
+    if z >= pts[0].z:
+        return pts[0].xy
+    for a, b in zip(pts, pts[1:]):
+        if b.z <= z <= a.z:
+            t = (a.z - z) / max(1e-6, a.z - b.z)
+            return a.xy.lerp(b.xy, t)
+    return pts[-1].xy
+
+
+def drape_legs(ob, slope=0.35, nang=72, dz=0.01, ramp=0.06):
+    """Cloth hangs: going down a leg, the trouser can narrow only gradually. Below the seat or a
+    bulge in the smallclothes it falls straight instead of hugging back in, which is what made
+    the crease under the seat."""
+    M = ob.matrix_world; inv = M.inverted()
+    top = (bw("L_Thigh").z + bw("R_Thigh").z) / 2 + 0.10 * H  # from above the seat, fading in
+    knee_z = (bw("L_Calf").z + bw("R_Calf").z) / 2
+    cy = (bw("L_Thigh").y + bw("R_Thigh").y) / 2
+    info = []
+    rmax = {}
+    for v in ob.data.vertices:
+        p = M @ v.co
+        if p.z > top or p.z < knee_z:  # below the knee trousers taper into the boots
+            info.append(None); continue
+        side = "L" if p.y > cy else "R"
+        c = leg_center(side, p.z)
+        d = p.xy - c
+        r = d.length
+        a = int((math.atan2(d.y, d.x) + math.pi) / (2 * math.pi) * nang) % nang
+        zb = int((top - p.z) / (dz * H))
+        info.append((side, a, zb, r, d))
+        k = (side, a, zb)
+        rmax[k] = max(rmax.get(k, 0.0), r)
+    nz = max((k[2] for k in rmax), default=0) + 1
+    allow = {}
+    for side in "LR":
+        for a in range(nang):
+            cur = 0.0
+            for zb in range(nz):
+                cur = max(rmax.get((side, a, zb), 0.0), cur - slope * dz * H)
+                allow[(side, a, zb)] = cur
+    pushed = 0
+    for v, inf in zip(ob.data.vertices, info):
+        if inf is None:
+            continue
+        side, a, zb, r, d = inf
+        want = allow[(side, a, zb)]
+        if want > r + 1e-6 and r > 1e-6:
+            p = M @ v.co
+            # fade in below the top (no step where the drape starts) and out near the line
+            # between the legs (no flaps where the two legs meet)
+            t = min(1.0, (top - p.z) / (ramp * H))
+            f = t * t * (3 - 2 * t) * min(1.0, abs(p.y - cy) / (0.03 * H))
+            q = p.xy + d / r * (want - r) * f
+            p.x, p.y = q.x, q.y
+            v.co = inv @ p; pushed += 1
+    ob.data.update()
+    print("DRAPE", ob.name, "pushed", pushed)
+
+
+def body_colors():
+    """Per-vertex base colour of the body, sampled from its texture."""
+    import numpy as np
+    me = body.data
+    img = None
+    for m in me.materials:
+        if m and m.use_nodes:
+            for n in m.node_tree.nodes:
+                if n.type == "TEX_IMAGE" and n.image:
+                    img = n.image; break
+    if img is None:
+        return None
+    w_, h_ = img.size
+    px = np.empty(w_ * h_ * 4, dtype=np.float32); img.pixels.foreach_get(px); px = px.reshape(h_, w_, 4)
+    uv = me.uv_layers.active.data
+    acc = np.zeros((len(me.vertices), 3)); cnt = np.zeros(len(me.vertices))
+    for lp in me.loops:
+        u, v = uv[lp.index].uv
+        x = min(w_ - 1, max(0, int((u % 1.0) * w_))); y = min(h_ - 1, max(0, int((v % 1.0) * h_)))
+        acc[lp.vertex_index] += px[y, x, :3]; cnt[lp.vertex_index] += 1
+    return acc / np.maximum(cnt, 1)[:, None]
+
+
+def smallclothes_upper(zmin):
+    """Upper-body vertices painted as cloth (an undershirt: neckline, sleeves), not skin. The shirt
+    must cover them whatever their bone weights. Skin colour comes from the hands, always bare;
+    head, upper neck and forearms are left out so hair and bare forearms are never swallowed."""
+    import numpy as np
+    col = body_colors()
+    if col is None:
+        return set()
+    hand = weights(["L_Hand", "R_Hand"])
+    skin = np.median(col[[i for i, x in enumerate(hand) if x > 0.8]], axis=0)
+    head = weights(["Head"]); top = weights(["NeckTwist02", "Head"])
+    fore = weights([f"{s_}_{b}" for s_ in "LR" for b in ("Forearm", "ForearmTwist01", "ForearmTwist02", "Hand")])
+    d = np.linalg.norm(col - skin, axis=1)
+    out = {i for i in range(len(WP)) if WP[i].z > zmin and d[i] > 0.12 and head[i] < 0.3
+           and top[i] < 0.5 and fore[i] < 0.5}
+    print("UNDERSHIRT verts", len(out), "skin", skin.round(3))
+    return out
+
+
+def body_garment(name, groups, offset, zmin=None, zmax=None, thr=0.45, hem=0.0, flare=0.0, drape=False,
+                 neck_cap=None, extra=()):
+    from mathutils.kdtree import KDTree
+    wb = weights(groups)
+    ob = HULL.copy(); ob.data = HULL.data.copy(); ob.name = name
+    ob.hide_render = False
     bpy.context.collection.objects.link(ob)
+    kd = KDTree(len(WP))
+    for i, p in enumerate(WP):
+        kd.insert(p, i)
+    kd.balance()
+    HM = HULL.matrix_world
+    near = [kd.find(HM @ v.co)[1] for v in ob.data.vertices]
+    w = [wb[i] for i in near]
+    if neck_cap is not None:
+        # a collar: neck skin is covered only up to neck_cap; shoulders and sleeves are untouched
+        wn = weights(["NeckTwist02", "Head"])
+        w = [0.0 if wn[i] > 0.3 and (HM @ v.co).z > neck_cap else x
+             for x, i, v in zip(w, near, ob.data.vertices)]
+        wb = [0.0 if wn[i] > 0.3 and WP[i].z > neck_cap else x for i, x in enumerate(wb)]
+    if extra:  # body vertices the garment must cover whatever their bone weights say
+        ex = set(extra)
+        # any of the 6 nearest: next to hair, the single nearest body vertex may be a hair one
+        w = [1.0 if any(j in ex for _, j, _ in kd.find_n(HM @ v.co, 6)) else x
+             for x, v in zip(w, ob.data.vertices)]
+        wb = [1.0 if i in ex else x for i, x in enumerate(wb)]
+    COVER.update(i for i, x in enumerate(wb) if x > thr and (zmin is None or WP[i].z >= zmin)
+                 and (zmax is None or WP[i].z <= zmax))
     for m in list(ob.modifiers):
         ob.modifiers.remove(m)
     bm = bmesh.new(); bm.from_mesh(ob.data); bm.verts.ensure_lookup_table()
-    COVER.update(i for i, x in enumerate(w) if x > thr and (zmin is None or WP[i].z >= zmin) and (zmax is None or WP[i].z <= zmax))
     kill = [v for v in bm.verts if not (w[v.index] > thr and (zmin is None or (MW @ v.co).z >= zmin)
                                         and (zmax is None or (MW @ v.co).z <= zmax))]
     bmesh.ops.delete(bm, geom=kill, context="VERTS")
@@ -322,6 +457,12 @@ def body_garment(name, groups, offset, zmin=None, zmax=None, thr=0.45, hem=0.0, 
     big = len(islands[0])
     drop = [v for isl in islands if len(isl) < 0.15 * big for v in isl]
     bmesh.ops.delete(bm, geom=drop, context="VERTS")
+    # fill small interior holes (weight speckle near ties and knots): the waist, ankle, neck and
+    # sleeve openings are far longer than 60 edges and stay open
+    holes = bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=60)
+    if holes["faces"]:
+        bmesh.ops.triangulate(bm, faces=holes["faces"])
+    print("HOLES filled", name, len(holes["faces"]))
     # drop tiny islands (fingers of weight noise)
     bm.verts.ensure_lookup_table()
     if hem > 0:
@@ -337,8 +478,6 @@ def body_garment(name, groups, offset, zmin=None, zmax=None, thr=0.45, hem=0.0, 
                 d = Vector((p.x - ctr.x, p.y - ctr.y, 0))
                 p2 = p + Vector((0, 0, -hem * H)) + d * flare
                 v.co = inv @ p2
-    declump(bm, groups, 1.08)
-    declump(bm, groups, 1.05)
     bm.to_mesh(ob.data); bm.free()
     # snap everything but the hem onto the skin, smooth out the linen wrinkles, snap again
     for gname in [g.name for g in ob.vertex_groups]:
@@ -346,13 +485,22 @@ def body_garment(name, groups, offset, zmin=None, zmax=None, thr=0.45, hem=0.0, 
     vg = ob.vertex_groups.new(name="snap")
     lim = (zmin if zmin is not None else -1e9) - 0.002 * H
     vg.add([v.index for v in ob.data.vertices if (MW @ v.co).z >= lim], 1.0, "REPLACE")
-    col = collider()
-    for it in range(3):
+    # wrap over the hull plus whatever is already worn. Only push out what is inside: snapping
+    # every vertex to the nearest surface point folds the cloth into a line along concave creases
+    # (the fold under the seat).
+    col = collider([(HULL.data, HULL.matrix_world.copy())] + COLL[1:])
+    wrap_out(ob, offset, "OUTSIDE_SURFACE", "snap", target=col)
+    for it in range(4):
         sm = ob.modifiers.new("smooth", "SMOOTH"); sm.factor = 1.0; sm.iterations = 10
         apply_mod(ob, sm)
-        wrap_out(ob, offset, "OUTSIDE_SURFACE", "snap", target=col)
+        wrap_out(ob, offset, "OUTSIDE", "snap", target=col)
+    if drape:
+        drape_legs(ob)
+        sm = ob.modifiers.new("smooth", "SMOOTH"); sm.factor = 0.5; sm.iterations = 6
+        apply_mod(ob, sm)
     wrap_out(ob, offset * 0.7, "OUTSIDE", target=col)
     COLL.append((ob.data.copy(), ob.matrix_world.copy()))  # outer surface, normals out
+    CLOTH.append(len(COLL) - 1)
     so = ob.modifiers.new("thick", "SOLIDIFY"); so.thickness = 0.003 * H; so.offset = -1
     apply_mod(ob, so)
     skin(ob)
@@ -404,16 +552,32 @@ knee, ankle = bw("L_Calf").z, bw("L_Foot").z
 tlo, thi = region(SPINE + ["L_Clavicle", "R_Clavicle"], 0.4)
 hlo, hhi = region(["Head"], 0.5)
 made = []
+SPRING = []  # cloth chains to add: hanging parts of fitted garments
+GEAR = []  # (item, belt point, item centre): rigid gear that swings from the belt
 plo, phi = bbox([p for p in WP if abs(p.z - (pelvis - 0.03 * H)) < 0.03 * H])
 
 
-def fit_soft(ob, offset, add=True):
+def cut_armholes(ob):
+    """Generated vests and capes often close their armholes with a membrane (a mannequin's
+    shoulder baked in) that the fit then balloons around the arm and the sleeve punches through.
+    A vest ends at the shoulder joint: cut whatever lies further out to the side."""
+    M = ob.matrix_world
+    cy = (bw("L_Upperarm").y + bw("R_Upperarm").y) / 2
+    reach = max(abs(bw("L_Upperarm").y - cy), abs(bw("R_Upperarm").y - cy)) + 0.015 * H
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    kill = [v for v in bm.verts if abs((M @ v.co).y - cy) > reach]
+    bmesh.ops.delete(bm, geom=kill, context="VERTS")
+    bm.to_mesh(ob.data); bm.free()
+    print("ARMHOLES cut", ob.name, len(kill))
+
+
+def fit_soft(ob, offset, add=True, cap=0.08, no_head=False):
     """Push a Tripo garment (a closed shell with thickness) out over every layer already worn.
     Each vertex gets the push it needs, pushes are spread over neighbours so both skins of the
     shell move together, and everything moves out from the bone axis. Repeats until clear."""
     from mathutils.bvhtree import BVHTree
     from mathutils.kdtree import KDTree
-    bm = coll_bm(); bvh = BVHTree.FromBMesh(bm); bm.free()
+    bm = coll_bm(no_head=no_head); bvh = BVHTree.FromBMesh(bm); bm.free()
     M = ob.matrix_world.copy(); inv = M.inverted()
     vs = ob.data.vertices
     for rnd in range(4):
@@ -421,7 +585,8 @@ def fit_soft(ob, offset, add=True):
         need, dirs = [], []
         for p in P:
             ex, r, d = exit_beyond(bvh, p, offset, 0.12 * H)
-            need.append(min(0.08 * H, max(0.0, ex + offset - r)) if ex is not None else 0.0)
+            n_ = max(0.0, ex + offset - r) if ex is not None else 0.0
+            need.append(n_ if n_ <= cap * H else 0.0)
             dirs.append(d)
         kd = KDTree(len(P))
         for i, p in enumerate(P):
@@ -439,8 +604,79 @@ def fit_soft(ob, offset, add=True):
         if max(need) < 0.002 * H:
             break
     if add:
-        COLL.append((ob.data.copy(), ob.matrix_world.copy()))
+        COLL.append((ob.data.copy(), ob.matrix_world.copy())); SOFT.append(len(COLL) - 1)
     skin(ob)
+
+
+def conform(ob, offset, pull=0.05, zmin=None, no_head=False):
+    """Pull a fitted Tripo garment in where it stands off the worn layers, so it hugs the body
+    instead of hanging like a board. Each vertex moves along the ray to its bone axis by the
+    smallest gap in its neighbourhood (both skins of the shell move together, thickness kept)."""
+    from mathutils.bvhtree import BVHTree
+    from mathutils.kdtree import KDTree
+    bm = coll_bm(no_head=no_head); bvh = BVHTree.FromBMesh(bm); bm.free()
+    M = ob.matrix_world.copy(); inv = M.inverted()
+    vs = ob.data.vertices
+    P = [M @ v.co for v in vs]
+    gap, dirs = [], []
+    for p in P:
+        c = axis_point(p); v = p - c; r = v.length
+        if r < 1e-6 or (zmin is not None and p.z < zmin):
+            gap.append(0.0); dirs.append(Vector()); continue
+        d = v / r
+        hit, nrm, idx, dist = bvh.ray_cast(c, d, r)
+        g = (r - dist - offset) if hit is not None else 0.0
+        gap.append(min(max(g, 0.0), pull * H)); dirs.append(d)
+    kd = KDTree(len(P))
+    for i, p in enumerate(P):
+        kd.insert(p, i)
+    kd.balance()
+    mn = [min(gap[j] for _, j, _ in kd.find_range(p, 0.02 * H)) for p in P]
+    n = 0
+    for i, v in enumerate(vs):
+        nb = kd.find_range(P[i], 0.03 * H)
+        g = sum(mn[j] for _, j, _ in nb) / max(1, len(nb))
+        if zmin is not None and P[i].z < zmin + 0.04 * H:  # fade out towards the free hem
+            g *= max(0.0, (P[i].z - zmin) / (0.04 * H))
+        if g > 0.0005 * H:
+            v.co = inv @ (P[i] - dirs[i] * g); n += 1
+    ob.data.update()
+    print(f"CONFORM {ob.name}: {n} verts pulled in, max {max(gap) / H:.3f}H")
+
+
+def side_mount(ob, d, sgn, ztop, size, margin=0.003):
+    """Hang a rigid item from the belt on one side (sgn +1 = +y): it follows the slope of the
+    hip/thigh outline, turns its flat (or concave) face to the body, starts half sunk in and
+    steps out until it just clears, so it rests on the body instead of floating."""
+    s = size / max(d)
+    bm = coll_bm(); pts = [v.co.copy() for v in bm.verts]; bm.free()
+    cy = (bw("L_Thigh").y + bw("R_Thigh").y) / 2
+    hx = (plo.x + phi.x) / 2
+    Lz = d.z * s
+
+    def prof(z):
+        c = [(p.y - cy) * sgn for p in pts if abs(p.z - z) < 0.012 * H and abs(p.x - hx) < 0.05 * H and (p.y - cy) * sgn > 0]
+        return max(c) if c else 0.08 * H
+    z0, z1 = ztop - 0.15 * Lz, ztop - 0.85 * Lz
+    q0 = Vector((hx, cy + sgn * prof(z0), z0)); q1 = Vector((hx, cy + sgn * prof(z1), z1))
+    u = (q1 - q0).normalized()
+    n = Vector((0, sgn, 0)); n = (n - u * n.dot(u)).normalized()
+    thin = 0 if d.x < d.y else 1; wide = 1 - thin
+    co = [v.co for v in ob.data.vertices]
+    edge = [c[thin] for c in co if abs(c[wide]) > 0.35 * d[wide]]
+    allm = sum(c[thin] for c in co) / len(co)
+    em = sum(edge) / len(edge) if edge else allm
+    f = Vector((1, 0, 0) if thin == 0 else (0, 1, 0)) * (1 if em >= allm else -1)  # side the rim curls toward
+    z = Vector((0, 0, 1))
+    Lb = Matrix((f, z.cross(f), z)).transposed()
+    a, c = -n, -u
+    Wb = Matrix((a, c.cross(a), c)).transposed()
+    Rm = (Wb @ Lb.transposed()).to_4x4()
+    center = q0 + u * ((z0 - (ztop - Lz / 2)) / max(1e-6, -u.z))
+    M = Matrix.Translation(center) @ Rm @ Matrix.Scale(s, 4)
+    M = push_clear(ob, M, n, margin * H)
+    GEAR.append((ob, M @ Vector((0, 0, d.z / 2)), M @ Vector((0, 0, 0))))
+    return M
 
 
 def push_clear(ob, M, direction, margin):
@@ -451,10 +687,10 @@ def push_clear(ob, M, direction, margin):
     tot = len(range(0, len(ob.data.vertices), step))
     d = direction.normalized()
     moved = 0.0
-    for k in range(80):
+    for k in range(160):
         if inside_count(ob.data, M, bvh, margin, step) <= 0.004 * tot:
             break
-        M = Matrix.Translation(d * 0.004 * H) @ M; moved += 0.004
+        M = Matrix.Translation(d * 0.002 * H) @ M; moved += 0.002
     ob.matrix_world = M
     COLL.append((ob.data, M.copy()))
     print(f"PUSH {ob.name} moved {moved:.3f}H")
@@ -466,14 +702,24 @@ def place(slot, iid):
     if slot == "head":
         s = max((hhi - hlo).x / d.x, (hhi - hlo).y / d.y) * 1.12
         top = hhi.z + 0.012 * H
-        attach(ob, "Head", Matrix.Translation(Vector(((hlo.x + hhi.x) / 2 - 0.005 * H * FRONT, (hlo.y + hhi.y) / 2, top - d.z * s / 2))) @ Matrix.Scale(s, 4))
+        ob.matrix_world = Matrix.Translation(Vector(((hlo.x + hhi.x) / 2 - 0.005 * H * FRONT, (hlo.y + hhi.y) / 2, top - d.z * s / 2))) @ Matrix.Scale(s, 4)
+        ob.data.transform(ob.matrix_world); ob.matrix_world = Matrix()
+        # hoods and coifs reach the shoulders: fit them over the shirt like a garment
+        conform(ob, 0.005 * H, pull=0.03)
+        fit_soft(ob, 0.005 * H, cap=0.06)
+        made.append(ob)
+        return
     elif slot == "torso":  # front panel/tabard over chest to hip
         lo = Vector(((tlo.x + thi.x) / 2, tlo.y - 0.01 * H, pelvis - 0.12 * H))
         hi = Vector((thi.x + 0.02 * H, thi.y + 0.01 * H, neck - 0.03 * H))
         if FRONT < 0:
             lo.x, hi.x = tlo.x - 0.02 * H, (tlo.x + thi.x) / 2
         fit_box(ob, d, lo, hi)
-        fit_soft(ob, 0.008 * H)
+        cut_armholes(ob)
+        ob.data.transform(ob.matrix_world); ob.matrix_world = Matrix()
+        conform(ob, 0.008 * H, zmin=pelvis, no_head=True)
+        fit_soft(ob, 0.008 * H, no_head=True)
+        SPRING.append(dict(ob=ob, root="Spine01", ztop=pelvis + 0.02 * H, nch=3, nseg=2, stiff=0.55, drag=0.35))
     elif slot == "back":  # cape over shoulders, sized from the real torso surface (shoulders included)
         sh_y = max(abs(bw("L_Upperarm").y), abs(bw("R_Upperarm").y)) + 0.03 * H
         cy = (bw("L_Upperarm").y + bw("R_Upperarm").y) / 2
@@ -481,7 +727,11 @@ def place(slot, iid):
         lo = Vector((blo.x - 0.025 * H, blo.y - 0.02 * H, waist - 0.02 * H))
         hi = Vector((bhi.x + 0.025 * H, bhi.y + 0.02 * H, neck + 0.03 * H))
         fit_box(ob, d, lo, hi)
-        fit_soft(ob, 0.010 * H)
+        cut_armholes(ob)
+        ob.data.transform(ob.matrix_world); ob.matrix_world = Matrix()
+        conform(ob, 0.010 * H, no_head=True)
+        fit_soft(ob, 0.010 * H, no_head=True)
+        SPRING.append(dict(ob=ob, root="Spine02", ztop=(waist + neck) / 2, nch=3, nseg=2, stiff=0.6, drag=0.4))
     elif slot == "feet":  # one boot, mirrored onto both feet
         for side, sgn in (("R", 1), ("L", -1)):
             o2 = ob if side == "R" else ob.copy()
@@ -496,21 +746,22 @@ def place(slot, iid):
             hi = Vector((fhi.x + 0.012 * H, fhi.y + 0.012 * H, (knee + ankle) / 2))
             dd = bbox([v.co for v in o2.data.vertices]); dd = dd[1] - dd[0]
             fit_box(o2, dd, lo, hi)
-            fit_soft(o2, 0.006 * H, add=False)  # boots fit the body, not each other
+            fit_soft(o2, 0.006 * H, add=False, cap=0.035)  # boots fit the body, not each other
             made.append(o2)
+        # if the fitted boots still reach past the line between the feet, slide each one outward
+        for o2, sgn in ((made[-2], -1), (made[-1], 1)):  # R then L; L is the +y side
+            M = o2.matrix_world
+            inner = min(((M @ v.co).y - cy) * sgn for v in o2.data.vertices)
+            if inner < 0.003 * H:
+                o2.matrix_world = Matrix.Translation((0, sgn * (0.003 * H - inner), 0)) @ M
+                print("BOOT slide", o2.name, f"{(0.003 * H - inner) / H:.4f}H")
         for o2 in made[-2:]:
-            COLL.append((o2.data.copy(), o2.matrix_world.copy()))
+            COLL.append((o2.data.copy(), o2.matrix_world.copy())); SOFT.append(len(COLL) - 1)
         return
     elif slot == "main_hand":  # sheathed at the right hip
-        s = 0.24 * H / max(d)
-        hip = Vector(((plo.x + phi.x) / 2, plo.y - 0.022 * H, pelvis - 0.04 * H))
-        M = Matrix.Translation(hip) @ R(-12 * FRONT, "Y") @ Matrix.Scale(s, 4)
-        attach(ob, "Pelvis", push_clear(ob, M, Vector((0, -1, 0)), 0.004 * H))
+        attach(ob, "Pelvis", side_mount(ob, d, -1, pelvis + 0.03 * H, 0.24 * H))
     elif slot == "quiver":  # satchel on the left hip
-        s = 0.16 * H / max(d)
-        p = Vector(((plo.x + phi.x) / 2, phi.y + 0.03 * H, pelvis - 0.05 * H))
-        M = Matrix.Translation(p) @ R(-90 * FRONT, "Z") @ Matrix.Scale(s, 4)
-        attach(ob, "Pelvis", push_clear(ob, M, Vector((0, 1, 0)), 0.004 * H))
+        attach(ob, "Pelvis", side_mount(ob, d, 1, pelvis + 0.025 * H, 0.16 * H))
     elif slot == "off_hand":  # shield on the back
         s = 0.40 * H / max(d)
         back = Vector(((tlo.x if FRONT > 0 else thi.x), (tlo.y + thi.y) / 2, (waist + neck) / 2 - 0.02 * H))
@@ -530,12 +781,63 @@ LEG = ["Root", "Pelvis", "Hip", "Waist", "Spine01"] + [f"{s}_{b}" for s in "LR" 
                                     ("Thigh", "ThighTwist01", "ThighTwist02", "Calf", "CalfTwist01", "CalfTwist02")]
 FEET = [f"{s}_{b}" for s in "LR" for b in ("Foot", "ToeBase", "Calf", "CalfTwist01", "CalfTwist02")]
 
+# Clothes sit on a smoothed hull of the body, not the raw surface: the bunched smallclothes,
+# their leg-hole ridges and the seat cleft would otherwise print through as creases.
+VOXEL = 0.010  # hull voxel size, fraction of body height
+CLOSE = 0.004  # closing radius: cavities narrower than twice this are filled (0.008 webbed close thighs)
+
+
+def make_hull():
+    hull = body.copy(); hull.data = body.data.copy(); hull.name = "Hull"
+    bpy.context.collection.objects.link(hull)
+    for m in list(hull.modifiers):
+        hull.modifiers.remove(m)
+    bm = bmesh.new(); bm.from_mesh(hull.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.to_mesh(hull.data); bm.free()
+    # voxel remesh: a clean, even surface. The raw body has folded, overlapping triangles in the
+    # bunched smallclothes, and clothes cut from that topology kept the crumples whatever the smoothing.
+    def remesh():
+        rm = hull.modifiers.new("remesh", "REMESH"); rm.mode = "VOXEL"; rm.voxel_size = VOXEL * H
+        rm.adaptivity = 0.0
+        apply_mod(hull, rm)
+
+    def grow(d):
+        bm = bmesh.new(); bm.from_mesh(hull.data); bm.normal_update()
+        for v in bm.verts:
+            v.co += v.normal * d
+        bm.to_mesh(hull.data); bm.free()
+
+    # morphological closing: grow, remesh (gaps narrower than 2*CLOSE fuse), shrink back.
+    # Fills drawstring slots, tie pits, undercuts and the seat cleft; broad shapes are kept.
+    remesh()
+    if CLOSE > 0:
+        grow(CLOSE * H); remesh(); grow(-CLOSE * H)
+    hull.data.shade_smooth()
+    # the coarse voxel shell fills undercuts (an overhanging smallclothes hem) and swallows thin
+    # dangling bits (drawstring ties): cloth falls straight from an edge instead of tucking under it
+    shell = hull.copy(); shell.data = hull.data.copy(); shell.name = "Shell"
+    bpy.context.collection.objects.link(shell)
+    print("HULL verts", len(hull.data.vertices))
+    for _ in range(3):
+        sm = hull.modifiers.new("smooth", "SMOOTH"); sm.factor = 1.0; sm.iterations = 12
+        apply_mod(hull, sm)
+        wrap_out(hull, -0.004 * H, "OUTSIDE", target=shell)
+    bpy.data.objects.remove(shell)
+    hull.hide_render = True
+    return hull
+
+
+HULL = make_hull()
+
 g = L["garments"]
 if "trousers" in g:
-    o = body_garment("Trousers", LEG, 0.010 * H, zmin=ankle + 0.01 * H, zmax=waist + 0.07 * H, thr=0.3)
+    o = body_garment("Trousers", LEG, 0.010 * H, zmin=ankle + 0.01 * H, zmax=waist + 0.07 * H, thr=0.3, drape=True)
     fabric(o, "trousers", *[tuple(c) for c in g["trousers"]["colors"]]); made.append(o)
 if "shirt" in g:
-    o = body_garment("Shirt", TORSO, 0.013 * H, zmin=pelvis - 0.02 * H, zmax=None,
+    o = body_garment("Shirt", TORSO + ["NeckTwist01"], 0.013 * H, zmin=pelvis - 0.02 * H, zmax=None,
+                     neck_cap=bw("NeckTwist01").z + 0.04 * H,  # a collar
+                     extra=smallclothes_upper(waist),  # and over any undershirt neckline or sleeve
                      hem=0, flare=0)
     fabric(o, "shirt", *[tuple(c) for c in g["shirt"]["colors"]]); made.append(o)
 if "boots" in g:
@@ -558,19 +860,75 @@ def tuck(gap):
     sk = body.shape_key_add(name="Dressed")
     inv = MW.inverted(); moved = 0
     bare = weights(["Head", "NeckTwist01", "NeckTwist02", "L_Hand", "R_Hand"])
+    arms = weights([b.name for b in arm.data.bones if any(k in b.name for k in ("Clavicle", "Upperarm", "Forearm"))])
     for i, p in enumerate(WP):
         if bare[i] > 0.3:
             continue
-        for segs in (None, _TRUNK):
+        # the trunk fallback is only for trunk/leg skin: from the trunk axis an arm vertex
+        # would be pulled across the gap onto the torso
+        for segs in ((None, _TRUNK) if arms[i] < 0.2 else (None,)):
             hit, dist, d, r = ray_out(bvh, p, 0.06 * H, segs)
             if hit is not None and r > dist - gap:
-                sk.data[i].co = inv @ (axis_point(p, segs) + d * max(dist - gap, 0.3 * dist)); moved += 1
+                new = axis_point(p, segs) + d * max(dist - gap, 0.3 * dist)
+                if (new - p).length > 0.04 * H:
+                    continue
+                sk.data[i].co = inv @ new; moved += 1
                 break
     sk.value = 1.0
     print("TUCK moved", moved)
 
 
+def hide_covered():
+    """Faces of skin fully covered by cloth go to an invisible copy of their material, so bunched
+    smallclothes and knots can never poke through. The body stays whole: a game swapping outfits
+    just shows those faces again (rigged.glb is the bare body)."""
+    from mathutils.bvhtree import BVHTree
+    bm = bmesh.new()
+    for k in CLOTH + SOFT:
+        me, M = COLL[k]
+        t = _world_bm(me, M); tm = bpy.data.meshes.new("_t"); t.to_mesh(tm); t.free(); bm.from_mesh(tm); bpy.data.meshes.remove(tm)
+    bvh = BVHTree.FromBMesh(bm); bm.free()
+    bare = weights(["Head", "NeckTwist02", "L_Hand", "R_Hand"])
+    arms = weights([b.name for b in arm.data.bones if any(k in b.name for k in ("Clavicle", "Upperarm", "Forearm"))])
+    cov = [False] * len(WP)
+    for i, p in enumerate(WP):
+        if bare[i] > 0.3:
+            continue
+        if i in COVER:  # inside the region a shirt or trousers was cut from
+            cov[i] = True
+            continue
+        for segs in ((None, _TRUNK) if arms[i] < 0.2 else (None,)):
+            if ray_out(bvh, p, 0.10 * H, segs)[0] is not None:
+                cov[i] = True
+                break
+    me = body.data
+    fc = [all(cov[v] for v in f.vertices) for f in me.polygons]
+    # erode once: keep skin visible on a margin of faces next to anything uncovered
+    for _ in range(1):
+        edge = set()
+        for f, c in zip(me.polygons, fc):
+            if not c:
+                edge.update(f.vertices)
+        fc = [c and not any(v in edge for v in f.vertices) for f, c in zip(me.polygons, fc)]
+    slot = {}
+    for f, c in zip(me.polygons, fc):
+        if not c:
+            continue
+        if f.material_index not in slot:
+            src = me.materials[f.material_index]
+            m = src.copy(); m.name = src.name + "_covered"
+            bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+            for l in list(bsdf.inputs["Alpha"].links):
+                m.node_tree.links.remove(l)
+            bsdf.inputs["Alpha"].default_value = 0.0
+            m.surface_render_method = "DITHERED"
+            me.materials.append(m); slot[f.material_index] = len(me.materials) - 1
+        f.material_index = slot[f.material_index]
+    print("HIDE covered faces", sum(fc), "of", len(fc))
+
+
 tuck(0.006 * H)
+hide_covered()
 
 # clip report: each layer against everything inside it
 from mathutils.bvhtree import BVHTree
@@ -579,14 +937,129 @@ for k in range(1, len(COLL)):
     me, M = COLL[k]
     tot = len(me.vertices); stp = max(1, tot // 4000)
     print(f"CLIP layer {k}: {inside_count(me, M, bvh, 0.0005 * H, stp)} of {len(range(0, tot, stp))} sampled verts inside inner layers")
-if bpy.data.objects.get("Collider"):
-    bpy.data.objects.remove(bpy.data.objects["Collider"])
+# ── secondary motion: cloth chains and swinging gear ─────────────────────
+# Extra bones the game's spring simulation drives (scripts/greenwood-models/spring-bones.js):
+# the hanging part of tabards and capes is re-weighted onto chains of bones, and belt gear
+# hangs from one bone each. The chains and the body capsules they collide with are written to
+# the armature's glTF extras as "greenwood_springs".
+def smoothstep(x):
+    x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
+
+
+def build_springs():
+    ainv = arm.matrix_world.inverted()
+    plans = []
+    for sp in SPRING:
+        ob = sp["ob"]; Mo = ob.matrix_world
+        P = [Mo @ v.co for v in ob.data.vertices]
+        hang = [p for p in P if p.z < sp["ztop"]]
+        if len(hang) < 50:
+            continue
+        zb = min(p.z for p in hang)
+        ys = sorted(p.y for p in hang)
+        cols = [ys[int((c + 0.5) / sp["nch"] * (len(ys) - 1))] for c in range(sp["nch"])]
+        zs = [sp["ztop"] - (sp["ztop"] - zb) * k / sp["nseg"] for k in range(sp["nseg"] + 1)]
+        chains = []
+        for c, y in enumerate(cols):
+            joints = []
+            for z in zs:
+                near = [p for p in hang + P if abs(p.y - y) < 0.03 * H and abs(p.z - z) < 0.03 * H]
+                x = sum(p.x for p in near) / len(near) if near else sum(p.x for p in hang) / len(hang)
+                joints.append(Vector((x, y, z)))
+            names = [f"Cloth_{ob.name[:18]}_{c}_{k}" for k in range(sp["nseg"])]
+            chains.append((names, joints))
+        plans.append((sp, ob, P, cols, zs, chains))
+    gear = []
+    for ob, top, ctr in GEAR:
+        nm = f"Gear_{ob.name[:20]}"
+        tail = top + (ctr - top) * 2 if (ctr - top).length > 1e-4 else top - Vector((0, 0, 0.1 * H))
+        gear.append((ob, nm, top, tail))
+    if not plans and not gear:
+        return
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    arm.hide_set(False); arm.select_set(True); bpy.context.view_layer.objects.active = arm
+    if True:
+        bpy.ops.object.mode_set(mode="EDIT")
+        eb = arm.data.edit_bones
+        print("EDIT bones", len(eb))
+        for sp, ob, P, cols, zs, chains in plans:
+            for names, joints in chains:
+                par = eb[sp["root"]]
+                for k, nm in enumerate(names):
+                    b = eb.new(nm); b.head = ainv @ joints[k]; b.tail = ainv @ joints[k + 1]
+                    b.parent = par; b.use_deform = True; par = b
+        for ob, nm, top, tail in gear:
+            b = eb.new(nm); b.head = ainv @ top; b.tail = ainv @ tail
+            b.parent = eb["Pelvis"]; b.use_deform = True
+        bpy.ops.object.mode_set(mode="OBJECT")
+    meta = {"chains": [], "colliders": []}
+    for sp, ob, P, cols, zs, chains in plans:
+        nseg = sp["nseg"]; ztop = sp["ztop"]; zb = zs[-1]
+        groups = {nm: ob.vertex_groups.get(nm) or ob.vertex_groups.new(name=nm) for names, _ in chains for nm in names}
+        idx2name = {g.index: g.name for g in ob.vertex_groups}
+        for i, v in enumerate(ob.data.vertices):
+            p = P[i]
+            f = smoothstep((ztop - p.z) / (0.04 * H))
+            if f <= 0:
+                continue
+            # chain columns: blend the two nearest
+            dc = sorted(((abs(p.y - y), c) for c, y in enumerate(cols)))
+            if len(dc) > 1:
+                d0, c0 = dc[0]; d1, c1 = dc[1]; wc = [(c0, d1 / (d0 + d1 + 1e-9)), (c1, d0 / (d0 + d1 + 1e-9))]
+            else:
+                wc = [(dc[0][1], 1.0)]
+            t = max(0.0, min(nseg - 1e-4, (ztop - p.z) / max(1e-6, ztop - zb) * nseg))
+            k = int(t); fr = t - k
+            seg = [(k, 1.0)] if (fr >= 0.3 or k == 0) else [(k, 0.5 + fr / 0.6), (k - 1, 0.5 - fr / 0.6)]
+            new = {}
+            for c, w1 in wc:
+                for kk, w2 in seg:
+                    nm = chains[c][0][kk]; new[nm] = new.get(nm, 0) + w1 * w2 * f
+            old = [(idx2name[g.group], g.weight) for g in v.groups]
+            tot = sum(w for _, w in old) or 1
+            for nm, w in old:
+                ob.vertex_groups[nm].add([i], w / tot * (1 - f), "REPLACE")
+            for nm, w in new.items():
+                groups[nm].add([i], w, "ADD")
+        for names, _ in chains:
+            meta["chains"].append({"bones": names, "stiffness": sp["stiff"], "drag": sp["drag"],
+                                   "gravity": 0.6, "radius": round(0.012 * H, 4)})
+        print("SPRING chains", ob.name, len(chains), "x", nseg)
+    for ob, nm, top, tail in gear:
+        mw = ob.matrix_world.copy(); ob.parent = arm; ob.parent_type = "BONE"; ob.parent_bone = nm; ob.matrix_world = mw
+        meta["chains"].append({"bones": [nm], "stiffness": 0.8, "drag": 0.4, "gravity": 0.8, "radius": round(0.02 * H, 4)})
+        print("SPRING gear", ob.name)
+    # body capsules the cloth and gear collide with: bone head -> other bone head, radius from the skin
+    for a_, b_ in (("Pelvis", "Spine01"), ("Spine01", "Spine02"), ("L_Thigh", "L_Calf"), ("R_Thigh", "R_Calf"),
+                   ("L_Calf", "L_Foot"), ("R_Calf", "R_Foot")):
+        A, B = bw(a_), bw(b_)
+        w = weights([a_] + [g.name for g in body.vertex_groups if g.name.startswith(a_ + "Twist")])
+        ds = []
+        for p, x in zip(WP, w):
+            if x > 0.5:
+                ab = B - A; t = max(0.0, min(1.0, (p - A).dot(ab) / ab.length_squared)); ds.append((p - (A + ab * t)).length)
+        ds.sort()
+        r = ds[len(ds) // 2] * 0.9 if ds else 0.05 * H
+        meta["colliders"].append({"a": a_, "b": b_, "r": round(r, 4)})
+    arm["greenwood_springs"] = json.dumps(meta)
+    print("SPRINGS", len(meta["chains"]), "chains,", len(meta["colliders"]), "colliders")
+
+
+build_springs()
+
+for nm in ("Collider", "Hull"):
+    if bpy.data.objects.get(nm):
+        bpy.data.objects.remove(bpy.data.objects[nm])
 for m in bpy.data.materials:
     m.use_backface_culling = False
 
 # ── export: all-in-one + each piece ──────────────────────────────────────
+for o in list(bpy.data.objects):
+    if o.name in ("Cube", "Camera", "Light", "Icosphere") or o.name.startswith("Icosphere"):
+        bpy.data.objects.remove(o)
 bpy.ops.export_scene.gltf(filepath=os.path.join(out, "dressed.glb"), export_format="GLB", export_skins=True,
-                          export_image_format="WEBP")
+                          export_image_format="WEBP", export_extras=True)
 
 # ── screenshots ──────────────────────────────────────────────────────────
 scn.render.engine = "BLENDER_EEVEE"

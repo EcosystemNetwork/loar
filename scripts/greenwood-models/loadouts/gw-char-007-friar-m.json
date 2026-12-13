@@ -1,0 +1,39 @@
+{
+ "garments": {
+  "shirt": {
+   "colors": [
+    [
+     0.32,
+     0.24,
+     0.14
+    ],
+    [
+     0.24,
+     0.17,
+     0.09
+    ]
+   ],
+   "hem": 0.14,
+   "flare": 0.25
+  },
+  "trousers": {
+   "colors": [
+    [
+     0.15,
+     0.12,
+     0.08
+    ],
+    [
+     0.1,
+     0.08,
+     0.05
+    ]
+   ]
+  }
+ },
+ "items": {
+  "head": "gw-027-padded-coif",
+  "feet": "gw-054-wrapped-foot-cloths",
+  "quiver": "gw-064-hip-quiver"
+ }
+}

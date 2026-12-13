@@ -1,0 +1,38 @@
+{
+ "garments": {
+  "shirt": {
+   "colors": [
+    [
+     0.2,
+     0.26,
+     0.14
+    ],
+    [
+     0.14,
+     0.19,
+     0.09
+    ]
+   ]
+  },
+  "trousers": {
+   "colors": [
+    [
+     0.22,
+     0.15,
+     0.08
+    ],
+    [
+     0.15,
+     0.1,
+     0.05
+    ]
+   ]
+  }
+ },
+ "items": {
+  "torso": "gw-036-tabard",
+  "feet": "gw-054-wrapped-foot-cloths",
+  "main_hand": "gw-018-dagger",
+  "ranged": "gw-004-crossbow"
+ }
+}
