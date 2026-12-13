@@ -1,0 +1,41 @@
+13:25:56 | INFO: Data are loaded, start creating Blender stuff
+13:25:56 | INFO: Blender create Mesh node tripo_node_afbbe7ff-c876-4365-b2d7-919b9
+13:25:56 | INFO: Blender create Mesh node tripo_mesh_528e139c-6e2d-44fe-9b83-b779fc8ac0b9
+13:25:56 | INFO: Blender create Mesh node tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a
+13:25:56 | INFO: Blender create Mesh node tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a.001
+13:25:56 | INFO: Blender create Mesh node tripo_node_afbbe7ff-c876-4365-b2d7-919b9.005
+13:25:56 | INFO: Blender create Mesh node tripo_node_afbbe7ff-c876-4365-b2d7-919b9.003
+13:25:56 | INFO: Blender create Mesh node tripo_mesh_3e49509d-8b13-483c-b04a-03e5beb96fc9
+13:25:57 | INFO: Blender create Mesh node tripo_mesh_4d866c56-0a84-429a-ad3f-e61936de942f
+13:25:57 | INFO: glTF import finished in 0.95s
+/home/god/Desktop/loar/loar-greenwood/scripts/greenwood-models/review.py:20: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
+00:05.800  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/a0.png'
+00:06.144  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/a1.png'
+00:06.498  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/a2.png'
+00:06.864  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/a3.png'
+00:07.204  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/a4.png'
+00:07.575  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/a5.png'
+00:07.905  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/a6.png'
+00:08.415  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/a7.png'
+00:08.989  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/w0.png'
+00:09.455  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/w1.png'
+00:10.239  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/w2.png'
+00:10.813  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/w3.png'
+00:11.255  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/s0.png'
+00:11.744  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/s1.png'
+00:12.163  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/s2.png'
+00:12.564  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/f0.png'
+00:13.044  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/f1.png'
+00:13.430  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/f2.png'
+00:13.857  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/up.png'
+00:14.371  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/c0.png'
+00:14.892  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/c1.png'
+00:15.470  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/b0.png'
+00:16.047  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/b1.png'
+00:16.651  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/b2.png'
+00:17.175  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/g0.png'
+00:17.578  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-008-ranger-f/review/g1.png'
+Blender 5.2.1 LTS (hash 9e2066aef7ef built 2026-08-25 02:12:34)
+
+Blender quit

@@ -1,0 +1,75 @@
+13:26:47 | INFO: Data are loaded, start creating Blender stuff
+13:26:47 | INFO: Blender create Mesh node tripo_node_87750a7b-b15b-4c0c-8fbe-0d155
+13:26:47 | INFO: glTF import finished in 0.19s
+/home/god/Desktop/loar/loar-greenwood/scripts/greenwood-models/dress.py:212: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+/home/god/Desktop/loar/loar-greenwood/scripts/greenwood-models/dress.py:369: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  if m and m.use_nodes:
+HULL verts 17884
+ISLANDS Trousers [7823]
+HOLES filled Trousers 2
+DRAPE Trousers pushed 3524
+Info: Baking map saved to internal image, save it externally or pack it
+UNDERSHIRT verts 4250 skin [0.639 0.329 0.208]
+ISLANDS Shirt [6617]
+HOLES filled Shirt 2
+Info: Baking map saved to internal image, save it externally or pack it
+13:27:23 | INFO: Data are loaded, start creating Blender stuff
+13:27:23 | INFO: Blender create Mesh node tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a
+13:27:23 | INFO: glTF import finished in 0.07s
+  fit gw-054-wrapped-foot-cloths round 0: 6858 verts pushed, max 0.035H
+  fit gw-054-wrapped-foot-cloths round 1: 146 verts pushed, max 0.011H
+  fit gw-054-wrapped-foot-cloths round 2: 26 verts pushed, max 0.000H
+  fit gw-054-wrapped-foot-cloths_L round 0: 2485 verts pushed, max 0.034H
+  fit gw-054-wrapped-foot-cloths_L round 1: 103 verts pushed, max 0.009H
+  fit gw-054-wrapped-foot-cloths_L round 2: 31 verts pushed, max 0.000H
+13:28:13 | INFO: Data are loaded, start creating Blender stuff
+13:28:13 | INFO: Blender create Mesh node tripo_mesh_501ccae1-d758-4310-b52d-2ea1081dbf21
+13:28:13 | INFO: glTF import finished in 0.07s
+13:28:13 | INFO: Data are loaded, start creating Blender stuff
+13:28:13 | INFO: Blender create Mesh node tripo_mesh_e6b44ace-b179-4aff-8cb5-3151223a0965
+13:28:13 | INFO: glTF import finished in 0.08s
+PUSH gw-064-hip-quiver moved 0.012H
+TUCK moved 1965
+HIDE covered faces 21607 of 29340
+CLIP layer 1: 122 of 7823 sampled verts inside inner layers
+CLIP layer 2: 14 of 6617 sampled verts inside inner layers
+CLIP layer 3: 0 of 4559 sampled verts inside inner layers
+CLIP layer 4: 0 of 4559 sampled verts inside inner layers
+CLIP layer 5: 0 of 4836 sampled verts inside inner layers
+INFO Draco is available, use library at /home/god/Applications/blender-5.2.1-linux-x64/lib/libbf_intern_draco_bridge.so
+INFO MeshOptimizer is available, use library at /home/god/Applications/blender-5.2.1-linux-x64/lib/libbf_intern_meshopt_bridge.so
+13:28:21 | INFO: Starting glTF 2.0 export
+13:28:21 | INFO: Extracting primitive: tripo_node_87750a7b-b15b-4c0c-8fbe-0d155
+13:28:27 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+13:28:32 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+13:28:32 | INFO: Primitives created: 2
+13:28:32 | INFO: Extracting primitive: tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a
+13:28:38 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+13:28:38 | INFO: Primitives created: 1
+13:28:38 | INFO: Extracting primitive: tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a.001
+13:28:38 | INFO: Primitives created: 1
+13:28:38 | INFO: Extracting primitive: tripo_node_87750a7b-b15b-4c0c-8fbe-0d155.005
+13:28:39 | INFO: Primitives created: 1
+13:28:39 | WARNING: There are more than 4 joint vertex influences.The 4 with highest weight will be used (and normalized).
+13:28:39 | INFO: Extracting primitive: tripo_node_87750a7b-b15b-4c0c-8fbe-0d155.003
+13:28:39 | INFO: Primitives created: 1
+13:28:39 | INFO: Extracting primitive: tripo_mesh_e6b44ace-b179-4aff-8cb5-3151223a0965
+13:28:45 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+13:28:45 | INFO: Primitives created: 1
+13:28:45 | INFO: Extracting primitive: tripo_mesh_501ccae1-d758-4310-b52d-2ea1081dbf21
+13:28:51 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+13:28:51 | INFO: Primitives created: 1
+13:28:52 | INFO: Finished glTF 2.0 export in 30.050067901611328 s
+/home/god/Desktop/loar/loar-greenwood/scripts/greenwood-models/dress.py:877: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  wd = bpy.data.worlds.new("w"); scn.world = wd; wd.use_nodes = True
+02:07.923  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/t0.png'
+02:08.352  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/t1.png'
+02:08.765  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/t2.png'
+02:09.175  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/p0.png'
+02:09.575  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/p1.png'
+
+DONE front 1 pieces ['Trousers', 'Shirt', 'gw-054-wrapped-foot-cloths', 'gw-054-wrapped-foot-cloths_L', 'gw-027-padded-coif', 'gw-064-hip-quiver']
+Blender 5.2.1 LTS (hash 9e2066aef7ef built 2026-08-25 02:12:34)
+
+Blender quit
