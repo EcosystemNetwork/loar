@@ -471,6 +471,15 @@ export async function sandboxListSubmissions(
     .slice(0, opts.limit ?? 100);
 }
 
+export async function sandboxGetSubmission(user: Caller, submissionId: string) {
+  const doc = await submissionsCol().doc(submissionId).get();
+  const data = doc.data() ?? {};
+  if (!doc.exists || data.submitter !== callerId(user)) {
+    throw new UniverseApiError('NOT_FOUND', 'Submission not found');
+  }
+  return submissionView(doc.id, data);
+}
+
 export async function sandboxWithdraw(user: Caller, submissionId: string) {
   const doc = await submissionsCol().doc(submissionId).get();
   const data = doc.data() ?? {};

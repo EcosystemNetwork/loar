@@ -338,6 +338,15 @@ describe('universeApi router scopes', () => {
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
+  it('reading one submission needs universes.submit or universes.manage', async () => {
+    await expect(
+      call({ ...wallet, apiKeyId: 'k', apiKeyPermissions: ['universes.read'] }).getSubmission({
+        universeId: 'u1',
+        submissionId: 's1',
+      })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
   it('owner actions need universes.manage', async () => {
     await expect(
       call({ ...wallet, apiKeyId: 'k', apiKeyPermissions: ['universes.submit'] }).setGrant({
