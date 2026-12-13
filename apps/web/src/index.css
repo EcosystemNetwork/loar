@@ -136,6 +136,12 @@
     font-family: var(--font-display);
     letter-spacing: -0.01em;
   }
+  /* Page titles use the editorial serif everywhere (Stitch "LOAR Ember"
+     direction). Base layer, so a route can still opt out with `font-sans`. */
+  main h1 {
+    font-family: var(--font-lore);
+    letter-spacing: -0.015em;
+  }
 }
 
 /* Portal layering. Class-substring selectors ([class*='backdrop'], 'modal',

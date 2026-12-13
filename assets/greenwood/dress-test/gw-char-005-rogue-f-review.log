@@ -1,0 +1,41 @@
+13:30:07 | INFO: Data are loaded, start creating Blender stuff
+13:30:07 | INFO: Blender create Mesh node tripo_node_b623d026-7c4c-4667-add6-ca732
+13:30:07 | INFO: Blender create Mesh node tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a
+13:30:07 | INFO: Blender create Mesh node tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a.001
+13:30:07 | INFO: Blender create Mesh node tripo_mesh_f49bfcbb-703d-4c51-8081-7626c5c4a9d4
+13:30:07 | INFO: Blender create Mesh node tripo_node_b623d026-7c4c-4667-add6-ca732.005
+13:30:07 | INFO: Blender create Mesh node tripo_node_b623d026-7c4c-4667-add6-ca732.003
+13:30:08 | INFO: Blender create Mesh node tripo_mesh_3e49509d-8b13-483c-b04a-03e5beb96fc9
+13:30:08 | INFO: Blender create Mesh node tripo_mesh_e6b44ace-b179-4aff-8cb5-3151223a0965
+13:30:08 | INFO: glTF import finished in 0.86s
+/home/god/Desktop/loar/loar-greenwood/scripts/greenwood-models/review.py:20: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
+00:05.545  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/a0.png'
+00:05.930  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/a1.png'
+00:06.288  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/a2.png'
+00:06.666  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/a3.png'
+00:07.030  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/a4.png'
+00:07.408  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/a5.png'
+00:07.759  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/a6.png'
+00:08.130  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/a7.png'
+00:08.542  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/w0.png'
+00:08.901  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/w1.png'
+00:09.271  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/w2.png'
+00:09.637  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/w3.png'
+00:10.036  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/s0.png'
+00:10.411  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/s1.png'
+00:10.792  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/s2.png'
+00:11.217  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/f0.png'
+00:11.593  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/f1.png'
+00:11.956  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/f2.png'
+00:12.335  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/up.png'
+00:12.727  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/c0.png'
+00:13.082  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/c1.png'
+00:13.481  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/b0.png'
+00:13.885  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/b1.png'
+00:14.287  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/b2.png'
+00:14.610  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/g0.png'
+00:14.916  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-005-rogue-f/review/g1.png'
+Blender 5.2.1 LTS (hash 9e2066aef7ef built 2026-08-25 02:12:34)
+
+Blender quit

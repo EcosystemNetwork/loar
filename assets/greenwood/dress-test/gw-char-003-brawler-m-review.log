@@ -1,0 +1,41 @@
+13:25:05 | INFO: Data are loaded, start creating Blender stuff
+13:25:05 | INFO: Blender create Mesh node tripo_node_73bdc82d-8e0c-48bd-bce5-630ca
+13:25:06 | INFO: Blender create Mesh node tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a
+13:25:06 | INFO: Blender create Mesh node tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a.001
+13:25:06 | INFO: Blender create Mesh node tripo_mesh_f49bfcbb-703d-4c51-8081-7626c5c4a9d4
+13:25:06 | INFO: Blender create Mesh node tripo_node_73bdc82d-8e0c-48bd-bce5-630ca.005
+13:25:06 | INFO: Blender create Mesh node tripo_node_73bdc82d-8e0c-48bd-bce5-630ca.003
+13:25:06 | INFO: Blender create Mesh node tripo_mesh_3e49509d-8b13-483c-b04a-03e5beb96fc9
+13:25:06 | INFO: Blender create Mesh node tripo_mesh_e6b44ace-b179-4aff-8cb5-3151223a0965
+13:25:07 | INFO: glTF import finished in 1.05s
+/home/god/Desktop/loar/loar-greenwood/scripts/greenwood-models/review.py:20: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
+00:05.277  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/a0.png'
+00:05.646  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/a1.png'
+00:06.008  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/a2.png'
+00:06.360  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/a3.png'
+00:06.726  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/a4.png'
+00:07.088  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/a5.png'
+00:07.440  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/a6.png'
+00:07.790  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/a7.png'
+00:08.182  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/w0.png'
+00:08.559  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/w1.png'
+00:08.951  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/w2.png'
+00:09.306  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/w3.png'
+00:09.679  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/s0.png'
+00:10.053  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/s1.png'
+00:10.421  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/s2.png'
+00:10.785  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/f0.png'
+00:11.131  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/f1.png'
+00:11.461  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/f2.png'
+00:11.815  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/up.png'
+00:12.166  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/c0.png'
+00:12.502  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/c1.png'
+00:12.855  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/b0.png'
+00:13.254  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/b1.png'
+00:13.616  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/b2.png'
+00:13.918  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/g0.png'
+00:14.212  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/review/g1.png'
+Blender 5.2.1 LTS (hash 9e2066aef7ef built 2026-08-25 02:12:34)
+
+Blender quit

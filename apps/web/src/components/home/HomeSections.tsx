@@ -137,30 +137,29 @@ function ScrollRow({
  * Section header with optional "See All" link
  * ────────────────────────────────────────── */
 export function SectionHeader({
-  icon: Icon,
   title,
   subtitle,
   action,
 }: {
-  icon: React.ElementType;
+  /** Kept for API compatibility; the editorial header no longer renders an icon. */
+  icon?: React.ElementType;
   title: string;
   subtitle?: string;
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-end justify-between gap-4 px-4 md:px-12 mb-4 md:mb-5">
-      <div className="flex items-center gap-3 min-w-0">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 ring-1 ring-primary/20">
-          <Icon className="h-4 w-4 text-primary" />
-        </span>
-        <div className="min-w-0">
-          <h2 className="font-lore text-xl md:text-2xl font-semibold tracking-tight text-foreground truncate">
-            {title}
-          </h2>
-          {subtitle && <p className="text-xs text-muted-foreground mt-0.5 truncate">{subtitle}</p>}
-        </div>
+    <div className="flex items-end justify-between gap-4 px-4 md:px-12 mb-4 md:mb-6">
+      <div className="min-w-0">
+        <h2 className="font-lore text-2xl md:text-[32px] font-semibold tracking-[-0.015em] leading-tight text-foreground truncate">
+          {title}
+        </h2>
+        {subtitle && <p className="text-sm text-muted-foreground mt-1 truncate">{subtitle}</p>}
       </div>
-      {action}
+      {action && (
+        <div className="shrink-0 text-sm text-muted-foreground [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1 [&_a:hover]:text-foreground">
+          {action}
+        </div>
+      )}
     </div>
   );
 }
@@ -1291,6 +1290,13 @@ function pickProofUniverses(
     .slice(0, n);
 }
 
+/** Back-to-front offsets for the hero's overlapping episode frames. */
+const PROOF_FRAME_POS = [
+  'right-0 top-0 z-0 opacity-90',
+  'left-0 top-[24%] z-10',
+  'right-[2%] bottom-0 z-20',
+] as const;
+
 /**
  * Visitor hero — the first thing a signed-out visitor sees. One product line,
  * one primary action, and real universes as proof (audit 2026-09-13 #4).
@@ -1358,15 +1364,18 @@ export function HomePitch({
           </div>
 
           {stats.length > 0 && (
-            <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-3">
-              {stats.map((s) => (
-                <div key={s.label}>
-                  <dt className="sr-only">{s.label}</dt>
-                  <dd className="font-lore text-2xl font-semibold text-foreground tabular-nums">
-                    {s.value.toLocaleString()}
-                    <span className="ml-1.5 font-sans text-sm font-normal text-muted-foreground">
-                      {s.label}
+            <dl className="mt-10 flex max-w-lg flex-wrap items-center gap-x-3 gap-y-2 border-t border-border/70 pt-5 text-sm text-muted-foreground">
+              {stats.map((s, i) => (
+                <div key={s.label} className="flex items-center gap-3">
+                  {i > 0 && (
+                    <span aria-hidden className="text-border">
+                      ·
                     </span>
+                  )}
+                  <dt className="sr-only">{s.label}</dt>
+                  <dd className="tabular-nums">
+                    <span className="font-medium text-foreground">{s.value.toLocaleString()}</span>{' '}
+                    {s.label}
                   </dd>
                 </div>
               ))}
@@ -1375,31 +1384,37 @@ export function HomePitch({
         </div>
 
         {showProof ? (
-          <ul className="grid grid-cols-3 gap-3 sm:gap-4" aria-label="Universes made on LOAR">
+          // Overlapping 16:9 "episode frames" — a cinematic stack, back to front.
+          <ul
+            className="relative mx-auto aspect-[16/11] w-full max-w-[640px]"
+            aria-label="Universes made on LOAR"
+          >
             {proof.map((u, i) => (
-              <li key={u.id} className={i === 1 ? 'translate-y-4 sm:translate-y-8' : undefined}>
+              <li
+                key={u.id}
+                className={`absolute w-[72%] transition-transform duration-300 hover:z-30 hover:-translate-y-1 ${PROOF_FRAME_POS[i] ?? ''}`}
+              >
                 <Link
                   to="/universe/$id/watch"
                   params={{ id: u.id }}
-                  className="group relative block aspect-[2/3] overflow-hidden rounded-2xl bg-muted ring-1 ring-border/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="group relative block aspect-video overflow-hidden rounded-xl bg-muted ring-1 ring-white/10 shadow-2xl shadow-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <SmartImage
-                    src={u.portraitImageURL || u.imageURL || u.tokenData?.imageURL}
-                    alt={u.name || 'Universe poster'}
-                    sizes="(min-width: 1024px) 16vw, 30vw"
+                    src={u.imageURL || u.portraitImageURL || u.tokenData?.imageURL}
+                    alt={u.name || 'Universe still'}
+                    sizes="(min-width: 1024px) 32vw, 70vw"
                     priority={i < 2}
-                    className="absolute inset-0 h-full w-full transition-transform duration-300 group-hover:scale-[1.02]"
+                    className="absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-[1.03]"
                   />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-3 pt-10">
-                    <p className="font-lore text-sm sm:text-base font-semibold text-white line-clamp-1">
-                      {u.name || 'Untitled universe'}
-                    </p>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+                  <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-black/60 px-2 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
+                    <span className="max-w-[14ch] truncate">{u.name || 'Untitled universe'}</span>
                     {u.nodeCount > 0 && (
-                      <p className="text-[11px] text-white/70">
-                        {u.nodeCount} {u.nodeCount === 1 ? 'episode' : 'episodes'}
-                      </p>
+                      <span className="text-white/60">
+                        · {u.nodeCount} {u.nodeCount === 1 ? 'ep' : 'eps'}
+                      </span>
                     )}
-                  </div>
+                  </span>
                 </Link>
               </li>
             ))}
@@ -1421,30 +1436,23 @@ export function HomePitch({
 /** Imagine → Generate → Own: the three-step "how it works". */
 function PitchSteps({ compact = false }: { compact?: boolean }) {
   return (
-    <ol className="grid gap-3 sm:grid-cols-3" aria-label="How LOAR works">
+    <ol
+      className={`grid gap-8 sm:grid-cols-3 sm:gap-10 ${compact ? 'border-t border-border/60 pt-10 md:pt-14' : ''}`}
+      aria-label="How LOAR works"
+    >
       {PITCH_STEPS.map((step, i) => (
-        <li
-          key={step.title}
-          className={`flex gap-4 rounded-2xl border border-border bg-card/60 ${
-            compact ? 'p-4 md:p-5' : 'sm:flex-col sm:gap-0 p-4 sm:p-5 md:p-6'
-          }`}
-        >
-          <div
-            className={`flex shrink-0 items-start justify-between ${compact ? '' : 'sm:mb-8 md:mb-10'}`}
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 ring-1 ring-primary/25">
-              <step.icon className="h-5 w-5 text-primary" />
+        <li key={step.title}>
+          <div className="mb-4 flex items-center gap-4">
+            <span className="font-lore text-3xl font-semibold text-primary tabular-nums leading-none">
+              0{i + 1}
             </span>
-            {!compact && (
-              <span className="hidden sm:inline font-lore text-sm text-muted-foreground tabular-nums">
-                0{i + 1}
-              </span>
-            )}
+            <span
+              aria-hidden
+              className="h-px flex-1 bg-gradient-to-r from-primary/50 to-primary/0"
+            />
           </div>
-          <div>
-            <h3 className="font-lore text-lg font-semibold text-foreground mb-1">{step.title}</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">{step.body}</p>
-          </div>
+          <h3 className="font-lore text-xl font-semibold text-foreground mb-1.5">{step.title}</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">{step.body}</p>
         </li>
       ))}
     </ol>
@@ -1455,73 +1463,68 @@ function PitchSteps({ compact = false }: { compact?: boolean }) {
  * Closing CTA — poster collage behind a create prompt
  * ────────────────────────────────────────── */
 export function CreateBanner({ universes = [] }: { universes?: EnrichedUniverse[] }) {
-  const { mintingEnabled } = useFeatureFlags();
+  const navigate = useNavigate();
+  const [prompt, setPrompt] = useState('');
 
-  const posters = useMemo(
-    () =>
-      universes
-        .map((u) => u.portraitImageURL || u.imageURL || u.tokenData?.imageURL)
-        .filter((src): src is string => !!src)
-        .slice(0, 8),
+  // One wide still as the band's backdrop: first universe with landscape art.
+  const backdrop = useMemo(
+    () => universes.map((u) => u.imageURL || u.tokenData?.imageURL).find(Boolean),
     [universes]
   );
 
-  return (
-    <section className="px-4 md:px-12 py-12">
-      <div className="relative isolate overflow-hidden rounded-3xl bg-black ring-1 ring-white/10">
-        {/* Tilted poster wall */}
-        {posters.length >= 4 && (
-          <div
-            aria-hidden
-            className="absolute -right-24 -top-24 md:-right-10 grid w-[720px] grid-cols-4 gap-3 opacity-60 rotate-[-8deg]"
-          >
-            {posters.map((src, i) => (
-              <div
-                key={i}
-                className={`aspect-[3/4] overflow-hidden rounded-xl ring-1 ring-white/10 ${i % 2 ? 'translate-y-10' : ''}`}
-              >
-                <SmartImage src={src} alt="" sizes="180px" className="h-full w-full" />
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-r from-black via-black/85 to-black/20" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_0%_100%,color-mix(in_oklch,var(--primary)_30%,transparent),transparent_55%)]" />
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = prompt.trim();
+    navigate({ to: '/create', search: text ? { prompt: text.slice(0, 2000) } : {} });
+  };
 
-        <div className="relative px-6 py-14 md:px-12 md:py-20 max-w-xl">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-primary mb-3">
-            Start creating
-          </p>
-          <h2 className="font-lore text-3xl md:text-5xl font-semibold tracking-tight text-white leading-[1.05] text-balance">
-            Your universe is one prompt away.
-          </h2>
-          <p className="mt-4 text-white/65 text-base md:text-lg max-w-md">
-            Build an AI-powered narrative world, publish episodes, and grow a community around it.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button
-              size="lg"
-              className="h-12 rounded-full px-7 font-semibold shadow-lg shadow-primary/30"
-              asChild
-            >
-              <Link to={mintingEnabled ? '/cinematicUniverseCreate' : '/create'}>
-                <Plus className="h-4 w-4 mr-2" />
-                {mintingEnabled ? 'Create a universe' : 'Start creating'}
-              </Link>
-            </Button>
-            <Button
-              size="lg"
-              variant="ghost"
-              className="h-12 rounded-full px-6 text-white bg-white/10 hover:bg-white/20 hover:text-white ring-1 ring-white/15"
-              asChild
-            >
-              <Link to="/wiki">
-                <BookOpen className="h-4 w-4 mr-2" />
-                Explore the wiki
-              </Link>
-            </Button>
-          </div>
-        </div>
+  return (
+    <section className="relative isolate mt-12 overflow-hidden border-y border-border/60">
+      {backdrop && (
+        <SmartImage
+          src={backdrop}
+          alt=""
+          sizes="100vw"
+          className="absolute inset-0 -z-20 h-full w-full scale-105 blur-[2px]"
+        />
+      )}
+      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-background/85 via-background/75 to-background/95" />
+      <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_120%,color-mix(in_oklch,var(--primary)_22%,transparent),transparent_60%)]" />
+
+      <div className="mx-auto flex max-w-3xl flex-col items-center px-4 py-20 text-center md:py-28">
+        <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.25em] text-primary">
+          Start creating
+        </p>
+        <h2 className="font-lore text-4xl md:text-6xl font-semibold tracking-[-0.02em] text-foreground leading-[1.02] text-balance">
+          Your universe is one prompt away.
+        </h2>
+        <form
+          onSubmit={submit}
+          className="mt-10 flex w-full max-w-xl items-center gap-2 rounded-full border border-border bg-card/80 p-1.5 pl-5 shadow-2xl shadow-black/40 backdrop-blur-md focus-within:border-primary/60 transition-colors"
+        >
+          <label htmlFor="home-world-prompt" className="sr-only">
+            Describe a world
+          </label>
+          <input
+            id="home-world-prompt"
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="Describe a world…"
+            maxLength={2000}
+            className="min-w-0 flex-1 bg-transparent text-base text-foreground placeholder:text-muted-foreground focus:outline-none"
+          />
+          <Button type="submit" className="h-11 shrink-0 rounded-full px-6 font-semibold">
+            <Sparkles className="h-4 w-4 mr-1.5" />
+            Generate
+          </Button>
+        </form>
+        <Link
+          to="/wiki"
+          className="mt-5 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <BookOpen className="h-4 w-4" />
+          or explore the wiki
+        </Link>
       </div>
     </section>
   );

@@ -1,0 +1,90 @@
+13:21:57 | INFO: Data are loaded, start creating Blender stuff
+13:21:57 | INFO: Blender create Mesh node tripo_node_73bdc82d-8e0c-48bd-bce5-630ca
+13:21:57 | INFO: glTF import finished in 0.18s
+/home/god/Desktop/loar/loar-greenwood/scripts/greenwood-models/dress.py:212: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+/home/god/Desktop/loar/loar-greenwood/scripts/greenwood-models/dress.py:369: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  if m and m.use_nodes:
+HULL verts 17340
+ISLANDS Trousers [7567]
+HOLES filled Trousers 2
+DRAPE Trousers pushed 2837
+Info: Baking map saved to internal image, save it externally or pack it
+UNDERSHIRT verts 4648 skin [0.847 0.459 0.318]
+ISLANDS Shirt [6723, 1]
+HOLES filled Shirt 2
+Info: Baking map saved to internal image, save it externally or pack it
+13:22:54 | INFO: Data are loaded, start creating Blender stuff
+13:22:54 | INFO: Blender create Mesh node tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a
+13:22:54 | INFO: glTF import finished in 0.09s
+  fit gw-054-wrapped-foot-cloths round 0: 6257 verts pushed, max 0.035H
+  fit gw-054-wrapped-foot-cloths round 1: 373 verts pushed, max 0.030H
+  fit gw-054-wrapped-foot-cloths round 2: 61 verts pushed, max 0.004H
+  fit gw-054-wrapped-foot-cloths round 3: 37 verts pushed, max 0.001H
+  fit gw-054-wrapped-foot-cloths_L round 0: 2959 verts pushed, max 0.034H
+  fit gw-054-wrapped-foot-cloths_L round 1: 219 verts pushed, max 0.035H
+  fit gw-054-wrapped-foot-cloths_L round 2: 45 verts pushed, max 0.001H
+13:23:54 | INFO: Data are loaded, start creating Blender stuff
+13:23:54 | INFO: Blender create Mesh node tripo_mesh_f49bfcbb-703d-4c51-8081-7626c5c4a9d4
+13:23:54 | INFO: glTF import finished in 0.09s
+ARMHOLES cut gw-058-half-cape 1313
+  fit gw-058-half-cape round 0: 10841 verts pushed, max 0.080H
+  fit gw-058-half-cape round 1: 1837 verts pushed, max 0.080H
+  fit gw-058-half-cape round 2: 625 verts pushed, max 0.079H
+  fit gw-058-half-cape round 3: 359 verts pushed, max 0.078H
+13:24:05 | INFO: Data are loaded, start creating Blender stuff
+13:24:05 | INFO: Blender create Mesh node tripo_mesh_3e49509d-8b13-483c-b04a-03e5beb96fc9
+13:24:06 | INFO: glTF import finished in 0.10s
+PUSH gw-018-dagger moved 0.012H
+13:24:08 | INFO: Data are loaded, start creating Blender stuff
+13:24:08 | INFO: Blender create Mesh node tripo_mesh_e6b44ace-b179-4aff-8cb5-3151223a0965
+13:24:09 | INFO: glTF import finished in 0.10s
+PUSH gw-064-hip-quiver moved 0.012H
+TUCK moved 2861
+HIDE covered faces 22246 of 29680
+CLIP layer 1: 154 of 7567 sampled verts inside inner layers
+CLIP layer 2: 11 of 6723 sampled verts inside inner layers
+CLIP layer 3: 0 of 4559 sampled verts inside inner layers
+CLIP layer 4: 0 of 4559 sampled verts inside inner layers
+CLIP layer 5: 125 of 4330 sampled verts inside inner layers
+CLIP layer 6: 0 of 4185 sampled verts inside inner layers
+CLIP layer 7: 0 of 4836 sampled verts inside inner layers
+INFO Draco is available, use library at /home/god/Applications/blender-5.2.1-linux-x64/lib/libbf_intern_draco_bridge.so
+INFO MeshOptimizer is available, use library at /home/god/Applications/blender-5.2.1-linux-x64/lib/libbf_intern_meshopt_bridge.so
+13:24:22 | INFO: Starting glTF 2.0 export
+13:24:22 | INFO: Extracting primitive: tripo_node_73bdc82d-8e0c-48bd-bce5-630ca
+13:24:28 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+13:24:34 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+13:24:34 | INFO: Primitives created: 2
+13:24:34 | INFO: Extracting primitive: tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a
+13:24:40 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+13:24:40 | INFO: Primitives created: 1
+13:24:40 | INFO: Extracting primitive: tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a.001
+13:24:40 | INFO: Primitives created: 1
+13:24:40 | INFO: Extracting primitive: tripo_mesh_f49bfcbb-703d-4c51-8081-7626c5c4a9d4
+13:24:46 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+13:24:46 | INFO: Primitives created: 1
+13:24:46 | WARNING: There are more than 4 joint vertex influences.The 4 with highest weight will be used (and normalized).
+13:24:46 | INFO: Extracting primitive: tripo_node_73bdc82d-8e0c-48bd-bce5-630ca.005
+13:24:46 | INFO: Primitives created: 1
+13:24:46 | INFO: Extracting primitive: tripo_node_73bdc82d-8e0c-48bd-bce5-630ca.003
+13:24:46 | INFO: Primitives created: 1
+13:24:46 | INFO: Extracting primitive: tripo_mesh_3e49509d-8b13-483c-b04a-03e5beb96fc9
+13:24:52 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+13:24:52 | INFO: Primitives created: 1
+13:24:52 | INFO: Extracting primitive: tripo_mesh_e6b44ace-b179-4aff-8cb5-3151223a0965
+13:24:59 | WARNING: More than one shader node tex image used for a texture. The resulting glTF sampler will behave like the first shader node tex image.
+13:24:59 | INFO: Primitives created: 1
+13:24:59 | INFO: Finished glTF 2.0 export in 36.33769249916077 s
+/home/god/Desktop/loar/loar-greenwood/scripts/greenwood-models/dress.py:877: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  wd = bpy.data.worlds.new("w"); scn.world = wd; wd.use_nodes = True
+03:05.873  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/t0.png'
+03:06.333  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/t1.png'
+03:06.742  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/t2.png'
+03:07.240  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/p0.png'
+03:07.669  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-003-brawler-m/p1.png'
+
+DONE front 1 pieces ['Trousers', 'Shirt', 'gw-054-wrapped-foot-cloths', 'gw-054-wrapped-foot-cloths_L', 'gw-058-half-cape', 'gw-018-dagger', 'gw-064-hip-quiver']
+Blender 5.2.1 LTS (hash 9e2066aef7ef built 2026-08-25 02:12:34)
+
+Blender quit

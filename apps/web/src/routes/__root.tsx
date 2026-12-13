@@ -14,6 +14,7 @@ import { AdminToolbarGate } from '@/components/AdminToolbarGate';
 import { CookieConsent } from '@/components/CookieConsent';
 import { ApiKeyGateModal } from '@/components/ApiKeyGateModal';
 import Header from '@/components/header';
+import { LoarLogo } from '@/components/LoarLogo';
 import MobileBottomNav from '@/components/MobileBottomNav';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
@@ -48,6 +49,19 @@ const ReactQueryDevtools = import.meta.env.DEV
       import('@tanstack/react-query-devtools').then((m) => ({ default: m.ReactQueryDevtools }))
     )
   : null;
+
+const FOOTER_LINKS = [
+  { to: '/terms', label: 'Terms' },
+  { to: '/privacy', label: 'Privacy' },
+  { to: '/dmca', label: 'DMCA' },
+  { to: '/status', label: 'Status' },
+  { to: '/testnet', label: 'Testnet' },
+] as const;
+
+const SOCIAL_LINKS = [
+  { href: 'https://t.me/+AXD-XK8SVvw5MTIx', label: 'Telegram' },
+  { href: 'https://x.com/LOAR_FUN', label: 'X' },
+] as const;
 
 export interface RouterAppContext {
   trpc: typeof trpc;
@@ -124,7 +138,7 @@ function BrandBar() {
   return (
     <div className="flex h-14 items-center px-4 lg:px-6">
       <a href="/" aria-label="LOAR home">
-        <img src="/loarIconTextLogo.png" alt="LOAR" className="h-7 w-auto" />
+        <LoarLogo />
       </a>
     </div>
   );
@@ -213,40 +227,35 @@ function RootComponent() {
             <Outlet />
           </main>
           {!isHome && (
-            <footer className="border-t py-6 px-4 pb-bottom-nav md:pb-6">
-              <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
-                <span>&copy; {new Date().getFullYear()} LOAR</span>
-                <Link to="/terms" className="hover:text-foreground transition-colors">
-                  Terms of Service
-                </Link>
-                <Link to="/privacy" className="hover:text-foreground transition-colors">
-                  Privacy Policy
-                </Link>
-                <Link to="/dmca" className="hover:text-foreground transition-colors">
-                  DMCA
-                </Link>
-                <Link to="/status" className="hover:text-foreground transition-colors">
-                  Status
-                </Link>
-                <Link to="/testnet" className="hover:text-foreground transition-colors">
-                  Testnet
-                </Link>
-                <a
-                  href="https://t.me/+AXD-XK8SVvw5MTIx"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-foreground transition-colors"
+            <footer className="border-t border-border/60 px-4 lg:px-6 py-6 pb-bottom-nav md:pb-6">
+              <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-4 text-[13px] text-muted-foreground md:flex-row md:justify-between">
+                <div className="flex items-center gap-3">
+                  <LoarLogo size="sm" />
+                  <span className="text-muted-foreground/70">
+                    &copy; {new Date().getFullYear()}
+                  </span>
+                </div>
+                <nav
+                  aria-label="Footer"
+                  className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
                 >
-                  Telegram
-                </a>
-                <a
-                  href="https://x.com/LOAR_FUN"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-foreground transition-colors"
-                >
-                  X
-                </a>
+                  {FOOTER_LINKS.map((l) => (
+                    <Link key={l.to} to={l.to} className="hover:text-foreground transition-colors">
+                      {l.label}
+                    </Link>
+                  ))}
+                  {SOCIAL_LINKS.map((l) => (
+                    <a
+                      key={l.href}
+                      href={l.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-foreground transition-colors"
+                    >
+                      {l.label}
+                    </a>
+                  ))}
+                </nav>
               </div>
             </footer>
           )}
