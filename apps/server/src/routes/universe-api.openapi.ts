@@ -464,6 +464,18 @@ export const ROUTES: RouteSpec[] = [
     response: Submission,
   },
   {
+    method: 'get',
+    path: '/:id/submissions/:submissionId',
+    operationId: 'getSubmission',
+    summary: 'One submission, with its review once the owner decides',
+    description:
+      'Poll this, or subscribe to the `submission.reviewed` webhook. Submissions you cannot see are 404.',
+    scope: 'universes.submit',
+    tag: 'Submissions',
+    status: 200,
+    response: Submission,
+  },
+  {
     method: 'delete',
     path: '/:id/submissions/:submissionId',
     operationId: 'withdrawSubmission',
@@ -810,6 +822,7 @@ export type _DriftChecks = [
   Check<Same<z.infer<typeof Grant>, Out['requestAccess']>>,
   Check<Same<z.infer<typeof Submission>, Out['submit']>>,
   Check<Same<z.infer<typeof Submission>[], Out['listSubmissions']>>,
+  Check<Same<z.infer<typeof Submission>, Out['getSubmission']>>,
   Check<Same<z.infer<typeof Submission>, Out['withdrawSubmission']>>,
   Check<Same<z.infer<typeof Offer>[], Out['listOffers']>>,
   Check<Same<z.infer<typeof License>, Out['buyLicense']>>,

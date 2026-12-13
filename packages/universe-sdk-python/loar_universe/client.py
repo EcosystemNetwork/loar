@@ -252,6 +252,13 @@ class Universe:
             Submission, self._c._json("POST", f"{self._base}/submissions", json_body=fields)
         )
 
+    def get_submission(self, submission_id: str) -> Submission:
+        """One submission; ``status`` and ``review`` change when the owner decides."""
+        return cast(
+            Submission,
+            self._c._json("GET", f"{self._base}/submissions/{_quote(submission_id)}"),
+        )
+
     def withdraw_submission(self, submission_id: str) -> Submission:
         return cast(
             Submission,

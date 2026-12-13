@@ -11,6 +11,7 @@
  *   POST   /v1/universes/:id/access-requests    { wantSubmit?, message? }
  *   GET    /v1/universes/:id/submissions        ?status=pending
  *   POST   /v1/universes/:id/submissions        submit body (see docs/universe-api.md)
+ *   GET    /v1/universes/:id/submissions/:sid   one submission (poll for review)
  *   DELETE /v1/universes/:id/submissions/:sid   withdraw your own pending submission
  *
  *   GET    /v1/universes/:id/offers             license offers you can buy
@@ -179,6 +180,21 @@ universeApiRoutes.post('/:id/submissions', async (c) => {
         await callerFor(c)
       ).submit({ ...(body as object), universeId: c.req.param('id') } as never),
       201
+    );
+  } catch (err) {
+    return fail(c, err);
+  }
+});
+
+universeApiRoutes.get('/:id/submissions/:submissionId', async (c) => {
+  try {
+    return c.json(
+      await (
+        await callerFor(c)
+      ).getSubmission({
+        universeId: c.req.param('id'),
+        submissionId: c.req.param('submissionId'),
+      })
     );
   } catch (err) {
     return fail(c, err);

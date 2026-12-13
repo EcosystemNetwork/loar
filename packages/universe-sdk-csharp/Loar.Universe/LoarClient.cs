@@ -252,6 +252,10 @@ namespace Loar.Universe
         public Task<Submission> SubmitAsync(SubmitInput input, CancellationToken ct = default) =>
             _c.JsonAsync<Submission>(HttpMethod.Post, _base + "/submissions", input, ct: ct);
 
+        /// <summary>One submission; Status and Review change when the owner decides.</summary>
+        public Task<Submission> GetSubmissionAsync(string submissionId, CancellationToken ct = default) =>
+            _c.JsonAsync<Submission>(HttpMethod.Get, _base + "/submissions/" + Seg(submissionId), ct: ct);
+
         public Task<Submission> WithdrawSubmissionAsync(string submissionId, CancellationToken ct = default) =>
             _c.JsonAsync<Submission>(HttpMethod.Delete, _base + "/submissions/" + Seg(submissionId), ct: ct);
 

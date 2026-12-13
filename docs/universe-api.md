@@ -129,6 +129,7 @@ If you build with an AI agent, have it show you the summary and accept only what
 | `POST`   | `/v1/universes/:id/access-requests`       | `universes.submit`  |
 | `GET`    | `/v1/universes/:id/submissions`           | `universes.submit`  |
 | `POST`   | `/v1/universes/:id/submissions`           | `universes.submit`  |
+| `GET`    | `/v1/universes/:id/submissions/:subId`    | `universes.submit`  |
 | `DELETE` | `/v1/universes/:id/submissions/:subId`    | `universes.submit`  |
 | `POST`   | `/v1/universes/:id/uploads?filename=`     | `universes.submit`  |
 | `GET`    | `/v1/universes/:id/webhooks`              | `universes.read`    |
@@ -139,7 +140,7 @@ If you build with an AI agent, have it show you the summary and accept only what
 
 Errors come back as `{"error":{"code":"FORBIDDEN","message":"..."}}` with the matching HTTP status. Each key gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE).
 
-Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `entity`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
+Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `entity`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
 
 ## The manifest
 
@@ -283,7 +284,7 @@ URL=$(curl -s -X POST "$LOAR/v1/universes/$UNIVERSE/uploads?filename=ari-rigged.
 - `filename` picks the stored type. Allowed: `png`, `jpg`, `jpeg`, `webp`, `gif`, `glb`, `gltf`, `fbx`, `obj`, `usdz`, `vrm`, `wav`, `mp3`, `ogg`, `flac`, `m4a`.
 - An upload is not a submission. Nothing reaches the owner until you `POST …/submissions` with `"url": "<that url>"`.
 
-You can have 25 submissions waiting in one universe at a time. `GET /v1/universes/:id/submissions?status=pending` lists yours. `DELETE …/submissions/:subId` withdraws one that has not been reviewed yet.
+You can have 25 submissions waiting in one universe at a time. `GET /v1/universes/:id/submissions?status=pending` lists yours. `GET …/submissions/:subId` returns one, with `status` and `review` filled in once the owner decides; poll it, or subscribe to `submission.reviewed`. A submission that isn't yours (or, for the owner, isn't in the universe) is `404`. `DELETE …/submissions/:subId` withdraws one that has not been reviewed yet.
 
 ### What approval does
 

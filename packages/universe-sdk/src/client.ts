@@ -234,6 +234,12 @@ export class UniverseHandle {
       }),
     create: (input: SubmitInput) =>
       this.client.json<Submission>('POST', `${this.base}/submissions`, { json: input }),
+    /** One submission; `status` and `review` change when the owner decides. */
+    get: (submissionId: string) =>
+      this.client.json<Submission>(
+        'GET',
+        `${this.base}/submissions/${encodeURIComponent(submissionId)}`
+      ),
     withdraw: (submissionId: string) =>
       this.client.json<Submission>(
         'DELETE',

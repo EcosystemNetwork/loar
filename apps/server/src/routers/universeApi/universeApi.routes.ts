@@ -61,6 +61,7 @@ import {
 import {
   AUDIO_ROLES,
   SUBMISSION_KINDS,
+  getSubmission,
   listSubmissions,
   reviewSubmission,
   submit,
@@ -82,6 +83,7 @@ import {
   sandboxEntity,
   sandboxListLicenses,
   sandboxListRoyalties,
+  sandboxGetSubmission,
   sandboxListSubmissions,
   sandboxManifest,
   sandboxOffers,
@@ -402,6 +404,28 @@ export const universeApiRouter = router({
           asReviewer: r.access.canManage && canManageScope,
           status: input.status,
           limit: input.limit,
+        });
+      })
+    ),
+
+  /** One submission: poll this to see whether the owner approved it. */
+  getSubmission: protectedProcedure
+    .input(z.object({ universeId, submissionId: z.string().min(1).max(200) }))
+    .query(({ ctx, input }) =>
+      run(async () => {
+        const perms = ctx.user.apiKeyPermissions;
+        const canManageScope = hasScope(perms, 'universes.manage');
+        if (!canManageScope && !hasScope(perms, 'universes.submit')) {
+          throw new UniverseApiError(
+            'FORBIDDEN',
+            'API key lacks required permission: universes.submit or universes.manage'
+          );
+        }
+        const user = asCaller(ctx.user);
+        const r = await peekUniverseAccess(input.universeId, user);
+        if (isSandbox(r.id)) return sandboxGetSubmission(user, input.submissionId);
+        return getSubmission(r.id, user, input.submissionId, {
+          asReviewer: r.access.canManage && canManageScope,
         });
       })
     ),

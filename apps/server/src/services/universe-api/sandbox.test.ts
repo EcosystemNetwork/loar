@@ -114,6 +114,10 @@ describe('sandbox universe', () => {
     expect(no.url).toMatch(/^https:\/\/sandbox\.invalid\/uploads\/[0-9a-f]{64}\/ember\.png$/);
     expect(await dev.listSubmissions({ universeId })).toHaveLength(2);
     expect(await dev.listSubmissions({ universeId, status: 'rejected' })).toHaveLength(1);
+    expect(await dev.getSubmission({ universeId, submissionId: no.id })).toEqual(no);
+    await expect(
+      as(OTHER).getSubmission({ universeId, submissionId: no.id })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(dev.withdrawSubmission({ universeId, submissionId: ok.id })).rejects.toMatchObject(
       { code: 'CONFLICT' }
     );

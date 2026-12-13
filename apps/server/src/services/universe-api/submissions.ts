@@ -222,6 +222,28 @@ export async function listSubmissions(
     .slice(0, opts.limit ?? 100);
 }
 
+/**
+ * One submission. Submitters see their own; the owner (asReviewer) sees any in
+ * the universe. Anything else is NOT_FOUND, so ids can't be probed.
+ */
+export async function getSubmission(
+  universeId: string,
+  user: Caller,
+  submissionId: string,
+  opts: { asReviewer: boolean }
+) {
+  const doc = await col().doc(submissionId).get();
+  const data = doc.data() ?? {};
+  if (
+    !doc.exists ||
+    data.universeId !== normalizeUniverseId(universeId) ||
+    (!opts.asReviewer && data.submitter !== callerId(user))
+  ) {
+    throw new UniverseApiError('NOT_FOUND', 'Submission not found');
+  }
+  return view(doc.id, data);
+}
+
 export async function withdrawSubmission(universeId: string, user: Caller, submissionId: string) {
   const ref = col().doc(submissionId);
   const doc = await ref.get();
