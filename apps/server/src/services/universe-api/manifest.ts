@@ -13,6 +13,8 @@ import type { UniverseAccess } from './access';
 import { toDate } from './access';
 import { UniverseApiError } from './errors';
 import type { LicenseBlock } from './terms';
+import { groupPending, productionOf } from './production';
+import type { ManifestProduction, PendingWork } from './production';
 
 export const MANIFEST_SCHEMA_VERSION = 1;
 export const MANIFEST_ENTITY_LIMIT = 1000;
@@ -88,6 +90,8 @@ export interface ManifestEntity {
   /** null when the caller's access does not include assets. */
   assets: ManifestEntityAssets | null;
   contributors: Array<{ uid: string; credit: string | null }>;
+  /** Where this entity stands in the asset pipeline. Always present. */
+  production: ManifestProduction;
   updatedAt: string | null;
 }
 
@@ -254,7 +258,8 @@ export function isEntityVisible(data: Record<string, unknown>): boolean {
 export function toManifestEntity(
   id: string,
   data: Record<string, any>,
-  includeAssets: boolean
+  includeAssets: boolean,
+  pending?: PendingWork
 ): ManifestEntity {
   const metadata = (data.metadata ?? {}) as Record<string, unknown>;
   const contributors = Array.isArray(metadata.contributors)
@@ -273,6 +278,7 @@ export function toManifestEntity(
     fields: fieldsOf(metadata),
     assets: includeAssets ? assetsOf(data) : null,
     contributors,
+    production: productionOf(data, pending),
     updatedAt: toDate(data.updatedAt)?.toISOString() ?? null,
   };
 }
@@ -288,6 +294,8 @@ export interface BuildManifestInput {
   includeAssets?: boolean;
   truncated?: boolean;
   license?: LicenseBlock | null;
+  /** Pending submissions the caller may see, by entity id. */
+  pending?: Map<string, PendingWork>;
   now?: Date;
 }
 
@@ -300,7 +308,7 @@ export function buildManifest(input: BuildManifestInput): UniverseManifest {
   const entities = input.entities
     .filter((e) => isEntityVisible(e.data))
     .filter((e) => !kindFilter || kindFilter.has(String(e.data.kind)))
-    .map((e) => toManifestEntity(e.id, e.data, withAssets))
+    .map((e) => toManifestEntity(e.id, e.data, withAssets, input.pending?.get(e.id)))
     .sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
   const ids = new Set(entities.map((e) => e.id));
   const relations = input.relations
@@ -375,6 +383,37 @@ export function buildManifest(input: BuildManifestInput): UniverseManifest {
   };
 }
 
+/** Who is asking, for which pending submissions they may see. */
+export interface PendingViewer {
+  id: string;
+  /** Owners see everything waiting in review; others only their own. */
+  seesAll: boolean;
+}
+
+/**
+ * Pending submissions, so production can say `in_review` instead of `missing`.
+ * Best effort: a failed read leaves everything as it is stored.
+ */
+async function loadPending(
+  universeId: string,
+  viewer: PendingViewer | undefined,
+  entityId?: string
+): Promise<Map<string, PendingWork>> {
+  if (!viewer) return new Map();
+  try {
+    let q = requireDb()
+      .collection('universeApiSubmissions')
+      .where('universeId', '==', universeId)
+      .where('status', '==', 'pending');
+    if (entityId) q = q.where('entityId', '==', entityId);
+    if (!viewer.seesAll) q = q.where('submitter', '==', viewer.id);
+    const snap = await q.limit(2000).get();
+    return groupPending(snap.docs.map((d) => d.data()));
+  } catch {
+    return new Map();
+  }
+}
+
 function requireDb() {
   if (!db) throw new UniverseApiError('INTERNAL_SERVER_ERROR', 'Firebase is not configured');
   return db;
@@ -387,9 +426,10 @@ export async function loadManifest(args: {
   kinds?: string[];
   includeAssets?: boolean;
   license?: LicenseBlock | null;
+  viewer?: PendingViewer;
 }): Promise<UniverseManifest> {
   const firestore = requireDb();
-  const [entitySnap, relationSnap, genDoc] = await Promise.all([
+  const [entitySnap, relationSnap, genDoc, pending] = await Promise.all([
     firestore
       .collection('entities')
       .where('universeAddress', '==', args.universeId)
@@ -401,6 +441,7 @@ export async function loadManifest(args: {
       .limit(5000)
       .get(),
     firestore.collection('universeGenConfigs').doc(args.universeId).get(),
+    loadPending(args.universeId, args.viewer),
   ]);
   const docs = entitySnap.docs.slice(0, MANIFEST_ENTITY_LIMIT);
   return buildManifest({
@@ -413,6 +454,7 @@ export async function loadManifest(args: {
     kinds: args.kinds,
     includeAssets: args.includeAssets,
     license: args.license,
+    pending,
     truncated: entitySnap.docs.length > MANIFEST_ENTITY_LIMIT,
   });
 }
@@ -422,8 +464,12 @@ export async function loadManifestEntity(args: {
   entityId: string;
   access: UniverseAccess;
   license?: LicenseBlock | null;
+  viewer?: PendingViewer;
 }): Promise<ManifestEntity> {
-  const doc = await requireDb().collection('entities').doc(args.entityId).get();
+  const [doc, pending] = await Promise.all([
+    requireDb().collection('entities').doc(args.entityId).get(),
+    loadPending(args.universeId, args.viewer, args.entityId),
+  ]);
   const data = (doc.data() ?? {}) as Record<string, any>;
   if (!doc.exists || data.universeAddress !== args.universeId || !isEntityVisible(data)) {
     throw new UniverseApiError('NOT_FOUND', 'Entity not found in this universe');
@@ -431,6 +477,7 @@ export async function loadManifestEntity(args: {
   return toManifestEntity(
     doc.id,
     data,
-    args.access.canReadAssets && args.license?.assetsWithheld !== true
+    args.access.canReadAssets && args.license?.assetsWithheld !== true,
+    pending.get(doc.id)
   );
 }

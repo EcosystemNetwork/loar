@@ -231,6 +231,23 @@ namespace Loar.Universe
             };
         }
 
+        /// <summary>
+        /// Production status of every entity: which stages (reference, model, rig, gear) are
+        /// done, missing, blocked or in review, and what to make next.
+        /// </summary>
+        public Task<ProductionReport> ProductionAsync(
+            IEnumerable<string>? kinds = null,
+            IEnumerable<string>? missing = null,
+            bool incompleteOnly = false,
+            CancellationToken ct = default) =>
+            _c.JsonAsync<ProductionReport>(HttpMethod.Get, _base + "/production",
+                query: new Dictionary<string, string?>
+                {
+                    ["kinds"] = kinds == null ? null : string.Join(",", kinds),
+                    ["missing"] = missing == null ? null : string.Join(",", missing),
+                    ["incomplete"] = incompleteOnly ? "1" : null,
+                }, ct: ct);
+
         public Task<ManifestEntity> EntityAsync(string entityId, CancellationToken ct = default) =>
             _c.JsonAsync<ManifestEntity>(HttpMethod.Get, _base + "/entities/" + Seg(entityId), ct: ct);
 

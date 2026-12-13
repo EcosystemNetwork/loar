@@ -49,6 +49,7 @@ import {
   upsertGrant,
 } from '../../services/universe-api/grants';
 import { loadManifest, loadManifestEntity } from '../../services/universe-api/manifest';
+import { PRODUCTION_STAGES, productionReport } from '../../services/universe-api/production';
 import {
   buyLicense,
   createOffer,
@@ -154,6 +155,17 @@ async function requireOwner(id: string, user: Caller) {
     throw new UniverseApiError('FORBIDDEN', 'Only the universe owner can do this');
   }
   return resolved;
+}
+
+/** Owners with a manage-capable key see every pending submission; others their own. */
+function viewerFor(
+  user: { uid: string; address?: string | null; apiKeyPermissions?: string[] },
+  canManage: boolean
+) {
+  return {
+    id: callerId(asCaller(user)),
+    seesAll: canManage && hasScope(user.apiKeyPermissions, 'universes.manage'),
+  };
 }
 
 const readProcedure = protectedProcedure.use(requirePermission('universes.read'));
@@ -264,6 +276,42 @@ export const universeApiRouter = router({
           kinds: input.kinds,
           includeAssets: input.includeAssets,
           license,
+          viewer: viewerFor(ctx.user, r.access.canManage),
+        });
+      })
+    ),
+
+  /**
+   * Production status for every entity: which pipeline stages are done,
+   * missing, blocked or in review, and what to make next. No canon text and
+   * no asset URLs, so it is cheap to poll. Filter with `missing` and `kinds`.
+   */
+  production: readProcedure
+    .input(
+      z.object({
+        universeId,
+        kinds: z.array(z.enum(allKinds)).max(30).optional(),
+        missing: z.array(z.enum(PRODUCTION_STAGES)).max(4).optional(),
+        incompleteOnly: z.boolean().optional(),
+      })
+    )
+    .query(({ ctx, input }) =>
+      run(async () => {
+        const user = asCaller(ctx.user);
+        const r = await resolveUniverseAccess(input.universeId, user);
+        const manifest = isSandbox(r.id)
+          ? sandboxManifest({ access: r.access, kinds: input.kinds, includeAssets: false })
+          : await loadManifest({
+              universeId: r.id,
+              universe: r.data,
+              access: r.access,
+              kinds: input.kinds,
+              includeAssets: false,
+              viewer: viewerFor(ctx.user, r.access.canManage),
+            });
+        return productionReport(manifest, {
+          missing: input.missing,
+          incompleteOnly: input.incompleteOnly,
         });
       })
     ),
@@ -286,6 +334,7 @@ export const universeApiRouter = router({
           entityId: input.entityId,
           access: r.access,
           license,
+          viewer: viewerFor(ctx.user, r.access.canManage),
         });
       })
     ),

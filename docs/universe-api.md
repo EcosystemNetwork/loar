@@ -119,6 +119,7 @@ If you build with an AI agent, have it show you the summary and accept only what
 | -------- | ----------------------------------------- | ------------------- |
 | `GET`    | `/v1/universes/:id`                       | `universes.read`    |
 | `GET`    | `/v1/universes/:id/manifest`              | `universes.read`    |
+| `GET`    | `/v1/universes/:id/production`            | `universes.read`    |
 | `GET`    | `/v1/universes/:id/entities/:entityId`    | `universes.read`    |
 | `POST`   | `/v1/universes/:id/terms/accept`          | `universes.read`    |
 | `GET`    | `/v1/universes/:id/offers`                | `universes.read`    |
@@ -140,7 +141,7 @@ If you build with an AI agent, have it show you the summary and accept only what
 
 Errors come back as `{"error":{"code":"FORBIDDEN","message":"..."}}` with the matching HTTP status. Each key gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE).
 
-Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `entity`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
+Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `production`, `entity`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
 
 ## The manifest
 
@@ -245,6 +246,57 @@ Notes:
 - Entity kinds: `person`, `place`, `thing`, `faction`, `event`, `lore`, `species`, `vehicle`, `technology`, `organization`, `moodboard`, `style_pack`, plus the structural kinds `timeline`, `reality`, `dimension`, `plane`, `realm`, `domain`. Real-person likeness entities are never included.
 - Relation types: `allied_with`, `enemy_of`, `member_of`, `located_in`, `created_by`, `owns`, `related_to`, `appears_in`, `rules`, `uses`.
 - The manifest holds at most 1,000 entities. `truncated: true` means there were more. Use `kinds` to split the pull.
+
+## Production status
+
+Every entity in the manifest (and from `GET …/entities/:entityId`) has a `production` block that says where it stands in the asset pipeline. It's built for asset factories and outsourcers: what's done, what's missing, what's blocked, what's waiting for the owner, and what to make next. It's computed from what is stored on every read, never guessed from an empty list.
+
+```jsonc
+"production": {
+  "pipeline": "character",
+  "stages": {
+    "reference": { "status": "missing", "required": true, "detail": "no portrait or reference sheet", "blockedBy": null },
+    "model":     { "status": "in_review", "required": true, "detail": "a submission is waiting for the owner", "blockedBy": null },
+    "rig":       { "status": "blocked", "required": true, "detail": "needs model first", "blockedBy": "model" }
+  },
+  "missing": ["reference", "model", "rig"],
+  "next": "reference",
+  "complete": false,
+  "skeleton": null,
+  "skeletonSource": null,
+  "gear": null,
+  "factory": null
+}
+```
+
+| Pipeline    | Kinds              | Stages                                                            |
+| ----------- | ------------------ | ----------------------------------------------------------------- |
+| `character` | `person`           | `reference`, `model`, `rig`                                       |
+| `item`      | `thing`, `vehicle` | `model`, plus `gear` when the item has an equipment slot          |
+| `place`     | `place`            | `reference`, and `model` (optional: doesn't hold back `complete`) |
+| `none`      | everything else    | none                                                              |
+
+| Status        | Meaning                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| `done`        | It exists. `detail` says what, e.g. `reference sheet` or `biped, skeleton tripo-biped-41`. |
+| `missing`     | Nothing yet, and nothing stops you making it.                                              |
+| `blocked`     | An earlier stage comes first (`blockedBy`). A rig needs a model.                           |
+| `in_review`   | A submission for it is waiting for the owner. Owners see everyone's; you see your own.     |
+| `needs_check` | It exists but can't be verified, e.g. a rig whose skeleton is unknown.                     |
+
+- `next` is the first stage that's `missing` or `needs_check`. It's null when everything left is done, blocked or in review.
+- `skeleton` names the rig's bone standard. `declared` means the owner stored it. `inferred` means LOAR worked it out: a Tripo biped rig is `tripo-biped-41` (41 joints, no fingers).
+- `gear` is `{ slot, fit, size, source }` for equippable items. Slots: `head`, `torso`, `arms`, `hands`, `legs`, `feet`, `back`, `quiver`, `main_hand`, `off_hand`, `ranged`. `source: "catalog"` means only the slot is known yet, so the `gear` stage is missing until fit (`rigid` or `skinned`) and inventory size are set.
+- `factory` is what a factory last reported, once one of its submissions was approved: `{ stage, status, submissionId, reportUrl, updatedAt }`.
+- A character's empty equipment list is never work: characters can start with no gear.
+
+To see the whole universe at once without canon text or asset URLs:
+
+```
+GET /v1/universes/:id/production?kinds=person,thing&missing=rig,gear&incomplete=1
+```
+
+It returns `{ universeId, version, generatedAt, summary, entities[], truncated }`. Each entry in `entities` is `{ id, name, kind, updatedAt, production }`. `summary` counts every entity, whatever the filters: `entities`, `complete`, `stages` (per stage, how many are in each status), and `next` (how many entities each stage is the next job for). `version` is the manifest version it came from.
 
 ## Submitting work
 

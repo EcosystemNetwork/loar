@@ -222,6 +222,95 @@ namespace Loar.Universe
         public string? Contributor { get; set; }
     }
 
+    public sealed class Production
+    {
+        /// <summary>character (person): reference, model, rig. item (thing, vehicle): model, plus gear if it has a slot. place: reference, model optional. none: no assets expected One of: character, item, place, none.</summary>
+        [JsonProperty("pipeline")]
+        public string Pipeline { get; set; } = null!;
+
+        [JsonProperty("stages")]
+        public Dictionary<string, ProductionStagesValue> Stages { get; set; } = null!;
+
+        /// <summary>Required stages not done, in pipeline order</summary>
+        [JsonProperty("missing")]
+        public List<string> Missing { get; set; } = null!;
+
+        /// <summary>The first stage that can be worked on now One of: reference, model, rig, gear.</summary>
+        [JsonProperty("next", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Next { get; set; }
+
+        [JsonProperty("complete")]
+        public bool Complete { get; set; }
+
+        /// <summary>Bone-name standard, e.g. tripo-biped-41</summary>
+        [JsonProperty("skeleton", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Skeleton { get; set; }
+
+        /// <summary>One of: declared, inferred.</summary>
+        [JsonProperty("skeletonSource", NullValueHandling = NullValueHandling.Ignore)]
+        public string? SkeletonSource { get; set; }
+
+        [JsonProperty("gear", NullValueHandling = NullValueHandling.Ignore)]
+        public ProductionGear? Gear { get; set; }
+
+        [JsonProperty("factory", NullValueHandling = NullValueHandling.Ignore)]
+        public ProductionFactory? Factory { get; set; }
+    }
+
+    public sealed class ProductionStagesValue
+    {
+        /// <summary>done; missing (work on it); blocked (an earlier stage first); in_review (a submission is waiting for the owner); needs_check (exists but cannot be verified) One of: done, missing, blocked, in_review, needs_check.</summary>
+        [JsonProperty("status")]
+        public string Status { get; set; } = null!;
+
+        /// <summary>false: optional, does not hold back complete</summary>
+        [JsonProperty("required")]
+        public bool Required { get; set; }
+
+        [JsonProperty("detail", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Detail { get; set; }
+
+        /// <summary>One of: reference, model, rig, gear.</summary>
+        [JsonProperty("blockedBy", NullValueHandling = NullValueHandling.Ignore)]
+        public string? BlockedBy { get; set; }
+    }
+
+    public sealed class ProductionGear
+    {
+        [JsonProperty("slot")]
+        public string Slot { get; set; } = null!;
+
+        /// <summary>One of: rigid, skinned.</summary>
+        [JsonProperty("fit", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Fit { get; set; }
+
+        /// <summary>Inventory grid cells [w, h]</summary>
+        [JsonProperty("size", NullValueHandling = NullValueHandling.Ignore)]
+        public List<JToken>? Size { get; set; }
+
+        /// <summary>One of: gear, catalog.</summary>
+        [JsonProperty("source")]
+        public string Source { get; set; } = null!;
+    }
+
+    public sealed class ProductionFactory
+    {
+        [JsonProperty("stage", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Stage { get; set; }
+
+        [JsonProperty("status", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Status { get; set; }
+
+        [JsonProperty("submissionId", NullValueHandling = NullValueHandling.Ignore)]
+        public string? SubmissionId { get; set; }
+
+        [JsonProperty("reportUrl", NullValueHandling = NullValueHandling.Ignore)]
+        public string? ReportUrl { get; set; }
+
+        [JsonProperty("updatedAt", NullValueHandling = NullValueHandling.Ignore)]
+        public string? UpdatedAt { get; set; }
+    }
+
     public sealed class ManifestEntity
     {
         [JsonProperty("id")]
@@ -254,6 +343,9 @@ namespace Loar.Universe
 
         [JsonProperty("contributors")]
         public List<ManifestEntityContributorsItem> Contributors { get; set; } = null!;
+
+        [JsonProperty("production")]
+        public Production Production { get; set; } = null!;
 
         [JsonProperty("updatedAt", NullValueHandling = NullValueHandling.Ignore)]
         public string? UpdatedAt { get; set; }
@@ -299,6 +391,61 @@ namespace Loar.Universe
 
         [JsonProperty("credit", NullValueHandling = NullValueHandling.Ignore)]
         public string? Credit { get; set; }
+    }
+
+    public sealed class ProductionReport
+    {
+        [JsonProperty("universeId")]
+        public string UniverseId { get; set; } = null!;
+
+        /// <summary>The manifest version this was computed from</summary>
+        [JsonProperty("version")]
+        public string Version { get; set; } = null!;
+
+        [JsonProperty("generatedAt")]
+        public string GeneratedAt { get; set; } = null!;
+
+        [JsonProperty("summary")]
+        public ProductionReportSummary Summary { get; set; } = null!;
+
+        [JsonProperty("entities")]
+        public List<ProductionReportEntitiesItem> Entities { get; set; } = null!;
+
+        [JsonProperty("truncated")]
+        public bool Truncated { get; set; }
+    }
+
+    public sealed class ProductionReportSummary
+    {
+        [JsonProperty("entities")]
+        public double Entities { get; set; }
+
+        [JsonProperty("complete")]
+        public double Complete { get; set; }
+
+        [JsonProperty("stages")]
+        public Dictionary<string, Dictionary<string, double>> Stages { get; set; } = null!;
+
+        [JsonProperty("next")]
+        public Dictionary<string, double> Next { get; set; } = null!;
+    }
+
+    public sealed class ProductionReportEntitiesItem
+    {
+        [JsonProperty("id")]
+        public string Id { get; set; } = null!;
+
+        [JsonProperty("name")]
+        public string Name { get; set; } = null!;
+
+        [JsonProperty("kind")]
+        public string Kind { get; set; } = null!;
+
+        [JsonProperty("updatedAt", NullValueHandling = NullValueHandling.Ignore)]
+        public string? UpdatedAt { get; set; }
+
+        [JsonProperty("production")]
+        public Production Production { get; set; } = null!;
     }
 
     public sealed class Manifest

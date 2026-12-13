@@ -19,6 +19,7 @@ from .types import (
     Manifest,
     ManifestEntity,
     Offer,
+    ProductionReport,
     RoyaltyReport,
     Submission,
     Upload,
@@ -211,6 +212,30 @@ class Universe:
             return ManifestResult(not_modified=True, etag=etag)
         return ManifestResult(
             not_modified=False, etag=res.headers.get("etag"), manifest=cast(Manifest, res.json())
+        )
+
+    def production(
+        self,
+        *,
+        kinds: Optional[List[str]] = None,
+        missing: Optional[List[str]] = None,
+        incomplete_only: bool = False,
+    ) -> ProductionReport:
+        """
+        Production status of every entity: which stages (reference, model, rig,
+        gear) are done, missing, blocked or in review, and what to make next.
+        """
+        return cast(
+            ProductionReport,
+            self._c._json(
+                "GET",
+                f"{self._base}/production",
+                query={
+                    "kinds": ",".join(kinds) if kinds else None,
+                    "missing": ",".join(missing) if missing else None,
+                    "incomplete": "1" if incomplete_only else None,
+                },
+            ),
         )
 
     def entity(self, entity_id: str) -> ManifestEntity:
