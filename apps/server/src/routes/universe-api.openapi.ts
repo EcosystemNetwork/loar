@@ -14,6 +14,7 @@ import { universeApiRouter } from '../routers/universeApi/universeApi.routes';
 import { ENTITY_KINDS } from '../routers/entities/entities.types';
 import { COVERED_KINDS } from '../services/universe-api/terms';
 import { WEBHOOK_EVENTS } from '../services/universe-api/webhooks';
+import { PIPELINES, PRODUCTION_STAGES, STAGE_STATUSES } from '../services/universe-api/production';
 import {
   DAILY_UPLOAD_BYTES,
   MAX_UPLOAD_BYTES,
@@ -110,6 +111,52 @@ const ManifestModel = z
   })
   .meta({ id: 'ManifestModel' });
 
+const Stage = z.enum(PRODUCTION_STAGES);
+const StageStatus = z.enum(STAGE_STATUSES);
+
+export const Production = z
+  .object({
+    pipeline: z
+      .enum(PIPELINES)
+      .describe(
+        'character (person): reference, model, rig. item (thing, vehicle): model, plus gear if it has a slot. place: reference, model optional. none: no assets expected'
+      ),
+    stages: z.partialRecord(
+      Stage,
+      z.object({
+        status: StageStatus.describe(
+          'done; missing (work on it); blocked (an earlier stage first); in_review (a submission is waiting for the owner); needs_check (exists but cannot be verified)'
+        ),
+        required: z.boolean().describe('false: optional, does not hold back complete'),
+        detail: nullableString,
+        blockedBy: Stage.nullable(),
+      })
+    ),
+    missing: z.array(Stage).describe('Required stages not done, in pipeline order'),
+    next: Stage.nullable().describe('The first stage that can be worked on now'),
+    complete: z.boolean(),
+    skeleton: nullableString.describe('Bone-name standard, e.g. tripo-biped-41'),
+    skeletonSource: z.enum(['declared', 'inferred']).nullable(),
+    gear: z
+      .object({
+        slot: z.string(),
+        fit: z.enum(['rigid', 'skinned']).nullable(),
+        size: z.tuple([z.number(), z.number()]).nullable().describe('Inventory grid cells [w, h]'),
+        source: z.enum(['gear', 'catalog']),
+      })
+      .nullable(),
+    factory: z
+      .object({
+        stage: nullableString,
+        status: nullableString,
+        submissionId: nullableString,
+        reportUrl: nullableString,
+        updatedAt: nullableString,
+      })
+      .nullable(),
+  })
+  .meta({ id: 'Production' });
+
 export const ManifestEntity = z
   .object({
     id: z.string(),
@@ -138,9 +185,34 @@ export const ManifestEntity = z
       .nullable()
       .describe('null when your access does not include assets, or terms are not accepted'),
     contributors: z.array(z.object({ uid: z.string(), credit: nullableString })),
+    production: Production,
     updatedAt: nullableString,
   })
   .meta({ id: 'ManifestEntity' });
+
+export const ProductionReport = z
+  .object({
+    universeId: z.string(),
+    version: z.string().describe('The manifest version this was computed from'),
+    generatedAt: z.string(),
+    summary: z.object({
+      entities: z.number(),
+      complete: z.number(),
+      stages: z.record(Stage, z.record(StageStatus, z.number())),
+      next: z.record(Stage, z.number()),
+    }),
+    entities: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        kind: z.string(),
+        updatedAt: nullableString,
+        production: Production,
+      })
+    ),
+    truncated: z.boolean(),
+  })
+  .meta({ id: 'ProductionReport' });
 
 export const Manifest = z
   .object({
@@ -400,6 +472,35 @@ export const ROUTES: RouteSpec[] = [
   },
   {
     method: 'get',
+    path: '/:id/production',
+    operationId: 'getProduction',
+    summary: 'Production status of every entity: what is done, missing, blocked, or in review',
+    description:
+      'For asset factories. No canon text or asset URLs, so it is cheap to poll. The summary counts every entity; the list is filtered.',
+    scope: 'universes.read',
+    tag: 'Read',
+    query: [
+      {
+        name: 'kinds',
+        description: 'Comma-separated entity kinds, e.g. person,thing',
+        schema: { type: 'string' },
+      },
+      {
+        name: 'missing',
+        description: 'Comma-separated stages; only entities missing one of them',
+        schema: { type: 'string' },
+      },
+      {
+        name: 'incomplete',
+        description: '1 to list only entities with work left',
+        schema: { type: 'string', enum: ['0', '1'] },
+      },
+    ],
+    status: 200,
+    response: ProductionReport,
+  },
+  {
+    method: 'get',
     path: '/:id/entities/:entityId',
     operationId: 'getEntity',
     summary: 'One entity, as it appears in the manifest',
@@ -652,7 +753,9 @@ const COMPONENTS: z.ZodType[] = [
   LicenseBlock,
   AccessSummary,
   ManifestModel,
+  Production,
   ManifestEntity,
+  ProductionReport,
   Manifest,
   Submission,
   Grant,
@@ -818,6 +921,7 @@ export type _DriftChecks = [
   Check<Same<z.infer<typeof AccessSummary>, Out['access']>>,
   Check<Same<z.infer<typeof Manifest>, Out['manifest']>>,
   Check<Same<z.infer<typeof ManifestEntity>, Out['entity']>>,
+  Check<Same<z.infer<typeof ProductionReport>, Out['production']>>,
   Check<Same<z.infer<typeof LicenseBlock>, Out['acceptTerms']>>,
   Check<Same<z.infer<typeof Grant>, Out['requestAccess']>>,
   Check<Same<z.infer<typeof Submission>, Out['submit']>>,

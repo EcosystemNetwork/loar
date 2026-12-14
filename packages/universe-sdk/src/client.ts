@@ -8,6 +8,7 @@ import type {
   Manifest,
   ManifestEntity,
   Offer,
+  ProductionReport,
   ReportRoyaltyInput,
   RequestAccessInput,
   RoyaltyReport,
@@ -212,6 +213,27 @@ export class UniverseHandle {
       etag: res.headers.get('ETag'),
       manifest: (await res.json()) as Manifest,
     };
+  }
+
+  /**
+   * Production status of every entity: which pipeline stages (reference,
+   * model, rig, gear) are done, missing, blocked or in review, and what to
+   * make next. The summary counts everything; the list is filtered.
+   */
+  production(
+    opts: {
+      kinds?: string[];
+      missing?: Array<'reference' | 'model' | 'rig' | 'gear'>;
+      incompleteOnly?: boolean;
+    } = {}
+  ): Promise<ProductionReport> {
+    return this.client.json('GET', `${this.base}/production`, {
+      query: {
+        kinds: opts.kinds?.join(','),
+        missing: opts.missing?.join(','),
+        incomplete: opts.incompleteOnly ? '1' : undefined,
+      },
+    });
   }
 
   entity(entityId: string): Promise<ManifestEntity> {

@@ -103,6 +103,47 @@ class ManifestModelAlternatesItem(TypedDict):
     contributor: Optional[str]
 
 
+class Production(TypedDict):
+    #: character (person): reference, model, rig. item (thing, vehicle): model, plus gear if it has a slot. place: reference, model optional. none: no assets expected
+    pipeline: Literal["character", "item", "place", "none"]
+    stages: Dict[str, ProductionStagesValue]
+    #: Required stages not done, in pipeline order
+    missing: List[Literal["reference", "model", "rig", "gear"]]
+    #: The first stage that can be worked on now
+    next: Optional[Literal["reference", "model", "rig", "gear"]]
+    complete: bool
+    #: Bone-name standard, e.g. tripo-biped-41
+    skeleton: Optional[str]
+    skeletonSource: Optional[Literal["declared", "inferred"]]
+    gear: Optional[ProductionGear]
+    factory: Optional[ProductionFactory]
+
+
+class ProductionStagesValue(TypedDict):
+    #: done; missing (work on it); blocked (an earlier stage first); in_review (a submission is waiting for the owner); needs_check (exists but cannot be verified)
+    status: Literal["done", "missing", "blocked", "in_review", "needs_check"]
+    #: false: optional, does not hold back complete
+    required: bool
+    detail: Optional[str]
+    blockedBy: Optional[Literal["reference", "model", "rig", "gear"]]
+
+
+class ProductionGear(TypedDict):
+    slot: str
+    fit: Optional[Literal["rigid", "skinned"]]
+    #: Inventory grid cells [w, h]
+    size: Optional[List[Any]]
+    source: Literal["gear", "catalog"]
+
+
+class ProductionFactory(TypedDict):
+    stage: Optional[str]
+    status: Optional[str]
+    submissionId: Optional[str]
+    reportUrl: Optional[str]
+    updatedAt: Optional[str]
+
+
 class ManifestEntity(TypedDict):
     id: str
     name: str
@@ -115,6 +156,7 @@ class ManifestEntity(TypedDict):
     #: null when your access does not include assets, or terms are not accepted
     assets: Optional[ManifestEntityAssets]
     contributors: List[ManifestEntityContributorsItem]
+    production: Production
     updatedAt: Optional[str]
 
 
@@ -136,6 +178,31 @@ class ManifestEntityAssetsAudioItem(TypedDict):
 class ManifestEntityContributorsItem(TypedDict):
     uid: str
     credit: Optional[str]
+
+
+class ProductionReport(TypedDict):
+    universeId: str
+    #: The manifest version this was computed from
+    version: str
+    generatedAt: str
+    summary: ProductionReportSummary
+    entities: List[ProductionReportEntitiesItem]
+    truncated: bool
+
+
+class ProductionReportSummary(TypedDict):
+    entities: float
+    complete: float
+    stages: Dict[str, Dict[str, float]]
+    next: Dict[str, float]
+
+
+class ProductionReportEntitiesItem(TypedDict):
+    id: str
+    name: str
+    kind: str
+    updatedAt: Optional[str]
+    production: Production
 
 
 class Manifest(TypedDict):

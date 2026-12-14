@@ -6,6 +6,7 @@
  *   GET    /v1/universes/:id                    access + how to get more
  *   GET    /v1/universes/:id/manifest           ETag / If-None-Match → 304
  *          ?kinds=person,place&assets=0
+ *   GET    /v1/universes/:id/production         ?kinds=person&missing=rig,gear&incomplete=1
  *   GET    /v1/universes/:id/entities/:eid
  *   POST   /v1/universes/:id/terms/accept       { termsId }  (assets need accepted terms)
  *   POST   /v1/universes/:id/access-requests    { wantSubmit?, message? }
@@ -103,6 +104,31 @@ universeApiRoutes.get('/:id/manifest', async (c) => {
       return c.body(null, 304);
     }
     return c.json(manifest);
+  } catch (err) {
+    return fail(c, err);
+  }
+});
+
+const csv = (v: string | undefined) => {
+  const list = v
+    ?.split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+  return list?.length ? list : undefined;
+};
+
+universeApiRoutes.get('/:id/production', async (c) => {
+  try {
+    return c.json(
+      await (
+        await callerFor(c)
+      ).production({
+        universeId: c.req.param('id'),
+        kinds: csv(c.req.query('kinds')) as never,
+        missing: csv(c.req.query('missing')) as never,
+        incompleteOnly: c.req.query('incomplete') === '1',
+      })
+    );
   } catch (err) {
     return fail(c, err);
   }

@@ -86,6 +86,41 @@ export type ManifestModel = {
   }>;
 };
 
+export type Production = {
+  /** character (person): reference, model, rig. item (thing, vehicle): model, plus gear if it has a slot. place: reference, model optional. none: no assets expected */
+  pipeline: 'character' | 'item' | 'place' | 'none';
+  stages: Partial<Record<'reference' | 'model' | 'rig' | 'gear', {
+    /** done; missing (work on it); blocked (an earlier stage first); in_review (a submission is waiting for the owner); needs_check (exists but cannot be verified) */
+    status: 'done' | 'missing' | 'blocked' | 'in_review' | 'needs_check';
+    /** false: optional, does not hold back complete */
+    required: boolean;
+    detail: string | null;
+    blockedBy: 'reference' | 'model' | 'rig' | 'gear' | null;
+  }>>;
+  /** Required stages not done, in pipeline order */
+  missing: Array<'reference' | 'model' | 'rig' | 'gear'>;
+  /** The first stage that can be worked on now */
+  next: 'reference' | 'model' | 'rig' | 'gear' | null;
+  complete: boolean;
+  /** Bone-name standard, e.g. tripo-biped-41 */
+  skeleton: string | null;
+  skeletonSource: 'declared' | 'inferred' | null;
+  gear: {
+    slot: string;
+    fit: 'rigid' | 'skinned' | null;
+    /** Inventory grid cells [w, h] */
+    size: Array<unknown> | null;
+    source: 'gear' | 'catalog';
+  } | null;
+  factory: {
+    stage: string | null;
+    status: string | null;
+    submissionId: string | null;
+    reportUrl: string | null;
+    updatedAt: string | null;
+  } | null;
+};
+
 export type ManifestEntity = {
   id: string;
   name: string;
@@ -112,7 +147,29 @@ export type ManifestEntity = {
     uid: string;
     credit: string | null;
   }>;
+  production: Production;
   updatedAt: string | null;
+};
+
+export type ProductionReport = {
+  universeId: string;
+  /** The manifest version this was computed from */
+  version: string;
+  generatedAt: string;
+  summary: {
+    entities: number;
+    complete: number;
+    stages: Partial<Record<'reference' | 'model' | 'rig' | 'gear', Partial<Record<'done' | 'missing' | 'blocked' | 'in_review' | 'needs_check', number>>>>;
+    next: Partial<Record<'reference' | 'model' | 'rig' | 'gear', number>>;
+  };
+  entities: Array<{
+    id: string;
+    name: string;
+    kind: string;
+    updatedAt: string | null;
+    production: Production;
+  }>;
+  truncated: boolean;
 };
 
 export type Manifest = {
