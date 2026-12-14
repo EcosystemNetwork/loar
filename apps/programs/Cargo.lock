@@ -2708,6 +2708,7 @@ name = "split_router"
 version = "0.1.0"
 dependencies = [
  "anchor-lang",
+ "rights",
 ]
 
 [[package]]

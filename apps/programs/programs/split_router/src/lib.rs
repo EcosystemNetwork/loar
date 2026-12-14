@@ -17,20 +17,30 @@
 //!   $LOAR settlement landing through Solana Pay's SPL path separately.
 //!
 //! Audit-relevant invariants (parallels EVM after SPLIT-* fixes):
+//! - The first `set_splits` for an entity is not permissionless. The signer
+//!   must be the creator recorded on the rights-cache PDA for that hash,
+//!   the same gate as `licensing::register_content`. The rights operator is
+//!   the only key that can write that creator. A later call must be the
+//!   stored owner.
 //! - `set_splits` enforces `SPLIT_CHANGE_COOLDOWN` (1 day) since last change,
 //!   so a split-owner can't front-run a payment by reconfiguring shares
 //!   mid-flight. (SPLIT-02 analog)
-//! - Splits are owner-gated; transferring ownership is explicit.
+//! - Splits are owner-gated; transferring ownership is explicit. The config
+//!   admin can reassign an already-claimed entity (`admin_reassign_split_owner`)
+//!   and that path clears the cooldown so the new owner can replace recipients
+//!   immediately.
 //! - Recipients are validated against the stored Splits at route time —
 //!   `remaining_accounts` ordering MUST match the stored recipient order;
 //!   any mismatch trips `RecipientMismatch`.
 //! - All u64 math uses `checked_*`. The last recipient gets the rounding
 //!   dust so no lamports are left in the payer account from integer
 //!   division. (Mirrors EVM's last-recipient-gets-remainder pattern.)
-//! - Pause gate on all writes + route_with_splits.
+//! - Pause gate on `set_splits` and `route_with_splits`. Admin recovery stays
+//!   available while routing is paused.
 
 use anchor_lang::prelude::*;
 use anchor_lang::system_program;
+use rights::Rights;
 
 declare_id!("7hcFnt2Tgzi1Sc3PDWqAQRFb6BoRmEtmoizBSLaYCGkr");
 
@@ -54,7 +64,10 @@ pub mod split_router {
         config.treasury = treasury;
         config.paused = false;
         config.bump = ctx.bumps.config;
-        emit!(ConfigInitialized { admin: config.admin, treasury });
+        emit!(ConfigInitialized {
+            admin: config.admin,
+            treasury
+        });
         Ok(())
     }
 
@@ -62,9 +75,10 @@ pub mod split_router {
     /// recorded as the owner. The Splits PDA is unique per entity_hash, so
     /// `init_if_needed` is safe — the seed prevents re-init attacks.
     ///
-    /// On first call: caller is recorded as owner. On subsequent calls:
-    /// caller must match the stored owner, and the 1-day cooldown must have
-    /// elapsed since the last change.
+    /// On first call the signer must be the creator attested on the rights
+    /// PDA for this hash (`rights.creator`). On subsequent calls the caller
+    /// must match the stored owner, and the 1-day cooldown must have elapsed
+    /// since the last change.
     pub fn set_splits(
         ctx: Context<SetSplits>,
         entity_hash: [u8; 32],
@@ -89,6 +103,14 @@ pub mod split_router {
             require!(
                 now.saturating_sub(splits.last_changed_at) >= SPLIT_CHANGE_COOLDOWN_SECS,
                 SplitRouterError::CooldownActive
+            );
+        } else {
+            // First registration. The rights cache records who may claim this
+            // hash. Without this check the first signer becomes the permanent
+            // owner. Mirrors `licensing::register_content`.
+            require!(
+                ctx.accounts.rights.creator == ctx.accounts.owner.key(),
+                SplitRouterError::NotContentCreator
             );
         }
 
@@ -137,7 +159,10 @@ pub mod split_router {
         platform_fee_bps: u16,
     ) -> Result<()> {
         require!(!ctx.accounts.config.paused, SplitRouterError::Paused);
-        require!(platform_fee_bps <= MAX_FEE_BPS, SplitRouterError::FeeTooHigh);
+        require!(
+            platform_fee_bps <= MAX_FEE_BPS,
+            SplitRouterError::FeeTooHigh
+        );
         require!(amount > 0, SplitRouterError::ZeroAmount);
 
         let splits = &ctx.accounts.splits;
@@ -232,7 +257,10 @@ pub mod split_router {
         ctx: Context<TransferSplitOwnership>,
         new_owner: Pubkey,
     ) -> Result<()> {
-        require!(new_owner != Pubkey::default(), SplitRouterError::ZeroAddress);
+        require!(
+            new_owner != Pubkey::default(),
+            SplitRouterError::ZeroAddress
+        );
         let splits = &mut ctx.accounts.splits;
         require!(
             splits.owner == ctx.accounts.owner.key(),
@@ -267,7 +295,10 @@ pub mod split_router {
     }
 
     pub fn set_treasury(ctx: Context<AdminOnly>, new_treasury: Pubkey) -> Result<()> {
-        require!(new_treasury != Pubkey::default(), SplitRouterError::ZeroAddress);
+        require!(
+            new_treasury != Pubkey::default(),
+            SplitRouterError::ZeroAddress
+        );
         let config = &mut ctx.accounts.config;
         let old = config.treasury;
         config.treasury = new_treasury;
@@ -275,8 +306,41 @@ pub mod split_router {
         Ok(())
     }
 
+    /// Move ownership of an already-claimed entity to `new_owner`. Admin only.
+    ///
+    /// Clears the split-change cooldown so the new owner can call `set_splits`
+    /// immediately. Recipients are left in place; the new owner replaces them.
+    /// Not pause-gated, so recovery still works while routing is halted.
+    pub fn admin_reassign_split_owner(
+        ctx: Context<AdminReassignSplitOwner>,
+        new_owner: Pubkey,
+    ) -> Result<()> {
+        require!(
+            new_owner != Pubkey::default(),
+            SplitRouterError::ZeroAddress
+        );
+        let splits = &mut ctx.accounts.splits;
+        require!(
+            splits.recipient_count > 0,
+            SplitRouterError::NoSplitsConfigured
+        );
+        let old = splits.owner;
+        splits.owner = new_owner;
+        splits.last_changed_at = 0;
+        emit!(SplitOwnershipReassigned {
+            entity_hash: splits.entity_hash,
+            old_owner: old,
+            new_owner,
+            admin: ctx.accounts.admin.key(),
+        });
+        Ok(())
+    }
+
     pub fn transfer_admin(ctx: Context<AdminOnly>, new_admin: Pubkey) -> Result<()> {
-        require!(new_admin != Pubkey::default(), SplitRouterError::ZeroAddress);
+        require!(
+            new_admin != Pubkey::default(),
+            SplitRouterError::ZeroAddress
+        );
         ctx.accounts.config.pending_admin = new_admin;
         emit!(AdminTransferProposed { new_admin });
         Ok(())
@@ -323,6 +387,16 @@ pub struct SetSplits<'info> {
     pub owner: Signer<'info>,
     #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
+    /// Rights cache PDA from the rights program. `Account<Rights>` enforces
+    /// the owner-program check, and the seeds tie it to this entity hash so
+    /// a record for a different hash cannot be substituted. Required on every
+    /// `set_splits`; the creator check runs only on the first registration.
+    #[account(
+        seeds = [rights::RIGHTS_SEED, entity_hash.as_ref()],
+        bump = rights.bump,
+        seeds::program = rights::ID,
+    )]
+    pub rights: Account<'info, Rights>,
     #[account(
         init_if_needed,
         payer = owner,
@@ -358,6 +432,20 @@ pub struct RouteWithSplits<'info> {
 #[derive(Accounts)]
 pub struct TransferSplitOwnership<'info> {
     pub owner: Signer<'info>,
+    #[account(
+        mut,
+        seeds = [SPLITS_SEED, splits.entity_hash.as_ref()],
+        bump = splits.bump,
+    )]
+    pub splits: Account<'info, Splits>,
+}
+
+#[derive(Accounts)]
+pub struct AdminReassignSplitOwner<'info> {
+    #[account(address = config.admin @ SplitRouterError::Unauthorized)]
+    pub admin: Signer<'info>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
+    pub config: Account<'info, Config>,
     #[account(
         mut,
         seeds = [SPLITS_SEED, splits.entity_hash.as_ref()],
@@ -445,6 +533,14 @@ pub struct SplitOwnershipTransferred {
 }
 
 #[event]
+pub struct SplitOwnershipReassigned {
+    pub entity_hash: [u8; 32],
+    pub old_owner: Pubkey,
+    pub new_owner: Pubkey,
+    pub admin: Pubkey,
+}
+
+#[event]
 pub struct TreasuryUpdated {
     pub old: Pubkey,
     pub new_treasury: Pubkey,
@@ -507,4 +603,6 @@ pub enum SplitRouterError {
     AlreadyPaused,
     #[msg("Cannot unpause: not paused")]
     NotPaused,
+    #[msg("First split registration must be signed by the verified content creator")]
+    NotContentCreator,
 }
