@@ -228,6 +228,8 @@ export type Submission = {
   notes: string | null;
   credit: string | null;
   rights: string;
+  /** What the submitter sent as metadata, e.g. { fitCheck } */
+  metadata: Record<string, unknown> | null;
   status: 'pending' | 'reviewing' | 'approved' | 'rejected' | 'withdrawn';
   review: {
     by: string;
@@ -378,6 +380,8 @@ export type Error = {
   error: {
     /** tRPC error code, e.g. FORBIDDEN, NOT_FOUND, CONFLICT */
     code: string;
+    /** Which rule failed, when there is a specific one. Branch on this, not on message. */
+    reason?: 'MISSING_SCOPE' | 'NO_SUBMIT_ACCESS' | 'ENTITY_NOT_FOUND' | 'URL_NOT_FETCHABLE' | 'FILE_TOO_LARGE' | 'UNSUPPORTED_FORMAT' | 'TOO_MANY_PENDING' | 'IDEMPOTENCY_KEY_REUSED' | 'METADATA_TOO_LARGE';
     message: string;
     /** Validation problems, if any */
     issues?: Array<unknown>;
@@ -414,6 +418,21 @@ export type SubmitInput = {
   notes?: string;
   credit?: string;
   rights: 'original' | 'licensed';
+  /** Context for the reviewer, e.g. { fitCheck }. JSON, at most 16KB. Not applied to canon. */
+  metadata?: {
+    fitCheck?: {
+      pass: boolean;
+      overlapPairs?: number;
+      tries?: number;
+      gearBone?: string | null;
+      gear?: string | null;
+      renders?: Array<string>;
+      tool?: string;
+      reportUrl?: string;
+    };
+  };
+  /** Same key, same submitter, same universe: returns the first submission instead of a second. Over REST, send the Idempotency-Key header. */
+  idempotencyKey?: string;
 };
 
 /** Body of POST /v1/universes/{id}/licenses. */

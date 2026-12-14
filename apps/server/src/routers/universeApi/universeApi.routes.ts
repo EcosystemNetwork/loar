@@ -66,6 +66,7 @@ import {
   listSubmissions,
   reviewSubmission,
   submit,
+  isReplay,
   withdrawSubmission,
 } from '../../services/universe-api/submissions';
 import {
@@ -106,7 +107,8 @@ async function run<T>(fn: () => Promise<T>): Promise<T> {
     return await fn();
   } catch (err) {
     if (err instanceof UniverseApiError) {
-      throw new TRPCError({ code: err.code, message: err.message });
+      // `cause` keeps the error's `reason` for the REST layer.
+      throw new TRPCError({ code: err.code, message: err.message, cause: err });
     }
     throw err;
   }
@@ -183,6 +185,31 @@ const offerFields = {
   terms: usageTermsInput.optional(),
 };
 
+const httpsUrl = z
+  .string()
+  .url()
+  .max(2000)
+  .refine((u) => u.startsWith('https://'), 'Must be an https URL');
+
+/**
+ * A fit-check result, so the reviewer sees it next to the model. Tools fill
+ * what they have; LOAR shows it and does not act on it.
+ */
+export const fitCheckSchema = z.object({
+  pass: z.boolean(),
+  overlapPairs: z.number().int().min(0).optional(),
+  tries: z.number().int().min(0).optional(),
+  gearBone: z.string().max(100).nullable().optional(),
+  gear: z.string().max(200).nullable().optional(),
+  renders: z.array(httpsUrl).max(12).optional(),
+  tool: z.string().max(100).optional(),
+  reportUrl: httpsUrl.optional(),
+});
+
+export const submissionMetadataSchema = z
+  .object({ fitCheck: fitCheckSchema.optional() })
+  .catchall(z.unknown());
+
 export const submitInputSchema = z
   .object({
     universeId,
@@ -205,6 +232,20 @@ export const submitInputSchema = z
     notes: z.string().max(4000).optional(),
     credit: z.string().min(1).max(120).optional(),
     rights: z.enum(['original', 'licensed']),
+    metadata: submissionMetadataSchema
+      .optional()
+      .describe(
+        'Context for the reviewer, e.g. { fitCheck }. JSON, at most 16KB. Not applied to canon.'
+      ),
+    idempotencyKey: z
+      .string()
+      .min(1)
+      .max(200)
+      .regex(/^[\x21-\x7e]+$/, 'Printable ASCII, no spaces')
+      .optional()
+      .describe(
+        'Same key, same submitter, same universe: returns the first submission instead of a second. Over REST, send the Idempotency-Key header.'
+      ),
   })
   .refine((v) => !(v.url && v.dataBase64), { message: 'Send url or dataBase64, not both' });
 
@@ -413,14 +454,18 @@ export const universeApiRouter = router({
       if (!r.access.canSubmit) {
         throw new UniverseApiError(
           'FORBIDDEN',
-          'You can read this universe but not submit to it. Ask the owner with universeApi.requestAccess.'
+          'You can read this universe but not submit to it. Ask the owner with universeApi.requestAccess.',
+          'NO_SUBMIT_ACCESS'
         );
       }
       const { universeId: _u, ...rest } = input;
       // Sandbox review is instant and sends its own events.
       if (isSandbox(r.id)) return sandboxSubmit(user, r.access.level, rest);
       const created = await submit(r.id, user, r.access.level, rest);
-      emitUniverseEvent(r.id, 'submission.created', created, created.submitter);
+      // A replay (same Idempotency-Key) already sent its event.
+      if (!isReplay(created)) {
+        emitUniverseEvent(r.id, 'submission.created', created, created.submitter);
+      }
       return created;
     })
   ),

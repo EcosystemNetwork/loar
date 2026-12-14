@@ -14,19 +14,30 @@ using Newtonsoft.Json.Linq;
 
 namespace Loar.Universe
 {
-    /// <summary>An error response. <see cref="Code"/> is the server's code, e.g. FORBIDDEN.</summary>
+    /// <summary>
+    /// An error response. <see cref="Code"/> is the server's code, e.g. FORBIDDEN;
+    /// <see cref="Reason"/>, when set, says which rule failed, e.g. URL_NOT_FETCHABLE.
+    /// </summary>
     public sealed class LoarApiException : Exception
     {
         public int Status { get; }
         public string Code { get; }
         public JArray? Issues { get; }
+        public string? Reason { get; }
 
-        public LoarApiException(int status, string code, string message, JArray? issues = null)
+        public LoarApiException(
+            int status,
+            string code,
+            string message,
+            JArray? issues = null,
+            string? reason = null
+        )
             : base(message)
         {
             Status = status;
             Code = code;
             Issues = issues;
+            Reason = reason;
         }
     }
 
@@ -163,6 +174,7 @@ namespace Loar.Universe
             var code = "HTTP_" + status;
             var message = res.ReasonPhrase ?? ("Request failed with " + status);
             JArray? issues = null;
+            string? reason = null;
             try
             {
                 var text = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
@@ -171,13 +183,14 @@ namespace Loar.Universe
                     code = (string?)err["code"] ?? code;
                     message = (string?)err["message"] ?? message;
                     issues = err["issues"] as JArray;
+                    reason = (string?)err["reason"];
                 }
             }
             catch (JsonException)
             {
                 // Not JSON: keep the status line.
             }
-            return new LoarApiException(status, code, message, issues);
+            return new LoarApiException(status, code, message, issues, reason);
         }
     }
 

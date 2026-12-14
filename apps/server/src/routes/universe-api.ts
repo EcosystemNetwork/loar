@@ -12,6 +12,7 @@
  *   POST   /v1/universes/:id/access-requests    { wantSubmit?, message? }
  *   GET    /v1/universes/:id/submissions        ?status=pending
  *   POST   /v1/universes/:id/submissions        submit body (see docs/universe-api.md)
+ *                                               Idempotency-Key header → 200 + Idempotent-Replayed
  *   GET    /v1/universes/:id/submissions/:sid   one submission (poll for review)
  *   DELETE /v1/universes/:id/submissions/:sid   withdraw your own pending submission
  *
@@ -36,7 +37,8 @@ import { TRPCError } from '@trpc/server';
 import { getHTTPStatusCodeFromError } from '@trpc/server/http';
 import { createContext } from '../lib/context';
 import { hasScope } from '../lib/apiKeys';
-import { UniverseApiError } from '../services/universe-api/errors';
+import { UniverseApiError, reasonOf } from '../services/universe-api/errors';
+import { isReplay } from '../services/universe-api/submissions';
 import { readCapped, resolveUploadType, storeUpload } from '../services/universe-api/uploads';
 import {
   SANDBOX_UPLOAD_MAX_BYTES,
@@ -54,6 +56,7 @@ async function callerFor(c: Context) {
 }
 
 function fail(c: Context, err: unknown) {
+  const reason = reasonOf(err);
   if (err instanceof UniverseApiError) {
     err = new TRPCError({ code: err.code, message: err.message });
   }
@@ -64,7 +67,10 @@ function fail(c: Context, err: unknown) {
       err.cause && typeof err.cause === 'object' && 'issues' in err.cause
         ? (err.cause as { issues: unknown }).issues
         : undefined;
-    return c.json({ error: { code: err.code, message: err.message, issues } }, status);
+    return c.json(
+      { error: { code: err.code, ...(reason ? { reason } : {}), message: err.message, issues } },
+      status
+    );
   }
   console.error('[universe-api] unexpected error', err);
   return c.json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Internal error' } }, 500);
@@ -201,12 +207,26 @@ universeApiRoutes.get('/:id/submissions', async (c) => {
 universeApiRoutes.post('/:id/submissions', async (c) => {
   try {
     const body = await jsonBody(c);
-    return c.json(
-      await (
-        await callerFor(c)
-      ).submit({ ...(body as object), universeId: c.req.param('id') } as never),
-      201
-    );
+    const header = c.req.header('Idempotency-Key')?.trim();
+    if (header && body.idempotencyKey !== undefined && body.idempotencyKey !== header) {
+      throw new UniverseApiError(
+        'BAD_REQUEST',
+        'The Idempotency-Key header and body.idempotencyKey differ. Send one.'
+      );
+    }
+    const created = await (
+      await callerFor(c)
+    ).submit({
+      ...(body as object),
+      ...(header ? { idempotencyKey: header } : {}),
+      universeId: c.req.param('id'),
+    } as never);
+    // Same key again: the first submission, unchanged. 200, not 201.
+    if (isReplay(created)) {
+      c.header('Idempotent-Replayed', 'true');
+      return c.json(created, 200);
+    }
+    return c.json(created, 201);
   } catch (err) {
     return fail(c, err);
   }
@@ -343,10 +363,11 @@ universeApiRoutes.post('/:id/uploads', async (c) => {
       universeId: c.req.param('id'),
     });
     if (!access.canSubmit) {
-      throw new TRPCError({
-        code: 'FORBIDDEN',
-        message: 'You cannot submit to this universe, so you cannot upload to it.',
-      });
+      throw new UniverseApiError(
+        'FORBIDDEN',
+        'You cannot submit to this universe, so you cannot upload to it.',
+        'NO_SUBMIT_ACCESS'
+      );
     }
     const lengthHeader = c.req.header('Content-Length');
     const declared = lengthHeader && /^\d+$/.test(lengthHeader) ? Number(lengthHeader) : null;

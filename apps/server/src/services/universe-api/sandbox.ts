@@ -18,6 +18,7 @@
 import { createHash, randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import { assertHttpsUrl } from '../pipeline/studio';
+import { PipelineError } from '../pipeline/errors';
 import {
   callerId,
   decideAccess,
@@ -40,7 +41,16 @@ import {
   type RoyaltyReportInput,
 } from './licensing';
 import { buildManifest, toManifestEntity, isEntityVisible } from './manifest';
-import { submissionView, validateSubmitShape, type SubmitInput } from './submissions';
+import {
+  MAX_INLINE_BYTES,
+  findReplay,
+  idempotentSubmissionId,
+  requestFingerprint,
+  serializeMetadata,
+  submissionView,
+  validateSubmitShape,
+  type SubmitInput,
+} from './submissions';
 import { COVERED_KINDS, type UsageTerms } from './terms';
 import { SANDBOX_UNIVERSE_ID } from './sandbox-id';
 import { emitUniverseEvent } from './webhooks';
@@ -394,25 +404,49 @@ export async function sandboxSubmit(
   input: Omit<SubmitInput, 'universeId'>
 ) {
   validateSubmitShape(input);
+  const submitter = callerId(user);
+  const metadataJson = serializeMetadata(input.metadata);
+  const fingerprint = requestFingerprint(input);
+  const id = input.idempotencyKey
+    ? idempotentSubmissionId(SANDBOX_UNIVERSE_ID, submitter, input.idempotencyKey)
+    : randomUUID();
+  if (input.idempotencyKey) {
+    // Same rule as a real universe; a replay sends no events.
+    const replay = await findReplay(submissionsCol().doc(id), fingerprint, submissionView);
+    if (replay) return replay;
+  }
   if (input.entityId && !SANDBOX_ENTITIES.some((e) => e.id === input.entityId)) {
-    throw new UniverseApiError('NOT_FOUND', `Entity ${input.entityId} is not in this universe`);
+    throw new UniverseApiError(
+      'NOT_FOUND',
+      `Entity ${input.entityId} is not in this universe`,
+      'ENTITY_NOT_FOUND'
+    );
   }
   let url: string | null = null;
   if (input.dataBase64) {
     const bytes = Buffer.from(input.dataBase64, 'base64');
     if (bytes.length === 0) throw new UniverseApiError('BAD_REQUEST', 'Upload is empty');
-    if (bytes.length > 12 * 1024 * 1024) {
-      throw new UniverseApiError('BAD_REQUEST', 'Upload exceeds 12MB. Use POST /uploads.');
+    if (bytes.length > MAX_INLINE_BYTES) {
+      throw new UniverseApiError(
+        'PAYLOAD_TOO_LARGE',
+        'Upload exceeds 12MB. Use POST /uploads.',
+        'FILE_TOO_LARGE'
+      );
     }
     url = sandboxFileUrl(bytes, input.filename || `${input.kind}.bin`).url;
   } else if (input.url) {
-    url = input.url.startsWith('https://sandbox.invalid/') ? input.url : assertHttpsUrl(input.url);
+    try {
+      url = input.url.startsWith('https://sandbox.invalid/')
+        ? input.url
+        : assertHttpsUrl(input.url);
+    } catch (err) {
+      if (err instanceof PipelineError) throw new UniverseApiError(err.code, err.message);
+      throw err;
+    }
   }
 
   const now = new Date();
-  const id = randomUUID();
   const status = sandboxDecision(input.title);
-  const submitter = callerId(user);
   const base = {
     universeId: SANDBOX_UNIVERSE_ID,
     submitter,
@@ -428,6 +462,9 @@ export async function sandboxSubmit(
     notes: input.notes ?? null,
     credit: input.credit ?? null,
     rights: input.rights,
+    metadataJson,
+    idempotencyKey: input.idempotencyKey ?? null,
+    requestFingerprint: fingerprint,
     createdAt: now,
     updatedAt: now,
   };

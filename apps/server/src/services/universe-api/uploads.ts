@@ -54,7 +54,8 @@ export function resolveUploadType(filename: string | undefined): {
   if (!mimeType || !name.includes('.')) {
     throw new UniverseApiError(
       'UNSUPPORTED_MEDIA_TYPE',
-      `Unsupported file type. Allowed: ${Object.keys(UPLOAD_TYPES).join(', ')}`
+      `Unsupported file type. Allowed: ${Object.keys(UPLOAD_TYPES).join(', ')}`,
+      'UNSUPPORTED_FORMAT'
     );
   }
   return { filename: name, mimeType };
@@ -72,7 +73,8 @@ export async function readCapped(
   const tooBig = () =>
     new UniverseApiError(
       'PAYLOAD_TOO_LARGE',
-      `File exceeds ${Math.round(max / 1024 / 1024)}MB. Host it yourself and submit its https url.`
+      `File exceeds ${Math.round(max / 1024 / 1024)}MB. Host it yourself and submit its https url.`,
+      'FILE_TOO_LARGE'
     );
   if (declaredLength !== null && declaredLength > max) throw tooBig();
   if (!body) throw new UniverseApiError('BAD_REQUEST', 'Upload is empty');

@@ -265,6 +265,8 @@ class Submission(TypedDict):
     notes: Optional[str]
     credit: Optional[str]
     rights: str
+    #: What the submitter sent as metadata, e.g. { fitCheck }
+    metadata: Optional[Dict[str, Any]]
     status: Literal["pending", "reviewing", "approved", "rejected", "withdrawn"]
     review: Optional[SubmissionReview]
     createdAt: Optional[str]
@@ -439,6 +441,8 @@ class _ErrorErrorRequired(TypedDict):
 
 
 class ErrorError(_ErrorErrorRequired, total=False):
+    #: Which rule failed, when there is a specific one. Branch on this, not on message.
+    reason: Literal["MISSING_SCOPE", "NO_SUBMIT_ACCESS", "ENTITY_NOT_FOUND", "URL_NOT_FETCHABLE", "FILE_TOO_LARGE", "UNSUPPORTED_FORMAT", "TOO_MANY_PENDING", "IDEMPOTENCY_KEY_REUSED", "METADATA_TOO_LARGE"]
     #: Validation problems, if any
     issues: List[Any]
 
@@ -469,12 +473,35 @@ class SubmitInput(_SubmitInputRequired, total=False):
     audioRole: Literal["voice", "sfx", "music", "ambience"]
     notes: str
     credit: str
+    #: Context for the reviewer, e.g. { fitCheck }. JSON, at most 16KB. Not applied to canon.
+    metadata: SubmitInputMetadata
+    #: Same key, same submitter, same universe: returns the first submission instead of a second. Over REST, send the Idempotency-Key header.
+    idempotencyKey: str
 
 
 class SubmitInputProposedEntity(TypedDict):
     name: str
     kind: Literal["person", "place", "thing", "faction", "event", "lore", "species", "vehicle", "technology", "organization", "moodboard", "style_pack"]
     description: str
+
+
+class SubmitInputMetadata(TypedDict, total=False):
+    """Context for the reviewer, e.g. { fitCheck }. JSON, at most 16KB. Not applied to canon."""
+
+    fitCheck: SubmitInputMetadataFitCheck
+
+
+_SubmitInputMetadataFitCheckKw = TypedDict("_SubmitInputMetadataFitCheckKw", {"pass": "bool"})
+
+
+class SubmitInputMetadataFitCheck(_SubmitInputMetadataFitCheckKw, total=False):
+    overlapPairs: int
+    tries: int
+    gearBone: Optional[str]
+    gear: Optional[str]
+    renders: List[str]
+    tool: str
+    reportUrl: str
 
 
 class _BuyLicenseInputRequired(TypedDict):

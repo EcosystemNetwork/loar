@@ -594,6 +594,10 @@ namespace Loar.Universe
         [JsonProperty("rights")]
         public string Rights { get; set; } = null!;
 
+        /// <summary>What the submitter sent as metadata, e.g. { fitCheck }</summary>
+        [JsonProperty("metadata", NullValueHandling = NullValueHandling.Ignore)]
+        public Dictionary<string, JToken>? Metadata { get; set; }
+
         /// <summary>One of: pending, reviewing, approved, rejected, withdrawn.</summary>
         [JsonProperty("status")]
         public string Status { get; set; } = null!;
@@ -996,6 +1000,10 @@ namespace Loar.Universe
         [JsonProperty("code")]
         public string Code { get; set; } = null!;
 
+        /// <summary>Which rule failed, when there is a specific one. Branch on this, not on message. One of: MISSING_SCOPE, NO_SUBMIT_ACCESS, ENTITY_NOT_FOUND, URL_NOT_FETCHABLE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT, TOO_MANY_PENDING, IDEMPOTENCY_KEY_REUSED, METADATA_TOO_LARGE.</summary>
+        [JsonProperty("reason", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Reason { get; set; }
+
         [JsonProperty("message")]
         public string Message { get; set; } = null!;
 
@@ -1063,6 +1071,14 @@ namespace Loar.Universe
         /// <summary>One of: original, licensed.</summary>
         [JsonProperty("rights")]
         public string Rights { get; set; } = null!;
+
+        /// <summary>Context for the reviewer, e.g. { fitCheck }. JSON, at most 16KB. Not applied to canon.</summary>
+        [JsonProperty("metadata", NullValueHandling = NullValueHandling.Ignore)]
+        public SubmitInputMetadata? Metadata { get; set; }
+
+        /// <summary>Same key, same submitter, same universe: returns the first submission instead of a second. Over REST, send the Idempotency-Key header.</summary>
+        [JsonProperty("idempotencyKey", NullValueHandling = NullValueHandling.Ignore)]
+        public string? IdempotencyKey { get; set; }
     }
 
     public sealed class SubmitInputProposedEntity
@@ -1076,6 +1092,40 @@ namespace Loar.Universe
 
         [JsonProperty("description")]
         public string Description { get; set; } = null!;
+    }
+
+    /// <summary>Context for the reviewer, e.g. { fitCheck }. JSON, at most 16KB. Not applied to canon.</summary>
+    public sealed class SubmitInputMetadata
+    {
+        [JsonProperty("fitCheck", NullValueHandling = NullValueHandling.Ignore)]
+        public SubmitInputMetadataFitCheck? FitCheck { get; set; }
+    }
+
+    public sealed class SubmitInputMetadataFitCheck
+    {
+        [JsonProperty("pass")]
+        public bool Pass { get; set; }
+
+        [JsonProperty("overlapPairs", NullValueHandling = NullValueHandling.Ignore)]
+        public int? OverlapPairs { get; set; }
+
+        [JsonProperty("tries", NullValueHandling = NullValueHandling.Ignore)]
+        public int? Tries { get; set; }
+
+        [JsonProperty("gearBone", NullValueHandling = NullValueHandling.Ignore)]
+        public string? GearBone { get; set; }
+
+        [JsonProperty("gear", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Gear { get; set; }
+
+        [JsonProperty("renders", NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? Renders { get; set; }
+
+        [JsonProperty("tool", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Tool { get; set; }
+
+        [JsonProperty("reportUrl", NullValueHandling = NullValueHandling.Ignore)]
+        public string? ReportUrl { get; set; }
     }
 
     public sealed class BuyLicenseInput

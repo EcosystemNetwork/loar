@@ -11,15 +11,17 @@
  *
  * Every approved submission credits the submitter in `metadata.contributors`.
  */
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import { normalizeUniverseId } from '../../lib/universe-id';
 import { createEntity, updateEntity } from '../../routers/entities/entities.handlers';
 import type { EntityKind, ReferenceSlot } from '../../routers/entities/entities.types';
 import { assertHttpsUrl, registerAsset, uploadPipelineBytes } from '../pipeline/studio';
 import { PipelineError } from '../pipeline/errors';
+import { safeFetch } from '../../lib/url-validator';
 import { callerId, toDate, type Caller } from './access';
 import { UniverseApiError } from './errors';
+import { MAX_UPLOAD_BYTES } from './uploads';
 
 export const SUBMISSION_KINDS = ['image', 'model', 'audio', 'entity'] as const;
 export type SubmissionKind = (typeof SUBMISSION_KINDS)[number];
@@ -28,6 +30,10 @@ export type AudioRole = (typeof AUDIO_ROLES)[number];
 export type SubmissionStatus = 'pending' | 'reviewing' | 'approved' | 'rejected' | 'withdrawn';
 
 export const MAX_PENDING_PER_SUBMITTER = 25;
+/** Serialized size cap for a submission's `metadata`. */
+export const MAX_METADATA_BYTES = 16 * 1024;
+/** Decoded size cap for `dataBase64`. */
+export const MAX_INLINE_BYTES = 12 * 1024 * 1024;
 
 export interface SubmitInput {
   kind: SubmissionKind;
@@ -45,6 +51,17 @@ export interface SubmitInput {
   credit?: string;
   /** The submitter's statement about the work's origin. */
   rights: 'original' | 'licensed';
+  /**
+   * Structured context for the reviewer, e.g. `fitCheck` from a fit-check
+   * tool. JSON, at most MAX_METADATA_BYTES serialized. Not applied to canon.
+   */
+  metadata?: Record<string, unknown>;
+  /**
+   * The same key from the same submitter in the same universe returns the
+   * first submission instead of creating another. Sent as the
+   * Idempotency-Key header over REST.
+   */
+  idempotencyKey?: string;
 }
 
 export interface SubmissionView {
@@ -63,6 +80,7 @@ export interface SubmissionView {
   notes: string | null;
   credit: string | null;
   rights: string;
+  metadata: Record<string, unknown> | null;
   status: SubmissionStatus;
   review: { by: string; at: string | null; note: string | null; appliedTo: string | null } | null;
   createdAt: string | null;
@@ -93,6 +111,7 @@ function view(id: string, d: Record<string, any>): SubmissionView {
     notes: d.notes ?? null,
     credit: d.credit ?? null,
     rights: String(d.rights ?? ''),
+    metadata: parseMetadata(d.metadataJson),
     status: d.status,
     review: d.review
       ? {
@@ -105,6 +124,165 @@ function view(id: string, d: Record<string, any>): SubmissionView {
     createdAt: toDate(d.createdAt)?.toISOString() ?? null,
     updatedAt: toDate(d.updatedAt)?.toISOString() ?? null,
   };
+}
+
+function parseMetadata(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw !== 'string' || !raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Metadata is stored as JSON text: Firestore refuses nested arrays, and the
+ * reviewer only ever reads it back whole. Exported for tests.
+ */
+export function serializeMetadata(metadata: Record<string, unknown> | undefined): string | null {
+  if (!metadata || Object.keys(metadata).length === 0) return null;
+  const json = JSON.stringify(metadata);
+  if (Buffer.byteLength(json, 'utf8') > MAX_METADATA_BYTES) {
+    throw new UniverseApiError(
+      'PAYLOAD_TOO_LARGE',
+      `metadata exceeds ${MAX_METADATA_BYTES / 1024}KB. Link to big reports by URL instead.`,
+      'METADATA_TOO_LARGE'
+    );
+  }
+  return json;
+}
+
+/**
+ * The submission id an idempotency key maps to. Scoped to the universe and the
+ * submitter, so two submitters can never collide or read each other's work.
+ */
+export function idempotentSubmissionId(universeId: string, submitter: string, key: string) {
+  const digest = createHash('sha256')
+    .update(`${universeId}\n${submitter.toLowerCase()}\n${key}`)
+    .digest('hex');
+  return `idem_${digest.slice(0, 40)}`;
+}
+
+/** A stable hash of what was asked for, to catch a key reused for other work. */
+export function requestFingerprint(input: SubmitInput): string {
+  const { idempotencyKey: _k, dataBase64, ...rest } = input;
+  const file = dataBase64 ? createHash('sha256').update(dataBase64).digest('hex') : null;
+  const sorted = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(sorted)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.keys(v as object)
+              .sort()
+              .map((k) => [k, sorted((v as Record<string, unknown>)[k])])
+          )
+        : v;
+  return createHash('sha256')
+    .update(JSON.stringify(sorted({ ...rest, file })))
+    .digest('hex');
+}
+
+/**
+ * Set on a view returned for an idempotent replay. A symbol, so it never
+ * reaches the JSON body; the REST layer answers 200 + Idempotent-Replayed.
+ */
+export const REPLAYED = Symbol('submission.replayed');
+export function isReplay(v: unknown): boolean {
+  return !!v && typeof v === 'object' && (v as Record<symbol, unknown>)[REPLAYED] === true;
+}
+function markReplay<T extends object>(v: T): T {
+  Object.defineProperty(v, REPLAYED, { value: true, enumerable: false });
+  return v;
+}
+
+/**
+ * Look up an earlier submission under the same key. Returns it (marked as a
+ * replay) when the request matches, throws when the key was used for
+ * something else, and returns null when the key is new.
+ */
+export async function findReplay(
+  ref: { get(): Promise<{ exists: boolean; id: string; data(): any }> },
+  fingerprint: string,
+  shape: (id: string, d: Record<string, any>) => SubmissionView = view
+): Promise<SubmissionView | null> {
+  const doc = await ref.get();
+  if (!doc.exists) return null;
+  const data = (doc.data() ?? {}) as Record<string, any>;
+  if (data.requestFingerprint !== fingerprint) {
+    throw new UniverseApiError(
+      'CONFLICT',
+      'This Idempotency-Key was already used for a different submission. Use a new key.',
+      'IDEMPOTENCY_KEY_REUSED'
+    );
+  }
+  return markReplay(shape(doc.id, data));
+}
+
+const MODEL_TYPES = /^(model\/|application\/octet-stream|binary\/octet-stream|application\/gltf)/i;
+const AUDIO_TYPES = /^(audio\/|application\/octet-stream|binary\/octet-stream|video\/(mp4|ogg))/i;
+const IMAGE_TYPES = /^(image\/|application\/octet-stream|binary\/octet-stream)/i;
+
+/**
+ * Check that LOAR can fetch a submitted file before it reaches the review
+ * queue: it answers 2xx without a redirect, is at most MAX_UPLOAD_BYTES when it
+ * says so, and is not a web page. Exported for tests (with a fake fetch).
+ */
+export async function checkFetchableUrl(
+  url: string,
+  kind: SubmissionKind,
+  fetchFn: (url: string, init: RequestInit) => Promise<Response> = safeFetch
+): Promise<void> {
+  const notFetchable = (why: string) =>
+    new UniverseApiError(
+      'BAD_REQUEST',
+      `LOAR could not fetch url: ${why}. Submit a public https link to the file itself, or upload it with POST /uploads.`,
+      'URL_NOT_FETCHABLE'
+    );
+  let res: Response;
+  try {
+    res = await fetchFn(url, { method: 'HEAD', signal: AbortSignal.timeout(8_000) });
+    // Some hosts refuse HEAD; ask for the first byte instead.
+    if (res.status === 405 || res.status === 403 || res.status === 501) {
+      res = await fetchFn(url, {
+        method: 'GET',
+        headers: { Range: 'bytes=0-0' },
+        signal: AbortSignal.timeout(8_000),
+      });
+      await res.body?.cancel().catch(() => undefined);
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'network error';
+    throw notFetchable(/redirect/i.test(message) ? 'it redirects' : message);
+  }
+  if (res.status >= 300 && res.status < 400) throw notFetchable('it redirects');
+  if (!res.ok) throw notFetchable(`it answered HTTP ${res.status}`);
+
+  const range = res.headers.get('content-range')?.match(/\/(\d+)$/)?.[1];
+  const length = Number(range ?? res.headers.get('content-length') ?? '');
+  if (Number.isFinite(length) && length > MAX_UPLOAD_BYTES) {
+    throw new UniverseApiError(
+      'PAYLOAD_TOO_LARGE',
+      `The file is ${Math.round(length / 1024 / 1024)}MB; the limit is ${MAX_UPLOAD_BYTES / 1024 / 1024}MB.`,
+      'FILE_TOO_LARGE'
+    );
+  }
+  const type = (res.headers.get('content-type') ?? '').trim();
+  const allowed =
+    kind === 'model'
+      ? MODEL_TYPES
+      : kind === 'audio'
+        ? AUDIO_TYPES
+        : kind === 'image'
+          ? IMAGE_TYPES
+          : null;
+  if (type && allowed && !allowed.test(type)) {
+    throw new UniverseApiError(
+      'UNSUPPORTED_MEDIA_TYPE',
+      `url serves ${type.split(';')[0]}, not a ${kind} file.`,
+      'UNSUPPORTED_FORMAT'
+    );
+  }
 }
 
 /** Shape rules that do not need the database. Exported for tests. */
@@ -133,7 +311,11 @@ async function assertEntityInUniverse(entityId: string, universeId: string) {
   const doc = await requireDb().collection('entities').doc(entityId).get();
   const data = (doc.data() ?? {}) as Record<string, any>;
   if (!doc.exists || data.universeAddress !== universeId) {
-    throw new UniverseApiError('NOT_FOUND', `Entity ${entityId} is not in this universe`);
+    throw new UniverseApiError(
+      'NOT_FOUND',
+      `Entity ${entityId} is not in this universe`,
+      'ENTITY_NOT_FOUND'
+    );
   }
   return data;
 }
@@ -147,6 +329,15 @@ export async function submit(
   validateSubmitShape(input);
   const id = normalizeUniverseId(universeId);
   const submitter = callerId(user);
+  const metadataJson = serializeMetadata(input.metadata);
+  const fingerprint = requestFingerprint(input);
+  const docId = input.idempotencyKey
+    ? idempotentSubmissionId(id, submitter, input.idempotencyKey)
+    : randomUUID();
+  if (input.idempotencyKey) {
+    const replay = await findReplay(col().doc(docId), fingerprint);
+    if (replay) return replay;
+  }
   if (input.entityId) await assertEntityInUniverse(input.entityId, id);
 
   const mine = await col()
@@ -158,7 +349,8 @@ export async function submit(
   if (pending >= MAX_PENDING_PER_SUBMITTER) {
     throw new UniverseApiError(
       'TOO_MANY_REQUESTS',
-      `You have ${pending} submissions waiting for review in this universe. Wait for the owner to review some.`
+      `You have ${pending} submissions waiting for review in this universe. Wait for the owner to review some.`,
+      'TOO_MANY_PENDING'
     );
   }
 
@@ -174,14 +366,17 @@ export async function submit(
       ).url;
     } else if (input.url) {
       url = assertHttpsUrl(input.url, 'url');
+      await checkFetchableUrl(url, input.kind);
     }
   } catch (err) {
-    if (err instanceof PipelineError) throw new UniverseApiError(err.code, err.message);
+    if (err instanceof PipelineError) {
+      const tooBig = /exceeds|too large/i.test(err.message);
+      throw new UniverseApiError(err.code, err.message, tooBig ? 'FILE_TOO_LARGE' : undefined);
+    }
     throw err;
   }
 
   const now = new Date();
-  const docId = randomUUID();
   const doc = {
     universeId: id,
     submitter,
@@ -197,12 +392,27 @@ export async function submit(
     notes: input.notes ?? null,
     credit: input.credit ?? null,
     rights: input.rights,
+    metadataJson,
+    idempotencyKey: input.idempotencyKey ?? null,
+    requestFingerprint: fingerprint,
     status: 'pending' as const,
     review: null,
     createdAt: now,
     updatedAt: now,
   };
-  await col().doc(docId).set(doc);
+  if (!input.idempotencyKey) {
+    await col().doc(docId).set(doc);
+    return view(docId, doc);
+  }
+  // create() fails if a concurrent request with the same key won the race;
+  // answer with the winner.
+  try {
+    await col().doc(docId).create(doc);
+  } catch (err) {
+    const replay = await findReplay(col().doc(docId), fingerprint);
+    if (replay) return replay;
+    throw err;
+  }
   return view(docId, doc);
 }
 

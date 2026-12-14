@@ -116,7 +116,9 @@ class Renderer {
     this.classes.push(cls);
     const required = new Set<string>(schema.required ?? []);
     for (const [key, value] of Object.entries<Json>(schema.properties ?? {})) {
-      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || PY_KEYWORDS.has(key)) {
+      // Keywords (e.g. `pass`) are fine: renderClass uses the functional
+      // TypedDict form for them. Anything else that is not an identifier is not.
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
         throw new Error(`Field "${key}" in ${unique} is not a Python identifier`);
       }
       cls.fields.push({
@@ -131,6 +133,37 @@ class Renderer {
 }
 
 function renderClass(cls: PyClass): string {
+  const keyword = cls.fields.filter((f) => PY_KEYWORDS.has(f.name));
+  if (keyword.length) return renderWithKeywords(cls, keyword);
+  return renderPlain(cls, []);
+}
+
+/**
+ * A field named like a Python keyword cannot use class syntax, so those go in
+ * functional TypedDict bases (types quoted: they may name later classes).
+ */
+function renderWithKeywords(cls: PyClass, keyword: PyClass['fields']): string {
+  const dict = (fields: PyClass['fields']) =>
+    `{${fields.map((f) => `${pyLiteral(f.name)}: ${pyLiteral(f.type)}`).join(', ')}}`;
+  const parts: string[] = [];
+  const bases: string[] = [];
+  const kwReq = keyword.filter((f) => f.required);
+  const kwOpt = keyword.filter((f) => !f.required);
+  if (kwReq.length) {
+    parts.push(`_${cls.name}Kw = TypedDict(${pyLiteral(`_${cls.name}Kw`)}, ${dict(kwReq)})\n`);
+    bases.push(`_${cls.name}Kw`);
+  }
+  if (kwOpt.length) {
+    parts.push(
+      `_${cls.name}KwOpt = TypedDict(${pyLiteral(`_${cls.name}KwOpt`)}, ${dict(kwOpt)}, total=False)\n`
+    );
+    bases.push(`_${cls.name}KwOpt`);
+  }
+  const rest = { ...cls, fields: cls.fields.filter((f) => !PY_KEYWORDS.has(f.name)) };
+  return parts.join('\n') + '\n\n' + renderPlain(rest, bases);
+}
+
+function renderPlain(cls: PyClass, extraBases: string[]): string {
   const req = cls.fields.filter((f) => f.required);
   const opt = cls.fields.filter((f) => !f.required);
   const body = (fields: PyClass['fields']) =>
@@ -138,10 +171,13 @@ function renderClass(cls: PyClass): string {
       .map((f) => `${f.doc ? `    #: ${f.doc.replace(/\n/g, ' ')}\n` : ''}    ${f.name}: ${f.type}`)
       .join('\n') || '    pass';
   const doc = cls.doc ? `    """${cls.doc.replace(/"""/g, "'''")}"""\n\n` : '';
-  if (opt.length === 0) return `class ${cls.name}(TypedDict):\n${doc}${body(req)}\n`;
-  if (req.length === 0) return `class ${cls.name}(TypedDict, total=False):\n${doc}${body(opt)}\n`;
+  const root = extraBases.length ? extraBases.join(', ') : 'TypedDict';
+  if (opt.length === 0) return `class ${cls.name}(${root}):\n${doc}${body(req)}\n`;
+  if (req.length === 0) {
+    return `class ${cls.name}(${root}, total=False):\n${doc}${body(opt)}\n`;
+  }
   return (
-    `class _${cls.name}Required(TypedDict):\n${body(req)}\n\n\n` +
+    `class _${cls.name}Required(${root}):\n${body(req)}\n\n\n` +
     `class ${cls.name}(_${cls.name}Required, total=False):\n${doc}${body(opt)}\n`
   );
 }

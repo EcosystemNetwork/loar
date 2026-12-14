@@ -15,6 +15,7 @@ import { ENTITY_KINDS } from '../routers/entities/entities.types';
 import { COVERED_KINDS } from '../services/universe-api/terms';
 import { WEBHOOK_EVENTS } from '../services/universe-api/webhooks';
 import { PIPELINES, PRODUCTION_STAGES, STAGE_STATUSES } from '../services/universe-api/production';
+import { ERROR_REASONS } from '../services/universe-api/errors';
 import {
   DAILY_UPLOAD_BYTES,
   MAX_UPLOAD_BYTES,
@@ -264,6 +265,10 @@ export const Submission = z
     notes: nullableString,
     credit: nullableString,
     rights: z.string(),
+    metadata: z
+      .record(z.string(), z.unknown())
+      .nullable()
+      .describe('What the submitter sent as metadata, e.g. { fitCheck }'),
     status: z.enum(['pending', 'reviewing', 'approved', 'rejected', 'withdrawn']),
     review: z
       .object({
@@ -395,6 +400,12 @@ export const ApiError = z
   .object({
     error: z.object({
       code: z.string().describe('tRPC error code, e.g. FORBIDDEN, NOT_FOUND, CONFLICT'),
+      reason: z
+        .enum(ERROR_REASONS)
+        .optional()
+        .describe(
+          'Which rule failed, when there is a specific one. Branch on this, not on message.'
+        ),
       message: z.string(),
       issues: z.array(z.unknown()).optional().describe('Validation problems, if any'),
     }),
@@ -419,6 +430,7 @@ export interface RouteSpec {
   /** Raw file body instead of JSON. */
   binaryBody?: boolean;
   query?: Array<{ name: string; description: string; schema: Record<string, unknown> }>;
+  headers?: Array<{ name: string; description: string; schema: Record<string, unknown> }>;
   status: number;
   response: z.ZodType | null;
   array?: boolean;
@@ -557,12 +569,21 @@ export const ROUTES: RouteSpec[] = [
     operationId: 'submit',
     summary: 'Submit an image, model, audio, or a new entity for review',
     description:
-      'Nothing reaches canon until the owner approves it. Send `url` or `dataBase64` (≤12MB); for bigger files use POST /uploads first.',
+      'Nothing reaches canon until the owner approves it. Send `url` or `dataBase64` (≤12MB); for bigger files use POST /uploads first. A `url` is checked: it must answer 2xx without a redirect and be at most 100MB. Send an Idempotency-Key header to make retries safe: the same key returns the first submission with 200 and `Idempotent-Replayed: true`.',
     scope: 'universes.submit',
     tag: 'Submissions',
     bodyFrom: 'submit',
+    headers: [
+      {
+        name: 'Idempotency-Key',
+        description:
+          'Up to 200 printable ASCII characters, e.g. the file content hash. Scoped to you and this universe. Reusing a key for a different body is 409 IDEMPOTENCY_KEY_REUSED.',
+        schema: { type: 'string', maxLength: 200 },
+      },
+    ],
     status: 201,
     response: Submission,
+    extra: { '200': 'Replay: this Idempotency-Key already made the submission in the body' },
   },
   {
     method: 'get',
@@ -830,6 +851,15 @@ export function buildOpenApiDocument(): Json {
         schema: q.schema as never,
       });
     }
+    for (const h of route.headers ?? []) {
+      params.push({
+        name: h.name,
+        in: 'header',
+        required: false,
+        description: h.description,
+        schema: h.schema as never,
+      });
+    }
     const body = bodySchema(route);
     const ok = route.response ? jsonSchema(route.response, 'output') : null;
     const responses: Json = {
@@ -852,7 +882,11 @@ export function buildOpenApiDocument(): Json {
       },
     };
     for (const [code, description] of Object.entries(route.extra ?? {})) {
-      responses[code] = { description };
+      // A second 2xx (e.g. an idempotent replay) has the same body.
+      const sameBody = ok && code.startsWith('2') && code !== '204';
+      responses[code] = sameBody
+        ? { description, content: { 'application/json': { schema: ok } } }
+        : { description };
     }
     const op: Json = {
       operationId: route.operationId,
