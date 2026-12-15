@@ -1,15 +1,15 @@
 {
   "storage": [
     {
-      "astId": 1909,
+      "astId": 1917,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "splitRouter",
       "offset": 0,
       "slot": "0",
-      "type": "t_contract(ISplitRouter)1829"
+      "type": "t_contract(ISplitRouter)1837"
     },
     {
-      "astId": 1912,
+      "astId": 1920,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "paymentRouter",
       "offset": 0,
@@ -17,15 +17,15 @@
       "type": "t_contract(IPaymentRouter)1718"
     },
     {
-      "astId": 1915,
+      "astId": 1923,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "rightsRegistry",
       "offset": 0,
       "slot": "2",
-      "type": "t_contract(IRightsRegistry)1775"
+      "type": "t_contract(IRightsRegistry)1783"
     },
     {
-      "astId": 1917,
+      "astId": 1925,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "platform",
       "offset": 0,
@@ -33,7 +33,7 @@
       "type": "t_address"
     },
     {
-      "astId": 1919,
+      "astId": 1927,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "platformFeeBps",
       "offset": 20,
@@ -41,23 +41,23 @@
       "type": "t_uint16"
     },
     {
-      "astId": 1924,
+      "astId": 1932,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "registrations",
       "offset": 0,
       "slot": "4",
-      "type": "t_mapping(t_bytes32,t_struct(ContentRegistration)1885_storage)"
+      "type": "t_mapping(t_bytes32,t_struct(ContentRegistration)1893_storage)"
     },
     {
-      "astId": 1929,
+      "astId": 1937,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "deals",
       "offset": 0,
       "slot": "5",
-      "type": "t_mapping(t_uint256,t_struct(Deal)1906_storage)"
+      "type": "t_mapping(t_uint256,t_struct(Deal)1914_storage)"
     },
     {
-      "astId": 1931,
+      "astId": 1939,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "nextDealId",
       "offset": 0,
@@ -65,7 +65,7 @@
       "type": "t_uint256"
     },
     {
-      "astId": 1936,
+      "astId": 1944,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "_contentDeals",
       "offset": 0,
@@ -73,7 +73,7 @@
       "type": "t_mapping(t_bytes32,t_array(t_uint256)dyn_storage)"
     },
     {
-      "astId": 1946,
+      "astId": 1954,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "_buyerLatestDeal",
       "offset": 0,
@@ -81,7 +81,7 @@
       "type": "t_mapping(t_bytes32,t_mapping(t_address,t_uint256))"
     },
     {
-      "astId": 1950,
+      "astId": 1958,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "contentOwner",
       "offset": 0,
@@ -89,7 +89,7 @@
       "type": "t_mapping(t_bytes32,t_address)"
     },
     {
-      "astId": 1954,
+      "astId": 1962,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "splitToContent",
       "offset": 0,
@@ -97,15 +97,80 @@
       "type": "t_mapping(t_bytes32,t_bytes32)"
     },
     {
-      "astId": 3470,
+      "astId": 3531,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "__gap",
       "offset": 0,
       "slot": "11",
       "type": "t_array(t_uint256)38_storage"
+    },
+    {
+      "astId": 200,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
+      "label": "openzeppelin.storage.Initializable._initialized",
+      "offset": 0,
+      "slot": "108904022758810753673719992590105913556127789646572562039383141376366747609600",
+      "type": "erc7201(openzeppelin.storage.Initializable)::t_uint64"
+    },
+    {
+      "astId": 201,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
+      "label": "openzeppelin.storage.Initializable._initializing",
+      "offset": 8,
+      "slot": "108904022758810753673719992590105913556127789646572562039383141376366747609600",
+      "type": "erc7201(openzeppelin.storage.Initializable)::t_bool"
+    },
+    {
+      "astId": 202,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/access/OwnableUpgradeable.sol:OwnableUpgradeable",
+      "label": "openzeppelin.storage.Ownable._owner",
+      "offset": 0,
+      "slot": "65173360639460082030725920392146925864023520599682862633725751242436743107328",
+      "type": "erc7201(openzeppelin.storage.Ownable)::t_address"
+    },
+    {
+      "astId": 204,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
+      "label": "openzeppelin.storage.ReentrancyGuard._status",
+      "offset": 0,
+      "slot": "70319816728846589445362000750570655803700195216363692647688146666176345628416",
+      "type": "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256"
+    },
+    {
+      "astId": 203,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/PausableUpgradeable.sol:PausableUpgradeable",
+      "label": "openzeppelin.storage.Pausable._paused",
+      "offset": 0,
+      "slot": "92891662540554778686986514950364265630913525426840345632122912437671245656832",
+      "type": "erc7201(openzeppelin.storage.Pausable)::t_bool"
     }
   ],
   "types": {
+    "erc7201(openzeppelin.storage.Initializable)::t_bool": {
+      "encoding": "inplace",
+      "label": "bool",
+      "numberOfBytes": "1"
+    },
+    "erc7201(openzeppelin.storage.Initializable)::t_uint64": {
+      "encoding": "inplace",
+      "label": "uint64",
+      "numberOfBytes": "8"
+    },
+    "erc7201(openzeppelin.storage.Ownable)::t_address": {
+      "encoding": "inplace",
+      "label": "address",
+      "numberOfBytes": "20"
+    },
+    "erc7201(openzeppelin.storage.Pausable)::t_bool": {
+      "encoding": "inplace",
+      "label": "bool",
+      "numberOfBytes": "1"
+    },
+    "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256": {
+      "encoding": "inplace",
+      "label": "uint256",
+      "numberOfBytes": "32"
+    },
     "t_address": {
       "encoding": "inplace",
       "label": "address",
@@ -138,22 +203,22 @@
       "label": "contract IPaymentRouter",
       "numberOfBytes": "20"
     },
-    "t_contract(IRightsRegistry)1775": {
+    "t_contract(IRightsRegistry)1783": {
       "encoding": "inplace",
       "label": "contract IRightsRegistry",
       "numberOfBytes": "20"
     },
-    "t_contract(ISplitRouter)1829": {
+    "t_contract(ISplitRouter)1837": {
       "encoding": "inplace",
       "label": "contract ISplitRouter",
       "numberOfBytes": "20"
     },
-    "t_enum(DealStatus)1866": {
+    "t_enum(DealStatus)1874": {
       "encoding": "inplace",
       "label": "enum ContentLicensing.DealStatus",
       "numberOfBytes": "1"
     },
-    "t_enum(DealType)1862": {
+    "t_enum(DealType)1870": {
       "encoding": "inplace",
       "label": "enum ContentLicensing.DealType",
       "numberOfBytes": "1"
@@ -193,27 +258,27 @@
       "numberOfBytes": "32",
       "value": "t_mapping(t_address,t_uint256)"
     },
-    "t_mapping(t_bytes32,t_struct(ContentRegistration)1885_storage)": {
+    "t_mapping(t_bytes32,t_struct(ContentRegistration)1893_storage)": {
       "encoding": "mapping",
       "key": "t_bytes32",
       "label": "mapping(bytes32 => struct ContentLicensing.ContentRegistration)",
       "numberOfBytes": "32",
-      "value": "t_struct(ContentRegistration)1885_storage"
+      "value": "t_struct(ContentRegistration)1893_storage"
     },
-    "t_mapping(t_uint256,t_struct(Deal)1906_storage)": {
+    "t_mapping(t_uint256,t_struct(Deal)1914_storage)": {
       "encoding": "mapping",
       "key": "t_uint256",
       "label": "mapping(uint256 => struct ContentLicensing.Deal)",
       "numberOfBytes": "32",
-      "value": "t_struct(Deal)1906_storage"
+      "value": "t_struct(Deal)1914_storage"
     },
-    "t_struct(ContentRegistration)1885_storage": {
+    "t_struct(ContentRegistration)1893_storage": {
       "encoding": "inplace",
       "label": "struct ContentLicensing.ContentRegistration",
       "numberOfBytes": "256",
       "members": [
         {
-          "astId": 1868,
+          "astId": 1876,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "contentHash",
           "offset": 0,
@@ -221,7 +286,7 @@
           "type": "t_bytes32"
         },
         {
-          "astId": 1870,
+          "astId": 1878,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "creator",
           "offset": 0,
@@ -229,7 +294,7 @@
           "type": "t_address"
         },
         {
-          "astId": 1872,
+          "astId": 1880,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "universeId",
           "offset": 0,
@@ -237,7 +302,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 1874,
+          "astId": 1882,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "splitEntityHash",
           "offset": 0,
@@ -245,7 +310,7 @@
           "type": "t_bytes32"
         },
         {
-          "astId": 1876,
+          "astId": 1884,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "buyPrice",
           "offset": 0,
@@ -253,7 +318,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 1878,
+          "astId": 1886,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "rentPricePerDay",
           "offset": 0,
@@ -261,7 +326,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 1880,
+          "astId": 1888,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "licenseFee",
           "offset": 0,
@@ -269,7 +334,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 1882,
+          "astId": 1890,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "licenseRoyaltyBps",
           "offset": 0,
@@ -277,7 +342,7 @@
           "type": "t_uint16"
         },
         {
-          "astId": 1884,
+          "astId": 1892,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "active",
           "offset": 2,
@@ -286,13 +351,13 @@
         }
       ]
     },
-    "t_struct(Deal)1906_storage": {
+    "t_struct(Deal)1914_storage": {
       "encoding": "inplace",
       "label": "struct ContentLicensing.Deal",
       "numberOfBytes": "224",
       "members": [
         {
-          "astId": 1887,
+          "astId": 1895,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "id",
           "offset": 0,
@@ -300,7 +365,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 1889,
+          "astId": 1897,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "contentHash",
           "offset": 0,
@@ -308,7 +373,7 @@
           "type": "t_bytes32"
         },
         {
-          "astId": 1891,
+          "astId": 1899,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "splitEntityHash",
           "offset": 0,
@@ -316,23 +381,23 @@
           "type": "t_bytes32"
         },
         {
-          "astId": 1894,
+          "astId": 1902,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "dealType",
           "offset": 0,
           "slot": "3",
-          "type": "t_enum(DealType)1862"
+          "type": "t_enum(DealType)1870"
         },
         {
-          "astId": 1897,
+          "astId": 1905,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "status",
           "offset": 1,
           "slot": "3",
-          "type": "t_enum(DealStatus)1866"
+          "type": "t_enum(DealStatus)1874"
         },
         {
-          "astId": 1899,
+          "astId": 1907,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "buyer",
           "offset": 2,
@@ -340,7 +405,7 @@
           "type": "t_address"
         },
         {
-          "astId": 1901,
+          "astId": 1909,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "pricePaid",
           "offset": 0,
@@ -348,7 +413,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 1903,
+          "astId": 1911,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "startTime",
           "offset": 0,
@@ -356,7 +421,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 1905,
+          "astId": 1913,
           "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
           "label": "endTime",
           "offset": 0,

@@ -1,7 +1,7 @@
 {
   "storage": [
     {
-      "astId": 6152,
+      "astId": 6224,
       "contract": "src/revenue/CollabManager.sol:CollabManager",
       "label": "nextCollabId",
       "offset": 0,
@@ -9,15 +9,15 @@
       "type": "t_uint256"
     },
     {
-      "astId": 6157,
+      "astId": 6229,
       "contract": "src/revenue/CollabManager.sol:CollabManager",
       "label": "collabs",
       "offset": 0,
       "slot": "1",
-      "type": "t_mapping(t_uint256,t_struct(Collab)6150_storage)"
+      "type": "t_mapping(t_uint256,t_struct(Collab)6222_storage)"
     },
     {
-      "astId": 6162,
+      "astId": 6234,
       "contract": "src/revenue/CollabManager.sol:CollabManager",
       "label": "universeCollabs",
       "offset": 0,
@@ -25,7 +25,7 @@
       "type": "t_mapping(t_uint256,t_array(t_uint256)dyn_storage)"
     },
     {
-      "astId": 6164,
+      "astId": 6236,
       "contract": "src/revenue/CollabManager.sol:CollabManager",
       "label": "platform",
       "offset": 0,
@@ -33,7 +33,7 @@
       "type": "t_address"
     },
     {
-      "astId": 6167,
+      "astId": 6239,
       "contract": "src/revenue/CollabManager.sol:CollabManager",
       "label": "paymentRouter",
       "offset": 0,
@@ -41,15 +41,15 @@
       "type": "t_contract(IPaymentRouter)5543"
     },
     {
-      "astId": 6170,
+      "astId": 6242,
       "contract": "src/revenue/CollabManager.sol:CollabManager",
       "label": "universeManager",
       "offset": 0,
       "slot": "5",
-      "type": "t_contract(IUniverseManager)6078"
+      "type": "t_contract(IUniverseManager)6135"
     },
     {
-      "astId": 6172,
+      "astId": 6244,
       "contract": "src/revenue/CollabManager.sol:CollabManager",
       "label": "platformFeeBps",
       "offset": 20,
@@ -57,15 +57,80 @@
       "type": "t_uint16"
     },
     {
-      "astId": 6967,
+      "astId": 7070,
       "contract": "src/revenue/CollabManager.sol:CollabManager",
       "label": "__gap",
       "offset": 0,
       "slot": "6",
       "type": "t_array(t_uint256)50_storage"
+    },
+    {
+      "astId": 398,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
+      "label": "openzeppelin.storage.Initializable._initialized",
+      "offset": 0,
+      "slot": "108904022758810753673719992590105913556127789646572562039383141376366747609600",
+      "type": "erc7201(openzeppelin.storage.Initializable)::t_uint64"
+    },
+    {
+      "astId": 399,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
+      "label": "openzeppelin.storage.Initializable._initializing",
+      "offset": 8,
+      "slot": "108904022758810753673719992590105913556127789646572562039383141376366747609600",
+      "type": "erc7201(openzeppelin.storage.Initializable)::t_bool"
+    },
+    {
+      "astId": 400,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/access/OwnableUpgradeable.sol:OwnableUpgradeable",
+      "label": "openzeppelin.storage.Ownable._owner",
+      "offset": 0,
+      "slot": "65173360639460082030725920392146925864023520599682862633725751242436743107328",
+      "type": "erc7201(openzeppelin.storage.Ownable)::t_address"
+    },
+    {
+      "astId": 402,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
+      "label": "openzeppelin.storage.ReentrancyGuard._status",
+      "offset": 0,
+      "slot": "70319816728846589445362000750570655803700195216363692647688146666176345628416",
+      "type": "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256"
+    },
+    {
+      "astId": 401,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/PausableUpgradeable.sol:PausableUpgradeable",
+      "label": "openzeppelin.storage.Pausable._paused",
+      "offset": 0,
+      "slot": "92891662540554778686986514950364265630913525426840345632122912437671245656832",
+      "type": "erc7201(openzeppelin.storage.Pausable)::t_bool"
     }
   ],
   "types": {
+    "erc7201(openzeppelin.storage.Initializable)::t_bool": {
+      "encoding": "inplace",
+      "label": "bool",
+      "numberOfBytes": "1"
+    },
+    "erc7201(openzeppelin.storage.Initializable)::t_uint64": {
+      "encoding": "inplace",
+      "label": "uint64",
+      "numberOfBytes": "8"
+    },
+    "erc7201(openzeppelin.storage.Ownable)::t_address": {
+      "encoding": "inplace",
+      "label": "address",
+      "numberOfBytes": "20"
+    },
+    "erc7201(openzeppelin.storage.Pausable)::t_bool": {
+      "encoding": "inplace",
+      "label": "bool",
+      "numberOfBytes": "1"
+    },
+    "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256": {
+      "encoding": "inplace",
+      "label": "uint256",
+      "numberOfBytes": "32"
+    },
     "t_address": {
       "encoding": "inplace",
       "label": "address",
@@ -88,12 +153,12 @@
       "label": "contract IPaymentRouter",
       "numberOfBytes": "20"
     },
-    "t_contract(IUniverseManager)6078": {
+    "t_contract(IUniverseManager)6135": {
       "encoding": "inplace",
       "label": "contract IUniverseManager",
       "numberOfBytes": "20"
     },
-    "t_enum(CollabStatus)6124": {
+    "t_enum(CollabStatus)6196": {
       "encoding": "inplace",
       "label": "enum CollabManager.CollabStatus",
       "numberOfBytes": "1"
@@ -105,25 +170,25 @@
       "numberOfBytes": "32",
       "value": "t_array(t_uint256)dyn_storage"
     },
-    "t_mapping(t_uint256,t_struct(Collab)6150_storage)": {
+    "t_mapping(t_uint256,t_struct(Collab)6222_storage)": {
       "encoding": "mapping",
       "key": "t_uint256",
       "label": "mapping(uint256 => struct CollabManager.Collab)",
       "numberOfBytes": "32",
-      "value": "t_struct(Collab)6150_storage"
+      "value": "t_struct(Collab)6222_storage"
     },
     "t_string_storage": {
       "encoding": "bytes",
       "label": "string",
       "numberOfBytes": "32"
     },
-    "t_struct(Collab)6150_storage": {
+    "t_struct(Collab)6222_storage": {
       "encoding": "inplace",
       "label": "struct CollabManager.Collab",
       "numberOfBytes": "352",
       "members": [
         {
-          "astId": 6126,
+          "astId": 6198,
           "contract": "src/revenue/CollabManager.sol:CollabManager",
           "label": "id",
           "offset": 0,
@@ -131,7 +196,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 6128,
+          "astId": 6200,
           "contract": "src/revenue/CollabManager.sol:CollabManager",
           "label": "universeA",
           "offset": 0,
@@ -139,7 +204,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 6130,
+          "astId": 6202,
           "contract": "src/revenue/CollabManager.sol:CollabManager",
           "label": "universeB",
           "offset": 0,
@@ -147,7 +212,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 6132,
+          "astId": 6204,
           "contract": "src/revenue/CollabManager.sol:CollabManager",
           "label": "proposer",
           "offset": 0,
@@ -155,7 +220,7 @@
           "type": "t_address"
         },
         {
-          "astId": 6134,
+          "astId": 6206,
           "contract": "src/revenue/CollabManager.sol:CollabManager",
           "label": "acceptor",
           "offset": 0,
@@ -163,15 +228,15 @@
           "type": "t_address"
         },
         {
-          "astId": 6137,
+          "astId": 6209,
           "contract": "src/revenue/CollabManager.sol:CollabManager",
           "label": "status",
           "offset": 20,
           "slot": "4",
-          "type": "t_enum(CollabStatus)6124"
+          "type": "t_enum(CollabStatus)6196"
         },
         {
-          "astId": 6139,
+          "astId": 6211,
           "contract": "src/revenue/CollabManager.sol:CollabManager",
           "label": "revenueShareBps",
           "offset": 0,
@@ -179,7 +244,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 6141,
+          "astId": 6213,
           "contract": "src/revenue/CollabManager.sol:CollabManager",
           "label": "totalRevenue",
           "offset": 0,
@@ -187,7 +252,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 6143,
+          "astId": 6215,
           "contract": "src/revenue/CollabManager.sol:CollabManager",
           "label": "startTime",
           "offset": 0,
@@ -195,7 +260,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 6145,
+          "astId": 6217,
           "contract": "src/revenue/CollabManager.sol:CollabManager",
           "label": "endTime",
           "offset": 0,
@@ -203,7 +268,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 6147,
+          "astId": 6219,
           "contract": "src/revenue/CollabManager.sol:CollabManager",
           "label": "metadataURI",
           "offset": 0,
@@ -211,7 +276,7 @@
           "type": "t_string_storage"
         },
         {
-          "astId": 6149,
+          "astId": 6221,
           "contract": "src/revenue/CollabManager.sol:CollabManager",
           "label": "episodeCount",
           "offset": 0,
