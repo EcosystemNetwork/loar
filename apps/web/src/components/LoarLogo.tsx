@@ -1,7 +1,10 @@
 /**
- * LOAR wordmark: the swoosh mark (tinted with the theme primary via CSS mask)
- * beside a serif "LOAR". Replaces the old purple raster wordmark so the brand
- * follows the amber palette in both themes.
+ * LOAR wordmark: the amber swoosh mark beside a serif "LOAR". Replaces the
+ * old purple raster wordmark so the brand follows the amber palette.
+ *
+ * The mark is a real <img alt="LOAR"> (e2e tests and screen readers find the
+ * logo by it); the text is aria-hidden so the name isn't read twice. Pass
+ * `decorative` where another logo already labels the page (e.g. the footer).
  */
 import { cn } from '@/lib/utils';
 
@@ -13,29 +16,26 @@ const SIZES = {
 
 export function LoarLogo({
   size = 'md',
+  decorative = false,
   className,
 }: {
   size?: keyof typeof SIZES;
+  decorative?: boolean;
   className?: string;
 }) {
   const s = SIZES[size];
   return (
     <span className={cn('inline-flex items-center gap-2 select-none', className)}>
-      <span
-        aria-hidden="true"
-        className={cn('shrink-0 bg-primary', s.mark)}
-        style={{
-          maskImage: 'url(/loar-mark.png)',
-          WebkitMaskImage: 'url(/loar-mark.png)',
-          maskSize: 'contain',
-          WebkitMaskSize: 'contain',
-          maskRepeat: 'no-repeat',
-          WebkitMaskRepeat: 'no-repeat',
-          maskPosition: 'center',
-          WebkitMaskPosition: 'center',
-        }}
+      <img
+        src="/loar-mark-amber.png"
+        alt={decorative ? '' : 'LOAR'}
+        width={92}
+        height={58}
+        draggable={false}
+        className={cn('shrink-0 object-contain', s.mark)}
       />
       <span
+        aria-hidden="true"
         className={cn(
           'font-lore font-semibold leading-none tracking-[-0.01em] text-foreground',
           s.text

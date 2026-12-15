@@ -230,7 +230,7 @@ function RootComponent() {
             <footer className="border-t border-border/60 px-4 lg:px-6 py-6 pb-bottom-nav md:pb-6">
               <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-4 text-[13px] text-muted-foreground md:flex-row md:justify-between">
                 <div className="flex items-center gap-3">
-                  <LoarLogo size="sm" />
+                  <LoarLogo size="sm" decorative />
                   <span className="text-muted-foreground/70">
                     &copy; {new Date().getFullYear()}
                   </span>
