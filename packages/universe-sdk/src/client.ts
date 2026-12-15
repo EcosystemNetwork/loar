@@ -8,6 +8,7 @@ import type {
   Manifest,
   ManifestEntity,
   Offer,
+  ProductionReport,
   ReportRoyaltyInput,
   RequestAccessInput,
   RoyaltyReport,
@@ -36,18 +37,23 @@ export interface LoarClientOptions {
   timeoutMs?: number;
 }
 
-/** An error response from the API. `code` is the server's code, e.g. FORBIDDEN. */
+/**
+ * An error response from the API. `code` is the server's code, e.g. FORBIDDEN;
+ * `reason`, when set, says which rule failed (e.g. URL_NOT_FETCHABLE).
+ */
 export class LoarApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly issues: unknown[] | undefined;
+  readonly reason: string | undefined;
 
-  constructor(status: number, code: string, message: string, issues?: unknown[]) {
+  constructor(status: number, code: string, message: string, issues?: unknown[], reason?: string) {
     super(message);
     this.name = 'LoarApiError';
     this.status = status;
     this.code = code;
     this.issues = issues;
+    this.reason = reason;
   }
 }
 
@@ -159,19 +165,21 @@ async function toError(res: Response): Promise<LoarApiError> {
   let code = `HTTP_${res.status}`;
   let message = res.statusText || `Request failed with ${res.status}`;
   let issues: unknown[] | undefined;
+  let reason: string | undefined;
   try {
     const body = (await res.json()) as {
-      error?: { code?: string; message?: string; issues?: unknown[] };
+      error?: { code?: string; reason?: string; message?: string; issues?: unknown[] };
     };
     if (body?.error) {
       code = body.error.code ?? code;
       message = body.error.message ?? message;
       issues = body.error.issues;
+      reason = body.error.reason;
     }
   } catch {
     // Not JSON; keep the status text.
   }
-  return new LoarApiError(res.status, code, message, issues);
+  return new LoarApiError(res.status, code, message, issues, reason);
 }
 
 type Strip<T, K extends string> = Omit<T, K>;
@@ -212,6 +220,27 @@ export class UniverseHandle {
       etag: res.headers.get('ETag'),
       manifest: (await res.json()) as Manifest,
     };
+  }
+
+  /**
+   * Production status of every entity: which pipeline stages (reference,
+   * model, rig, gear) are done, missing, blocked or in review, and what to
+   * make next. The summary counts everything; the list is filtered.
+   */
+  production(
+    opts: {
+      kinds?: string[];
+      missing?: Array<'reference' | 'model' | 'rig' | 'gear'>;
+      incompleteOnly?: boolean;
+    } = {}
+  ): Promise<ProductionReport> {
+    return this.client.json('GET', `${this.base}/production`, {
+      query: {
+        kinds: opts.kinds?.join(','),
+        missing: opts.missing?.join(','),
+        incomplete: opts.incompleteOnly ? '1' : undefined,
+      },
+    });
   }
 
   entity(entityId: string): Promise<ManifestEntity> {

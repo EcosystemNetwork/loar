@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.22;
+pragma solidity =0.8.30;
 
 contract WETH9 {
     string public name = "Wrapped Ether";

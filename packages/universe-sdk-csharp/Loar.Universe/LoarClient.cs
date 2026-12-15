@@ -14,19 +14,30 @@ using Newtonsoft.Json.Linq;
 
 namespace Loar.Universe
 {
-    /// <summary>An error response. <see cref="Code"/> is the server's code, e.g. FORBIDDEN.</summary>
+    /// <summary>
+    /// An error response. <see cref="Code"/> is the server's code, e.g. FORBIDDEN;
+    /// <see cref="Reason"/>, when set, says which rule failed, e.g. URL_NOT_FETCHABLE.
+    /// </summary>
     public sealed class LoarApiException : Exception
     {
         public int Status { get; }
         public string Code { get; }
         public JArray? Issues { get; }
+        public string? Reason { get; }
 
-        public LoarApiException(int status, string code, string message, JArray? issues = null)
+        public LoarApiException(
+            int status,
+            string code,
+            string message,
+            JArray? issues = null,
+            string? reason = null
+        )
             : base(message)
         {
             Status = status;
             Code = code;
             Issues = issues;
+            Reason = reason;
         }
     }
 
@@ -163,6 +174,7 @@ namespace Loar.Universe
             var code = "HTTP_" + status;
             var message = res.ReasonPhrase ?? ("Request failed with " + status);
             JArray? issues = null;
+            string? reason = null;
             try
             {
                 var text = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
@@ -171,13 +183,14 @@ namespace Loar.Universe
                     code = (string?)err["code"] ?? code;
                     message = (string?)err["message"] ?? message;
                     issues = err["issues"] as JArray;
+                    reason = (string?)err["reason"];
                 }
             }
             catch (JsonException)
             {
                 // Not JSON: keep the status line.
             }
-            return new LoarApiException(status, code, message, issues);
+            return new LoarApiException(status, code, message, issues, reason);
         }
     }
 
@@ -230,6 +243,23 @@ namespace Loar.Universe
                 Manifest = await LoarClient.ReadAsync<Manifest>(res).ConfigureAwait(false),
             };
         }
+
+        /// <summary>
+        /// Production status of every entity: which stages (reference, model, rig, gear) are
+        /// done, missing, blocked or in review, and what to make next.
+        /// </summary>
+        public Task<ProductionReport> ProductionAsync(
+            IEnumerable<string>? kinds = null,
+            IEnumerable<string>? missing = null,
+            bool incompleteOnly = false,
+            CancellationToken ct = default) =>
+            _c.JsonAsync<ProductionReport>(HttpMethod.Get, _base + "/production",
+                query: new Dictionary<string, string?>
+                {
+                    ["kinds"] = kinds == null ? null : string.Join(",", kinds),
+                    ["missing"] = missing == null ? null : string.Join(",", missing),
+                    ["incomplete"] = incompleteOnly ? "1" : null,
+                }, ct: ct);
 
         public Task<ManifestEntity> EntityAsync(string entityId, CancellationToken ct = default) =>
             _c.JsonAsync<ManifestEntity>(HttpMethod.Get, _base + "/entities/" + Seg(entityId), ct: ct);

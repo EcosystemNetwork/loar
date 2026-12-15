@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "2320bacafb9a5317",
+  "version": "fb7618ca865c1753",
   "generatedAt": "2026-12-12T00:00:00.000Z",
   "universe": {
     "id": "sandbox",
@@ -56,9 +56,21 @@
         "visualReferenceUrls": [],
         "model": null,
         "voiceSampleUrl": null,
-        "audio": []
+        "audio": [],
+        "gear": null
       },
       "contributors": [],
+      "production": {
+        "pipeline": "none",
+        "stages": {},
+        "missing": [],
+        "next": null,
+        "complete": true,
+        "skeleton": null,
+        "skeletonSource": null,
+        "gear": null,
+        "factory": null
+      },
       "updatedAt": "2026-12-12T00:00:00.000Z"
     },
     {
@@ -76,9 +88,21 @@
         "visualReferenceUrls": [],
         "model": null,
         "voiceSampleUrl": null,
-        "audio": []
+        "audio": [],
+        "gear": null
       },
       "contributors": [],
+      "production": {
+        "pipeline": "none",
+        "stages": {},
+        "missing": [],
+        "next": null,
+        "complete": true,
+        "skeleton": null,
+        "skeletonSource": null,
+        "gear": null,
+        "factory": null
+      },
       "updatedAt": "2026-12-12T00:00:00.000Z"
     },
     {
@@ -114,7 +138,8 @@
           "alternates": []
         },
         "voiceSampleUrl": null,
-        "audio": []
+        "audio": [],
+        "gear": null
       },
       "contributors": [
         {
@@ -122,6 +147,36 @@
           "credit": "CesiumMan model by Cesium (CC BY 4.0)"
         }
       ],
+      "production": {
+        "pipeline": "character",
+        "stages": {
+          "reference": {
+            "status": "done",
+            "required": true,
+            "detail": "portrait only",
+            "blockedBy": null
+          },
+          "model": {
+            "status": "done",
+            "required": true,
+            "detail": "by khronos-sample-assets",
+            "blockedBy": null
+          },
+          "rig": {
+            "status": "done",
+            "required": true,
+            "detail": "biped, skeleton tripo-biped-41",
+            "blockedBy": null
+          }
+        },
+        "missing": [],
+        "next": null,
+        "complete": true,
+        "skeleton": "tripo-biped-41",
+        "skeletonSource": "inferred",
+        "gear": null,
+        "factory": null
+      },
       "updatedAt": "2026-12-12T00:00:00.000Z"
     },
     {
@@ -157,7 +212,8 @@
           "alternates": []
         },
         "voiceSampleUrl": null,
-        "audio": []
+        "audio": [],
+        "gear": null
       },
       "contributors": [
         {
@@ -165,6 +221,36 @@
           "credit": "Fox model by tomkranis (CC BY 4.0)"
         }
       ],
+      "production": {
+        "pipeline": "character",
+        "stages": {
+          "reference": {
+            "status": "done",
+            "required": true,
+            "detail": "portrait only",
+            "blockedBy": null
+          },
+          "model": {
+            "status": "done",
+            "required": true,
+            "detail": "by khronos-sample-assets",
+            "blockedBy": null
+          },
+          "rig": {
+            "status": "needs_check",
+            "required": true,
+            "detail": "rigged, but the skeleton is unknown, so bone names cannot be checked",
+            "blockedBy": null
+          }
+        },
+        "missing": ["rig"],
+        "next": "rig",
+        "complete": false,
+        "skeleton": null,
+        "skeletonSource": null,
+        "gear": null,
+        "factory": null
+      },
       "updatedAt": "2026-12-12T00:00:00.000Z"
     },
     {
@@ -185,9 +271,34 @@
         "visualReferenceUrls": [],
         "model": null,
         "voiceSampleUrl": null,
-        "audio": []
+        "audio": [],
+        "gear": null
       },
       "contributors": [],
+      "production": {
+        "pipeline": "place",
+        "stages": {
+          "reference": {
+            "status": "done",
+            "required": true,
+            "detail": "portrait only",
+            "blockedBy": null
+          },
+          "model": {
+            "status": "missing",
+            "required": false,
+            "detail": "no 3D model",
+            "blockedBy": null
+          }
+        },
+        "missing": [],
+        "next": "model",
+        "complete": true,
+        "skeleton": null,
+        "skeletonSource": null,
+        "gear": null,
+        "factory": null
+      },
       "updatedAt": "2026-12-12T00:00:00.000Z"
     },
     {
@@ -221,9 +332,28 @@
           "alternates": []
         },
         "voiceSampleUrl": null,
-        "audio": []
+        "audio": [],
+        "gear": null
       },
       "contributors": [],
+      "production": {
+        "pipeline": "item",
+        "stages": {
+          "model": {
+            "status": "done",
+            "required": true,
+            "detail": "by khronos-sample-assets",
+            "blockedBy": null
+          }
+        },
+        "missing": [],
+        "next": null,
+        "complete": true,
+        "skeleton": null,
+        "skeletonSource": null,
+        "gear": null,
+        "factory": null
+      },
       "updatedAt": "2026-12-12T00:00:00.000Z"
     }
   ],

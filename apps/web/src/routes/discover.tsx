@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { FilterBar, FilterGroup, FilterPill } from '@/components/ui/filter-pill';
 import { ContentLaneBadge } from '@/components/ContentLaneBadge';
 import { RemixAssetButton } from '@/components/RemixButton';
 import { QueryState } from '@/components/QueryState';
@@ -126,39 +127,55 @@ function DiscoverPage() {
     <DiscoverViewerContext.Provider value={setViewing}>
       <div className="min-h-screen bg-background">
         {/* Hero — Trending Section */}
-        <div className="border-b bg-gradient-to-br from-primary/5 via-orange-500/5 to-amber-500/5">
-          <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-10">
-            <div className="flex items-center justify-between mb-4 sm:mb-6">
+        <div className="relative isolate border-b border-border/60">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_10%_0%,color-mix(in_oklch,var(--primary)_12%,transparent),transparent_55%)]"
+          />
+          <div className="container mx-auto px-4 sm:px-6 pt-8 pb-8 sm:pt-12 sm:pb-10">
+            <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between mb-8 sm:mb-10">
               <div>
-                <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-1 sm:mb-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-primary mb-2">
                   Discover
+                </p>
+                <h1 className="font-lore text-3xl sm:text-4xl md:text-5xl font-semibold tracking-[-0.02em] leading-[1.05] text-balance">
+                  Worlds worth getting lost in
                 </h1>
-                <p className="text-muted-foreground text-sm sm:text-base md:text-lg">
+                <p className="text-muted-foreground text-sm sm:text-base mt-2">
                   Explore universes, creators, and AI-generated stories.
                 </p>
               </div>
-              <Link
-                to="/leaderboard"
-                className="hidden md:flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-              >
-                Trending Now
-              </Link>
+
+              {/* Search */}
+              <div className="relative w-full md:max-w-md">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search universes, creators, content…"
+                  aria-label="Search Discover"
+                  className="pl-11 h-12 rounded-full bg-card/70 text-base border-border focus-visible:border-primary/60"
+                />
+              </div>
             </div>
 
-            {/* Search */}
-            <div className="max-w-xl relative mb-6 sm:mb-8">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search universes, creators, content..."
-                className="pl-10 h-11 sm:h-12 text-base sm:text-lg"
-              />
-            </div>
+            {(trendingLoading || trendingItems.length > 0) && (
+              <div className="flex items-baseline justify-between mb-4">
+                <h2 className="font-lore text-xl sm:text-2xl font-semibold tracking-tight">
+                  Trending now
+                </h2>
+                <Link
+                  to="/leaderboard"
+                  className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  Leaderboard →
+                </Link>
+              </div>
+            )}
 
             {/* Trending Cards */}
             {trendingItems.length > 0 && (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 snap-x scrollbar-none sm:mx-0 sm:px-0 md:grid md:grid-cols-3 md:overflow-visible lg:grid-cols-6 [&>*]:w-[42vw] [&>*]:shrink-0 [&>*]:snap-start md:[&>*]:w-auto">
                 {trendingItems.map((item: any, i: number) => (
                   <TrendingCard
                     key={item.id || item.contentId || i}
@@ -170,7 +187,7 @@ function DiscoverPage() {
               </div>
             )}
             {trendingLoading && (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="flex gap-3 overflow-hidden md:grid md:grid-cols-3 lg:grid-cols-6 [&>*]:w-[42vw] [&>*]:shrink-0 md:[&>*]:w-auto">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="rounded-xl bg-muted animate-pulse aspect-[3/4]" />
                 ))}
@@ -205,45 +222,44 @@ function DiscoverPage() {
 
               {/* Content sub-filters */}
               {activeTab === 'content' && (
-                <div className="flex gap-2 flex-wrap">
-                  {(
-                    [
-                      { value: 'all', label: 'All', icon: Grid3X3 },
-                      { value: 'fan', label: 'Fan', icon: Sparkles },
-                      { value: 'original', label: 'Original', icon: DollarSign },
-                      { value: 'licensed', label: 'Licensed', icon: Lock },
-                    ] as const
-                  ).map((opt) => (
-                    <Button
-                      key={opt.value}
-                      variant={contentFilter === opt.value ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={() => setContentFilter(opt.value)}
-                      className="gap-1"
-                    >
-                      <opt.icon className="h-3 w-3" />
-                      {opt.label}
-                    </Button>
-                  ))}
-                  <div className="w-px bg-border mx-1" />
-                  {[
-                    { value: undefined, label: 'All Types', icon: Grid3X3 },
-                    { value: 'video', label: 'Video', icon: Film },
-                    { value: 'ai-video', label: 'AI Video', icon: Play },
-                    { value: 'image', label: 'Image', icon: ImageIcon },
-                  ].map((opt) => (
-                    <Button
-                      key={opt.label}
-                      variant={mediaFilter === opt.value ? 'default' : 'outline'}
-                      size="sm"
-                      onClick={() => setMediaFilter(opt.value)}
-                      className="gap-1"
-                    >
-                      <opt.icon className="h-3 w-3" />
-                      {opt.label}
-                    </Button>
-                  ))}
-                </div>
+                <FilterBar className="w-full">
+                  <FilterGroup label="Rights">
+                    {(
+                      [
+                        { value: 'all', label: 'All', icon: Grid3X3 },
+                        { value: 'fan', label: 'Fan', icon: Sparkles },
+                        { value: 'original', label: 'Original', icon: DollarSign },
+                        { value: 'licensed', label: 'Licensed', icon: Lock },
+                      ] as const
+                    ).map((opt) => (
+                      <FilterPill
+                        key={opt.value}
+                        active={contentFilter === opt.value}
+                        onClick={() => setContentFilter(opt.value)}
+                      >
+                        <opt.icon />
+                        {opt.label}
+                      </FilterPill>
+                    ))}
+                  </FilterGroup>
+                  <FilterGroup label="Media">
+                    {[
+                      { value: undefined, label: 'All', icon: Grid3X3 },
+                      { value: 'video', label: 'Video', icon: Film },
+                      { value: 'ai-video', label: 'AI Video', icon: Play },
+                      { value: 'image', label: 'Image', icon: ImageIcon },
+                    ].map((opt) => (
+                      <FilterPill
+                        key={opt.label}
+                        active={mediaFilter === opt.value}
+                        onClick={() => setMediaFilter(opt.value)}
+                      >
+                        <opt.icon />
+                        {opt.label}
+                      </FilterPill>
+                    ))}
+                  </FilterGroup>
+                </FilterBar>
               )}
             </div>
 
@@ -353,60 +369,69 @@ function UniversesTabContent({ search }: { search: string }) {
 
   return (
     <div>
-      {/* Sort & Filter Bar */}
-      <div className="flex items-center gap-2 mb-6 flex-wrap">
-        <span className="text-sm text-muted-foreground mr-1">Sort:</span>
-        {(['newest', 'oldest', 'name'] as const).map((s) => (
-          <Button
-            key={s}
-            variant={sortBy === s ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setSortBy(s)}
-          >
-            {s.charAt(0).toUpperCase() + s.slice(1)}
-          </Button>
-        ))}
-        <div className="w-px h-6 bg-border mx-2" />
-        <span className="text-sm text-muted-foreground mr-1">Access:</span>
-        {[
-          { value: undefined, label: 'All' },
-          { value: 'open', label: 'Open' },
-          { value: 'token_gate', label: 'Token-Gated' },
-          { value: 'subscription', label: 'Subscription' },
-        ].map((opt) => (
-          <Button
-            key={opt.label}
-            variant={accessFilter === opt.value ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setAccessFilter(opt.value)}
-            className="gap-1"
-          >
-            {opt.value === 'token_gate' && <Lock className="h-3 w-3" />}
-            {opt.value === 'subscription' && <Crown className="h-3 w-3" />}
-            {opt.label}
-          </Button>
-        ))}
-        <div className="w-px h-6 bg-border mx-2" />
-        <span className="text-sm text-muted-foreground mr-1">Type:</span>
-        {(
-          [
-            { value: undefined, label: 'All', icon: null },
-            { value: 'fun', label: 'Fun', icon: Sparkles },
-            { value: 'monetized', label: 'Monetized', icon: DollarSign },
-          ] as const
-        ).map((opt) => (
-          <Button
-            key={opt.label}
-            variant={typeFilter === opt.value ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setTypeFilter(opt.value)}
-            className="gap-1"
-          >
-            {opt.icon && <opt.icon className="h-3 w-3" />}
-            {opt.label}
-          </Button>
-        ))}
-      </div>
+      {/* Sort & Filter Bar — one scrollable row, never a wall of buttons */}
+      <FilterBar
+        className="mb-6"
+        trailing={
+          (sortBy !== 'newest' || accessFilter || typeFilter) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSortBy('newest');
+                setAccessFilter(undefined);
+                setTypeFilter(undefined);
+              }}
+              className="text-[13px] text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Clear
+            </button>
+          )
+        }
+      >
+        <FilterGroup label="Sort">
+          {(['newest', 'oldest', 'name'] as const).map((s) => (
+            <FilterPill key={s} active={sortBy === s} onClick={() => setSortBy(s)}>
+              {s.charAt(0).toUpperCase() + s.slice(1)}
+            </FilterPill>
+          ))}
+        </FilterGroup>
+        <FilterGroup label="Access">
+          {[
+            { value: undefined, label: 'All' },
+            { value: 'open', label: 'Open' },
+            { value: 'token_gate', label: 'Token-Gated' },
+            { value: 'subscription', label: 'Subscription' },
+          ].map((opt) => (
+            <FilterPill
+              key={opt.label}
+              active={accessFilter === opt.value}
+              onClick={() => setAccessFilter(opt.value)}
+            >
+              {opt.value === 'token_gate' && <Lock />}
+              {opt.value === 'subscription' && <Crown />}
+              {opt.label}
+            </FilterPill>
+          ))}
+        </FilterGroup>
+        <FilterGroup label="Type">
+          {(
+            [
+              { value: undefined, label: 'All', icon: null },
+              { value: 'fun', label: 'Fun', icon: Sparkles },
+              { value: 'monetized', label: 'Monetized', icon: DollarSign },
+            ] as const
+          ).map((opt) => (
+            <FilterPill
+              key={opt.label}
+              active={typeFilter === opt.value}
+              onClick={() => setTypeFilter(opt.value)}
+            >
+              {opt.icon && <opt.icon />}
+              {opt.label}
+            </FilterPill>
+          ))}
+        </FilterGroup>
+      </FilterBar>
 
       <QueryState
         isLoading={isLoading}
@@ -446,95 +471,81 @@ function UniverseCard({ universe }: { universe: any }) {
   const imageUrl = universe.portrait_image_url || universe.image_url;
   const accessModel = universe.accessModel || 'open';
   const universeType = (universe.universeType || 'monetized') as 'fun' | 'monetized';
+  const hasToken =
+    universe.tokenAddress && universe.tokenAddress !== '0x0000000000000000000000000000000000000000';
+  const chip =
+    'inline-flex items-center gap-1 rounded-md border border-white/15 bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-sm [&_svg]:size-3';
 
   return (
-    <Link to="/universe/$id/watch" params={{ id: universe.id }}>
-      <Card className="overflow-hidden group cursor-pointer hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-        <CardContent className="p-0">
-          <div className="relative aspect-[4/5] bg-muted">
-            {imageUrl ? (
-              <SmartImage
-                src={imageUrl}
-                alt={universe.name || 'Universe'}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/20 to-orange-500/20">
-                <Globe className="h-16 w-16 text-muted-foreground/50" />
-              </div>
-            )}
-
-            {/* Gradient overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-
-            {/* Access badge */}
-            <div className="absolute top-3 right-3">
-              {accessModel === 'token_gate' && (
-                <Badge className="bg-amber-600/80 text-white border-0 backdrop-blur-sm text-xs gap-1">
-                  <Lock className="h-3 w-3" /> Token-Gated
-                </Badge>
-              )}
-              {accessModel === 'subscription' && (
-                <Badge className="bg-sky-600/80 text-white border-0 backdrop-blur-sm text-xs gap-1">
-                  <Crown className="h-3 w-3" /> Subscription
-                </Badge>
-              )}
-              {accessModel === 'both' && (
-                <Badge className="bg-pink-600/80 text-white border-0 backdrop-blur-sm text-xs gap-1">
-                  <Lock className="h-3 w-3" /> Gated
-                </Badge>
-              )}
-            </div>
-
-            {/* Top-left stack: type label + multi-sig */}
-            <div className="absolute top-3 left-3 flex flex-col gap-1.5 items-start">
-              {universeType === 'fun' ? (
-                <Badge className="bg-pink-600/80 text-white border-0 backdrop-blur-sm text-xs gap-1">
-                  <Sparkles className="h-3 w-3" /> Fun
-                </Badge>
-              ) : (
-                <Badge className="bg-emerald-600/80 text-white border-0 backdrop-blur-sm text-xs gap-1">
-                  <DollarSign className="h-3 w-3" /> Monetized
-                </Badge>
-              )}
-              {universe.isMultiSig && (
-                <Badge
-                  variant="outline"
-                  className="bg-black/40 text-white border-white/20 backdrop-blur-sm text-xs gap-1"
-                >
-                  <Users className="h-3 w-3" /> Multi-Sig
-                </Badge>
-              )}
-            </div>
-
-            {/* Bottom info */}
-            <div className="absolute bottom-0 inset-x-0 p-4">
-              <h3 className="text-white font-bold text-lg line-clamp-1 group-hover:text-primary transition-colors">
-                {universe.name || 'Untitled Universe'}
-              </h3>
-              {universe.description && (
-                <p className="text-white/60 text-sm mt-1 line-clamp-2 leading-snug break-words">
-                  <UserText>{universe.description}</UserText>
-                </p>
-              )}
-              <div className="flex items-center gap-3 mt-2">
-                <span className="text-white/40 text-xs font-mono truncate">
-                  {universe.id?.slice(0, 6)}...{universe.id?.slice(-4)}
-                </span>
-                {universe.tokenAddress &&
-                  universe.tokenAddress !== '0x0000000000000000000000000000000000000000' && (
-                    <Badge
-                      variant="outline"
-                      className="bg-green-500/10 text-green-400 border-green-500/30 text-[10px]"
-                    >
-                      Token
-                    </Badge>
-                  )}
-              </div>
-            </div>
+    <Link
+      to="/universe/$id/watch"
+      params={{ id: universe.id }}
+      className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-card ring-1 ring-border/70 transition-all duration-300 group-hover:ring-primary/50 group-hover:-translate-y-0.5 group-hover:shadow-2xl group-hover:shadow-black/50">
+        {imageUrl ? (
+          <SmartImage
+            src={imageUrl}
+            alt={universe.name || 'Universe'}
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/15 via-card to-card">
+            <Globe className="h-12 w-12 text-muted-foreground/40" />
           </div>
-        </CardContent>
-      </Card>
+        )}
+
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
+
+        {/* Chips: type + access, one consistent style */}
+        <div className="absolute top-3 left-3 right-3 flex flex-wrap items-start gap-1.5">
+          <span className={chip}>
+            {universeType === 'fun' ? <Sparkles /> : <DollarSign className="text-primary" />}
+            {universeType === 'fun' ? 'Fun' : 'Monetized'}
+          </span>
+          {accessModel === 'token_gate' && (
+            <span className={chip}>
+              <Lock /> Token-Gated
+            </span>
+          )}
+          {accessModel === 'subscription' && (
+            <span className={chip}>
+              <Crown /> Subscription
+            </span>
+          )}
+          {accessModel === 'both' && (
+            <span className={chip}>
+              <Lock /> Gated
+            </span>
+          )}
+          {universe.isMultiSig && (
+            <span className={chip}>
+              <Users /> Multi-Sig
+            </span>
+          )}
+        </div>
+
+        <div className="absolute bottom-0 inset-x-0 p-4">
+          <h3 className="font-lore text-white font-semibold text-lg sm:text-xl leading-tight line-clamp-2">
+            {universe.name || 'Untitled Universe'}
+          </h3>
+          {universe.description && (
+            <p className="text-white/60 text-[13px] mt-1.5 line-clamp-2 leading-snug break-words">
+              <UserText>{universe.description}</UserText>
+            </p>
+          )}
+          <div className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-white/10">
+            <span className="text-white/45 text-xs font-mono truncate">
+              {universe.id?.slice(0, 6)}…{universe.id?.slice(-4)}
+            </span>
+            {hasToken && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-primary">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Token
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
     </Link>
   );
 }

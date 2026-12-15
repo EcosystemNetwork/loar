@@ -49,6 +49,7 @@ import {
   upsertGrant,
 } from '../../services/universe-api/grants';
 import { loadManifest, loadManifestEntity } from '../../services/universe-api/manifest';
+import { PRODUCTION_STAGES, productionReport } from '../../services/universe-api/production';
 import {
   buyLicense,
   createOffer,
@@ -65,6 +66,7 @@ import {
   listSubmissions,
   reviewSubmission,
   submit,
+  isReplay,
   withdrawSubmission,
 } from '../../services/universe-api/submissions';
 import {
@@ -105,7 +107,8 @@ async function run<T>(fn: () => Promise<T>): Promise<T> {
     return await fn();
   } catch (err) {
     if (err instanceof UniverseApiError) {
-      throw new TRPCError({ code: err.code, message: err.message });
+      // `cause` keeps the error's `reason` for the REST layer.
+      throw new TRPCError({ code: err.code, message: err.message, cause: err });
     }
     throw err;
   }
@@ -156,6 +159,17 @@ async function requireOwner(id: string, user: Caller) {
   return resolved;
 }
 
+/** Owners with a manage-capable key see every pending submission; others their own. */
+function viewerFor(
+  user: { uid: string; address?: string | null; apiKeyPermissions?: string[] },
+  canManage: boolean
+) {
+  return {
+    id: callerId(asCaller(user)),
+    seesAll: canManage && hasScope(user.apiKeyPermissions, 'universes.manage'),
+  };
+}
+
 const readProcedure = protectedProcedure.use(requirePermission('universes.read'));
 const submitProcedure = protectedProcedure.use(requirePermission('universes.submit'));
 const manageProcedure = protectedProcedure.use(requirePermission('universes.manage'));
@@ -170,6 +184,31 @@ const offerFields = {
   durationDays: z.number().int().min(1).max(3650).nullable().optional(),
   terms: usageTermsInput.optional(),
 };
+
+const httpsUrl = z
+  .string()
+  .url()
+  .max(2000)
+  .refine((u) => u.startsWith('https://'), 'Must be an https URL');
+
+/**
+ * A fit-check result, so the reviewer sees it next to the model. Tools fill
+ * what they have; LOAR shows it and does not act on it.
+ */
+export const fitCheckSchema = z.object({
+  pass: z.boolean(),
+  overlapPairs: z.number().int().min(0).optional(),
+  tries: z.number().int().min(0).optional(),
+  gearBone: z.string().max(100).nullable().optional(),
+  gear: z.string().max(200).nullable().optional(),
+  renders: z.array(httpsUrl).max(12).optional(),
+  tool: z.string().max(100).optional(),
+  reportUrl: httpsUrl.optional(),
+});
+
+export const submissionMetadataSchema = z
+  .object({ fitCheck: fitCheckSchema.optional() })
+  .catchall(z.unknown());
 
 export const submitInputSchema = z
   .object({
@@ -193,6 +232,20 @@ export const submitInputSchema = z
     notes: z.string().max(4000).optional(),
     credit: z.string().min(1).max(120).optional(),
     rights: z.enum(['original', 'licensed']),
+    metadata: submissionMetadataSchema
+      .optional()
+      .describe(
+        'Context for the reviewer, e.g. { fitCheck }. JSON, at most 16KB. Not applied to canon.'
+      ),
+    idempotencyKey: z
+      .string()
+      .min(1)
+      .max(200)
+      .regex(/^[\x21-\x7e]+$/, 'Printable ASCII, no spaces')
+      .optional()
+      .describe(
+        'Same key, same submitter, same universe: returns the first submission instead of a second. Over REST, send the Idempotency-Key header.'
+      ),
   })
   .refine((v) => !(v.url && v.dataBase64), { message: 'Send url or dataBase64, not both' });
 
@@ -264,6 +317,42 @@ export const universeApiRouter = router({
           kinds: input.kinds,
           includeAssets: input.includeAssets,
           license,
+          viewer: viewerFor(ctx.user, r.access.canManage),
+        });
+      })
+    ),
+
+  /**
+   * Production status for every entity: which pipeline stages are done,
+   * missing, blocked or in review, and what to make next. No canon text and
+   * no asset URLs, so it is cheap to poll. Filter with `missing` and `kinds`.
+   */
+  production: readProcedure
+    .input(
+      z.object({
+        universeId,
+        kinds: z.array(z.enum(allKinds)).max(30).optional(),
+        missing: z.array(z.enum(PRODUCTION_STAGES)).max(4).optional(),
+        incompleteOnly: z.boolean().optional(),
+      })
+    )
+    .query(({ ctx, input }) =>
+      run(async () => {
+        const user = asCaller(ctx.user);
+        const r = await resolveUniverseAccess(input.universeId, user);
+        const manifest = isSandbox(r.id)
+          ? sandboxManifest({ access: r.access, kinds: input.kinds, includeAssets: false })
+          : await loadManifest({
+              universeId: r.id,
+              universe: r.data,
+              access: r.access,
+              kinds: input.kinds,
+              includeAssets: false,
+              viewer: viewerFor(ctx.user, r.access.canManage),
+            });
+        return productionReport(manifest, {
+          missing: input.missing,
+          incompleteOnly: input.incompleteOnly,
         });
       })
     ),
@@ -286,6 +375,7 @@ export const universeApiRouter = router({
           entityId: input.entityId,
           access: r.access,
           license,
+          viewer: viewerFor(ctx.user, r.access.canManage),
         });
       })
     ),
@@ -364,14 +454,18 @@ export const universeApiRouter = router({
       if (!r.access.canSubmit) {
         throw new UniverseApiError(
           'FORBIDDEN',
-          'You can read this universe but not submit to it. Ask the owner with universeApi.requestAccess.'
+          'You can read this universe but not submit to it. Ask the owner with universeApi.requestAccess.',
+          'NO_SUBMIT_ACCESS'
         );
       }
       const { universeId: _u, ...rest } = input;
       // Sandbox review is instant and sends its own events.
       if (isSandbox(r.id)) return sandboxSubmit(user, r.access.level, rest);
       const created = await submit(r.id, user, r.access.level, rest);
-      emitUniverseEvent(r.id, 'submission.created', created, created.submitter);
+      // A replay (same Idempotency-Key) already sent its event.
+      if (!isReplay(created)) {
+        emitUniverseEvent(r.id, 'submission.created', created, created.submitter);
+      }
       return created;
     })
   ),

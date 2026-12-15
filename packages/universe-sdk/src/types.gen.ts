@@ -86,6 +86,83 @@ export type ManifestModel = {
   }>;
 };
 
+export type GearMount = {
+  bone: string;
+  /** Metres, bone space */
+  position: Array<unknown>;
+  /** Quaternion [x, y, z, w] */
+  rotation: Array<unknown>;
+  scale: number;
+  /** false: a slot default, not yet checked on a body */
+  calibrated: boolean;
+};
+
+export type ManifestGear = {
+  slot: 'head' | 'torso' | 'arms' | 'hands' | 'legs' | 'feet' | 'back' | 'quiver' | 'main_hand' | 'off_hand' | 'ranged';
+  fit: 'rigid' | 'skinned';
+  /** Inventory grid cells [w, h] */
+  size: Array<unknown>;
+  iconUrl: string | null;
+  /** ["any"] or body types like brawler-m */
+  bodyTypes: Array<string>;
+  skeleton: string | null;
+  /** Rigid gear only */
+  mounts: {
+    stowed: GearMount | null;
+    held: GearMount | null;
+    byBodyType: Record<string, {
+      stowed: GearMount | null;
+      held: GearMount | null;
+    }>;
+  } | null;
+  grip: Array<unknown> | null;
+  fits: Record<string, {
+    status: 'pass' | 'fail';
+    fittedModelUrl: string | null;
+    checkedAt: string | null;
+    reportUrl: string | null;
+  }>;
+};
+
+export type Production = {
+  /** character (person): reference, model, rig. item (thing, vehicle): model, plus gear if it has a slot. place: reference, model optional. none: no assets expected */
+  pipeline: 'character' | 'item' | 'place' | 'none';
+  stages: Partial<Record<'reference' | 'model' | 'rig' | 'gear', {
+    /** done; missing (work on it); blocked (an earlier stage first); in_review (a submission is waiting for the owner); needs_check (exists but cannot be verified) */
+    status: 'done' | 'missing' | 'blocked' | 'in_review' | 'needs_check';
+    /** false: optional, does not hold back complete */
+    required: boolean;
+    detail: string | null;
+    blockedBy: 'reference' | 'model' | 'rig' | 'gear' | null;
+  }>>;
+  /** Required stages not done, in pipeline order */
+  missing: Array<'reference' | 'model' | 'rig' | 'gear'>;
+  /** The first stage that can be worked on now */
+  next: 'reference' | 'model' | 'rig' | 'gear' | null;
+  complete: boolean;
+  /** Bone-name standard, e.g. tripo-biped-41 */
+  skeleton: string | null;
+  skeletonSource: 'declared' | 'inferred' | null;
+  gear: {
+    slot: string;
+    fit: 'rigid' | 'skinned' | null;
+    /** Inventory grid cells [w, h] */
+    size: Array<unknown> | null;
+    source: 'gear' | 'catalog';
+    /** Rigid only: every mount was checked on a body */
+    mountsCalibrated: boolean | null;
+    fitsPassed: number;
+    fitsNeeded: number;
+  } | null;
+  factory: {
+    stage: string | null;
+    status: string | null;
+    submissionId: string | null;
+    reportUrl: string | null;
+    updatedAt: string | null;
+  } | null;
+};
+
 export type ManifestEntity = {
   id: string;
   name: string;
@@ -107,12 +184,35 @@ export type ManifestEntity = {
       role: string;
       title: string | null;
     }>;
+    gear: ManifestGear | null;
   } | null;
   contributors: Array<{
     uid: string;
     credit: string | null;
   }>;
+  production: Production;
   updatedAt: string | null;
+};
+
+export type ProductionReport = {
+  universeId: string;
+  /** The manifest version this was computed from */
+  version: string;
+  generatedAt: string;
+  summary: {
+    entities: number;
+    complete: number;
+    stages: Partial<Record<'reference' | 'model' | 'rig' | 'gear', Partial<Record<'done' | 'missing' | 'blocked' | 'in_review' | 'needs_check', number>>>>;
+    next: Partial<Record<'reference' | 'model' | 'rig' | 'gear', number>>;
+  };
+  entities: Array<{
+    id: string;
+    name: string;
+    kind: string;
+    updatedAt: string | null;
+    production: Production;
+  }>;
+  truncated: boolean;
 };
 
 export type Manifest = {
@@ -171,6 +271,8 @@ export type Submission = {
   notes: string | null;
   credit: string | null;
   rights: string;
+  /** What the submitter sent as metadata, e.g. { fitCheck } */
+  metadata: Record<string, unknown> | null;
   status: 'pending' | 'reviewing' | 'approved' | 'rejected' | 'withdrawn';
   review: {
     by: string;
@@ -321,6 +423,8 @@ export type Error = {
   error: {
     /** tRPC error code, e.g. FORBIDDEN, NOT_FOUND, CONFLICT */
     code: string;
+    /** Which rule failed, when there is a specific one. Branch on this, not on message. */
+    reason?: 'MISSING_SCOPE' | 'NO_SUBMIT_ACCESS' | 'ENTITY_NOT_FOUND' | 'URL_NOT_FETCHABLE' | 'FILE_TOO_LARGE' | 'UNSUPPORTED_FORMAT' | 'TOO_MANY_PENDING' | 'IDEMPOTENCY_KEY_REUSED' | 'METADATA_TOO_LARGE';
     message: string;
     /** Validation problems, if any */
     issues?: Array<unknown>;
@@ -357,6 +461,21 @@ export type SubmitInput = {
   notes?: string;
   credit?: string;
   rights: 'original' | 'licensed';
+  /** Context for the reviewer, e.g. { fitCheck }. JSON, at most 16KB. Not applied to canon. */
+  metadata?: {
+    fitCheck?: {
+      pass: boolean;
+      overlapPairs?: number;
+      tries?: number;
+      gearBone?: string | null;
+      gear?: string | null;
+      renders?: Array<string>;
+      tool?: string;
+      reportUrl?: string;
+    };
+  };
+  /** Same key, same submitter, same universe: returns the first submission instead of a second. Over REST, send the Idempotency-Key header. */
+  idempotencyKey?: string;
 };
 
 /** Body of POST /v1/universes/{id}/licenses. */

@@ -222,6 +222,198 @@ namespace Loar.Universe
         public string? Contributor { get; set; }
     }
 
+    public sealed class GearMount
+    {
+        [JsonProperty("bone")]
+        public string Bone { get; set; } = null!;
+
+        /// <summary>Metres, bone space</summary>
+        [JsonProperty("position")]
+        public List<JToken> Position { get; set; } = null!;
+
+        /// <summary>Quaternion [x, y, z, w]</summary>
+        [JsonProperty("rotation")]
+        public List<JToken> Rotation { get; set; } = null!;
+
+        [JsonProperty("scale")]
+        public double Scale { get; set; }
+
+        /// <summary>false: a slot default, not yet checked on a body</summary>
+        [JsonProperty("calibrated")]
+        public bool Calibrated { get; set; }
+    }
+
+    public sealed class ManifestGear
+    {
+        /// <summary>One of: head, torso, arms, hands, legs, feet, back, quiver, main_hand, off_hand, ranged.</summary>
+        [JsonProperty("slot")]
+        public string Slot { get; set; } = null!;
+
+        /// <summary>One of: rigid, skinned.</summary>
+        [JsonProperty("fit")]
+        public string Fit { get; set; } = null!;
+
+        /// <summary>Inventory grid cells [w, h]</summary>
+        [JsonProperty("size")]
+        public List<JToken> Size { get; set; } = null!;
+
+        [JsonProperty("iconUrl", NullValueHandling = NullValueHandling.Ignore)]
+        public string? IconUrl { get; set; }
+
+        /// <summary>["any"] or body types like brawler-m</summary>
+        [JsonProperty("bodyTypes")]
+        public List<string> BodyTypes { get; set; } = null!;
+
+        [JsonProperty("skeleton", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Skeleton { get; set; }
+
+        /// <summary>Rigid gear only</summary>
+        [JsonProperty("mounts", NullValueHandling = NullValueHandling.Ignore)]
+        public ManifestGearMounts? Mounts { get; set; }
+
+        [JsonProperty("grip", NullValueHandling = NullValueHandling.Ignore)]
+        public List<JToken>? Grip { get; set; }
+
+        [JsonProperty("fits")]
+        public Dictionary<string, ManifestGearFitsValue> Fits { get; set; } = null!;
+    }
+
+    public sealed class ManifestGearMounts
+    {
+        [JsonProperty("stowed", NullValueHandling = NullValueHandling.Ignore)]
+        public GearMount? Stowed { get; set; }
+
+        [JsonProperty("held", NullValueHandling = NullValueHandling.Ignore)]
+        public GearMount? Held { get; set; }
+
+        [JsonProperty("byBodyType")]
+        public Dictionary<string, ManifestGearMountsByBodyTypeValue> ByBodyType { get; set; } = null!;
+    }
+
+    public sealed class ManifestGearMountsByBodyTypeValue
+    {
+        [JsonProperty("stowed", NullValueHandling = NullValueHandling.Ignore)]
+        public GearMount? Stowed { get; set; }
+
+        [JsonProperty("held", NullValueHandling = NullValueHandling.Ignore)]
+        public GearMount? Held { get; set; }
+    }
+
+    public sealed class ManifestGearFitsValue
+    {
+        /// <summary>One of: pass, fail.</summary>
+        [JsonProperty("status")]
+        public string Status { get; set; } = null!;
+
+        [JsonProperty("fittedModelUrl", NullValueHandling = NullValueHandling.Ignore)]
+        public string? FittedModelUrl { get; set; }
+
+        [JsonProperty("checkedAt", NullValueHandling = NullValueHandling.Ignore)]
+        public string? CheckedAt { get; set; }
+
+        [JsonProperty("reportUrl", NullValueHandling = NullValueHandling.Ignore)]
+        public string? ReportUrl { get; set; }
+    }
+
+    public sealed class Production
+    {
+        /// <summary>character (person): reference, model, rig. item (thing, vehicle): model, plus gear if it has a slot. place: reference, model optional. none: no assets expected One of: character, item, place, none.</summary>
+        [JsonProperty("pipeline")]
+        public string Pipeline { get; set; } = null!;
+
+        [JsonProperty("stages")]
+        public Dictionary<string, ProductionStagesValue> Stages { get; set; } = null!;
+
+        /// <summary>Required stages not done, in pipeline order</summary>
+        [JsonProperty("missing")]
+        public List<string> Missing { get; set; } = null!;
+
+        /// <summary>The first stage that can be worked on now One of: reference, model, rig, gear.</summary>
+        [JsonProperty("next", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Next { get; set; }
+
+        [JsonProperty("complete")]
+        public bool Complete { get; set; }
+
+        /// <summary>Bone-name standard, e.g. tripo-biped-41</summary>
+        [JsonProperty("skeleton", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Skeleton { get; set; }
+
+        /// <summary>One of: declared, inferred.</summary>
+        [JsonProperty("skeletonSource", NullValueHandling = NullValueHandling.Ignore)]
+        public string? SkeletonSource { get; set; }
+
+        [JsonProperty("gear", NullValueHandling = NullValueHandling.Ignore)]
+        public ProductionGear? Gear { get; set; }
+
+        [JsonProperty("factory", NullValueHandling = NullValueHandling.Ignore)]
+        public ProductionFactory? Factory { get; set; }
+    }
+
+    public sealed class ProductionStagesValue
+    {
+        /// <summary>done; missing (work on it); blocked (an earlier stage first); in_review (a submission is waiting for the owner); needs_check (exists but cannot be verified) One of: done, missing, blocked, in_review, needs_check.</summary>
+        [JsonProperty("status")]
+        public string Status { get; set; } = null!;
+
+        /// <summary>false: optional, does not hold back complete</summary>
+        [JsonProperty("required")]
+        public bool Required { get; set; }
+
+        [JsonProperty("detail", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Detail { get; set; }
+
+        /// <summary>One of: reference, model, rig, gear.</summary>
+        [JsonProperty("blockedBy", NullValueHandling = NullValueHandling.Ignore)]
+        public string? BlockedBy { get; set; }
+    }
+
+    public sealed class ProductionGear
+    {
+        [JsonProperty("slot")]
+        public string Slot { get; set; } = null!;
+
+        /// <summary>One of: rigid, skinned.</summary>
+        [JsonProperty("fit", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Fit { get; set; }
+
+        /// <summary>Inventory grid cells [w, h]</summary>
+        [JsonProperty("size", NullValueHandling = NullValueHandling.Ignore)]
+        public List<JToken>? Size { get; set; }
+
+        /// <summary>One of: gear, catalog.</summary>
+        [JsonProperty("source")]
+        public string Source { get; set; } = null!;
+
+        /// <summary>Rigid only: every mount was checked on a body</summary>
+        [JsonProperty("mountsCalibrated", NullValueHandling = NullValueHandling.Ignore)]
+        public bool? MountsCalibrated { get; set; }
+
+        [JsonProperty("fitsPassed")]
+        public double FitsPassed { get; set; }
+
+        [JsonProperty("fitsNeeded")]
+        public double FitsNeeded { get; set; }
+    }
+
+    public sealed class ProductionFactory
+    {
+        [JsonProperty("stage", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Stage { get; set; }
+
+        [JsonProperty("status", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Status { get; set; }
+
+        [JsonProperty("submissionId", NullValueHandling = NullValueHandling.Ignore)]
+        public string? SubmissionId { get; set; }
+
+        [JsonProperty("reportUrl", NullValueHandling = NullValueHandling.Ignore)]
+        public string? ReportUrl { get; set; }
+
+        [JsonProperty("updatedAt", NullValueHandling = NullValueHandling.Ignore)]
+        public string? UpdatedAt { get; set; }
+    }
+
     public sealed class ManifestEntity
     {
         [JsonProperty("id")]
@@ -255,6 +447,9 @@ namespace Loar.Universe
         [JsonProperty("contributors")]
         public List<ManifestEntityContributorsItem> Contributors { get; set; } = null!;
 
+        [JsonProperty("production")]
+        public Production Production { get; set; } = null!;
+
         [JsonProperty("updatedAt", NullValueHandling = NullValueHandling.Ignore)]
         public string? UpdatedAt { get; set; }
     }
@@ -278,6 +473,9 @@ namespace Loar.Universe
 
         [JsonProperty("audio")]
         public List<ManifestEntityAssetsAudioItem> Audio { get; set; } = null!;
+
+        [JsonProperty("gear", NullValueHandling = NullValueHandling.Ignore)]
+        public ManifestGear? Gear { get; set; }
     }
 
     public sealed class ManifestEntityAssetsAudioItem
@@ -299,6 +497,61 @@ namespace Loar.Universe
 
         [JsonProperty("credit", NullValueHandling = NullValueHandling.Ignore)]
         public string? Credit { get; set; }
+    }
+
+    public sealed class ProductionReport
+    {
+        [JsonProperty("universeId")]
+        public string UniverseId { get; set; } = null!;
+
+        /// <summary>The manifest version this was computed from</summary>
+        [JsonProperty("version")]
+        public string Version { get; set; } = null!;
+
+        [JsonProperty("generatedAt")]
+        public string GeneratedAt { get; set; } = null!;
+
+        [JsonProperty("summary")]
+        public ProductionReportSummary Summary { get; set; } = null!;
+
+        [JsonProperty("entities")]
+        public List<ProductionReportEntitiesItem> Entities { get; set; } = null!;
+
+        [JsonProperty("truncated")]
+        public bool Truncated { get; set; }
+    }
+
+    public sealed class ProductionReportSummary
+    {
+        [JsonProperty("entities")]
+        public double Entities { get; set; }
+
+        [JsonProperty("complete")]
+        public double Complete { get; set; }
+
+        [JsonProperty("stages")]
+        public Dictionary<string, Dictionary<string, double>> Stages { get; set; } = null!;
+
+        [JsonProperty("next")]
+        public Dictionary<string, double> Next { get; set; } = null!;
+    }
+
+    public sealed class ProductionReportEntitiesItem
+    {
+        [JsonProperty("id")]
+        public string Id { get; set; } = null!;
+
+        [JsonProperty("name")]
+        public string Name { get; set; } = null!;
+
+        [JsonProperty("kind")]
+        public string Kind { get; set; } = null!;
+
+        [JsonProperty("updatedAt", NullValueHandling = NullValueHandling.Ignore)]
+        public string? UpdatedAt { get; set; }
+
+        [JsonProperty("production")]
+        public Production Production { get; set; } = null!;
     }
 
     public sealed class Manifest
@@ -446,6 +699,10 @@ namespace Loar.Universe
 
         [JsonProperty("rights")]
         public string Rights { get; set; } = null!;
+
+        /// <summary>What the submitter sent as metadata, e.g. { fitCheck }</summary>
+        [JsonProperty("metadata", NullValueHandling = NullValueHandling.Ignore)]
+        public Dictionary<string, JToken>? Metadata { get; set; }
 
         /// <summary>One of: pending, reviewing, approved, rejected, withdrawn.</summary>
         [JsonProperty("status")]
@@ -849,6 +1106,10 @@ namespace Loar.Universe
         [JsonProperty("code")]
         public string Code { get; set; } = null!;
 
+        /// <summary>Which rule failed, when there is a specific one. Branch on this, not on message. One of: MISSING_SCOPE, NO_SUBMIT_ACCESS, ENTITY_NOT_FOUND, URL_NOT_FETCHABLE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT, TOO_MANY_PENDING, IDEMPOTENCY_KEY_REUSED, METADATA_TOO_LARGE.</summary>
+        [JsonProperty("reason", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Reason { get; set; }
+
         [JsonProperty("message")]
         public string Message { get; set; } = null!;
 
@@ -916,6 +1177,14 @@ namespace Loar.Universe
         /// <summary>One of: original, licensed.</summary>
         [JsonProperty("rights")]
         public string Rights { get; set; } = null!;
+
+        /// <summary>Context for the reviewer, e.g. { fitCheck }. JSON, at most 16KB. Not applied to canon.</summary>
+        [JsonProperty("metadata", NullValueHandling = NullValueHandling.Ignore)]
+        public SubmitInputMetadata? Metadata { get; set; }
+
+        /// <summary>Same key, same submitter, same universe: returns the first submission instead of a second. Over REST, send the Idempotency-Key header.</summary>
+        [JsonProperty("idempotencyKey", NullValueHandling = NullValueHandling.Ignore)]
+        public string? IdempotencyKey { get; set; }
     }
 
     public sealed class SubmitInputProposedEntity
@@ -929,6 +1198,40 @@ namespace Loar.Universe
 
         [JsonProperty("description")]
         public string Description { get; set; } = null!;
+    }
+
+    /// <summary>Context for the reviewer, e.g. { fitCheck }. JSON, at most 16KB. Not applied to canon.</summary>
+    public sealed class SubmitInputMetadata
+    {
+        [JsonProperty("fitCheck", NullValueHandling = NullValueHandling.Ignore)]
+        public SubmitInputMetadataFitCheck? FitCheck { get; set; }
+    }
+
+    public sealed class SubmitInputMetadataFitCheck
+    {
+        [JsonProperty("pass")]
+        public bool Pass { get; set; }
+
+        [JsonProperty("overlapPairs", NullValueHandling = NullValueHandling.Ignore)]
+        public int? OverlapPairs { get; set; }
+
+        [JsonProperty("tries", NullValueHandling = NullValueHandling.Ignore)]
+        public int? Tries { get; set; }
+
+        [JsonProperty("gearBone", NullValueHandling = NullValueHandling.Ignore)]
+        public string? GearBone { get; set; }
+
+        [JsonProperty("gear", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Gear { get; set; }
+
+        [JsonProperty("renders", NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? Renders { get; set; }
+
+        [JsonProperty("tool", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Tool { get; set; }
+
+        [JsonProperty("reportUrl", NullValueHandling = NullValueHandling.Ignore)]
+        public string? ReportUrl { get; set; }
     }
 
     public sealed class BuyLicenseInput

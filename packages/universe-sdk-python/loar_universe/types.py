@@ -103,6 +103,95 @@ class ManifestModelAlternatesItem(TypedDict):
     contributor: Optional[str]
 
 
+class GearMount(TypedDict):
+    bone: str
+    #: Metres, bone space
+    position: List[Any]
+    #: Quaternion [x, y, z, w]
+    rotation: List[Any]
+    scale: float
+    #: false: a slot default, not yet checked on a body
+    calibrated: bool
+
+
+class ManifestGear(TypedDict):
+    slot: Literal["head", "torso", "arms", "hands", "legs", "feet", "back", "quiver", "main_hand", "off_hand", "ranged"]
+    fit: Literal["rigid", "skinned"]
+    #: Inventory grid cells [w, h]
+    size: List[Any]
+    iconUrl: Optional[str]
+    #: ["any"] or body types like brawler-m
+    bodyTypes: List[str]
+    skeleton: Optional[str]
+    #: Rigid gear only
+    mounts: Optional[ManifestGearMounts]
+    grip: Optional[List[Any]]
+    fits: Dict[str, ManifestGearFitsValue]
+
+
+class ManifestGearMounts(TypedDict):
+    stowed: Optional[GearMount]
+    held: Optional[GearMount]
+    byBodyType: Dict[str, ManifestGearMountsByBodyTypeValue]
+
+
+class ManifestGearMountsByBodyTypeValue(TypedDict):
+    stowed: Optional[GearMount]
+    held: Optional[GearMount]
+
+
+class ManifestGearFitsValue(TypedDict):
+    status: Literal["pass", "fail"]
+    fittedModelUrl: Optional[str]
+    checkedAt: Optional[str]
+    reportUrl: Optional[str]
+
+
+class Production(TypedDict):
+    #: character (person): reference, model, rig. item (thing, vehicle): model, plus gear if it has a slot. place: reference, model optional. none: no assets expected
+    pipeline: Literal["character", "item", "place", "none"]
+    stages: Dict[str, ProductionStagesValue]
+    #: Required stages not done, in pipeline order
+    missing: List[Literal["reference", "model", "rig", "gear"]]
+    #: The first stage that can be worked on now
+    next: Optional[Literal["reference", "model", "rig", "gear"]]
+    complete: bool
+    #: Bone-name standard, e.g. tripo-biped-41
+    skeleton: Optional[str]
+    skeletonSource: Optional[Literal["declared", "inferred"]]
+    gear: Optional[ProductionGear]
+    factory: Optional[ProductionFactory]
+
+
+class ProductionStagesValue(TypedDict):
+    #: done; missing (work on it); blocked (an earlier stage first); in_review (a submission is waiting for the owner); needs_check (exists but cannot be verified)
+    status: Literal["done", "missing", "blocked", "in_review", "needs_check"]
+    #: false: optional, does not hold back complete
+    required: bool
+    detail: Optional[str]
+    blockedBy: Optional[Literal["reference", "model", "rig", "gear"]]
+
+
+class ProductionGear(TypedDict):
+    slot: str
+    fit: Optional[Literal["rigid", "skinned"]]
+    #: Inventory grid cells [w, h]
+    size: Optional[List[Any]]
+    source: Literal["gear", "catalog"]
+    #: Rigid only: every mount was checked on a body
+    mountsCalibrated: Optional[bool]
+    fitsPassed: float
+    fitsNeeded: float
+
+
+class ProductionFactory(TypedDict):
+    stage: Optional[str]
+    status: Optional[str]
+    submissionId: Optional[str]
+    reportUrl: Optional[str]
+    updatedAt: Optional[str]
+
+
 class ManifestEntity(TypedDict):
     id: str
     name: str
@@ -115,6 +204,7 @@ class ManifestEntity(TypedDict):
     #: null when your access does not include assets, or terms are not accepted
     assets: Optional[ManifestEntityAssets]
     contributors: List[ManifestEntityContributorsItem]
+    production: Production
     updatedAt: Optional[str]
 
 
@@ -125,6 +215,7 @@ class ManifestEntityAssets(TypedDict):
     model: Optional[ManifestModel]
     voiceSampleUrl: Optional[str]
     audio: List[ManifestEntityAssetsAudioItem]
+    gear: Optional[ManifestGear]
 
 
 class ManifestEntityAssetsAudioItem(TypedDict):
@@ -136,6 +227,31 @@ class ManifestEntityAssetsAudioItem(TypedDict):
 class ManifestEntityContributorsItem(TypedDict):
     uid: str
     credit: Optional[str]
+
+
+class ProductionReport(TypedDict):
+    universeId: str
+    #: The manifest version this was computed from
+    version: str
+    generatedAt: str
+    summary: ProductionReportSummary
+    entities: List[ProductionReportEntitiesItem]
+    truncated: bool
+
+
+class ProductionReportSummary(TypedDict):
+    entities: float
+    complete: float
+    stages: Dict[str, Dict[str, float]]
+    next: Dict[str, float]
+
+
+class ProductionReportEntitiesItem(TypedDict):
+    id: str
+    name: str
+    kind: str
+    updatedAt: Optional[str]
+    production: Production
 
 
 class Manifest(TypedDict):
@@ -198,6 +314,8 @@ class Submission(TypedDict):
     notes: Optional[str]
     credit: Optional[str]
     rights: str
+    #: What the submitter sent as metadata, e.g. { fitCheck }
+    metadata: Optional[Dict[str, Any]]
     status: Literal["pending", "reviewing", "approved", "rejected", "withdrawn"]
     review: Optional[SubmissionReview]
     createdAt: Optional[str]
@@ -372,6 +490,8 @@ class _ErrorErrorRequired(TypedDict):
 
 
 class ErrorError(_ErrorErrorRequired, total=False):
+    #: Which rule failed, when there is a specific one. Branch on this, not on message.
+    reason: Literal["MISSING_SCOPE", "NO_SUBMIT_ACCESS", "ENTITY_NOT_FOUND", "URL_NOT_FETCHABLE", "FILE_TOO_LARGE", "UNSUPPORTED_FORMAT", "TOO_MANY_PENDING", "IDEMPOTENCY_KEY_REUSED", "METADATA_TOO_LARGE"]
     #: Validation problems, if any
     issues: List[Any]
 
@@ -402,12 +522,35 @@ class SubmitInput(_SubmitInputRequired, total=False):
     audioRole: Literal["voice", "sfx", "music", "ambience"]
     notes: str
     credit: str
+    #: Context for the reviewer, e.g. { fitCheck }. JSON, at most 16KB. Not applied to canon.
+    metadata: SubmitInputMetadata
+    #: Same key, same submitter, same universe: returns the first submission instead of a second. Over REST, send the Idempotency-Key header.
+    idempotencyKey: str
 
 
 class SubmitInputProposedEntity(TypedDict):
     name: str
     kind: Literal["person", "place", "thing", "faction", "event", "lore", "species", "vehicle", "technology", "organization", "moodboard", "style_pack"]
     description: str
+
+
+class SubmitInputMetadata(TypedDict, total=False):
+    """Context for the reviewer, e.g. { fitCheck }. JSON, at most 16KB. Not applied to canon."""
+
+    fitCheck: SubmitInputMetadataFitCheck
+
+
+_SubmitInputMetadataFitCheckKw = TypedDict("_SubmitInputMetadataFitCheckKw", {"pass": "bool"})
+
+
+class SubmitInputMetadataFitCheck(_SubmitInputMetadataFitCheckKw, total=False):
+    overlapPairs: int
+    tries: int
+    gearBone: Optional[str]
+    gear: Optional[str]
+    renders: List[str]
+    tool: str
+    reportUrl: str
 
 
 class _BuyLicenseInputRequired(TypedDict):

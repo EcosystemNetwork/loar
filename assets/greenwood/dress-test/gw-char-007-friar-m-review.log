@@ -1,0 +1,40 @@
+13:28:57 | INFO: Data are loaded, start creating Blender stuff
+13:28:57 | INFO: Blender create Mesh node tripo_node_87750a7b-b15b-4c0c-8fbe-0d155
+13:28:57 | INFO: Blender create Mesh node tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a
+13:28:57 | INFO: Blender create Mesh node tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a.001
+13:28:57 | INFO: Blender create Mesh node tripo_node_87750a7b-b15b-4c0c-8fbe-0d155.005
+13:28:58 | INFO: Blender create Mesh node tripo_node_87750a7b-b15b-4c0c-8fbe-0d155.003
+13:28:58 | INFO: Blender create Mesh node tripo_mesh_e6b44ace-b179-4aff-8cb5-3151223a0965
+13:28:58 | INFO: Blender create Mesh node tripo_mesh_501ccae1-d758-4310-b52d-2ea1081dbf21
+13:28:58 | INFO: glTF import finished in 0.97s
+/home/god/Desktop/loar/loar-greenwood/scripts/greenwood-models/review.py:20: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
+00:04.607  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/a0.png'
+00:04.953  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/a1.png'
+00:05.296  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/a2.png'
+00:05.656  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/a3.png'
+00:05.995  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/a4.png'
+00:06.348  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/a5.png'
+00:06.687  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/a6.png'
+00:07.065  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/a7.png'
+00:07.440  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/w0.png'
+00:07.790  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/w1.png'
+00:08.140  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/w2.png'
+00:08.524  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/w3.png'
+00:08.878  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/s0.png'
+00:09.229  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/s1.png'
+00:09.626  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/s2.png'
+00:09.990  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/f0.png'
+00:10.345  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/f1.png'
+00:10.674  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/f2.png'
+00:11.018  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/up.png'
+00:11.350  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/c0.png'
+00:11.658  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/c1.png'
+00:11.976  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/b0.png'
+00:12.402  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/b1.png'
+00:12.765  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/b2.png'
+00:13.089  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/g0.png'
+00:13.402  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-007-friar-m/review/g1.png'
+Blender 5.2.1 LTS (hash 9e2066aef7ef built 2026-08-25 02:12:34)
+
+Blender quit

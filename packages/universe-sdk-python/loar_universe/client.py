@@ -19,6 +19,7 @@ from .types import (
     Manifest,
     ManifestEntity,
     Offer,
+    ProductionReport,
     RoyaltyReport,
     Submission,
     Upload,
@@ -33,17 +34,29 @@ USER_AGENT = "loar-universe-python/0.1.0"
 
 
 class LoarApiError(Exception):
-    """An error response. ``code`` is the server's code, e.g. ``FORBIDDEN``."""
+    """An error response. ``code`` is the server's code, e.g. ``FORBIDDEN``;
+    ``reason``, when set, says which rule failed, e.g. ``URL_NOT_FETCHABLE``."""
 
-    def __init__(self, status: int, code: str, message: str, issues: Optional[list] = None):
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        message: str,
+        issues: Optional[list] = None,
+        reason: Optional[str] = None,
+    ):
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
         self.issues = issues
+        self.reason = reason
 
     def __repr__(self) -> str:
-        return f"LoarApiError(status={self.status}, code={self.code!r}, message={self.message!r})"
+        return (
+            f"LoarApiError(status={self.status}, code={self.code!r}, "
+            f"reason={self.reason!r}, message={self.message!r})"
+        )
 
 
 @dataclass
@@ -159,14 +172,16 @@ class LoarClient:
 
 def _to_error(res: Response) -> LoarApiError:
     code, message, issues = f"HTTP_{res.status}", f"Request failed with {res.status}", None
+    reason = None
     try:
         err = (res.json() or {}).get("error") or {}
         code = err.get("code", code)
         message = err.get("message", message)
         issues = err.get("issues")
+        reason = err.get("reason")
     except (ValueError, AttributeError):
         pass
-    return LoarApiError(res.status, code, message, issues)
+    return LoarApiError(res.status, code, message, issues, reason)
 
 
 def _quote(value: str) -> str:
@@ -211,6 +226,30 @@ class Universe:
             return ManifestResult(not_modified=True, etag=etag)
         return ManifestResult(
             not_modified=False, etag=res.headers.get("etag"), manifest=cast(Manifest, res.json())
+        )
+
+    def production(
+        self,
+        *,
+        kinds: Optional[List[str]] = None,
+        missing: Optional[List[str]] = None,
+        incomplete_only: bool = False,
+    ) -> ProductionReport:
+        """
+        Production status of every entity: which stages (reference, model, rig,
+        gear) are done, missing, blocked or in review, and what to make next.
+        """
+        return cast(
+            ProductionReport,
+            self._c._json(
+                "GET",
+                f"{self._base}/production",
+                query={
+                    "kinds": ",".join(kinds) if kinds else None,
+                    "missing": ",".join(missing) if missing else None,
+                    "incomplete": "1" if incomplete_only else None,
+                },
+            ),
         )
 
     def entity(self, entity_id: str) -> ManifestEntity:

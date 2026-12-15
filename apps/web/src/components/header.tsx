@@ -10,6 +10,7 @@
 import { Link, useMatchRoute, useRouterState } from '@tanstack/react-router';
 import { WalletConnectButton } from '@/components/wallet-connect-button';
 import { LoarBalance } from './LoarBalance';
+import { LoarLogo } from './LoarLogo';
 import { NotificationBell } from './social/NotificationBell';
 import { Button } from './ui/button';
 import {
@@ -55,15 +56,11 @@ export default function Header() {
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/80 backdrop-blur-lg">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4 lg:px-6">
         {/* ── Left: Logo + Nav ── */}
-        <div className="flex items-center gap-4 min-w-0">
+        <div className="flex items-center gap-6 min-w-0">
           {/* Auth pages carry their own large logo — don't show two. */}
           {!onAuthPage && (
-            <Link to="/" className="shrink min-w-0">
-              <img
-                src="/loarIconTextLogo.png"
-                alt="LOAR"
-                className="h-7 w-auto max-w-full object-contain"
-              />
+            <Link to="/" className="shrink-0" aria-label="LOAR home">
+              <LoarLogo />
             </Link>
           )}
 
@@ -72,14 +69,14 @@ export default function Header() {
               <Link
                 key={to}
                 to={to as any}
-                className="relative px-2.5 py-1.5 text-[13px] font-medium tracking-wide transition-colors text-muted-foreground hover:text-foreground [&.active]:text-foreground"
+                className="relative px-3 py-1.5 text-sm font-medium transition-colors text-muted-foreground hover:text-foreground [&.active]:text-foreground"
                 activeProps={{ className: 'active group' }}
               >
                 {({ isActive }: { isActive: boolean }) => (
                   <>
                     {label}
                     {isActive && (
-                      <span className="absolute bottom-0 left-2.5 right-2.5 h-[2px] bg-primary rounded-full" />
+                      <span className="absolute -bottom-[11px] left-3 right-3 h-[2px] bg-primary rounded-full" />
                     )}
                   </>
                 )}
@@ -135,6 +132,14 @@ export default function Header() {
             {signedIn && <LoarBalance />}
             {signedIn && <NotificationBell />}
             <WalletConnectButton size="sm" />
+            {!signedIn && (
+              <Link
+                to="/create"
+                className="hidden sm:inline-flex h-8 items-center px-4 rounded-full bg-primary text-primary-foreground text-[13px] font-semibold hover:bg-primary/90 transition-colors"
+              >
+                Start creating
+              </Link>
+            )}
             <Button
               variant="ghost"
               size="icon"

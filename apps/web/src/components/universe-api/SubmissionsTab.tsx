@@ -23,6 +23,77 @@ const KIND_LABEL: Record<Submission['kind'], string> = {
   entity: 'New entity',
 };
 
+interface FitCheck {
+  pass?: boolean;
+  overlapPairs?: number;
+  tries?: number;
+  gearBone?: string | null;
+  gear?: string | null;
+  renders?: string[];
+  tool?: string;
+  reportUrl?: string;
+}
+
+const isHttps = (v: unknown): v is string => typeof v === 'string' && v.startsWith('https://');
+
+/** A fit-check report sent with a model, shown so the owner can judge the fit. */
+function FitCheckPanel({ s }: { s: Submission }) {
+  const fit = (s.metadata as { fitCheck?: FitCheck } | null)?.fitCheck;
+  if (!fit || typeof fit !== 'object') return null;
+  const renders = (Array.isArray(fit.renders) ? fit.renders : []).filter(isHttps).slice(0, 12);
+  const facts: Array<[string, string]> = [];
+  if (typeof fit.overlapPairs === 'number') facts.push(['Overlaps', String(fit.overlapPairs)]);
+  if (typeof fit.tries === 'number') facts.push(['Tries', String(fit.tries)]);
+  if (fit.gear) facts.push(['Gear', String(fit.gear)]);
+  if (fit.gearBone) facts.push(['Bone', String(fit.gearBone)]);
+  return (
+    <div className="space-y-2 rounded-md border p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">Fit check</span>
+        <Badge variant={fit.pass ? 'secondary' : 'destructive'}>
+          {fit.pass ? 'Passed' : 'Did not pass'}
+        </Badge>
+        {fit.tool && <span className="text-xs text-muted-foreground">by {String(fit.tool)}</span>}
+        {isHttps(fit.reportUrl) && (
+          <a
+            href={fit.reportUrl}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="inline-flex items-center gap-1 text-xs underline"
+          >
+            Full report <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
+      </div>
+      {facts.length > 0 && (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
+          {facts.map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="font-mono">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {renders.length > 0 && (
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {renders.map((src) => (
+            <a key={src} href={src} target="_blank" rel="noreferrer noopener">
+              <img
+                src={src}
+                alt="Fit-check render"
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="aspect-square w-full rounded border bg-muted object-cover"
+              />
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Preview({ s }: { s: Submission }) {
   if (!s.url) return null;
   const looksLikeModel = s.kind === 'model' || /\.(glb|gltf)(\?|$)/i.test(s.url);
@@ -123,6 +194,7 @@ function SubmissionCard({ universeId, s }: { universeId: string; s: Submission }
           </p>
         )}
         {s.notes && <p className="whitespace-pre-wrap text-sm">“{s.notes}”</p>}
+        <FitCheckPanel s={s} />
 
         {s.status === 'pending' ? (
           <div className="space-y-3 border-t pt-3">

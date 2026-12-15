@@ -14,6 +14,9 @@ import { universeApiRouter } from '../routers/universeApi/universeApi.routes';
 import { ENTITY_KINDS } from '../routers/entities/entities.types';
 import { COVERED_KINDS } from '../services/universe-api/terms';
 import { WEBHOOK_EVENTS } from '../services/universe-api/webhooks';
+import { GEAR_SLOTS } from '../services/universe-api/gear';
+import { PIPELINES, PRODUCTION_STAGES, STAGE_STATUSES } from '../services/universe-api/production';
+import { ERROR_REASONS } from '../services/universe-api/errors';
 import {
   DAILY_UPLOAD_BYTES,
   MAX_UPLOAD_BYTES,
@@ -110,6 +113,102 @@ const ManifestModel = z
   })
   .meta({ id: 'ManifestModel' });
 
+const GearMount = z
+  .object({
+    bone: z.string(),
+    position: z.tuple([z.number(), z.number(), z.number()]).describe('Metres, bone space'),
+    rotation: z
+      .tuple([z.number(), z.number(), z.number(), z.number()])
+      .describe('Quaternion [x, y, z, w]'),
+    scale: z.number(),
+    calibrated: z.boolean().describe('false: a slot default, not yet checked on a body'),
+  })
+  .meta({ id: 'GearMount' });
+
+export const ManifestGear = z
+  .object({
+    slot: z.enum(GEAR_SLOTS),
+    fit: z.enum(['rigid', 'skinned']),
+    size: z.tuple([z.number(), z.number()]).describe('Inventory grid cells [w, h]'),
+    iconUrl: nullableString,
+    bodyTypes: z.array(z.string()).describe('["any"] or body types like brawler-m'),
+    skeleton: nullableString,
+    mounts: z
+      .object({
+        stowed: GearMount.nullable(),
+        held: GearMount.nullable(),
+        byBodyType: z.record(
+          z.string(),
+          z.object({ stowed: GearMount.nullable(), held: GearMount.nullable() })
+        ),
+      })
+      .nullable()
+      .describe('Rigid gear only'),
+    grip: z.tuple([z.number(), z.number(), z.number()]).nullable(),
+    fits: z.record(
+      z.string(),
+      z.object({
+        status: z.enum(['pass', 'fail']),
+        fittedModelUrl: nullableString,
+        checkedAt: nullableString,
+        reportUrl: nullableString,
+      })
+    ),
+  })
+  .meta({ id: 'ManifestGear' });
+
+const Stage = z.enum(PRODUCTION_STAGES);
+const StageStatus = z.enum(STAGE_STATUSES);
+
+export const Production = z
+  .object({
+    pipeline: z
+      .enum(PIPELINES)
+      .describe(
+        'character (person): reference, model, rig. item (thing, vehicle): model, plus gear if it has a slot. place: reference, model optional. none: no assets expected'
+      ),
+    stages: z.partialRecord(
+      Stage,
+      z.object({
+        status: StageStatus.describe(
+          'done; missing (work on it); blocked (an earlier stage first); in_review (a submission is waiting for the owner); needs_check (exists but cannot be verified)'
+        ),
+        required: z.boolean().describe('false: optional, does not hold back complete'),
+        detail: nullableString,
+        blockedBy: Stage.nullable(),
+      })
+    ),
+    missing: z.array(Stage).describe('Required stages not done, in pipeline order'),
+    next: Stage.nullable().describe('The first stage that can be worked on now'),
+    complete: z.boolean(),
+    skeleton: nullableString.describe('Bone-name standard, e.g. tripo-biped-41'),
+    skeletonSource: z.enum(['declared', 'inferred']).nullable(),
+    gear: z
+      .object({
+        slot: z.string(),
+        fit: z.enum(['rigid', 'skinned']).nullable(),
+        size: z.tuple([z.number(), z.number()]).nullable().describe('Inventory grid cells [w, h]'),
+        source: z.enum(['gear', 'catalog']),
+        mountsCalibrated: z
+          .boolean()
+          .nullable()
+          .describe('Rigid only: every mount was checked on a body'),
+        fitsPassed: z.number(),
+        fitsNeeded: z.number(),
+      })
+      .nullable(),
+    factory: z
+      .object({
+        stage: nullableString,
+        status: nullableString,
+        submissionId: nullableString,
+        reportUrl: nullableString,
+        updatedAt: nullableString,
+      })
+      .nullable(),
+  })
+  .meta({ id: 'Production' });
+
 export const ManifestEntity = z
   .object({
     id: z.string(),
@@ -134,13 +233,39 @@ export const ManifestEntity = z
         model: ManifestModel.nullable(),
         voiceSampleUrl: nullableString,
         audio: z.array(z.object({ url: z.string(), role: z.string(), title: nullableString })),
+        gear: ManifestGear.nullable(),
       })
       .nullable()
       .describe('null when your access does not include assets, or terms are not accepted'),
     contributors: z.array(z.object({ uid: z.string(), credit: nullableString })),
+    production: Production,
     updatedAt: nullableString,
   })
   .meta({ id: 'ManifestEntity' });
+
+export const ProductionReport = z
+  .object({
+    universeId: z.string(),
+    version: z.string().describe('The manifest version this was computed from'),
+    generatedAt: z.string(),
+    summary: z.object({
+      entities: z.number(),
+      complete: z.number(),
+      stages: z.record(Stage, z.record(StageStatus, z.number())),
+      next: z.record(Stage, z.number()),
+    }),
+    entities: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        kind: z.string(),
+        updatedAt: nullableString,
+        production: Production,
+      })
+    ),
+    truncated: z.boolean(),
+  })
+  .meta({ id: 'ProductionReport' });
 
 export const Manifest = z
   .object({
@@ -192,6 +317,10 @@ export const Submission = z
     notes: nullableString,
     credit: nullableString,
     rights: z.string(),
+    metadata: z
+      .record(z.string(), z.unknown())
+      .nullable()
+      .describe('What the submitter sent as metadata, e.g. { fitCheck }'),
     status: z.enum(['pending', 'reviewing', 'approved', 'rejected', 'withdrawn']),
     review: z
       .object({
@@ -323,6 +452,12 @@ export const ApiError = z
   .object({
     error: z.object({
       code: z.string().describe('tRPC error code, e.g. FORBIDDEN, NOT_FOUND, CONFLICT'),
+      reason: z
+        .enum(ERROR_REASONS)
+        .optional()
+        .describe(
+          'Which rule failed, when there is a specific one. Branch on this, not on message.'
+        ),
       message: z.string(),
       issues: z.array(z.unknown()).optional().describe('Validation problems, if any'),
     }),
@@ -347,6 +482,7 @@ export interface RouteSpec {
   /** Raw file body instead of JSON. */
   binaryBody?: boolean;
   query?: Array<{ name: string; description: string; schema: Record<string, unknown> }>;
+  headers?: Array<{ name: string; description: string; schema: Record<string, unknown> }>;
   status: number;
   response: z.ZodType | null;
   array?: boolean;
@@ -397,6 +533,35 @@ export const ROUTES: RouteSpec[] = [
     status: 200,
     response: Manifest,
     extra: { '304': 'Not modified since the ETag you sent' },
+  },
+  {
+    method: 'get',
+    path: '/:id/production',
+    operationId: 'getProduction',
+    summary: 'Production status of every entity: what is done, missing, blocked, or in review',
+    description:
+      'For asset factories. No canon text or asset URLs, so it is cheap to poll. The summary counts every entity; the list is filtered.',
+    scope: 'universes.read',
+    tag: 'Read',
+    query: [
+      {
+        name: 'kinds',
+        description: 'Comma-separated entity kinds, e.g. person,thing',
+        schema: { type: 'string' },
+      },
+      {
+        name: 'missing',
+        description: 'Comma-separated stages; only entities missing one of them',
+        schema: { type: 'string' },
+      },
+      {
+        name: 'incomplete',
+        description: '1 to list only entities with work left',
+        schema: { type: 'string', enum: ['0', '1'] },
+      },
+    ],
+    status: 200,
+    response: ProductionReport,
   },
   {
     method: 'get',
@@ -456,12 +621,21 @@ export const ROUTES: RouteSpec[] = [
     operationId: 'submit',
     summary: 'Submit an image, model, audio, or a new entity for review',
     description:
-      'Nothing reaches canon until the owner approves it. Send `url` or `dataBase64` (≤12MB); for bigger files use POST /uploads first.',
+      'Nothing reaches canon until the owner approves it. Send `url` or `dataBase64` (≤12MB); for bigger files use POST /uploads first. A `url` is checked: it must answer 2xx without a redirect and be at most 100MB. Send an Idempotency-Key header to make retries safe: the same key returns the first submission with 200 and `Idempotent-Replayed: true`.',
     scope: 'universes.submit',
     tag: 'Submissions',
     bodyFrom: 'submit',
+    headers: [
+      {
+        name: 'Idempotency-Key',
+        description:
+          'Up to 200 printable ASCII characters, e.g. the file content hash. Scoped to you and this universe. Reusing a key for a different body is 409 IDEMPOTENCY_KEY_REUSED.',
+        schema: { type: 'string', maxLength: 200 },
+      },
+    ],
     status: 201,
     response: Submission,
+    extra: { '200': 'Replay: this Idempotency-Key already made the submission in the body' },
   },
   {
     method: 'get',
@@ -652,7 +826,11 @@ const COMPONENTS: z.ZodType[] = [
   LicenseBlock,
   AccessSummary,
   ManifestModel,
+  GearMount,
+  ManifestGear,
+  Production,
   ManifestEntity,
+  ProductionReport,
   Manifest,
   Submission,
   Grant,
@@ -727,6 +905,15 @@ export function buildOpenApiDocument(): Json {
         schema: q.schema as never,
       });
     }
+    for (const h of route.headers ?? []) {
+      params.push({
+        name: h.name,
+        in: 'header',
+        required: false,
+        description: h.description,
+        schema: h.schema as never,
+      });
+    }
     const body = bodySchema(route);
     const ok = route.response ? jsonSchema(route.response, 'output') : null;
     const responses: Json = {
@@ -749,7 +936,11 @@ export function buildOpenApiDocument(): Json {
       },
     };
     for (const [code, description] of Object.entries(route.extra ?? {})) {
-      responses[code] = { description };
+      // A second 2xx (e.g. an idempotent replay) has the same body.
+      const sameBody = ok && code.startsWith('2') && code !== '204';
+      responses[code] = sameBody
+        ? { description, content: { 'application/json': { schema: ok } } }
+        : { description };
     }
     const op: Json = {
       operationId: route.operationId,
@@ -818,6 +1009,7 @@ export type _DriftChecks = [
   Check<Same<z.infer<typeof AccessSummary>, Out['access']>>,
   Check<Same<z.infer<typeof Manifest>, Out['manifest']>>,
   Check<Same<z.infer<typeof ManifestEntity>, Out['entity']>>,
+  Check<Same<z.infer<typeof ProductionReport>, Out['production']>>,
   Check<Same<z.infer<typeof LicenseBlock>, Out['acceptTerms']>>,
   Check<Same<z.infer<typeof Grant>, Out['requestAccess']>>,
   Check<Same<z.infer<typeof Submission>, Out['submit']>>,

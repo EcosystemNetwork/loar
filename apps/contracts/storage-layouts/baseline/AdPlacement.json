@@ -89,7 +89,7 @@
       "type": "t_mapping(t_address,t_uint256)"
     },
     {
-      "astId": 2036,
+      "astId": 2049,
       "contract": "src/revenue/AdPlacement.sol:AdPlacement",
       "label": "bidPlacedAt",
       "offset": 0,
@@ -97,24 +97,97 @@
       "type": "t_mapping(t_uint256,t_uint256)"
     },
     {
-      "astId": 2914,
+      "astId": 3132,
+      "contract": "src/revenue/AdPlacement.sol:AdPlacement",
+      "label": "activeSponsorshipOfSlot",
+      "offset": 0,
+      "slot": "11",
+      "type": "t_mapping(t_uint256,t_uint256)"
+    },
+    {
+      "astId": 3137,
       "contract": "src/revenue/AdPlacement.sol:AdPlacement",
       "label": "__gap",
       "offset": 0,
-      "slot": "11",
-      "type": "t_array(t_uint256)50_storage"
+      "slot": "12",
+      "type": "t_array(t_uint256)49_storage"
+    },
+    {
+      "astId": 188,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
+      "label": "openzeppelin.storage.Initializable._initialized",
+      "offset": 0,
+      "slot": "108904022758810753673719992590105913556127789646572562039383141376366747609600",
+      "type": "erc7201(openzeppelin.storage.Initializable)::t_uint64"
+    },
+    {
+      "astId": 189,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
+      "label": "openzeppelin.storage.Initializable._initializing",
+      "offset": 8,
+      "slot": "108904022758810753673719992590105913556127789646572562039383141376366747609600",
+      "type": "erc7201(openzeppelin.storage.Initializable)::t_bool"
+    },
+    {
+      "astId": 190,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/access/OwnableUpgradeable.sol:OwnableUpgradeable",
+      "label": "openzeppelin.storage.Ownable._owner",
+      "offset": 0,
+      "slot": "65173360639460082030725920392146925864023520599682862633725751242436743107328",
+      "type": "erc7201(openzeppelin.storage.Ownable)::t_address"
+    },
+    {
+      "astId": 192,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
+      "label": "openzeppelin.storage.ReentrancyGuard._status",
+      "offset": 0,
+      "slot": "70319816728846589445362000750570655803700195216363692647688146666176345628416",
+      "type": "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256"
+    },
+    {
+      "astId": 191,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/PausableUpgradeable.sol:PausableUpgradeable",
+      "label": "openzeppelin.storage.Pausable._paused",
+      "offset": 0,
+      "slot": "92891662540554778686986514950364265630913525426840345632122912437671245656832",
+      "type": "erc7201(openzeppelin.storage.Pausable)::t_bool"
     }
   ],
   "types": {
+    "erc7201(openzeppelin.storage.Initializable)::t_bool": {
+      "encoding": "inplace",
+      "label": "bool",
+      "numberOfBytes": "1"
+    },
+    "erc7201(openzeppelin.storage.Initializable)::t_uint64": {
+      "encoding": "inplace",
+      "label": "uint64",
+      "numberOfBytes": "8"
+    },
+    "erc7201(openzeppelin.storage.Ownable)::t_address": {
+      "encoding": "inplace",
+      "label": "address",
+      "numberOfBytes": "20"
+    },
+    "erc7201(openzeppelin.storage.Pausable)::t_bool": {
+      "encoding": "inplace",
+      "label": "bool",
+      "numberOfBytes": "1"
+    },
+    "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256": {
+      "encoding": "inplace",
+      "label": "uint256",
+      "numberOfBytes": "32"
+    },
     "t_address": {
       "encoding": "inplace",
       "label": "address",
       "numberOfBytes": "20"
     },
-    "t_array(t_uint256)50_storage": {
+    "t_array(t_uint256)49_storage": {
       "encoding": "inplace",
-      "label": "uint256[50]",
-      "numberOfBytes": "1600",
+      "label": "uint256[49]",
+      "numberOfBytes": "1568",
       "base": "t_uint256"
     },
     "t_array(t_uint256)dyn_storage": {

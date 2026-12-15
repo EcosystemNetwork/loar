@@ -1,0 +1,44 @@
+13:26:01 | INFO: Data are loaded, start creating Blender stuff
+13:26:01 | INFO: Blender create Mesh node tripo_node_ea91e775-d591-4833-9cf5-b9a29
+13:26:01 | INFO: Blender create Mesh node tripo_mesh_528e139c-6e2d-44fe-9b83-b779fc8ac0b9
+13:26:01 | INFO: Blender create Mesh node tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a
+13:26:01 | INFO: Blender create Mesh node tripo_mesh_f75a7cee-095d-436e-9816-3b6e872ac93a.001
+13:26:01 | INFO: Blender create Mesh node tripo_node_ea91e775-d591-4833-9cf5-b9a29.005
+13:26:02 | INFO: Blender create Mesh node tripo_node_ea91e775-d591-4833-9cf5-b9a29.003
+13:26:02 | INFO: Blender create Mesh node tripo_mesh_3e49509d-8b13-483c-b04a-03e5beb96fc9
+13:26:02 | INFO: Blender create Mesh node tripo_mesh_e6b44ace-b179-4aff-8cb5-3151223a0965
+13:26:02 | INFO: Blender create Mesh node tripo_mesh_501ccae1-d758-4310-b52d-2ea1081dbf21
+13:26:02 | INFO: Blender create Mesh node tripo_mesh_4d866c56-0a84-429a-ad3f-e61936de942f
+13:26:02 | INFO: Blender create Mesh node tripo_mesh_7ee74be9-04f7-4c69-adba-32d578d99812
+13:26:02 | INFO: glTF import finished in 1.26s
+/home/god/Desktop/loar/loar-greenwood/scripts/greenwood-models/review.py:20: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
+00:07.452  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/a0.png'
+00:08.068  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/a1.png'
+00:08.603  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/a2.png'
+00:09.117  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/a3.png'
+00:09.698  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/a4.png'
+00:10.269  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/a5.png'
+00:10.901  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/a6.png'
+00:11.542  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/a7.png'
+00:12.193  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/w0.png'
+00:12.688  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/w1.png'
+00:13.129  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/w2.png'
+00:13.562  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/w3.png'
+00:14.075  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/s0.png'
+00:14.583  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/s1.png'
+00:15.096  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/s2.png'
+00:15.511  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/f0.png'
+00:15.869  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/f1.png'
+00:16.276  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/f2.png'
+00:16.737  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/up.png'
+00:17.176  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/c0.png'
+00:17.596  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/c1.png'
+00:18.032  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/b0.png'
+00:18.478  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/b1.png'
+00:18.893  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/b2.png'
+00:19.285  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/g0.png'
+00:19.685  render           | Saved: '/home/god/Desktop/loar/loar/assets/greenwood/dress-test/gw-char-001-archer-f/review/g1.png'
+Blender 5.2.1 LTS (hash 9e2066aef7ef built 2026-08-25 02:12:34)
+
+Blender quit

@@ -21,6 +21,8 @@ Sign in at [loar.fun/settings/api-keys?tab=agents](https://loar.fun/settings/api
 | `universes.manage`  | Owner only: review submissions, grant and revoke access, change the API settings.                              |
 | `universes.license` | Buy a license offer and report royalties. You pay on-chain from your own wallet; LOAR only checks the payment. |
 
+A tool that only sends work back (a fit checker, an exporter) needs one scope: `universes.submit`. Untick everything else when you mint it, and add `universes.read` only if the tool also reads the manifest. The scope is not enough on its own: the key's wallet must also be allowed to submit to that universe, as a team member, through a grant with `submit`, or because the owner opened submissions. Otherwise `POST …/submissions` answers `403` with reason `NO_SUBMIT_ACCESS`; ask with `POST …/access-requests` and `{ "wantSubmit": true }`.
+
 Send the key on every request as `Authorization: Bearer loar_…` or `X-API-Key: loar_…`. Keys are stored hashed and shown once, so keep yours out of your game build and your repo. Call the API from your build tools or a backend. Browsers on other sites are blocked by CORS.
 
 ## Sandbox
@@ -119,6 +121,7 @@ If you build with an AI agent, have it show you the summary and accept only what
 | -------- | ----------------------------------------- | ------------------- |
 | `GET`    | `/v1/universes/:id`                       | `universes.read`    |
 | `GET`    | `/v1/universes/:id/manifest`              | `universes.read`    |
+| `GET`    | `/v1/universes/:id/production`            | `universes.read`    |
 | `GET`    | `/v1/universes/:id/entities/:entityId`    | `universes.read`    |
 | `POST`   | `/v1/universes/:id/terms/accept`          | `universes.read`    |
 | `GET`    | `/v1/universes/:id/offers`                | `universes.read`    |
@@ -138,9 +141,21 @@ If you build with an AI agent, have it show you the summary and accept only what
 | `DELETE` | `/v1/universes/:id/webhooks/:hookId`      | `universes.read`    |
 | `POST`   | `/v1/universes/:id/webhooks/:hookId/test` | `universes.read`    |
 
-Errors come back as `{"error":{"code":"FORBIDDEN","message":"..."}}` with the matching HTTP status. Each key gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE).
+Errors come back as `{"error":{"code":"FORBIDDEN","reason":"MISSING_SCOPE","message":"..."}}` with the matching HTTP status. `code` is always there. `reason` is there when one specific rule failed; branch on it, not on `message`:
 
-Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `entity`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
+| `reason`                 | Status | Means                                                                                     |
+| ------------------------ | ------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `MISSING_SCOPE`          | 403    | The key lacks the scope this call needs.                                                  |
+| `NO_SUBMIT_ACCESS`       | 403    | The key's wallet may read this universe but not submit to it.                             |
+| `ENTITY_NOT_FOUND`       | 404    | `entityId` is not in this universe.                                                       |
+| `URL_NOT_FETCHABLE`      | 400    | LOAR could not fetch `url`: an error status, a redirect, a timeout, or a private address. |
+| `FILE_TOO_LARGE`         | 413    | Over 100MB (12MB for `dataBase64`).                                                       |
+| `UNSUPPORTED_FORMAT`     | 415    | The file type is not allowed, or `url` serves a web page rather than the file.            |
+| `TOO_MANY_PENDING`       | 429    | You already have 25 submissions waiting in this universe.                                 |
+| `IDEMPOTENCY_KEY_REUSED` | 409    | This `Idempotency-Key` was used for a different body.                                     |
+| `METADATA_TOO_LARGE`     | 413    | `metadata` is over 16KB.                                                                  | Each key gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE). |
+
+Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `production`, `entity`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
 
 ## The manifest
 
@@ -246,6 +261,87 @@ Notes:
 - Relation types: `allied_with`, `enemy_of`, `member_of`, `located_in`, `created_by`, `owns`, `related_to`, `appears_in`, `rules`, `uses`.
 - The manifest holds at most 1,000 entities. `truncated: true` means there were more. Use `kinds` to split the pull.
 
+## Production status
+
+Every entity in the manifest (and from `GET …/entities/:entityId`) has a `production` block that says where it stands in the asset pipeline. It's built for asset factories and outsourcers: what's done, what's missing, what's blocked, what's waiting for the owner, and what to make next. It's computed from what is stored on every read, never guessed from an empty list.
+
+```jsonc
+"production": {
+  "pipeline": "character",
+  "stages": {
+    "reference": { "status": "missing", "required": true, "detail": "no portrait or reference sheet", "blockedBy": null },
+    "model":     { "status": "in_review", "required": true, "detail": "a submission is waiting for the owner", "blockedBy": null },
+    "rig":       { "status": "blocked", "required": true, "detail": "needs model first", "blockedBy": "model" }
+  },
+  "missing": ["reference", "model", "rig"],
+  "next": "reference",
+  "complete": false,
+  "skeleton": null,
+  "skeletonSource": null,
+  "gear": null,
+  "factory": null
+}
+```
+
+| Pipeline    | Kinds              | Stages                                                            |
+| ----------- | ------------------ | ----------------------------------------------------------------- |
+| `character` | `person`           | `reference`, `model`, `rig`                                       |
+| `item`      | `thing`, `vehicle` | `model`, plus `gear` when the item has an equipment slot          |
+| `place`     | `place`            | `reference`, and `model` (optional: doesn't hold back `complete`) |
+| `none`      | everything else    | none                                                              |
+
+| Status        | Meaning                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| `done`        | It exists. `detail` says what, e.g. `reference sheet` or `biped, skeleton tripo-biped-41`. |
+| `missing`     | Nothing yet, and nothing stops you making it.                                              |
+| `blocked`     | An earlier stage comes first (`blockedBy`). A rig needs a model.                           |
+| `in_review`   | A submission for it is waiting for the owner. Owners see everyone's; you see your own.     |
+| `needs_check` | It exists but can't be verified, e.g. a rig whose skeleton is unknown.                     |
+
+- `next` is the first stage that's `missing` or `needs_check`. It's null when everything left is done, blocked or in review.
+- `skeleton` names the rig's bone standard. `declared` means the owner stored it. `inferred` means LOAR worked it out: a Tripo biped rig is `tripo-biped-41` (41 joints, no fingers).
+- `gear` is `{ slot, fit, size, source }` for equippable items. Slots: `head`, `torso`, `arms`, `hands`, `legs`, `feet`, `back`, `quiver`, `main_hand`, `off_hand`, `ranged`. `source: "catalog"` means only the slot is known yet, so the `gear` stage is missing until fit (`rigid` or `skinned`) and inventory size are set.
+- `factory` is what a factory last reported, once one of its submissions was approved: `{ stage, status, submissionId, reportUrl, updatedAt }`.
+- A character's empty equipment list is never work: characters can start with no gear.
+
+### Gear
+
+Equippable items carry their full spec in `assets.gear` (and only for callers with asset access):
+
+```jsonc
+"gear": {
+  "slot": "main_hand",
+  "fit": "rigid",                         // rigid: parented to one bone; skinned: weighted to the skeleton
+  "size": [1, 2],                         // inventory grid cells [w, h], in a 10x4 grid
+  "iconUrl": "https://…",
+  "bodyTypes": ["any"],                   // or e.g. ["brawler-m", "brawler-f"]
+  "skeleton": "tripo-biped-41",
+  "mounts": {                             // rigid only
+    "stowed": { "bone": "Pelvis", "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": 1, "calibrated": false },
+    "held":   { "bone": "R_Hand", "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": 1, "calibrated": false },
+    "byBodyType": {}                      // per-body-type overrides, same shape
+  },
+  "grip": null,                           // rigid only: model-space point that sits in the hand
+  "fits": { "archer-f": { "status": "pass", "fittedModelUrl": "https://…", "checkedAt": "…", "reportUrl": "https://…" } }
+}
+```
+
+- Positions are metres in the bone's local space, and rotations are quaternions `[x, y, z, w]`.
+- `calibrated: false` means the mount names the right bone, but its offsets are a slot default that nobody has checked on a body yet.
+- Body types are `archer`, `brawler`, `rogue`, `friar` and `ranger`, each `-f` or `-m`.
+- The `gear` production stage is `missing` until slot, fit and size are stored.
+  - Rigid gear: the stage is `needs_check` until every mount is calibrated.
+  - Skinned gear: the stage is `needs_check` until at least one body type has a passing fit.
+- `production.gear` adds `mountsCalibrated`, `fitsPassed` and `fitsNeeded`, so a factory can tell how much fitting is left.
+
+To see the whole universe at once without canon text or asset URLs:
+
+```
+GET /v1/universes/:id/production?kinds=person,thing&missing=rig,gear&incomplete=1
+```
+
+It returns `{ universeId, version, generatedAt, summary, entities[], truncated }`. Each entry in `entities` is `{ id, name, kind, updatedAt, production }`. `summary` counts every entity, whatever the filters: `entities`, `complete`, `stages` (per stage, how many are in each status), and `next` (how many entities each stage is the next job for). `version` is the manifest version it came from.
+
 ## Submitting work
 
 ```
@@ -264,9 +360,55 @@ POST /v1/universes/:id/submissions
 | `referenceSlot`  | no                                          | Images: `character`, `outfit`, `prop`, `environment`, or `style`                                                            |
 | `audioRole`      | no                                          | Audio: `voice`, `sfx`, `music`, or `ambience` (default `sfx`)                                                               |
 | `notes`          | no                                          | Anything the owner should know                                                                                              |
+| `metadata`       | no                                          | JSON for the reviewer, up to 16KB. `fitCheck` has a fixed shape and is shown on the review card; see below.                 |
+| `idempotencyKey` | no                                          | Same as the `Idempotency-Key` header. Send one or the other.                                                                |
 | `credit`         | no                                          | How you want to be credited. Defaults to your wallet.                                                                       |
 
 Audio has to target an existing entity. An `entity` submission can carry an image (it becomes the portrait) or a model (it becomes the model), or no file at all.
+
+The response is `201` with the whole submission, including `id` and `status` (`pending` until the owner decides).
+
+A `url` is checked before the submission is stored: LOAR asks for it (`HEAD`, or a one-byte `GET` if the host refuses `HEAD`), and it must answer 2xx without a redirect, be at most 100MB when the host says its size, and not be a web page. LOAR keeps the `url` you sent; it does not copy the file. If your link can expire or be deleted, upload the file with [`POST …/uploads`](#uploading-large-files) and submit the URL that returns instead. The sandbox does not fetch URLs.
+
+Accepted formats: `glb`, `gltf`, `fbx`, `obj`, `usdz`, `vrm` for models (the manifest and LOAR's viewer use GLB, so send GLB if you can); `png`, `jpg`, `jpeg`, `webp`, `gif` for images; `wav`, `mp3`, `ogg`, `flac`, `m4a` for audio.
+
+### Retrying safely
+
+Send an `Idempotency-Key` header (up to 200 printable ASCII characters) to make a submission safe to retry. The same key from the same wallet in the same universe returns the first submission, with `200` instead of `201` and an `Idempotent-Replayed: true` header, and creates nothing. The body must match the first request; a different body with the same key is `409 IDEMPOTENCY_KEY_REUSED`. A good key is the file's content hash: one fitted model, one submission, ever. Keys do not expire, so a replay also returns a submission that was since approved or rejected, with its current status.
+
+### Metadata and fit checks
+
+`metadata` is free JSON for the reviewer. LOAR stores it, returns it on the submission, and never applies it to canon. One key has a fixed shape and is shown on the owner's review card:
+
+```jsonc
+"metadata": {
+  "fitCheck": {
+    "pass": true,                 // required
+    "overlapPairs": 0,
+    "tries": 2,
+    "gear": "bow",
+    "gearBone": "mixamorig:LeftHand",
+    "renders": ["https://…/front.png", "https://…/side.png"],  // https, up to 12, shown as thumbnails
+    "reportUrl": "https://…/report.json",
+    "tool": "3D Factoryline"
+  }
+}
+```
+
+A full fit-check submission, safe to retry:
+
+```bash
+HASH=$(sha256sum equipped.glb | cut -d' ' -f1)
+URL=$(curl -s -X POST "$LOAR/v1/universes/$UNIVERSE/uploads?filename=$ENTITY-$HASH.glb" \
+  -H "Authorization: Bearer $KEY" --data-binary @equipped.glb | jq -r .url)
+curl -s -X POST "$LOAR/v1/universes/$UNIVERSE/submissions" \
+  -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: sha256:$HASH" \
+  -d "{\"kind\":\"model\",\"entityId\":\"$ENTITY\",\"url\":\"$URL\",\"title\":\"Fit-check GLB\",\"rights\":\"original\",
+       \"metadata\":{\"fitCheck\":{\"pass\":true,\"overlapPairs\":0,\"tries\":2,\"gearBone\":\"mixamorig:LeftHand\"}}}"
+```
+
+Then poll `GET …/submissions/:id`, or subscribe to `submission.reviewed`, to learn whether the owner approved it.
 
 ### Uploading large files
 
@@ -283,6 +425,7 @@ URL=$(curl -s -X POST "$LOAR/v1/universes/$UNIVERSE/uploads?filename=ari-rigged.
 - You need `universes.submit` and the right to submit to that universe.
 - `filename` picks the stored type. Allowed: `png`, `jpg`, `jpeg`, `webp`, `gif`, `glb`, `gltf`, `fbx`, `obj`, `usdz`, `vrm`, `wav`, `mp3`, `ogg`, `flac`, `m4a`.
 - An upload is not a submission. Nothing reaches the owner until you `POST …/submissions` with `"url": "<that url>"`.
+- The URL is on LOAR's storage and does not expire, so it is the safest thing to submit. Upload once per file: uploading the same bytes twice counts against the daily allowance twice.
 
 You can have 25 submissions waiting in one universe at a time. `GET /v1/universes/:id/submissions?status=pending` lists yours. `GET …/submissions/:subId` returns one, with `status` and `review` filled in once the owner decides; poll it, or subscribe to `submission.reviewed`. A submission that isn't yours (or, for the owner, isn't in the universe) is `404`. `DELETE …/submissions/:subId` withdraws one that has not been reviewed yet.
 
@@ -554,17 +697,17 @@ Defaults: `publicRead: true`, `publicAssets: false`, `openSubmissions: false`. S
 
 ## Data
 
-| Collection                                                 | Holds                                                                                                            |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `universeApiGrants`                                        | One doc per universe and wallet, id `<universeId>__<wallet>`. Status `pending`, `active`, or `revoked`.          |
-| `universeApiSubmissions`                                   | Submissions and their review outcome.                                                                            |
-| `universeApiTermsAcceptances`                              | One doc per universe, wallet, and termsId. A full copy of the accepted terms, the key used, and the time.        |
-| `universeApiOffers`                                        | License offers: price, length, payout address, terms.                                                            |
-| `universeApiRoyaltyReports`                                | Royalty reports and their verified payments.                                                                     |
-| `contentDeals` (`offerKind: "universe_api"`)               | Licenses bought from offers, each with a frozen copy of its terms. Only these count as a universe license.       |
-| `universeApiWebhooks`                                      | Webhook endpoints: url, events, audience, a nonce the secret is derived from, last delivery. No secrets.         |
-| `universeApiSandboxSubmissions`, `…Licenses`, `…Royalties` | Sandbox records, each with an `expiresAt` 7 days out. Set a Firestore TTL policy on that field to clean them up. |
-| `universeApiUploadQuota`                                   | Bytes uploaded per wallet per UTC day.                                                                           |
-| `cinematicUniverses.gameApi`                               | The owner's settings, including `publicTerms`.                                                                   |
+| Collection                                                 | Holds                                                                                                                                                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `universeApiGrants`                                        | One doc per universe and wallet, id `<universeId>__<wallet>`. Status `pending`, `active`, or `revoked`.                                                             |
+| `universeApiSubmissions`                                   | Submissions and their review outcome. `metadataJson` holds `metadata` as text. Ids starting `idem_` came with an Idempotency-Key (sha256 of universe, wallet, key). |
+| `universeApiTermsAcceptances`                              | One doc per universe, wallet, and termsId. A full copy of the accepted terms, the key used, and the time.                                                           |
+| `universeApiOffers`                                        | License offers: price, length, payout address, terms.                                                                                                               |
+| `universeApiRoyaltyReports`                                | Royalty reports and their verified payments.                                                                                                                        |
+| `contentDeals` (`offerKind: "universe_api"`)               | Licenses bought from offers, each with a frozen copy of its terms. Only these count as a universe license.                                                          |
+| `universeApiWebhooks`                                      | Webhook endpoints: url, events, audience, a nonce the secret is derived from, last delivery. No secrets.                                                            |
+| `universeApiSandboxSubmissions`, `…Licenses`, `…Royalties` | Sandbox records, each with an `expiresAt` 7 days out. Set a Firestore TTL policy on that field to clean them up.                                                    |
+| `universeApiUploadQuota`                                   | Bytes uploaded per wallet per UTC day.                                                                                                                              |
+| `cinematicUniverses.gameApi`                               | The owner's settings, including `publicTerms`.                                                                                                                      |
 
 Access also reads `universeTeamMembers` and `contentDeals`. The code is in `apps/server/src/services/universe-api/`, the router in `apps/server/src/routers/universeApi/`, and the REST mirror in `apps/server/src/routes/universe-api.ts`.
