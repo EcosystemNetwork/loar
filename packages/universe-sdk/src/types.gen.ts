@@ -86,6 +86,44 @@ export type ManifestModel = {
   }>;
 };
 
+export type GearMount = {
+  bone: string;
+  /** Metres, bone space */
+  position: Array<unknown>;
+  /** Quaternion [x, y, z, w] */
+  rotation: Array<unknown>;
+  scale: number;
+  /** false: a slot default, not yet checked on a body */
+  calibrated: boolean;
+};
+
+export type ManifestGear = {
+  slot: 'head' | 'torso' | 'arms' | 'hands' | 'legs' | 'feet' | 'back' | 'quiver' | 'main_hand' | 'off_hand' | 'ranged';
+  fit: 'rigid' | 'skinned';
+  /** Inventory grid cells [w, h] */
+  size: Array<unknown>;
+  iconUrl: string | null;
+  /** ["any"] or body types like brawler-m */
+  bodyTypes: Array<string>;
+  skeleton: string | null;
+  /** Rigid gear only */
+  mounts: {
+    stowed: GearMount | null;
+    held: GearMount | null;
+    byBodyType: Record<string, {
+      stowed: GearMount | null;
+      held: GearMount | null;
+    }>;
+  } | null;
+  grip: Array<unknown> | null;
+  fits: Record<string, {
+    status: 'pass' | 'fail';
+    fittedModelUrl: string | null;
+    checkedAt: string | null;
+    reportUrl: string | null;
+  }>;
+};
+
 export type Production = {
   /** character (person): reference, model, rig. item (thing, vehicle): model, plus gear if it has a slot. place: reference, model optional. none: no assets expected */
   pipeline: 'character' | 'item' | 'place' | 'none';
@@ -111,6 +149,10 @@ export type Production = {
     /** Inventory grid cells [w, h] */
     size: Array<unknown> | null;
     source: 'gear' | 'catalog';
+    /** Rigid only: every mount was checked on a body */
+    mountsCalibrated: boolean | null;
+    fitsPassed: number;
+    fitsNeeded: number;
   } | null;
   factory: {
     stage: string | null;
@@ -142,6 +184,7 @@ export type ManifestEntity = {
       role: string;
       title: string | null;
     }>;
+    gear: ManifestGear | null;
   } | null;
   contributors: Array<{
     uid: string;

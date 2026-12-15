@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "5edc4b5736f6672c",
+  "version": "fb7618ca865c1753",
   "generatedAt": "2026-12-12T00:00:00.000Z",
   "universe": {
     "id": "sandbox",
@@ -56,7 +56,8 @@
         "visualReferenceUrls": [],
         "model": null,
         "voiceSampleUrl": null,
-        "audio": []
+        "audio": [],
+        "gear": null
       },
       "contributors": [],
       "production": {
@@ -87,7 +88,8 @@
         "visualReferenceUrls": [],
         "model": null,
         "voiceSampleUrl": null,
-        "audio": []
+        "audio": [],
+        "gear": null
       },
       "contributors": [],
       "production": {
@@ -136,7 +138,8 @@
           "alternates": []
         },
         "voiceSampleUrl": null,
-        "audio": []
+        "audio": [],
+        "gear": null
       },
       "contributors": [
         {
@@ -209,7 +212,8 @@
           "alternates": []
         },
         "voiceSampleUrl": null,
-        "audio": []
+        "audio": [],
+        "gear": null
       },
       "contributors": [
         {
@@ -267,7 +271,8 @@
         "visualReferenceUrls": [],
         "model": null,
         "voiceSampleUrl": null,
-        "audio": []
+        "audio": [],
+        "gear": null
       },
       "contributors": [],
       "production": {
@@ -327,7 +332,8 @@
           "alternates": []
         },
         "voiceSampleUrl": null,
-        "audio": []
+        "audio": [],
+        "gear": null
       },
       "contributors": [],
       "production": {
