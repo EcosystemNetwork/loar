@@ -55,9 +55,48 @@
       "offset": 0,
       "slot": "6",
       "type": "t_array(t_uint256)43_storage"
+    },
+    {
+      "astId": 181,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
+      "label": "openzeppelin.storage.Initializable._initialized",
+      "offset": 0,
+      "slot": "108904022758810753673719992590105913556127789646572562039383141376366747609600",
+      "type": "erc7201(openzeppelin.storage.Initializable)::t_uint64"
+    },
+    {
+      "astId": 182,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
+      "label": "openzeppelin.storage.Initializable._initializing",
+      "offset": 8,
+      "slot": "108904022758810753673719992590105913556127789646572562039383141376366747609600",
+      "type": "erc7201(openzeppelin.storage.Initializable)::t_bool"
+    },
+    {
+      "astId": 183,
+      "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/access/OwnableUpgradeable.sol:OwnableUpgradeable",
+      "label": "openzeppelin.storage.Ownable._owner",
+      "offset": 0,
+      "slot": "65173360639460082030725920392146925864023520599682862633725751242436743107328",
+      "type": "erc7201(openzeppelin.storage.Ownable)::t_address"
     }
   ],
   "types": {
+    "erc7201(openzeppelin.storage.Initializable)::t_bool": {
+      "encoding": "inplace",
+      "label": "bool",
+      "numberOfBytes": "1"
+    },
+    "erc7201(openzeppelin.storage.Initializable)::t_uint64": {
+      "encoding": "inplace",
+      "label": "uint64",
+      "numberOfBytes": "8"
+    },
+    "erc7201(openzeppelin.storage.Ownable)::t_address": {
+      "encoding": "inplace",
+      "label": "address",
+      "numberOfBytes": "20"
+    },
     "t_address": {
       "encoding": "inplace",
       "label": "address",
