@@ -6,6 +6,7 @@
  */
 
 import { isGearSlot, parseGear, requiredBodies } from './gear';
+import type { GearMount } from './gear';
 
 export const PRODUCTION_STAGES = ['reference', 'model', 'rig', 'gear'] as const;
 export type ProductionStage = (typeof PRODUCTION_STAGES)[number];
@@ -120,7 +121,7 @@ function gearOf(m: Record<string, any>): ProductionGear | null {
           g.mounts.stowed,
           g.mounts.held,
           ...Object.values(g.mounts.byBodyType).flatMap((b) => [b.stowed, b.held]),
-        ].filter((x) => x !== null)
+        ].filter((x): x is GearMount => x !== null)
       : [];
     const bodies = requiredBodies(g);
     return {
