@@ -304,6 +304,36 @@ Every entity in the manifest (and from `GET …/entities/:entityId`) has a `prod
 - `factory` is what a factory last reported, once one of its submissions was approved: `{ stage, status, submissionId, reportUrl, updatedAt }`.
 - A character's empty equipment list is never work: characters can start with no gear.
 
+### Gear
+
+Equippable items carry their full spec in `assets.gear` (and only for callers with asset access):
+
+```jsonc
+"gear": {
+  "slot": "main_hand",
+  "fit": "rigid",                         // rigid: parented to one bone; skinned: weighted to the skeleton
+  "size": [1, 2],                         // inventory grid cells [w, h], in a 10x4 grid
+  "iconUrl": "https://…",
+  "bodyTypes": ["any"],                   // or e.g. ["brawler-m", "brawler-f"]
+  "skeleton": "tripo-biped-41",
+  "mounts": {                             // rigid only
+    "stowed": { "bone": "Pelvis", "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": 1, "calibrated": false },
+    "held":   { "bone": "R_Hand", "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": 1, "calibrated": false },
+    "byBodyType": {}                      // per-body-type overrides, same shape
+  },
+  "grip": null,                           // rigid only: model-space point that sits in the hand
+  "fits": { "archer-f": { "status": "pass", "fittedModelUrl": "https://…", "checkedAt": "…", "reportUrl": "https://…" } }
+}
+```
+
+- Positions are metres in the bone's local space, and rotations are quaternions `[x, y, z, w]`.
+- `calibrated: false` means the mount names the right bone, but its offsets are a slot default that nobody has checked on a body yet.
+- Body types are `archer`, `brawler`, `rogue`, `friar` and `ranger`, each `-f` or `-m`.
+- The `gear` production stage is `missing` until slot, fit and size are stored.
+  - Rigid gear: the stage is `needs_check` until every mount is calibrated.
+  - Skinned gear: the stage is `needs_check` until at least one body type has a passing fit.
+- `production.gear` adds `mountsCalibrated`, `fitsPassed` and `fitsNeeded`, so a factory can tell how much fitting is left.
+
 To see the whole universe at once without canon text or asset URLs:
 
 ```

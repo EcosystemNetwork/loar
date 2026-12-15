@@ -14,6 +14,8 @@ import { toDate } from './access';
 import { UniverseApiError } from './errors';
 import type { LicenseBlock } from './terms';
 import { groupPending, productionOf } from './production';
+import { parseGear } from './gear';
+import type { ManifestGear } from './gear';
 import type { ManifestProduction, PendingWork } from './production';
 
 export const MANIFEST_SCHEMA_VERSION = 1;
@@ -74,6 +76,8 @@ export interface ManifestEntityAssets {
   model: ManifestModel | null;
   voiceSampleUrl: string | null;
   audio: ManifestAudio[];
+  /** Equippable items: slot, fit, inventory size, mount points, fits per body type. */
+  gear: ManifestGear | null;
 }
 
 export interface ManifestEntity {
@@ -245,6 +249,7 @@ function assetsOf(data: Record<string, any>): ManifestEntityAssets {
     model: modelOf(m),
     voiceSampleUrl: str(m.voiceSampleUrl),
     audio,
+    gear: parseGear(m),
   };
 }
 

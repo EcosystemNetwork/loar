@@ -64,17 +64,57 @@ describe('productionOf', () => {
     expect(unknown.next).toBe('rig');
   });
 
-  it('a slotted item needs its gear spec; a full gear block completes it', () => {
+  it('a slotted item needs its gear spec', () => {
     const p = productionOf(quiver);
     expect(p.pipeline).toBe('item');
-    expect(p.gear).toEqual({ slot: 'quiver', fit: null, size: null, source: 'catalog' });
+    expect(p.gear).toMatchObject({ slot: 'quiver', fit: null, size: null, source: 'catalog' });
     expect(p.next).toBe('gear');
-    const fitted = productionOf({
-      ...quiver,
-      metadata: { ...quiver.metadata, gear: { slot: 'quiver', fit: 'rigid', size: [2, 3] } },
+  });
+
+  it('rigid gear with default mounts needs a check; calibrated mounts complete it', () => {
+    const mount = (calibrated: boolean) => ({ bone: 'Pelvis', position: [0.1, 0, 0], calibrated });
+    const withGear = (calibrated: boolean) =>
+      productionOf({
+        ...quiver,
+        metadata: {
+          ...quiver.metadata,
+          gear: {
+            slot: 'quiver',
+            fit: 'rigid',
+            size: [1, 3],
+            mounts: { stowed: mount(calibrated) },
+          },
+        },
+      });
+    const uncal = withGear(false);
+    expect(uncal.stages.gear?.status).toBe('needs_check');
+    expect(uncal.next).toBe('gear');
+    expect(uncal.gear).toMatchObject({ source: 'gear', size: [1, 3], mountsCalibrated: false });
+    const cal = withGear(true);
+    expect(cal.complete).toBe(true);
+    expect(cal.stages.gear?.detail).toBe('quiver, rigid, 1x3; fit on 0 of 10 body types');
+  });
+
+  it('skinned gear is done once one body type passes, and counts the rest', () => {
+    const p = productionOf({
+      kind: 'thing',
+      metadata: {
+        model3d: { glbUrl: STATIC },
+        gear: {
+          slot: 'torso',
+          fit: 'skinned',
+          size: [2, 3],
+          bodyTypes: ['brawler-m', 'brawler-f'],
+          fits: {
+            'brawler-m': { status: 'pass' },
+            'brawler-f': { status: 'fail' },
+            bogus: { status: 'pass' },
+          },
+        },
+      },
     });
-    expect(fitted.complete).toBe(true);
-    expect(fitted.gear).toMatchObject({ source: 'gear', size: [2, 3] });
+    expect(p.complete).toBe(true);
+    expect(p.gear).toMatchObject({ fitsPassed: 1, fitsNeeded: 2, mountsCalibrated: null });
   });
 
   it('props are not gear', () => {
