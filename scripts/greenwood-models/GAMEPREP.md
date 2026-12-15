@@ -1,0 +1,120 @@
+# Game-prep runbook: cleaning and preparing generated models for games
+
+How raw Tripo models become engine-ready assets, and how to run it on larger batches.
+The pipeline is the same for 10 assets or 10,000. It runs locally in Blender, so it spends no credits.
+
+- `gameprep.py`: prepares one asset (Blender, headless)
+- `gameprep_all.py`: specs, parallel runs, `manifest.json`
+- Output: `assets/greenwood/game/` (see the `README.md` there for the engine-side conventions)
+
+## 1. What the raw models look like
+
+Tripo v3 output is not usable in a game as it comes:
+
+| Raw (Tripo) | Problem in a game |
+|---|---|
+| Normalised to a 1-unit box | A dagger and a cart are the same size; characters are 1 m tall |
+| Faces +X | glTF, three.js, Godot expect +Z forward; equipment ends up sideways |
+| Items pivot at bbox centre | Props float or sink when placed on the ground |
+| ~30k triangles, one LOD | Too heavy for crowds and inventories, no distance fallback |
+| 3 × 4096² textures, normal map as PNG | 7–14 MB per model; 100 characters ≈ 1 GB of VRAM |
+| Duplicate vertices along UV seams | Wasted vertices, cracks after decimation |
+| No collision, no icon, no metadata | Each engine integration has to work these out by hand |
+
+## 2. What the pipeline does, in order
+
+Per asset (`gameprep.py`):
+
+1. **Import** the source GLB: `rigged.glb` for characters, `model.glb` for items. Keep only the largest mesh. The glTF importer adds a small bone-display mesh on rigs, which must not be exported.
+2. **Orient**: rotate −90° about up, so the asset faces +Z (glTF), with the character's left on +X.
+3. **Scale** to real metres. Characters use their height (`HEIGHT` table, by archetype and sex); items use their longest dimension (`SIZE` table, by catalog name).
+4. **Pivot**: characters go to the floor between the feet; world props to bottom centre; hand items and wearables to bbox centre.
+5. **Bake transforms**: apply the transforms to the armature first, then to the skinned mesh, so the export carries no stray scale or rotation.
+6. **Clean**: merge vertices closer than 0.01 mm, which closes Tripo's split UV seams before decimation.
+7. **Grip socket** (hand items): slice the mesh into 40 bins along its long axis and measure each bin's width; the wider end is the head. Haft weapons put the grip at a fraction `t` from the butt (`GRIP` table: maces 0.2, spears 0.35, staff and bows 0.5, crossbow 0.3). Daggers put it on the shorter side of the guard (the widest slice). Shields put it at the centre of the back face. The socket is an empty named `SOCKET_grip`, whose +Y (glTF) points at the head. It is exported in every GLB and parented to LOD0 in the FBX, where Unreal reads it as a socket.
+8. **LODs**: collapse-decimate to the triangle budgets. The Decimate modifier is moved to the top of the stack, above the Armature, so skin weights are kept and interpolated.
+9. **Textures**: each LOD gets its own material, with textures resized to that LOD's size.
+10. **Collision** (items): world props get a convex hull of LOD2, capped at about 255 faces. Hand items and wearables get a box. The collider is named `UCX_<id>_LOD0` (Unreal convention).
+11. **Export**
+    - portable GLB per LOD: JPEG textures, no compression extensions
+    - web GLB per LOD: Draco plus WebP
+    - one FBX with all LODs, the rig and the collider, with the 2K/1K textures written to `textures/` (Color and ORM as JPEG, the normal map as PNG, because JPEG artifacts distort lighting on normals)
+12. **Icon**: a 512 px transparent orthographic render from 3/4 view, front-right-above (EEVEE).
+13. **stats.json**: the measured result of the run, not the intended one: triangles per LOD, bbox in metres, file sizes, bone list.
+
+### Batch results (2026-12-14)
+
+111 assets (101 characters, 10 items), 5 jobs: 4 min 32 s, 0 failures, 722 MB.
+
+Over the batch (`gameprep_all.py`): build a `spec.json` per asset, run Blender processes in parallel, then write `manifest.json` from the stats. The manifest includes:
+
+- the Unity Humanoid bone map
+- the attach bone for each slot
+- each item's inventory footprint on the 10×4 grid, at 25 cm per cell
+
+### Budgets
+
+| Kind | LOD0 | LOD1 | LOD2 |
+|---|---|---|---|
+| Character | 20k tris / 2048 px | 8k / 1024 | 3k / 512 |
+| Weapons, wearables, small props | 8k / 1024 | 3k / 512 | 1k / 256 |
+| Large props (≥ 1.5 m) | 15k / 2048 | 6k / 1024 | 2k / 512 |
+
+Change them in `char_spec()` / `item_spec()`. Rerun with `--force`.
+
+### Results on the first samples
+
+| | Source | Portable LOD0 | Web LOD0 |
+|---|---|---|---|
+| Character (archer f) | 9.1 MB, 30k tris | 1.4 MB, 20k | 0.43 MB |
+| Dagger | 7.3 MB | 0.42 MB | 0.14 MB |
+
+## 3. Running it
+
+```bash
+cd scripts/greenwood-models
+python3 gameprep_all.py --only gw-char-001-archer-f,gw-018-dagger   # sample first
+python3 gameprep_all.py --jobs 5                                      # everything not yet done
+python3 gameprep_all.py --force --jobs 5                              # redo everything
+```
+
+- Finished assets (those with a `stats.json`) are skipped, so an interrupted run can be resumed by running the same command again.
+- Each asset writes `blender.log` into its own output folder. A failure prints the last part of the error and the batch carries on.
+- `LOAR_ROOT` overrides the repo path. Requires Blender ≥ 5.x on `PATH`.
+
+## 4. Adding new assets or a new universe
+
+1. **Items**: add the name to `SIZE` (longest dimension in metres). If the item is carryable, add it to `CARRYABLE_PROPS` so it gets an inventory footprint. An item missing from `SIZE` fails with a `KeyError` on purpose: an asset should never ship at a guessed scale.
+2. **Characters**: add the archetype to `HEIGHT` as (male, female) metres. The archetype and sex are read from the id: `gw-char-NNN-<archetype>-<m|f>`.
+3. **New slots**: add the slot to `SLOT_BONE`.
+4. **Another universe**: the paths `GW` / `GAME` and the id parsing are the only Greenwood-specific parts. Copy the tables, or move them into a per-universe JSON file.
+5. **Source orientation**: this assumes the Tripo convention, facing +X. A source from another generator needs its own rotation; check it with the front render in §5 before running the batch.
+
+## 5. QA checklist (sample before every batch)
+
+Check these on 3–5 assets, including at least one body type the code was not tuned on:
+
+- [ ] **Front render** next to a 1.8 m pole: the character faces the camera and the scale looks right. Run `blender -b -P gameprep_verify.py -- out.png a.glb b.glb ...`.
+- [ ] **Skinning**: pose `L_Upperarm` and `R_Calf` on LOD0 and LOD2. The mesh should follow, with no spikes.
+- [ ] **Left/right**: the `L_Hand` bone sits at +X.
+- [ ] **FBX re-import**: the objects are named `<id>_LOD0..2` with no `.001` suffix, `UCX_` is present on items, and textures are linked.
+- [ ] **Grips**: hand items carry a `SOCKET_grip` node in the GLB, the socket lies on the handle, and its +Y points at the head (blade, mace head, prod).
+- [ ] **Icons**: no clipping at the frame edge, and the transparency is correct.
+- [ ] **`stats.json`**: LOD triangle counts are within budget, and the bbox size matches the spec.
+- [ ] Open one portable GLB in an engine or viewer (Godot, gltf-viewer, three.js) before calling the batch done.
+
+## 6. Scaling to larger numbers
+
+- **Time**: about 15–20 s of Blender time per asset. With 5 jobs, 100 assets take about 5–7 minutes, and 10,000 take about 8–10 hours on one machine. Characters are the slowest step, because of the decimation and the 2K resizes.
+- **Memory**: each Blender job peaks at about 1–1.5 GB with 4K source textures. Set `--jobs` to RAM ÷ 1.5 GB, and no more than the number of CPU cores.
+- **Disk**: about 7 MB of output per character and 2–3 MB per item, across every format: the 111-asset Greenwood run is 722 MB. Writing the FBX textures as PNG would double that. Keep the sources; outputs can always be rebuilt.
+- **Horizontal scaling**: every asset is independent. Split the id list across machines with `--only`, then run `gameprep_all.py` once more with no ids to rebuild the manifest. The manifest is written only from `stats.json` files.
+- **Idempotent**: specs are deterministic and outputs are overwritten in place. Old texture files with other names are not deleted, so clean a folder before rerunning it if its naming has changed.
+
+## 7. Known limits
+
+- **Grip sockets** are estimated from shape. Check each new weapon type with a render, as in §5. A new main-hand stem without a `GRIP` entry stops with a `KeyError`. Wearables have no socket; they are fitted per body by `dress.py`.
+- **Animations**: none yet. The rigs are bind-pose A-pose only. Clips come from Tripo animate, which costs credits, or from retargeting through `humanoid_map`.
+- **FBX ORM**: FBX has no slot for the packed ORM map. `textures/<id>_ORM.jpg` ships beside the FBX and is wired up in the engine.
+- **Item coverage**: only 10 of the 100 catalog items are generated. Run `generate.py` first; `gw-058-half-cape` needs a rerun.
+- **Decimation**: collapse decimation can soften thin parts such as bowstrings and fingers on LOD2. Check them in QA.

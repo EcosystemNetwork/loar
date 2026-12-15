@@ -48,7 +48,36 @@ def apply_mod(ob, m):
         bpy.ops.object.modifier_apply(modifier=m.name)
 
 
-def skin(ob):
+def smooth_weights(ob, iters, factor=0.5, limit=4):
+    """Laplacian-blend every vertex group over the mesh edges, keep the `limit` strongest
+    influences per vertex and normalise them."""
+    import numpy as np
+    me = ob.data; nv = len(me.vertices); ng = len(ob.vertex_groups)
+    if ng == 0 or nv == 0:
+        return
+    W_ = np.zeros((nv, ng))
+    for v in me.vertices:
+        for g in v.groups:
+            W_[v.index, g.group] = g.weight
+    e = np.empty(len(me.edges) * 2, dtype=np.int64); me.edges.foreach_get("vertices", e); e = e.reshape(-1, 2)
+    deg = np.bincount(e.ravel(), minlength=nv).astype(float)
+    for _ in range(iters):
+        acc = np.zeros_like(W_)
+        np.add.at(acc, e[:, 0], W_[e[:, 1]]); np.add.at(acc, e[:, 1], W_[e[:, 0]])
+        has = deg > 0
+        W_[has] = W_[has] * (1 - factor) + acc[has] / deg[has, None] * factor
+    if ng > limit:
+        cut = np.sort(W_, axis=1)[:, -limit][:, None]
+        W_[W_ < cut] = 0.0
+    W_ /= np.maximum(W_.sum(axis=1, keepdims=True), 1e-9)
+    for gi, g in enumerate(ob.vertex_groups):
+        col = W_[:, gi]
+        g.remove(list(range(nv)))
+        for w_ in np.unique(np.round(col[col > 1e-4], 3)):
+            g.add([int(i) for i in np.nonzero(np.abs(np.round(col, 3) - w_) < 1e-9)[0]], float(w_), "REPLACE")
+
+
+def skin(ob, smooth=0):
     """Copy the body's bone weights onto ob and bind it to the armature."""
     for g in list(ob.vertex_groups):
         ob.vertex_groups.remove(g)
@@ -64,6 +93,12 @@ def skin(ob):
     with bpy.context.temp_override(object=ob, active_object=ob):
         bpy.ops.object.datalayout_transfer(modifier=dt.name)
     apply_mod(ob, dt)
+    if smooth:
+        # Nearest-face weights change abruptly wherever the cloth stands off the skin (a friar's
+        # trousers, a sleeve's armpit): one vertex follows the thigh, its neighbour the calf, and
+        # the bend shows as lumps and a crease across the knee and elbow. Blend them over the
+        # garment's own surface, then keep 4 influences for game engines.
+        smooth_weights(ob, smooth)
     mw = ob.matrix_world.copy()
     ob.parent = arm
     ob.parent_type = "OBJECT"
@@ -229,11 +264,9 @@ def fabric(ob, name, c1, c2, weave=True, rough=0.85, size=1024):
     mx = n("ShaderNodeMix"); mx.data_type = "RGBA"; mx.blend_type = "OVERLAY"; mx.inputs["Factor"].default_value = 0.35
     nt.links.new(col, mx.inputs["A"]); nt.links.new(grain.outputs["Color"], mx.inputs["B"])
     col = mx.outputs["Result"]
-    ao = n("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = 0.04 * H
-    ao.only_local = True  # the garment's own folds only: the body's knots and ties would print as dark blots
-    mx2 = n("ShaderNodeMix"); mx2.data_type = "RGBA"; mx2.blend_type = "MULTIPLY"; mx2.inputs["Factor"].default_value = 0.65
-    nt.links.new(col, mx2.inputs["A"]); nt.links.new(ao.outputs["AO"], mx2.inputs["B"])
-    nt.links.new(mx2.outputs["Result"], emit.inputs["Color"])
+    # no baked AO: on the remeshed cloth it printed as blotches along the UV seams (knees, seat)
+    # and it bakes in the rest pose, wrong as soon as the joints bend. The engine shades folds.
+    nt.links.new(col, emit.inputs["Color"])
     nt.links.new(emit.outputs["Emission"], out_n.inputs["Surface"])
     tex = n("ShaderNodeTexImage"); tex.image = img
     nt.nodes.active = tex
@@ -403,8 +436,17 @@ def smallclothes_upper(zmin):
 
 
 def body_garment(name, groups, offset, zmin=None, zmax=None, thr=0.45, hem=0.0, flare=0.0, drape=False,
-                 neck_cap=None, extra=()):
+                 neck_cap=None, extra=(), cuts=()):
+    """cuts: (point, normal) planes; everything on the normal side is cut off. Hems (waist, ankle,
+    sleeve end, shirt bottom) are cut along planes, not along bone-weight thresholds: a weight cut
+    on the voxel hull leaves a saw-tooth hem with skin showing through the notches."""
     from mathutils.kdtree import KDTree
+    cuts = list(cuts)
+    if zmin is not None:
+        cuts.append((Vector((0, 0, zmin)), Vector((0, 0, -1))))
+    if zmax is not None:
+        cuts.append((Vector((0, 0, zmax)), Vector((0, 0, 1))))
+    inside = lambda p, m=0.0: all((p - c).dot(n) <= -m for c, n in cuts)
     wb = weights(groups)
     ob = HULL.copy(); ob.data = HULL.data.copy(); ob.name = name
     ob.hide_render = False
@@ -428,14 +470,21 @@ def body_garment(name, groups, offset, zmin=None, zmax=None, thr=0.45, hem=0.0, 
         w = [1.0 if any(j in ex for _, j, _ in kd.find_n(HM @ v.co, 6)) else x
              for x, v in zip(w, ob.data.vertices)]
         wb = [1.0 if i in ex else x for i, x in enumerate(wb)]
-    COVER.update(i for i, x in enumerate(wb) if x > thr and (zmin is None or WP[i].z >= zmin)
-                 and (zmax is None or WP[i].z <= zmax))
+    # skin within 1% of height of a hem stays visible: the hem itself covers it
+    COVER.update(i for i, x in enumerate(wb) if x > thr and inside(WP[i], 0.01 * H))
     for m in list(ob.modifiers):
         ob.modifiers.remove(m)
     bm = bmesh.new(); bm.from_mesh(ob.data); bm.verts.ensure_lookup_table()
-    kill = [v for v in bm.verts if not (w[v.index] > thr and (zmin is None or (MW @ v.co).z >= zmin)
-                                        and (zmax is None or (MW @ v.co).z <= zmax))]
+    # cut generously by weight (one ring of hull faces past the hem planes survives), then cut
+    # the hems clean along their planes
+    kill = [v for v in bm.verts if not (w[v.index] > thr and inside(MW @ v.co, -0.03 * H))]
     bmesh.ops.delete(bm, geom=kill, context="VERTS")
+    bm.transform(MW)
+    for c, n in cuts:
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-6, plane_co=c, plane_no=n, clear_outer=True)
+    bm.transform(MW.inverted())
+    bm.verts.ensure_lookup_table()
     # glTF splits vertices at UV seams: weld them, or smoothing tears the garment apart
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     # keep only big connected pieces: drops drawstring ties and other dangly bits
@@ -459,7 +508,8 @@ def body_garment(name, groups, offset, zmin=None, zmax=None, thr=0.45, hem=0.0, 
     bmesh.ops.delete(bm, geom=drop, context="VERTS")
     # fill small interior holes (weight speckle near ties and knots): the waist, ankle, neck and
     # sleeve openings are far longer than 60 edges and stay open
-    holes = bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=60)
+    holes = bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary
+                                            and all(inside(MW @ v.co, 0.01 * H) for v in e.verts)], sides=60)
     if holes["faces"]:
         bmesh.ops.triangulate(bm, faces=holes["faces"])
     print("HOLES filled", name, len(holes["faces"]))
@@ -499,11 +549,23 @@ def body_garment(name, groups, offset, zmin=None, zmax=None, thr=0.45, hem=0.0, 
         sm = ob.modifiers.new("smooth", "SMOOTH"); sm.factor = 0.5; sm.iterations = 6
         apply_mod(ob, sm)
     wrap_out(ob, offset * 0.7, "OUTSIDE", target=col)
+    # smoothing rounds the hems off their planes: put every open edge back on the plane it was cut on
+    bm = bmesh.new(); bm.from_mesh(ob.data); inv = MW.inverted(); flat = 0
+    for v in bm.verts:
+        if not v.is_boundary or not cuts:
+            continue
+        p = MW @ v.co
+        c, n = min(cuts, key=lambda cn: abs((p - cn[0]).dot(cn[1])))
+        dd = (p - c).dot(n)
+        if abs(dd) < 0.03 * H:
+            v.co = inv @ (p - n * dd); flat += 1
+    bm.to_mesh(ob.data); bm.free()
+    print("HEMS flattened", name, flat)
     COLL.append((ob.data.copy(), ob.matrix_world.copy()))  # outer surface, normals out
     CLOTH.append(len(COLL) - 1)
     so = ob.modifiers.new("thick", "SOLIDIFY"); so.thickness = 0.003 * H; so.offset = -1
     apply_mod(ob, so)
-    skin(ob)
+    skin(ob, smooth=12)
     return ob
 
 
@@ -551,6 +613,10 @@ neck, pelvis, waist = bw("NeckTwist01").z, bw("Pelvis").z, bw("Spine01").z
 knee, ankle = bw("L_Calf").z, bw("L_Foot").z
 tlo, thi = region(SPINE + ["L_Clavicle", "R_Clavicle"], 0.4)
 hlo, hhi = region(["Head"], 0.5)
+# Tripo sometimes weights hair/crown to the neck (gw-char-002), so the weight box misses the top of
+# the skull and the coif sinks into it. Raise only the top to the highest point above the Head
+# joint; widening x/y too scales the coif up until it drapes over the face.
+hhi.z = max(hhi.z, max(p.z for p in WP if p.z > bw("Head").z))
 made = []
 SPRING = []  # cloth chains to add: hanging parts of fitted garments
 GEAR = []  # (item, belt point, item centre): rigid gear that swings from the belt
@@ -605,7 +671,20 @@ def fit_soft(ob, offset, add=True, cap=0.08, no_head=False):
             break
     if add:
         COLL.append((ob.data.copy(), ob.matrix_world.copy())); SOFT.append(len(COLL) - 1)
-    skin(ob)
+    skin(ob, smooth=6)
+
+
+def sunk_fraction(ob):
+    """Share of a piece's vertices under the body's skin (nearest-surface normal test).
+    Catches a piece swallowed by the body, which layer clip counts cannot see."""
+    from mathutils.bvhtree import BVHTree
+    bm = bmesh.new(); bm.from_mesh(body.data); bm.transform(MW)
+    bvh = BVHTree.FromBMesh(bm); bm.free()
+    M = ob.matrix_world; vs = ob.data.vertices; step = max(1, len(vs) // 3000); n = k = 0
+    for v in (vs[i] for i in range(0, len(vs), step)):
+        p = M @ v.co; loc, nrm, _, _ = bvh.find_nearest(p)
+        k += 1; n += loc is not None and (p - loc).dot(nrm) < 0
+    return n / max(1, k)
 
 
 def conform(ob, offset, pull=0.05, zmin=None, no_head=False):
@@ -624,8 +703,15 @@ def conform(ob, offset, pull=0.05, zmin=None, no_head=False):
         if r < 1e-6 or (zmin is not None and p.z < zmin):
             gap.append(0.0); dirs.append(Vector()); continue
         d = v / r
-        hit, nrm, idx, dist = bvh.ray_cast(c, d, r)
-        g = (r - dist - offset) if hit is not None else 0.0
+        # Outermost surface before the vertex, not the first hit: heads carry inner shells
+        # (eyes, mouth) that would pull the garment into the skull (gw-char-002's coif).
+        dist, t = None, 0.0
+        while t < r:
+            hit, nrm, idx, dd = bvh.ray_cast(c + d * t, d, r - t)
+            if hit is None:
+                break
+            dist = t + dd; t = dist + 1e-5 * H
+        g = (r - dist - offset) if dist is not None else 0.0
         gap.append(min(max(g, 0.0), pull * H)); dirs.append(d)
     kd = KDTree(len(P))
     for i, p in enumerate(P):
@@ -705,8 +791,16 @@ def place(slot, iid):
         ob.matrix_world = Matrix.Translation(Vector(((hlo.x + hhi.x) / 2 - 0.005 * H * FRONT, (hlo.y + hhi.y) / 2, top - d.z * s / 2))) @ Matrix.Scale(s, 4)
         ob.data.transform(ob.matrix_world); ob.matrix_world = Matrix()
         # hoods and coifs reach the shoulders: fit them over the shirt like a garment
+        placed = ob.data.copy()
         conform(ob, 0.005 * H, pull=0.03)
         fit_soft(ob, 0.005 * H, cap=0.06)
+        sunk = sunk_fraction(ob)
+        if sunk > 0.05:  # swallowed by the head: keep the plain placement, only push out
+            print(f"HEAD fallback {iid}: {sunk:.0%} under the skin after conform")
+            old = ob.data; ob.data = placed; bpy.data.meshes.remove(old)
+            fit_soft(ob, 0.005 * H, cap=0.06)
+            sunk = sunk_fraction(ob)
+        print(f"SUNK {iid}: {sunk:.1%}")
         made.append(ob)
         return
     elif slot == "torso":  # front panel/tabard over chest to hip
@@ -835,7 +929,11 @@ if "trousers" in g:
     o = body_garment("Trousers", LEG, 0.010 * H, zmin=ankle + 0.01 * H, zmax=waist + 0.07 * H, thr=0.3, drape=True)
     fabric(o, "trousers", *[tuple(c) for c in g["trousers"]["colors"]]); made.append(o)
 if "shirt" in g:
-    o = body_garment("Shirt", TORSO + ["NeckTwist01"], 0.013 * H, zmin=pelvis - 0.02 * H, zmax=None,
+    # short sleeves end at 80% of the upper arm: a hem on the elbow folds into the bend
+    sleeves = [(bw(f"{s_}_Upperarm").lerp(bw(f"{s_}_Forearm"), 0.8),
+                (bw(f"{s_}_Forearm") - bw(f"{s_}_Upperarm")).normalized()) for s_ in "LR"]
+    o = body_garment("Shirt", TORSO + ["NeckTwist01", "L_Forearm", "R_Forearm"], 0.013 * H,
+                     zmin=pelvis - 0.02 * H, zmax=None, cuts=sleeves,
                      neck_cap=bw("NeckTwist01").z + 0.04 * H,  # a collar
                      extra=smallclothes_upper(waist),  # and over any undershirt neckline or sleeve
                      hem=0, flare=0)
