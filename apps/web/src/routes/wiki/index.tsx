@@ -18,7 +18,7 @@ import { z } from 'zod';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
-import { Search, Plus, Users, Box, UserCircle, Rotate3d, Music } from 'lucide-react';
+import { Search, Plus, Users, Box, UserCircle, Rotate3d, Music, Maximize2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { UserText } from '@/components/user-text';
 import {
@@ -36,6 +36,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { ModelViewer } from '@/components/ModelViewerLazy';
+import { InteractiveModelTile } from '@/components/wiki/InteractiveModelTile';
 import { WorldHub, WorldUniversePicker } from '@/components/world/WorldHub';
 import { resolveIpfsUrl, resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 import { SmartImage } from '@/components/SmartImage';
@@ -784,35 +785,53 @@ function ThreeDModelsTab({ universeAddress }: { universeAddress?: string }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {filteredGallery.map((item: any) => (
-          <button
+          <Card
             key={item.id}
-            type="button"
-            onClick={() => setSelectedItem(item)}
-            className="text-left w-full"
+            className="overflow-hidden hover:shadow-lg hover:ring-2 hover:ring-primary/40 transition-all"
           >
-            <Card className="overflow-hidden hover:shadow-lg hover:ring-2 hover:ring-primary/40 transition-all cursor-pointer">
-              <div className="aspect-square bg-muted relative">
+            <div className="aspect-square bg-muted relative">
+              {/* Live viewport: drag to orbit. `mediaUrl` is the raw GLB;
+                  `thumbnailUrl` is only the poster shown until it renders.
+                  .fbx can't be rendered in-browser, so those stay static. */}
+              {item.mediaUrl && !/\.fbx(\?|$)/i.test(item.mediaUrl) ? (
+                <InteractiveModelTile
+                  src={item.mediaUrl}
+                  poster={item.thumbnailUrl}
+                  alt={item.title || '3D model'}
+                />
+              ) : item.thumbnailUrl ? (
+                <SmartImage
+                  src={item.thumbnailUrl}
+                  alt={item.title}
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+              ) : (
                 <div className="absolute inset-0 flex items-center justify-center">
                   <Rotate3d className="h-6 w-6 text-muted-foreground/30" />
                 </div>
-                {/* `mediaUrl` is the raw .glb/.fbx binary for 3D items — not a
-                    decodable image. Only ever render `thumbnailUrl`; when
-                    absent, the Rotate3d glyph above stays visible instead of
-                    a failed SmartImage covering it with "Couldn't load
-                    image". */}
-                {item.thumbnailUrl && (
-                  <SmartImage
-                    src={item.thumbnailUrl}
-                    alt={item.title}
-                    decoding="async"
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
-                )}
-                <Badge className="absolute top-2 left-2 bg-black/60 text-white border-0 text-[10px]">
-                  <Rotate3d className="h-2.5 w-2.5 mr-1" />
-                  3D
-                </Badge>
-              </div>
+              )}
+              <Badge className="pointer-events-none absolute top-2 left-2 bg-black/60 text-white border-0 text-[10px]">
+                <Rotate3d className="h-2.5 w-2.5 mr-1" />
+                3D
+              </Badge>
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                className="absolute top-2 right-2 h-7 w-7 bg-background/80 backdrop-blur-sm"
+                onClick={() => setSelectedItem(item)}
+                aria-label={`Open ${item.title || '3D model'} in the viewer`}
+                title="Open in viewer (animations, rigging, lighting)"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedItem(item)}
+              className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               <CardContent className="p-3">
                 <p className="text-sm font-medium truncate">{item.title}</p>
                 {item.description && (
@@ -821,8 +840,8 @@ function ThreeDModelsTab({ universeAddress }: { universeAddress?: string }) {
                   </p>
                 )}
               </CardContent>
-            </Card>
-          </button>
+            </button>
+          </Card>
         ))}
       </div>
       {hasMore && (

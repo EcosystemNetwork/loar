@@ -81,3 +81,7 @@ assets/greenwood/**/*.glb
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Greenwood game-prep / dress outputs (generated; published to Firebase)
+assets/greenwood/game/
+assets/greenwood/dress-full/

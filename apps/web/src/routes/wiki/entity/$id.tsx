@@ -42,7 +42,8 @@ import {
   Upload,
 } from 'lucide-react';
 import { MediaGallery } from '@/components/MediaGallery';
-import { Entity3DStudio } from '@/components/world/Entity3DStudio';
+import { Entity3DStudio, MODELABLE_KINDS } from '@/components/world/Entity3DStudio';
+import { InteractiveModelTile } from '@/components/wiki/InteractiveModelTile';
 import { CharacterProfileCard } from '@/components/wiki/CharacterProfileCard';
 import {
   ArticleSection,
@@ -903,6 +904,18 @@ function EntityPage() {
   const canMint = entity?.monetized && entity?.rightsDeclaration && entity?.imageUrl && isOwner;
 
   const heroImage = safeUrl(entity.imageUrl);
+  // Same model Entity3DStudio shows: prefer the web-optimised copy.
+  const entityMeta = (entity.metadata ?? {}) as {
+    modelUrl?: string;
+    model3d?: { glbUrl?: string; webGlbUrl?: string };
+  };
+  const rawModelUrl =
+    entityMeta.model3d?.webGlbUrl ?? entityMeta.model3d?.glbUrl ?? entityMeta.modelUrl;
+  const heroModelUrl = !MODELABLE_KINDS.includes(entity.kind)
+    ? undefined
+    : typeof rawModelUrl === 'string' && rawModelUrl.startsWith('ipfs://')
+      ? rawModelUrl
+      : safeUrl(rawModelUrl);
   const variants = (entity.metadata as any)?.characterVariants;
 
   const infoboxRows: InfoboxRow[] = [
@@ -1202,7 +1215,12 @@ function EntityPage() {
         </article>
         {/* Infobox — below the article on mobile, pinned beside it on desktop */}
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <EntityInfobox entity={entity as any} imageUrl={heroImage} rows={infoboxRows}>
+          <EntityInfobox
+            entity={entity as any}
+            imageUrl={heroImage}
+            modelUrl={heroModelUrl}
+            rows={infoboxRows}
+          >
             {/* Character variants — outfits / alternate versions captured during creation. */}
             {Array.isArray(variants) && variants.length > 0 && (
               <div className="border-t px-4 py-3">
@@ -1218,7 +1236,14 @@ function EntityPage() {
                       }`}
                     >
                       <div className="aspect-square w-full bg-muted/50">
-                        {v.imageUrl ? (
+                        {v.type === '3d' && safeUrl(v.modelUrl) ? (
+                          <InteractiveModelTile
+                            src={safeUrl(v.modelUrl)!}
+                            poster={v.imageUrl}
+                            alt={v.label ?? `Variant ${idx + 1}`}
+                            hint={false}
+                          />
+                        ) : v.imageUrl ? (
                           <SmartImage
                             src={v.imageUrl}
                             alt={v.label ?? `Variant ${idx + 1}`}
@@ -1230,7 +1255,7 @@ function EntityPage() {
                           </div>
                         )}
                       </div>
-                      <div className="absolute bottom-0 left-0 right-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/80 to-transparent p-2">
+                      <div className="pointer-events-none absolute bottom-0 left-0 right-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/80 to-transparent p-2">
                         <span className="truncate text-[11px] font-medium text-white">
                           {v.label ?? `Variant ${idx + 1}`}
                         </span>

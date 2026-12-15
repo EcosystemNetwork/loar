@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { trpcClient } from '@/utils/trpc';
 import { SmartImage } from '@/components/SmartImage';
+import { InteractiveModelTile } from './InteractiveModelTile';
 import { cn } from '@/lib/utils';
 import { characterChips } from './CharacterHero';
 import { kindIcon, KIND_LABELS, KIND_PLURALS } from './kindMeta';
@@ -193,11 +194,14 @@ export interface InfoboxRow {
 export function EntityInfobox({
   entity,
   imageUrl,
+  modelUrl,
   rows,
   children,
 }: {
   entity: ArticleEntity;
   imageUrl: string | undefined;
+  /** GLB to show as a live, draggable viewport in place of the static image. */
+  modelUrl?: string | null;
   rows: InfoboxRow[];
   children?: React.ReactNode;
 }) {
@@ -215,7 +219,9 @@ export function EntityInfobox({
           portrait ? 'aspect-[3/4]' : 'aspect-[4/3]'
         )}
       >
-        {imageUrl ? (
+        {modelUrl ? (
+          <InteractiveModelTile src={modelUrl} poster={imageUrl} alt={entity.name} />
+        ) : imageUrl ? (
           <SmartImage src={imageUrl} alt={entity.name} className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2">
