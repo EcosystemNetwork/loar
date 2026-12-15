@@ -5,6 +5,9 @@
  * here is written to the entity. See docs/factory-equipment.md.
  */
 
+import { isGearSlot, parseGear, requiredBodies } from './gear';
+import type { GearMount } from './gear';
+
 export const PRODUCTION_STAGES = ['reference', 'model', 'rig', 'gear'] as const;
 export type ProductionStage = (typeof PRODUCTION_STAGES)[number];
 
@@ -14,20 +17,7 @@ export type StageStatus = (typeof STAGE_STATUSES)[number];
 export const PIPELINES = ['character', 'item', 'place', 'none'] as const;
 export type Pipeline = (typeof PIPELINES)[number];
 
-/** Gear slots from the Greenwood bible (§5.5) plus `ranged`. `prop` is not a slot. */
-export const GEAR_SLOTS = [
-  'head',
-  'torso',
-  'arms',
-  'hands',
-  'legs',
-  'feet',
-  'back',
-  'quiver',
-  'main_hand',
-  'off_hand',
-  'ranged',
-] as const;
+export { GEAR_SLOTS } from './gear';
 
 /** The Tripo biped rig: 41 joints, no fingers. Every Greenwood body uses it. */
 export const TRIPO_BIPED_41 = 'tripo-biped-41';
@@ -49,6 +39,11 @@ export interface ProductionGear {
   size: [number, number] | null;
   /** `gear`: a full gear block is stored. `catalog`: only the slot is known. */
   source: 'gear' | 'catalog';
+  /** Rigid only: every stored mount has been checked on a body. null for skinned or unknown. */
+  mountsCalibrated: boolean | null;
+  /** Body types with a passing fit check, and how many it needs. */
+  fitsPassed: number;
+  fitsNeeded: number;
 }
 
 export interface ProductionFactory {
@@ -118,26 +113,40 @@ function skeletonOf(
   return { skeleton: null, skeletonSource: null };
 }
 
-function sizeOf(v: unknown): [number, number] | null {
-  if (!Array.isArray(v) || v.length !== 2) return null;
-  const [w, h] = v.map(Number);
-  return Number.isInteger(w) && Number.isInteger(h) && w > 0 && h > 0 && w <= 10 && h <= 10
-    ? [w, h]
-    : null;
-}
-
 function gearOf(m: Record<string, any>): ProductionGear | null {
-  const g = m.gear as Record<string, unknown> | undefined;
-  const gearSlot = str(g?.slot);
-  if (gearSlot && (GEAR_SLOTS as readonly string[]).includes(gearSlot)) {
-    const fit = g?.fit === 'rigid' || g?.fit === 'skinned' ? g.fit : null;
-    return { slot: gearSlot, fit, size: sizeOf(g?.size), source: 'gear' };
+  const g = parseGear(m);
+  if (g) {
+    const mounts = g.mounts
+      ? [
+          g.mounts.stowed,
+          g.mounts.held,
+          ...Object.values(g.mounts.byBodyType).flatMap((b) => [b.stowed, b.held]),
+        ].filter((x): x is GearMount => x !== null)
+      : [];
+    const bodies = requiredBodies(g);
+    return {
+      slot: g.slot,
+      fit: g.fit,
+      size: g.size,
+      source: 'gear',
+      mountsCalibrated:
+        g.fit === 'rigid' ? mounts.length > 0 && mounts.every((x) => x.calibrated) : null,
+      fitsPassed: bodies.filter((b) => g.fits[b]?.status === 'pass').length,
+      fitsNeeded: bodies.length,
+    };
   }
-  const catalogSlot = str(m.greenwood?.slot);
-  if (catalogSlot && (GEAR_SLOTS as readonly string[]).includes(catalogSlot)) {
-    return { slot: catalogSlot, fit: null, size: null, source: 'catalog' };
-  }
-  return null;
+  const slot = m.gear?.slot ?? m.greenwood?.slot;
+  return isGearSlot(slot)
+    ? {
+        slot,
+        fit: null,
+        size: null,
+        source: 'catalog',
+        mountsCalibrated: null,
+        fitsPassed: 0,
+        fitsNeeded: 0,
+      }
+    : null;
 }
 
 function factoryOf(m: Record<string, any>): ProductionFactory | null {
@@ -235,16 +244,35 @@ export function productionOf(data: Record<string, any>, pending?: PendingWork): 
   }
 
   if (gear) {
-    stages.gear =
-      gear.source === 'gear' && gear.fit && gear.size
-        ? done(`${gear.slot}, ${gear.fit}, ${gear.size[0]}x${gear.size[1]}`)
-        : open(
-            'gear',
-            pending,
-            true,
-            `slot ${gear.slot} is known; fit, mounts and grid size are not`,
-            stages.model?.status === 'done' ? null : 'model'
-          );
+    const blockedBy = stages.model?.status === 'done' ? null : 'model';
+    if (gear.source === 'catalog') {
+      stages.gear = open(
+        'gear',
+        pending,
+        true,
+        `slot ${gear.slot} is known; fit, mounts and grid size are not`,
+        blockedBy
+      );
+    } else {
+      const spec = `${gear.slot}, ${gear.fit}, ${gear.size![0]}x${gear.size![1]}`;
+      const fits = `fit on ${gear.fitsPassed} of ${gear.fitsNeeded} body types`;
+      const unchecked =
+        gear.fit === 'rigid'
+          ? gear.mountsCalibrated
+            ? null
+            : 'mount points are slot defaults, not calibrated on a body'
+          : gear.fitsPassed === 0
+            ? 'no body type has a passing fit yet'
+            : null;
+      stages.gear = unchecked
+        ? {
+            status: 'needs_check',
+            required: true,
+            detail: `${spec}; ${unchecked}`,
+            blockedBy: null,
+          }
+        : done(`${spec}; ${fits}`);
+    }
   }
 
   const missing = PRODUCTION_STAGES.filter((s) => {

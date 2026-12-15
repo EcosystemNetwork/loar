@@ -103,6 +103,50 @@ class ManifestModelAlternatesItem(TypedDict):
     contributor: Optional[str]
 
 
+class GearMount(TypedDict):
+    bone: str
+    #: Metres, bone space
+    position: List[Any]
+    #: Quaternion [x, y, z, w]
+    rotation: List[Any]
+    scale: float
+    #: false: a slot default, not yet checked on a body
+    calibrated: bool
+
+
+class ManifestGear(TypedDict):
+    slot: Literal["head", "torso", "arms", "hands", "legs", "feet", "back", "quiver", "main_hand", "off_hand", "ranged"]
+    fit: Literal["rigid", "skinned"]
+    #: Inventory grid cells [w, h]
+    size: List[Any]
+    iconUrl: Optional[str]
+    #: ["any"] or body types like brawler-m
+    bodyTypes: List[str]
+    skeleton: Optional[str]
+    #: Rigid gear only
+    mounts: Optional[ManifestGearMounts]
+    grip: Optional[List[Any]]
+    fits: Dict[str, ManifestGearFitsValue]
+
+
+class ManifestGearMounts(TypedDict):
+    stowed: Optional[GearMount]
+    held: Optional[GearMount]
+    byBodyType: Dict[str, ManifestGearMountsByBodyTypeValue]
+
+
+class ManifestGearMountsByBodyTypeValue(TypedDict):
+    stowed: Optional[GearMount]
+    held: Optional[GearMount]
+
+
+class ManifestGearFitsValue(TypedDict):
+    status: Literal["pass", "fail"]
+    fittedModelUrl: Optional[str]
+    checkedAt: Optional[str]
+    reportUrl: Optional[str]
+
+
 class Production(TypedDict):
     #: character (person): reference, model, rig. item (thing, vehicle): model, plus gear if it has a slot. place: reference, model optional. none: no assets expected
     pipeline: Literal["character", "item", "place", "none"]
@@ -134,6 +178,10 @@ class ProductionGear(TypedDict):
     #: Inventory grid cells [w, h]
     size: Optional[List[Any]]
     source: Literal["gear", "catalog"]
+    #: Rigid only: every mount was checked on a body
+    mountsCalibrated: Optional[bool]
+    fitsPassed: float
+    fitsNeeded: float
 
 
 class ProductionFactory(TypedDict):
@@ -167,6 +215,7 @@ class ManifestEntityAssets(TypedDict):
     model: Optional[ManifestModel]
     voiceSampleUrl: Optional[str]
     audio: List[ManifestEntityAssetsAudioItem]
+    gear: Optional[ManifestGear]
 
 
 class ManifestEntityAssetsAudioItem(TypedDict):

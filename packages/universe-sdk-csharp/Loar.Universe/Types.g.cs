@@ -222,6 +222,99 @@ namespace Loar.Universe
         public string? Contributor { get; set; }
     }
 
+    public sealed class GearMount
+    {
+        [JsonProperty("bone")]
+        public string Bone { get; set; } = null!;
+
+        /// <summary>Metres, bone space</summary>
+        [JsonProperty("position")]
+        public List<JToken> Position { get; set; } = null!;
+
+        /// <summary>Quaternion [x, y, z, w]</summary>
+        [JsonProperty("rotation")]
+        public List<JToken> Rotation { get; set; } = null!;
+
+        [JsonProperty("scale")]
+        public double Scale { get; set; }
+
+        /// <summary>false: a slot default, not yet checked on a body</summary>
+        [JsonProperty("calibrated")]
+        public bool Calibrated { get; set; }
+    }
+
+    public sealed class ManifestGear
+    {
+        /// <summary>One of: head, torso, arms, hands, legs, feet, back, quiver, main_hand, off_hand, ranged.</summary>
+        [JsonProperty("slot")]
+        public string Slot { get; set; } = null!;
+
+        /// <summary>One of: rigid, skinned.</summary>
+        [JsonProperty("fit")]
+        public string Fit { get; set; } = null!;
+
+        /// <summary>Inventory grid cells [w, h]</summary>
+        [JsonProperty("size")]
+        public List<JToken> Size { get; set; } = null!;
+
+        [JsonProperty("iconUrl", NullValueHandling = NullValueHandling.Ignore)]
+        public string? IconUrl { get; set; }
+
+        /// <summary>["any"] or body types like brawler-m</summary>
+        [JsonProperty("bodyTypes")]
+        public List<string> BodyTypes { get; set; } = null!;
+
+        [JsonProperty("skeleton", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Skeleton { get; set; }
+
+        /// <summary>Rigid gear only</summary>
+        [JsonProperty("mounts", NullValueHandling = NullValueHandling.Ignore)]
+        public ManifestGearMounts? Mounts { get; set; }
+
+        [JsonProperty("grip", NullValueHandling = NullValueHandling.Ignore)]
+        public List<JToken>? Grip { get; set; }
+
+        [JsonProperty("fits")]
+        public Dictionary<string, ManifestGearFitsValue> Fits { get; set; } = null!;
+    }
+
+    public sealed class ManifestGearMounts
+    {
+        [JsonProperty("stowed", NullValueHandling = NullValueHandling.Ignore)]
+        public GearMount? Stowed { get; set; }
+
+        [JsonProperty("held", NullValueHandling = NullValueHandling.Ignore)]
+        public GearMount? Held { get; set; }
+
+        [JsonProperty("byBodyType")]
+        public Dictionary<string, ManifestGearMountsByBodyTypeValue> ByBodyType { get; set; } = null!;
+    }
+
+    public sealed class ManifestGearMountsByBodyTypeValue
+    {
+        [JsonProperty("stowed", NullValueHandling = NullValueHandling.Ignore)]
+        public GearMount? Stowed { get; set; }
+
+        [JsonProperty("held", NullValueHandling = NullValueHandling.Ignore)]
+        public GearMount? Held { get; set; }
+    }
+
+    public sealed class ManifestGearFitsValue
+    {
+        /// <summary>One of: pass, fail.</summary>
+        [JsonProperty("status")]
+        public string Status { get; set; } = null!;
+
+        [JsonProperty("fittedModelUrl", NullValueHandling = NullValueHandling.Ignore)]
+        public string? FittedModelUrl { get; set; }
+
+        [JsonProperty("checkedAt", NullValueHandling = NullValueHandling.Ignore)]
+        public string? CheckedAt { get; set; }
+
+        [JsonProperty("reportUrl", NullValueHandling = NullValueHandling.Ignore)]
+        public string? ReportUrl { get; set; }
+    }
+
     public sealed class Production
     {
         /// <summary>character (person): reference, model, rig. item (thing, vehicle): model, plus gear if it has a slot. place: reference, model optional. none: no assets expected One of: character, item, place, none.</summary>
@@ -291,6 +384,16 @@ namespace Loar.Universe
         /// <summary>One of: gear, catalog.</summary>
         [JsonProperty("source")]
         public string Source { get; set; } = null!;
+
+        /// <summary>Rigid only: every mount was checked on a body</summary>
+        [JsonProperty("mountsCalibrated", NullValueHandling = NullValueHandling.Ignore)]
+        public bool? MountsCalibrated { get; set; }
+
+        [JsonProperty("fitsPassed")]
+        public double FitsPassed { get; set; }
+
+        [JsonProperty("fitsNeeded")]
+        public double FitsNeeded { get; set; }
     }
 
     public sealed class ProductionFactory
@@ -370,6 +473,9 @@ namespace Loar.Universe
 
         [JsonProperty("audio")]
         public List<ManifestEntityAssetsAudioItem> Audio { get; set; } = null!;
+
+        [JsonProperty("gear", NullValueHandling = NullValueHandling.Ignore)]
+        public ManifestGear? Gear { get; set; }
     }
 
     public sealed class ManifestEntityAssetsAudioItem

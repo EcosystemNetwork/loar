@@ -14,6 +14,7 @@ import { universeApiRouter } from '../routers/universeApi/universeApi.routes';
 import { ENTITY_KINDS } from '../routers/entities/entities.types';
 import { COVERED_KINDS } from '../services/universe-api/terms';
 import { WEBHOOK_EVENTS } from '../services/universe-api/webhooks';
+import { GEAR_SLOTS } from '../services/universe-api/gear';
 import { PIPELINES, PRODUCTION_STAGES, STAGE_STATUSES } from '../services/universe-api/production';
 import { ERROR_REASONS } from '../services/universe-api/errors';
 import {
@@ -112,6 +113,50 @@ const ManifestModel = z
   })
   .meta({ id: 'ManifestModel' });
 
+const GearMount = z
+  .object({
+    bone: z.string(),
+    position: z.tuple([z.number(), z.number(), z.number()]).describe('Metres, bone space'),
+    rotation: z
+      .tuple([z.number(), z.number(), z.number(), z.number()])
+      .describe('Quaternion [x, y, z, w]'),
+    scale: z.number(),
+    calibrated: z.boolean().describe('false: a slot default, not yet checked on a body'),
+  })
+  .meta({ id: 'GearMount' });
+
+export const ManifestGear = z
+  .object({
+    slot: z.enum(GEAR_SLOTS),
+    fit: z.enum(['rigid', 'skinned']),
+    size: z.tuple([z.number(), z.number()]).describe('Inventory grid cells [w, h]'),
+    iconUrl: nullableString,
+    bodyTypes: z.array(z.string()).describe('["any"] or body types like brawler-m'),
+    skeleton: nullableString,
+    mounts: z
+      .object({
+        stowed: GearMount.nullable(),
+        held: GearMount.nullable(),
+        byBodyType: z.record(
+          z.string(),
+          z.object({ stowed: GearMount.nullable(), held: GearMount.nullable() })
+        ),
+      })
+      .nullable()
+      .describe('Rigid gear only'),
+    grip: z.tuple([z.number(), z.number(), z.number()]).nullable(),
+    fits: z.record(
+      z.string(),
+      z.object({
+        status: z.enum(['pass', 'fail']),
+        fittedModelUrl: nullableString,
+        checkedAt: nullableString,
+        reportUrl: nullableString,
+      })
+    ),
+  })
+  .meta({ id: 'ManifestGear' });
+
 const Stage = z.enum(PRODUCTION_STAGES);
 const StageStatus = z.enum(STAGE_STATUSES);
 
@@ -144,6 +189,12 @@ export const Production = z
         fit: z.enum(['rigid', 'skinned']).nullable(),
         size: z.tuple([z.number(), z.number()]).nullable().describe('Inventory grid cells [w, h]'),
         source: z.enum(['gear', 'catalog']),
+        mountsCalibrated: z
+          .boolean()
+          .nullable()
+          .describe('Rigid only: every mount was checked on a body'),
+        fitsPassed: z.number(),
+        fitsNeeded: z.number(),
       })
       .nullable(),
     factory: z
@@ -182,6 +233,7 @@ export const ManifestEntity = z
         model: ManifestModel.nullable(),
         voiceSampleUrl: nullableString,
         audio: z.array(z.object({ url: z.string(), role: z.string(), title: nullableString })),
+        gear: ManifestGear.nullable(),
       })
       .nullable()
       .describe('null when your access does not include assets, or terms are not accepted'),
@@ -774,6 +826,8 @@ const COMPONENTS: z.ZodType[] = [
   LicenseBlock,
   AccessSummary,
   ManifestModel,
+  GearMount,
+  ManifestGear,
   Production,
   ManifestEntity,
   ProductionReport,
