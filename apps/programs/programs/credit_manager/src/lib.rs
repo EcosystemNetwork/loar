@@ -352,6 +352,33 @@ pub mod credit_manager {
         Ok(())
     }
 
+    /// Admin sweep of LOAR collected by `purchase_with_loar`. The vault ATA is
+    /// owned by the `loar_vault` PDA, so only this instruction can move it.
+    pub fn sweep_loar(ctx: Context<SweepLoar>, amount: u64) -> Result<()> {
+        require!(amount > 0, CreditError::ZeroAmount);
+        let bump = ctx.accounts.config.loar_vault_bump;
+        let seeds: &[&[u8]] = &[LOAR_VAULT_SEED, &[bump]];
+        token_interface::transfer_checked(
+            CpiContext::new_with_signer(
+                ctx.accounts.token_program.to_account_info(),
+                TransferChecked {
+                    from: ctx.accounts.loar_vault_ata.to_account_info(),
+                    mint: ctx.accounts.loar_mint.to_account_info(),
+                    to: ctx.accounts.destination.to_account_info(),
+                    authority: ctx.accounts.loar_vault.to_account_info(),
+                },
+                &[seeds],
+            ),
+            amount,
+            ctx.accounts.loar_mint.decimals,
+        )?;
+        emit!(LoarSwept {
+            destination: ctx.accounts.destination.key(),
+            amount,
+        });
+        Ok(())
+    }
+
     // ─── Admin / Platform rotation ─────────────────────────────────────────
 
     pub fn pause(ctx: Context<AdminOnly>) -> Result<()> {
@@ -633,6 +660,34 @@ pub struct SweepSol<'info> {
 }
 
 #[derive(Accounts)]
+pub struct SweepLoar<'info> {
+    #[account(address = config.admin @ CreditError::Unauthorized)]
+    pub admin: Signer<'info>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
+    pub config: Account<'info, Config>,
+    #[account(address = config.loar_mint @ CreditError::MintMismatch)]
+    pub loar_mint: InterfaceAccount<'info, Mint>,
+    /// CHECK: seed-derived authority for the LOAR vault ATA.
+    #[account(seeds = [LOAR_VAULT_SEED], bump = config.loar_vault_bump)]
+    pub loar_vault: UncheckedAccount<'info>,
+    #[account(
+        mut,
+        associated_token::mint = loar_mint,
+        associated_token::authority = loar_vault,
+        associated_token::token_program = token_program,
+    )]
+    pub loar_vault_ata: InterfaceAccount<'info, TokenAccount>,
+    /// Treasury token account; admin picks it, the mint must match.
+    #[account(
+        mut,
+        token::mint = loar_mint,
+        token::token_program = token_program,
+    )]
+    pub destination: InterfaceAccount<'info, TokenAccount>,
+    pub token_program: Interface<'info, TokenInterface>,
+}
+
+#[derive(Accounts)]
 pub struct AdminOnly<'info> {
     #[account(address = config.admin @ CreditError::Unauthorized)]
     pub admin: Signer<'info>,
@@ -771,6 +826,12 @@ pub struct CreditsGranted {
 
 #[event]
 pub struct SolSwept {
+    pub destination: Pubkey,
+    pub amount: u64,
+}
+
+#[event]
+pub struct LoarSwept {
     pub destination: Pubkey,
     pub amount: u64,
 }

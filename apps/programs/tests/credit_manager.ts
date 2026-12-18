@@ -5,7 +5,9 @@ import {
   TOKEN_PROGRAM_ID,
   ASSOCIATED_TOKEN_PROGRAM_ID,
   createMint,
+  getAccount,
   getOrCreateAssociatedTokenAccount,
+  mintTo,
 } from '@solana/spl-token';
 import { expect } from 'chai';
 import { CreditManager } from '../target/types/credit_manager';
@@ -221,5 +223,77 @@ describe('credit_manager', () => {
       err = e;
     }
     expect(String(err)).to.match(/NotPlatform/);
+  });
+
+  it('admin sweeps LOAR from the vault to treasury; others cannot', async () => {
+    const payer = (admin as any).payer;
+    // Stand-in for LOAR collected by purchase_with_loar.
+    const collected = 1_000_000_000n;
+    await mintTo(provider.connection, payer, loarMint, loarVaultAta, admin.publicKey, collected);
+    const treasury = await getOrCreateAssociatedTokenAccount(
+      provider.connection,
+      payer,
+      loarMint,
+      Keypair.generate().publicKey
+    );
+
+    const accounts = {
+      config: configPda,
+      loarMint,
+      loarVault: loarVaultPda,
+      loarVaultAta,
+      destination: treasury.address,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    };
+
+    let err: unknown;
+    try {
+      await program.methods
+        .sweepLoar(new BN(collected.toString()))
+        .accountsPartial({ admin: buyer.publicKey, ...accounts })
+        .signers([buyer])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/Unauthorized/);
+
+    await program.methods
+      .sweepLoar(new BN(collected.toString()))
+      .accountsPartial({ admin: admin.publicKey, ...accounts })
+      .rpc();
+    const after = await getAccount(provider.connection, treasury.address);
+    expect(after.amount.toString()).to.equal(collected.toString());
+    const vault = await getAccount(provider.connection, loarVaultAta);
+    expect(vault.amount.toString()).to.equal('0');
+  });
+
+  it('rejects a LOAR sweep to a token account of another mint', async () => {
+    const payer = (admin as any).payer;
+    const otherMint = await createMint(provider.connection, payer, admin.publicKey, null, 9);
+    const wrong = await getOrCreateAssociatedTokenAccount(
+      provider.connection,
+      payer,
+      otherMint,
+      Keypair.generate().publicKey
+    );
+    let err: unknown;
+    try {
+      await program.methods
+        .sweepLoar(new BN(1))
+        .accountsPartial({
+          admin: admin.publicKey,
+          config: configPda,
+          loarMint,
+          loarVault: loarVaultPda,
+          loarVaultAta,
+          destination: wrong.address,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/ConstraintTokenMint|2014/);
   });
 });
