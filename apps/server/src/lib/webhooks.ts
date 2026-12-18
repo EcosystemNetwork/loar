@@ -18,7 +18,9 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
+import { isIP } from 'node:net';
 import { getWebhookQueue, type WebhookJobData } from './queue';
+import { isBlockedIp } from './url-validator';
 
 /**
  * Reusable zod field for mutations that accept a webhook URL input. Use via
@@ -112,14 +114,12 @@ export function validateWebhookUrl(raw: unknown): WebhookValidationResult | Webh
   // (Hostnames that *resolve* to private IPs can still bypass this — the
   // worker resolves and re-checks at delivery time.)
   const host = parsed.hostname.toLowerCase();
+  // IP literals are checked against the same block list the worker uses at
+  // delivery time (private, CGNAT, link-local, ULA, mapped/NAT64 forms).
+  const ipLiteral = host.replace(/^\[|\]$/g, '');
   if (
     host === 'localhost' ||
-    host === '0.0.0.0' ||
-    host.startsWith('127.') ||
-    host.startsWith('10.') ||
-    host.startsWith('192.168.') ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-    host.startsWith('169.254.') || // link-local
+    (isIP(ipLiteral) !== 0 && isBlockedIp(ipLiteral)) ||
     host.endsWith('.internal') ||
     host.endsWith('.local')
   ) {

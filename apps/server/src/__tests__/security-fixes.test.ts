@@ -42,6 +42,41 @@ describe('private IP blocklist', () => {
     expect(isBlockedIp('8.8.8.8')).toBe(false);
     expect(isBlockedIp('2606:4700:4700::1111')).toBe(false);
   });
+
+  it('blocks CGNAT 100.64.0.0/10 and IPv6 site-local', () => {
+    expect(isBlockedIp('100.64.0.1')).toBe(true);
+    expect(isBlockedIp('100.127.255.254')).toBe(true);
+    expect(isBlockedIp('::ffff:100.64.0.1')).toBe(true);
+    expect(isBlockedIp('fec0::1')).toBe(true);
+    expect(isBlockedIp('fd00::1')).toBe(true);
+    expect(isBlockedIp('fe90::1')).toBe(true);
+    // Just outside the CGNAT range, and other public addresses, stay allowed.
+    expect(isBlockedIp('100.63.255.255')).toBe(false);
+    expect(isBlockedIp('100.128.0.1')).toBe(false);
+    expect(isBlockedIp('1.1.1.1')).toBe(false);
+    expect(isBlockedIp('203.0.113.10')).toBe(false);
+  });
+
+  it('rejects private webhook IP literals at registration in production', async () => {
+    const { validateWebhookUrl } = await import('../lib/webhooks');
+    const prev = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      for (const url of [
+        'https://100.64.0.1/hook',
+        'https://[::ffff:100.64.0.1]/hook',
+        'https://[fec0::1]/hook',
+        'https://[fd00::1]/hook',
+        'https://10.0.0.1/hook',
+      ]) {
+        expect(validateWebhookUrl(url).ok, url).toBe(false);
+      }
+      expect(validateWebhookUrl('https://hooks.example.com/x').ok).toBe(true);
+      expect(validateWebhookUrl('https://1.1.1.1/x').ok).toBe(true);
+    } finally {
+      process.env.NODE_ENV = prev;
+    }
+  });
 });
 
 const GATEWAY_KEY = 'gateway-service-key-for-tests-only';

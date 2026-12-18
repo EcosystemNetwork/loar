@@ -15,7 +15,11 @@ BLOCKED_IPS.addSubnet('127.0.0.0', 8, 'ipv4');
 BLOCKED_IPS.addSubnet('169.254.0.0', 16, 'ipv4');
 BLOCKED_IPS.addSubnet('172.16.0.0', 12, 'ipv4');
 BLOCKED_IPS.addSubnet('192.168.0.0', 16, 'ipv4');
+// RFC 6598 shared address space (CGNAT, Tailscale).
+BLOCKED_IPS.addSubnet('100.64.0.0', 10, 'ipv4');
 BLOCKED_IPS.addAddress('::1', 'ipv6');
+// Deprecated IPv6 site-local.
+BLOCKED_IPS.addSubnet('fec0::', 10, 'ipv6');
 BLOCKED_IPS.addSubnet('fc00::', 7, 'ipv6');
 BLOCKED_IPS.addSubnet('fe80::', 10, 'ipv6');
 // 6to4 and NAT64 embed IPv4 addresses, so a public-looking IPv6 prefix can
@@ -31,6 +35,7 @@ BLOCKED_IPS.addSubnet('::ffff:127.0.0.0', 104, 'ipv6');
 BLOCKED_IPS.addSubnet('::ffff:169.254.0.0', 112, 'ipv6');
 BLOCKED_IPS.addSubnet('::ffff:172.16.0.0', 108, 'ipv6');
 BLOCKED_IPS.addSubnet('::ffff:192.168.0.0', 112, 'ipv6');
+BLOCKED_IPS.addSubnet('::ffff:100.64.0.0', 106, 'ipv6');
 
 export function isBlockedIp(addr: string): boolean {
   const ip = addr.split('%')[0];
