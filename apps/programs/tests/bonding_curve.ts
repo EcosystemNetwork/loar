@@ -3,8 +3,11 @@ import { BN, Program } from '@coral-xyz/anchor';
 import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram } from '@solana/web3.js';
 import {
   TOKEN_PROGRAM_ID,
+  TOKEN_2022_PROGRAM_ID,
   ASSOCIATED_TOKEN_PROGRAM_ID,
+  AuthorityType,
   createMint,
+  setAuthority,
   getOrCreateAssociatedTokenAccount,
   mintTo,
   getAccount,
@@ -124,6 +127,157 @@ describe('bonding_curve', () => {
       tokenVaultAta,
       admin.publicKey,
       TOTAL_SUPPLY.toNumber()
+    );
+    // Fixed supply: the curve refuses a mint that can still be minted from.
+    await setAuthority(
+      provider.connection,
+      (admin as any).payer,
+      tokenMint,
+      admin.publicKey,
+      AuthorityType.MintTokens,
+      null
+    );
+  });
+
+  /**
+   * Fresh universe + mint for a rejected initialize_curve. `mintAmount` goes
+   * into the vault; `revokeMint` / `freeze` / `programId` shape the mint.
+   */
+  async function expectInitRejected(
+    seed: number,
+    opts: { mintAmount: number; revokeMint: boolean; freeze: boolean; programId?: PublicKey },
+    pattern: RegExp
+  ) {
+    const programId = opts.programId ?? TOKEN_PROGRAM_ID;
+    const hash = Buffer.alloc(32, seed);
+    const [uni] = PublicKey.findProgramAddressSync(
+      [Buffer.from('universe'), creator.publicKey.toBuffer(), hash],
+      universeProgram.programId
+    );
+    await universeProgram.methods
+      .initializeUniverse([...hash], [...plotHash], Visibility.Public)
+      .accountsPartial({
+        creator: creator.publicKey,
+        universe: uni,
+        config: universeConfigPda,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([creator])
+      .rpc();
+    const payer = (admin as any).payer;
+    const mint = await createMint(
+      provider.connection,
+      payer,
+      admin.publicKey,
+      opts.freeze ? admin.publicKey : null,
+      0,
+      undefined,
+      undefined,
+      programId
+    );
+    const [vaultAuth] = PublicKey.findProgramAddressSync(
+      [Buffer.from('curve_token_vault'), uni.toBuffer()],
+      program.programId
+    );
+    const vault = getAssociatedTokenAddressSync(mint, vaultAuth, true, programId);
+    await getOrCreateAssociatedTokenAccount(
+      provider.connection,
+      payer,
+      mint,
+      vaultAuth,
+      true,
+      undefined,
+      undefined,
+      programId
+    );
+    await mintTo(
+      provider.connection,
+      payer,
+      mint,
+      vault,
+      admin.publicKey,
+      opts.mintAmount,
+      [],
+      undefined,
+      programId
+    );
+    if (opts.revokeMint) {
+      await setAuthority(
+        provider.connection,
+        payer,
+        mint,
+        admin.publicKey,
+        AuthorityType.MintTokens,
+        null,
+        [],
+        undefined,
+        programId
+      );
+    }
+    let err: unknown;
+    try {
+      await program.methods
+        .initializeCurve(TOTAL_SUPPLY, GRADUATION_LAMPORTS, MAX_BUY_BPS)
+        .accountsPartial({
+          creator: creator.publicKey,
+          universeAccount: uni,
+          tokenMint: mint,
+          curve: PublicKey.findProgramAddressSync(
+            [Buffer.from('curve'), uni.toBuffer()],
+            program.programId
+          )[0],
+          tokenVaultAuthority: vaultAuth,
+          tokenVault: vault,
+          solVault: PublicKey.findProgramAddressSync(
+            [Buffer.from('curve_sol_vault'), uni.toBuffer()],
+            program.programId
+          )[0],
+          tokenProgram: programId,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([creator])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(pattern);
+  }
+
+  it('rejects a mint whose mint authority is still live', async () => {
+    await expectInitRejected(
+      0x41,
+      { mintAmount: TOTAL_SUPPLY.toNumber(), revokeMint: false, freeze: false },
+      /MintAuthorityNotRevoked/
+    );
+  });
+
+  it('rejects a mint with a freeze authority', async () => {
+    await expectInitRejected(
+      0x42,
+      { mintAmount: TOTAL_SUPPLY.toNumber(), revokeMint: true, freeze: true },
+      /FreezeAuthorityNotRevoked/
+    );
+  });
+
+  it('rejects an underfunded vault', async () => {
+    await expectInitRejected(
+      0x43,
+      { mintAmount: TOTAL_SUPPLY.toNumber() - 1, revokeMint: true, freeze: false },
+      /SupplyMismatch|VaultUnderfunded/
+    );
+  });
+
+  it('rejects a Token-2022 mint', async () => {
+    await expectInitRejected(
+      0x44,
+      {
+        mintAmount: TOTAL_SUPPLY.toNumber(),
+        revokeMint: true,
+        freeze: false,
+        programId: TOKEN_2022_PROGRAM_ID,
+      },
+      /UnsupportedTokenProgram/
     );
   });
 
@@ -286,5 +440,26 @@ describe('bonding_curve', () => {
       err = e;
     }
     expect(String(err)).to.match(/ExceedsMaxBuy|ExceedsCumulativeCap/);
+  });
+
+  it('refuses to graduate, so raised SOL can never be locked', async () => {
+    let err: unknown;
+    try {
+      await program.methods
+        .markGraduated()
+        .accountsPartial({
+          signer: creator.publicKey,
+          curve: curvePda,
+          universeAccount: universePda,
+        })
+        .signers([creator])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/GraduationDisabled/);
+    const c = await program.account.curve.fetch(curvePda);
+    expect(c.graduated).to.equal(false);
+    expect(c.tradingHalted).to.equal(false);
   });
 });

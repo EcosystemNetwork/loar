@@ -12,9 +12,9 @@
 //! - Deadline + slippage on both buy/sell (CURVE-01 analog)
 //! - Per-address cumulative cap (CURVE-03 analog, default 4× per-tx)
 //! - Manual halt/resume (universe creator only — no 48h timelock in v1)
-//! - Manual `mark_graduated()` once `sol_raised >= graduation_lamports`
-//!   (event emitted; caller is responsible for LP creation on Raydium /
-//!   Meteora / Orca — Solana doesn't have Uniswap v4)
+//! - `mark_graduated()` is disabled (`GRADUATION_ENABLED = false`): with no
+//!   instruction to move the SOL vault or unsold tokens after graduation, it
+//!   would lock buyer funds. Needs an LP-creation CPI or claimable escrow.
 //!
 //! Deferred to v2 (clearly marked):
 //! - 48h halt timelock (CURVE-02 mitigation via on-chain time-based
@@ -49,6 +49,9 @@ pub const BPS_DENOM: u64 = 10_000;
 pub const SELL_FEE_BPS: u64 = 100; // 1% sell fee, stays in reserve
 pub const MAX_MAX_BUY_BPS: u16 = 5_000; // cap on per-tx-buy as fraction of supply
 pub const PRECISION: u128 = 1_000_000_000_000_000_000; // 1e18 fixed-point
+/// Off until graduation can move the SOL vault and unsold tokens out of the
+/// curve PDAs. See `mark_graduated`.
+pub const GRADUATION_ENABLED: bool = false;
 
 pub const CURVE_SEED: &[u8] = b"curve";
 pub const TOKEN_VAULT_SEED: &[u8] = b"curve_token_vault";
@@ -60,10 +63,11 @@ pub mod bonding_curve {
     use super::*;
 
     /// Initialize a bonding curve for a universe. Caller (universe creator)
-    /// must pre-mint `total_curve_supply` of the universe's SPL token into
-    /// the curve's token vault BEFORE calling this — Anchor's
-    /// `associated_token::amount = total_curve_supply` constraint enforces
-    /// that on entry.
+    /// must mint exactly `total_curve_supply` of a legacy SPL Token mint into
+    /// the curve's token vault and then revoke the mint and freeze
+    /// authorities BEFORE calling this. The handler enforces all of it: a
+    /// mint anyone can still mint from (or freeze) would let the creator sell
+    /// unbacked tokens into the SOL reserve or trap buyers.
     pub fn initialize_curve(
         ctx: Context<InitializeCurve>,
         total_curve_supply: u64,
@@ -76,6 +80,16 @@ pub mod bonding_curve {
         require!(
             ctx.accounts.universe_account.creator == ctx.accounts.creator.key(),
             CurveError::NotCreator
+        );
+
+        // The curve must hold the entire, fixed supply of the mint.
+        let mint = &ctx.accounts.token_mint;
+        require!(mint.mint_authority.is_none(), CurveError::MintAuthorityNotRevoked);
+        require!(mint.freeze_authority.is_none(), CurveError::FreezeAuthorityNotRevoked);
+        require!(mint.supply == total_curve_supply, CurveError::SupplyMismatch);
+        require!(
+            ctx.accounts.token_vault.amount == total_curve_supply,
+            CurveError::VaultUnderfunded
         );
 
         // slope_scaled = (2 * graduation_lamports * PRECISION) / supply²
@@ -338,11 +352,16 @@ pub mod bonding_curve {
         Ok(())
     }
 
-    /// Mark the curve as graduated. Locks trading. Once graduated, caller is
-    /// expected to seed an external LP (Raydium / Meteora / Orca) using the
-    /// `unsold_tokens + sol_vault_balance`. v1 does NOT perform the LP
-    /// CPI — that's a v2 follow-up that needs a chosen AMM partner.
+    /// Mark the curve as graduated.
+    ///
+    /// DISABLED: graduation closes trading for good, but no instruction can
+    /// move the SOL vault or the unsold tokens afterwards, so every honest
+    /// graduation would lock buyer funds permanently. Until a settlement path
+    /// exists (LP-creation CPI, or an escrow the LP seeder can claim from),
+    /// this always fails and the curve keeps trading. The checks below stay
+    /// so re-enabling only means removing the first `require!`.
     pub fn mark_graduated(ctx: Context<MarkGraduated>) -> Result<()> {
+        require!(GRADUATION_ENABLED, CurveError::GraduationDisabled);
         let curve = &mut ctx.accounts.curve;
         require!(!curve.graduated, CurveError::Graduated);
         require!(curve.sol_raised >= curve.graduation_lamports, CurveError::NotGraduationReady);
@@ -452,6 +471,10 @@ pub struct InitializeCurve<'info> {
     #[account(mut)]
     pub creator: Signer<'info>,
     pub universe_account: Account<'info, Universe>,
+    /// Must be a legacy SPL Token mint: Token-2022 extensions (permanent
+    /// delegate, transfer hook, close authority, transfer fee) would let a
+    /// third party move or burn buyer tokens.
+    #[account(mint::token_program = token_program)]
     pub token_mint: InterfaceAccount<'info, Mint>,
     #[account(
         init,
@@ -467,13 +490,12 @@ pub struct InitializeCurve<'info> {
         bump,
     )]
     pub token_vault_authority: UncheckedAccount<'info>,
-    /// Token vault ATA — must hold exactly `total_curve_supply` at init.
-    /// Caller pre-mints into this ATA before calling.
+    /// Token vault ATA — must hold exactly `total_curve_supply` at init
+    /// (checked in the handler). Caller pre-mints into this ATA.
     #[account(
         mut,
         associated_token::mint = token_mint,
         associated_token::authority = token_vault_authority,
-        constraint = token_vault.amount >= 0 @ CurveError::VaultUnderfunded,
         associated_token::token_program = token_program,
     )]
     pub token_vault: InterfaceAccount<'info, TokenAccount>,
@@ -486,6 +508,7 @@ pub struct InitializeCurve<'info> {
         bump,
     )]
     pub sol_vault: Account<'info, SolVault>,
+    #[account(address = anchor_spl::token::ID @ CurveError::UnsupportedTokenProgram)]
     pub token_program: Interface<'info, TokenInterface>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
@@ -739,4 +762,14 @@ pub enum CurveError {
     Expired,
     #[msg("Arithmetic overflow")]
     MathOverflow,
+    #[msg("Token mint still has a mint authority; revoke it before initializing")]
+    MintAuthorityNotRevoked,
+    #[msg("Token mint still has a freeze authority; revoke it before initializing")]
+    FreezeAuthorityNotRevoked,
+    #[msg("Mint supply must equal total_curve_supply")]
+    SupplyMismatch,
+    #[msg("Only the legacy SPL Token program is supported")]
+    UnsupportedTokenProgram,
+    #[msg("Graduation is disabled until funds can be settled out of the curve")]
+    GraduationDisabled,
 }
