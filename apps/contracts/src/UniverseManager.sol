@@ -21,6 +21,7 @@ import {IHooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
 import {NodeCreationOptions, NodeVisibilityOptions} from "./libraries/NodeOptions.sol";
 import {UniverseData} from "./types/UniverseData.sol";
 import {IdentityNFT} from "./IdentityNFT.sol";
+import {GraduationPricing} from "./libraries/GraduationPricing.sol";
 
 interface IWETH {
     function deposit() external payable;
@@ -326,6 +327,11 @@ contract UniverseManager is IUniverseManager, ERC721, ReentrancyGuard, Ownable, 
 
         // Paired token must be WETH for LP seeding at graduation
         require(deploymentConfig.poolConfig.pairedToken == weth, "Paired token must be WETH");
+        // The opening tick and LP range are derived at graduation (see
+        // graduateFromBondingCurve); only the tick spacing is taken from here.
+        if (!GraduationPricing.isValidTickSpacing(deploymentConfig.poolConfig.tickSpacing)) {
+            revert GraduationPricing.InvalidTickSpacing();
+        }
 
         require(tokenDeployer != address(0), "Token deployer not set");
 
@@ -414,8 +420,15 @@ contract UniverseManager is IUniverseManager, ERC721, ReentrancyGuard, Ownable, 
         require(address(data.token) == _token, "Token mismatch");
         require(msg.value == ethAmount, "ETH amount mismatch");
 
-        DeploymentConfig memory config = graduationConfigs[universeId];
-        require(config.poolConfig.hook != address(0), "No graduation config");
+        DeploymentConfig storage stored = graduationConfigs[universeId];
+        require(stored.poolConfig.hook != address(0), "No graduation config");
+        // Opening price and LP range come from the amounts actually graduated,
+        // never from the creator's stored config: an inflated tick paired all
+        // the raised WETH with a sliver of tokens, letting the creator's
+        // pre-bought tokens drain it. One full-range position at the fair
+        // price uses (almost) all of both sides.
+        GraduationPricing.applyGraduationPricing(stored, msg.value, tokenAmount);
+        DeploymentConfig memory config = stored;
         // H4: re-validate WETH pairing. Deploy-time check at L305 only protects
         // the config that was stored; re-checking guards against future
         // factory-reentrancy or config-mutation paths.
