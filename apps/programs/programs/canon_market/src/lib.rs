@@ -30,6 +30,10 @@
 //! - Finalize transitions are one-way; can't re-finalize.
 //! - Fee refund only on Expired — Accepted/Rejected both keep fee
 //!   (anti-spam, CANON-06 analog).
+//! - Only the rights-attested creator of a monetizable content_hash may
+//!   submit it (EVM parity). Each attempt gets its own Submission PDA via an
+//!   attempt counter in `ContentCanon`, so an Expired/Rejected submission
+//!   never blocks the creator from resubmitting.
 //! - `paused` blocks new submissions + new votes; finalize + refunds always
 //!   accessible so the program can't strand funds while paused.
 
@@ -40,6 +44,7 @@ use anchor_spl::token_interface::{
     self, Mint, TokenAccount, TokenInterface, TransferChecked,
 };
 use bonding_curve::Curve;
+use rights::{Rights, RightsType};
 use universe::Universe;
 
 declare_id!("2T6WzMCrSRLzUp6zwPhWPuguk84pDqozs6VwrykTR25u");
@@ -51,6 +56,9 @@ pub const MAX_VOTING_PERIOD_SECS: i64 = 30 * 24 * 60 * 60; // 30d max
 
 pub const CONFIG_SEED: &[u8] = b"canon_config";
 pub const SUBMISSION_SEED: &[u8] = b"canon_submission";
+/// One per (universe, content_hash): counts attempts so a creator can resubmit
+/// after Expired/Rejected without reusing a PDA voters still claim against.
+pub const CONTENT_SEED: &[u8] = b"canon_content";
 pub const VOTE_LOCK_SEED: &[u8] = b"canon_vote_lock";
 pub const VOTE_VAULT_SEED: &[u8] = b"canon_vote_vault";
 
@@ -102,6 +110,31 @@ pub mod canon_market {
     ) -> Result<()> {
         require!(!ctx.accounts.config.paused, CanonError::Paused);
         require!(content_hash != [0u8; 32], CanonError::ZeroHash);
+
+        // Rights gate, matching EVM CanonMarketplace.submit: the content must be
+        // monetizable and only its rights-attested creator may submit it.
+        let rights = &ctx.accounts.rights;
+        require!(
+            matches!(
+                rights.rights_type,
+                RightsType::Original | RightsType::Licensed | RightsType::PublicDomain
+            ),
+            CanonError::NotMonetizable
+        );
+        require!(
+            rights.creator == ctx.accounts.submitter.key(),
+            CanonError::NotContentCreator
+        );
+
+        // One live or accepted submission per content at a time; a terminal
+        // Expired/Rejected one does not block a new attempt.
+        let content = &mut ctx.accounts.content;
+        require!(!content.active, CanonError::SubmissionActive);
+        require!(!content.accepted, CanonError::AlreadyCanon);
+        let attempt = content.attempts;
+        content.attempts = attempt.checked_add(1).ok_or(CanonError::MathOverflow)?;
+        content.active = true;
+        content.bump = ctx.bumps.content;
 
         let curve = &ctx.accounts.curve;
         require!(
@@ -158,6 +191,7 @@ pub mod canon_market {
         submission.state = SubmissionState::Active;
         submission.bump = ctx.bumps.submission;
         submission.vote_vault_bump = ctx.bumps.vote_vault;
+        submission.attempt = attempt;
 
         emit!(SubmissionCreated {
             id: submission_id,
@@ -285,6 +319,11 @@ pub mod canon_market {
         };
         submission.state = new_state;
         submission.finalized_at = now;
+        let content = &mut ctx.accounts.content;
+        content.active = false;
+        if new_state == SubmissionState::Accepted {
+            content.accepted = true;
+        }
         if fee_to_forward > 0 {
             // Zero the fee field BEFORE the lamport move so refund path can't
             // double-spend even if the lamport CPI somehow re-enters.
@@ -535,11 +574,32 @@ pub struct Submit<'info> {
         constraint = curve.universe == universe_account.key() @ CanonError::UniverseMismatch,
     )]
     pub curve: Account<'info, Curve>,
+    /// Rights cache PDA for this content_hash. `Account<Rights>` checks the
+    /// owner is the rights program; the seeds tie it to this hash.
+    #[account(
+        seeds = [rights::RIGHTS_SEED, content_hash.as_ref()],
+        bump = rights.bump,
+        seeds::program = rights::ID,
+    )]
+    pub rights: Account<'info, Rights>,
+    #[account(
+        init_if_needed,
+        payer = submitter,
+        space = 8 + ContentCanon::INIT_SPACE,
+        seeds = [CONTENT_SEED, universe_account.key().as_ref(), content_hash.as_ref()],
+        bump,
+    )]
+    pub content: Account<'info, ContentCanon>,
     #[account(
         init,
         payer = submitter,
         space = 8 + Submission::INIT_SPACE,
-        seeds = [SUBMISSION_SEED, universe_account.key().as_ref(), content_hash.as_ref()],
+        seeds = [
+            SUBMISSION_SEED,
+            universe_account.key().as_ref(),
+            content_hash.as_ref(),
+            content.attempts.to_le_bytes().as_ref(),
+        ],
         bump,
     )]
     pub submission: Account<'info, Submission>,
@@ -566,6 +626,7 @@ pub struct Vote<'info> {
             SUBMISSION_SEED,
             submission.universe.as_ref(),
             submission.content_hash.as_ref(),
+            submission.attempt.to_le_bytes().as_ref(),
         ],
         bump = submission.bump,
     )]
@@ -616,10 +677,17 @@ pub struct Finalize<'info> {
             SUBMISSION_SEED,
             submission.universe.as_ref(),
             submission.content_hash.as_ref(),
+            submission.attempt.to_le_bytes().as_ref(),
         ],
         bump = submission.bump,
     )]
     pub submission: Account<'info, Submission>,
+    #[account(
+        mut,
+        seeds = [CONTENT_SEED, submission.universe.as_ref(), submission.content_hash.as_ref()],
+        bump = content.bump,
+    )]
+    pub content: Account<'info, ContentCanon>,
     /// CHECK: Treasury — receives the fee on Accepted/Rejected. Validated
     /// against `config.treasury` via the address constraint.
     #[account(mut, address = config.treasury @ CanonError::TreasuryMismatch)]
@@ -637,6 +705,7 @@ pub struct ClaimVoteLock<'info> {
             SUBMISSION_SEED,
             submission.universe.as_ref(),
             submission.content_hash.as_ref(),
+            submission.attempt.to_le_bytes().as_ref(),
         ],
         bump = submission.bump,
     )]
@@ -683,6 +752,7 @@ pub struct ClaimSubmissionRefund<'info> {
             SUBMISSION_SEED,
             submission.universe.as_ref(),
             submission.content_hash.as_ref(),
+            submission.attempt.to_le_bytes().as_ref(),
         ],
         bump = submission.bump,
     )]
@@ -739,6 +809,20 @@ pub struct Submission {
     pub state: SubmissionState,
     pub bump: u8,
     pub vote_vault_bump: u8,
+    /// Index of this attempt for (universe, content_hash); part of the seeds.
+    pub attempt: u32,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct ContentCanon {
+    /// Number of submissions ever opened for this (universe, content_hash).
+    pub attempts: u32,
+    /// A submission is Active.
+    pub active: bool,
+    /// A submission was Accepted; the content is canon.
+    pub accepted: bool,
+    pub bump: u8,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, InitSpace, Debug)]
@@ -891,4 +975,12 @@ pub enum CanonError {
     AlreadyPaused,
     #[msg("Cannot unpause: not paused")]
     NotPaused,
+    #[msg("Content is not monetizable per the rights cache")]
+    NotMonetizable,
+    #[msg("Only the rights-attested creator of this content may submit it")]
+    NotContentCreator,
+    #[msg("A submission for this content is still active")]
+    SubmissionActive,
+    #[msg("This content is already canon")]
+    AlreadyCanon,
 }

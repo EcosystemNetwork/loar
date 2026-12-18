@@ -1162,15 +1162,52 @@ export function deriveCanonConfigPda(programId: PublicKey): [PublicKey, number] 
   return PublicKey.findProgramAddressSync([Buffer.from('canon_config')], programId);
 }
 
-export function deriveCanonSubmissionPda(
+/** Per-(universe, content_hash) attempt counter; see `ContentCanon` in canon_market. */
+export function deriveCanonContentPda(
   programId: PublicKey,
   universe: PublicKey,
   contentHash: Buffer
 ): [PublicKey, number] {
   return PublicKey.findProgramAddressSync(
-    [Buffer.from('canon_submission'), universe.toBuffer(), encodeFixedBytes(contentHash, 32)],
+    [Buffer.from('canon_content'), universe.toBuffer(), encodeFixedBytes(contentHash, 32)],
     programId
   );
+}
+
+/** Each resubmission of a content_hash gets its own PDA, indexed by `attempt`. */
+export function deriveCanonSubmissionPda(
+  programId: PublicKey,
+  universe: PublicKey,
+  contentHash: Buffer,
+  attempt: number
+): [PublicKey, number] {
+  const attemptLe = Buffer.alloc(4);
+  attemptLe.writeUInt32LE(attempt);
+  return PublicKey.findProgramAddressSync(
+    [
+      Buffer.from('canon_submission'),
+      universe.toBuffer(),
+      encodeFixedBytes(contentHash, 32),
+      attemptLe,
+    ],
+    programId
+  );
+}
+
+// ContentCanon body: attempts u32 (4) + active bool (1) + accepted bool (1) + bump u8 (1)
+export interface DecodedCanonContent {
+  attempts: number;
+  active: boolean;
+  accepted: boolean;
+}
+
+export function decodeCanonContentAccount(body: Buffer): DecodedCanonContent | null {
+  if (body.length < 7) return null;
+  return {
+    attempts: body.readUInt32LE(0),
+    active: body.readUInt8(4) !== 0,
+    accepted: body.readUInt8(5) !== 0,
+  };
 }
 
 export function deriveCanonVoteLockPda(

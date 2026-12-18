@@ -17,6 +17,8 @@ import {
   buildCanonVoteIx,
   decodeCanonSubmissionAccount,
   deriveCanonConfigPda,
+  decodeCanonContentAccount,
+  deriveCanonContentPda,
   deriveCanonSubmissionPda,
   deriveCanonVoteLockPda,
   deriveCanonVoteVaultPda,
@@ -69,8 +71,8 @@ export async function vote(args: VoteArgs): Promise<VoteResult> {
   const voter = new PublicKey(wallet.address);
 
   // Resolve submission + its token_mint by reading on-chain Submission.
-  const [submissionPda] = deriveCanonSubmissionPda(programId, args.universe, args.contentHash);
   const conn = getSolanaConnection();
+  const submissionPda = await latestSubmissionPda(conn, programId, args.universe, args.contentHash);
   const subAcct = await conn.getAccountInfo(submissionPda, 'confirmed');
   if (!subAcct) throw new Error('submission not found for (universe, contentHash)');
   const submission = decodeCanonSubmissionAccount(Buffer.from(subAcct.data.subarray(8)));
@@ -121,6 +123,25 @@ export async function vote(args: VoteArgs): Promise<VoteResult> {
 
 // ── Read ────────────────────────────────────────────────────────────────────
 
+/**
+ * The newest submission for (universe, contentHash). A content hash can be
+ * resubmitted after Expired/Rejected, and each attempt has its own PDA; the
+ * `ContentCanon` record counts them. No record means no submission yet, so
+ * attempt 0 (an account that does not exist) is returned.
+ */
+export async function latestSubmissionPda(
+  conn: Connection,
+  programId: PublicKey,
+  universe: PublicKey,
+  contentHash: Buffer
+): Promise<PublicKey> {
+  const [contentPda] = deriveCanonContentPda(programId, universe, contentHash);
+  const acct = await conn.getAccountInfo(contentPda, 'confirmed');
+  const content = acct ? decodeCanonContentAccount(Buffer.from(acct.data.subarray(8))) : null;
+  const attempt = content && content.attempts > 0 ? content.attempts - 1 : 0;
+  return deriveCanonSubmissionPda(programId, universe, contentHash, attempt)[0];
+}
+
 export interface SubmissionReadResult {
   pda: string;
   exists: boolean;
@@ -138,8 +159,8 @@ export async function readSubmission(
 ): Promise<SubmissionReadResult> {
   if (contentHash.length !== 32) throw new Error('contentHash must be 32 bytes');
   const programId = canonProgramId();
-  const [pda] = deriveCanonSubmissionPda(programId, universe, contentHash);
   const conn = connection ?? getSolanaConnection();
+  const pda = await latestSubmissionPda(conn, programId, universe, contentHash);
   const acct = await conn.getAccountInfo(pda, 'confirmed');
   if (!acct) {
     return {

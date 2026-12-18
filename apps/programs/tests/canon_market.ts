@@ -4,7 +4,9 @@ import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram } from '@solana/web
 import {
   TOKEN_PROGRAM_ID,
   ASSOCIATED_TOKEN_PROGRAM_ID,
+  AuthorityType,
   createMint,
+  setAuthority,
   getOrCreateAssociatedTokenAccount,
   mintTo,
   getAccount,
@@ -14,6 +16,8 @@ import { expect } from 'chai';
 import { CanonMarket } from '../target/types/canon_market';
 import { Universe } from '../target/types/universe';
 import { BondingCurve } from '../target/types/bonding_curve';
+import { Rights } from '../target/types/rights';
+import { sharedRightsOperator } from './rights-operator';
 
 describe('canon_market', () => {
   const provider = anchor.AnchorProvider.env();
@@ -21,6 +25,8 @@ describe('canon_market', () => {
   const program = anchor.workspace.CanonMarket as Program<CanonMarket>;
   const universeProgram = anchor.workspace.Universe as Program<Universe>;
   const bondingCurveProgram = anchor.workspace.BondingCurve as Program<BondingCurve>;
+  const rightsProgram = anchor.workspace.Rights as Program<Rights>;
+  const rightsOperator = sharedRightsOperator();
   const admin = provider.wallet as anchor.Wallet;
 
   const creator = Keypair.generate();
@@ -46,10 +52,31 @@ describe('canon_market', () => {
   const SUBMISSION_FEE = new BN(LAMPORTS_PER_SOL / 100); // 0.01 SOL
   const VOTING_PERIOD = new BN(3600); // 1h
   const QUORUM_BPS = 1000; // 10%
-  const VOTER_TOKEN_AMOUNT = 100_000n;
+
+  /** Submission PDA for the given attempt (each resubmission gets its own). */
+  function submissionPdaFor(content: Buffer, attempt = 0): PublicKey {
+    const a = Buffer.alloc(4);
+    a.writeUInt32LE(attempt);
+    return PublicKey.findProgramAddressSync(
+      [Buffer.from('canon_submission'), universePda.toBuffer(), content, a],
+      program.programId
+    )[0];
+  }
+  function contentPdaFor(content: Buffer): PublicKey {
+    return PublicKey.findProgramAddressSync(
+      [Buffer.from('canon_content'), universePda.toBuffer(), content],
+      program.programId
+    )[0];
+  }
+  function rightsPdaFor(content: Buffer): PublicKey {
+    return PublicKey.findProgramAddressSync(
+      [Buffer.from('rights'), content],
+      rightsProgram.programId
+    )[0];
+  }
 
   before(async () => {
-    for (const kp of [creator, submitter, voter, treasury]) {
+    for (const kp of [creator, submitter, voter, treasury, rightsOperator]) {
       const sig = await provider.connection.requestAirdrop(kp.publicKey, 10 * LAMPORTS_PER_SOL);
       await provider.connection.confirmTransaction(sig);
     }
@@ -122,6 +149,15 @@ describe('canon_market', () => {
       admin.publicKey,
       1_000_000_000
     );
+    // The curve only accepts a fixed-supply mint.
+    await setAuthority(
+      provider.connection,
+      (admin as any).payer,
+      tokenMint,
+      admin.publicKey,
+      AuthorityType.MintTokens,
+      null
+    );
     await bondingCurveProgram.methods
       .initializeCurve(new BN(1_000_000_000), new BN(10 * LAMPORTS_PER_SOL), 2000)
       .accountsPartial({
@@ -139,24 +175,64 @@ describe('canon_market', () => {
       .signers([creator])
       .rpc();
 
-    // Give the voter some universe tokens directly (skip the curve buy
-    // for test simplicity — we just need them in the voter's ATA).
-    voterAta = (
-      await getOrCreateAssociatedTokenAccount(
-        provider.connection,
-        (admin as any).payer,
+    // The voter buys universe tokens from the curve (the mint is fixed-supply).
+    voterAta = getAssociatedTokenAddressSync(tokenMint, voter.publicKey);
+    await bondingCurveProgram.methods
+      .buy(new BN(LAMPORTS_PER_SOL / 5), new BN(0), new BN(Math.floor(Date.now() / 1000) + 300))
+      .accountsPartial({
+        buyer: voter.publicKey,
+        curve: curvePda,
         tokenMint,
-        voter.publicKey
+        tokenVaultAuthority: tokenVaultAuth,
+        tokenVault: tokenVaultAta,
+        buyerTokenAta: voterAta,
+        solVault: curveSolVaultPda,
+        buyerStat: PublicKey.findProgramAddressSync(
+          [Buffer.from('curve_buyer_stat'), curvePda.toBuffer(), voter.publicKey.toBuffer()],
+          bondingCurveProgram.programId
+        )[0],
+        tokenProgram: TOKEN_PROGRAM_ID,
+        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([voter])
+      .rpc();
+
+    // Rights attestation: `submitter` is the creator of submissionContent.
+    const rightsConfigPda = PublicKey.findProgramAddressSync(
+      [Buffer.from('rights_config')],
+      rightsProgram.programId
+    )[0];
+    try {
+      await rightsProgram.methods
+        .initializeConfig(rightsOperator.publicKey)
+        .accountsPartial({
+          admin: admin.publicKey,
+          config: rightsConfigPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+    } catch (_) {
+      /* already initialized */
+    }
+    await rightsProgram.methods
+      .setRightsViaAttestation(
+        [...submissionContent],
+        { original: {} },
+        submitter.publicKey,
+        [...Buffer.alloc(20, 0)],
+        new BN(1),
+        [...Buffer.alloc(32, 0)],
+        new BN(0)
       )
-    ).address;
-    await mintTo(
-      provider.connection,
-      (admin as any).payer,
-      tokenMint,
-      voterAta,
-      admin.publicKey,
-      Number(VOTER_TOKEN_AMOUNT)
-    );
+      .accountsPartial({
+        operator: rightsOperator.publicKey,
+        config: rightsConfigPda,
+        rights: rightsPdaFor(submissionContent),
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([rightsOperator])
+      .rpc();
 
     [canonConfigPda] = PublicKey.findProgramAddressSync(
       [Buffer.from('canon_config')],
@@ -194,10 +270,7 @@ describe('canon_market', () => {
   it('submits a canon proposal', async () => {
     const c = await program.account.config.fetch(canonConfigPda);
     const submissionId = c.nextSubmissionId;
-    const [submissionPda] = PublicKey.findProgramAddressSync(
-      [Buffer.from('canon_submission'), universePda.toBuffer(), submissionContent],
-      program.programId
-    );
+    const submissionPda = submissionPdaFor(submissionContent);
     const [voteVaultAuth] = PublicKey.findProgramAddressSync(
       [Buffer.from('canon_vote_vault'), submissionPda.toBuffer()],
       program.programId
@@ -211,6 +284,8 @@ describe('canon_market', () => {
         config: canonConfigPda,
         universeAccount: universePda,
         curve: curvePda,
+        rights: rightsPdaFor(submissionContent),
+        content: contentPdaFor(submissionContent),
         submission: submissionPda,
         voteVault: voteVaultAuth,
         systemProgram: SystemProgram.programId,
@@ -226,10 +301,7 @@ describe('canon_market', () => {
   });
 
   it('voter locks tokens for a vote, tally increments', async () => {
-    const [submissionPda] = PublicKey.findProgramAddressSync(
-      [Buffer.from('canon_submission'), universePda.toBuffer(), submissionContent],
-      program.programId
-    );
+    const submissionPda = submissionPdaFor(submissionContent);
     const [voteVaultAuth] = PublicKey.findProgramAddressSync(
       [Buffer.from('canon_vote_vault'), submissionPda.toBuffer()],
       program.programId
@@ -272,10 +344,7 @@ describe('canon_market', () => {
   });
 
   it('rejects direction switch on additive vote', async () => {
-    const [submissionPda] = PublicKey.findProgramAddressSync(
-      [Buffer.from('canon_submission'), universePda.toBuffer(), submissionContent],
-      program.programId
-    );
+    const submissionPda = submissionPdaFor(submissionContent);
     const [voteVaultAuth] = PublicKey.findProgramAddressSync(
       [Buffer.from('canon_vote_vault'), submissionPda.toBuffer()],
       program.programId
@@ -309,5 +378,48 @@ describe('canon_market', () => {
       err = e;
     }
     expect(String(err)).to.match(/DirectionConflict/);
+  });
+
+  async function trySubmit(signer: Keypair, attempt: number): Promise<unknown> {
+    const submissionPda = submissionPdaFor(submissionContent, attempt);
+    try {
+      await program.methods
+        .submit([...submissionContent], Keypair.generate().publicKey)
+        .accountsPartial({
+          submitter: signer.publicKey,
+          config: canonConfigPda,
+          universeAccount: universePda,
+          curve: curvePda,
+          rights: rightsPdaFor(submissionContent),
+          content: contentPdaFor(submissionContent),
+          submission: submissionPda,
+          voteVault: PublicKey.findProgramAddressSync(
+            [Buffer.from('canon_vote_vault'), submissionPda.toBuffer()],
+            program.programId
+          )[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([signer])
+        .rpc();
+    } catch (e) {
+      return e;
+    }
+    return undefined;
+  }
+
+  it('rejects a submission from anyone but the rights-attested creator', async () => {
+    const intruder = Keypair.generate();
+    const sig = await provider.connection.requestAirdrop(intruder.publicKey, LAMPORTS_PER_SOL);
+    await provider.connection.confirmTransaction(sig);
+    // The content record already counts attempt 0, so a new attempt is index 1.
+    expect(String(await trySubmit(intruder, 1))).to.match(/NotContentCreator/);
+  });
+
+  it('rejects a second submission while one is active, and tracks attempts', async () => {
+    expect(String(await trySubmit(submitter, 1))).to.match(/SubmissionActive/);
+    const content = await program.account.contentCanon.fetch(contentPdaFor(submissionContent));
+    expect(content.attempts).to.equal(1);
+    expect(content.active).to.equal(true);
+    expect(content.accepted).to.equal(false);
   });
 });
