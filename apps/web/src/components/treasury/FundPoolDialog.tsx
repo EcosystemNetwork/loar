@@ -1,3 +1,7 @@
+/**
+ * Dialog for buying a credit package for a universe's shared credit pool.
+ * Pay by card, ETH or $LOAR.
+ */
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';

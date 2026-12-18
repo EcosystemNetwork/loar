@@ -191,7 +191,12 @@ export function UniverseCard({
             className="w-full h-full"
           />
         ) : (
-          <div className="w-full h-full bg-gradient-to-br from-amber-900/80 via-stone-900 to-stone-950" />
+          <div className="w-full h-full flex flex-col items-center justify-center gap-3 p-4 text-center bg-[radial-gradient(ellipse_at_30%_20%,color-mix(in_oklch,var(--primary)_35%,transparent),transparent_60%),linear-gradient(to_bottom_right,#2a1a10,#0c0a09)]">
+            <LoarIcon name="scroll" className="h-7 w-7 text-primary/70" />
+            <span className="font-lore text-lg font-semibold leading-tight text-foreground/90 line-clamp-3 text-balance">
+              {universe.name || universe.tokenData?.name || 'Untitled universe'}
+            </span>
+          </div>
         )}
 
         {/* Gradient overlay */}
@@ -799,6 +804,10 @@ export function ActivityTicker({
             key={`${a.id}-${i}`}
             to="/universe/$id/watch"
             params={{ id: a.universeId }}
+            // The marquee repeats the list to loop seamlessly; only the first
+            // copy should be read out or tabbed through.
+            aria-hidden={i >= activities.length || undefined}
+            tabIndex={i >= activities.length ? -1 : undefined}
             className="flex items-center gap-2 text-sm flex-shrink-0 hover:text-primary transition-colors"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
@@ -833,6 +842,27 @@ type FeedEpisode = {
   universe: { id: string; name: string; imageURL: string; creator: string | null };
 };
 
+/**
+ * Reorder a newest-first feed so each universe's newest episode comes first,
+ * then the rest in their original order. One universe that ships a burst of
+ * episodes (e.g. two cuts of the same 20-part episode) otherwise fills the
+ * opening tiles of the row and buries everything else.
+ */
+function diversifyByUniverse<T extends { universeId: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  const firsts: T[] = [];
+  const rest: T[] = [];
+  for (const it of items) {
+    const key = it.universeId?.toLowerCase() ?? '';
+    if (seen.has(key)) rest.push(it);
+    else {
+      seen.add(key);
+      firsts.push(it);
+    }
+  }
+  return [...firsts, ...rest];
+}
+
 export function RecentEpisodes() {
   const { data: episodes } = useQuery<FeedEpisode[]>({
     queryKey: ['episodes', 'feed', 20],
@@ -842,7 +872,9 @@ export function RecentEpisodes() {
     meta: { silent: true },
   });
 
-  if (!episodes || episodes.length === 0) return null;
+  const ordered = useMemo(() => diversifyByUniverse(episodes ?? []), [episodes]);
+
+  if (ordered.length === 0) return null;
 
   return (
     <section className="py-6">
@@ -852,7 +884,7 @@ export function RecentEpisodes() {
         subtitle="Latest canon from across the multiverse"
       />
       <ScrollRow>
-        {episodes.map((ep) => {
+        {ordered.map((ep) => {
           const ts = ep.createdAt ? new Date(ep.createdAt).getTime() : 0;
           return (
             <Link
@@ -1337,7 +1369,7 @@ export function HomePitch({
         aria-hidden
         className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_15%_0%,color-mix(in_oklch,var(--primary)_14%,transparent),transparent_55%)]"
       />
-      <div className="mx-auto grid max-w-[1440px] gap-10 lg:gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
+      <div className="mx-auto grid max-w-[1440px] gap-6 md:gap-10 lg:gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
         <div>
           <h1 className="font-lore text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight text-foreground leading-[1.02] text-balance">
             Create cinematic universes with AI.{' '}
@@ -1348,7 +1380,7 @@ export function HomePitch({
             let the people who love it have a stake in what happens next.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
+          <div className="mt-6 md:mt-8 flex flex-wrap items-center gap-x-3 gap-y-1">
             <Button size="lg" className="h-12 rounded-full px-7 font-semibold" asChild>
               <Link to="/create">
                 <Sparkles className="h-4 w-4 mr-2" />
@@ -1364,7 +1396,7 @@ export function HomePitch({
           </div>
 
           {stats.length > 0 && (
-            <dl className="mt-10 flex max-w-lg flex-wrap items-center gap-x-3 gap-y-2 border-t border-border/70 pt-5 text-sm text-muted-foreground">
+            <dl className="mt-6 md:mt-10 flex max-w-lg flex-wrap items-center gap-x-3 gap-y-2 border-t border-border/70 pt-4 md:pt-5 text-sm text-muted-foreground">
               {stats.map((s, i) => (
                 <div key={s.label} className="flex items-center gap-3">
                   {i > 0 && (
@@ -1814,12 +1846,16 @@ export function ContinueWatchingRow() {
 
 /* ──────────────────────────────────────────
  * For You — personalized with cold-start fallback to recent canon.
- * Visible to anon users too (anon = pure fallback path).
+ * Signed-in users only: for anon users it would duplicate New Episodes.
  * ────────────────────────────────────────── */
 export function ForYouRow() {
+  const { isAuthenticated, sessionReady } = useWalletAuth();
   const { data: episodes } = useQuery<FeedEpisode[]>({
     queryKey: ['recommendations', 'forMe'],
     queryFn: () => trpcClient.recommendations.forMe.query({ limit: 15 }) as Promise<FeedEpisode[]>,
+    // Signed-out visitors only ever get the cold-start fallback, which is the
+    // same recent-canon list New Episodes already shows right above this row.
+    enabled: sessionReady && isAuthenticated,
     staleTime: 5 * 60_000,
     retry: false,
     meta: { silent: true },

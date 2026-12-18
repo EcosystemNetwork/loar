@@ -1,3 +1,9 @@
+/**
+ * One result card in the sandbox generation queue. Shows the generated
+ * image/video/audio with its status, and the follow-up actions you can run on
+ * it: use as reference, upscale, remove background, outpaint, relight,
+ * restyle/extend/interpolate video, voice swap, save as draft, dismiss.
+ */
 import React, { useState } from 'react';
 import {
   Wand2,

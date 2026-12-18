@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+import { Film } from 'lucide-react';
 import { useResolvedIpfsUrl } from '@/hooks/useResolvedIpfsUrl';
 import { proxiedImage } from '@/utils/img-proxy';
 
@@ -12,6 +14,12 @@ import { proxiedImage } from '@/utils/img-proxy';
  * src to the dedicated (fast, authenticated) gateway once it wins, without
  * waiting for a failed request first. Centralised here so every home `<video>`
  * gets the same behaviour.
+ *
+ * The `<video>` itself is only mounted once the tile is near the viewport:
+ * the landing page has ~30 of these, almost none with a `thumbnailUrl`, and
+ * mounting them all at once opened ~30 parallel multi-MB MP4 requests on first
+ * paint. Until the first frame has decoded, the tile shows the poster (when
+ * there is one) or a branded placeholder instead of a black box.
  */
 export function HomeEpisodeVideo({
   videoUrl,
@@ -28,33 +36,80 @@ export function HomeEpisodeVideo({
   hoverPlay?: boolean;
   className?: string;
 }) {
-  const resolved = useResolvedIpfsUrl(videoUrl);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [nearView, setNearView] = useState(false);
+  const [frameReady, setFrameReady] = useState(false);
+  const resolved = useResolvedIpfsUrl(nearView ? videoUrl : undefined);
+  const poster = proxiedImage(thumbnailUrl) || undefined;
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || nearView) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNearView(true);
+          io.disconnect();
+        }
+      },
+      // Horizontal rows scroll sideways, so pre-load a little off both axes.
+      { rootMargin: '300px 400px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [nearView]);
 
   return (
-    <video
-      src={resolved ? `${resolved}#t=${startTime}` : undefined}
-      poster={proxiedImage(thumbnailUrl) || undefined}
-      className={className}
-      muted
-      loop={loop}
-      playsInline
-      preload="metadata"
-      onMouseEnter={
-        hoverPlay
-          ? (e) => {
-              const p = e.currentTarget.play();
-              if (p) p.catch(() => {});
-            }
-          : undefined
-      }
-      onMouseLeave={
-        hoverPlay
-          ? (e) => {
-              e.currentTarget.pause();
-              e.currentTarget.currentTime = 0;
-            }
-          : undefined
-      }
-    />
+    <div ref={wrapRef} className="relative w-full h-full">
+      {!frameReady &&
+        (poster ? (
+          <img
+            src={poster}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+        ) : (
+          <div
+            aria-hidden
+            className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-amber-950/70 via-stone-900 to-stone-950"
+          >
+            <Film className="h-7 w-7 text-white/25 motion-safe:animate-pulse" />
+          </div>
+        ))}
+      {nearView && resolved && (
+        <video
+          src={`${resolved}#t=${startTime}`}
+          poster={poster}
+          className={`${className} transition-opacity duration-300 ${frameReady ? 'opacity-100' : 'opacity-0'}`}
+          muted
+          loop={loop}
+          playsInline
+          preload="metadata"
+          onLoadedData={() => setFrameReady(true)}
+          onMouseEnter={
+            hoverPlay
+              ? (e) => {
+                  const p = e.currentTarget.play();
+                  if (p) p.catch(() => {});
+                }
+              : undefined
+          }
+          onMouseLeave={
+            hoverPlay
+              ? (e) => {
+                  e.currentTarget.pause();
+                  e.currentTarget.currentTime = 0;
+                }
+              : undefined
+          }
+        />
+      )}
+    </div>
   );
 }

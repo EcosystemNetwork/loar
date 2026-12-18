@@ -1,3 +1,9 @@
+/**
+ * Upload form for user content (video, image, audio, 3D). Checks the session,
+ * uploads the file to decentralized storage, auto-detects the media type from
+ * MIME + extension, publishes it to the gallery via content.create, and can
+ * optionally attach it to a universe entity.
+ */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
 import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';

@@ -1,3 +1,7 @@
+/**
+ * Uploads a file to the server's decentralized-storage endpoint with progress
+ * reporting, and returns the storage manifest (content hash + provider URLs).
+ */
 import { hasSession } from '@/lib/wallet-auth';
 
 export interface StorageManifest {

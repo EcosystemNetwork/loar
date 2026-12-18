@@ -1,3 +1,4 @@
+/** shadcn/ui slider: styled wrapper around Radix Slider. */
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';

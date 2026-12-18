@@ -1,3 +1,8 @@
+/**
+ * Small helpers for the sandbox: style-preset prompts, seeds, IDs, aspect /
+ * size conversion, per-wallet localStorage keys, and restoring saved
+ * generations.
+ */
 import { STYLE_PRESETS } from './constants';
 
 export function applyStylePreset(prompt: string, presetId: string | null): string {

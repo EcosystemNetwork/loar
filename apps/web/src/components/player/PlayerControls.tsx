@@ -1,3 +1,7 @@
+/**
+ * Bottom control bar for the branching player: seek bar, play/pause, stats,
+ * fullscreen.
+ */
 import { Play, Pause, Maximize, Minimize } from 'lucide-react';
 import { useState } from 'react';
 

@@ -1,3 +1,9 @@
+/**
+ * Hook for the on-chain UniverseManager contract: read the mint fee and
+ * universe data, create a universe, deploy its token, or do both in one tx.
+ * Also exports helpers for the default token deployment config and the
+ * bonding-curve graduation ticks.
+ */
 import { useReadContract, useChainId } from 'wagmi';
 import { useWalletAccount } from '@/hooks/useWalletAccount';
 import { useWriteContract } from '@/hooks/useCircleWrite';
