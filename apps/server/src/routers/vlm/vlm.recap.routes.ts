@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { router, protectedProcedure } from '../../lib/trpc';
 import { db, firebaseAvailable } from '../../lib/firebase';
 import { runRecap } from '../../services/vlm';
+import { loadReadableExtraction } from '../../lib/vlm-access';
 
 export const vlmRecapRouter = router({
   generate: protectedProcedure
@@ -26,8 +27,7 @@ export const vlmRecapRouter = router({
     .mutation(async ({ ctx, input }) => {
       let extraction: any = undefined;
       if (input.extractionId && firebaseAvailable) {
-        const d = await db.collection('vlmExtractions').doc(input.extractionId).get();
-        if (d.exists) extraction = d.data();
+        extraction = await loadReadableExtraction(input.extractionId, ctx.user);
       }
       const result = await runRecap({
         mediaUrl: input.mediaUrl,

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
 import { db, firebaseAvailable } from '../../lib/firebase';
 import { runCanonCheck } from '../../services/vlm';
+import { loadReadableExtraction } from '../../lib/vlm-access';
 
 export const vlmCanonRouter = router({
   check: protectedProcedure
@@ -17,11 +18,9 @@ export const vlmCanonRouter = router({
         targetId: z.string(),
       })
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
       if (!firebaseAvailable) throw new Error('Storage unavailable');
-      const exDoc = await db.collection('vlmExtractions').doc(input.extractionId).get();
-      if (!exDoc.exists) throw new Error('Extraction not found');
-      const extraction = exDoc.data() as any;
+      const extraction = (await loadReadableExtraction(input.extractionId, ctx.user)) as any;
       const result = await runCanonCheck({
         extraction,
         universeAddress: input.universeAddress,

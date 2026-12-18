@@ -12,14 +12,16 @@ import { db, firebaseAvailable } from '../../lib/firebase';
 import { createEntity } from '../entities/entities.handlers';
 import { ENTITY_KINDS } from '../entities/entities.types';
 import { writeVisualDescriptor } from '../entities/entities.visual-descriptor';
+import { assertUniverseMember, loadReadableExtraction } from '../../lib/vlm-access';
 
 const kindEnum = z.enum(ENTITY_KINDS as unknown as [string, ...string[]]);
 
 export const vlmProposalsRouter = router({
   listByExtraction: protectedProcedure
     .input(z.object({ extractionId: z.string(), status: z.string().optional() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
       if (!firebaseAvailable) return [];
+      await loadReadableExtraction(input.extractionId, ctx.user);
       let q = db.collection('entityProposals').where('extractionId', '==', input.extractionId);
       if (input.status) q = q.where('status', '==', input.status) as any;
       const snap = await q.get();
@@ -34,8 +36,9 @@ export const vlmProposalsRouter = router({
         limit: z.number().min(1).max(100).default(50),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
       if (!firebaseAvailable) return [];
+      await assertUniverseMember(input.universeAddress, ctx.user);
       const snap = await db
         .collection('entityProposals')
         .where('universeAddress', '==', input.universeAddress)
