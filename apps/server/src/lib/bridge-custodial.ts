@@ -460,74 +460,111 @@ export function splAmountFromEvmWei(amountWei: bigint): bigint {
   return amountWei / SCALE_DIFF;
 }
 
-function capCounterId(scope: string, direction: BridgeDirection): string {
-  const day = new Date().toISOString().slice(0, 10);
-  return `${scope}:${direction}:${day}`;
+/**
+ * Caps are a rolling 24h window made of hourly buckets: a reservation adds to
+ * the current hour's counter, and the check sums the last 24. A calendar-day
+ * counter let up to 2× the daily cap through across UTC midnight.
+ */
+const CAP_BUCKET_MS = 60 * 60 * 1000;
+const CAP_WINDOW_BUCKETS = 24;
+
+export function capBucket(now = Date.now()): number {
+  return Math.floor(now / CAP_BUCKET_MS);
 }
 
-async function mutateCaps(
-  userId: string,
-  direction: BridgeDirection,
-  amount: bigint,
-  sign: 1 | -1
-): Promise<void> {
+function capCounterId(scope: string, direction: BridgeDirection, bucket: number): string {
+  return `${scope}:${direction}:h${bucket}`;
+}
+
+/** A held cap reservation; pass it to `releaseCaps` if the transfer does not happen. */
+export interface CapReservation {
+  userId: string;
+  direction: BridgeDirection;
+  amount: bigint;
+  bucket: number;
+}
+
+function capsDb() {
   if (!firebaseAvailable || !db) {
     throw new BridgeLimitError('CAPS_UNAVAILABLE', 'bridge caps unavailable — refusing transfer');
   }
-  const userRef = db.collection('bridgeCapCounters').doc(capCounterId(userId, direction));
-  const globalRef = db.collection('bridgeCapCounters').doc(capCounterId('global', direction));
+  return db;
+}
+
+async function reserveCaps(
+  userId: string,
+  direction: BridgeDirection,
+  amount: bigint
+): Promise<CapReservation> {
+  const fdb = capsDb();
+  const bucket = capBucket();
+  const col = fdb.collection('bridgeCapCounters');
+  const window = Array.from({ length: CAP_WINDOW_BUCKETS }, (_, i) => bucket - i);
+  const userRefs = window.map((b) => col.doc(capCounterId(userId, direction, b)));
+  const globalRefs = window.map((b) => col.doc(capCounterId('global', direction, b)));
   const perTx = maxPerTxBaseUnits(direction);
   const dailyMax = maxPerUserPerDayBaseUnits(direction);
   const globalMax = maxGlobalPerDayBaseUnits(direction);
-  await db.runTransaction(async (tx) => {
-    const [userSnap, globalSnap] = await Promise.all([tx.get(userRef), tx.get(globalRef)]);
-    const used = BigInt(userSnap.data()?.used ?? '0');
-    const globalUsed = BigInt(globalSnap.data()?.used ?? '0');
-    let nextUser: bigint;
-    let nextGlobal: bigint;
-    if (sign < 0) {
-      nextUser = used > amount ? used - amount : 0n;
-      nextGlobal = globalUsed > amount ? globalUsed - amount : 0n;
-    } else {
-      const reserved = reserveCapUsage({
-        used,
-        globalUsed,
-        amount,
-        perTx,
-        dailyMax,
-        globalMax,
-      });
-      nextUser = reserved.used;
-      nextGlobal = reserved.globalUsed;
-    }
-    tx.set(userRef, { used: nextUser.toString() }, { merge: true });
-    tx.set(globalRef, { used: nextGlobal.toString() }, { merge: true });
+  await fdb.runTransaction(async (tx) => {
+    const snaps = await Promise.all([...userRefs, ...globalRefs].map((r) => tx.get(r)));
+    const sum = (list: typeof snaps) =>
+      list.reduce((acc, snap) => acc + BigInt(snap.data()?.used ?? '0'), 0n);
+    const used = sum(snaps.slice(0, CAP_WINDOW_BUCKETS));
+    const globalUsed = sum(snaps.slice(CAP_WINDOW_BUCKETS));
+    reserveCapUsage({ used, globalUsed, amount, perTx, dailyMax, globalMax });
+    const currentUser = BigInt(snaps[0].data()?.used ?? '0');
+    const currentGlobal = BigInt(snaps[CAP_WINDOW_BUCKETS].data()?.used ?? '0');
+    // expireAt lets a Firestore TTL policy drop buckets older than the window.
+    const expireAt = new Date((bucket + CAP_WINDOW_BUCKETS + 1) * CAP_BUCKET_MS);
+    tx.set(userRefs[0], { used: (currentUser + amount).toString(), expireAt }, { merge: true });
+    tx.set(globalRefs[0], { used: (currentGlobal + amount).toString(), expireAt }, { merge: true });
   });
+  return { userId, direction, amount, bucket };
 }
 
 async function enforceCaps(
   userId: string,
   direction: BridgeDirection,
   amount: bigint
-): Promise<void> {
+): Promise<CapReservation> {
   if (direction === 'evm_to_sol' && splAmountFromEvmWei(amount) === 0n) {
     throw new BridgeLimitError(
       'DUST',
       'amount is below 1 LOAR after the 18→9 decimal scale and would be lost'
     );
   }
-  await mutateCaps(userId, direction, amount, 1);
+  return reserveCaps(userId, direction, amount);
 }
 
-async function releaseCaps(
-  userId: string,
-  direction: BridgeDirection,
-  amount: bigint
-): Promise<void> {
+/** Return a reservation to the bucket it was taken from. Best-effort. */
+async function releaseCaps(r: CapReservation): Promise<void> {
   try {
-    await mutateCaps(userId, direction, amount, -1);
+    const fdb = capsDb();
+    const col = fdb.collection('bridgeCapCounters');
+    const userRef = col.doc(capCounterId(r.userId, r.direction, r.bucket));
+    const globalRef = col.doc(capCounterId('global', r.direction, r.bucket));
+    await fdb.runTransaction(async (tx) => {
+      const [u, g] = await Promise.all([tx.get(userRef), tx.get(globalRef)]);
+      const dec = (v: bigint) => (v > r.amount ? v - r.amount : 0n);
+      tx.set(userRef, { used: dec(BigInt(u.data()?.used ?? '0')).toString() }, { merge: true });
+      tx.set(globalRef, { used: dec(BigInt(g.data()?.used ?? '0')).toString() }, { merge: true });
+    });
   } catch {
     /* quota release is best-effort; the source transfer did not land */
+  }
+}
+
+/**
+ * Run the steps between reserving caps and committing the intent. Any throw
+ * (wallet lookup, balance precheck, intent write) releases the reservation,
+ * so failed requests cannot exhaust the per-user or global cap.
+ */
+async function releaseCapsOnThrow<T>(r: CapReservation, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    await releaseCaps(r);
+    throw err;
   }
 }
 
@@ -974,66 +1011,73 @@ export async function bridgeSolToEvm(args: BridgeSolToEvmArgs): Promise<BridgeIn
   if (!cfg) throw new Error('Custodial bridge not configured');
 
   // Caps enforced BEFORE balance precheck so attackers can't probe vault state
-  // via the bridge endpoint with oversized requests.
-  await enforceCaps(args.userId, 'sol_to_evm', BigInt(args.amountBaseUnits));
+  // via the bridge endpoint with oversized requests. A failed precheck (or any
+  // other throw before the intent is committed) releases the reservation.
+  const reservation = await enforceCaps(args.userId, 'sol_to_evm', BigInt(args.amountBaseUnits));
 
-  const cluster = activeCluster();
-  const solWallet = await getOrCreateSolanaWallet(args.userId, cluster);
-  const solPubkey = new PublicKey(solWallet.address);
-  const mintPk = new PublicKey(cfg.loarMint);
-  const vaultPk = new PublicKey(cfg.solVaultAta);
+  const { cluster, solWallet, transferIx, intent, committedSol } = await releaseCapsOnThrow(
+    reservation,
+    async () => {
+      const cluster = activeCluster();
+      const solWallet = await getOrCreateSolanaWallet(args.userId, cluster);
+      const solPubkey = new PublicKey(solWallet.address);
+      const mintPk = new PublicKey(cfg.loarMint);
+      const vaultPk = new PublicKey(cfg.solVaultAta);
 
-  // Balance precheck — fail fast with a typed error before touching the chain.
-  await precheckBalance({
-    direction: 'sol_to_evm',
-    ownerAddress: solWallet.address,
-    amountBaseUnits: BigInt(args.amountBaseUnits),
-    cfg,
-  });
+      // Balance precheck — fail fast with a typed error before touching the chain.
+      await precheckBalance({
+        direction: 'sol_to_evm',
+        ownerAddress: solWallet.address,
+        amountBaseUnits: BigInt(args.amountBaseUnits),
+        cfg,
+      });
 
-  // Checksum the EVM recipient on the way in. Same address with different
-  // case otherwise stores as distinct strings in Firestore.
-  const checksummedRecipient = getAddress(args.recipient);
+      // Checksum the EVM recipient on the way in. Same address with different
+      // case otherwise stores as distinct strings in Firestore.
+      const checksummedRecipient = getAddress(args.recipient);
 
-  // Caller's Token-2022 ATA for $LOAR (source).
-  const fromAta = getAssociatedTokenAddressSync(
-    mintPk,
-    solPubkey,
-    false,
-    TOKEN_2022_PROGRAM_ID,
-    ASSOCIATED_TOKEN_PROGRAM_ID
+      // Caller's Token-2022 ATA for $LOAR (source).
+      const fromAta = getAssociatedTokenAddressSync(
+        mintPk,
+        solPubkey,
+        false,
+        TOKEN_2022_PROGRAM_ID,
+        ASSOCIATED_TOKEN_PROGRAM_ID
+      );
+
+      // 1. Build SPL transfer to vault. transfer_checked enforces mint+decimals
+      // match so the bridge can't be tricked by a malicious token impersonator.
+      const transferIx = createTransferCheckedInstruction(
+        fromAta,
+        mintPk,
+        vaultPk,
+        solPubkey,
+        BigInt(args.amountBaseUnits),
+        SPL_DECIMALS,
+        [],
+        TOKEN_2022_PROGRAM_ID
+      );
+
+      // Bridge intent — persisted before we touch the chain so a server crash
+      // mid-flight leaves a trail.
+      const intent: BridgeIntent = {
+        id: newIntentId(),
+        userId: args.userId,
+        direction: 'sol_to_evm',
+        amountBaseUnits: args.amountBaseUnits,
+        recipient: checksummedRecipient,
+        state: 'pending_source',
+        idempotencyKey: args.idempotencyKey,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        expiresAt: intentExpiresAt(),
+      };
+      const committedSol = await commitIdempotentIntent(intent);
+      return { cluster, solWallet, transferIx, intent, committedSol };
+    }
   );
-
-  // 1. Build SPL transfer to vault. transfer_checked enforces mint+decimals
-  // match so the bridge can't be tricked by a malicious token impersonator.
-  const transferIx = createTransferCheckedInstruction(
-    fromAta,
-    mintPk,
-    vaultPk,
-    solPubkey,
-    BigInt(args.amountBaseUnits),
-    SPL_DECIMALS,
-    [],
-    TOKEN_2022_PROGRAM_ID
-  );
-
-  // Bridge intent — persisted before we touch the chain so a server crash
-  // mid-flight leaves a trail.
-  const intent: BridgeIntent = {
-    id: newIntentId(),
-    userId: args.userId,
-    direction: 'sol_to_evm',
-    amountBaseUnits: args.amountBaseUnits,
-    recipient: checksummedRecipient,
-    state: 'pending_source',
-    idempotencyKey: args.idempotencyKey,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-    expiresAt: intentExpiresAt(),
-  };
-  const committedSol = await commitIdempotentIntent(intent);
   if (!committedSol.created) {
-    await releaseCaps(args.userId, 'sol_to_evm', BigInt(args.amountBaseUnits));
+    await releaseCaps(reservation);
     const existing = committedSol.intent;
     if (existing.state === 'pending_destination' || existing.state === 'settling') {
       return settleDestination(existing);
@@ -1054,7 +1098,7 @@ export async function bridgeSolToEvm(args: BridgeSolToEvmArgs): Promise<BridgeIn
     intent.error = err instanceof Error ? err.message : 'source transfer failed';
     intent.updatedAt = Date.now();
     await saveIntent(intent);
-    await releaseCaps(args.userId, 'sol_to_evm', BigInt(args.amountBaseUnits));
+    await releaseCaps(reservation);
     return intent;
   }
 
@@ -1081,39 +1125,45 @@ export async function bridgeEvmToSol(args: BridgeEvmToSolArgs): Promise<BridgeIn
   const cfg = getConfig();
   if (!cfg) throw new Error('Custodial bridge not configured');
 
-  await enforceCaps(args.userId, 'evm_to_sol', BigInt(args.amountBaseUnits));
+  const reservation = await enforceCaps(args.userId, 'evm_to_sol', BigInt(args.amountBaseUnits));
 
-  // 1. EVM transfer to vault — caller's Circle EVM wallet signs.
-  const evmWallet = await getOrCreateWallet(args.userId, cfg.evmChainId);
+  const { evmWallet, calldata, intent, committedEvm } = await releaseCapsOnThrow(
+    reservation,
+    async () => {
+      // 1. EVM transfer to vault — caller's Circle EVM wallet signs.
+      const evmWallet = await getOrCreateWallet(args.userId, cfg.evmChainId);
 
-  await precheckBalance({
-    direction: 'evm_to_sol',
-    ownerAddress: evmWallet.address,
-    amountBaseUnits: BigInt(args.amountBaseUnits),
-    cfg,
-  });
+      await precheckBalance({
+        direction: 'evm_to_sol',
+        ownerAddress: evmWallet.address,
+        amountBaseUnits: BigInt(args.amountBaseUnits),
+        cfg,
+      });
 
-  const calldata = encodeFunctionData({
-    abi: erc20TransferAbi,
-    functionName: 'transfer',
-    args: [cfg.evmVaultAddress, BigInt(args.amountBaseUnits)],
-  });
+      const calldata = encodeFunctionData({
+        abi: erc20TransferAbi,
+        functionName: 'transfer',
+        args: [cfg.evmVaultAddress, BigInt(args.amountBaseUnits)],
+      });
 
-  const intent: BridgeIntent = {
-    id: newIntentId(),
-    userId: args.userId,
-    direction: 'evm_to_sol',
-    amountBaseUnits: args.amountBaseUnits,
-    recipient: args.recipient,
-    state: 'pending_source',
-    idempotencyKey: args.idempotencyKey,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-    expiresAt: intentExpiresAt(),
-  };
-  const committedEvm = await commitIdempotentIntent(intent);
+      const intent: BridgeIntent = {
+        id: newIntentId(),
+        userId: args.userId,
+        direction: 'evm_to_sol',
+        amountBaseUnits: args.amountBaseUnits,
+        recipient: args.recipient,
+        state: 'pending_source',
+        idempotencyKey: args.idempotencyKey,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        expiresAt: intentExpiresAt(),
+      };
+      const committedEvm = await commitIdempotentIntent(intent);
+      return { evmWallet, calldata, intent, committedEvm };
+    }
+  );
   if (!committedEvm.created) {
-    await releaseCaps(args.userId, 'evm_to_sol', BigInt(args.amountBaseUnits));
+    await releaseCaps(reservation);
     const existing = committedEvm.intent;
     if (existing.state === 'pending_destination' || existing.state === 'settling') {
       return settleDestination(existing);
@@ -1135,7 +1185,7 @@ export async function bridgeEvmToSol(args: BridgeEvmToSolArgs): Promise<BridgeIn
     intent.error = err instanceof Error ? err.message : 'source transfer failed';
     intent.updatedAt = Date.now();
     await saveIntent(intent);
-    await releaseCaps(args.userId, 'evm_to_sol', BigInt(args.amountBaseUnits));
+    await releaseCaps(reservation);
     return intent;
   }
   intent.updatedAt = Date.now();
