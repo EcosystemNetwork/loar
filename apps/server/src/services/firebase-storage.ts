@@ -9,6 +9,84 @@ import type { Bucket } from '@google-cloud/storage';
 
 const BUCKET_NAME = process.env.FIREBASE_STORAGE_BUCKET || '';
 
+/** type/subtype, no parameters. `image/svg+xml` is allowed; header injection is not. */
+const CONTENT_TYPE_TOKEN = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$/;
+
+/**
+ * Declared types we will persist on the object. `text/html` and other active
+ * types are refused so a caller cannot make Firebase Storage serve a page.
+ * `application/octet-stream` is treated as "not declared" so a real filename
+ * extension can still win.
+ */
+const PERSISTABLE_CONTENT_TYPE =
+  /^(image|video|audio|model|font)\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$|^(application\/(pdf|json|postscript|xml|zip|gzip|ogg|wasm))$|^text\/plain$/;
+
+const EXTENSION_CONTENT_TYPES: Record<string, string> = {
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  avi: 'video/x-msvideo',
+  mkv: 'video/x-matroska',
+  m4v: 'video/mp4',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  tiff: 'image/tiff',
+  tif: 'image/tiff',
+  bmp: 'image/bmp',
+  avif: 'image/avif',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  svg: 'image/svg+xml',
+  exr: 'image/x-exr',
+  hdr: 'image/vnd.radiance',
+  tga: 'image/x-tga',
+  dds: 'image/vnd.ms-dds',
+  psd: 'image/vnd.adobe.photoshop',
+  psb: 'image/vnd.adobe.photoshop',
+  xcf: 'image/x-xcf',
+  ai: 'application/postscript',
+  eps: 'application/postscript',
+  gltf: 'model/gltf+json',
+  glb: 'model/gltf-binary',
+  obj: 'model/obj',
+  stl: 'model/stl',
+  dae: 'model/vnd.collada+xml',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  flac: 'audio/flac',
+  aac: 'audio/aac',
+  m4a: 'audio/mp4',
+  aiff: 'audio/aiff',
+  pdf: 'application/pdf',
+  json: 'application/json',
+  txt: 'text/plain',
+};
+
+/** Content type implied by a filename extension. Unknown names are octet-stream. */
+export function contentTypeForFilename(filename: string): string {
+  const dot = filename.lastIndexOf('.');
+  const ext = dot >= 0 ? filename.slice(dot + 1).toLowerCase() : '';
+  return EXTENSION_CONTENT_TYPES[ext] || 'application/octet-stream';
+}
+
+/**
+ * Type stored on the object. An explicit `image/jpeg` (what pipeline.uploadAsset
+ * sends) wins over a filename whose extension was stripped. A generic
+ * octet-stream declaration does not hide a known extension.
+ */
+export function resolveStoredContentType(filename: string, declared?: string | null): string {
+  const inferred = contentTypeForFilename(filename);
+  if (!declared) return inferred;
+  const type = declared.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (!CONTENT_TYPE_TOKEN.test(type) || type === 'application/octet-stream') return inferred;
+  if (!PERSISTABLE_CONTENT_TYPE.test(type)) return inferred;
+  return type;
+}
+
 /**
  * Sanitize a client-supplied filename so it cannot escape the `videos/` prefix
  * in the GCS key. Strips directory separators, leading dots (prevents `..`
@@ -46,19 +124,24 @@ class StorageService {
     return this.instance;
   }
 
-  async upload(buffer: Buffer, filename: string): Promise<string> {
+  async upload(buffer: Buffer, filename: string, contentType?: string): Promise<string> {
     const safeFilename = sanitizeGcsFilename(filename);
     const contentHash = createHash('sha256').update(buffer).digest('hex');
     const extension = safeFilename.includes('.') ? `.${safeFilename.split('.').pop()}` : '';
     const key = `objects/${contentHash.slice(0, 2)}/${contentHash}${extension}`;
     const file = this.bucket.file(key);
+    // Set on both the save option and object metadata. The GCS client copies
+    // `metadata` onto the object as-is, so a contentType that lives only on
+    // the option can be dropped when custom metadata is also supplied.
+    const storedType = resolveStoredContentType(safeFilename, contentType);
 
     try {
       await file.save(buffer, {
-        contentType: this.getContentType(safeFilename),
+        contentType: storedType,
         resumable: false,
         preconditionOpts: { ifGenerationMatch: 0 },
         metadata: {
+          contentType: storedType,
           cacheControl: 'private, max-age=0, no-store',
           metadata: { firebaseStorageDownloadTokens: this.downloadToken(key) },
         },
@@ -96,7 +179,11 @@ class StorageService {
     const urlFilename =
       filename || url.split('/').pop()?.split('?')[0] || `video-${Date.now()}.mp4`;
 
-    return await this.upload(buffer, urlFilename);
+    return await this.upload(
+      buffer,
+      urlFilename,
+      response.headers.get('content-type') ?? undefined
+    );
   }
 
   async download(key: string): Promise<Uint8Array> {
@@ -142,66 +229,6 @@ class StorageService {
       throw new Error('FIREBASE_STORAGE_TOKEN_SECRET must contain at least 32 characters');
     }
     return createHmac('sha256', secret).update(`${BUCKET_NAME}:${key}`).digest('hex');
-  }
-
-  private getContentType(filename: string): string {
-    const ext = filename.split('.').pop()?.toLowerCase();
-    const mimeTypes: Record<string, string> = {
-      // Video
-      mp4: 'video/mp4',
-      webm: 'video/webm',
-      mov: 'video/quicktime',
-      avi: 'video/x-msvideo',
-      mkv: 'video/x-matroska',
-      m4v: 'video/mp4',
-      // Raster images
-      jpg: 'image/jpeg',
-      jpeg: 'image/jpeg',
-      png: 'image/png',
-      gif: 'image/gif',
-      webp: 'image/webp',
-      tiff: 'image/tiff',
-      tif: 'image/tiff',
-      bmp: 'image/bmp',
-      avif: 'image/avif',
-      heic: 'image/heic',
-      heif: 'image/heif',
-      svg: 'image/svg+xml',
-      // Texture / HDR
-      exr: 'image/x-exr',
-      hdr: 'image/vnd.radiance',
-      tga: 'image/x-tga',
-      dds: 'image/vnd.ms-dds',
-      // Design app native
-      psd: 'image/vnd.adobe.photoshop',
-      psb: 'image/vnd.adobe.photoshop',
-      xcf: 'image/x-xcf',
-      ai: 'application/postscript',
-      eps: 'application/postscript',
-      kra: 'application/octet-stream',
-      blend: 'application/octet-stream',
-      fbx: 'application/octet-stream',
-      c4d: 'application/octet-stream',
-      // 3D models
-      gltf: 'model/gltf+json',
-      glb: 'model/gltf-binary',
-      obj: 'model/obj',
-      stl: 'model/stl',
-      dae: 'model/vnd.collada+xml',
-      // Audio
-      mp3: 'audio/mpeg',
-      wav: 'audio/wav',
-      ogg: 'audio/ogg',
-      flac: 'audio/flac',
-      aac: 'audio/aac',
-      m4a: 'audio/mp4',
-      aiff: 'audio/aiff',
-      // Documents
-      pdf: 'application/pdf',
-      json: 'application/json',
-      txt: 'text/plain',
-    };
-    return mimeTypes[ext || ''] || 'application/octet-stream';
   }
 }
 

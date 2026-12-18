@@ -57,5 +57,39 @@ describe('storage security', () => {
       })
     );
     expect(firebaseStorageService.getPublicUrl(key)).toContain('token=');
+    const saved = save.mock.calls.at(-1)?.[1] as {
+      contentType?: string;
+      metadata?: { contentType?: string };
+    };
+    expect(saved.contentType).toBe('video/mp4');
+    expect(saved.metadata?.contentType).toBe('video/mp4');
+  });
+
+  it('persists a declared image/jpeg contentType even when the filename has no extension', async () => {
+    vi.resetModules();
+    const { FirebaseAdapter } = await import('../services/storage/firebase-adapter');
+    const { resolveStoredContentType } = await import('../services/firebase-storage');
+
+    // The old adapter rewrote `sheet.jpg` to `sheet_jpg` and dropped the type.
+    expect(resolveStoredContentType('sheet_jpg', 'image/jpeg')).toBe('image/jpeg');
+    expect(resolveStoredContentType('sheet.jpg', 'image/jpeg; charset=binary')).toBe('image/jpeg');
+    expect(resolveStoredContentType('clip.mp4', 'application/octet-stream')).toBe('video/mp4');
+    expect(resolveStoredContentType('page.html', 'text/html')).toBe('application/octet-stream');
+
+    const adapter = new FirebaseAdapter();
+    const uploaded = await adapter.upload(Buffer.from('jpeg-bytes'), 'character.jpg', 'image/jpeg');
+    expect(uploaded.contentId).toMatch(/\.jpg$/);
+
+    const saved = save.mock.calls.at(-1)?.[1] as {
+      contentType?: string;
+      metadata?: { contentType?: string };
+    };
+    expect(saved.contentType).toBe('image/jpeg');
+    expect(saved.metadata?.contentType).toBe('image/jpeg');
+    expect(saved.contentType).not.toBe('application/octet-stream');
+
+    await adapter.upload(Buffer.from('jpeg-bytes'), 'sheet_jpg', 'image/jpeg');
+    const stripped = save.mock.calls.at(-1)?.[1] as { contentType?: string };
+    expect(stripped.contentType).toBe('image/jpeg');
   });
 });
