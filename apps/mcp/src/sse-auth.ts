@@ -30,3 +30,35 @@ export function sseRequestAuthorized(
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
 }
+
+/** Hostname part of a Host header or URL host: strips port and IPv6 brackets. */
+function hostnameOf(hostHeader: string): string {
+  const h = hostHeader.trim().toLowerCase();
+  if (h.startsWith('[')) return h.slice(1, h.indexOf(']') === -1 ? undefined : h.indexOf(']'));
+  const colon = h.indexOf(':');
+  return colon === -1 ? h : h.slice(0, colon);
+}
+
+/**
+ * DNS-rebinding guard for a loopback listener. A page on attacker.example
+ * that rebinds its name to 127.0.0.1 still sends `Host: attacker.example`
+ * and `Origin: https://attacker.example`, so both must name loopback.
+ * Listeners bound elsewhere require a bearer token instead and are skipped.
+ */
+export function loopbackRequestAllowed(
+  headers: { host?: string; origin?: string | string[] },
+  bindHost: string
+): boolean {
+  if (!isLoopbackHost(bindHost)) return true;
+  if (!headers.host || !isLoopbackHost(hostnameOf(headers.host))) return false;
+  const origin = Array.isArray(headers.origin) ? headers.origin[0] : headers.origin;
+  if (origin === undefined) return true; // non-browser clients send no Origin
+  try {
+    const u = new URL(origin);
+    return (
+      (u.protocol === 'http:' || u.protocol === 'https:') && isLoopbackHost(hostnameOf(u.host))
+    );
+  } catch {
+    return false; // includes the opaque "null" origin
+  }
+}

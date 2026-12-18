@@ -30,7 +30,7 @@ import { pathToFileURL } from 'node:url';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
-import { sseListenerAllowed, sseRequestAuthorized } from './sse-auth.js';
+import { loopbackRequestAllowed, sseListenerAllowed, sseRequestAuthorized } from './sse-auth.js';
 import {
   CallToolRequestSchema,
   ListResourcesRequestSchema,
@@ -429,6 +429,13 @@ export function createMcpHttpServer(cfg: {
   });
 
   const httpServer = http.createServer(async (req, res) => {
+    if (!loopbackRequestAllowed(req.headers, cfg.host)) {
+      res
+        .writeHead(403, { 'Content-Type': 'application/json' })
+        .end(JSON.stringify({ error: 'Host or Origin not allowed' }));
+      return;
+    }
+
     let url: URL;
     try {
       url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
