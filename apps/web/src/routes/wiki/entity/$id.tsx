@@ -45,6 +45,8 @@ import { MediaGallery } from '@/components/MediaGallery';
 import { Entity3DStudio, MODELABLE_KINDS } from '@/components/world/Entity3DStudio';
 import { InteractiveModelTile } from '@/components/wiki/InteractiveModelTile';
 import { CharacterProfileCard } from '@/components/wiki/CharacterProfileCard';
+import { TalentKitCard } from '@/components/wiki/TalentKitCard';
+import { TALENT_EXTRA_LABELS, isTalentProfile } from '@/components/wiki/talentKit';
 import {
   ArticleSection,
   EntityArticleHero,
@@ -775,6 +777,8 @@ function EntityPage() {
       : splitMetadata(entity.metadata as Record<string, unknown>, HIDDEN_METADATA_KEYS);
   const isCreator = !!address && entity.creator?.toLowerCase() === address.toLowerCase();
   const isOwner = isCreator || isUniverseManager;
+  const isTalent =
+    entity.kind === 'person' && isTalentProfile(entity.metadata as Record<string, unknown>);
   const scopeUniverse = entity.universeAddress || routeUniverse || undefined;
 
   const handleGenerateBio = async () => {
@@ -1108,11 +1112,19 @@ function EntityPage() {
                 </div>
               )}
 
+              {entity.kind === 'person' && isTalent && (
+                <TalentKitCard
+                  name={entity.name}
+                  metadata={(entity.metadata ?? {}) as Record<string, unknown>}
+                />
+              )}
+
               {entity.kind === 'person' && (
                 <CharacterProfileCard
                   entityId={id}
                   metadata={(entity.metadata ?? {}) as Record<string, unknown>}
                   isOwner={isOwner}
+                  hiddenExtraLabels={isTalent ? TALENT_EXTRA_LABELS : undefined}
                 />
               )}
 
