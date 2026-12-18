@@ -241,19 +241,28 @@ describe('licensing', () => {
     expect(String(err)).to.match(/CreatorMismatch/);
   });
 
-  it('update_pricing: creator can change price, intruder cannot', async () => {
+  it('update_pricing: creator can change price of unsold content, intruder cannot', async () => {
+    const hash3 = Buffer.alloc(32, 0xcc);
+    const [regPda3] = PublicKey.findProgramAddressSync(
+      [Buffer.from('registration'), hash3],
+      program.programId
+    );
     const newPrice = new BN(LAMPORTS_PER_SOL / 5);
+    // Deactivate (no sale), then relist: allowed.
     await program.methods
-      .updatePricing(newPrice)
-      .accountsPartial({
-        creator: creator.publicKey,
-        config: configPda,
-        registration: registrationPda,
-      })
+      .deactivateContent()
+      .accountsPartial({ creator: creator.publicKey, config: configPda, registration: regPda3 })
       .signers([creator])
       .rpc();
-    const reg = await program.account.registration.fetch(registrationPda);
+    await program.methods
+      .updatePricing(newPrice)
+      .accountsPartial({ creator: creator.publicKey, config: configPda, registration: regPda3 })
+      .signers([creator])
+      .rpc();
+    const reg = await program.account.registration.fetch(regPda3);
     expect(reg.buyPriceLamports.toString()).to.equal(newPrice.toString());
+    expect(reg.active).to.equal(true);
+    expect(reg.sold).to.equal(false);
 
     let err: unknown;
     try {
@@ -262,7 +271,7 @@ describe('licensing', () => {
         .accountsPartial({
           creator: intruder.publicKey,
           config: configPda,
-          registration: registrationPda,
+          registration: regPda3,
         })
         .signers([intruder])
         .rpc();
@@ -270,5 +279,52 @@ describe('licensing', () => {
       err = e;
     }
     expect(String(err)).to.match(/Unauthorized/);
+  });
+
+  it('a permanently sold registration cannot be relisted or bought again', async () => {
+    const reg = await program.account.registration.fetch(registrationPda);
+    expect(reg.sold).to.equal(true);
+    expect(reg.active).to.equal(false);
+
+    let relistErr: unknown;
+    try {
+      await program.methods
+        .updatePricing(new BN(LAMPORTS_PER_SOL))
+        .accountsPartial({
+          creator: creator.publicKey,
+          config: configPda,
+          registration: registrationPda,
+        })
+        .signers([creator])
+        .rpc();
+    } catch (e) {
+      relistErr = e;
+    }
+    expect(String(relistErr)).to.match(/AlreadySold/);
+
+    const secondBuyer = Keypair.generate();
+    const sig = await provider.connection.requestAirdrop(secondBuyer.publicKey, LAMPORTS_PER_SOL);
+    await provider.connection.confirmTransaction(sig);
+    let buyErr: unknown;
+    try {
+      await program.methods
+        .buyContent()
+        .accountsPartial({
+          buyer: secondBuyer.publicKey,
+          creator: creator.publicKey,
+          config: configPda,
+          registration: registrationPda,
+          buyerDeal: PublicKey.findProgramAddressSync(
+            [Buffer.from('buyer_deal'), contentHash, secondBuyer.publicKey.toBuffer()],
+            program.programId
+          )[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([secondBuyer])
+        .rpc();
+    } catch (e) {
+      buyErr = e;
+    }
+    expect(String(buyErr)).to.match(/Inactive|AlreadySold/);
   });
 });

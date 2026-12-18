@@ -543,13 +543,16 @@ export function buildBuyContentIx(args: BuyContentArgs): TransactionInstruction 
 //   buy_price_lamports u64 (8)
 //   active       bool (1)
 //   bump         u8 (1)
-// = 106 bytes total payload
+//   sold         bool (1)   — absent on accounts created before it was added
+// = 107 bytes total payload
 export interface DecodedRegistration {
   contentHashHex: string;
   creator: PublicKey;
   universe: PublicKey;
   buyPriceLamports: bigint;
   active: boolean;
+  /** Permanently sold; it cannot be relisted. */
+  sold: boolean;
 }
 
 export function decodeRegistrationAccount(body: Buffer): DecodedRegistration | null {
@@ -564,12 +567,15 @@ export function decodeRegistrationAccount(body: Buffer): DecodedRegistration | n
   const buyPriceLamports = body.readBigUInt64LE(off);
   off += 8;
   const active = body.readUInt8(off) !== 0;
+  off += 2; // active + bump
+  const sold = body.length > off && body.readUInt8(off) !== 0;
   return {
     contentHashHex: '0x' + contentHash.toString('hex'),
     creator,
     universe,
     buyPriceLamports,
     active,
+    sold,
   };
 }
 

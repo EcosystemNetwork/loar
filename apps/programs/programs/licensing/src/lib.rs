@@ -118,6 +118,9 @@ pub mod licensing {
             registration.creator == ctx.accounts.creator.key(),
             LicensingError::Unauthorized
         );
+        // A permanent sale is final: relisting would sell the same content
+        // again with the original creator still collecting.
+        require!(!registration.sold, LicensingError::AlreadySold);
         registration.buy_price_lamports = new_buy_price_lamports;
         registration.active = true;
         emit!(PricingUpdated {
@@ -140,6 +143,7 @@ pub mod licensing {
         let content_hash = ctx.accounts.registration.content_hash;
         let creator = ctx.accounts.registration.creator;
         require!(ctx.accounts.registration.active, LicensingError::Inactive);
+        require!(!ctx.accounts.registration.sold, LicensingError::AlreadySold);
         require!(price > 0, LicensingError::NotForSale);
         // Creator must match the account passed as recipient — guards against
         // a forged `creator` pubkey rerouting the payout.
@@ -160,8 +164,10 @@ pub mod licensing {
         );
         system_program::transfer(cpi_ctx, price)?;
 
-        // One permanent sale. A second buy of the same hash must not pay again.
+        // One permanent sale. A second buy of the same hash must not pay again,
+        // and `sold` keeps update_pricing from relisting it.
         ctx.accounts.registration.active = false;
+        ctx.accounts.registration.sold = true;
 
         let deal = &mut ctx.accounts.buyer_deal;
         deal.content_hash = content_hash;
@@ -367,6 +373,8 @@ pub struct Registration {
     pub buy_price_lamports: u64,
     pub active: bool,
     pub bump: u8,
+    /// Set by the permanent sale in `buy_content`; never cleared.
+    pub sold: bool,
 }
 
 #[account]
@@ -456,4 +464,6 @@ pub enum LicensingError {
     NotPaused,
     #[msg("Address cannot be the zero pubkey")]
     ZeroAddress,
+    #[msg("Content was already sold permanently and cannot be relisted")]
+    AlreadySold,
 }
