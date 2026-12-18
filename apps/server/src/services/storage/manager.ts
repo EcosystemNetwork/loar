@@ -271,7 +271,11 @@ export class StorageManager {
     url: string,
     filename?: string,
     userId?: string,
-    opts?: { googleApiKey?: string }
+    opts?: {
+      googleApiKey?: string;
+      /** Runs on the fetched bytes before anything is stored; throw to refuse. */
+      beforeStore?: (buffer: Buffer, contentType: string | undefined) => Promise<void>;
+    }
   ): Promise<StorageManifest> {
     // Our own dedicated IPFS gateway is token-gated; an unauthenticated fetch 401s.
     const { buffer, contentType } = await fetchToBuffer(
@@ -280,6 +284,7 @@ export class StorageManager {
       undefined,
       opts
     );
+    if (opts?.beforeStore) await opts.beforeStore(buffer, contentType);
     const resolvedFilename =
       filename || url.split('/').pop()?.split('?')[0] || `file-${Date.now()}`;
     return this.upload(buffer, resolvedFilename, contentType, userId);

@@ -32,11 +32,11 @@ class PhotoDnaProvider implements CsamProvider {
     // PhotoDNA Cloud Service accepts either a URL (DataRepresentation=URL) or
     // a base64 data blob. URL mode keeps bytes out of our process for images
     // we've already hosted on Pinata/Lighthouse.
+    // Inline bytes let the upload gate scan before anything is stored.
     const url = `${this.endpoint}/v1.0/Match`;
-    const body = {
-      DataRepresentation: 'URL',
-      Value: media.url,
-    };
+    const body = media.bytes
+      ? { DataRepresentation: 'Inline', Value: media.bytes.toString('base64') }
+      : { DataRepresentation: 'URL', Value: media.url };
 
     const res = await fetch(url, {
       method: 'POST',
@@ -76,7 +76,11 @@ class HiveCsamProvider implements CsamProvider {
 
   async scan(media: MediaRef): Promise<CsamOutcome> {
     const form = new FormData();
-    form.append('url', media.url);
+    if (media.bytes) {
+      form.append('media', new Blob([new Uint8Array(media.bytes)], { type: media.mimeType }));
+    } else {
+      form.append('url', media.url);
+    }
 
     const res = await fetch('https://api.thehive.ai/api/v2/task/sync', {
       method: 'POST',
@@ -159,4 +163,15 @@ export async function scanForCsam(media: MediaRef): Promise<CsamOutcome | null> 
       confidence: null,
     };
   }
+}
+
+/**
+ * Strict variant for user-upload gates: returns null only when no provider is
+ * configured, and throws when the provider errors, so the caller can fail
+ * closed instead of treating an error as "no match".
+ */
+export async function scanForCsamStrict(media: MediaRef): Promise<CsamOutcome | null> {
+  const provider = getCsamProvider();
+  if (!provider) return null;
+  return provider.scan(media);
 }

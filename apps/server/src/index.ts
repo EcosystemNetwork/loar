@@ -608,50 +608,28 @@ app.post('/api/upload', async (c) => {
     // backend's own (sometimes permissive) handling. Normalize to a small
     // ASCII-safe set and cap length; extension is preserved when present.
     const sanitizedFilename = sanitizeUploadFilename(file.name);
-    const manifest = await manager.upload(buffer, sanitizedFilename, clientMime);
 
-    // Post-upload CSAM scan — fire-and-forget with result written back to
-    // `content` collection by the moderation pipeline. We don't block the
-    // upload response on it; the content is held in `under_review` until
-    // the CSAM scan completes (see services/fingerprint/scan-hosted-job).
-    if (
-      (clientMime.startsWith('image/') || clientMime.startsWith('video/')) &&
-      manifest.uploads?.[0]?.url
-    ) {
-      const hostedUrl = manifest.uploads[0].url;
-      (async () => {
-        try {
-          const { scanHosted } = await import('./services/fingerprint');
-          const verdict = await scanHosted({
-            url: hostedUrl,
-            mimeType: clientMime,
-            kind: clientMime.startsWith('video/') ? 'video' : 'image',
-          });
-          if (verdict.block) {
-            console.error(
-              `[csam] BLOCKED upload by ${user.uid}: ${manifest.contentHash} — ${verdict.reason}`
-            );
-            // Caller writes a content doc later; moderation pipeline will
-            // look up by contentHash and force contentStatus='removed'.
-            const { db, firebaseAvailable } = await import('./lib/firebase');
-            if (firebaseAvailable && db) {
-              await db
-                .collection('csamHolds')
-                .doc(manifest.contentHash)
-                .set({
-                  contentHash: manifest.contentHash,
-                  uploaderUid: user.uid.toLowerCase(),
-                  vendor: verdict.csam?.vendor ?? 'unknown',
-                  vendorReferenceId: verdict.csam?.vendorReferenceId ?? null,
-                  createdAt: new Date().toISOString(),
-                });
-            }
-          }
-        } catch (err) {
-          console.warn('[csam] post-upload scan failed:', err);
-        }
-      })();
+    // CSAM gate: scan the bytes before storing, so no URL exists for content
+    // that has not passed. Fails closed (see lib/upload-gate).
+    const { assertUploadSafe, UploadBlockedError } = await import('./lib/upload-gate');
+    try {
+      await assertUploadSafe({
+        bytes: buffer,
+        declaredMime: clientMime,
+        uploaderUid: user.uid,
+        source: 'api-upload',
+      });
+    } catch (err) {
+      if (err instanceof UploadBlockedError) {
+        return c.json(
+          { code: err.code, message: err.message },
+          err.code === 'CSAM_BLOCKED' ? 422 : 503
+        );
+      }
+      throw err;
     }
+
+    const manifest = await manager.upload(buffer, sanitizedFilename, clientMime);
 
     return c.json({
       manifest,

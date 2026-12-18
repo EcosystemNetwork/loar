@@ -5,6 +5,7 @@
  * Includes cost ledger queries (PRD 9).
  */
 import { randomBytes } from 'node:crypto';
+import { assertUploadSafe, UploadBlockedError } from '../../lib/upload-gate';
 import { adminProcedure, protectedProcedure, router } from '../../lib/trpc';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -45,6 +46,17 @@ async function serializeUploadJob(job: any) {
     updatedAt: job.finishedOn || job.processedOn || job.timestamp,
     retryCount: job.attemptsMade,
   };
+}
+
+/** Map a gate refusal to a client error; anything else propagates. */
+function rethrowBlocked(err: unknown): never {
+  if (err instanceof UploadBlockedError) {
+    throw new TRPCError({
+      code: err.code === 'CSAM_BLOCKED' ? 'UNPROCESSABLE_CONTENT' : 'SERVICE_UNAVAILABLE',
+      message: err.message,
+    });
+  }
+  throw err;
 }
 
 export const storageRouter = router({
@@ -109,7 +121,17 @@ export const storageRouter = router({
     )
     .mutation(async ({ input, ctx }): Promise<StorageManifest> => {
       const manager = getStorageManager();
-      const manifest = await manager.uploadFromUrl(input.url, input.filename, ctx.user.uid);
+      const manifest = await manager
+        .uploadFromUrl(input.url, input.filename, ctx.user.uid, {
+          beforeStore: (bytes, contentType) =>
+            assertUploadSafe({
+              bytes,
+              declaredMime: contentType,
+              uploaderUid: ctx.user.uid,
+              source: 'storage.upload',
+            }),
+        })
+        .catch(rethrowBlocked);
       return manifest;
     }),
 
@@ -131,6 +153,14 @@ export const storageRouter = router({
         );
       }
 
+      // Scan before storing. The caller's mimeType is never trusted to skip
+      // the scan; the gate detects the type from the bytes.
+      await assertUploadSafe({
+        bytes: buffer,
+        declaredMime: input.mimeType,
+        uploaderUid: ctx.user.uid,
+        source: 'storage.uploadDirect',
+      }).catch(rethrowBlocked);
       const manager = getStorageManager();
       return manager.upload(buffer, input.filename, input.mimeType, ctx.user.uid);
     }),

@@ -5,6 +5,7 @@
  * not fetch any URL. Content-Type and Content-Length must match the grant.
  */
 import { randomBytes } from 'node:crypto';
+import { assertUploadSafe, UploadBlockedError } from '../lib/upload-gate';
 import { Hono } from 'hono';
 import { verifyAuth } from '../lib/auth';
 import { getCookie } from 'hono/cookie';
@@ -95,6 +96,22 @@ mcpUploadRoutes.put('/mcp/upload', async (c) => {
   if (!magicMatchesContentType(buf, grant.contentType)) {
     releaseUploadGrant(grant.jti);
     return c.json({ error: 'file bytes do not match the declared content type' }, 400);
+  }
+  try {
+    await assertUploadSafe({
+      bytes: buf,
+      declaredMime: grant.contentType,
+      uploaderUid: grant.uid,
+      source: 'mcp-upload',
+    });
+  } catch (err) {
+    if (err instanceof UploadBlockedError) {
+      // A blocked file burns the grant; only a scanner outage lets it retry.
+      if (err.code === 'SCAN_UNAVAILABLE') releaseUploadGrant(grant.jti);
+      return c.json({ error: err.message }, err.code === 'CSAM_BLOCKED' ? 422 : 503);
+    }
+    releaseUploadGrant(grant.jti);
+    throw err;
   }
   try {
     const manifest = await getStorageManager().upload(

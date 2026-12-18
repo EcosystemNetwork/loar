@@ -735,11 +735,27 @@ export function startUploadWorker(concurrency = 2): Worker<UploadJobData> {
     async (job) => {
       await job.updateProgress(10);
       const { getStorageManager } = await import('../services/storage');
-      const manifest = await getStorageManager().uploadFromUrl(
-        job.data.videoUrl,
-        job.data.filename,
-        job.data.userId
-      );
+      // Only storage.uploadAsync enqueues here, with a user-supplied URL, so
+      // every job goes through the CSAM gate before anything is stored.
+      const { assertUploadSafe, UploadBlockedError } = await import('../lib/upload-gate');
+      const { UnrecoverableError } = await import('bullmq');
+      const manifest = await getStorageManager()
+        .uploadFromUrl(job.data.videoUrl, job.data.filename, job.data.userId, {
+          beforeStore: (bytes, contentType) =>
+            assertUploadSafe({
+              bytes,
+              declaredMime: contentType ?? job.data.mimeType,
+              uploaderUid: job.data.userId,
+              source: 'storage.uploadAsync',
+            }),
+        })
+        .catch((err) => {
+          // A CSAM match must not be retried.
+          if (err instanceof UploadBlockedError && err.code === 'CSAM_BLOCKED') {
+            throw new UnrecoverableError(err.message);
+          }
+          throw err;
+        });
       await job.updateProgress(100);
       return { manifest };
     },
