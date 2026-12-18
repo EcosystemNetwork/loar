@@ -34,6 +34,60 @@
       "args": []
     },
     {
+      "name": "admin_reassign_split_owner",
+      "docs": [
+        "Move ownership of an already-claimed entity to `new_owner`. Admin only.",
+        "",
+        "Clears the split-change cooldown so the new owner can call `set_splits`",
+        "immediately. Recipients are left in place; the new owner replaces them.",
+        "Not pause-gated, so recovery still works while routing is halted."
+      ],
+      "discriminator": [60, 230, 37, 72, 111, 133, 66, 103],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115, 112, 108, 105, 116, 95, 114, 111, 117, 116, 101, 114, 95, 99, 111, 110, 102,
+                  105, 103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "splits",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [115, 112, 108, 105, 116, 115]
+              },
+              {
+                "kind": "account",
+                "path": "splits.entity_hash",
+                "account": "Splits"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "new_owner",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "initialize_config",
       "discriminator": [208, 127, 21, 1, 194, 190, 196, 70],
       "accounts": [
@@ -170,9 +224,10 @@
         "recorded as the owner. The Splits PDA is unique per entity_hash, so",
         "`init_if_needed` is safe — the seed prevents re-init attacks.",
         "",
-        "On first call: caller is recorded as owner. On subsequent calls:",
-        "caller must match the stored owner, and the 1-day cooldown must have",
-        "elapsed since the last change."
+        "On first call the signer must be the creator attested on the rights",
+        "PDA for this hash (`rights.creator`). On subsequent calls the caller",
+        "must match the stored owner, and the 1-day cooldown must have elapsed",
+        "since the last change."
       ],
       "discriminator": [175, 2, 86, 49, 225, 202, 232, 189],
       "accounts": [
@@ -193,6 +248,34 @@
                 ]
               }
             ]
+          }
+        },
+        {
+          "name": "rights",
+          "docs": [
+            "Rights cache PDA from the rights program. `Account<Rights>` enforces",
+            "the owner-program check, and the seeds tie it to this entity hash so",
+            "a record for a different hash cannot be substituted. Required on every",
+            "`set_splits`; the creator check runs only on the first registration."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [114, 105, 103, 104, 116, 115]
+              },
+              {
+                "kind": "arg",
+                "path": "entity_hash"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                5, 111, 177, 64, 65, 97, 187, 184, 129, 23, 169, 1, 38, 102, 240, 116, 85, 161, 132,
+                189, 22, 243, 8, 79, 121, 40, 177, 11, 101, 96, 216, 22
+              ]
+            }
           }
         },
         {
@@ -364,6 +447,10 @@
       "discriminator": [155, 12, 170, 224, 30, 250, 204, 130]
     },
     {
+      "name": "Rights",
+      "discriminator": [79, 187, 86, 85, 243, 213, 103, 234]
+    },
+    {
       "name": "Splits",
       "discriminator": [108, 68, 238, 198, 23, 99, 85, 143]
     }
@@ -384,6 +471,10 @@
     {
       "name": "Paused",
       "discriminator": [172, 248, 5, 253, 49, 255, 255, 232]
+    },
+    {
+      "name": "SplitOwnershipReassigned",
+      "discriminator": [66, 158, 101, 199, 130, 221, 127, 90]
     },
     {
       "name": "SplitOwnershipTransferred",
@@ -496,6 +587,11 @@
       "code": 6017,
       "name": "NotPaused",
       "msg": "Cannot unpause: not paused"
+    },
+    {
+      "code": 6018,
+      "name": "NotContentCreator",
+      "msg": "First split registration must be signed by the verified content creator"
     }
   ],
   "types": [
@@ -579,6 +675,99 @@
       }
     },
     {
+      "name": "Rights",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "content_hash",
+            "type": {
+              "array": ["u8", 32]
+            }
+          },
+          {
+            "name": "rights_type",
+            "type": {
+              "defined": {
+                "name": "RightsType"
+              }
+            }
+          },
+          {
+            "name": "creator",
+            "docs": [
+              "Solana creator pubkey if the content originates on Solana, else",
+              "Pubkey::default(). Used by Solana-native monetization programs to",
+              "route payouts when the creator's primary wallet is Solana."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "evm_creator",
+            "docs": [
+              "20-byte EVM address from the canonical RightsRegistry.contentCreator",
+              "mapping. Always populated — this is the cross-chain provenance link."
+            ],
+            "type": {
+              "array": ["u8", 20]
+            }
+          },
+          {
+            "name": "version",
+            "docs": ["Strictly monotonic per content_hash. Older attestations are rejected."],
+            "type": "u64"
+          },
+          {
+            "name": "evm_tx_hash",
+            "docs": ["EVM tx hash that emitted the canonical RightsSet event for forensics."],
+            "type": {
+              "array": ["u8", 32]
+            }
+          },
+          {
+            "name": "evm_block_number",
+            "docs": ["EVM block number for forensics."],
+            "type": "u64"
+          },
+          {
+            "name": "last_attested_slot",
+            "docs": ["Solana slot when this attestation landed."],
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RightsType",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Unset"
+          },
+          {
+            "name": "Fun"
+          },
+          {
+            "name": "Original"
+          },
+          {
+            "name": "Licensed"
+          },
+          {
+            "name": "PublicDomain"
+          },
+          {
+            "name": "Frozen"
+          }
+        ]
+      }
+    },
+    {
       "name": "SplitInput",
       "type": {
         "kind": "struct",
@@ -590,6 +779,32 @@
           {
             "name": "bps",
             "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SplitOwnershipReassigned",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "entity_hash",
+            "type": {
+              "array": ["u8", 32]
+            }
+          },
+          {
+            "name": "old_owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
           }
         ]
       }
