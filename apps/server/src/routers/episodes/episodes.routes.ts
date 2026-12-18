@@ -18,6 +18,7 @@
 import { router, protectedProcedure, publicProcedure, adminProcedure } from '../../lib/trpc';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
+import { universeIdQueryKeys } from '../../lib/universe-id-keys';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -106,6 +107,23 @@ const episodesCol = () => {
   if (!db) throw new Error('Firebase is not configured');
   return db.collection('episodes');
 };
+
+/** createdAt is an ISO string on some writers and a Firestore Timestamp on others. */
+function episodeCreatedAtMs(value: unknown): number {
+  if (!value) return 0;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'object') {
+    const stamp = value as { toDate?: () => Date; _seconds?: number; seconds?: number };
+    if (typeof stamp.toDate === 'function') return stamp.toDate().getTime();
+    const seconds = stamp._seconds ?? stamp.seconds;
+    if (typeof seconds === 'number') return seconds * 1000;
+  }
+  return 0;
+}
 
 const exportJobsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -1072,18 +1090,30 @@ export const episodesRouter = router({
       })
     )
     .query(async ({ input, ctx }) => {
+      const keys = universeIdQueryKeys(input.universeId);
       const canSeeDrafts = await isUniverseCollaborator(
-        input.universeId,
+        keys[0] ?? input.universeId,
         ctx.user?.address ?? ctx.user?.uid
       );
 
-      let query = episodesCol().where('universeId', '==', input.universeId);
-      if (!canSeeDrafts) {
-        query = query.where('isCanon', '==', true);
-      }
+      // Equality on each stored casing (lowercase doc id and EIP-55 address).
+      // One `in` query would need a different composite index than the
+      // universeId + isCanon + createdAt index this listing already uses.
+      const snaps = await Promise.all(
+        keys.map((universeId) => {
+          let query = episodesCol().where('universeId', '==', universeId);
+          if (!canSeeDrafts) query = query.where('isCanon', '==', true);
+          return query.orderBy('createdAt', 'desc').limit(input.limit).get();
+        })
+      );
 
-      const snap = await query.orderBy('createdAt', 'desc').limit(input.limit).get();
-      return snap.docs.map((d) => d.data());
+      const byId = new Map<string, FirebaseFirestore.DocumentData>();
+      for (const snap of snaps) {
+        for (const doc of snap.docs) byId.set(doc.id, doc.data());
+      }
+      return [...byId.values()]
+        .sort((a, b) => episodeCreatedAtMs(b.createdAt) - episodeCreatedAtMs(a.createdAt))
+        .slice(0, input.limit);
     }),
 
   /**

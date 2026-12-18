@@ -792,8 +792,8 @@ export function ActivityTicker({
   if (activities.length === 0) return null;
 
   return (
-    <div className="border-b border-white/5 bg-white/[0.02] overflow-hidden flex">
-      <div className="flex gap-6 px-4 py-2.5 whitespace-nowrap w-max animate-[ticker_60s_linear_infinite] hover:[animation-play-state:paused]">
+    <div className="border-b border-white/5 bg-white/[0.02] overflow-hidden">
+      <div className="flex w-max shrink-0 gap-6 py-2.5 pl-6 pr-6 whitespace-nowrap animate-[ticker_60s_linear_infinite] hover:[animation-play-state:paused]">
         {marqueeItems.map((a, i) => (
           <Link
             key={`${a.id}-${i}`}
@@ -865,7 +865,10 @@ export function RecentEpisodes() {
               <div className="relative aspect-video rounded-xl overflow-hidden bg-muted mb-2 ring-1 ring-white/5 group-hover:ring-primary/60 transition-all">
                 {ep.videoUrl ? (
                   <>
-                    <HomeEpisodeVideo videoUrl={ep.videoUrl} thumbnailUrl={ep.thumbnailUrl} />
+                    <HomeEpisodeVideo
+                      videoUrl={ep.videoUrl}
+                      thumbnailUrl={ep.thumbnailUrl || ep.universe.imageURL}
+                    />
                     <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/30 pointer-events-none">
                       <Play className="h-8 w-8 text-white fill-white" />
                     </div>
@@ -1373,9 +1376,9 @@ export function HomePitch({
                     </span>
                   )}
                   <dt className="sr-only">{s.label}</dt>
-                  <dd className="tabular-nums">
-                    <span className="font-medium text-foreground">{s.value.toLocaleString()}</span>{' '}
-                    {s.label}
+                  <dd className="flex items-baseline gap-1.5 tabular-nums">
+                    <span className="font-medium text-foreground">{s.value.toLocaleString()}</span>
+                    <span>{s.label}</span>
                   </dd>
                 </div>
               ))}
@@ -1768,7 +1771,7 @@ export function ContinueWatchingRow() {
                 {ep.videoUrl ? (
                   <HomeEpisodeVideo
                     videoUrl={ep.videoUrl}
-                    thumbnailUrl={ep.thumbnailUrl}
+                    thumbnailUrl={ep.thumbnailUrl || ep.universe.imageURL}
                     startTime={Math.max(0, resume - 1)}
                     loop={false}
                     hoverPlay={false}
@@ -1844,7 +1847,10 @@ export function ForYouRow() {
           >
             <div className="relative aspect-video rounded-xl overflow-hidden bg-muted mb-2 ring-1 ring-white/5 group-hover:ring-primary/60 transition-all">
               {ep.videoUrl ? (
-                <HomeEpisodeVideo videoUrl={ep.videoUrl} thumbnailUrl={ep.thumbnailUrl} />
+                <HomeEpisodeVideo
+                  videoUrl={ep.videoUrl}
+                  thumbnailUrl={ep.thumbnailUrl || ep.universe.imageURL}
+                />
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-amber-950/60 to-stone-950/60">
                   <Sparkles className="h-8 w-8 text-white/60" />

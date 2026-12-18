@@ -31,6 +31,7 @@ import { Hono } from 'hono';
 import { db } from '../lib/firebase';
 import { getStripe } from '../routers/credits/stripe.routes';
 import { DEFAULT_PACKAGES } from '../routers/credits/credits.routes';
+import { fulfillStripeSubscriptionCheckout } from '../routers/platformSubscriptions/platformSubscriptions.routes';
 import { readVerificationSessionMetadata } from '../services/stripe-identity';
 
 export const stripeWebhookRoutes = new Hono();
@@ -60,6 +61,36 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
   } catch (err: any) {
     console.error('[Stripe Webhook] Signature verification failed:', err.message);
     return c.json({ error: 'Invalid signature' }, 400);
+  }
+
+  if (event.type === 'checkout.session.completed') {
+    try {
+      await fulfillStripeSubscriptionCheckout(event.data.object);
+    } catch (err) {
+      console.error('[Stripe Webhook] Failed to fulfill subscription checkout:', err);
+      return c.json({ error: 'Failed to process' }, 500);
+    }
+  }
+
+  if (event.type === 'invoice.paid') {
+    const invoice = event.data.object;
+    if (invoice.billing_reason === 'subscription_cycle' && invoice.subscription) {
+      try {
+        const subId =
+          typeof invoice.subscription === 'string' ? invoice.subscription : invoice.subscription.id;
+        const sub = await stripeClient.subscriptions.retrieve(subId);
+        await fulfillStripeSubscriptionCheckout({
+          id: `inv-${invoice.id}`,
+          mode: 'subscription',
+          customer: typeof sub.customer === 'string' ? sub.customer : (sub.customer?.id ?? null),
+          subscription: sub.id,
+          metadata: (sub.metadata ?? null) as Record<string, string> | null,
+        });
+      } catch (err) {
+        console.error('[Stripe Webhook] Failed to fulfill subscription renewal:', err);
+        return c.json({ error: 'Failed to process' }, 500);
+      }
+    }
   }
 
   if (event.type === 'payment_intent.succeeded') {

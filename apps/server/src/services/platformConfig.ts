@@ -12,6 +12,7 @@
  */
 
 import { db } from '../lib/firebase';
+import { resolvePurchaseEnabled } from '../lib/purchase-flag';
 
 // ── Default values ────────────────────────────────────────────────────────
 
@@ -244,7 +245,13 @@ export async function getPublicFeatureFlags(): Promise<
   return {
     generationEnabled: cfg.generationEnabled,
     mintingEnabled: cfg.mintingEnabled,
-    purchaseEnabled: cfg.purchaseEnabled,
+    // Stored default is false (BYOK-era). A configured Stripe account turns
+    // checkout on without a code change. PURCHASE_ENABLED=false still kills it.
+    purchaseEnabled: resolvePurchaseEnabled({
+      stored: cfg.purchaseEnabled,
+      stripeConfigured: !!process.env.STRIPE_SECRET_KEY,
+      envOverride: process.env.PURCHASE_ENABLED,
+    }),
     registrationEnabled: cfg.registrationEnabled,
   };
 }

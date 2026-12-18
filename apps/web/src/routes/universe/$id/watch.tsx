@@ -28,6 +28,7 @@ import {
 import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
 import { UniverseProfileEditor } from '@/components/UniverseProfileEditor';
 import { universeShareUrl } from '@/lib/share-url';
+import { buildWatchEpisodes, startEpisode, type WatchRailItem } from '@/lib/watch-episodes';
 import {
   Play,
   ChevronLeft,
@@ -128,14 +129,17 @@ function WatchPage() {
         }>;
         total: number;
       }>,
-    enabled: !isOnChain && !universeLoading,
+    // On-chain universes (Orange Pills and the rest of the launch set) still
+    // keep their clips in offChainNodes. Fetch them for every universe so a
+    // node the indexer never saw can still play.
+    enabled: !universeLoading,
     staleTime: 15_000,
   });
 
   // Curated Firestore episodes (titles, descriptions, canon status). Merged
   // onto the on-chain node list below so the rail prefers editor-authored
   // metadata when present and falls back to raw plot otherwise.
-  const { data: fsEpisodes } = useQuery({
+  const { data: fsEpisodes, isFetched: episodesFetched } = useQuery({
     queryKey: ['universe', 'watch', 'fs-episodes', idLower],
     queryFn: () =>
       trpcClient.episodes.list.query({ universeId: idLower, limit: 50 }) as Promise<
@@ -146,10 +150,12 @@ function WatchPage() {
           isCanon?: boolean;
           clips?: Array<{ nodeId?: string; videoUrl?: string; label?: string }>;
           clipCount?: number;
+          thumbnailUrl?: string | null;
           sourceNodeId?: string;
           sourceNodeIds?: string[];
           sourceCreator?: string | null;
           style?: 'realistic' | 'animated';
+          episodeNumber?: number;
         }>
       >,
     staleTime: 15_000,
@@ -170,110 +176,20 @@ function WatchPage() {
   const admin = useIsUniverseAdmin(idLower as `0x${string}`);
   const [profileEditorOpen, setProfileEditorOpen] = useState(false);
 
-  // Build episodes — merge timeline nodes with curated Firestore episodes,
-  // then collapse nodes that belong to the same multi-clip episode into a
-  // single rail item. Standalone nodes (no Firestore episode yet) keep one
-  // card each. Firestore title/description wins; raw plot is the fallback.
-  const episodes = useMemo(() => {
-    // Map every node-id covered by a Firestore episode (across all clips,
-    // not just the source) so multi-clip episodes resolve from any member.
-    const fsByNodeId = new Map<
-      string,
-      {
-        id: string;
-        title?: string;
-        description?: string;
-        isCanon?: boolean;
-        clipCount: number;
-        style?: 'realistic' | 'animated';
-      }
-    >();
-    for (const ep of fsEpisodes || []) {
-      const ids = new Set<string>();
-      for (const id of ep.sourceNodeIds || []) if (id) ids.add(String(id));
-      for (const c of ep.clips || []) if (c?.nodeId) ids.add(String(c.nodeId));
-      if (ep.sourceNodeId) ids.add(String(ep.sourceNodeId));
-      const slim = {
-        id: ep.id,
-        title: ep.title,
-        description: ep.description,
-        isCanon: ep.isCanon,
-        clipCount: ep.clipCount ?? ep.clips?.length ?? ids.size,
-        style: ep.style,
-      };
-      for (const id of ids) fsByNodeId.set(id, slim);
-    }
-
-    let enriched: EpisodeRailItem[];
-
-    if (isOnChain) {
-      if (!nodes) return [];
-      const contentMap = new Map<string, PonderNodeContent>();
-      (nodeContents || []).forEach((c) => contentMap.set(c.id, c));
-
-      enriched = nodes
-        .map((n) => {
-          const c = contentMap.get(`${n.universeAddress.toLowerCase()}:${n.nodeId}`);
-          const fs = fsByNodeId.get(String(n.nodeId));
-          return {
-            ...n,
-            videoLink: c?.videoLink,
-            plot: c?.plot,
-            fsEpisodeId: fs?.id,
-            fsTitle: fs?.title,
-            fsDescription: fs?.description,
-            fsIsCanon: fs?.isCanon,
-            fsClipCount: fs?.clipCount ?? 1,
-            fsStyle: fs?.style,
-          };
-        })
-        .filter((n) => n.videoLink || n.plot);
-    } else {
-      const ocNodes = offChainNodes?.nodes;
-      if (!ocNodes) return [];
-      enriched = ocNodes
-        .map((n) => {
-          const fs = fsByNodeId.get(String(n.nodeId));
-          return {
-            id: `${idLower}:${n.nodeId}`,
-            universeAddress: idLower,
-            nodeId: n.nodeId,
-            previousNodeId: n.previousNodeId ?? 0,
-            creator: n.creator ?? '',
-            createdAt: 0,
-            videoLink: n.videoUrl,
-            plot: n.plot,
-            fsEpisodeId: fs?.id,
-            fsTitle: fs?.title ?? n.title,
-            fsDescription: fs?.description,
-            fsIsCanon: fs?.isCanon,
-            fsClipCount: fs?.clipCount ?? 1,
-            fsStyle: fs?.style,
-          } satisfies EpisodeRailItem;
-        })
-        .filter((n) => n.videoLink || n.plot);
-    }
-
-    // Collapse: one rail item per Firestore episode (its earliest node is
-    // the representative), one item per standalone node otherwise.
-    const seenEpisodeIds = new Set<string>();
-    const collapsed: EpisodeRailItem[] = [];
-    // Sort ascending by nodeId so the representative is the chronological
-    // start of the episode (matches the order Firestore stores clips in).
-    const ascending = [...enriched].sort((a, b) => a.nodeId - b.nodeId);
-    for (const item of ascending) {
-      if (item.fsEpisodeId) {
-        if (seenEpisodeIds.has(item.fsEpisodeId)) continue;
-        seenEpisodeIds.add(item.fsEpisodeId);
-      }
-      collapsed.push(item);
-    }
-    // Group by style (animated first, then everything else) so universes with
-    // a stylistic split — same story, different aesthetic — surface the
-    // animated cut up top. Within each group, latest episodes lead by nodeId.
-    const stylePriority = (it: EpisodeRailItem) => (it.fsStyle === 'animated' ? 0 : 1);
-    return collapsed.sort((a, b) => stylePriority(a) - stylePriority(b) || b.nodeId - a.nodeId);
-  }, [isOnChain, nodes, nodeContents, offChainNodes, fsEpisodes, idLower]);
+  // Firestore episodes are the catalog viewers actually have. Joining them
+  // onto Ponder nodes dropped every on-chain universe whose clips were never
+  // indexed (Orange Pills, Techno Antichrist, Voidborn) and left Watch disabled.
+  const episodes = useMemo(
+    () =>
+      buildWatchEpisodes({
+        universeId: idLower,
+        fsEpisodes,
+        nodes: isOnChain ? nodes : undefined,
+        nodeContents: isOnChain ? nodeContents : undefined,
+        offChainNodes: offChainNodes?.nodes,
+      }),
+    [isOnChain, nodes, nodeContents, offChainNodes, fsEpisodes, idLower]
+  );
 
   // Nodes on-chain that have no matching Firestore episode yet — the count
   // drives the admin Sync banner. Fun universes have no on-chain nodes to
@@ -311,13 +227,21 @@ function WatchPage() {
   const description = universe.description || ponderUniverse?.description || '';
   const cover =
     universe.image_url || universe.imageURL || ponderUniverse?.imageURL || token?.imageURL;
-  const episodeCount = ponderUniverse?.nodeCount ?? episodes.length;
-  const firstEpisode = episodes[episodes.length - 1]; // oldest for "Start from episode 1"
+  const episodeCount = Math.max(
+    fsEpisodes?.length ?? 0,
+    episodes.length,
+    ponderUniverse?.nodeCount ?? 0
+  );
+  const firstEpisode = startEpisode(episodes);
   const latestEpisode = episodes[0];
 
   const handlePlay = () => {
     const ep = firstEpisode || latestEpisode;
     if (!ep) return;
+    if (ep.fsEpisodeId) {
+      navigate({ to: '/episode/$id', params: { id: ep.fsEpisodeId } });
+      return;
+    }
     navigate({
       to: '/event/$universe/$event',
       params: { universe: idLower, event: ep.nodeId.toString() },
@@ -388,7 +312,11 @@ function WatchPage() {
                   disabled={!firstEpisode}
                 >
                   <Play className="h-5 w-5 mr-2 fill-current" />
-                  {firstEpisode ? 'Start watching' : 'No episodes yet'}
+                  {firstEpisode
+                    ? 'Start watching'
+                    : episodesFetched
+                      ? 'No episodes yet'
+                      : 'Loading episodes'}
                 </Button>
                 <Button
                   variant="secondary"
@@ -496,16 +424,7 @@ function WatchPage() {
 /* ──────────────────────────────────────────
  * Episode horizontal rail
  * ────────────────────────────────────────── */
-type EpisodeRailItem = PonderNode & {
-  videoLink?: string;
-  plot?: string;
-  fsEpisodeId?: string;
-  fsTitle?: string;
-  fsDescription?: string;
-  fsIsCanon?: boolean;
-  fsClipCount?: number;
-  fsStyle?: 'realistic' | 'animated';
-};
+type EpisodeRailItem = WatchRailItem;
 
 function shortAddr(addr?: string): string {
   if (!addr) return '';
@@ -524,6 +443,7 @@ function EpisodeCard({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [duration, setDuration] = useState<number | null>(null);
   const [posterReady, setPosterReady] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
 
   // Title resolution: curated FS title → first sentence of plot → "Episode N"
   const title = useMemo(() => {
@@ -537,7 +457,8 @@ function EpisodeCard({
   const isCurated = !!episode.fsEpisodeId;
   const isCanon = episode.fsIsCanon;
 
-  const videoSrc = episode.videoLink ? resolveIpfsUrlPreferred(episode.videoLink) : undefined;
+  const videoSrc =
+    episode.videoLink && !videoFailed ? resolveIpfsUrlPreferred(episode.videoLink) : undefined;
 
   const onMouseEnter = () => {
     const v = videoRef.current;
@@ -583,10 +504,18 @@ function EpisodeCard({
       onMouseLeave={onMouseLeave}
     >
       <div className="relative aspect-video rounded-xl overflow-hidden bg-muted ring-1 ring-white/5 group-hover:ring-primary/60 transition-all">
+        {episode.thumbnailUrl && !posterReady && (
+          <SmartImage
+            src={episode.thumbnailUrl}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        )}
         {videoSrc ? (
           <video
             ref={videoRef}
             src={videoSrc}
+            poster={episode.thumbnailUrl}
             className="w-full h-full object-cover"
             muted
             loop
@@ -597,15 +526,18 @@ function EpisodeCard({
               if (Number.isFinite(d)) setDuration(d);
             }}
             onLoadedData={() => setPosterReady(true)}
+            onError={() => setVideoFailed(true)}
           />
         ) : (
-          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-amber-950/60 to-stone-950/60">
-            <BookOpen className="h-8 w-8 text-white/60" />
-          </div>
+          !episode.thumbnailUrl && (
+            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-amber-950/60 to-stone-950/60">
+              <BookOpen className="h-8 w-8 text-white/60" />
+            </div>
+          )
         )}
 
         {/* Shimmer while the first frame is still loading */}
-        {videoSrc && !posterReady && (
+        {videoSrc && !posterReady && !episode.thumbnailUrl && (
           <div className="absolute inset-0 bg-gradient-to-br from-stone-900 to-stone-950 animate-pulse" />
         )}
 

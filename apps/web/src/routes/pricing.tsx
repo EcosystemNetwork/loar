@@ -67,6 +67,21 @@ function PricingPage() {
   const queryClient = useQueryClient();
   const [billing, setBilling] = useState<'monthly' | 'annual'>('monthly');
   const [subscribingTier, setSubscribingTier] = useState<string | null>(null);
+  const [buyingPack, setBuyingPack] = useState<string | null>(null);
+
+  const { data: stripeStatus } = useQuery({
+    queryKey: ['stripe-available'],
+    queryFn: () => trpcClient.stripe.isAvailable.query(),
+    staleTime: 60_000,
+  });
+  const stripeReady = !!stripeStatus?.available;
+
+  const { data: creditPacks } = useQuery({
+    queryKey: ['creditPackages'],
+    queryFn: () => trpcClient.credits.getPackages.query(),
+    enabled: stripeReady,
+    staleTime: 60_000,
+  });
 
   const {
     data: tiers,
@@ -161,13 +176,86 @@ function PricingPage() {
     },
   });
 
+  const requireSignIn = () => {
+    navigate({ to: '/login', search: { redirect: '/pricing' } });
+  };
+
+  const checkoutMutation = useMutation({
+    mutationFn: (tierId: string) => {
+      const origin = window.location.origin;
+      return trpcClient.platformSubscriptions.createCheckoutSession.mutate({
+        tierId: tierId as 'starter' | 'plus' | 'ultra' | 'business',
+        billing,
+        successUrl: `${origin}/pricing`,
+        cancelUrl: `${origin}/pricing`,
+      });
+    },
+    onSuccess: (data) => {
+      if (data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      toast.error('Stripe did not return a checkout URL');
+      setSubscribingTier(null);
+    },
+    onError: (err: any) => {
+      toast.error(err.message ?? 'Could not start checkout');
+      setSubscribingTier(null);
+    },
+  });
+
+  const packCheckout = useMutation({
+    mutationFn: (packageId: string) => {
+      const origin = window.location.origin;
+      return trpcClient.stripe.createPackageCheckout.mutate({
+        packageId,
+        successUrl: `${origin}/pricing`,
+        cancelUrl: `${origin}/pricing`,
+      });
+    },
+    onSuccess: (data) => {
+      if (data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      toast.error('Stripe did not return a checkout URL');
+      setBuyingPack(null);
+    },
+    onError: (err: any) => {
+      toast.error(err.message ?? 'Could not start checkout');
+      setBuyingPack(null);
+    },
+  });
+
+  const loarPayable = Boolean(import.meta.env.VITE_TREASURY_ADDRESS);
+
   const handleSubscribe = async (tierId: string) => {
+    if (!sessionReady) return;
     if (!isAuthenticated) {
-      navigate({ to: '/login', search: { redirect: '/pricing' } });
+      requireSignIn();
+      return;
+    }
+    if (stripeReady) {
+      setSubscribingTier(tierId);
+      checkoutMutation.mutate(tierId);
+      return;
+    }
+    if (!loarPayable) {
+      toast.error('Card checkout is not configured yet.');
       return;
     }
     setSubscribingTier(tierId);
     subscribeMutation.mutate(tierId);
+  };
+
+  const handleBuyPack = (packageId: string) => {
+    if (!sessionReady) return;
+    if (!isAuthenticated) {
+      requireSignIn();
+      return;
+    }
+    setBuyingPack(packageId);
+    packCheckout.mutate(packageId);
   };
 
   const currentTierId = (mySub as any)?.tierId;
@@ -298,7 +386,12 @@ function PricingPage() {
                     ) : (
                       <button
                         onClick={() => handleSubscribe(tier.id)}
-                        disabled={isSubscribing || subscribeMutation.isPending}
+                        disabled={
+                          isSubscribing ||
+                          subscribeMutation.isPending ||
+                          checkoutMutation.isPending ||
+                          (!stripeReady && !loarPayable)
+                        }
                         className={`w-full py-2.5 px-4 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 disabled:opacity-50 ${tierButton(!!isPopular)}`}
                       >
                         {isSubscribing ? (
@@ -306,12 +399,19 @@ function PricingPage() {
                             <Loader2 className="h-4 w-4 animate-spin" />
                             Confirming...
                           </>
-                        ) : (
+                        ) : stripeReady ? (
+                          <>
+                            Subscribe
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </>
+                        ) : loarPayable ? (
                           <>
                             <Coins className="h-3.5 w-3.5" />
                             Pay with $LOAR
                             <ArrowRight className="h-3.5 w-3.5" />
                           </>
+                        ) : (
+                          <>Checkout unavailable</>
                         )}
                       </button>
                     )}
@@ -339,6 +439,43 @@ function PricingPage() {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {stripeReady && (creditPacks?.length ?? 0) > 0 && (
+          <div className="mt-16">
+            <h2 className="text-xl font-semibold text-center mb-2">Credit packs</h2>
+            <p className="text-sm text-muted-foreground text-center mb-6">
+              One-time credits. You&apos;ll be asked to sign in before checkout.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {(creditPacks ?? []).map((pkg: any) => {
+                const total = (pkg.credits ?? 0) + (pkg.bonusCredits ?? 0);
+                const pending = buyingPack === pkg.id;
+                return (
+                  <div key={pkg.id} className="rounded-xl border border-border bg-zinc-900/60 p-5">
+                    <div className="text-sm font-semibold">{pkg.name}</div>
+                    <div className="mt-1 text-2xl font-bold">
+                      {total.toLocaleString()}
+                      <span className="ml-1 text-xs font-normal text-muted-foreground">
+                        credits
+                      </span>
+                    </div>
+                    <div className="mt-2 text-lg font-semibold">
+                      ${Number(pkg.fiatPriceUsd).toFixed(2)}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleBuyPack(pkg.id)}
+                      disabled={pending || packCheckout.isPending}
+                      className="mt-4 w-full py-2.5 rounded-lg text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-2"
+                    >
+                      {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Buy credits'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 

@@ -542,7 +542,10 @@ export const IMAGE_MODELS: ImageModelConfig[] = [
     bestFor: 'Unified image generation and editing in one model',
   },
 
-  // ── Seedream 5.0 (ByteDance Direct API — $0 provider cost) ──────────
+  // ── Seedream direct API ─────────────────────────────────────────────
+  // Provider $ is the Seedream list price already on the FAL twins in this
+  // file (5 Lite $0.035, 4.0 $0.03, 4.5 $0.04). The direct entries were $0,
+  // so image spend was invisible and some calls charged 0 credits.
   {
     id: 'seedream-5-direct',
     provider: 'bytedance',
@@ -564,15 +567,15 @@ export const IMAGE_MODELS: ImageModelConfig[] = [
     ],
     supportsNegativePrompt: true,
     supportsSeed: true,
-    creditCostPerImage: 0,
-    providerCostUsd: 0,
-    fiatPriceUsd: 0,
-    loarPriceUsd: 0,
+    creditCostPerImage: usdToLoar(withFiatMargin(0.035)),
+    providerCostUsd: 0.035,
+    fiatPriceUsd: withFiatMargin(0.035),
+    loarPriceUsd: withLoarMargin(0.035),
     isEnabled: true,
     isVisibleToUsers: true,
     allowedPlans: [],
-    tags: ['premium', 'bytedance', 'seedream', 'keyframes', 'storyboard', 'free'],
-    bestFor: 'Premium keyframes, storyboards, and concept art — free via direct API',
+    tags: ['premium', 'bytedance', 'seedream', 'keyframes', 'storyboard'],
+    bestFor: 'Premium keyframes, storyboards, and concept art',
   },
   {
     id: 'gpt-image',
@@ -789,10 +792,10 @@ export const IMAGE_MODELS: ImageModelConfig[] = [
     ],
     supportsNegativePrompt: true,
     supportsSeed: true,
-    creditCostPerImage: 0,
-    providerCostUsd: 0,
-    fiatPriceUsd: 0,
-    loarPriceUsd: 0,
+    creditCostPerImage: usdToLoar(withFiatMargin(0.03)),
+    providerCostUsd: 0.03,
+    fiatPriceUsd: withFiatMargin(0.03),
+    loarPriceUsd: withLoarMargin(0.03),
     isEnabled: true,
     isVisibleToUsers: false, // hidden by default — Seedream 5.0 Lite is current
     allowedPlans: [],
@@ -820,10 +823,10 @@ export const IMAGE_MODELS: ImageModelConfig[] = [
     ],
     supportsNegativePrompt: true,
     supportsSeed: true,
-    creditCostPerImage: 0,
-    providerCostUsd: 0,
-    fiatPriceUsd: 0,
-    loarPriceUsd: 0,
+    creditCostPerImage: usdToLoar(withFiatMargin(0.04)),
+    providerCostUsd: 0.04,
+    fiatPriceUsd: withFiatMargin(0.04),
+    loarPriceUsd: withLoarMargin(0.04),
     isEnabled: true,
     isVisibleToUsers: true,
     allowedPlans: [],
