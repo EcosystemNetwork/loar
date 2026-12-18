@@ -16,6 +16,7 @@ import { publicProcedure, protectedProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { getStripe } from '../credits/stripe.routes';
 import { getPlatformConfig } from '../../services/platformConfig';
+import { resolvePurchaseEnabled } from '../../lib/purchase-flag';
 import { createPublicClient, http, parseUnits, type Hash } from 'viem';
 import { mainnet, sepolia } from 'viem/chains';
 import { resolvePaymentChainId } from '../../lib/payment-chains';
@@ -288,6 +289,16 @@ export const platformSubscriptionsRouter = router({
       if (!stripeClient) {
         throw new Error('Stripe is not configured. Card payments unavailable.');
       }
+      const cfg = await getPlatformConfig();
+      if (
+        !resolvePurchaseEnabled({
+          stored: cfg.purchaseEnabled,
+          stripeConfigured: true,
+          envOverride: process.env.PURCHASE_ENABLED,
+        })
+      ) {
+        throw new Error('Purchasing is temporarily unavailable.');
+      }
 
       const priceId = getStripePriceId(input.tierId, input.billing);
       if (!priceId) {
@@ -321,6 +332,7 @@ export const platformSubscriptionsRouter = router({
           metadata: {
             userId: ctx.user.uid,
             tierId: input.tierId,
+            billing: input.billing,
           },
         },
       });
@@ -614,4 +626,91 @@ async function issueSubscriptionCredits(userId: string, tier: SubscriptionTier, 
       createdAt: now,
     });
   });
+}
+
+/**
+ * Record a Stripe subscription and grant its credits. Called from
+ * `checkout.session.completed` and from renewal `invoice.paid` events.
+ * `session.id` is the dedup key, so a retried webhook does not double-grant.
+ * Renewal callers pass `inv-${invoiceId}` as the id.
+ */
+export async function fulfillStripeSubscriptionCheckout(session: {
+  id?: string | null;
+  mode?: string | null;
+  customer?: string | { id?: string | null } | null;
+  subscription?: string | { id?: string | null } | null;
+  metadata?: Record<string, string> | null;
+}): Promise<'ignored' | 'fulfilled' | 'duplicate'> {
+  if (session.mode && session.mode !== 'subscription') return 'ignored';
+  const userId = session.metadata?.userId;
+  const tierId = session.metadata?.tierId;
+  if (!session.id || !userId || !tierId) return 'ignored';
+  const tier = PLATFORM_TIERS.find((t) => t.id === tierId);
+  if (!tier) return 'ignored';
+  const billing = session.metadata?.billing === 'annual' ? 'annual' : 'monthly';
+  const quote = platformSubscriptionLoarQuote(tier, billing);
+  const customerId =
+    typeof session.customer === 'string' ? session.customer : (session.customer?.id ?? null);
+  const subscriptionId =
+    typeof session.subscription === 'string'
+      ? session.subscription
+      : (session.subscription?.id ?? null);
+  const now = new Date();
+  const periodEnd = new Date(now);
+  periodEnd.setMonth(periodEnd.getMonth() + quote.periodMonths);
+  const uid = userId.toLowerCase();
+  const dedupKey = `sub-stripe-${session.id}`;
+
+  let duplicate = false;
+  await db.runTransaction(async (tx) => {
+    const txRef = db.collection('creditTransactions').doc(dedupKey);
+    const existing = await tx.get(txRef);
+    if (existing.exists) {
+      duplicate = true;
+      return;
+    }
+    tx.set(subscriptionsCol().doc(uid), {
+      uid,
+      tierId,
+      stripeSubscriptionId: subscriptionId,
+      stripeCustomerId: customerId,
+      status: 'active',
+      paymentMethod: 'stripe',
+      billing,
+      currentPeriodStart: now,
+      currentPeriodEnd: periodEnd,
+      cancelAtPeriodEnd: false,
+      creditsRefreshedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const creditsRef = db.collection('userCredits').doc(uid);
+    const creditsDoc = await tx.get(creditsRef);
+    const current = creditsDoc.data();
+    tx.set(
+      creditsRef,
+      {
+        balance: (current?.balance ?? 0) + quote.credits,
+        totalPurchased: (current?.totalPurchased ?? 0) + quote.credits,
+        updatedAt: now,
+        ...(creditsDoc.exists ? {} : { createdAt: now, totalSpent: 0, totalBonusReceived: 0 }),
+      },
+      { merge: true }
+    );
+    tx.set(txRef, {
+      uid,
+      type: 'subscription_purchase',
+      tierId,
+      tierName: tier.name,
+      billing,
+      credits: quote.credits,
+      bonusCredits: 0,
+      totalCredits: quote.credits,
+      paymentMethod: 'stripe',
+      pricePaidUsd: quote.priceUsd,
+      stripeSessionId: session.id,
+      createdAt: now,
+    });
+  });
+  return duplicate ? 'duplicate' : 'fulfilled';
 }

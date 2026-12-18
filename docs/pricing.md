@@ -23,7 +23,7 @@
 
 ## ByteDance $0-cost warning
 
-Entries marked ⚠️ have `providerCostUsd: 0` in the registry. Since ByteDance Volces is a paid API, this means we are billed by ByteDance but not tracking it in our cost ledger. Boot warning lives in `apps/server/src/lib/pricing-audit.ts`. Fix by looking up the real per-call price on the Volces dashboard and patching the registry.
+Entries marked ⚠️ have `providerCostUsd: 0` in the registry. Since ByteDance Volces is a paid API, this means we are billed by ByteDance but not tracking it in our cost ledger. Boot warning lives in `apps/server/src/lib/pricing-audit.ts`. The Dreamina Seedance and direct Seedream entries are priced from the sibling rate cards already in the registries (doubao Seedance $0.70 std / $0.30 fast; Seedream 5 Lite $0.035, 4.0 $0.03, 4.5 $0.04). Reconcile those against the Volces invoice with `pnpm reconcile:spend` if the direct API bills a different unit.
 
 ## Keeping these numbers honest
 
@@ -85,9 +85,6 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 
 | Model ID | Provider | Quality | Tier | Provider $/img | Fiat $/img | LOAR $/img | Credits/img | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `seedream-5-direct` | bytedance | premium | low | **$0** ⚠️ | **$0** | **$0** | 0 | ✅ live |
-| `seedream-40-direct` | bytedance | standard | low | **$0** ⚠️ | **$0** | **$0** | 0 | 🔒 hidden |
-| `seedream-45-direct` | bytedance | premium | low | **$0** ⚠️ | **$0** | **$0** | 0 | ✅ live |
 | `flux-schnell` | fal | draft | low | $0.0030 | **$0** | **$0** | 0 | ✅ live |
 | `z-image-turbo` | fal | draft | low | $0.0050 | $0.0100 | $0.0100 | 1 | ✅ live |
 | `nano-banana` | fal | standard | low | $0.0060 | $0.0100 | $0.0100 | 1 | ✅ live |
@@ -102,11 +99,14 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `flux-2-pro` | fal | premium | medium | $0.0300 | $0.0400 | $0.0400 | 4 | ✅ live |
 | `seedream-v5` | fal | standard | low | $0.0300 | $0.0400 | $0.0400 | 4 | 🚫 disabled |
 | `flux-2-dev` | fal | standard | medium | $0.0300 | $0.0400 | $0.0400 | 4 | ✅ live |
+| `seedream-40-direct` | bytedance | standard | low | $0.0300 | $0.0400 | $0.0400 | 4 | 🔒 hidden |
 | `seedream-40-fal` | fal | standard | low | $0.0300 | $0.0400 | $0.0400 | 4 | 🔒 hidden |
+| `seedream-5-direct` | bytedance | premium | low | $0.0350 | $0.0500 | $0.0400 | 5 | ✅ live |
 | `seedream-5-lite-fal` | fal | standard | low | $0.0350 | $0.0500 | $0.0400 | 5 | ✅ live |
 | `nano-banana-google-ga` | google | standard | medium | $0.0390 | $0.0500 | $0.0500 | 5 | ✅ live |
 | `flux-11-pro` | fal | premium | high | $0.0400 | $0.0500 | $0.0500 | 5 | ✅ live |
 | `flux-kontext-pro` | fal | premium | high | $0.0400 | $0.0500 | $0.0500 | 5 | ✅ live |
+| `seedream-45-direct` | bytedance | premium | low | $0.0400 | $0.0500 | $0.0500 | 5 | ✅ live |
 | `seedream-45-fal` | fal | premium | low | $0.0400 | $0.0500 | $0.0500 | 5 | ✅ live |
 | `imagen-4` | google | premium | medium | $0.0400 | $0.0500 | $0.0500 | 5 | ✅ live |
 | `dall-e-3` | openai | premium | medium | $0.0400 | $0.0500 | $0.0500 | 5 | 🔒 hidden |
@@ -138,12 +138,6 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `comfy-wan-t2v` | comfyui | standard | low | **$0** | **$0** | **$0** | 0 | ✅ live |
 | `comfy-wan-i2v` | comfyui | standard | low | **$0** | **$0** | **$0** | 0 | ✅ live |
-| `seedance2-t2v` | bytedance | premium | low | **$0** ⚠️ | **$0** | **$0** | 0 | ✅ live |
-| `seedance2-i2v` | bytedance | premium | low | **$0** ⚠️ | **$0** | **$0** | 0 | ✅ live |
-| `seedance2-fast-t2v` | bytedance | standard | low | **$0** ⚠️ | **$0** | **$0** | 0 | ✅ live |
-| `seedance2-fast-i2v` | bytedance | standard | low | **$0** ⚠️ | **$0** | **$0** | 0 | ✅ live |
-| `seedance2-ref` | bytedance | premium | low | **$0** ⚠️ | **$0** | **$0** | 0 | ✅ live |
-| `seedance2-fast-ref` | bytedance | standard | low | **$0** ⚠️ | **$0** | **$0** | 0 | ✅ live |
 | `cogvideox-flash` | zai | draft | low | **$0** | **$0** | **$0** | 0 | 🚫 disabled |
 | `ltx-video` | fal | draft | low | $0.0200 | $0.0300 | $0.0300 | 3 | ✅ live |
 | `hunyuan` | fal | draft | low | $0.0400 | $0.0500 | $0.0500 | 5 | ✅ live |
@@ -168,6 +162,9 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `minimax-hailuo-02-i2v` | minimax | standard | medium | $0.2800 | $0.3800 | $0.3500 | 38 | ✅ live |
 | `sora2-t2v` | fal | premium | high | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
 | `sora2-i2v` | fal | premium | high | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
+| `seedance2-fast-t2v` | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
+| `seedance2-fast-i2v` | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
+| `seedance2-fast-ref` | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
 | `seedance-2-0-fast-t2v` | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
 | `seedance-2-0-fast-i2v` | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
 | `pollo-v2-5` | pollo | premium | medium | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
@@ -184,6 +181,9 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `pollo-seedance-2-5` | pollo | premium | medium | $0.5000 | $0.6800 | $0.6300 | 68 | ✅ live |
 | `veo-31-lite-preview-google` | google | standard | low | $0.6000 | $0.8100 | $0.7500 | 81 | ✅ live |
 | `pollo-veo-3-1-fast` | pollo | standard | medium | $0.6000 | $0.8100 | $0.7500 | 81 | ✅ live |
+| `seedance2-t2v` | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
+| `seedance2-i2v` | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
+| `seedance2-ref` | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
 | `seedance-2-0-std-t2v` | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
 | `seedance-2-0-std-i2v` | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
 | `pollo-kling-v4` | pollo | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |

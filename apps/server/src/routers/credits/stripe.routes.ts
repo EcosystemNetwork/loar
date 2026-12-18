@@ -12,7 +12,21 @@
 import { z } from 'zod';
 import Stripe from 'stripe';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import { getPlatformConfig } from '../../services/platformConfig';
+import { resolvePurchaseEnabled } from '../../lib/purchase-flag';
 import { DEFAULT_PACKAGES } from './credits.routes';
+
+async function assertPurchasingOpen(): Promise<void> {
+  const cfg = await getPlatformConfig();
+  const open = resolvePurchaseEnabled({
+    stored: cfg.purchaseEnabled,
+    stripeConfigured: !!process.env.STRIPE_SECRET_KEY,
+    envOverride: process.env.PURCHASE_ENABLED,
+  });
+  if (!open) {
+    throw new Error('Purchasing is temporarily unavailable.');
+  }
+}
 
 let stripe: Stripe | null = null;
 
@@ -43,6 +57,7 @@ export const stripeRouter = router({
       if (!stripeClient) {
         throw new Error('Card payments are not yet available. Please use ETH or $LOAR.');
       }
+      await assertPurchasingOpen();
 
       const pkg = DEFAULT_PACKAGES.find((p) => p.id === input.packageId);
       if (!pkg) {
@@ -69,6 +84,66 @@ export const stripeRouter = router({
         clientSecret: intent.client_secret,
         paymentIntentId: intent.id,
       };
+    }),
+
+  /**
+   * Stripe Checkout (payment mode) for a credit pack. Redirect-based, so the
+   * pricing page can sell packs while signed-out visitors only need to sign
+   * in before this mutation. `payment_intent_data.metadata` is what the
+   * webhook reads to grant credits.
+   */
+  createPackageCheckout: protectedProcedure
+    .input(
+      z.object({
+        packageId: z.string(),
+        successUrl: z.string().url(),
+        cancelUrl: z.string().url(),
+      })
+    )
+    .mutation(async ({ input, ctx }) => {
+      const stripeClient = getStripe();
+      if (!stripeClient) {
+        throw new Error('Card payments are not yet available.');
+      }
+      await assertPurchasingOpen();
+
+      const pkg = DEFAULT_PACKAGES.find((p) => p.id === input.packageId);
+      if (!pkg) throw new Error(`Unknown credit package: ${input.packageId}`);
+      const amountCents = Math.round(pkg.fiatPriceUsd * 100);
+      if (amountCents < 50) throw new Error('Package price is below Stripe minimum.');
+
+      const session = await stripeClient.checkout.sessions.create({
+        mode: 'payment',
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: 'usd',
+              unit_amount: amountCents,
+              product_data: {
+                name: `${pkg.name} — ${(pkg.credits + pkg.bonusCredits).toLocaleString()} credits`,
+              },
+            },
+          },
+        ],
+        success_url: input.successUrl,
+        cancel_url: input.cancelUrl,
+        client_reference_id: ctx.user.uid,
+        metadata: {
+          packageId: pkg.id,
+          userId: ctx.user.uid,
+        },
+        payment_intent_data: {
+          metadata: {
+            packageId: pkg.id,
+            userId: ctx.user.uid,
+            userAddress: ctx.user.address ?? '',
+            expectedAmountCents: String(amountCents),
+          },
+        },
+      });
+
+      return { url: session.url, sessionId: session.id };
     }),
 
   /** Verify a completed payment (webhook alternative for simple setup) */
