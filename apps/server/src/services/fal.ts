@@ -1058,28 +1058,6 @@ class FalService {
     }
   }
 
-  /** Look up a queued job by its request id. */
-  async getGenerationStatus(id: string, apiKey?: string): Promise<FalVideoGenerationResult> {
-    this.configureCall(apiKey);
-    try {
-      const result = await fal.queue.status(id, { requestId: id, logs: true });
-
-      return {
-        id,
-        status: this.mapStatus((result as any).status),
-        videoUrl: (result as any).response_url,
-        error: (result as any).status === 'FAILED' ? 'Generation failed' : undefined,
-      };
-    } catch (error) {
-      console.error('Failed to get Fal AI generation status:', error);
-      return {
-        id,
-        status: 'failed',
-        error: error instanceof Error ? error.message : 'Unknown error',
-      };
-    }
-  }
-
   // ── Video Editing Operations ──────────────────────────────────────────
 
   /** Upscale an image using Real-ESRGAN, Clarity, or Creative upscaler */
@@ -1311,21 +1289,6 @@ class FalService {
     } catch (error: any) {
       console.error('Background removal failed:', error.message);
       return { id: '', status: 'failed', error: error.message || 'Background removal failed' };
-    }
-  }
-
-  /** fal queue status → our status. Unknown values count as pending. */
-  private mapStatus(falStatus: string): FalVideoGenerationResult['status'] {
-    switch (falStatus) {
-      case 'COMPLETED':
-        return 'completed';
-      case 'FAILED':
-        return 'failed';
-      case 'IN_PROGRESS':
-        return 'in_progress';
-      case 'IN_QUEUE':
-      default:
-        return 'pending';
     }
   }
 }

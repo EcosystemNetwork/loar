@@ -9,6 +9,7 @@ export {
   LOAR_MARGIN,
   LOAR_TO_USD,
   getLlmModelById,
+  getProviderPricePerMtok,
   getEnabledLlmModels,
   getVisibleLlmModels,
   getLlmModelIds,

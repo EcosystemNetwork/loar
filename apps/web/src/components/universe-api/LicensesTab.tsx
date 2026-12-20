@@ -5,7 +5,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { parseEther } from 'viem';
 import { Copy, Loader2, Pencil, Plus } from 'lucide-react';
 import { trpc } from '@/utils/trpc';
 import { Badge } from '@/components/ui/badge';
@@ -25,29 +24,15 @@ import {
   TermsEditor,
   UNIVERSE_API_KEY,
   errorMessage,
+  ethToWei,
   formatDate,
   formatEth,
   shortWallet,
   termsSummary,
+  weiToEthInput,
   type Offer,
   type UsageTerms,
 } from './shared';
-
-/** Parse a typed ETH amount into a wei string, or null if it isn't a valid amount. */
-function ethToWei(eth: string): string | null {
-  const trimmed = eth.trim();
-  if (!/^\d+(\.\d{1,18})?$/.test(trimmed)) return null;
-  try {
-    return parseEther(trimmed).toString();
-  } catch {
-    return null;
-  }
-}
-
-/** Stored wei price → text for the price field (formatEth without its unit). */
-function weiToEthInput(wei: string): string {
-  return formatEth(wei).replace(/ ETH$/, '').replace(/ wei$/, '');
-}
 
 /** Create a new offer, or edit `offer` when one is passed. */
 function OfferForm({

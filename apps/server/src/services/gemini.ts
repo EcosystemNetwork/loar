@@ -10,7 +10,7 @@ import { GoogleAIFileManager } from '@google/generative-ai/server';
 import { safeFetch } from '../lib/url-validator';
 import { redactSecrets } from '../lib/redact-secrets';
 import { recordProviderCost, assertProviderAllowed } from './cost-tracker';
-import { routeLlmModel, dispatchLlmWithFallback } from './llm-models';
+import { routeLlmModel, dispatchLlmWithFallback, getProviderPricePerMtok } from './llm-models';
 import { NoKeyAvailableError } from './provider-keys/types';
 import {
   extractToolCalls,
@@ -67,6 +67,12 @@ async function geminiClients(apiKey?: string) {
   // Cost-tracker admin controls: kill-switch + daily caps.
   await assertProviderAllowed({ provider: 'gemini' });
   return { genAI: new GoogleGenerativeAI(key), fileManager: new GoogleAIFileManager(key) };
+}
+
+/** Provider cost of a gemini-2.5-flash call, priced from the model registry. */
+function flashCostUsd(inputTokens: number, outputTokens: number): number {
+  const price = getProviderPricePerMtok('gemini-2.5-flash');
+  return (inputTokens / 1_000_000) * price.input + (outputTokens / 1_000_000) * price.output;
 }
 
 /** Parse a model's JSON reply, removing a surrounding ``` fence. `label` names it in errors. */
@@ -661,7 +667,7 @@ Write in a neutral encyclopedic tone. No headers, no lists — flowing paragraph
   const usage = response.usageMetadata;
   const inputTokens = usage?.promptTokenCount ?? 0;
   const outputTokens = usage?.candidatesTokenCount ?? 0;
-  const costUsd = (inputTokens / 1_000_000) * 0.075 + (outputTokens / 1_000_000) * 0.3;
+  const costUsd = flashCostUsd(inputTokens, outputTokens);
   await recordProviderCost({
     provider: 'gemini',
     model: 'gemini-2.5-flash',
@@ -739,7 +745,7 @@ RULES:
   const usage = response.usageMetadata;
   const inputTokens = usage?.promptTokenCount ?? 0;
   const outputTokens = usage?.candidatesTokenCount ?? 0;
-  const costUsd = (inputTokens / 1_000_000) * 0.075 + (outputTokens / 1_000_000) * 0.3;
+  const costUsd = flashCostUsd(inputTokens, outputTokens);
   await recordProviderCost({
     provider: 'gemini',
     model: 'gemini-2.5-flash',
