@@ -1,3 +1,9 @@
+/**
+ * Publishes generated or uploaded media to the public gallery (the `content`
+ * collection). Rehosts provider URLs that expire, auto-tags the item, writes
+ * the gallery doc, and kicks off thumbnail generation and an AI content scan
+ * in the background.
+ */
 import { db } from './firebase';
 import { triggerContentThumbnailAsync } from '../services/content-cover-image';
 import { triggerContentHlsAsync } from '../services/content-hls';

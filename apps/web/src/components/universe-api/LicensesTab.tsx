@@ -33,6 +33,7 @@ import {
   type UsageTerms,
 } from './shared';
 
+/** Parse a typed ETH amount into a wei string, or null if it isn't a valid amount. */
 function ethToWei(eth: string): string | null {
   const trimmed = eth.trim();
   if (!/^\d+(\.\d{1,18})?$/.test(trimmed)) return null;
@@ -43,10 +44,12 @@ function ethToWei(eth: string): string | null {
   }
 }
 
+/** Stored wei price → text for the price field (formatEth without its unit). */
 function weiToEthInput(wei: string): string {
   return formatEth(wei).replace(/ ETH$/, '').replace(/ wei$/, '');
 }
 
+/** Create a new offer, or edit `offer` when one is passed. */
 function OfferForm({
   universeId,
   offer,
@@ -63,6 +66,7 @@ function OfferForm({
   const [price, setPrice] = useState(offer ? weiToEthInput(offer.priceWei) : '');
   const [days, setDays] = useState(String(offer?.durationDays ?? 365));
   const [terms, setTerms] = useState<UsageTerms>(offer?.terms ?? DEFAULT_LICENSE_TERMS);
+  // Shared success path: refresh all Universe API queries and close the form.
   const done = (msg: string) => {
     toast.success(msg);
     queryClient.invalidateQueries({ queryKey: UNIVERSE_API_KEY });
@@ -93,6 +97,7 @@ function OfferForm({
           toast.error('Enter the price in ETH, like 0.05 (use 0 for a free license)');
           return;
         }
+        // A perpetual license (BUY) has no end date, so no duration.
         const durationDays = dealType === 'BUY' ? null : Number(days);
         if (dealType === 'LICENSE' && (!Number.isInteger(durationDays) || durationDays! < 1)) {
           toast.error('Enter how many days the license lasts');
@@ -186,6 +191,7 @@ function OfferForm({
   );
 }
 
+/** One offer with its price, terms and sales, plus edit and pause/resume. */
 function OfferRow({ universeId, offer }: { universeId: string; offer: Offer }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -240,6 +246,7 @@ function OfferRow({ universeId, offer }: { universeId: string; offer: Offer }) {
   );
 }
 
+/** Shortened transaction hash with a copy button, or a dash when nothing was paid on-chain. */
 function TxLink({ hash }: { hash: string | null }) {
   if (!hash) return <span className="text-muted-foreground">—</span>;
   return (
@@ -257,11 +264,13 @@ function TxLink({ hash }: { hash: string | null }) {
   );
 }
 
+/** Licenses tab: offers for sale, licenses sold, and royalty reports. */
 export function LicensesTab({ universeId }: { universeId: string }) {
   const [creating, setCreating] = useState(false);
   const offers = useQuery(trpc.universeApi.listOffers.queryOptions({ universeId }));
   const sales = useQuery(trpc.universeApi.listLicenses.queryOptions({ universeId }));
   const royalties = useQuery(trpc.universeApi.listRoyaltyReports.queryOptions({ universeId }));
+  // Sales store only the offer id; fall back to it if the offer isn't in the list.
   const offerTitle = (id: string) => offers.data?.find((o) => o.id === id)?.title ?? id;
 
   return (
@@ -389,6 +398,7 @@ export function LicensesTab({ universeId }: { universeId: string }) {
   );
 }
 
+/** Records tab: who accepted which terms, and when. */
 export function RecordsTab({ universeId }: { universeId: string }) {
   const { data, isLoading } = useQuery(
     trpc.universeApi.listAcceptances.queryOptions({ universeId })

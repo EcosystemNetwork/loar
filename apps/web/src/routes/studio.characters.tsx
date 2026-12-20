@@ -52,6 +52,7 @@ import {
   type WorldOverviewRow,
 } from '@/components/world/useTripoJob';
 
+/** The selected universe and character live in the URL, so links and reloads keep them. */
 const searchSchema = z.object({
   universe: z.string().optional(),
   entity: z.string().optional(),
@@ -67,6 +68,7 @@ interface UniverseOption {
   name?: string | null;
 }
 
+/** Page shell: universe picker, plus the sign-in and no-universe states. */
 function CharacterStudioPage() {
   const { universe, entity } = useSearch({ from: '/studio/characters' });
   const navigate = useNavigate({ from: '/studio/characters' });
@@ -75,6 +77,7 @@ function CharacterStudioPage() {
   const { data: mine, isLoading: loadingMine } = useQuery({
     queryKey: ['studio', 'characters', 'my-universes', address],
     queryFn: async () => {
+      // Prefer every universe the user can edit; fall back to ones they created.
       try {
         return await trpcClient.universes.getEditableByMe.query();
       } catch {
@@ -89,6 +92,7 @@ function CharacterStudioPage() {
   );
   const universeId = universe ?? universes[0]?.id;
 
+  // Switching universe clears the selected character.
   const setUniverse = (id: string) => void navigate({ search: { universe: id }, replace: true });
   const setEntity = (id: string) =>
     void navigate({ search: (s) => ({ ...s, entity: id }), replace: true });
@@ -159,6 +163,7 @@ function CharacterStudioPage() {
   );
 }
 
+/** Searchable character list on the left, workspace for the selected one on the right. */
 function StudioBody({
   universeId,
   selectedId,
@@ -262,6 +267,7 @@ function StudioBody({
   );
 }
 
+/** One character in the list, showing how far along it is (art, 3D, animated). */
 function RosterRow({
   row,
   active,
@@ -312,6 +318,7 @@ function RosterRow({
   );
 }
 
+/** The entity fields this page uses. */
 interface EntityLike {
   id: string;
   name: string;
@@ -322,6 +329,7 @@ interface EntityLike {
   metadata?: Record<string, unknown> | null;
 }
 
+/** Loads the full entity and works out whether the user may build it. */
 function Workspace({ entityId, isAdmin }: { entityId: string; isAdmin: boolean }) {
   const { address } = useWalletAuth();
   const { data: entity, isLoading } = useQuery({
@@ -335,11 +343,17 @@ function Workspace({ entityId, isAdmin }: { entityId: string; isAdmin: boolean }
   return <CharacterWorkspace entity={e} canManage={canManage} />;
 }
 
+/**
+ * Viewer and the four build steps for one character. Every build runs as a
+ * background Tripo job; results are saved to the entity's metadata by the server.
+ */
 function CharacterWorkspace({ entity, canManage }: { entity: EntityLike; canManage: boolean }) {
   const meta = (entity.metadata ?? {}) as Record<string, any>;
   const puppet = (meta.puppet ?? null) as Puppet | null;
+  // Newest source first: full build, then model-only, then an older plain URL.
   const modelUrl: string | null =
     puppet?.modelUrl ?? meta.model3d?.glbUrl ?? (meta.modelUrl as string | undefined) ?? null;
+  // Same model, but the lighter web version when there is one.
   const viewerModel: string | null = puppet?.modelUrl
     ? (puppet.webModelUrl ?? puppet.modelUrl)
     : meta.model3d?.glbUrl
@@ -353,8 +367,10 @@ function CharacterWorkspace({ entity, canManage }: { entity: EntityLike; canMana
   const jobsQuery = useEntityTripoJobs(entity.id, canManage);
   const jobs = jobsQuery.data ?? [];
   const running = jobs.filter((j) => j.status === 'running' || j.status === 'queued');
+  // True while a job of any of these kinds is queued or running.
   const busy = (...kinds: string[]) => running.some((j) => kinds.includes(j.kind));
 
+  // puppetRig: skeleton for a full build. rigType: for rigging the current model.
   const [puppetRig, setPuppetRig] = useState<RigType>(
     entity.kind === 'person' ? 'biped' : 'quadruped'
   );
@@ -370,6 +386,7 @@ function CharacterWorkspace({ entity, canManage }: { entity: EntityLike; canMana
     if (!e?.data?.byokRequired) toast.error(e?.message ?? 'Something went wrong');
   };
 
+  // The four builds: model only, full character, rig only, and add animations.
   const generate = useMutation({
     mutationFn: (quality: 'hifi' | 'game') =>
       trpcClient.tripo.entityTo3D.mutate({ entityId: entity.id, quality }),
@@ -643,6 +660,7 @@ function CharacterWorkspace({ entity, canManage }: { entity: EntityLike; canMana
   );
 }
 
+/** A numbered build step; the number is highlighted once the step is done. */
 function Step({
   n,
   icon,
@@ -679,6 +697,7 @@ function Step({
   );
 }
 
+/** Centered message with an optional call to action. */
 function EmptyState({
   title,
   body,

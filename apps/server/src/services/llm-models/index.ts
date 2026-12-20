@@ -1,3 +1,7 @@
+/**
+ * Public entry point for the LLM (text model) catalog: the registry, the
+ * router, and dispatch helpers that call a model with automatic fallback.
+ */
 export * from './types';
 export {
   LLM_MODELS,

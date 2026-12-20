@@ -1,3 +1,10 @@
+/**
+ * Google Gemini / Veo / Lyria client used across the server. Covers wiki
+ * generation from a video, character-image analysis, prompt improvement for
+ * images and video, entity lore and profiles, a general geminiChat helper,
+ * Veo video generation, Lyria music generation and ad-video breakdown.
+ * sanitizeForPrompt strips risky text before it goes into a prompt.
+ */
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { GoogleAIFileManager } from '@google/generative-ai/server';
 import { safeFetch } from '../lib/url-validator';
@@ -54,6 +61,7 @@ function requireGeminiKey(apiKey?: string): string {
   return key;
 }
 
+/** SDK clients for one caller's key. Throws if an admin disabled Gemini or a daily cap is hit. */
 async function geminiClients(apiKey?: string) {
   const key = requireGeminiKey(apiKey);
   // Cost-tracker admin controls: kill-switch + daily caps.
@@ -61,6 +69,7 @@ async function geminiClients(apiKey?: string) {
   return { genAI: new GoogleGenerativeAI(key), fileManager: new GoogleAIFileManager(key) };
 }
 
+/** Parse a model's JSON reply, removing a surrounding ``` fence. `label` names it in errors. */
 function safeJsonParse<T>(text: string, label: string): T {
   let jsonText = text.trim();
   if (jsonText.startsWith('```json')) {
@@ -75,8 +84,10 @@ function safeJsonParse<T>(text: string, label: string): T {
   }
 }
 
+/** How long to wait for Gemini to process an uploaded video. */
 const FILE_PROCESSING_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
 
+/** Wiki entry describing one story event, as the model returns it. */
 export interface WikiData {
   title: string;
   summary: string;
@@ -98,6 +109,7 @@ export interface WikiData {
   visualDetails?: string[];
 }
 
+/** A generated wiki entry plus the token usage and cost of producing it. */
 export interface VideoAnalysisResult {
   wikiData: WikiData;
   metadata: {
@@ -110,7 +122,11 @@ export interface VideoAnalysisResult {
 }
 
 /**
- * Generate wiki entry from video using Gemini 2.5 Pro
+ * Generate a wiki entry from a video using Gemini 2.5 Pro: download the video,
+ * upload it to Gemini, wait for processing, then ask for a factual JSON summary.
+ *
+ * `characterIds` and `characters` are parallel arrays: index N in both must be
+ * the same character, so elements can be linked back to character ids by name.
  */
 export async function generateWikiFromVideo(
   videoUrl: string,
@@ -350,7 +366,8 @@ Output valid JSON only. Be precise and factual.`;
 }
 
 /**
- * Analyze character image to generate detailed visual description
+ * Describe a character's look from an image (plain text, 3-5 sentences), used to
+ * keep them consistent across scenes.
  */
 export async function analyzeCharacterImage(
   imageUrl: string,
@@ -440,7 +457,8 @@ Generate a detailed visual description in plain text (no JSON, no formatting).`;
 }
 
 /**
- * Improve image prompt with detailed visual description
+ * Expand a short idea into a detailed single-frame image prompt. Despite living
+ * here it isn't tied to Gemini: the LLM router picks a low-cost model.
  */
 export async function improveImagePrompt(
   userPrompt: string,
@@ -515,7 +533,8 @@ Generate the improved image prompt now:`;
 }
 
 /**
- * Improve video prompt with cinematic cuts and shot descriptions
+ * Expand a short idea into a 3-6 shot sequence separated by `[cut]`, optionally
+ * continuing from the previous event. Also goes through the LLM router.
  */
 export async function improveVideoPrompt(
   userPrompt: string,
@@ -672,6 +691,8 @@ const METADATA_FIELDS_BY_KIND: Record<string, string[]> = {
 /**
  * Generate a full entity profile: description + kind-specific metadata fields.
  * Returns structured JSON that can be directly applied to an entity.
+ * `opts.fields` replaces the default fields for the kind; `opts.fieldHints` adds
+ * per-field guidance to the prompt.
  */
 export async function generateEntityProfile(
   entityName: string,
@@ -745,10 +766,8 @@ RULES:
 
 // ── Raw-fetch BYOK adapters (generic chat / Veo video / Lyria music) ───
 //
-// The SDK-bound helpers above bake the env key at module init, which is
-// fine for the wiki / lore generators. For the model-matrix dispatchers
-// we need per-call BYOK — the surfaces below speak the REST API directly
-// so a caller can pass any user-supplied key.
+// The helpers above use Google's SDK; the ones below call the REST API
+// directly for the model dispatchers. Both run on the caller's own key.
 
 // Overridable (ops-controlled env) so the client can be exercised against a local
 // contract server; production always uses the real host.
@@ -756,10 +775,12 @@ const GEMINI_REST =
   process.env.GEMINI_API_BASE?.replace(/\/+$/, '') ||
   'https://generativelanguage.googleapis.com/v1beta';
 
+/** Alias of requireGeminiKey, used by the REST helpers below. */
 function resolveGeminiKey(apiKey?: string): string {
   return requireGeminiKey(apiKey);
 }
 
+/** One piece of a message: text, or an image URL that is fetched and sent inline. */
 export interface GeminiChatPart {
   type: 'text' | 'image_url';
   text?: string;
@@ -807,6 +828,7 @@ export interface GeminiChatResult {
   finishReason?: string;
 }
 
+/** Join a message's text parts, dropping images. */
 function extractGeminiText(parts: GeminiChatPart[]): string {
   return parts
     .map((p) => (p.type === 'text' ? (p.text ?? '') : ''))
@@ -816,7 +838,9 @@ function extractGeminiText(parts: GeminiChatPart[]): string {
 
 /**
  * Generic chat completion via Gemini API. Maps OpenAI-style messages to
- * Gemini's `contents` shape (with `system_instruction` extracted).
+ * Gemini's `contents` shape (with `system_instruction` extracted). Supports
+ * images, tool calls and JSON output. Throws if the prompt is blocked or the
+ * model stops for any reason other than finishing or reaching the token limit.
  */
 export async function geminiChat(opts: GeminiChatOptions): Promise<GeminiChatResult> {
   const apiKey = resolveGeminiKey(opts.apiKey);
@@ -846,6 +870,7 @@ export async function geminiChat(opts: GeminiChatOptions): Promise<GeminiChatRes
     if (pendingToolParts.length) contents.push({ role: 'user', parts: pendingToolParts });
     pendingToolParts = [];
   };
+  // Gemini matches tool results by function name, so remember each call's name.
   const callNameById = new Map<string, string>();
   for (const m of opts.messages) {
     if (m.role === 'tool') {
@@ -1003,6 +1028,7 @@ export interface VeoGenerateOptions {
   signal?: AbortSignal;
 }
 
+/** State of one Veo job. veoPoll leaves `model` empty. */
 export interface VeoTask {
   /** Operation name from the LRO endpoint (`operations/...`). */
   name: string;
@@ -1012,6 +1038,7 @@ export interface VeoTask {
   model: string;
 }
 
+/** Start a Veo job and return its operation name; it doesn't wait for the video. */
 async function veoCreate(opts: VeoGenerateOptions): Promise<VeoTask> {
   const apiKey = resolveGeminiKey(opts.apiKey);
   const instance: Record<string, unknown> = { prompt: opts.prompt };
@@ -1073,6 +1100,7 @@ async function veoCreate(opts: VeoGenerateOptions): Promise<VeoTask> {
   };
 }
 
+/** Check a Veo job once. */
 async function veoPoll(
   operationName: string,
   apiKey?: string,
@@ -1188,6 +1216,7 @@ export interface LyriaResult {
   model: string;
 }
 
+/** Generate music with Lyria. Returns the audio bytes; the caller stores them. */
 export async function lyriaGenerate(opts: LyriaGenerateOptions): Promise<LyriaResult> {
   const apiKey = resolveGeminiKey(opts.apiKey);
   const instance: Record<string, unknown> = { prompt: opts.prompt };
@@ -1267,6 +1296,7 @@ export interface AdDecomposition {
   totalDurationSec: number;
 }
 
+/** Break a reference ad (max 50MB) into the recipe described above. */
 export async function decomposeAdVideo(
   videoUrl: string,
   apiKey?: string
@@ -1357,6 +1387,7 @@ Return strict JSON with this exact shape (no markdown fences, no commentary):
   return parsed;
 }
 
+/** The same functions grouped as one object, for callers that prefer a service import. */
 export const geminiService = {
   generateWikiFromVideo,
   analyzeCharacterImage,

@@ -68,18 +68,28 @@ import type {
   VideoModel,
 } from '@/types/sandbox.types';
 
+/** Which edit UI is open under the card: the op menu, one op's panel, or none. */
 export type EditPanel = null | 'menu' | 'relight' | 'outpaint' | 'restyle' | 'extend' | 'menu';
 
 // ── Generation Card ─────────────────────────────────────────────────
 
+/**
+ * The card only renders and collects options; the parent sandbox page owns the
+ * generation queue and runs every action through these callbacks.
+ */
 interface GenerationCardProps {
   gen: Generation;
+  /** Remove the card from the queue (the result itself isn't deleted). */
   onDismiss: () => void;
+  /** Re-run a failed generation; limited to MAX_RETRIES_PER_GEN. */
   onRetry: () => void;
   /** Present only while a queued render can be stopped server-side. */
   onCancel?: () => void;
+  /** Start an image-to-video generation from this image. */
   onAnimate: () => void;
+  /** Use this image as the style/composition reference for the next image. */
   onUseAsStyleRef: () => void;
+  /** Run an edit (upscale, remove-bg, relight, outpaint, restyle, extend, interpolate) with its options. */
   onEditOp: (
     op: EditOp,
     opts?: {
@@ -95,7 +105,9 @@ interface GenerationCardProps {
       interpolateMultiplier?: InterpolateMultiplier;
     }
   ) => void;
+  /** Retry saving the result as a draft after the automatic save failed. */
   onRetryDraftSave: () => void;
+  /** Called with the new audio once a voice swap / effect finishes. */
   onVoiceModified: (newAudioUrl: string, newGenerationId: string, presetLabel: string) => void;
 }
 
@@ -111,6 +123,7 @@ export function GenerationCard({
   onVoiceModified,
 }: GenerationCardProps) {
   const retriesLeft = MAX_RETRIES_PER_GEN - (gen.retryCount ?? 0);
+  // Local form state for each edit panel; reset after an op is submitted.
   const [editPanel, setEditPanel] = useState<EditPanel>(null);
   const [voiceModifyOpen, setVoiceModifyOpen] = useState(false);
   const [relightPresets, setRelightPresets] = useState<string[]>([]);
@@ -128,6 +141,8 @@ export function GenerationCard({
   };
   return (
     <Card className="overflow-hidden">
+      {/* Preview area: progress while generating, an error when failed, and the
+          right player for the result (audio, 3D turntable/thumbnail, video, image). */}
       <div className="aspect-video bg-muted relative">
         {gen.status === 'generating' && (
           <>
@@ -214,6 +229,7 @@ export function GenerationCard({
           <X className="h-3 w-3" />
         </Button>
 
+        {/* Kind badge (top-left) */}
         <Badge variant="secondary" className="absolute top-1.5 left-1.5 text-[10px]">
           {gen.kind === 'video' ? (
             <Video className="h-2.5 w-2.5 mr-1" />
@@ -230,6 +246,7 @@ export function GenerationCard({
 
       <CardContent className="p-2 space-y-1.5">
         <p className="text-xs text-muted-foreground line-clamp-2">{gen.prompt}</p>
+        {/* Action row: buttons depend on the result kind and status. */}
         <div className="flex items-center gap-1 flex-wrap">
           {gen.status === 'done' && gen.draftId && (
             <Badge variant="outline" className="text-[10px]">
@@ -305,6 +322,7 @@ export function GenerationCard({
               Modify voice
             </Button>
           )}
+          {/* Retry only for failures the server marked retryable. */}
           {gen.status === 'failed' && gen.retryable && retriesLeft > 0 && (
             <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={onRetry}>
               <RefreshCw className="h-3 w-3 mr-1" />
@@ -367,6 +385,7 @@ export function GenerationCard({
           </div>
         )}
 
+        {/* Relight panel: pick presets and/or describe the lighting. */}
         {gen.status === 'done' && editPanel === 'relight' && (
           <div className="mt-1.5 pt-1.5 border-t space-y-1.5">
             <p className="text-[10px] font-semibold text-muted-foreground">
@@ -426,6 +445,7 @@ export function GenerationCard({
           </div>
         )}
 
+        {/* Outpaint panel: pick the new aspect ratio, optional prompt for the added area. */}
         {gen.status === 'done' && editPanel === 'outpaint' && (
           <div className="mt-1.5 pt-1.5 border-t space-y-1.5">
             <p className="text-[10px] font-semibold text-muted-foreground">Target aspect</p>
@@ -517,6 +537,7 @@ export function GenerationCard({
           </div>
         )}
 
+        {/* Restyle panel (video-to-video): prompt, strength and model. */}
         {gen.status === 'done' && gen.kind === 'video' && editPanel === 'restyle' && (
           <div className="mt-1.5 pt-1.5 border-t space-y-1.5">
             <p className="text-[10px] font-semibold text-muted-foreground">Restyle (v2v)</p>
@@ -587,6 +608,7 @@ export function GenerationCard({
           </div>
         )}
 
+        {/* Extend panel: continue the clip from its last frame for 2–10s. */}
         {gen.status === 'done' && gen.kind === 'video' && editPanel === 'extend' && (
           <div className="mt-1.5 pt-1.5 border-t space-y-1.5">
             <p className="text-[10px] font-semibold text-muted-foreground">
@@ -642,6 +664,7 @@ export function GenerationCard({
         )}
       </CardContent>
 
+      {/* Voice swap / effects for audio results */}
       <Dialog open={voiceModifyOpen} onOpenChange={setVoiceModifyOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
