@@ -11,15 +11,15 @@ The pipeline is the same for 10 assets or 10,000. It runs locally in Blender, so
 
 Tripo v3 output is not usable in a game as it comes:
 
-| Raw (Tripo) | Problem in a game |
-|---|---|
-| Normalised to a 1-unit box | A dagger and a cart are the same size; characters are 1 m tall |
-| Faces +X | glTF, three.js, Godot expect +Z forward; equipment ends up sideways |
-| Items pivot at bbox centre | Props float or sink when placed on the ground |
-| ~30k triangles, one LOD | Too heavy for crowds and inventories, no distance fallback |
-| 3 × 4096² textures, normal map as PNG | 7–14 MB per model; 100 characters ≈ 1 GB of VRAM |
-| Duplicate vertices along UV seams | Wasted vertices, cracks after decimation |
-| No collision, no icon, no metadata | Each engine integration has to work these out by hand |
+| Raw (Tripo)                           | Problem in a game                                                   |
+| ------------------------------------- | ------------------------------------------------------------------- |
+| Normalised to a 1-unit box            | A dagger and a cart are the same size; characters are 1 m tall      |
+| Faces +X                              | glTF, three.js, Godot expect +Z forward; equipment ends up sideways |
+| Items pivot at bbox centre            | Props float or sink when placed on the ground                       |
+| ~30k triangles, one LOD               | Too heavy for crowds and inventories, no distance fallback          |
+| 3 × 4096² textures, normal map as PNG | 7–14 MB per model; 100 characters ≈ 1 GB of VRAM                    |
+| Duplicate vertices along UV seams     | Wasted vertices, cracks after decimation                            |
+| No collision, no icon, no metadata    | Each engine integration has to work these out by hand               |
 
 ## 2. What the pipeline does, in order
 
@@ -54,20 +54,20 @@ Over the batch (`gameprep_all.py`): build a `spec.json` per asset, run Blender p
 
 ### Budgets
 
-| Kind | LOD0 | LOD1 | LOD2 |
-|---|---|---|---|
-| Character | 20k tris / 2048 px | 8k / 1024 | 3k / 512 |
-| Weapons, wearables, small props | 8k / 1024 | 3k / 512 | 1k / 256 |
-| Large props (≥ 1.5 m) | 15k / 2048 | 6k / 1024 | 2k / 512 |
+| Kind                            | LOD0               | LOD1      | LOD2     |
+| ------------------------------- | ------------------ | --------- | -------- |
+| Character                       | 20k tris / 2048 px | 8k / 1024 | 3k / 512 |
+| Weapons, wearables, small props | 8k / 1024          | 3k / 512  | 1k / 256 |
+| Large props (≥ 1.5 m)           | 15k / 2048         | 6k / 1024 | 2k / 512 |
 
 Change them in `char_spec()` / `item_spec()`. Rerun with `--force`.
 
 ### Results on the first samples
 
-| | Source | Portable LOD0 | Web LOD0 |
-|---|---|---|---|
-| Character (archer f) | 9.1 MB, 30k tris | 1.4 MB, 20k | 0.43 MB |
-| Dagger | 7.3 MB | 0.42 MB | 0.14 MB |
+|                      | Source           | Portable LOD0 | Web LOD0 |
+| -------------------- | ---------------- | ------------- | -------- |
+| Character (archer f) | 9.1 MB, 30k tris | 1.4 MB, 20k   | 0.43 MB  |
+| Dagger               | 7.3 MB           | 0.42 MB       | 0.14 MB  |
 
 ## 3. Running it
 
