@@ -29,30 +29,48 @@ const COMMIT = args.includes('--commit');
 const DRESSED = args.includes('--dressed');
 const REPLACE = args.includes('--replace');
 const ONLY = new Set(
-  (args.find((a) => a.startsWith('--only='))?.slice('--only='.length) ?? '').split(',').filter(Boolean)
+  (args.find((a) => a.startsWith('--only='))?.slice('--only='.length) ?? '')
+    .split(',')
+    .filter(Boolean)
 );
 if (LIVE) {
   // Same switch as publish-to-wiki.ts: .env targets the emulator.
   delete process.env.FIRESTORE_EMULATOR_HOST;
   delete process.env.FIREBASE_SERVICE_ACCOUNT;
   process.env.FIREBASE_SERVICE_ACCOUNT_PATH =
-    process.env.LIVE_SERVICE_ACCOUNT_PATH ?? path.join(os.homedir(), '.config/loar/loar-db-sa.json');
+    process.env.LIVE_SERVICE_ACCOUNT_PATH ??
+    path.join(os.homedir(), '.config/loar/loar-db-sa.json');
 }
 
 import { keccak256, toBytes } from 'viem';
 import { initFirebaseAdmin } from '../lib/firebase-admin';
 
-const UNIVERSE_ID = ('0x' + keccak256(toBytes('loar:offchain:greenwood-outlaws')).slice(-40)).toLowerCase();
+const UNIVERSE_ID = (
+  '0x' + keccak256(toBytes('loar:offchain:greenwood-outlaws')).slice(-40)
+).toLowerCase();
 const GW = path.resolve(process.cwd(), 'assets/greenwood');
 const GAME = path.join(GW, 'game');
 const DRESS = path.join(GW, 'dress-full');
 
-type Storage = { upload(buf: Buffer, name: string): Promise<string>; getPublicUrl(key: string): string };
+type Storage = {
+  upload(buf: Buffer, name: string): Promise<string>;
+  getPublicUrl(key: string): string;
+};
 type Doc = FirebaseFirestore.QueryDocumentSnapshot;
 
-interface Lod { lod: number; tris: number; tex: number; glb_bytes: number; web_bytes: number }
+interface Lod {
+  lod: number;
+  tris: number;
+  tex: number;
+  glb_bytes: number;
+  web_bytes: number;
+}
 interface Entry {
-  id: string; kind: 'character' | 'item'; slot: string; size_m: number[]; pivot: string;
+  id: string;
+  kind: 'character' | 'item';
+  slot: string;
+  size_m: number[];
+  pivot: string;
   files: { fbx: string; glb: string[]; web: string[]; icon: string };
   lods: Lod[];
   [k: string]: unknown;
@@ -83,12 +101,20 @@ async function uploader(dir: string, storage: Storage, hash: string) {
   return { put, bytes: () => bytes };
 }
 
-async function publishGame(storage: Storage, byId: Map<string, Doc>, db: FirebaseFirestore.Firestore) {
+async function publishGame(
+  storage: Storage,
+  byId: Map<string, Doc>,
+  db: FirebaseFirestore.Firestore
+) {
   const manifest = JSON.parse(readFileSync(path.join(GAME, 'manifest.json'), 'utf8'));
   const assets: Entry[] = manifest.assets.filter((a: Entry) => !ONLY.size || ONLY.has(a.id));
   const plan = assets.map((a) => {
     const dir = path.join(GAME, path.dirname(a.files.fbx));
-    const hash = sha(path.join(dir, 'stats.json'), path.join(dir, 'spec.json'), path.join(dir, `${a.id}.fbx`));
+    const hash = sha(
+      path.join(dir, 'stats.json'),
+      path.join(dir, 'spec.json'),
+      path.join(dir, `${a.id}.fbx`)
+    );
     const doc = byId.get(a.id);
     const done = doc?.data().metadata?.game?.sourceHash === hash && !REPLACE;
     return { a, dir, hash, doc, done };
@@ -96,12 +122,20 @@ async function publishGame(storage: Storage, byId: Map<string, Doc>, db: Firebas
   const todo = plan.filter((p) => p.doc && !p.done);
   const orphans = plan.filter((p) => !p.doc);
   const mb = (n: number) => (n / 1e6).toFixed(0);
-  const size = todo.reduce((s, p) => s + readdirSync(p.dir, { recursive: true, withFileTypes: true })
-    .filter((f) => f.isFile() && !/\.(log|json)$/.test(f.name))
-    .reduce((t, f) => t + readFileSync(path.join(f.parentPath, f.name)).length, 0), 0);
-  console.log(`Game assets: ${plan.length} in manifest, ${plan.filter((p) => p.done).length} already stored, ` +
-    `${todo.length} to publish (~${mb(size)} MB), ${orphans.length} with no wiki entity`);
-  for (const p of orphans) console.log(`  ! ${p.a.id}: no entity with metadata.greenwood.id (skipped)`);
+  const size = todo.reduce(
+    (s, p) =>
+      s +
+      readdirSync(p.dir, { recursive: true, withFileTypes: true })
+        .filter((f) => f.isFile() && !/\.(log|json)$/.test(f.name))
+        .reduce((t, f) => t + readFileSync(path.join(f.parentPath, f.name)).length, 0),
+    0
+  );
+  console.log(
+    `Game assets: ${plan.length} in manifest, ${plan.filter((p) => p.done).length} already stored, ` +
+      `${todo.length} to publish (~${mb(size)} MB), ${orphans.length} with no wiki entity`
+  );
+  for (const p of orphans)
+    console.log(`  ! ${p.a.id}: no entity with metadata.greenwood.id (skipped)`);
   if (!COMMIT) return console.log('\nDry run: re-run with --commit to upload and update entities.');
 
   let total = 0;
@@ -110,14 +144,20 @@ async function publishGame(storage: Storage, byId: Map<string, Doc>, db: Firebas
     const lods = [];
     for (const [k, l] of a.lods.entries())
       lods.push({
-        lod: l.lod, tris: l.tris, texturePx: l.tex,
+        lod: l.lod,
+        tris: l.tris,
+        texturePx: l.tex,
         glbUrl: await up.put(path.join(GAME, a.files.glb[k]), path.basename(a.files.glb[k])),
         webGlbUrl: await up.put(path.join(GAME, a.files.web[k]), path.basename(a.files.web[k])),
-        glbBytes: l.glb_bytes, webBytes: l.web_bytes,
+        glbBytes: l.glb_bytes,
+        webBytes: l.web_bytes,
       });
     const textures: Record<string, string> = {};
     for (const f of readdirSync(path.join(dir, 'textures')).sort())
-      textures[f.replace(`${a.id}_`, '').replace(/\.\w+$/, '')] = await up.put(path.join(dir, 'textures', f), f);
+      textures[f.replace(`${a.id}_`, '').replace(/\.\w+$/, '')] = await up.put(
+        path.join(dir, 'textures', f),
+        f
+      );
     const game = {
       version: manifest.version,
       sourceHash: hash,
@@ -131,31 +171,50 @@ async function publishGame(storage: Storage, byId: Map<string, Doc>, db: Firebas
       iconUrl: await up.put(path.join(GAME, a.files.icon), `${a.id}-icon.png`),
       ...(a.kind === 'character'
         ? { skeleton: a.skeleton, heightM: a.height_m, archetype: a.archetype, sex: a.sex }
-        : { slot: a.slot, collision: a.collision, inventory: a.inventory ?? null,
-            attachBone: a.attach_bone ?? null, grip: a.grip ?? null }),
+        : {
+            slot: a.slot,
+            collision: a.collision,
+            inventory: a.inventory ?? null,
+            attachBone: a.attach_bone ?? null,
+            grip: a.grip ?? null,
+          }),
       generatedAt: new Date(),
     };
     await doc!.ref.update({ 'metadata.game': game, updatedAt: new Date() });
     total += up.bytes();
-    console.log(`  ✔ [${i + 1}/${todo.length}] ${a.id} → ${doc!.id} (${mb(up.bytes())} MB uploaded)`);
+    console.log(
+      `  ✔ [${i + 1}/${todo.length}] ${a.id} → ${doc!.id} (${mb(up.bytes())} MB uploaded)`
+    );
   }
 
   // The manifest with storage URLs in place of local paths: one file a game can start from.
   const fresh = await db.collection('entities').where('universeAddress', '==', UNIVERSE_ID).get();
-  const games = new Map(fresh.docs.map((d) => [d.data().metadata?.greenwood?.id, d.data().metadata?.game]));
+  const games = new Map(
+    fresh.docs.map((d) => [d.data().metadata?.greenwood?.id, d.data().metadata?.game])
+  );
   const out = {
     ...manifest,
     universeAddress: UNIVERSE_ID,
     assets: manifest.assets.map((a: Entry) => {
       const g = games.get(a.id);
-      return g ? { ...a, files: { fbx: g.fbxUrl, glb: g.lods.map((l: { glbUrl: string }) => l.glbUrl),
-        web: g.lods.map((l: { webGlbUrl: string }) => l.webGlbUrl), icon: g.iconUrl, textures: g.textures } }
+      return g
+        ? {
+            ...a,
+            files: {
+              fbx: g.fbxUrl,
+              glb: g.lods.map((l: { glbUrl: string }) => l.glbUrl),
+              web: g.lods.map((l: { webGlbUrl: string }) => l.webGlbUrl),
+              icon: g.iconUrl,
+              textures: g.textures,
+            },
+          }
         : { ...a, files: null };
     }),
   };
   writeFileSync(path.join(GAME, 'manifest.urls.json'), JSON.stringify(out, null, 1));
   const manifestUrl = storage.getPublicUrl(
-    await storage.upload(Buffer.from(JSON.stringify(out, null, 1)), 'greenwood-game-manifest.json'));
+    await storage.upload(Buffer.from(JSON.stringify(out, null, 1)), 'greenwood-game-manifest.json')
+  );
   const stored = out.assets.filter((a: { files: unknown }) => a.files).length;
   await db.collection('cinematicUniverses').doc(UNIVERSE_ID).update({
     'gameAssets.manifestUrl': manifestUrl,
@@ -168,23 +227,39 @@ async function publishGame(storage: Storage, byId: Map<string, Doc>, db: Firebas
 
 async function publishDressed(storage: Storage, byId: Map<string, Doc>) {
   const dirs = existsSync(DRESS)
-    ? readdirSync(DRESS).filter((d) => existsSync(path.join(DRESS, d, 'dressed.glb')) && (!ONLY.size || ONLY.has(d)))
+    ? readdirSync(DRESS).filter(
+        (d) => existsSync(path.join(DRESS, d, 'dressed.glb')) && (!ONLY.size || ONLY.has(d))
+      )
     : [];
   const loadout = (id: string) =>
-    JSON.parse(readFileSync(path.resolve(path.dirname(process.argv[1]), 'loadouts-full', `${id}.json`), 'utf8'));
+    JSON.parse(
+      readFileSync(
+        path.resolve(path.dirname(process.argv[1]), 'loadouts-full', `${id}.json`),
+        'utf8'
+      )
+    );
   const plan = dirs.map((id) => {
     const dir = path.join(DRESS, id);
     const hash = sha(path.join(dir, 'dressed.glb'));
     const doc = byId.get(id);
-    return { id, dir, hash, doc, done: doc?.data().metadata?.dressed?.sourceHash === hash && !REPLACE };
+    return {
+      id,
+      dir,
+      hash,
+      doc,
+      done: doc?.data().metadata?.dressed?.sourceHash === hash && !REPLACE,
+    };
   });
   const todo = plan.filter((p) => p.doc && !p.done);
-  console.log(`Dressed: ${plan.length} on disk, ${plan.filter((p) => p.done).length} already stored, ${todo.length} to publish`);
+  console.log(
+    `Dressed: ${plan.length} on disk, ${plan.filter((p) => p.done).length} already stored, ${todo.length} to publish`
+  );
   for (const p of plan.filter((p) => !p.doc)) console.log(`  ! ${p.id}: no entity (skipped)`);
   if (!COMMIT) return console.log('\nDry run: re-run with --commit to upload and update entities.');
   for (const { id, dir, hash, doc } of todo) {
     const up = await uploader(dir, storage, hash);
-    const opt = async (f: string, name: string) => (existsSync(path.join(dir, f)) ? up.put(path.join(dir, f), name) : null);
+    const opt = async (f: string, name: string) =>
+      existsSync(path.join(dir, f)) ? up.put(path.join(dir, f), name) : null;
     const lo = loadout(id);
     await doc!.ref.update({
       'metadata.dressed': {
@@ -204,14 +279,19 @@ async function publishDressed(storage: Storage, byId: Map<string, Doc>) {
 
 async function main() {
   const { db, projectId } = initFirebaseAdmin();
-  const { firebaseStorageService: storage } = await import('../../apps/server/src/services/firebase-storage');
+  const { firebaseStorageService: storage } =
+    await import('../../apps/server/src/services/firebase-storage');
   const uni = await db.collection('cinematicUniverses').doc(UNIVERSE_ID).get();
   if (!uni.exists) throw new Error(`Greenwood universe ${UNIVERSE_ID} not found in this Firestore`);
-  console.log(`Target:   ${LIVE ? `LIVE (${projectId})` : `EMULATOR ${process.env.FIRESTORE_EMULATOR_HOST}`}`);
+  console.log(
+    `Target:   ${LIVE ? `LIVE (${projectId})` : `EMULATOR ${process.env.FIRESTORE_EMULATOR_HOST}`}`
+  );
   console.log(`Universe: ${UNIVERSE_ID} (${uni.data()?.name})`);
   const ents = await db.collection('entities').where('universeAddress', '==', UNIVERSE_ID).get();
   const byId = new Map(
-    ents.docs.filter((d) => d.data().metadata?.greenwood?.id).map((d) => [d.data().metadata.greenwood.id as string, d])
+    ents.docs
+      .filter((d) => d.data().metadata?.greenwood?.id)
+      .map((d) => [d.data().metadata.greenwood.id as string, d])
   );
   if (DRESSED) await publishDressed(storage, byId);
   else await publishGame(storage, byId, db);
