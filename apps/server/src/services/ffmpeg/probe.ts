@@ -21,21 +21,17 @@ const execFileAsync = promisify(execFile);
 /**
  * Flags that keep ffprobe/ffmpeg from following a playlist, concat script, or
  * subfile inside a downloaded (or caller-supplied) local path. `file` is the
- * only protocol; the demuxer list excludes concat, hls, and dash; empty
- * allowed extensions stop a playlist demuxer from opening extra segments.
+ * only protocol, and the demuxer list excludes concat, hls, and dash, so a
+ * playlist is refused before it can open anything.
+ *
+ * Don't add `-allowed_extensions`: it belongs to the hls demuxer, and ffmpeg
+ * exits with "Option not found" when the input is an ordinary video.
  */
 export const LOCAL_PROBE_FORMATS =
   'mov,matroska,avi,flv,mpegts,gif,image2,png_pipe,apng,ogg,wav,mp3,aac';
 
 export function localProbeGuard(): string[] {
-  return [
-    '-protocol_whitelist',
-    'file',
-    '-format_whitelist',
-    LOCAL_PROBE_FORMATS,
-    '-allowed_extensions',
-    'none',
-  ];
+  return ['-protocol_whitelist', 'file', '-format_whitelist', LOCAL_PROBE_FORMATS];
 }
 
 export interface VideoProbe {
