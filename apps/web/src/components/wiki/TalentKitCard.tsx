@@ -106,8 +106,8 @@ export function TalentKitCard({ name, metadata: md }: Props) {
   };
 
   return (
-    <Card id="talent-kit" className="overflow-hidden">
-      <CardHeader className="space-y-3 border-b bg-gradient-to-br from-primary/10 via-transparent to-transparent">
+    <Card id="talent-kit" className="overflow-hidden pt-0">
+      <CardHeader className="space-y-3 border-b pt-6 bg-gradient-to-br from-primary/10 via-transparent to-transparent">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <Megaphone className="h-4 w-4 text-primary" />
@@ -137,7 +137,7 @@ export function TalentKitCard({ name, metadata: md }: Props) {
         )}
       </CardHeader>
 
-      <CardContent className="space-y-8 pt-6">
+      <CardContent className="space-y-8">
         {styles.length > 0 && (
           <section>
             <SectionTitle>Looks · {styles.length} styles</SectionTitle>

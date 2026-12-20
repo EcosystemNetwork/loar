@@ -111,7 +111,7 @@ export function EntityCard({ entity, showActions = true, showUniverse = true }: 
   return (
     <>
       <Card
-        className="hover:shadow-lg transition-shadow h-full overflow-hidden group relative"
+        className="hover:shadow-lg transition-shadow h-full overflow-hidden group relative pt-0"
         onMouseEnter={() => setLikeQueryEnabled(true)}
       >
         <Link to="/wiki/entity/$id" params={{ id: entity.id }} className="block">
@@ -145,7 +145,7 @@ export function EntityCard({ entity, showActions = true, showUniverse = true }: 
               <ContentLaneBadge classification={classification} size="sm" />
             </div>
           </div>
-          <CardHeader className="pb-2">
+          <CardHeader className="pt-4 pb-2">
             <CardTitle className="text-base leading-snug">{entity.name}</CardTitle>
             {tagline && <p className="text-xs font-medium text-primary line-clamp-1">{tagline}</p>}
           </CardHeader>
