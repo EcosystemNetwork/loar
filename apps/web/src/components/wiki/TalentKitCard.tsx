@@ -31,6 +31,7 @@ import {
   splitPhrases,
   type StyleVariant,
 } from './talentKit';
+import { formatPrice } from './roster';
 
 interface Props {
   name: string;
@@ -200,7 +201,7 @@ export function TalentKitCard({ name, metadata: md }: Props) {
                           <UserText>{l.label}</UserText>
                         </td>
                         <td className="py-2 text-right font-semibold tabular-nums whitespace-nowrap">
-                          <UserText>{l.price}</UserText>
+                          <UserText>{formatPrice(l.price)}</UserText>
                         </td>
                       </tr>
                     ))}

@@ -46,6 +46,10 @@ import { Entity3DStudio, MODELABLE_KINDS } from '@/components/world/Entity3DStud
 import { InteractiveModelTile } from '@/components/wiki/InteractiveModelTile';
 import { CharacterProfileCard } from '@/components/wiki/CharacterProfileCard';
 import { TalentKitCard } from '@/components/wiki/TalentKitCard';
+import { SimilarCreators } from '@/components/wiki/SimilarCreators';
+import { ShortlistButton } from '@/components/wiki/Shortlist';
+import { formatDollars, toRosterEntry } from '@/components/wiki/roster';
+import type { WikiEntity } from '@/components/wiki/types';
 import { TALENT_EXTRA_LABELS, isTalentProfile } from '@/components/wiki/talentKit';
 import {
   ArticleSection,
@@ -928,6 +932,19 @@ function EntityPage() {
       value: kindLabel,
     },
   ];
+  if (isTalent) {
+    const booking = toRosterEntry(entity as unknown as WikiEntity);
+    const rows: Array<[string, string]> = [
+      ['Category', booking.category],
+      ['Videos from', booking.from === null ? '' : `${formatDollars(booking.from)} (estimate)`],
+      ['Platforms', booking.platforms.join(', ')],
+      ['Based in', booking.home],
+      ['Handle', booking.handle],
+    ];
+    for (const [label, value] of rows) {
+      if (value) infoboxRows.push({ label, value: <UserText>{value}</UserText> });
+    }
+  }
   if (isCreator) {
     infoboxRows.push({
       label: 'Universe',
@@ -983,6 +1000,13 @@ function EntityPage() {
         universeName={universeName}
         actions={
           <>
+            {isTalent && entity.universeAddress && (
+              <ShortlistButton
+                universeAddress={entity.universeAddress}
+                id={entity.id}
+                name={entity.name}
+              />
+            )}
             <EndorseButton
               targetType="entity"
               targetId={entity.id}
@@ -1125,6 +1149,7 @@ function EntityPage() {
                   metadata={(entity.metadata ?? {}) as Record<string, unknown>}
                   isOwner={isOwner}
                   hiddenExtraLabels={isTalent ? TALENT_EXTRA_LABELS : undefined}
+                  labelOverrides={isTalent ? { ancestry: 'Heritage' } : undefined}
                 />
               )}
 
@@ -1136,6 +1161,10 @@ function EntityPage() {
                 </ArticleSection>
               ))}
             </>
+          )}
+
+          {isTalent && entity.universeAddress && (
+            <SimilarCreators entityId={id} universeAddress={entity.universeAddress} />
           )}
 
           {/* Relationships */}
