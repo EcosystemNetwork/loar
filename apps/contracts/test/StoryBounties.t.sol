@@ -800,18 +800,52 @@ contract StoryBountiesTest is Test {
     // ── Edge Cases
     // ═══════════════════════════════════════════════════════════
 
-    function test_cancelBounty_afterDeadline_stillWorks() public {
-        // The cancel function does not check deadline — poster can cancel
-        // even after the deadline (as long as nobody called expire first)
+    function test_cancelBounty_beforeDeadline_succeeds() public {
         uint256 bountyId = _createDefaultBounty();
-
         StoryBounties.Bounty memory b = sb.getBounty(bountyId);
-        vm.warp(b.deadline + 100);
+        vm.warp(b.deadline - 1);
 
         vm.prank(poster);
         sb.cancelBounty(bountyId);
 
         assertEq(uint8(sb.getBounty(bountyId).status), uint8(StoryBounties.BountyStatus.CANCELLED));
+    }
+
+    function test_cancelBounty_revert_atDeadline() public {
+        uint256 bountyId = _createDefaultBounty();
+        StoryBounties.Bounty memory b = sb.getBounty(bountyId);
+        vm.warp(b.deadline);
+
+        vm.prank(poster);
+        vm.expectRevert(StoryBounties.DeadlinePassed.selector);
+        sb.cancelBounty(bountyId);
+
+        assertEq(uint8(sb.getBounty(bountyId).status), uint8(StoryBounties.BountyStatus.OPEN));
+    }
+
+    function test_cancelBounty_revert_afterDeadline() public {
+        uint256 bountyId = _createDefaultBounty();
+        StoryBounties.Bounty memory b = sb.getBounty(bountyId);
+        vm.warp(b.deadline + 100);
+
+        vm.prank(poster);
+        vm.expectRevert(StoryBounties.DeadlinePassed.selector);
+        sb.cancelBounty(bountyId);
+    }
+
+    function test_cancelBounty_revert_duringAwardGracePeriod() public {
+        uint256 bountyId = _createDefaultBounty();
+        StoryBounties.Bounty memory b = sb.getBounty(bountyId);
+        vm.warp(b.deadline + 3 days);
+
+        vm.prank(poster);
+        vm.expectRevert(StoryBounties.DeadlinePassed.selector);
+        sb.cancelBounty(bountyId);
+
+        // Poster can still award during the grace window.
+        vm.prank(poster);
+        sb.awardBounty(bountyId, winner, bytes32("late-sub"));
+        assertEq(uint8(sb.getBounty(bountyId).status), uint8(StoryBounties.BountyStatus.CLAIMED));
     }
 
     function test_getBounty_nonExistentId() public view {
