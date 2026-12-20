@@ -34,16 +34,96 @@ export interface AgentSubname {
 
 const LABEL_RE = /^[a-z0-9-]{1,63}$/;
 
+/** Labels that must never be issued as agent subnames. */
+export const RESERVED_AGENT_LABELS = new Set([
+  'www',
+  'admin',
+  'api',
+  'app',
+  'mcp',
+  'agents',
+  'agent',
+  'loar',
+  'eth',
+  'ens',
+  'resolver',
+  'gateway',
+  'mail',
+  'email',
+  'ftp',
+  'ssh',
+  'blog',
+  'docs',
+  'status',
+  'support',
+  'help',
+  'owner',
+  'root',
+  'null',
+  'localhost',
+  'claim',
+  'register',
+  'cdn',
+  'static',
+  'assets',
+]);
+
+/** Maximum distinct subnames a single owner may hold. */
+export const MAX_AGENT_SUBNAMES_PER_OWNER = 10;
+
+/** Sliding window for new claims (updates of an owned label are exempt). */
+export const AGENT_SUBNAME_CLAIM_WINDOW_MS = 60 * 60 * 1000;
+export const MAX_AGENT_SUBNAME_CLAIMS_PER_WINDOW = 5;
+
 export function normalizeLabel(label: string): string {
   return label.trim().toLowerCase();
 }
 
+export function normalizeOwnerUid(ownerUid: string): string {
+  return ownerUid.trim().toLowerCase();
+}
+
+export function isReservedLabel(label: string): boolean {
+  return RESERVED_AGENT_LABELS.has(normalizeLabel(label));
+}
+
 export function isValidLabel(label: string): boolean {
-  return LABEL_RE.test(label) && !label.startsWith('-') && !label.endsWith('-');
+  return (
+    LABEL_RE.test(label) &&
+    !label.startsWith('-') &&
+    !label.endsWith('-') &&
+    !isReservedLabel(label)
+  );
 }
 
 const col = () => (firebaseAvailable ? db.collection('ensAgentSubnames') : null);
 const mem = new Map<string, AgentSubname>();
+const claimWindows = new Map<string, number[]>();
+
+function pruneWindow(ownerUid: string, now: number): number[] {
+  const next = (claimWindows.get(ownerUid) ?? []).filter(
+    (ts) => now - ts < AGENT_SUBNAME_CLAIM_WINDOW_MS
+  );
+  claimWindows.set(ownerUid, next);
+  return next;
+}
+
+function recordClaim(ownerUid: string, now: number): void {
+  const window = pruneWindow(ownerUid, now);
+  window.push(now);
+  claimWindows.set(ownerUid, window);
+}
+
+/** Test helper — clears the in-memory registry and claim windows. */
+export function resetAgentSubnameRegistryForTests(): void {
+  mem.clear();
+  claimWindows.clear();
+}
+
+/** Test helper — clears claim-rate windows without dropping registered names. */
+export function resetAgentSubnameClaimWindowsForTests(): void {
+  claimWindows.clear();
+}
 
 /**
  * Claim/update an agent subname. Idempotent per (label): re-registering the
@@ -58,13 +138,31 @@ export async function registerAgentSubname(input: {
   texts?: Record<string, string>;
 }): Promise<AgentSubname> {
   const label = normalizeLabel(input.label);
-  if (!isValidLabel(label)) {
+  if (!LABEL_RE.test(label) || label.startsWith('-') || label.endsWith('-')) {
     throw new Error('Label must be 1–63 chars of a–z, 0–9, hyphen (not leading/trailing).');
   }
+  if (isReservedLabel(label)) {
+    throw new Error(`Label "${label}" is reserved.`);
+  }
 
+  const ownerUid = normalizeOwnerUid(input.ownerUid);
   const existing = await getAgentSubname(label);
-  if (existing && existing.ownerUid.toLowerCase() !== input.ownerUid.toLowerCase()) {
+  if (existing && normalizeOwnerUid(existing.ownerUid) !== ownerUid) {
     throw new Error(`Subname "${label}" is already claimed.`);
+  }
+
+  const isNewClaim = !existing;
+  if (isNewClaim) {
+    const owned = await listAgentSubnamesByOwner(ownerUid);
+    if (owned.length >= MAX_AGENT_SUBNAMES_PER_OWNER) {
+      throw new Error(
+        `Owner already holds the maximum of ${MAX_AGENT_SUBNAMES_PER_OWNER} agent subnames.`
+      );
+    }
+    const nowMs = Date.now();
+    if (pruneWindow(ownerUid, nowMs).length >= MAX_AGENT_SUBNAME_CLAIMS_PER_WINDOW) {
+      throw new Error('Agent subname claim rate limit exceeded. Try again later.');
+    }
   }
 
   const now = new Date();
@@ -73,7 +171,7 @@ export async function registerAgentSubname(input: {
     name: `${label}.${agentParentName()}`,
     address: input.address,
     aiAgentId: input.aiAgentId,
-    ownerUid: input.ownerUid,
+    ownerUid,
     texts: {
       ...(input.texts ?? {}),
     },
@@ -87,6 +185,7 @@ export async function registerAgentSubname(input: {
   } else {
     mem.set(label, record);
   }
+  if (isNewClaim) recordClaim(ownerUid, Date.now());
   return record;
 }
 
@@ -101,12 +200,13 @@ async function getAgentSubname(label: string): Promise<AgentSubname | null> {
 }
 
 export async function listAgentSubnamesByOwner(ownerUid: string): Promise<AgentSubname[]> {
+  const normalized = normalizeOwnerUid(ownerUid);
   const c = col();
   if (c) {
-    const snap = await c.where('ownerUid', '==', ownerUid.toLowerCase()).limit(100).get();
+    const snap = await c.where('ownerUid', '==', normalized).limit(100).get();
     return snap.docs.map((d) => d.data() as AgentSubname);
   }
-  return [...mem.values()].filter((s) => s.ownerUid.toLowerCase() === ownerUid.toLowerCase());
+  return [...mem.values()].filter((s) => normalizeOwnerUid(s.ownerUid) === normalized);
 }
 
 /**

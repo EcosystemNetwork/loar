@@ -9,7 +9,8 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { router, publicProcedure, protectedProcedure } from '../../lib/trpc';
+import { router, publicProcedure, protectedProcedure, requirePermission } from '../../lib/trpc';
+import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import {
   lookupAddress,
   lookupAddressProfile,
@@ -71,6 +72,7 @@ export const ensRouter = router({
    * discoverable by ENS.
    */
   claimAgentSubname: protectedProcedure
+    .use(requirePermission('ens.claim'))
     .input(
       z.object({
         label: z.string().min(1).max(63),
@@ -86,13 +88,42 @@ export const ensRouter = router({
       if (!isValidLabel(label)) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
-          message: 'Label must be 1–63 chars of a–z, 0–9, hyphen (not leading/trailing).',
+          message:
+            'Label must be 1–63 chars of a–z, 0–9, hyphen (not leading/trailing), and must not be reserved.',
         });
       }
-      const address = requireEvmAddress(ctx.user.address);
-      const mcp =
+
+      let mcp =
         input.mcpEndpoint ??
         `${process.env.PUBLIC_BASE_URL ?? 'https://loar.fun'}/api/mcp/agents/${input.aiAgentId}`;
+      if (input.mcpEndpoint) {
+        try {
+          const parsed = assertSafeExternalUrl(input.mcpEndpoint);
+          if (parsed.protocol !== 'https:') {
+            throw new Error('mcpEndpoint must use https');
+          }
+          mcp = parsed.toString();
+        } catch (err) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: err instanceof Error ? err.message : 'Invalid mcpEndpoint',
+          });
+        }
+      }
+
+      const { db } = await import('../../lib/firebase');
+      if (db) {
+        const agentDoc = await db.collection('aiAgents').doc(input.aiAgentId).get();
+        if (!agentDoc.exists) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'AI agent not found' });
+        }
+        const createdByUid = String(agentDoc.data()?.createdByUid ?? '').toLowerCase();
+        if (createdByUid !== ctx.user.uid.toLowerCase()) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'Not the agent owner' });
+        }
+      }
+
+      const address = requireEvmAddress(ctx.user.address);
 
       const texts: Record<string, string> = {
         'agent-endpoint[mcp]': mcp,
