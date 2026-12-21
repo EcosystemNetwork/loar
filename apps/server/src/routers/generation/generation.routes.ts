@@ -70,6 +70,7 @@ import {
   reserveQueuedVideoBudget,
 } from '../../lib/video-budget';
 import type { CostProvider } from '../../services/cost-tracker';
+import { priceForDuration } from '../../services/video-models/duration-pricing';
 import {
   getByokProviderSet,
   computeModelUsability,
@@ -1153,13 +1154,14 @@ export const generationRouter = router({
             modelName: 'Unknown',
             priceTier: undefined as string | undefined,
           };
+        const price = priceForDuration(model, input.durationSec);
         return {
-          credits: model.creditCost,
-          fiatPriceUsd: model.fiatPriceUsd,
-          loarPriceUsd: model.loarPriceUsd,
-          providerCostUsd: model.providerCostUsd,
-          fiatMarginUsd: model.fiatPriceUsd - model.providerCostUsd,
-          loarMarginUsd: model.loarPriceUsd - model.providerCostUsd,
+          credits: price.creditCost,
+          fiatPriceUsd: price.fiatPriceUsd,
+          loarPriceUsd: price.loarPriceUsd,
+          providerCostUsd: price.providerCostUsd,
+          fiatMarginUsd: price.fiatPriceUsd - price.providerCostUsd,
+          loarMarginUsd: price.loarPriceUsd - price.providerCostUsd,
           modelName: model.displayName,
           priceTier: model.priceTier,
           qualityTier: model.qualityTier,
@@ -1375,12 +1377,13 @@ export const generationRouter = router({
         }
 
         const model = getModelById(input.selectedModelId)!;
+        const price = priceForDuration(model, input.durationSec);
         finalModelId = model.id;
         reasonCode = 'manual_user_selection';
-        providerCostUsd = model.providerCostUsd;
-        fiatPriceUsd = model.fiatPriceUsd;
-        loarPriceUsd = model.loarPriceUsd;
-        creditsCharged = model.creditCost;
+        providerCostUsd = price.providerCostUsd;
+        fiatPriceUsd = price.fiatPriceUsd;
+        loarPriceUsd = price.loarPriceUsd;
+        creditsCharged = price.creditCost;
       } else {
         // Auto routing
         const decision = routeModel({

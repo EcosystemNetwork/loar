@@ -13,6 +13,7 @@ import type {
   QualityTier,
 } from './types';
 import { getModelsForMode, getModelById, GPU_PROVIDERS } from './registry';
+import { priceForDuration } from './duration-pricing';
 
 // ── Provider Health (in-memory, upgradeable to Redis/Firestore later) ─
 // Threshold-based: provider is only marked unhealthy after multiple
@@ -202,10 +203,7 @@ export function routeModel(input: RoutingInput): RoutingDecision {
         return {
           chosenModelId: lastResort.id,
           reasonCode: 'provider_unavailable_fallback',
-          providerCostUsd: lastResort.providerCostUsd,
-          fiatPriceUsd: lastResort.fiatPriceUsd,
-          loarPriceUsd: lastResort.loarPriceUsd,
-          creditCost: lastResort.creditCost,
+          ...priceForDuration(lastResort, input.durationSec),
           fallbackModelIds: [],
         };
       }
@@ -219,10 +217,7 @@ export function routeModel(input: RoutingInput): RoutingDecision {
     return {
       chosenModelId: scored[0].model.id,
       reasonCode: 'provider_unavailable_fallback',
-      providerCostUsd: scored[0].model.providerCostUsd,
-      fiatPriceUsd: scored[0].model.fiatPriceUsd,
-      loarPriceUsd: scored[0].model.loarPriceUsd,
-      creditCost: scored[0].model.creditCost,
+      ...priceForDuration(scored[0].model, input.durationSec),
       fallbackModelIds: scored.slice(1, 4).map((s) => s.model.id),
     };
   }
@@ -253,10 +248,7 @@ export function routeModel(input: RoutingInput): RoutingDecision {
   return {
     chosenModelId: chosen.id,
     reasonCode,
-    providerCostUsd: chosen.providerCostUsd,
-    fiatPriceUsd: chosen.fiatPriceUsd,
-    loarPriceUsd: chosen.loarPriceUsd,
-    creditCost: chosen.creditCost,
+    ...priceForDuration(chosen, input.durationSec),
     fallbackModelIds: scored.slice(1, 4).map((s) => s.model.id),
   };
 }

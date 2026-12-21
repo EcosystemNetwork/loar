@@ -2923,6 +2923,17 @@ export function GenerateConsole({
                                   : 'ring-transparent hover:ring-border'
                               )}
                             >
+                              {/* Sample image over the gradient; the gradient stays as fallback */}
+                              <img
+                                src={p.image}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="absolute inset-0 h-full w-full object-cover"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                }}
+                              />
                               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-3 text-left text-[10px] font-medium text-white">
                                 {p.label}
                               </span>
