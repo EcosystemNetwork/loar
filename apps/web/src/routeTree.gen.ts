@@ -35,6 +35,7 @@ import { Route as MarketingRouteImport } from './routes/marketing'
 import { Route as MarketRouteImport } from './routes/market'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
+import { Route as GpuStudioRouteImport } from './routes/gpu-studio'
 import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as FaucetRouteImport } from './routes/faucet'
 import { Route as EditorRouteImport } from './routes/editor'
@@ -288,6 +289,11 @@ const LoginRoute = LoginRouteImport.update({
 const LeaderboardRoute = LeaderboardRouteImport.update({
   id: '/leaderboard',
   path: '/leaderboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GpuStudioRoute = GpuStudioRouteImport.update({
+  id: '/gpu-studio',
+  path: '/gpu-studio',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GalleryRoute = GalleryRouteImport.update({
@@ -936,6 +942,7 @@ export interface FileRoutesByFullPath {
   '/editor': typeof EditorRoute
   '/faucet': typeof FaucetRoute
   '/gallery': typeof GalleryRoute
+  '/gpu-studio': typeof GpuStudioRoute
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/market': typeof MarketRoute
@@ -1088,6 +1095,7 @@ export interface FileRoutesByTo {
   '/editor': typeof EditorRoute
   '/faucet': typeof FaucetRoute
   '/gallery': typeof GalleryRoute
+  '/gpu-studio': typeof GpuStudioRoute
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/market': typeof MarketRoute
@@ -1241,6 +1249,7 @@ export interface FileRoutesById {
   '/editor': typeof EditorRoute
   '/faucet': typeof FaucetRoute
   '/gallery': typeof GalleryRoute
+  '/gpu-studio': typeof GpuStudioRoute
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/market': typeof MarketRoute
@@ -1395,6 +1404,7 @@ export interface FileRouteTypes {
     | '/editor'
     | '/faucet'
     | '/gallery'
+    | '/gpu-studio'
     | '/leaderboard'
     | '/login'
     | '/market'
@@ -1547,6 +1557,7 @@ export interface FileRouteTypes {
     | '/editor'
     | '/faucet'
     | '/gallery'
+    | '/gpu-studio'
     | '/leaderboard'
     | '/login'
     | '/market'
@@ -1699,6 +1710,7 @@ export interface FileRouteTypes {
     | '/editor'
     | '/faucet'
     | '/gallery'
+    | '/gpu-studio'
     | '/leaderboard'
     | '/login'
     | '/market'
@@ -1852,6 +1864,7 @@ export interface RootRouteChildren {
   EditorRoute: typeof EditorRoute
   FaucetRoute: typeof FaucetRoute
   GalleryRoute: typeof GalleryRoute
+  GpuStudioRoute: typeof GpuStudioRoute
   LeaderboardRoute: typeof LeaderboardRoute
   LoginRoute: typeof LoginRoute
   MarketRoute: typeof MarketRoute
@@ -2157,6 +2170,13 @@ declare module '@tanstack/react-router' {
       path: '/leaderboard'
       fullPath: '/leaderboard'
       preLoaderRoute: typeof LeaderboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gpu-studio': {
+      id: '/gpu-studio'
+      path: '/gpu-studio'
+      fullPath: '/gpu-studio'
+      preLoaderRoute: typeof GpuStudioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/gallery': {
@@ -3081,6 +3101,7 @@ const rootRouteChildren: RootRouteChildren = {
   EditorRoute: EditorRoute,
   FaucetRoute: FaucetRoute,
   GalleryRoute: GalleryRoute,
+  GpuStudioRoute: GpuStudioRoute,
   LeaderboardRoute: LeaderboardRoute,
   LoginRoute: LoginRoute,
   MarketRoute: MarketRoute,

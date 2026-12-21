@@ -6,11 +6,13 @@ import {
   assertSecureServer,
   connectGpu,
   describeHost,
+  describeJob,
   inspectComfy,
   runJob,
   startGpu,
 } from './gpu.js';
 import { buildGraph, FAST_LORA, MODEL_FILES, REQUIRED_NODES } from './gpu-workflows.js';
+import { LOADERS, MODELS } from './gpu-models.js';
 
 const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(64)]);
 const params = {
@@ -338,4 +340,148 @@ it('asks only for its own clips while ComfyUI is busy', async () => {
   });
   await startGpu(cfgFor(loar.url), { comfyUrl: c.url, log: quiet, signal: stop.signal });
   expect(JSON.parse(loar.hits[0].body.toString())).toMatchObject({ busy: true });
+});
+
+describe('catalog models', () => {
+  /** A ComfyUI that has every catalog file except `missing`. */
+  const stocked = (missing: string[] = [], outputs?: unknown, bytes?: Buffer) => {
+    const byLoader = new Map<string, { input: string; files: string[] }>();
+    for (const m of MODELS) {
+      for (const f of m.files) {
+        const { node, input } = LOADERS[f.folder];
+        const entry = byLoader.get(node) ?? { input, files: [] };
+        if (!missing.includes(f.name)) entry.files.push(f.name);
+        byLoader.set(node, entry);
+      }
+    }
+    const over: Record<string, () => any> = {};
+    for (const [node, { input, files }] of byLoader) {
+      const wan = (MODEL_FILES as any)[node];
+      const all = wan && !missing.includes(wan.file) ? [...files, wan.file] : files;
+      over[`GET /object_info/${node}`] = () => ({
+        json: { [node]: { input: { required: { [input]: ['COMBO', { options: all }] } } } },
+      });
+    }
+    if (outputs) {
+      over['GET /history/p1'] = () => ({
+        json: { p1: { status: { status_str: 'success', completed: true }, outputs } },
+      });
+    }
+    if (bytes) over['GET /view'] = () => ({ bytes });
+    return comfy(over);
+  };
+
+  it('reports every catalog model whose files and nodes are all here', async () => {
+    const info = await inspectComfy((await stocked()).url);
+    for (const m of MODELS) if (!('engine' in m)) expect(info.workflows).toContain(m.id);
+    expect(info.workflows).toContain('wan22-5b-t2v');
+  });
+
+  it('reports a voice engine only once `loar gpu voice install` finished', async () => {
+    const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = await mkdtemp(join(tmpdir(), 'loar-voice-test-'));
+    const before = process.env.LOAR_VOICE_DIR;
+    process.env.LOAR_VOICE_DIR = dir;
+    try {
+      const url = (await stocked()).url;
+      expect((await inspectComfy(url)).workflows).not.toContain('kokoro-82m');
+      const bin = join(dir, 'kokoro', 'venv', process.platform === 'win32' ? 'Scripts' : 'bin');
+      await mkdir(bin, { recursive: true });
+      await writeFile(join(bin, process.platform === 'win32' ? 'python.exe' : 'python'), '');
+      await writeFile(join(dir, 'kokoro', 'ready.json'), '{}');
+      const info = await inspectComfy(url);
+      expect(info.workflows).toContain('kokoro-82m');
+      expect(info.workflows).not.toContain('chatterbox');
+    } finally {
+      if (before === undefined) delete process.env.LOAR_VOICE_DIR;
+      else process.env.LOAR_VOICE_DIR = before;
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('leaves out a model that is missing a file, and only that one', async () => {
+    const vae = MODELS.find((m) => m.id === 'z-image-turbo')!.files.find(
+      (f) => f.folder === 'vae'
+    )!;
+    const info = await inspectComfy((await stocked([vae.name])).url);
+    expect(info.workflows).not.toContain('z-image-turbo');
+    expect(info.workflows).toContain('flux2-klein-4b');
+  });
+
+  it('renders an image and uploads it as a PNG', async () => {
+    const PNG = Buffer.concat([Buffer.from([0x89]), Buffer.from('PNG\r\n'), Buffer.alloc(40)]);
+    const c = await stocked(
+      [],
+      { save: { images: [{ filename: 'flux_00001_.png', subfolder: 'loar', type: 'output' }] } },
+      PNG
+    );
+    const loar = await serve(() => ({ json: { ok: true } }));
+    const img = job({
+      workflow: 'flux2-klein-4b',
+      params: { prompt: 'a fox', width: 1024, height: 1024, seed: 3, upscale: true },
+    });
+    expect(await runJob(cfgFor(loar.url), c.url, img, quiet, never)).toBe('done');
+    const sent = JSON.parse(c.hits.find((h) => h.key === 'POST /prompt')!.body.toString());
+    expect(sent.prompt.save.class_type).toBe('SaveImage');
+    expect(sent.prompt.upscaled.class_type).toBe('ImageUpscaleWithModel');
+    const put = loar.hits.find((h) => h.key === 'PUT /api/gpu/jobs/gen-1/result')!;
+    expect(put.headers['content-type']).toBe('image/png');
+    expect(put.body.equals(PNG)).toBe(true);
+  });
+
+  it('uploads a song as an MP3', async () => {
+    const MP3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(40)]);
+    const c = await stocked(
+      [],
+      { save: { audio: [{ filename: 'ace_00001_.mp3', subfolder: 'loar', type: 'output' }] } },
+      MP3
+    );
+    const loar = await serve(() => ({ json: { ok: true } }));
+    const song = job({
+      workflow: 'ace-step-1.5',
+      params: { tags: 'lofi', lyrics: '[instrumental]', seconds: 30, bpm: 90, seed: 3 },
+    });
+    expect(await runJob(cfgFor(loar.url), c.url, song, quiet, never)).toBe('done');
+    const put = loar.hits.find((h) => h.key === 'PUT /api/gpu/jobs/gen-1/result')!;
+    expect(put.headers['content-type']).toBe('audio/mpeg');
+  });
+
+  it('fails a job whose output is the wrong kind of file', async () => {
+    const c = await stocked([], {
+      save: { images: [{ filename: 'oops.mp4', subfolder: 'loar', type: 'output' }] },
+    });
+    const loar = await serve(() => ({ json: { ok: true } }));
+    const img = job({
+      workflow: 'z-image-turbo',
+      params: { prompt: 'a fox', width: 1024, height: 1024, seed: 3, upscale: false },
+    });
+    expect(await runJob(cfgFor(loar.url), c.url, img, quiet, never)).toBe('failed');
+    const fail = loar.hits.find((h) => h.key === 'POST /api/gpu/jobs/gen-1/fail')!;
+    expect(JSON.parse(fail.body.toString()).error).toContain('.png');
+  });
+
+  it('describes each kind of job in one line', () => {
+    expect(describeJob(job())).toBe('clip gen-1: 832x480, 5.0s');
+    expect(
+      describeJob(job({ workflow: 'wan21-1.3b-t2v', params: { ...params, length: 81 } }))
+    ).toBe('clip gen-1: 832x480, 5.1s');
+    expect(
+      describeJob(
+        job({
+          workflow: 'flux2-klein-4b',
+          params: { prompt: 'x', width: 1024, height: 768, seed: 1, upscale: true },
+        })
+      )
+    ).toBe('image gen-1: flux2-klein-4b, 1024x768 then 4x');
+    expect(
+      describeJob(
+        job({
+          workflow: 'ace-step-1.5',
+          params: { tags: 'x', lyrics: '', seconds: 60, bpm: 90, seed: 1 },
+        })
+      )
+    ).toBe('song gen-1: ace-step-1.5, 60s');
+  });
 });

@@ -408,6 +408,129 @@ export const voiceRouter = router({
       }
     }),
 
+  // ── TTS on the caller's own GPU (free) ────────────────────────────────
+  // Kokoro (preset voices) or Chatterbox (copies a voice sample), run by
+  // `loar gpu start` on the caller's machine. Never sent to a shared GPU.
+  localVoices: protectedProcedure.query(async ({ ctx }) => {
+    const { gpuStore, KOKORO_VOICES, LOCAL_MODELS } = await import('../../services/gpu-agent');
+    const agents = await gpuStore().listAgents(ctx.user.uid);
+    const ready = new Set(agents.filter((a) => a.online).flatMap((a) => a.workflows as string[]));
+    return {
+      models: LOCAL_MODELS.map((m) => ({ id: m.id, label: m.label, ready: ready.has(m.id) })),
+      kokoroVoices: KOKORO_VOICES,
+    };
+  }),
+
+  synthesizeLocal: expensiveProcedure
+    .use(requirePermission('generation.voice'))
+    .input(
+      z
+        .object({
+          text: z.string().trim().min(1).max(5000),
+          modelId: z.enum(['kokoro-82m', 'chatterbox']),
+          /** Kokoro preset id. */
+          voice: z.string().max(40).optional(),
+          speed: z.number().min(0.5).max(2).default(1),
+          /** Chatterbox: how emotional, 0.25 to 2. */
+          exaggeration: z.number().min(0.25).max(2).default(0.5),
+          /** Chatterbox: an uploaded clip of the voice to copy. */
+          referenceAudioUrl: z.string().url().optional(),
+          /** Required with a reference clip. */
+          voiceConsent: z.boolean().optional(),
+          safetyProfile: z.enum(['standard', 'kids']).optional(),
+          entityId: z.string().optional(),
+          universeId: z.string().optional(),
+        })
+        .refine((v) => !v.referenceAudioUrl || v.voiceConsent === true, {
+          message: 'Confirm you have the right to use this voice.',
+          path: ['voiceConsent'],
+        })
+    )
+    .mutation(async ({ input, ctx }) => {
+      const text = sanitizePrompt(input.text);
+      if (input.safetyProfile === 'kids') {
+        const verdict = assessKidsPrompt(text);
+        if (!verdict.ok) throw new TRPCError({ code: 'BAD_REQUEST', message: verdict.message });
+      }
+      const { runOwnGpuJob, GpuAgentError, KOKORO_VOICES, gpuStore, ownGpuMissing } =
+        await import('../../services/gpu-agent');
+      const kokoro = input.modelId === 'kokoro-82m';
+      const voice = kokoro ? (input.voice ?? KOKORO_VOICES[0].id) : '';
+      if (kokoro && !KOKORO_VOICES.some((v) => v.id === voice)) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: `Unknown Kokoro voice: ${voice}` });
+      }
+      const referenceAudioUrl = kokoro ? undefined : input.referenceAudioUrl;
+      if (referenceAudioUrl) {
+        try {
+          await validateUploadUrl(referenceAudioUrl);
+        } catch (err) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: (err as Error).message });
+        }
+      }
+      if (!(await gpuStore().hasOnlineAgent(ctx.user.uid, input.modelId))) {
+        throw new TRPCError({ code: 'PRECONDITION_FAILED', message: ownGpuMissing(input.modelId) });
+      }
+
+      const genId = randomUUID();
+      await voiceGenerationsCol()
+        .doc(genId)
+        .set({
+          id: genId,
+          userId: ctx.user.uid,
+          entityId: input.entityId || null,
+          universeId: input.universeId || null,
+          type: 'tts',
+          provider: 'own-gpu',
+          modelId: input.modelId,
+          voiceId: voice || (referenceAudioUrl ? 'cloned' : 'default'),
+          characterCount: text.length,
+          providerCostUsd: 0,
+          fiatPriceUsd: 0,
+          loarPriceUsd: 0,
+          creditsCharged: 0,
+          status: 'running',
+          createdAt: new Date(),
+        });
+
+      try {
+        const { url: audioUrl } = await runOwnGpuJob(
+          ctx.user.uid,
+          input.modelId,
+          {
+            text,
+            voice,
+            speed: input.speed,
+            exaggeration: input.exaggeration,
+            seed: Math.floor(Math.random() * 2 ** 31),
+          },
+          // About a minute of speech a minute on a mid-range card, with room for loading.
+          { imageUrl: referenceAudioUrl, timeoutMs: (3 + Math.ceil(text.length / 500)) * 60_000 }
+        );
+        await voiceGenerationsCol()
+          .doc(genId)
+          .update({ status: 'completed', audioUrl, completedAt: new Date() });
+        autoAttachAudio({
+          creator: ctx.user.uid,
+          entityId: input.entityId,
+          generationId: genId,
+          audioUrl,
+          label: `TTS — ${text.slice(0, 60)}`,
+          category: 'sound',
+        });
+        trackQuests(ctx.user.uid, [{ questId: 'first_voice_generation' }]);
+        return { generationId: genId, status: 'completed' as const, audioUrl, modelId: input.modelId };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Unknown error';
+        await voiceGenerationsCol()
+          .doc(genId)
+          .update({ status: 'failed', failureReason: message, completedAt: new Date() });
+        if (err instanceof GpuAgentError) {
+          throw new TRPCError({ code: 'PRECONDITION_FAILED', message });
+        }
+        throw err;
+      }
+    }),
+
   // ── Sound effects ─────────────────────────────────────────────────────
 
   // INF-6: ElevenLabs SFX (~$0.08 per call).

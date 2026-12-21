@@ -1,7 +1,7 @@
 {
   "name": "loar-gpu",
   "productName": "LOAR GPU",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Render LOAR clips on your own graphics card.",
   "author": "LOAR",

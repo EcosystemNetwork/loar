@@ -111,7 +111,10 @@ export const RESTYLE_MODELS = [
 
 export const INTERPOLATE_MULTIPLIERS = [2, 4, 8] as const;
 export const VIDEO_DURATIONS = [3, 5, 8, 10] as const;
-export const VIDEO_RESOLUTIONS = ['720p', '1080p'] as const;
+export const VIDEO_RESOLUTIONS = ['480p', '720p', '1080p'] as const;
+/** What each kind of model can render. GPU models run Wan 2.2 5B, which tops out at 720p. */
+export const CLOUD_VIDEO_RESOLUTIONS = ['720p', '1080p'] as const;
+export const GPU_VIDEO_RESOLUTIONS = ['480p', '720p'] as const;
 
 export const CAMERA_PRESET_OPTIONS = [
   { id: '', label: 'No motion preset' },
@@ -173,7 +176,12 @@ export const VIDEO_MODELS: { value: VideoModel; label: string; badge?: string }[
   { value: 'veo-31-lite-preview-google', label: 'Veo 3.1 Lite (Google)' },
   { value: 'veo-30-google', label: 'Veo 3.0 (Google)' },
   { value: 'veo-30-fast-google', label: 'Veo 3.0 Fast (Google)' },
+  { value: 'gpu-local', label: 'Wan 2.2 (My GPU)', badge: 'Free' },
+  { value: 'gpu-shared', label: 'Wan 2.2 (Shared GPU)' },
 ];
+
+/** Models rendered by a member's ComfyUI rather than a cloud API. */
+export const GPU_VIDEO_MODELS = new Set<VideoModel>(['gpu-local', 'gpu-shared']);
 
 export const VALID_VIDEO_MODELS = new Set<VideoModel>(VIDEO_MODELS.map((m) => m.value));
 export const SEEDANCE_MODELS = new Set<VideoModel>(['seedance', 'seedance-fast']);
@@ -188,6 +196,8 @@ export const T2V_CAPABLE_MODELS = new Set<VideoModel>([
   'veo-31-lite-preview-google',
   'veo-30-google',
   'veo-30-fast-google',
+  'gpu-local',
+  'gpu-shared',
 ]);
 
 export const IMAGE_SIZES = [
@@ -214,6 +224,9 @@ export const MODEL_REGISTRY_MAP: Record<VideoModel, { t2v: string; i2v: string }
   },
   'veo-30-google': { t2v: 'veo-30-google', i2v: 'veo-30-google' },
   'veo-30-fast-google': { t2v: 'veo-30-fast-google', i2v: 'veo-30-fast-google' },
+  'gpu-local': { t2v: 'comfy-wan-t2v', i2v: 'comfy-wan-i2v' },
+  // Shared GPUs take text prompts only; the server refuses a start frame with a clear message.
+  'gpu-shared': { t2v: 'shared-wan-t2v', i2v: 'shared-wan-t2v' },
 };
 
 /**

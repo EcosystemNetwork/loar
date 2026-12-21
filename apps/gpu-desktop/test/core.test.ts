@@ -11,7 +11,7 @@ import { download } from '../src/download';
 import { estimate } from '../src/earnings';
 import { GpuGate } from '../src/gpu-gate';
 import { cudaEnv, judge, parseSmi, type Machine } from '../src/machine';
-import { MODELS } from '../src/manifest';
+import { downloadsFor, MODELS } from '../src/manifest';
 import { ClipProgress, Plan, type Progress } from '../src/progress';
 import { modelPathsYaml, paths } from '../src/setup';
 import { Worker, type WorkerState } from '../src/worker';
@@ -58,7 +58,15 @@ test('judges computers', () => {
   assert.match(judge(nvidia()).torchIndex!, /cu126$/);
   assert.match(judge(nvidia({ computeCap: 12, driver: '581.2' })).torchIndex!, /cu130$/);
   assert.equal(judge(nvidia({ computeCap: 12, driver: '570.1' })).ok, false);
-  assert.equal(judge(nvidia({ memoryGb: 8 })).ok, false);
+  assert.equal(judge(nvidia({ memoryGb: 6 })).ok, false);
+  const small = judge(nvidia({ memoryGb: 10 }));
+  assert.equal(small.ok, true);
+  assert.equal(small.video, false);
+  // A 10 GB card gets the image and music files but not Wan's.
+  const files = downloadsFor(small).map((m) => m.name);
+  assert.ok(files.includes('acestep_v1.5_turbo.safetensors'));
+  assert.ok(!files.includes('wan2.2_ti2v_5B_fp16.safetensors'));
+  assert.ok(downloadsFor(judge(nvidia())).some((m) => m.name === 'wan2.2_ti2v_5B_fp16.safetensors'));
   assert.equal(judge(nvidia({ kind: 'none' })).ok, false);
   assert.deepEqual([judge(mac()).ok, judge(mac()).torchIndex], [true, null]);
   assert.match(judge(mac()).message!, /experimental/);

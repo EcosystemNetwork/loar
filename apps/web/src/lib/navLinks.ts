@@ -60,6 +60,7 @@ export const exploreLinks: NavLink[] = [
   { to: '/activity', label: 'Activity' },
   { to: '/agents/discover', label: 'Agent Economy' },
   { to: '/compute', label: 'Compute' },
+  { to: '/gpu-studio', label: 'Shared GPU Studio' },
   { to: '/residency', label: 'Residency' },
 ];
 

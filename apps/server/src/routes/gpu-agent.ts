@@ -20,6 +20,8 @@ import { safeFetch } from '../lib/url-validator';
 import {
   failGpuGeneration,
   communityEnabled,
+  fpsOfWorkflow,
+  kindOfWorkflow,
   gpuStore,
   MAX_FAILURES_IN_A_ROW,
   notifyHost,
@@ -28,7 +30,12 @@ import {
   UPLOAD_LEASE_MS,
 } from '../services/gpu-agent';
 import type { GenerationJobData } from '../lib/queue';
-import type { GpuJobParams } from '../services/gpu-agent';
+import type {
+  GpuJobParams,
+  GpuWorkflow,
+  ImageJobParams,
+  MusicJobParams,
+} from '../services/gpu-agent';
 
 const MAX_RESULT_BYTES = 200 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
@@ -84,7 +91,14 @@ gpuAgentRoutes.post('/claim', jsonLimit, async (c) => {
     .object({
       gpuName: z.string().max(120).nullable().default(null),
       vramMb: z.number().int().positive().nullable().default(null),
-      workflows: z.array(z.enum(GPU_WORKFLOWS)).max(GPU_WORKFLOWS.length),
+      // Newer agents also report models this server can't send yet; skip those
+      // rather than refuse the agent.
+      workflows: z
+        .array(z.string().max(60))
+        .max(50)
+        .transform((ws) =>
+          ws.filter((w): w is GpuWorkflow => GPU_WORKFLOWS.includes(w as GpuWorkflow))
+        ),
       version: z.string().max(40).nullable().default(null),
       busy: z.boolean().default(false),
     })
@@ -112,6 +126,13 @@ gpuAgentRoutes.get('/jobs/:id/image', async (c) => {
   const res = await safeFetch(job.imageUrl);
   if (!res.ok) return c.json({ error: `Start frame fetch failed (${res.status})` }, 502);
   const bytes = Buffer.from(new Uint8Array(await res.arrayBuffer()));
+  if (kindOfWorkflow(job.workflow) === 'voice') {
+    // A voice job's "image" is the sample Chatterbox copies.
+    if (bytes.length > MAX_IMAGE_BYTES || !isAudio(bytes)) {
+      return c.json({ error: 'Voice sample is not a usable audio file' }, 422);
+    }
+    return c.body(new Uint8Array(bytes), 200, { 'Content-Type': 'application/octet-stream' });
+  }
   if (bytes.length > MAX_IMAGE_BYTES || detectMediaKind(bytes) !== 'image') {
     return c.json({ error: 'Start frame is not a usable image' }, 422);
   }
@@ -155,8 +176,71 @@ const SHARED_FAILED = 'Shared GPUs could not render this. You were not charged.'
 const failGeneration = (id: string, job: FirebaseFirestore.DocumentData, reason: string) =>
   failGpuGeneration({ id, ownerUid: job.ownerUid, createdAt: job.createdAt.toMillis() }, reason);
 
+/** What each kind of job uploads, and how its file starts. */
+const RESULT = {
+  video: { mime: 'video/mp4', ext: 'mp4', label: 'an MP4' },
+  image: { mime: 'image/png', ext: 'png', label: 'a PNG' },
+  music: { mime: 'audio/mpeg', ext: 'mp3', label: 'an MP3' },
+  voice: { mime: 'audio/mpeg', ext: 'mp3', label: 'an MP3' },
+} as const;
+
+/** MP3, WAV, FLAC, Ogg, WebM or MP4/M4A audio, by its first bytes. */
+export function isAudio(b: Buffer): boolean {
+  if (b.length < 12) return false;
+  const head = b.toString('ascii', 0, 4);
+  return (
+    b.toString('ascii', 0, 3) === 'ID3' ||
+    (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) ||
+    (head === 'RIFF' && b.toString('ascii', 8, 12) === 'WAVE') ||
+    head === 'fLaC' ||
+    head === 'OggS' ||
+    b.readUInt32BE(0) === 0x1a45dfa3 ||
+    b.toString('ascii', 4, 8) === 'ftyp'
+  );
+}
+
+function looksLike(kind: keyof typeof RESULT, b: Buffer): boolean {
+  if (b.length < 12) return false;
+  if (kind === 'image') return b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG';
+  if (kind === 'music' || kind === 'voice') {
+    // ID3 tag, or a bare MPEG audio frame.
+    return b.toString('ascii', 0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
+  }
+  return b.toString('ascii', 4, 8) === 'ftyp' && detectMediaKind(b) === 'video';
+}
+
+/** A PNG's size, from its header. */
+export function pngSize(b: Buffer): { width: number; height: number } | null {
+  if (b.length < 24 || b.toString('ascii', 12, 16) !== 'IHDR') return null;
+  return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+}
+
+/** A paid image must be the size that was paid for, 4x if upscaled. */
+function imageMatches(bytes: Buffer, params: ImageJobParams): boolean {
+  const size = pngSize(bytes);
+  const scale = params.upscale ? 4 : 1;
+  return size?.width === params.width * scale && size.height === params.height * scale;
+}
+
+/** A paid song must be about as long as was paid for. */
+async function songMatches(bytes: Buffer, params: MusicJobParams): Promise<boolean> {
+  const { mkdtemp, rm, writeFile } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { probeAudioDuration } = await import('../services/ffmpeg/probe');
+  const dir = await mkdtemp(join(tmpdir(), 'loar-gpu-'));
+  try {
+    const file = join(dir, 'song.mp3');
+    await writeFile(file, bytes);
+    const seconds = await probeAudioDuration(file).catch(() => null);
+    return seconds !== null && Math.abs(seconds - params.seconds) < 2;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 /** A paid clip must at least be the size and length that was paid for. */
-async function matchesRequest(bytes: Buffer, params: GpuJobParams): Promise<boolean> {
+async function matchesRequest(bytes: Buffer, params: GpuJobParams, fps = 24): Promise<boolean> {
   const { mkdtemp, rm, writeFile } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -169,7 +253,7 @@ async function matchesRequest(bytes: Buffer, params: GpuJobParams): Promise<bool
     return (
       clip?.width === params.width &&
       clip.height === params.height &&
-      Math.abs(clip.durationSec - params.length / 24) < 0.5
+      Math.abs(clip.durationSec - params.length / fps) < 0.5
     );
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -192,20 +276,23 @@ gpuAgentRoutes.put('/jobs/:id/result', bodyLimit({ maxSize: MAX_RESULT_BYTES }),
   }
 
   const raw = Buffer.from(new Uint8Array(await c.req.arrayBuffer()));
-  if (
-    raw.length < 12 ||
-    raw.toString('ascii', 4, 8) !== 'ftyp' ||
-    detectMediaKind(raw) !== 'video'
-  ) {
-    return c.json({ error: 'Result is not an MP4' }, 400);
-  }
-  if (job.community && !(await matchesRequest(raw, job.params as GpuJobParams))) {
-    return c.json({ error: 'Clip is not the size or length that was asked for' }, 422);
+  const kind = kindOfWorkflow(job.workflow);
+  const out = RESULT[kind];
+  if (!looksLike(kind, raw)) return c.json({ error: `Result is not ${out.label}` }, 400);
+  if (job.community) {
+    const ok =
+      kind === 'image'
+        ? imageMatches(raw, job.params as ImageJobParams)
+        : kind === 'music'
+          ? await songMatches(raw, job.params as MusicJobParams)
+          : await matchesRequest(raw, job.params as GpuJobParams, fpsOfWorkflow(job.workflow));
+    if (!ok) return c.json({ error: 'Result is not the size or length that was asked for' }, 422);
   }
   try {
+    // Songs fall outside CSAM scanning; images and clips are scanned.
     await assertUploadSafe({
       bytes: raw,
-      declaredMime: 'video/mp4',
+      declaredMime: out.mime,
       uploaderUid: agent.ownerUid,
       source: `gpu-agent:${id}`,
     });
@@ -221,16 +308,16 @@ gpuAgentRoutes.put('/jobs/:id/result', bodyLimit({ maxSize: MAX_RESULT_BYTES }),
   }
 
   const data = job.completionData ? (JSON.parse(job.completionData) as GenerationJobData) : null;
-  const filename = `generation-${id}.mp4`;
+  const filename = `generation-${id}.${out.ext}`;
   const { signWithProvenance } = await import('../services/provenance');
   const { getStorageManager } = await import('../services/storage');
   const signed = await signWithProvenance(raw, filename, {
     model: data?.finalModelId ?? job.workflow,
-    prompt: data?.originalPrompt ?? job.params.prompt,
+    prompt: data?.originalPrompt ?? job.params.prompt ?? job.params.tags,
     generatedAt: new Date().toISOString(),
-    mimeType: 'video/mp4',
+    mimeType: out.mime,
   });
-  const manifest = await getStorageManager().upload(signed, filename, 'video/mp4', job.ownerUid);
+  const manifest = await getStorageManager().upload(signed, filename, out.mime, job.ownerUid);
   const url = manifest.uploads.find((u) => u.url)?.url;
   if (!url) return c.json({ error: 'Storage is unavailable' }, 503);
 

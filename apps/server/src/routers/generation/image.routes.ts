@@ -275,6 +275,8 @@ async function dispatchImageGen(
   input: z.infer<typeof generateSchema>,
   ctx: { userId: string; generationId: string }
 ): Promise<DispatchResult> {
+  // Own-GPU jobs wait on the caller's machine, not a shared upstream: no shared cap.
+  if (model.provider === 'comfyui') return dispatchImageGenInner(model, input, ctx);
   return withProviderRateLimit(imageCostProviderFor(model.provider), () =>
     dispatchImageGenInner(model, input, ctx)
   );
@@ -414,6 +416,33 @@ async function dispatchImageGenInner(
     }
   }
 
+  if (model.provider === 'comfyui' && model.gpuModelId) {
+    // The caller's own GPU, one image at a time. Free; the upload route has
+    // already scanned, signed and stored each PNG.
+    const { runOwnGpuJob, IMAGE_SIZES, GpuAgentError } = await import('../../services/gpu-agent');
+    const [width, height] = IMAGE_SIZES[imageSizeToAspectRatio(input.imageSize)];
+    const images: Array<{ url: string }> = [];
+    try {
+      for (let i = 0; i < (input.numImages ?? 1); i++) {
+        const seed =
+          input.seed !== undefined ? input.seed + i : Math.floor(Math.random() * 2 ** 47);
+        const { url } = await runOwnGpuJob(ctx.userId, model.gpuModelId, {
+          prompt: input.prompt,
+          width,
+          height,
+          seed,
+          upscale: false,
+        });
+        images.push({ url });
+      }
+    } catch (err) {
+      if (!(err instanceof GpuAgentError)) throw err;
+      if (images.length) return { status: 'completed', images };
+      return { status: 'failed', error: err.message };
+    }
+    return { status: 'completed', images, seed: input.seed };
+  }
+
   if (model.provider === 'zai') {
     // BYOK Z.AI — falls back to platform ZAI_API_KEY when no user key is set.
     const { resolveProviderKey } = await import('../../lib/byok');
@@ -492,7 +521,13 @@ async function attemptFallback(
   ctx: { userId: string; generationId: string }
 ): Promise<{ imageUrls: string[]; fallbackModelId: string } | null> {
   const candidates = getVisibleImageModels()
-    .filter((m) => m.id !== failedModelId && m.isEnabled && m.tasks.includes(input.task))
+    .filter(
+      (m) =>
+        m.id !== failedModelId &&
+        m.isEnabled &&
+        m.provider !== 'comfyui' &&
+        m.tasks.includes(input.task)
+    )
     .sort((a, b) => {
       const qDiff =
         ({ draft: 1, standard: 2, premium: 3 }[b.qualityTier] || 0) -
@@ -893,6 +928,17 @@ export const imageRouter = router({
       const model = getImageModelById(finalModelId);
       if (!model) throw new Error(`Model ${finalModelId} not found`);
 
+      // My GPU: refuse before a record exists if the caller's machine can't run it.
+      if (model.provider === 'comfyui' && model.gpuModelId) {
+        const { gpuStore, ownGpuMissing } = await import('../../services/gpu-agent');
+        if (!(await gpuStore().hasOnlineAgent(ctx.user.uid, model.gpuModelId))) {
+          throw new TRPCError({
+            code: 'PRECONDITION_FAILED',
+            message: ownGpuMissing(model.gpuModelId),
+          });
+        }
+      }
+
       const totalCredits = creditCostPerImage * input.numImages;
       const totalFiat = fiatPriceUsd * input.numImages;
       const totalLoar = loarPriceUsd * input.numImages;
@@ -992,9 +1038,12 @@ export const imageRouter = router({
         });
 
         if (result.status !== 'completed' || !result.images?.length) {
-          markImageProviderUnhealthy(model.provider);
+          // One person's GPU failing says nothing about anyone else's, and a
+          // free local job must never fall back to a paid cloud model.
+          const ownGpu = model.provider === 'comfyui';
+          if (!ownGpu) markImageProviderUnhealthy(model.provider);
 
-          if (input.allowFallback) {
+          if (input.allowFallback && !ownGpu) {
             const fallback = await attemptFallback(input, model.id, {
               userId: ctx.user.uid,
               generationId: genId,

@@ -36,7 +36,9 @@ import {
   RESTYLE_MODELS,
   INTERPOLATE_MULTIPLIERS,
   VIDEO_DURATIONS,
-  VIDEO_RESOLUTIONS,
+  CLOUD_VIDEO_RESOLUTIONS,
+  GPU_VIDEO_MODELS,
+  GPU_VIDEO_RESOLUTIONS,
   CAMERA_PRESET_OPTIONS,
   QUICK_RELIGHT_PRESETS,
   OUTPAINT_ASPECTS,
@@ -424,6 +426,13 @@ export function GenerateConsole({
   // Video controls (only relevant in video mode)
   const [videoDuration, setVideoDuration] = useState<number>(5);
   const [videoResolution, setVideoResolution] = useState<VideoResolution>('720p');
+  const resolutionChoices: readonly VideoResolution[] = GPU_VIDEO_MODELS.has(videoModel)
+    ? GPU_VIDEO_RESOLUTIONS
+    : CLOUD_VIDEO_RESOLUTIONS;
+  // Switching model keeps the resolution only if the new model can render it.
+  useEffect(() => {
+    if (!resolutionChoices.includes(videoResolution)) setVideoResolution('720p');
+  }, [resolutionChoices, videoResolution]);
   const [cameraPreset, setCameraPreset] = useState<string>('');
   const [cameraIntensity, setCameraIntensity] = useState<CameraIntensity>('standard');
   const [videoAudioOn, setVideoAudioOn] = useState<boolean>(true);
@@ -2938,7 +2947,7 @@ export function GenerateConsole({
                             </Field>
                             <Field label="Resolution">
                               <Segmented
-                                options={VIDEO_RESOLUTIONS.map((r) => ({ value: r, label: r }))}
+                                options={resolutionChoices.map((r) => ({ value: r, label: r }))}
                                 value={videoResolution}
                                 onChange={setVideoResolution}
                               />

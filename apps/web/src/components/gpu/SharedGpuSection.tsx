@@ -3,6 +3,7 @@
  * host's application and earnings. See docs/shared-gpu.md.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { StripeCardForm, stripePromise } from '@/components/StripeCardForm';
@@ -54,6 +55,14 @@ function Balance({ data }: { data: Sharing }) {
   return (
     <section className="space-y-4">
       <h2 className="text-lg font-semibold">Use a shared GPU</h2>
+      {data.enabled && (
+        <p className="text-sm">
+          <Link to="/gpu-studio" className="underline">
+            Open the shared GPU studio
+          </Link>{' '}
+          to make images, clips and music with other models.
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">
         No GPU? Pick <strong>Wan 2.2 (Shared GPU)</strong> as the video model and another member's
         machine renders your clip: {usd(data.priceMicros['480p'])} at 480p,{' '}

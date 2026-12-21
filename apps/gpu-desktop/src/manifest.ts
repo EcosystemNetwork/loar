@@ -2,7 +2,8 @@
  * Everything the app downloads, pinned. A file whose SHA-256 differs from the
  * one here is deleted, never run or loaded.
  */
-import { FAST_LORA, MODEL_FILES } from '../../cli/src/gpu-workflows';
+import { modelsFor } from '../../cli/src/gpu-models';
+import { FAST_LORA, MODEL_FILES, WORKFLOWS } from '../../cli/src/gpu-workflows';
 
 export interface Download {
   name: string;
@@ -12,7 +13,7 @@ export interface Download {
 }
 export interface Model extends Download {
   /** Folder under ComfyUI's models/. */
-  folder: 'diffusion_models' | 'text_encoders' | 'vae' | 'loras';
+  folder: 'diffusion_models' | 'text_encoders' | 'vae' | 'loras' | 'upscale_models';
 }
 
 const WAN =
@@ -48,6 +49,22 @@ export const MODELS: Model[] = [
     sha256: '79290493711b022e1c6e655d803715cd8a91a75cdb139856cad46f354e2f681c',
   },
 ];
+
+/**
+ * Every file this card should have: Wan when it has room for video, plus each
+ * tested catalog model that fits. A file two models share is listed once.
+ */
+export function downloadsFor(v: { memoryGb: number; video: boolean; catalog: boolean }): Model[] {
+  const out = new Map<string, Model>();
+  if (v.video) for (const m of MODELS) out.set(m.sha256, m);
+  if (v.catalog) {
+    for (const m of modelsFor(v.memoryGb)) {
+      if ((WORKFLOWS as readonly string[]).includes(m.id)) continue; // Wan, handled above
+      for (const f of m.files) if (!out.has(f.sha256)) out.set(f.sha256, { ...f });
+    }
+  }
+  return [...out.values()];
+}
 
 const UV = 'https://github.com/astral-sh/uv/releases/download/0.14.0';
 /** uv installs a private Python and its packages; nothing touches system Python. */

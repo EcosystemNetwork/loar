@@ -22,7 +22,10 @@ export type VideoModel =
   | 'veo-31-fast-preview-google'
   | 'veo-31-lite-preview-google'
   | 'veo-30-google'
-  | 'veo-30-fast-google';
+  | 'veo-30-fast-google'
+  // Wan 2.2 on the user's own GPU, or on another member's (paid from GPU balance)
+  | 'gpu-local'
+  | 'gpu-shared';
 export type ImageSize = 'landscape_16_9' | 'portrait_16_9' | 'square_hd';
 export type AspectRatio = '16:9' | '9:16' | '1:1';
 
