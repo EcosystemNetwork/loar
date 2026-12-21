@@ -323,18 +323,14 @@ contract LaunchpadStaking is
     {
         if (amount == 0) revert ZeroAmount();
 
-        loarToken.safeTransferFrom(msg.sender, address(this), amount);
-
         UniversePool storage pool = universePools[universeId];
         UniverseStake storage us = universeStakes[msg.sender][universeId];
 
-        // Claim pending rewards before modifying stake
+        // Settle the pre-deposit reward, then write stake state before any
+        // token transfer so a callback cannot observe a half-updated pool.
+        uint256 pending = 0;
         if (us.amount > 0 && pool.accRewardPerShare > 0) {
-            uint256 pending = (us.amount * pool.accRewardPerShare / 1e18) - us.rewardDebt;
-            if (pending > 0) {
-                loarToken.safeTransfer(msg.sender, pending);
-                emit UniverseRewardClaimed(msg.sender, universeId, pending);
-            }
+            pending = (us.amount * pool.accRewardPerShare / 1e18) - us.rewardDebt;
         }
 
         // STAKE-02: every deposit restarts minLockPeriod for the whole balance.
@@ -345,6 +341,12 @@ contract LaunchpadStaking is
 
         pool.totalStaked += amount;
         totalUniverseStaked += amount;
+
+        loarToken.safeTransferFrom(msg.sender, address(this), amount);
+        if (pending > 0) {
+            loarToken.safeTransfer(msg.sender, pending);
+            emit UniverseRewardClaimed(msg.sender, universeId, pending);
+        }
 
         emit UniverseStaked(msg.sender, universeId, amount);
     }
@@ -361,19 +363,16 @@ contract LaunchpadStaking is
 
         UniversePool storage pool = universePools[universeId];
 
-        // Claim pending rewards
+        uint256 pending = 0;
         if (pool.accRewardPerShare > 0) {
-            uint256 pending = (us.amount * pool.accRewardPerShare / 1e18) - us.rewardDebt;
-            if (pending > 0) {
-                loarToken.safeTransfer(msg.sender, pending);
-                emit UniverseRewardClaimed(msg.sender, universeId, pending);
-            }
+            pending = (us.amount * pool.accRewardPerShare / 1e18) - us.rewardDebt;
         }
 
         uint256 penalty = 0;
         if (block.timestamp < us.stakedAt + minLockPeriod) {
             penalty = (amount * earlyUnstakePenaltyBps) / 10_000;
         }
+        uint256 payout = amount - penalty;
 
         us.amount -= amount;
         us.rewardDebt = us.amount * pool.accRewardPerShare / 1e18;
@@ -381,14 +380,17 @@ contract LaunchpadStaking is
 
         pool.totalStaked -= amount;
         totalUniverseStaked -= amount;
+        if (penalty > 0) totalPenaltyCollected += penalty;
 
-        uint256 payout = amount - penalty;
+        if (pending > 0) {
+            loarToken.safeTransfer(msg.sender, pending);
+            emit UniverseRewardClaimed(msg.sender, universeId, pending);
+        }
         loarToken.safeTransfer(msg.sender, payout);
 
         if (penalty > 0) {
             address penaltyRecipient = liquidityPool != address(0) ? liquidityPool : treasury;
             loarToken.safeTransfer(penaltyRecipient, penalty);
-            totalPenaltyCollected += penalty;
         }
 
         emit UniverseUnstaked(msg.sender, universeId, amount, penalty);
@@ -436,10 +438,11 @@ contract LaunchpadStaking is
         uint256 cap = (pool.totalStaked * maxBps) / 10_000;
         if (amount > cap) revert DistributionExceedsCap();
 
-        loarToken.safeTransferFrom(msg.sender, address(this), amount);
         pool.accRewardPerShare += (amount * 1e18) / pool.totalStaked;
         pool.totalDistributed += amount;
         lastDistributionBlock[universeId] = block.number;
+
+        loarToken.safeTransferFrom(msg.sender, address(this), amount);
 
         emit UniverseRewardDistributed(universeId, amount);
     }
@@ -481,29 +484,29 @@ contract LaunchpadStaking is
     /// @notice Get a user's allocation weight for launchpad priority
     function getAllocationWeight(address user) external view returns (uint16) {
         Tier t = stakes[user].tier;
-        if (t == Tier.NONE) return 0;
-        return tierConfigs[t].weight;
+        if (t != Tier.NONE) return tierConfigs[t].weight;
+        return 0;
     }
 
     /// @notice Get fee discount for a user based on their tier
     function getFeeDiscount(address user) external view returns (uint16) {
         Tier t = stakes[user].tier;
-        if (t == Tier.NONE) return 0;
-        return tierConfigs[t].feeDiscountBps;
+        if (t != Tier.NONE) return tierConfigs[t].feeDiscountBps;
+        return 0;
     }
 
     /// @notice Check if user has priority queue access
     function hasPriorityAccess(address user) external view returns (bool) {
         Tier t = stakes[user].tier;
-        if (t == Tier.NONE) return false;
-        return tierConfigs[t].priorityQueue;
+        if (t != Tier.NONE) return tierConfigs[t].priorityQueue;
+        return false;
     }
 
     /// @notice Get curation boost multiplier for a user
     function getCurationBoost(address user) external view returns (uint16) {
         Tier t = stakes[user].tier;
-        if (t == Tier.NONE) return 100; // 1x base
-        return tierConfigs[t].curationBoost;
+        if (t != Tier.NONE) return tierConfigs[t].curationBoost;
+        return 100; // 1x base
     }
 
     /// @notice Check if unstake would incur a penalty
