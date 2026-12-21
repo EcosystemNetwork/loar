@@ -51,31 +51,67 @@ export function EffectsGallery({
 
       <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1">
         {items.map((t) => (
-          <button
+          <EffectCard
             key={t.id}
-            type="button"
+            effect={t}
+            active={activeId === t.id}
             disabled={disabled}
-            onClick={() => onPick(t)}
-            title={`${t.blurb} — pick a photo to start`}
-            className={cn(
-              'group relative flex h-24 w-32 shrink-0 snap-start flex-col justify-end overflow-hidden rounded-xl border border-border/60 bg-gradient-to-br p-2 text-left transition-all',
-              'hover:-translate-y-0.5 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50',
-              t.gradient,
-              activeId === t.id && 'ring-2 ring-primary'
-            )}
-          >
-            <span className="absolute right-1.5 top-1.5 rounded-full bg-black/40 p-1 text-white/80">
-              {t.mode === 'video' ? (
-                <Film className="h-3 w-3" />
-              ) : (
-                <ImageIcon className="h-3 w-3" />
-              )}
-            </span>
-            <span className="text-xs font-semibold leading-tight text-foreground">{t.name}</span>
-            <span className="truncate text-[10px] text-foreground/70">{t.blurb}</span>
-          </button>
+            onPick={onPick}
+          />
         ))}
       </div>
     </section>
+  );
+}
+
+function EffectCard({
+  effect,
+  active,
+  disabled,
+  onPick,
+}: {
+  effect: EffectTemplate;
+  active: boolean;
+  disabled?: boolean;
+  onPick: (effect: EffectTemplate) => void;
+}) {
+  const [previewFailed, setPreviewFailed] = useState(false);
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => onPick(effect)}
+      title={`${effect.blurb} — pick a photo to start`}
+      className={cn(
+        'group relative flex h-24 w-32 shrink-0 snap-start flex-col justify-end overflow-hidden rounded-xl border border-border/60 bg-gradient-to-br p-2 text-left transition-all',
+        'hover:-translate-y-0.5 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50',
+        effect.gradient,
+        active && 'ring-2 ring-primary'
+      )}
+    >
+      {!previewFailed && (
+        <img
+          src={effect.image}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-110"
+          onError={() => setPreviewFailed(true)}
+        />
+      )}
+      <span className="absolute right-1.5 top-1.5 z-[2] rounded-full bg-black/50 p-1 text-white/90 shadow-sm">
+        {effect.mode === 'video' ? <Film className="h-3 w-3" /> : <ImageIcon className="h-3 w-3" />}
+      </span>
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/85 via-black/50 to-transparent px-2 pb-2 pt-8">
+        <span className="block text-xs font-semibold leading-tight text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
+          {effect.name}
+        </span>
+        <span className="block truncate text-[10px] text-white/85 drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
+          {effect.blurb}
+        </span>
+      </span>
+    </button>
   );
 }
