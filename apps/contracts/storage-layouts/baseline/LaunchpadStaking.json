@@ -137,7 +137,7 @@
       "type": "t_uint16"
     },
     {
-      "astId": 4326,
+      "astId": 4346,
       "contract": "src/revenue/LaunchpadStaking.sol:LaunchpadStaking",
       "label": "__gap",
       "offset": 0,
@@ -145,7 +145,7 @@
       "type": "t_array(t_uint256)45_storage"
     },
     {
-      "astId": 206,
+      "astId": 209,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initialized",
       "offset": 0,
@@ -153,7 +153,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_uint64"
     },
     {
-      "astId": 207,
+      "astId": 210,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initializing",
       "offset": 8,
@@ -161,7 +161,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_bool"
     },
     {
-      "astId": 208,
+      "astId": 211,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/access/OwnableUpgradeable.sol:OwnableUpgradeable",
       "label": "openzeppelin.storage.Ownable._owner",
       "offset": 0,
@@ -169,7 +169,7 @@
       "type": "erc7201(openzeppelin.storage.Ownable)::t_address"
     },
     {
-      "astId": 210,
+      "astId": 213,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
       "label": "openzeppelin.storage.ReentrancyGuard._status",
       "offset": 0,
@@ -177,7 +177,7 @@
       "type": "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256"
     },
     {
-      "astId": 209,
+      "astId": 212,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/PausableUpgradeable.sol:PausableUpgradeable",
       "label": "openzeppelin.storage.Pausable._paused",
       "offset": 0,

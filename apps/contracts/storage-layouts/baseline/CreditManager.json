@@ -1,15 +1,15 @@
 {
   "storage": [
     {
-      "astId": 2439,
+      "astId": 2524,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "loarToken",
       "offset": 0,
       "slot": "0",
-      "type": "t_contract(IERC20)767"
+      "type": "t_contract(IERC20)850"
     },
     {
-      "astId": 2441,
+      "astId": 2526,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "platform",
       "offset": 0,
@@ -17,7 +17,7 @@
       "type": "t_address"
     },
     {
-      "astId": 2443,
+      "astId": 2528,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "treasury",
       "offset": 0,
@@ -25,15 +25,15 @@
       "type": "t_address"
     },
     {
-      "astId": 2446,
+      "astId": 2531,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "paymentRouter",
       "offset": 0,
       "slot": "3",
-      "type": "t_contract(IPaymentRouter)2379"
+      "type": "t_contract(IPaymentRouter)2462"
     },
     {
-      "astId": 2448,
+      "astId": 2533,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "nextPackageId",
       "offset": 0,
@@ -41,23 +41,23 @@
       "type": "t_uint256"
     },
     {
-      "astId": 2453,
+      "astId": 2538,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "packages",
       "offset": 0,
       "slot": "5",
-      "type": "t_mapping(t_uint256,t_struct(CreditPackage)2427_storage)"
+      "type": "t_mapping(t_uint256,t_struct(CreditPackage)2512_storage)"
     },
     {
-      "astId": 2458,
+      "astId": 2543,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "userCredits",
       "offset": 0,
       "slot": "6",
-      "type": "t_mapping(t_address,t_struct(UserCredits)2436_storage)"
+      "type": "t_mapping(t_address,t_struct(UserCredits)2521_storage)"
     },
     {
-      "astId": 2462,
+      "astId": 2547,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "holderDiscountBps",
       "offset": 0,
@@ -65,7 +65,7 @@
       "type": "t_mapping(t_address,t_uint16)"
     },
     {
-      "astId": 2466,
+      "astId": 2551,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "generationCosts",
       "offset": 0,
@@ -73,7 +73,7 @@
       "type": "t_mapping(t_bytes32,t_uint256)"
     },
     {
-      "astId": 2468,
+      "astId": 2553,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "dailyGrantLimit",
       "offset": 0,
@@ -81,7 +81,7 @@
       "type": "t_uint256"
     },
     {
-      "astId": 2470,
+      "astId": 2555,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "grantedToday",
       "offset": 0,
@@ -89,7 +89,7 @@
       "type": "t_uint256"
     },
     {
-      "astId": 2472,
+      "astId": 2557,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "currentGrantDay",
       "offset": 0,
@@ -97,7 +97,7 @@
       "type": "t_uint256"
     },
     {
-      "astId": 2474,
+      "astId": 2559,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "maxGrantPerUser",
       "offset": 0,
@@ -105,7 +105,7 @@
       "type": "t_uint256"
     },
     {
-      "astId": 2479,
+      "astId": 2564,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "grantedPerUser",
       "offset": 0,
@@ -113,7 +113,7 @@
       "type": "t_mapping(t_address,t_uint256)"
     },
     {
-      "astId": 3632,
+      "astId": 3794,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "__gap",
       "offset": 0,
@@ -121,7 +121,7 @@
       "type": "t_array(t_uint256)48_storage"
     },
     {
-      "astId": 200,
+      "astId": 207,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initialized",
       "offset": 0,
@@ -129,7 +129,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_uint64"
     },
     {
-      "astId": 201,
+      "astId": 208,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initializing",
       "offset": 8,
@@ -137,7 +137,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_bool"
     },
     {
-      "astId": 202,
+      "astId": 209,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/access/OwnableUpgradeable.sol:OwnableUpgradeable",
       "label": "openzeppelin.storage.Ownable._owner",
       "offset": 0,
@@ -145,7 +145,7 @@
       "type": "erc7201(openzeppelin.storage.Ownable)::t_address"
     },
     {
-      "astId": 204,
+      "astId": 211,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
       "label": "openzeppelin.storage.ReentrancyGuard._status",
       "offset": 0,
@@ -153,7 +153,7 @@
       "type": "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256"
     },
     {
-      "astId": 203,
+      "astId": 210,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/PausableUpgradeable.sol:PausableUpgradeable",
       "label": "openzeppelin.storage.Pausable._paused",
       "offset": 0,
@@ -208,22 +208,22 @@
       "label": "bytes32",
       "numberOfBytes": "32"
     },
-    "t_contract(IERC20)767": {
+    "t_contract(IERC20)850": {
       "encoding": "inplace",
       "label": "contract IERC20",
       "numberOfBytes": "20"
     },
-    "t_contract(IPaymentRouter)2379": {
+    "t_contract(IPaymentRouter)2462": {
       "encoding": "inplace",
       "label": "contract IPaymentRouter",
       "numberOfBytes": "20"
     },
-    "t_mapping(t_address,t_struct(UserCredits)2436_storage)": {
+    "t_mapping(t_address,t_struct(UserCredits)2521_storage)": {
       "encoding": "mapping",
       "key": "t_address",
       "label": "mapping(address => struct CreditManager.UserCredits)",
       "numberOfBytes": "32",
-      "value": "t_struct(UserCredits)2436_storage"
+      "value": "t_struct(UserCredits)2521_storage"
     },
     "t_mapping(t_address,t_uint16)": {
       "encoding": "mapping",
@@ -246,25 +246,25 @@
       "numberOfBytes": "32",
       "value": "t_uint256"
     },
-    "t_mapping(t_uint256,t_struct(CreditPackage)2427_storage)": {
+    "t_mapping(t_uint256,t_struct(CreditPackage)2512_storage)": {
       "encoding": "mapping",
       "key": "t_uint256",
       "label": "mapping(uint256 => struct CreditManager.CreditPackage)",
       "numberOfBytes": "32",
-      "value": "t_struct(CreditPackage)2427_storage"
+      "value": "t_struct(CreditPackage)2512_storage"
     },
     "t_string_storage": {
       "encoding": "bytes",
       "label": "string",
       "numberOfBytes": "32"
     },
-    "t_struct(CreditPackage)2427_storage": {
+    "t_struct(CreditPackage)2512_storage": {
       "encoding": "inplace",
       "label": "struct CreditManager.CreditPackage",
       "numberOfBytes": "224",
       "members": [
         {
-          "astId": 2414,
+          "astId": 2499,
           "contract": "src/revenue/CreditManager.sol:CreditManager",
           "label": "id",
           "offset": 0,
@@ -272,7 +272,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 2416,
+          "astId": 2501,
           "contract": "src/revenue/CreditManager.sol:CreditManager",
           "label": "name",
           "offset": 0,
@@ -280,7 +280,7 @@
           "type": "t_string_storage"
         },
         {
-          "astId": 2418,
+          "astId": 2503,
           "contract": "src/revenue/CreditManager.sol:CreditManager",
           "label": "credits",
           "offset": 0,
@@ -288,7 +288,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 2420,
+          "astId": 2505,
           "contract": "src/revenue/CreditManager.sol:CreditManager",
           "label": "priceWei",
           "offset": 0,
@@ -296,7 +296,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 2422,
+          "astId": 2507,
           "contract": "src/revenue/CreditManager.sol:CreditManager",
           "label": "priceLoar",
           "offset": 0,
@@ -304,7 +304,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 2424,
+          "astId": 2509,
           "contract": "src/revenue/CreditManager.sol:CreditManager",
           "label": "bonusCredits",
           "offset": 0,
@@ -312,7 +312,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 2426,
+          "astId": 2511,
           "contract": "src/revenue/CreditManager.sol:CreditManager",
           "label": "active",
           "offset": 0,
@@ -321,13 +321,13 @@
         }
       ]
     },
-    "t_struct(UserCredits)2436_storage": {
+    "t_struct(UserCredits)2521_storage": {
       "encoding": "inplace",
       "label": "struct CreditManager.UserCredits",
       "numberOfBytes": "128",
       "members": [
         {
-          "astId": 2429,
+          "astId": 2514,
           "contract": "src/revenue/CreditManager.sol:CreditManager",
           "label": "balance",
           "offset": 0,
@@ -335,7 +335,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 2431,
+          "astId": 2516,
           "contract": "src/revenue/CreditManager.sol:CreditManager",
           "label": "totalPurchased",
           "offset": 0,
@@ -343,7 +343,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 2433,
+          "astId": 2518,
           "contract": "src/revenue/CreditManager.sol:CreditManager",
           "label": "totalSpent",
           "offset": 0,
@@ -351,7 +351,7 @@
           "type": "t_uint256"
         },
         {
-          "astId": 2435,
+          "astId": 2520,
           "contract": "src/revenue/CreditManager.sol:CreditManager",
           "label": "totalBonusReceived",
           "offset": 0,

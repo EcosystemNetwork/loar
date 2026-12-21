@@ -414,6 +414,13 @@ export const marketplaceRouter = router({
       const { onBehalfOfUid, ...licenseInput } = input;
       const { actingUid } = await resolveActingUid(ctx.user.uid, onBehalfOfUid, 'marketplace');
 
+      if (BigInt(licenseInput.fee) <= 0n) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Canon license fee must be greater than zero',
+        });
+      }
+
       const subDoc = await submissionsCol().doc(licenseInput.submissionId).get();
       if (!subDoc.exists) throw new Error('Submission not found');
       const sub = subDoc.data()!;

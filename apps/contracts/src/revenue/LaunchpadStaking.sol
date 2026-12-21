@@ -242,14 +242,10 @@ contract LaunchpadStaking is
         StakeInfo storage s = stakes[msg.sender];
         Tier oldTier = s.tier;
 
-        // STAKE-01 fix: Update stakedAt on each deposit using weighted average
-        // to prevent lock-period bypass via small seed deposits
-        if (s.stakedAt == 0) {
-            s.stakedAt = block.timestamp;
-        } else {
-            // Weighted average: new stakedAt = (oldAmount * oldStakedAt + newAmount * now) / totalAmount
-            s.stakedAt = (s.amount * s.stakedAt + amount * block.timestamp) / (s.amount + amount);
-        }
+        // STAKE-01 / STAKE-02: weighted-average stakedAt, with the old timestamp
+        // clamped so an aged seed cannot carry a fully unlocked clock onto a
+        // large top-up and skip minLockPeriod.
+        s.stakedAt = _weightedStakedAt(s.amount, s.stakedAt, amount);
 
         s.amount += amount;
         s.lastClaimAt = block.timestamp;
@@ -340,15 +336,10 @@ contract LaunchpadStaking is
             }
         }
 
-        // STAKE-01 fix: Update stakedAt on each deposit using weighted average
-        // to prevent lock-period bypass via small seed deposits
-        if (us.stakedAt == 0) {
-            us.stakedAt = block.timestamp;
-        } else {
-            // Weighted average: new stakedAt = (oldAmount * oldStakedAt + newAmount * now) / totalAmount
-            us.stakedAt =
-                (us.amount * us.stakedAt + amount * block.timestamp) / (us.amount + amount);
-        }
+        // STAKE-01 / STAKE-02: weighted-average stakedAt, with the old timestamp
+        // clamped so an aged seed cannot carry a fully unlocked clock onto a
+        // large top-up and skip minLockPeriod.
+        us.stakedAt = _weightedStakedAt(us.amount, us.stakedAt, amount);
 
         us.amount += amount;
         us.rewardDebt = us.amount * pool.accRewardPerShare / 1e18;
@@ -524,6 +515,21 @@ contract LaunchpadStaking is
 
     // ── Internal ────────────────────────────────────────────────
 
+    /// @dev Weighted-average stake timestamp. `oldStakedAt` is clamped to
+    ///      `max(oldStakedAt, now - minLockPeriod)` so a fully aged seed cannot
+    ///      unlock a subsequent top-up before the lock window elapses.
+    function _weightedStakedAt(uint256 oldAmount, uint256 oldStakedAt, uint256 added)
+        internal
+        view
+        returns (uint256)
+    {
+        if (oldStakedAt == 0 || oldAmount == 0) return block.timestamp;
+        uint256 lock = minLockPeriod;
+        uint256 floorTs = block.timestamp > lock ? block.timestamp - lock : 0;
+        if (oldStakedAt < floorTs) oldStakedAt = floorTs;
+        return (oldAmount * oldStakedAt + added * block.timestamp) / (oldAmount + added);
+    }
+
     function _calculateTier(uint256 amount) internal view returns (Tier) {
         if (amount >= tierConfigs[Tier.DIAMOND].minStake) return Tier.DIAMOND;
         if (amount >= tierConfigs[Tier.GOLD].minStake) return Tier.GOLD;
@@ -619,13 +625,16 @@ contract LaunchpadStaking is
         emit DistributorChanged(who, allowed);
     }
 
-    /// @notice Hard floor for the per-distribution cap (bps of pool). SC-3:
-    ///         was previously admin-settable to 0, which enabled a mempool
-    ///         sandwich: stake 1 wei, wait for a large distribution, claim,
-    ///         and unstake paying only the flat penalty. Clamping the minimum
-    ///         to 100 bps (1% of pool) guarantees a sandwicher cannot absorb
-    ///         more than that fraction in one shot.
-    uint16 public constant MIN_MAX_REWARD_BPS = 100; // 1%
+    /// @notice Minimum allowed value for `maxRewardBpsPerDistribution`.
+    ///         This is a FLOOR on the configurable cap, not the cap itself:
+    ///         100 bps means the owner cannot set the per-distribution ceiling
+    ///         below 1% of pool TVL. SC-3 previously allowed 0, which disabled
+    ///         the sandwich bound entirely.
+    uint16 public constant MIN_MAX_REWARD_BPS = 100; // 1% floor
+    /// @notice Maximum allowed value for `maxRewardBpsPerDistribution`.
+    ///         500 bps (5%) matches the default early-unstake penalty so a
+    ///         sandwich attacker cannot extract more than the penalty.
+    uint16 public constant MAX_MAX_REWARD_BPS = 500; // 5% ceiling
     /// @notice Hard floor for per-pool distribution cooldown. SC-3: admin could
     ///         previously set this to 0. We now require at least a 1-block
     ///         gap so two distributions can never land in the same block as
@@ -638,15 +647,16 @@ contract LaunchpadStaking is
     /// @notice Configure the sandwich-mitigation guards for distributions.
     /// @param newMinInterval Min blocks between distributions to a single pool.
     /// @param newMaxRewardBps Max distribution size as fraction of pool (bps).
-    /// @dev SC-3: both parameters have hard floors now; passing 0 reverts.
-    ///      This closes the sandwich attack surface regardless of admin key
-    ///      posture (compromised owner key, misconfigured multisig, etc.).
+    /// @dev SC-3: `newMaxRewardBps` is bounded to
+    ///      [`MIN_MAX_REWARD_BPS`, `MAX_MAX_REWARD_BPS`] (1%–5% of pool).
+    ///      Passing 0 reverts. The previous 10_000 (100%) ceiling let an
+    ///      owner disable the sandwich bound the floor was meant to preserve.
     function setDistributionGuard(uint256 newMinInterval, uint16 newMaxRewardBps)
         external
         onlyOwner
     {
         require(newMaxRewardBps >= MIN_MAX_REWARD_BPS, "Max bps below floor");
-        require(newMaxRewardBps <= 10_000, "Max bps > 100%");
+        require(newMaxRewardBps <= MAX_MAX_REWARD_BPS, "Max bps above ceiling");
         require(newMinInterval >= MIN_DISTRIBUTION_INTERVAL_FLOOR, "Interval below floor");
         require(newMinInterval <= 100_000, "Interval too large");
         minDistributionInterval = newMinInterval;
