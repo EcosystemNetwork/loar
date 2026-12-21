@@ -1,3 +1,7 @@
+/**
+ * Dialog for reporting content to moderators (spam, copyright,
+ * impersonation, offensive, other).
+ */
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';

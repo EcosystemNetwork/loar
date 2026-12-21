@@ -3150,9 +3150,27 @@ export const generationRouter = router({
       return result;
     }),
 
-  getStatus: publicProcedure.input(z.object({ id: z.string().min(1) })).query(async ({ input }) => {
-    return await falService.getGenerationStatus(input.id);
-  }),
+  /**
+   * Legacy status shape for a generation, read from its saved record. Owner only.
+   * New clients should use `jobStatus`.
+   */
+  getStatus: protectedProcedure
+    .input(z.object({ id: z.string().min(1) }))
+    .query(async ({ input, ctx }) => {
+      const doc = await generationsCol().doc(input.id).get();
+      const d = doc.data();
+      // Same answer for missing and someone else's, so ids can't be probed.
+      if (!doc.exists || d?.userId !== ctx.user.uid) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Generation not found' });
+      }
+      return {
+        id: doc.id,
+        status: (d?.status ?? 'queued') as string,
+        videoUrl: (d?.permanentVideoUrl ?? d?.videoUrl) as string | undefined,
+        error:
+          d?.status === 'failed' ? ((d.failureReason ?? 'Generation failed') as string) : undefined,
+      };
+    }),
 });
 
 // ── Fallback Helper ───────────────────────────────────────────────────

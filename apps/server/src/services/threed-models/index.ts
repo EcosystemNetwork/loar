@@ -1,3 +1,7 @@
+/**
+ * Public entry point for the 3D model catalog (text/image-to-3D, rigging,
+ * animation): registry and dispatch.
+ */
 export * from './types';
 export {
   THREED_MODELS,

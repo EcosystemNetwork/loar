@@ -1,3 +1,4 @@
+/** Searchable dropdown for picking which universe the wiki is showing. */
 import { useMemo, useState } from 'react';
 import { ChevronDown, Globe, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';

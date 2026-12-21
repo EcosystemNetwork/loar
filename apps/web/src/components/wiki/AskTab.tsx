@@ -1,3 +1,7 @@
+/**
+ * Wiki "Ask" tab: ask a question about a universe in plain language and get
+ * an AI answer grounded in its wiki entities, with source citations.
+ */
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';

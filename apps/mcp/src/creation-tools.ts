@@ -5,11 +5,14 @@
 import type { LoarClient } from './loar-client.js';
 import type { ToolDefinition } from './tools.js';
 
+/** Genre presets the server knows; loar_list_presets returns what each one sets. */
 const PRESET_ENUM = ['ugc', 'kids-stories', 'anime', 'sci-fi'] as const;
 
+/** Prefix for paid tools' descriptions, telling the agent to get cost approval first. */
 const PAID =
   "PAID. Call loar_estimate_cost and get the user's explicit approval before calling this. Pass clientToken ([A-Za-z0-9_-]{16,128}) so a retry does not double-charge.";
 
+/** Accept an array or comma-separated string; returns at most `max` items, or undefined if empty. */
 function stringList(value: unknown, max = 5): string[] | undefined {
   if (Array.isArray(value)) {
     const items = value.filter(
@@ -61,6 +64,7 @@ const listModels: ToolDefinition = {
     idempotentHint: true,
     openWorldHint: false,
   },
+  // Each catalog lives on its own router, so query only the ones asked for.
   handler: async (client, args) => {
     const kind = typeof args.kind === 'string' ? args.kind : 'all';
     const out: Record<string, unknown> = {};
@@ -109,6 +113,8 @@ const estimateCost: ToolDefinition = {
     openWorldHint: false,
   },
   handler: async (client, args) => {
+    // Naming a model prices that model; otherwise video and image price the
+    // router's automatic choice.
     const kind = args.kind;
     const model = typeof args.model === 'string' ? args.model : undefined;
     let estimate: unknown;
@@ -141,6 +147,7 @@ const estimateCost: ToolDefinition = {
     } else {
       throw new Error('kind must be video, image, audio, or editing');
     }
+    // The balance is a bonus: if it can't be read, still return the estimate.
     let balance: unknown = null;
     try {
       balance = await client.query('credits.getBalance', {});
@@ -298,6 +305,7 @@ const dubVideo: ToolDefinition = {
     required: ['videoUrl'],
   },
   handler: async (client, args) => {
+    // The first line needs both a voice and text; otherwise start with no lines.
     const scriptLines =
       typeof args.voiceId === 'string' && typeof args.text === 'string'
         ? [
@@ -335,6 +343,7 @@ const createEpisode: ToolDefinition = {
     required: ['universeId', 'title', 'clips'],
   },
   handler: async (client, args) => {
+    // The schema asks for a JSON string, but a real array works too.
     const clips = typeof args.clips === 'string' ? JSON.parse(args.clips) : args.clips;
     return client.mutate('episodes.create', {
       universeId: args.universeId,
@@ -368,6 +377,8 @@ const generateEpisodeFromScript: ToolDefinition = {
   },
   handler: async (client, args) => {
     const model = typeof args.model === 'string' ? args.model : undefined;
+    // This endpoint isn't sent the genre preset, so only its visual style carries
+    // over. An explicit stylePreset wins.
     const presetStyle: Record<string, string> = {
       ugc: 'documentary',
       'kids-stories': 'ghibli',
@@ -432,6 +443,7 @@ const getUploadUrl: ToolDefinition = {
       contentType: args.contentType,
       sizeBytes: args.sizeBytes,
     });
+    // The server may return a relative path; make it absolute for the caller.
     const uploadUrl = granted.uploadUrl.startsWith('http')
       ? granted.uploadUrl
       : `${client.baseUrl}${granted.uploadUrl}`;
@@ -468,6 +480,7 @@ const generateMusic: ToolDefinition = {
   },
 };
 
+/** Added to the full tool list in tools.ts. */
 export const CREATION_TOOLS: ToolDefinition[] = [
   listPresets,
   listModels,

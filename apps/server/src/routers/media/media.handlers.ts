@@ -1,3 +1,7 @@
+/**
+ * Firestore operations for media attachments: create, list by target or
+ * creator, variants and versions, update, reorder and delete.
+ */
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import type { MediaAttachment, CreateAttachmentInput, UpdateAttachmentInput } from './media.types';

@@ -141,10 +141,9 @@ describe('image router', () => {
 });
 
 describe('generation router', () => {
-  it('getStatus is public', async () => {
+  it('getStatus rejects unauthenticated callers', async () => {
     const caller = createPublicCaller();
-    const result = await caller.generation.getStatus({ id: 'test-id' });
-    expect(result).toBeDefined();
+    await expect(caller.generation.getStatus({ id: 'test-id' })).rejects.toThrow(TRPCError);
   });
 });
 

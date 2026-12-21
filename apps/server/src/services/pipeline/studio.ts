@@ -44,15 +44,22 @@ import {
 } from '../../lib/offchain-nodes';
 import { getStorageManager } from '../storage';
 
+/** Owner id used on pipeline records: wallet addresses are lowercased, other uids kept as-is. */
 export function pipelineOwnerId(uid: string): string {
   return isEvmAddress(uid) ? uid.toLowerCase() : uid;
 }
 
+/** Firestore handle, or a PipelineError if Firebase isn't configured. */
 function requireDb() {
   if (!db) throw new PipelineError('INTERNAL_SERVER_ERROR', 'Firebase is not configured');
   return db;
 }
 
+/**
+ * Validate a caller-supplied URL: must pass the SSRF guard (no private/internal
+ * hosts) and use https. Returns the normalized URL; `label` names the field in
+ * the error message.
+ */
 export function assertHttpsUrl(value: string, label = 'url'): string {
   let parsed: URL;
   try {
@@ -67,6 +74,10 @@ export function assertHttpsUrl(value: string, label = 'url'): string {
   return parsed.toString();
 }
 
+/**
+ * Load a universe and confirm `uid` can administer it (creator or Safe signer).
+ * Throws NOT_FOUND / FORBIDDEN; returns the universe document data.
+ */
 export async function assertUniverseOwner(
   universeId: string,
   uid: string
@@ -79,6 +90,11 @@ export async function assertUniverseOwner(
   return { id: doc.id, ...(doc.data() as Record<string, unknown>) };
 }
 
+/**
+ * Run `fn` at most once per (owner, op, token). The first result is stored in
+ * `pipelineIdempotency` and returned unchanged on retries, so a client that
+ * resends after a timeout doesn't create duplicates. No token = no dedupe.
+ */
 export async function withIdempotency<T>(
   ownerUid: string,
   op: string,
@@ -86,6 +102,7 @@ export async function withIdempotency<T>(
   fn: () => Promise<T>
 ): Promise<T> {
   if (!token) return fn();
+  // Hash the key so the doc id is fixed-length and doesn't leak the token.
   const id = createHash('sha256').update(`${ownerUid}\n${op}\n${token}`).digest('hex');
   const ref = requireDb().collection('pipelineIdempotency').doc(id);
   const existing = await ref.get();
@@ -115,6 +132,10 @@ export interface CreateStudioUniverseInput {
   clientToken?: string;
 }
 
+/**
+ * Create a private, off-chain "studio" universe (id `studio_<uuid>`). Every
+ * on-chain field is null; `pipeline` holds the channel, seed and presets.
+ */
 export async function createStudioUniverse(uid: string, input: CreateStudioUniverseInput) {
   const owner = pipelineOwnerId(uid);
   return withIdempotency(owner, 'createUniverse', input.clientToken, async () => {
@@ -168,6 +189,7 @@ export async function createStudioUniverse(uid: string, input: CreateStudioUnive
   });
 }
 
+/** Shape a raw universe document into the API response, tolerating missing/odd fields. */
 export function summarizeUniverse(id: string, data: Record<string, unknown>) {
   const pipeline = (data.pipeline ?? {}) as Record<string, unknown>;
   return {
@@ -188,6 +210,7 @@ export function summarizeUniverse(id: string, data: Record<string, unknown>) {
   };
 }
 
+/** Universes created by `uid` (max 100). */
 export async function listOwnedUniverses(uid: string) {
   const owner = pipelineOwnerId(uid);
   const snap = await requireDb()
@@ -198,6 +221,11 @@ export async function listOwnedUniverses(uid: string) {
   return snap.docs.map((doc) => summarizeUniverse(doc.id, doc.data() as Record<string, unknown>));
 }
 
+/**
+ * One entity in an upsertCanon request. `clientKey` is the caller's own id for
+ * it, used to link parents and relations within the same request before real
+ * Firestore ids exist.
+ */
 export interface CanonEntityInput {
   clientKey: string;
   name: string;
@@ -211,6 +239,7 @@ export interface CanonEntityInput {
   identityStrength?: number;
 }
 
+/** Art direction for a universe; saved as a `style_pack` entity plus gen config. */
 export interface CanonStyleInput {
   name?: string;
   basePreset?: string;
@@ -277,6 +306,7 @@ export function prepareEntityMedia(entity: {
   };
 }
 
+/** Default reference slot for an entity kind (places → environment, items → prop, ...). */
 function inferSlot(kind: string): ReferenceSlot {
   if (kind === 'place') return 'environment';
   if (kind === 'thing' || kind === 'vehicle' || kind === 'technology') return 'prop';
@@ -284,6 +314,12 @@ function inferSlot(kind: string): ReferenceSlot {
   return 'character';
 }
 
+/**
+ * Write a universe's canon in one call: entities (with reference images and
+ * identity locks), parent links, relations, the style pack, lore rules and the
+ * generation seed. Partial failures don't abort the batch: each entity and
+ * relation row carries its own `error` so the caller can see what to retry.
+ */
 export async function upsertCanon(uid: string, input: UpsertCanonInput) {
   const owner = pipelineOwnerId(uid);
   const universeId = normalizeUniverseId(input.universeId);
@@ -299,6 +335,7 @@ export async function upsertCanon(uid: string, input: UpsertCanonInput) {
     }> = [];
     const idByKey = new Map<string, string>();
 
+    // Pass 1: create every entity and remember clientKey → Firestore id.
     for (const entity of input.entities ?? []) {
       let createdId: string | undefined;
       try {
@@ -346,6 +383,7 @@ export async function upsertCanon(uid: string, input: UpsertCanonInput) {
       }
     }
 
+    // Pass 2: now that all ids exist, link children to their parents.
     for (const entity of input.entities ?? []) {
       if (!entity.parentClientKey) continue;
       const id = idByKey.get(entity.clientKey);
@@ -362,6 +400,7 @@ export async function upsertCanon(uid: string, input: UpsertCanonInput) {
       }
     }
 
+    // Pass 3: relations, which may only reference entities from this request.
     const relations: Array<{ sourceId?: string; targetId?: string; type: string; error?: string }> =
       [];
     for (const relation of input.relations ?? []) {
@@ -397,6 +436,8 @@ export async function upsertCanon(uid: string, input: UpsertCanonInput) {
       }
     }
 
+    // Style: create the style_pack entity, point the universe at it, and copy
+    // the prompt settings into universeGenConfigs, which generation reads.
     let stylePackEntityId: string | null = null;
     let styleError: string | undefined;
     if (input.style) {
@@ -458,6 +499,7 @@ export async function upsertCanon(uid: string, input: UpsertCanonInput) {
         styleError = err instanceof Error ? err.message : 'Failed to save style';
       }
     } else if (input.loreRules) {
+      // No style given, but lore rules still need to reach the gen config.
       await requireDb().collection('universeGenConfigs').doc(universeId).set(
         {
           universeAddress: universeId,
@@ -484,6 +526,10 @@ export async function upsertCanon(uid: string, input: UpsertCanonInput) {
   });
 }
 
+/**
+ * A universe's canon entities (max 200) with reference bundles and visual
+ * descriptors flattened for API callers.
+ */
 export async function listCanon(universeId: string) {
   const id = normalizeUniverseId(universeId);
   const snap = await requireDb()
@@ -544,6 +590,7 @@ async function reserveNodeIds(universeId: string, count: number): Promise<number
   });
 }
 
+/** An episode as an ordered list of scenes; each scene becomes one story node. */
 export interface CreateEpisodeInput {
   universeId: string;
   title: string;
@@ -552,6 +599,11 @@ export interface CreateEpisodeInput {
   clientToken?: string;
 }
 
+/**
+ * Create an episode: reserve a block of node ids, write each scene as an
+ * off-chain story node linked to the previous one (a straight chain), then
+ * write the episode doc. Media is attached later with registerAsset.
+ */
 export async function createEpisode(uid: string, input: CreateEpisodeInput) {
   const owner = pipelineOwnerId(uid);
   const universeId = normalizeUniverseId(input.universeId);
@@ -583,6 +635,7 @@ export async function createEpisode(uid: string, input: CreateEpisodeInput) {
           universeId,
           nodeId,
           creator: owner,
+          // Placeholder hash until a clip is registered for this scene.
           contentHash: keccak256(toBytes('')),
           plotHash: keccak256(toBytes(scene.description)),
           videoUrl: '',
@@ -636,6 +689,7 @@ export async function createEpisode(uid: string, input: CreateEpisodeInput) {
   });
 }
 
+/** Fetch an episode, checking that `uid` owns its universe. */
 export async function getEpisodeForOwner(uid: string, episodeId: string) {
   const doc = await requireDb().collection('episodes').doc(episodeId).get();
   if (!doc.exists) throw new PipelineError('NOT_FOUND', 'Episode not found');
@@ -645,6 +699,7 @@ export async function getEpisodeForOwner(uid: string, episodeId: string) {
   return { id: doc.id, ...data, creatorId: data.creatorId, universeId };
 }
 
+/** Episodes in a universe (max 50), owner only. */
 export async function listEpisodes(uid: string, universeId: string) {
   const id = normalizeUniverseId(universeId);
   await assertUniverseOwner(id, uid);
@@ -667,6 +722,7 @@ export async function listEpisodes(uid: string, universeId: string) {
   });
 }
 
+/** Maps a reference-bundle slot to the matching visual-descriptor role. */
 const SLOT_TO_DESCRIPTOR: Record<ReferenceSlot, DescriptorReferenceRole> = {
   character: 'identity',
   outfit: 'outfit',
@@ -675,6 +731,10 @@ const SLOT_TO_DESCRIPTOR: Record<ReferenceSlot, DescriptorReferenceRole> = {
   style: 'emblem',
 };
 
+/**
+ * A generated or external file to attach: a still, clip or voice sample. Give
+ * either an https `url` or the bytes in `dataBase64` (max 12MB).
+ */
 export interface RegisterAssetInput {
   universeId: string;
   kind: 'still' | 'clip' | 'voice';
@@ -726,6 +786,16 @@ export async function uploadPipelineBytes(
   return { url, contentHash: manifest.contentHash, bytes: buffer.length };
 }
 
+/**
+ * Attach a finished asset to the universe. What happens depends on `kind`:
+ * - still: added to each entity's reference bundle and visual descriptor
+ *   (and becomes the portrait if asked, or if the entity has none);
+ * - voice: saved as each entity's voice sample;
+ * - clip/voice with a nodeId: written onto that scene node and the episode's
+ *   clip list.
+ * Every asset is also logged in `pipelineAssets` and added to the gallery
+ * as unlisted content.
+ */
 export async function registerAsset(uid: string, input: RegisterAssetInput) {
   const owner = pipelineOwnerId(uid);
   const universeId = normalizeUniverseId(input.universeId);
@@ -769,6 +839,7 @@ export async function registerAsset(uid: string, input: RegisterAssetInput) {
         const slots: Partial<Record<ReferenceSlot, string[]>> = { ...(current.slots ?? {}) };
         const list = [...(slots[slot] ?? [])];
         if (!list.includes(url)) list.push(url);
+        // Keep only the newest references for the slot.
         slots[slot] = list.slice(-MAX_REFS_PER_SLOT);
         await setReferenceBundle(entityId, {
           slots,
@@ -780,7 +851,10 @@ export async function registerAsset(uid: string, input: RegisterAssetInput) {
           await updateEntity(entityId, { imageUrl: url });
         }
 
+        // Pin the still into the visual descriptor too, so continuity checks
+        // treat it as a creator-approved reference.
         const prior = await getVisualDescriptor(entityId);
+        // Stable id derived from the URL.
         const cid = `pipe_${createHash('sha256').update(url).digest('hex').slice(0, 32)}`;
         const assets = [
           ...(prior?.referenceAssets ?? []),
@@ -821,6 +895,7 @@ export async function registerAsset(uid: string, input: RegisterAssetInput) {
       }
     }
 
+    // Attach to a scene node (and its episode's clip list) when nodeId is given.
     let episodePatched = false;
     if (input.nodeId !== undefined) {
       const nodeSnap = await findOffChainNode(universeId, input.nodeId);
@@ -842,6 +917,7 @@ export async function registerAsset(uid: string, input: RegisterAssetInput) {
       }
       await nodeRef.update(nodePatch);
 
+      // Stills stay on the node; clips and voice also update the episode timeline.
       const episodeId =
         input.episodeId ||
         (typeof node.pipelineEpisodeId === 'string' ? node.pipelineEpisodeId : '');
@@ -937,6 +1013,7 @@ export async function registerAsset(uid: string, input: RegisterAssetInput) {
   });
 }
 
+/** Delete every doc in `collection` where `field == value`, 200 at a time. */
 async function deleteMatching(collection: string, field: string, value: string): Promise<number> {
   const firestore = requireDb();
   let removed = 0;
@@ -971,6 +1048,7 @@ export async function deleteStudioUniverse(uid: string, universeIdRaw: string) {
   await deleteMatching('offChainNodes', 'universeId', universeId);
   await deleteMatching('episodes', 'universeId', universeId);
   await deleteMatching('pipelineAssets', 'universeId', universeId);
+  // Only remove gallery items this owner created; others' content is left alone.
   const content = await firestore.collection('content').where('universeId', '==', universeId).get();
   const owned = content.docs.filter((doc) => doc.data()?.creatorUid === owner);
   for (let i = 0; i < owned.length; i += 200) {

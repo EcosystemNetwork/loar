@@ -1,3 +1,7 @@
+/**
+ * /governance/:universeId page: a universe's DAO. Voting power,
+ * delegation, the proposal list, and creating new proposals.
+ */
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useWalletAuth } from '@/lib/wallet-auth';

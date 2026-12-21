@@ -1,3 +1,7 @@
+/**
+ * Wiki "Relationships" tab: draws a node graph of how a universe's entities
+ * are connected (allies, family, rivals, ...) from entities.universeRelations.
+ */
 import { useMemo } from 'react';
 import { useQuery, useQueries } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';

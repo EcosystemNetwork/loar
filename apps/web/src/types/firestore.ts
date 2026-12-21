@@ -1,3 +1,4 @@
+/** Shape of a universe document as stored in Firestore. */
 export interface FirestoreUniverse {
   id: string;
   name?: string;

@@ -1,3 +1,7 @@
+/**
+ * Wiki "Map" tab: plots a universe's places on a 2D map using each place's
+ * coordinates (x/y, or lng/lat converted to the same grid).
+ */
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { trpcClient } from '@/utils/trpc';
