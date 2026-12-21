@@ -92,4 +92,36 @@ describe('GenerateConsole workspaces', () => {
       'Mentor'
     );
   });
+
+  it('renders a lazy preview image for every style preset', () => {
+    renderConsole();
+    const cinematic = screen.getByTitle(
+      'cinematic lighting, 35mm film, shallow depth of field, color graded'
+    );
+    const preview = cinematic.querySelector('img');
+    expect(preview).toHaveAttribute('src', '/create/styles/cinematic.webp');
+    expect(preview).toHaveAttribute('loading', 'lazy');
+    expect(preview).toHaveAttribute('decoding', 'async');
+    expect(preview).toHaveClass('object-cover');
+
+    const previews = document.querySelectorAll('img[src^="/create/styles/"]');
+    expect(previews).toHaveLength(16);
+  });
+
+  it('keeps the selected ring and falls back to the gradient if a preview fails', () => {
+    renderConsole();
+    const cinematic = screen.getByTitle(
+      'cinematic lighting, 35mm film, shallow depth of field, color graded'
+    );
+    fireEvent.click(cinematic);
+    expect(cinematic).toHaveAttribute('aria-pressed', 'true');
+    expect(cinematic.className).toContain('ring-primary');
+
+    const preview = cinematic.querySelector('img');
+    expect(preview).toBeTruthy();
+    fireEvent.error(preview!);
+    expect(cinematic.querySelector('img')).toBeNull();
+    expect(cinematic.className).toContain('from-slate-700');
+    expect(cinematic.className).toContain('ring-primary');
+  });
 });
