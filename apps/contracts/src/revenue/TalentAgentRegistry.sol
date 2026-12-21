@@ -77,7 +77,7 @@ contract TalentAgentRegistry is
     mapping(bytes32 => Agreement) public agreements;
 
     /// @notice ETH that could not be pushed to a reverting recipient.
-    ///         Recipients pull via `claimPendingETH()`.
+    ///         Recipients pull via `claimPendingETH()` or `claimPendingETHTo()`.
     mapping(address => uint256) public pendingETH;
 
     /// @notice Storage gap reserved for future upgrades. Reduced from 50 to 49
@@ -312,11 +312,19 @@ contract TalentAgentRegistry is
     }
 
     /// @notice Pull ETH that could not be pushed during `routeCommissionETH`.
-    function claimPendingETH() external nonReentrant {
+    function claimPendingETH() external {
+        claimPendingETHTo(msg.sender);
+    }
+
+    /// @notice Pull the caller's deferred ETH to another address. A recipient
+    ///         contract that rejects ETH needs this: paying the caller back
+    ///         would hit the same rejection that deferred the payment.
+    function claimPendingETHTo(address to) public nonReentrant {
+        if (to == address(0)) revert ZeroAddress();
         uint256 amount = pendingETH[msg.sender];
         if (amount == 0) revert NothingToClaim();
         pendingETH[msg.sender] = 0;
-        (bool ok,) = msg.sender.call{value: amount}("");
+        (bool ok,) = to.call{value: amount}("");
         if (!ok) revert TransferFailed();
         emit ETHClaimed(msg.sender, amount);
     }

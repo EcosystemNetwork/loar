@@ -1364,6 +1364,13 @@ function ContentFeedCard({ item }: { item: any }) {
 
 /* ─── Trending hero card ───────────────────────────────────────── */
 
+/** Image-decodable URL. Video and model binaries are not poster stills. */
+function stillUrl(url?: string | null): string | undefined {
+  if (!url) return undefined;
+  if (/\.(mp4|webm|mov|m4v|glb|gltf|fbx)(\?|$)/i.test(url)) return undefined;
+  return url;
+}
+
 function TrendingCard({ item, rank }: { item: any; rank: number }) {
   const openItem = useOpenItem();
   // 3D `mediaUrl` is a .glb/.fbx binary — never an <img> source. Route 3D
@@ -1374,9 +1381,9 @@ function TrendingCard({ item, rank }: { item: any; rank: number }) {
   const inner = (
     <>
       {is3D ? (
-        item.thumbnailUrl ? (
+        stillUrl(item.thumbnailUrl) ? (
           <SmartImage
-            src={item.thumbnailUrl}
+            src={stillUrl(item.thumbnailUrl)}
             alt={item.title || 'Trending'}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
@@ -1398,9 +1405,9 @@ function TrendingCard({ item, rank }: { item: any; rank: number }) {
             <Box className="relative h-8 w-8 text-amber-200/70" />
           </div>
         )
-      ) : item.thumbnailUrl || item.mediaUrl ? (
+      ) : stillUrl(item.thumbnailUrl) || stillUrl(item.mediaUrl) ? (
         <SmartImage
-          src={item.thumbnailUrl || item.mediaUrl}
+          src={stillUrl(item.thumbnailUrl) || stillUrl(item.mediaUrl)}
           alt={item.title || 'Trending'}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
@@ -1564,7 +1571,7 @@ function ThreeDModelCard({ item, onSelect }: { item: any; onSelect: () => void }
             {item.universeId && (
               <p className="text-[10px] text-muted-foreground mb-1 truncate">
                 <Globe className="h-2.5 w-2.5 inline mr-0.5" />
-                {item.universeId.slice(0, 10)}...
+                {item.universeName || `${item.universeId.slice(0, 6)}…${item.universeId.slice(-4)}`}
               </p>
             )}
             <h3 className="font-medium truncate">{item.title || 'Untitled'}</h3>

@@ -184,6 +184,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The shared-GPU tests make sample clips with ffmpeg (production has it
+      # too: apps/server/Dockerfile).
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
       # 3 server tests (likeness-marketplace, likeness-access, persona) hit a
       # real Firestore via `./_real-firebase.ts`, which throws when the
       # emulator at 127.0.0.1:8080 isn't reachable. Start it in the background
@@ -348,11 +353,21 @@ jobs:
         run: pnpm smoke:matrix
 
   # Single required status check — require this in branch protection settings.
-  # It only passes when every parallel job above passes.
+  # It only passes when every job above succeeds. A skipped job counts as a
+  # failure: when `quality` fails, GitHub skips everything that needs it.
   ci-gate:
     name: CI Gate
     needs:
-      [build, web, server-tests, address-registry, indexer-validate, contracts, model-matrix-smoke]
+      [
+        quality,
+        build,
+        web,
+        server-tests,
+        address-registry,
+        indexer-validate,
+        contracts,
+        model-matrix-smoke,
+      ]
     runs-on: ubuntu-latest
     if: always()
     steps:
@@ -360,8 +375,8 @@ jobs:
         run: |
           results='${{ toJSON(needs.*.result) }}'
           echo "Job results: $results"
-          if echo "$results" | grep -q '"failure"\|"cancelled"'; then
-            echo "One or more required jobs failed."
+          if ! echo "$results" | jq -e 'length > 0 and all(. == "success")' > /dev/null; then
+            echo "One or more required jobs failed, were cancelled, or were skipped."
             exit 1
           fi
           echo "All required jobs passed."

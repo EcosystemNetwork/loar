@@ -253,16 +253,22 @@ contract UniverseTest is Test {
     }
 
     function test_setMedia() public {
-        // createNode() is called as address(this), so this Test contract is
-        // the original creator — that satisfies UNIVERSE-01's
-        // `msg.sender == originalCreator` branch even though the root node
-        // was auto-promoted to canon. The previous `vm.prank(msg.sender)` set
-        // the caller to the test runner (not address(this) = creator) and
-        // hit the canon-immutability revert.
-        uint256 id = createNode();
+        // The root node is auto-promoted to canon, so edit a non-canon child.
+        // This contract created it, which satisfies the creator check.
+        uint256 root = createNode();
+        uint256 child = universe.createNode(keccak256("c"), keccak256("p"), root, "c", "p");
         bytes32 newHash = keccak256("new-link");
-        universe.setMedia(id, newHash, "new-link.org");
-        assertEq(universe.getMedia(id), newHash);
+        universe.setMedia(child, newHash, "new-link.org");
+        assertEq(universe.getMedia(child), newHash);
+    }
+
+    function test_setMedia_canonReverts() public {
+        // UNIVERSE-01: canon media is immutable, even for its creator.
+        uint256 root = createNode();
+        bytes32 before = universe.getMedia(root);
+        vm.expectRevert("UNIVERSE-01: canon media is immutable");
+        universe.setMedia(root, keccak256("new-link"), "new-link.org");
+        assertEq(universe.getMedia(root), before);
     }
 
     function test_setCanon() public {

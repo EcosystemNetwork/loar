@@ -12,7 +12,8 @@ import type {
   VideoModelConfig,
   QualityTier,
 } from './types';
-import { getModelsForMode, getModelById } from './registry';
+import { getModelsForMode, getModelById, GPU_PROVIDERS } from './registry';
+import { priceForDuration } from './duration-pricing';
 
 // ── Provider Health (in-memory, upgradeable to Redis/Firestore later) ─
 // Threshold-based: provider is only marked unhealthy after multiple
@@ -104,6 +105,9 @@ function filterEligibleModels(models: VideoModelConfig[], input: RoutingInput): 
     // Must be enabled
     if (!m.isEnabled) return false;
 
+    // GPU models run only when the user picks them
+    if (GPU_PROVIDERS.has(m.provider)) return false;
+
     // Must support requested duration
     if (input.durationSec > m.maxDurationSec) return false;
 
@@ -184,7 +188,11 @@ export function routeModel(input: RoutingInput): RoutingDecision {
   if (eligible.length === 0) {
     // Fallback: relax constraints and try again with all enabled models
     const relaxed = allModels.filter(
-      (m) => m.isEnabled && m.mode.includes(input.mode) && isProviderHealthy(m.provider)
+      (m) =>
+        m.isEnabled &&
+        !GPU_PROVIDERS.has(m.provider) &&
+        m.mode.includes(input.mode) &&
+        isProviderHealthy(m.provider)
     );
 
     if (relaxed.length === 0) {
@@ -195,10 +203,7 @@ export function routeModel(input: RoutingInput): RoutingDecision {
         return {
           chosenModelId: lastResort.id,
           reasonCode: 'provider_unavailable_fallback',
-          providerCostUsd: lastResort.providerCostUsd,
-          fiatPriceUsd: lastResort.fiatPriceUsd,
-          loarPriceUsd: lastResort.loarPriceUsd,
-          creditCost: lastResort.creditCost,
+          ...priceForDuration(lastResort, input.durationSec),
           fallbackModelIds: [],
         };
       }
@@ -212,10 +217,7 @@ export function routeModel(input: RoutingInput): RoutingDecision {
     return {
       chosenModelId: scored[0].model.id,
       reasonCode: 'provider_unavailable_fallback',
-      providerCostUsd: scored[0].model.providerCostUsd,
-      fiatPriceUsd: scored[0].model.fiatPriceUsd,
-      loarPriceUsd: scored[0].model.loarPriceUsd,
-      creditCost: scored[0].model.creditCost,
+      ...priceForDuration(scored[0].model, input.durationSec),
       fallbackModelIds: scored.slice(1, 4).map((s) => s.model.id),
     };
   }
@@ -246,10 +248,7 @@ export function routeModel(input: RoutingInput): RoutingDecision {
   return {
     chosenModelId: chosen.id,
     reasonCode,
-    providerCostUsd: chosen.providerCostUsd,
-    fiatPriceUsd: chosen.fiatPriceUsd,
-    loarPriceUsd: chosen.loarPriceUsd,
-    creditCost: chosen.creditCost,
+    ...priceForDuration(chosen, input.durationSec),
     fallbackModelIds: scored.slice(1, 4).map((s) => s.model.id),
   };
 }

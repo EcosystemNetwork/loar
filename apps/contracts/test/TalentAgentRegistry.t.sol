@@ -99,4 +99,39 @@ contract TalentAgentRegistryTest is Test {
         assertEq(registry.pendingETH(address(badAgent)), 0.2 ether);
         assertEq(address(badAgent).balance, 0);
     }
+
+    function test_deferredETHCanBeClaimedToAnotherAddress() public {
+        RevertingReceiver badAgent = new RevertingReceiver();
+        vm.prank(platform);
+        registry.registerAgreement(AGREEMENT, address(badAgent), creator, 2000);
+        vm.prank(platform);
+        registry.routeCommissionETH{value: 1 ether}(AGREEMENT, 1 ether, "test", bytes32(0));
+
+        address payout = makeAddr("payout");
+        vm.startPrank(address(badAgent));
+        vm.expectRevert(TalentAgentRegistry.TransferFailed.selector);
+        registry.claimPendingETH();
+        vm.expectRevert(TalentAgentRegistry.ZeroAddress.selector);
+        registry.claimPendingETHTo(address(0));
+
+        registry.claimPendingETHTo(payout);
+        assertEq(payout.balance, 0.2 ether);
+        assertEq(registry.pendingETH(address(badAgent)), 0);
+
+        vm.expectRevert(TalentAgentRegistry.NothingToClaim.selector);
+        registry.claimPendingETHTo(payout);
+        vm.stopPrank();
+    }
+
+    function test_claimPendingETH_onlyPaysTheCallersOwnBalance() public {
+        RevertingReceiver badAgent = new RevertingReceiver();
+        vm.prank(platform);
+        registry.registerAgreement(AGREEMENT, address(badAgent), creator, 2000);
+        vm.prank(platform);
+        registry.routeCommissionETH{value: 1 ether}(AGREEMENT, 1 ether, "test", bytes32(0));
+
+        vm.prank(creator);
+        vm.expectRevert(TalentAgentRegistry.NothingToClaim.selector);
+        registry.claimPendingETHTo(creator);
+    }
 }

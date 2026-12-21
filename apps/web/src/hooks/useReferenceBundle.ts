@@ -1,3 +1,9 @@
+/**
+ * Character reference bundles: the reference images (character, outfit, prop,
+ * environment, style) and identity locks used to keep a character looking the
+ * same across generations. useReferenceBundle fetches an entity's resolved
+ * bundle, optionally including references inherited from parents.
+ */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { trpcClient } from '../utils/trpc';
 

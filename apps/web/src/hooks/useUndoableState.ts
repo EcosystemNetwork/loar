@@ -1,3 +1,7 @@
+/**
+ * Generic undo/redo state: a past/present/future history (capped at 100
+ * steps) plus the pure helpers that update it.
+ */
 import { useCallback, useState } from 'react';
 
 const MAX_HISTORY = 100;

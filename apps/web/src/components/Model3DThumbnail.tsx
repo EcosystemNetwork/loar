@@ -19,6 +19,7 @@ import '@/lib/model-viewer-config';
 import '@google/model-viewer';
 import { useEffect, useState } from 'react';
 import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
+import { isFlatColorSample } from '@/lib/poster-sample';
 
 interface Model3DThumbnailProps {
   /** URL to the GLB/GLTF model (ipfs:// or an already-resolved gateway URL). */
@@ -29,7 +30,7 @@ interface Model3DThumbnailProps {
   fallback: React.ReactNode;
 }
 
-const LS_KEY = 'm3dthumb:v1';
+const LS_KEY = 'm3dthumb:v2';
 const LS_MAX_ENTRIES = 40;
 const CAPTURE_SIZE = 384;
 const LOAD_TIMEOUT_MS = 20_000;
@@ -99,6 +100,26 @@ function cacheSet(src: string, dataUrl: string) {
   lsWrite(map);
 }
 
+function dataUrlIsFlat(dataUrl: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 24;
+      canvas.height = 24;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(true);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, 24, 24);
+      resolve(isFlatColorSample(ctx.getImageData(0, 0, 24, 24).data));
+    };
+    img.onerror = () => resolve(true);
+    img.src = dataUrl;
+  });
+}
+
 /**
  * Render `src` in a detached <model-viewer>, wait for the model to paint, and
  * return a data-URL screenshot of the first frame. Resolves `null` on any
@@ -137,7 +158,8 @@ function captureThumbnail(src: string): Promise<string | null> {
       el.setAttribute('src', resolveIpfsUrlPreferred(src));
       el.setAttribute('reveal', 'auto');
       el.setAttribute('loading', 'eager');
-      el.setAttribute('environment-image', 'neutral');
+      // No neutral environment — that HDR is a blue studio gradient, and a
+      // capture taken before the mesh paints was being saved as the thumbnail.
       el.setAttribute('shadow-intensity', '0');
       el.setAttribute('tone-mapping', 'neutral');
       el.setAttribute('exposure', '1');
@@ -145,7 +167,7 @@ function captureThumbnail(src: string): Promise<string | null> {
       el.setAttribute('disable-zoom', '');
       el.style.width = '100%';
       el.style.height = '100%';
-      el.style.backgroundColor = 'transparent';
+      el.style.backgroundColor = '#141414';
 
       let settled = false;
       const finish = (result: string | null) => {
@@ -165,21 +187,23 @@ function captureThumbnail(src: string): Promise<string | null> {
       const timer = setTimeout(() => finish(null), LOAD_TIMEOUT_MS);
 
       el.addEventListener('load', () => {
-        // `load` fires when the GLB is parsed; give the renderer a couple of
-        // frames to actually paint before reading the canvas back.
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
+        // `load` fires when the GLB is parsed. Wait long enough for the mesh
+        // to paint, then reject frames that are still just the empty stage.
+        window.setTimeout(() => {
+          void (async () => {
             try {
               const dataUrl: string =
                 typeof el.toDataURL === 'function' ? el.toDataURL('image/png') : '';
-              // A tainted canvas (no-CORS gateway) throws above; a blank
-              // frame comes back as a tiny string — treat both as failure.
-              finish(dataUrl && dataUrl.length > 512 ? dataUrl : null);
+              if (!dataUrl || dataUrl.length <= 512 || (await dataUrlIsFlat(dataUrl))) {
+                finish(null);
+                return;
+              }
+              finish(dataUrl);
             } catch {
               finish(null);
             }
-          });
-        });
+          })();
+        }, 250);
       });
       el.addEventListener('error', () => finish(null));
 

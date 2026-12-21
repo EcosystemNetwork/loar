@@ -1,6 +1,13 @@
+/**
+ * fal.ai client (exported as the falService singleton). Wraps fal's hosted
+ * models: text-to-speech, image generation / edit / image-to-image, video
+ * generation, audio generation, and edits such as upscale, frame
+ * interpolation, video restyle, inpaint, erase and background removal.
+ */
 import * as fal from '@fal-ai/serverless-client';
 import { NoKeyAvailableError } from './provider-keys/types';
 
+/** Text-to-image request. Defaults to nano-banana when `model` is omitted. */
 export interface FalImageGenerationOptions {
   prompt: string;
   model?:
@@ -32,10 +39,14 @@ export interface FalImageGenerationOptions {
   numImages?: number;
   seed?: number;
   enableSafetyChecker?: boolean;
-  /** BYOK override — user-supplied FAL key. Falls back to FAL_KEY env. */
+  /** The caller's own fal.ai key. Required at call time; there is no FAL_KEY fallback. */
   apiKey?: string;
 }
 
+/**
+ * Prompt-based edit of one or more images (nano-banana edit). Only `prompt`,
+ * `imageUrls`, `numImages` and `apiKey` are sent today; editImage ignores the rest.
+ */
 export interface FalImageEditOptions {
   prompt: string;
   imageUrls: string[];
@@ -46,10 +57,14 @@ export interface FalImageEditOptions {
   guidanceScale?: number;
   seed?: number;
   enableSafetyChecker?: boolean;
-  /** BYOK override — user-supplied FAL key. Falls back to FAL_KEY env. */
+  /** The caller's own fal.ai key. Required at call time; there is no FAL_KEY fallback. */
   apiKey?: string;
 }
 
+/**
+ * New image guided by reference images (nano-banana edit). `negativePrompt` and
+ * `seed` are accepted but not sent by imageToImage.
+ */
 export interface FalImageToImageOptions {
   prompt: string;
   imageUrls: string[];
@@ -64,10 +79,11 @@ export interface FalImageToImageOptions {
     | { width: number; height: number };
   numImages?: number;
   seed?: number;
-  /** BYOK override — user-supplied FAL key. Falls back to FAL_KEY env. */
+  /** The caller's own fal.ai key. Required at call time; there is no FAL_KEY fallback. */
   apiKey?: string;
 }
 
+/** Image result. `imageUrl` is the first entry of `images`, for callers that need just one. */
 export interface FalImageGenerationResult {
   id: string;
   status: 'pending' | 'in_progress' | 'completed' | 'failed';
@@ -84,7 +100,7 @@ export interface FalAudioGenerationOptions {
   model?: 'fal-ai/stable-audio' | 'fal-ai/musicgen/large' | 'fal-ai/musicgen/stereo-large';
   durationSec?: number;
   steps?: number;
-  /** BYOK override — user-supplied FAL key. Falls back to FAL_KEY env. */
+  /** The caller's own fal.ai key. Required at call time; there is no FAL_KEY fallback. */
   apiKey?: string;
 }
 
@@ -95,6 +111,10 @@ export interface FalAudioGenerationResult {
   error?: string;
 }
 
+/**
+ * One options type for every video model. Each model reads only the fields it
+ * supports; generateVideo does the per-model mapping.
+ */
 export interface FalVideoGenerationOptions {
   prompt: string;
   model?: // Text-to-Video models
@@ -145,7 +165,7 @@ export interface FalVideoGenerationOptions {
   enablePromptExpansion?: boolean;
   generateAudio?: boolean;
   seed?: number;
-  /** BYOK override — user-supplied FAL key. Falls back to FAL_KEY env. */
+  /** The caller's own fal.ai key. Required at call time; there is no FAL_KEY fallback. */
   apiKey?: string;
 }
 
@@ -176,6 +196,14 @@ export interface FalTtsResult {
   durationMs?: number;
 }
 
+/**
+ * Thin wrapper over fal's hosted endpoints. `fal.subscribe` waits for the job to
+ * finish, so each call resolves with the final result.
+ *
+ * Error convention: a missing key always throws (configureCall). After that,
+ * textToSpeech throws on failure, while every other method catches the error and
+ * returns `{ status: 'failed', error }`, so callers must check `status`.
+ */
 class FalService {
   constructor() {
     // Defer config — credentials are set per-call via configureCall() so BYOK
@@ -244,6 +272,7 @@ class FalService {
     };
   }
 
+  /** Text-to-image. Only the options that were set are sent. */
   async generateImage(options: FalImageGenerationOptions): Promise<FalImageGenerationResult> {
     this.configureCall(options.apiKey);
 
@@ -265,7 +294,8 @@ class FalService {
         logs: true,
       });
 
-      // Parse the response
+      // fal models return differently shaped payloads: the result may be wrapped
+      // in `data`, and images may be a list, a single value or a bare URL.
       let data: any;
       if ((result as any).data) data = (result as any).data;
       else if ((result as any).images || (result as any).image) data = result;
@@ -303,6 +333,7 @@ class FalService {
     }
   }
 
+  /** Edit existing image(s) with a prompt. See FalImageEditOptions for what is sent. */
   async editImage(options: FalImageEditOptions): Promise<FalImageGenerationResult> {
     this.configureCall(options.apiKey);
 
@@ -357,6 +388,11 @@ class FalService {
     }
   }
 
+  /**
+   * Generate from reference images. Invalid URLs are skipped; it fails only if
+   * none are left. Named sizes become an aspect ratio, and a custom
+   * `{ width, height }` is ignored because the model takes only ratios.
+   */
   async imageToImage(options: FalImageToImageOptions): Promise<FalImageGenerationResult> {
     this.configureCall(options.apiKey);
 
@@ -483,12 +519,21 @@ class FalService {
     }
   }
 
+  /**
+   * Generate a video with any supported model. Three stages:
+   * 1. Map the shared options to the chosen model's own parameters.
+   * 2. Submit and wait, then find the video URL in the response.
+   * 3. On failure, return a short readable message with any base64 image data
+   *    from the request stripped out.
+   */
   async generateVideo(options: FalVideoGenerationOptions): Promise<FalVideoGenerationResult> {
     this.configureCall(options.apiKey);
     try {
       const model = options.model || 'fal-ai/ltx-video';
       const input: any = { prompt: options.prompt };
 
+      // Per-model parameters. Models differ in duration format ('8s', '5' or 5),
+      // allowed resolutions and whether a source image is required.
       if (model === 'fal-ai/veo3.1/fast') {
         // Text-to-video model (no image required)
 
@@ -606,7 +651,8 @@ class FalService {
         model === 'bytedance/seedance-2.0/text-to-video' ||
         model === 'bytedance/seedance-2.0/fast/text-to-video'
       ) {
-        // Seedance 2.0 text-to-video
+        // Seedance 2.0 text-to-video. All Seedance branches lower 1080p to 720p
+        // and generate audio unless told not to.
         input.duration = String(options.duration || 'auto');
         input.resolution = options.resolution === '1080p' ? '720p' : options.resolution || '720p';
         if (options.aspectRatio && options.aspectRatio !== 'auto') {
@@ -731,6 +777,8 @@ class FalService {
         if (options.enablePromptExpansion !== undefined)
           input.enable_prompt_expansion = options.enablePromptExpansion;
       } else {
+        // Models without their own branch (LTX, HunYuan, CogVideoX, Runway)
+        // share these generic parameters.
         input.duration = options.duration || 5;
         input.fps = options.fps || 25;
         input.width = options.width || 768;
@@ -752,6 +800,8 @@ class FalService {
           },
         });
       } catch (subscribeError: any) {
+        // Rebuild the error with a clean message; fal validation errors can echo
+        // the whole base64 input. The outer catch makes it user-friendly.
         console.error('❌ Subscribe error:', subscribeError.constructor.name);
         console.error('Status:', subscribeError.status, subscribeError.statusText);
 
@@ -951,6 +1001,7 @@ class FalService {
     }
   }
 
+  /** Music or sound from a prompt. Default length: 30s (Stable Audio) or 15s (MusicGen). */
   async generateAudio(options: FalAudioGenerationOptions): Promise<FalAudioGenerationResult> {
     this.configureCall(options.apiKey);
     try {
@@ -1003,27 +1054,6 @@ class FalService {
         id: Date.now().toString(),
         status: 'failed',
         error: error instanceof Error ? error.message : 'Audio generation failed',
-      };
-    }
-  }
-
-  async getGenerationStatus(id: string, apiKey?: string): Promise<FalVideoGenerationResult> {
-    this.configureCall(apiKey);
-    try {
-      const result = await fal.queue.status(id, { requestId: id, logs: true });
-
-      return {
-        id,
-        status: this.mapStatus((result as any).status),
-        videoUrl: (result as any).response_url,
-        error: (result as any).status === 'FAILED' ? 'Generation failed' : undefined,
-      };
-    } catch (error) {
-      console.error('Failed to get Fal AI generation status:', error);
-      return {
-        id,
-        status: 'failed',
-        error: error instanceof Error ? error.message : 'Unknown error',
       };
     }
   }
@@ -1261,20 +1291,7 @@ class FalService {
       return { id: '', status: 'failed', error: error.message || 'Background removal failed' };
     }
   }
-
-  private mapStatus(falStatus: string): FalVideoGenerationResult['status'] {
-    switch (falStatus) {
-      case 'COMPLETED':
-        return 'completed';
-      case 'FAILED':
-        return 'failed';
-      case 'IN_PROGRESS':
-        return 'in_progress';
-      case 'IN_QUEUE':
-      default:
-        return 'pending';
-    }
-  }
 }
 
+/** Shared instance; import this rather than creating your own. */
 export const falService = new FalService();

@@ -6,7 +6,8 @@ import { estimateProgress, formatEta, getLatencyStats, latencyKey } from '@/lib/
 /**
  * In-flight indicator for a generation. Uses this device's recorded latency for
  * the model to draw a progress bar + ETA; with too little history it stays a
- * plain spinner instead of guessing.
+ * plain spinner instead of guessing. A renderer that reports real progress (the
+ * user's own GPU) takes precedence over the estimate.
  */
 export function GenerationProgress({ gen, onCancel }: { gen: Generation; onCancel?: () => void }) {
   const stats = useMemo(
@@ -23,32 +24,36 @@ export function GenerationProgress({ gen, onCancel }: { gen: Generation; onCance
     return () => clearInterval(t);
   }, [stats]);
 
+  const reported = gen.progress ? gen.progress / 100 : null;
   const progress = stats ? estimateProgress(now - gen.createdAt, stats) : null;
+  const fraction = reported ?? progress?.fraction ?? 0;
 
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6">
       <Loader2 className="h-6 w-6 animate-spin text-primary" />
       <span className="text-xs text-muted-foreground">Generating {gen.kind}…</span>
-      {progress && (
+      {(reported !== null || progress) && (
         <>
           <div
             className="h-1 w-full max-w-[160px] overflow-hidden rounded-full bg-muted-foreground/20"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={Math.round(progress.fraction * 100)}
+            aria-valuenow={Math.round(fraction * 100)}
           >
             <div
               className="h-full rounded-full bg-primary transition-[width] duration-1000 ease-linear"
-              style={{ width: `${progress.fraction * 100}%` }}
+              style={{ width: `${fraction * 100}%` }}
             />
           </div>
           <span className="text-[10px] text-muted-foreground">
-            {progress.overdue
-              ? 'Taking longer than usual…'
-              : progress.etaMs > 0
-                ? `~${formatEta(progress.etaMs)} left`
-                : 'Almost there…'}
+            {reported !== null || !progress
+              ? `${Math.round(fraction * 100)}%`
+              : progress.overdue
+                ? 'Taking longer than usual…'
+                : progress.etaMs > 0
+                  ? `~${formatEta(progress.etaMs)} left`
+                  : 'Almost there…'}
           </span>
         </>
       )}

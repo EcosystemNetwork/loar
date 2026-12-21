@@ -1,3 +1,7 @@
+/**
+ * Wiki tab navigation: top-level groups, then the views inside the active
+ * group. Prefetches a tab's data on hover/focus so switching feels instant.
+ */
 import { cn } from '@/lib/utils';
 import { WIKI_GROUPS, groupForTab, type WikiTabDef } from './nav';
 import type { WikiTab } from './types';

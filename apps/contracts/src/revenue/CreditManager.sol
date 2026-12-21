@@ -99,6 +99,7 @@ contract CreditManager is
     event CreditsGranted(address indexed user, uint256 amount, string reason);
     event GenerationCostUpdated(string genType, uint256 newCost);
     event PlatformUpdated(address indexed oldPlatform, address indexed newPlatform);
+    event LoarTokenUpdated(address indexed oldToken, address indexed newToken);
 
     // ── Errors ───────────────────────────────────────────────────
 
@@ -114,6 +115,11 @@ contract CreditManager is
     error MaxGrantPerUserExceeded();
     error PaymentRouterNotSet();
     error DiscountTooHigh();
+    error ZeroAmount();
+    error ZeroPrice();
+    error BonusTooHigh();
+    error UnknownGenerationType();
+    error SpendAmountMismatch(uint256 amount, uint256 cost);
     error InvalidDiscountToken();
 
     modifier onlyPlatform() {
@@ -194,6 +200,13 @@ contract CreditManager is
         uint256 priceLoar,
         uint256 bonusCredits
     ) external onlyPlatform returns (uint256 packageId) {
+        // CREDIT-07: a zero-price package is a free mint that bypasses
+        // grantCredits daily / per-user caps. Bonus is capped at 100% of
+        // base credits so a 1-wei pack cannot dump unbounded credits.
+        if (credits == 0) revert ZeroAmount();
+        if (priceWei == 0 && priceLoar == 0) revert ZeroPrice();
+        if (bonusCredits > credits) revert BonusTooHigh();
+
         packageId = nextPackageId++;
         packages[packageId] = CreditPackage({
             id: packageId,
@@ -221,6 +234,7 @@ contract CreditManager is
         CreditPackage storage pkg = packages[packageId];
         if (!pkg.active) revert PackageNotActive();
         uint256 priceWei = pkg.priceWei;
+        if (priceWei == 0) revert ZeroPrice();
         uint256 credits = pkg.credits;
         uint256 bonusCredits = pkg.bonusCredits;
         if (msg.value < priceWei) revert InsufficientPayment();
@@ -269,6 +283,7 @@ contract CreditManager is
         CreditPackage storage pkg = packages[packageId];
         if (!pkg.active) revert PackageNotActive();
         uint256 priceWei = pkg.priceWei;
+        if (priceWei == 0) revert ZeroPrice();
         uint256 credits = pkg.credits;
         uint256 bonusCredits = pkg.bonusCredits;
         if (msg.value < priceWei) revert InsufficientPayment();
@@ -298,6 +313,7 @@ contract CreditManager is
         if (!pkg.active) revert PackageNotActive();
 
         uint256 loarAmount = pkg.priceLoar;
+        if (loarAmount == 0) revert ZeroPrice();
 
         // Check balance and allowance
         if (loarToken.balanceOf(msg.sender) < loarAmount) revert InsufficientLoarBalance();
@@ -335,6 +351,14 @@ contract CreditManager is
         string calldata generationType,
         uint256 universeId
     ) external onlyPlatform whenNotPaused {
+        // CREDIT-08: bind each debit to the owner-published generation cost
+        // so a compromised platform key cannot drain an arbitrary balance
+        // in a single call, and cannot invent a free-form spend amount.
+        if (amount == 0) revert ZeroAmount();
+        uint256 cost = generationCosts[keccak256(abi.encodePacked(generationType))];
+        if (cost == 0) revert UnknownGenerationType();
+        if (amount != cost) revert SpendAmountMismatch(amount, cost);
+
         if (userCredits[user].balance < amount) {
             revert InsufficientCredits();
         }
@@ -375,7 +399,10 @@ contract CreditManager is
 
     // ── Admin ────────────────────────────────────────────────────
 
-    function setGenerationCost(string calldata genType, uint256 cost) external onlyPlatform {
+    /// @dev Owner-only so a compromised platform key cannot raise a
+    ///      generation cost to a user's full balance and drain it in one spend.
+    function setGenerationCost(string calldata genType, uint256 cost) external onlyOwner {
+        if (cost == 0) revert ZeroAmount();
         generationCosts[keccak256(abi.encodePacked(genType))] = cost;
         emit GenerationCostUpdated(genType, cost);
     }
@@ -418,9 +445,14 @@ contract CreditManager is
         packages[packageId].active = false;
     }
 
-    function updateLoarToken(address newToken) external onlyPlatform {
+    /// @notice Retarget the $LOAR token used by `purchaseWithLoar`.
+    /// @dev Owner-only. The platform key operates day-to-day credit flows
+    ///      and must not be able to swap in an attacker-controlled token.
+    function updateLoarToken(address newToken) external onlyOwner {
         if (newToken == address(0)) revert ZeroAddress();
+        address oldToken = address(loarToken);
         loarToken = IERC20(newToken);
+        emit LoarTokenUpdated(oldToken, newToken);
     }
 
     // ── View ─────────────────────────────────────────────────────

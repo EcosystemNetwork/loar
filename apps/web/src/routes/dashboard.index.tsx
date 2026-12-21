@@ -35,6 +35,7 @@ import {
 import { trpcClient } from '@/utils/trpc';
 import { useQuery } from '@tanstack/react-query';
 import { QuestsPanel } from '@/components/QuestsPanel';
+import { GpuStatus } from '@/components/gpu/GpuStatus';
 import { UserText } from '@/components/user-text';
 import { DailyCheckin } from '@/components/DailyCheckin';
 import { ContentLaneBadge } from '@/components/ContentLaneBadge';
@@ -262,6 +263,9 @@ function RouteComponent() {
               />
             </div>
           )}
+
+          {/* ── My GPU (only if one is connected) ─────────────────── */}
+          <GpuStatus />
 
           {/* ── Quick Actions ─────────────────────────────────────── */}
           <section>

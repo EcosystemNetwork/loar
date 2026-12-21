@@ -91,7 +91,11 @@ function normalize(kind: JobKind, jobId: string, data: Record<string, any>): Nor
   }
 
   const progress =
-    status === 'completed' ? 100 : status === 'failed' || status === 'cancelled' ? 100 : null;
+    status === 'completed' || status === 'failed' || status === 'cancelled'
+      ? 100
+      : typeof data.progress === 'number'
+        ? data.progress
+        : null;
 
   const message =
     status === 'failed'
@@ -228,6 +232,10 @@ export const jobsRouter = router({
         creditsRefunded: refunded > 0 ? true : (d.creditsRefunded ?? false),
         completedAt: new Date(),
       });
+      if (job.kind === 'video') {
+        const { cancelGpuJob } = await import('../../services/gpu-agent');
+        await cancelGpuJob(job.jobId);
+      }
 
       // Fire webhook if the job was registered with one.
       if (typeof d.webhookUrl === 'string' && d.webhookUrl.length > 0) {

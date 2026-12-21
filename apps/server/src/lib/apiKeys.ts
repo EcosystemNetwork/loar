@@ -26,6 +26,11 @@ export const API_KEY_SCOPES = {
   'credits.read': 'Read credit balance',
   'profiles.read': 'Read user profiles',
 
+  // Account administration — never implied by a read-only key
+  'apiKeys.manage': 'Create, list, and revoke API keys',
+  'credits.spend': 'Spend credits',
+  'ens.claim': 'Claim ENS agent subnames',
+
   // Write — creation
   'entities.create': 'Create entities',
   'entities.update': 'Update entities',
@@ -108,6 +113,7 @@ export const AGENT_SELF_REGISTER_SCOPES: ApiKeyScope[] = [
   'generation.audio',
   'generation.lipsync',
   'generation.create',
+  'credits.spend',
   'marketplace.submit',
   'collab.propose',
   'universes.submit',
@@ -129,6 +135,9 @@ export const MCP_HOSTED_PRIVILEGED_SCOPES: ApiKeyScope[] = [
   'marketplace.list',
   'payments.arc',
   'payments.swap',
+  'apiKeys.manage',
+  'ens.claim',
+  'universes.license',
 ];
 
 const HOSTED_OAUTH_SCOPES = new Set(['mcp', 'mcp_privileged']);

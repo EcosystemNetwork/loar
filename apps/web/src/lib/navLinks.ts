@@ -59,6 +59,7 @@ export const exploreLinks: NavLink[] = [
   { to: '/points-leaderboard', label: 'Leaderboard' },
   { to: '/activity', label: 'Activity' },
   { to: '/agents/discover', label: 'Agent Economy' },
+  { to: '/compute', label: 'Compute' },
   { to: '/residency', label: 'Residency' },
 ];
 

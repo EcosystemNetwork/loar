@@ -19,6 +19,7 @@ import { safeFetch } from '../../lib/url-validator';
 import type { CostSummary, VlmModel } from './types';
 import { recordProviderCost, withSpendHold } from '../cost-tracker';
 import { estimateVlmCostUsd } from './estimate';
+import { getProviderPricePerMtok } from '../llm-models/registry';
 
 const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY;
 
@@ -34,14 +35,15 @@ function ensureKey() {
 const FILE_PROCESSING_TIMEOUT_MS = 5 * 60 * 1000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 
+// Priced from the model registry, so recorded costs and spend holds match it.
 const PRICE_USD_PER_1M_IN: Record<VlmModel, number> = {
-  'gemini-2.5-pro': 1.25,
-  'gemini-2.5-flash': 0.075,
+  'gemini-2.5-pro': getProviderPricePerMtok('gemini-2.5-pro').input,
+  'gemini-2.5-flash': getProviderPricePerMtok('gemini-2.5-flash').input,
 };
 
 const PRICE_USD_PER_1M_OUT: Record<VlmModel, number> = {
-  'gemini-2.5-pro': 10.0,
-  'gemini-2.5-flash': 0.3,
+  'gemini-2.5-pro': getProviderPricePerMtok('gemini-2.5-pro').output,
+  'gemini-2.5-flash': getProviderPricePerMtok('gemini-2.5-flash').output,
 };
 
 function stripFences(text: string): string {

@@ -18,15 +18,41 @@ import { listForUser } from './store';
 import { PROVIDER_REGISTRY } from './registry';
 
 /**
- * Providers that dispatch to a self-hosted/free backend with no API-key
- * concept at all — they're deliberately absent from the BYOK
- * `PROVIDER_REGISTRY` (there's nothing to bring your own key *for*), so
- * `isKnownProvider` correctly says false. Without this, every model on such
- * a provider (e.g. ComfyUI, self-hosted/local) got mislabeled "Unknown
- * provider" / disabled by the generic closed-registry check below instead
- * of the always-available free option it actually is (#audit finding 3).
+ * ComfyUI models run on the user's own connected GPU (or a ComfyUI this server can
+ * reach), so there is no key to bring and `comfyui` is deliberately absent from
+ * the BYOK `PROVIDER_REGISTRY`. `getByokProviderSet` reports it as available
+ * when there is somewhere to run it.
  */
-const NO_KEY_REQUIRED_PROVIDERS = new Set(['comfyui']);
+const OWN_GPU_PROVIDER = 'comfyui';
+/** Someone else's GPU, paid from a prepaid balance. Off unless the trial is on. */
+const SHARED_GPU_PROVIDER = 'gpu-community';
+const GPU_REASONS: Record<string, string> = {
+  [OWN_GPU_PROVIDER]: 'Connect your GPU in Settings → My GPU to use this model.',
+  [SHARED_GPU_PROVIDER]: 'Needs a shared GPU online and prepaid balance. See Settings → My GPU.',
+};
+
+async function sharedGpuAvailable(userId: string | null | undefined): Promise<boolean> {
+  const { communityEnabled, communityTerms, gpuStore } = await import('../gpu-agent');
+  if (!userId || !communityEnabled()) return false;
+  try {
+    const { availableMicros } = await gpuStore().money.wallet(userId);
+    if (availableMicros < communityTerms().priceMicros) return false;
+    return await gpuStore().hasOnlineHost(userId);
+  } catch {
+    return false;
+  }
+}
+
+async function ownGpuAvailable(userId: string | null | undefined): Promise<boolean> {
+  const { localComfyConfigured, gpuStore } = await import('../gpu-agent');
+  if (localComfyConfigured()) return true;
+  if (!userId) return false;
+  try {
+    return await gpuStore().hasOnlineAgent(userId);
+  } catch {
+    return false; // a presence lookup must never break the model catalog
+  }
+}
 
 export interface ModelUsability {
   /** True when the current caller can dispatch to this model right now. */
@@ -36,11 +62,17 @@ export interface ModelUsability {
   sourceOnDispatch: 'byok' | 'server' | null;
 }
 
-/** Fetch the set of providers the user has an enabled BYOK key for. Empty for anonymous callers. */
+/** Providers the user can dispatch to: enabled BYOK keys, plus their own GPU when connected. */
 export async function getByokProviderSet(userId: string | null | undefined): Promise<Set<string>> {
-  if (!userId) return new Set();
-  const keys = await listForUser(userId);
-  return new Set(keys.filter((k) => k.enabled).map((k) => k.provider));
+  const [keys, gpu, sharedGpu] = await Promise.all([
+    userId ? listForUser(userId) : [],
+    ownGpuAvailable(userId),
+    sharedGpuAvailable(userId),
+  ]);
+  const usable = new Set<string>(keys.filter((k) => k.enabled).map((k) => k.provider));
+  if (gpu) usable.add(OWN_GPU_PROVIDER);
+  if (sharedGpu) usable.add(SHARED_GPU_PROVIDER);
+  return usable;
 }
 
 /**
@@ -57,8 +89,14 @@ export function computeModelUsability(
    */
   _modelServerPoolAvailable = true
 ): ModelUsability {
-  if (NO_KEY_REQUIRED_PROVIDERS.has(provider)) {
-    return { usableByMe: true, unusableReason: null, sourceOnDispatch: 'server' };
+  if (GPU_REASONS[provider]) {
+    return byokProviders.has(provider)
+      ? { usableByMe: true, unusableReason: null, sourceOnDispatch: 'server' }
+      : {
+          usableByMe: false,
+          unusableReason: GPU_REASONS[provider],
+          sourceOnDispatch: null,
+        };
   }
   if (!isKnownProvider(provider)) {
     return { usableByMe: false, unusableReason: 'Unknown provider', sourceOnDispatch: null };

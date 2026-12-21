@@ -48,6 +48,26 @@ describe('assertUploadSafe', () => {
     expect(scan.mock.calls[0][0]).toMatchObject({ bytes: PNG, kind: 'image' });
   });
 
+  it("lets the operator's own render through only while no scanner is configured", async () => {
+    const { assertUploadSafe } = await import('../lib/upload-gate');
+    const args = { bytes: MP4, uploaderUid: 'admin', source: 't', operatorOwned: true };
+    const before = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      scan.mockResolvedValue(null);
+      await expect(assertUploadSafe(args)).resolves.toBe(undefined);
+      await expect(assertUploadSafe({ ...args, operatorOwned: false })).rejects.toMatchObject({
+        code: 'SCAN_UNAVAILABLE',
+      });
+      scan.mockResolvedValue({ configured: true, match: true, vendor: 'test' });
+      await expect(assertUploadSafe(args)).rejects.toMatchObject({ code: 'CSAM_BLOCKED' });
+      scan.mockRejectedValue(new Error('vendor 500'));
+      await expect(assertUploadSafe(args)).rejects.toMatchObject({ code: 'SCAN_UNAVAILABLE' });
+    } finally {
+      process.env.NODE_ENV = before;
+    }
+  });
+
   it('fails closed when the scanner errors', async () => {
     const { assertUploadSafe } = await import('../lib/upload-gate');
     scan.mockRejectedValue(new Error('vendor 500'));

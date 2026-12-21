@@ -75,6 +75,8 @@ function filterEligible(models: ImageModelConfig[], input: ImageRoutingInput): I
   return models.filter((m) => {
     if (!m.tasks.includes(input.task)) return false;
     if (!m.isEnabled) return false;
+    // Own-GPU models only run when the caller picks them and their GPU is on.
+    if (m.provider === 'comfyui') return false;
     if (!isProviderHealthy(m.provider)) return false;
     if (m.allowedPlans.length > 0 && input.userPlan && !m.allowedPlans.includes(input.userPlan))
       return false;
@@ -133,7 +135,9 @@ export function routeImageModel(input: ImageRoutingInput): ImageRoutingDecision 
 
   if (eligible.length === 0) {
     // Relax constraints
-    const relaxed = allModels.filter((m) => m.isEnabled && isProviderHealthy(m.provider));
+    const relaxed = allModels.filter(
+      (m) => m.isEnabled && m.provider !== 'comfyui' && isProviderHealthy(m.provider)
+    );
     if (relaxed.length === 0) {
       const lastResort = getImageModelById('nano-banana');
       if (lastResort) return toDecision(lastResort, 'provider_unavailable_fallback', []);

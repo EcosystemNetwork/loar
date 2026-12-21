@@ -21,21 +21,17 @@ const execFileAsync = promisify(execFile);
 /**
  * Flags that keep ffprobe/ffmpeg from following a playlist, concat script, or
  * subfile inside a downloaded (or caller-supplied) local path. `file` is the
- * only protocol; the demuxer list excludes concat, hls, and dash; empty
- * allowed extensions stop a playlist demuxer from opening extra segments.
+ * only protocol, and the demuxer list excludes concat, hls, and dash, so a
+ * playlist is refused before it can open anything.
+ *
+ * Don't add `-allowed_extensions`: it belongs to the hls demuxer, and ffmpeg
+ * exits with "Option not found" when the input is an ordinary video.
  */
 export const LOCAL_PROBE_FORMATS =
   'mov,matroska,avi,flv,mpegts,gif,image2,png_pipe,apng,ogg,wav,mp3,aac';
 
 export function localProbeGuard(): string[] {
-  return [
-    '-protocol_whitelist',
-    'file',
-    '-format_whitelist',
-    LOCAL_PROBE_FORMATS,
-    '-allowed_extensions',
-    'none',
-  ];
+  return ['-protocol_whitelist', 'file', '-format_whitelist', LOCAL_PROBE_FORMATS];
 }
 
 export interface VideoProbe {
@@ -135,6 +131,36 @@ export async function probeVideo(input: string, timeoutMs = 30_000): Promise<Vid
     ];
     const { stdout } = await execFileAsync('ffprobe', args, { timeout: timeoutMs });
     return parseProbeOutput(stdout);
+  } finally {
+    await materialized.cleanup();
+  }
+}
+
+/** Length in seconds of a file's first audio stream; throws if it has none. */
+export async function probeAudioDuration(input: string, timeoutMs = 30_000): Promise<number> {
+  const materialized = await materializeProbeInput(input);
+  try {
+    const args = [
+      '-v',
+      'error',
+      ...localProbeGuard(),
+      '-select_streams',
+      'a:0',
+      '-show_entries',
+      'stream=codec_type,duration:format=duration',
+      '-of',
+      'json',
+      materialized.localPath,
+    ];
+    const { stdout } = await execFileAsync('ffprobe', args, { timeout: timeoutMs });
+    const json = JSON.parse(stdout) as {
+      streams?: Array<{ codec_type?: string; duration?: string }>;
+      format?: { duration?: string };
+    };
+    const stream = json.streams?.[0];
+    if (stream?.codec_type !== 'audio') throw new Error('no audio stream found');
+    const seconds = Number(json.format?.duration ?? stream.duration);
+    return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
   } finally {
     await materialized.cleanup();
   }

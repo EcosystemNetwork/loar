@@ -26,6 +26,8 @@ export interface ImageModelConfig {
   googleModelId?: string; // Google generativelanguage model id (used when provider='google')
   zaiModelId?: string; // Z.AI model id (used when provider='zai'), e.g. 'cogview-4'
   openaiModelId?: string; // OpenAI model id (used when provider='openai'), e.g. 'gpt-image-1.5'
+  /** Catalog id the user's own GPU runs (provider='comfyui'), e.g. 'flux2-klein-4b'. */
+  gpuModelId?: 'flux2-klein-4b' | 'z-image-turbo';
   tasks: ImageGenerationTask[];
   qualityTier: QualityTier;
   speedTier: SpeedTier;

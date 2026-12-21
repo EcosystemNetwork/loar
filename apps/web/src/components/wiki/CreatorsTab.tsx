@@ -1,3 +1,7 @@
+/**
+ * Wiki "Creators" tab: directory of creator profiles, with how many wiki
+ * entities each has made.
+ */
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueries } from '@tanstack/react-query';

@@ -1,3 +1,8 @@
+/**
+ * /docs page: the in-app developer documentation. A single long page of
+ * collapsible sections (overview, architecture, frontend, backend, contracts, ...)
+ * built from the small Section / Code / CodeBlock / Table helpers below.
+ */
 import { createFileRoute, Link } from '@tanstack/react-router';
 
 import { useEffect, useRef, useState } from 'react';

@@ -52,6 +52,37 @@ const isVisible = (status: unknown): boolean =>
  * browse / trending / featured / portfolio shaped identically so the client
  * can assume lineage + classification + moderation fields everywhere.
  */
+async function attachUniverseNames<T extends { universeId?: string | null }>(
+  items: T[]
+): Promise<Array<T & { universeName: string | null }>> {
+  const ids = [
+    ...new Set(
+      items
+        .map((item) => (item.universeId ? normalizeUniverseId(item.universeId) : ''))
+        .filter((id) => id.length > 0)
+    ),
+  ];
+  const names = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += 30) {
+    const chunk = ids.slice(i, i + 30);
+    const docs = await db!.getAll(
+      ...chunk.map((id) => db!.collection('cinematicUniverses').doc(id))
+    );
+    for (const doc of docs) {
+      if (!doc.exists) continue;
+      const data = doc.data() as { name?: string; description?: string } | undefined;
+      const name = data?.name?.trim() || data?.description?.slice(0, 80)?.trim();
+      if (name) names.set(doc.id, name);
+    }
+  }
+  return items.map((item) => ({
+    ...item,
+    universeName: item.universeId
+      ? (names.get(normalizeUniverseId(item.universeId)) ?? null)
+      : null,
+  }));
+}
+
 function serializeGalleryItem(
   d: FirebaseFirestore.QueryDocumentSnapshot | FirebaseFirestore.DocumentSnapshot
 ) {
@@ -256,10 +287,12 @@ export const galleryRouter = router({
       }
 
       return {
-        items: items.map((item: any) => ({
-          ...item,
-          licensing: licensingMap[item.contentHash] || null,
-        })),
+        items: await attachUniverseNames(
+          items.map((item: any) => ({
+            ...item,
+            licensing: licensingMap[item.contentHash] || null,
+          }))
+        ),
         nextCursor,
       };
     }),

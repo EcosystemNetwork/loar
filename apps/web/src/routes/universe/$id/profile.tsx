@@ -87,6 +87,21 @@ function UniverseProfilePage() {
     enabled: isOnChain,
   });
 
+  const episodesQuery = useQuery({
+    queryKey: ['universe', 'profile', 'episodes', idLower],
+    queryFn: () =>
+      trpcClient.episodes.list.query({ universeId: idLower, limit: 50 }) as Promise<
+        Array<{
+          id: string;
+          title?: string;
+          description?: string;
+          clipCount?: number;
+          isCanon?: boolean;
+        }>
+      >,
+    staleTime: 15_000,
+  });
+
   const offChainNodesQuery = useQuery({
     queryKey: ['universe', 'profile', 'offchain', idLower],
     queryFn: () =>
@@ -165,9 +180,13 @@ function UniverseProfilePage() {
   const isPrivate = Boolean(universe.isPrivate);
   const unstoppableDomain = universe.unstoppableDomain as string | undefined;
 
-  const episodeCount = isOnChain
-    ? Number(ponderUniverseQuery.data?.nodeCount ?? 0)
-    : Number(offChainNodesQuery.data?.total ?? 0);
+  const listedEpisodes = episodesQuery.data ?? [];
+  const episodeCount = Math.max(
+    listedEpisodes.length,
+    isOnChain
+      ? Number(ponderUniverseQuery.data?.nodeCount ?? 0)
+      : Number(offChainNodesQuery.data?.total ?? 0)
+  );
   const token = tokenQuery.data;
   const isOwner = admin.isAdmin && !admin.isLoading;
 
@@ -259,12 +278,19 @@ function UniverseProfilePage() {
 
           {/* CTAs */}
           <div className="mt-6 flex flex-wrap gap-2">
-            <Button asChild size="lg" className="rounded-full px-6">
-              <Link to="/universe/$id/watch" params={{ id: idLower }}>
+            {episodeCount > 0 ? (
+              <Button asChild size="lg" className="rounded-full px-6">
+                <Link to="/universe/$id/watch" params={{ id: idLower }}>
+                  <Play className="mr-2 h-4 w-4 fill-current" />
+                  Watch
+                </Link>
+              </Button>
+            ) : (
+              <Button size="lg" className="rounded-full px-6" disabled>
                 <Play className="mr-2 h-4 w-4 fill-current" />
-                Watch
-              </Link>
-            </Button>
+                {episodesQuery.isLoading ? 'Watch' : 'No episodes yet'}
+              </Button>
+            )}
             <Button
               asChild
               variant="secondary"
@@ -334,19 +360,57 @@ function UniverseProfilePage() {
       {/* ── Body ───────────────────────────────────────────────── */}
       <section className="container mx-auto max-w-5xl px-4 pb-16">
         <div className="grid gap-8 md:grid-cols-3">
-          <div className="md:col-span-2 space-y-4">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-white/60">About</h2>
-            {description ? (
-              <p className="whitespace-pre-wrap text-base leading-relaxed text-white/85">
-                {description}
-              </p>
-            ) : (
-              <p className="text-sm italic text-white/50">
-                {isOwner
-                  ? 'No description yet. Click "Edit profile" to add one.'
-                  : 'No description yet.'}
-              </p>
+          <div className="md:col-span-2 space-y-8">
+            {listedEpisodes.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-white/60">
+                  Episodes
+                </h2>
+                <ul className="divide-y divide-white/10 rounded-lg border border-white/10">
+                  {listedEpisodes.map((ep, index) => (
+                    <li key={ep.id}>
+                      <Link
+                        to="/episode/$id"
+                        params={{ id: ep.id }}
+                        className="flex items-center gap-3 px-4 py-3 hover:bg-white/[0.04]"
+                      >
+                        <span className="w-8 text-xs font-mono text-white/40">
+                          {String(index + 1).padStart(2, '0')}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">
+                            {ep.title || 'Untitled episode'}
+                          </span>
+                          {ep.description && (
+                            <span className="block truncate text-xs text-white/50">
+                              {ep.description}
+                            </span>
+                          )}
+                        </span>
+                        {(ep.clipCount ?? 0) > 1 && (
+                          <span className="text-[10px] text-white/50">{ep.clipCount} parts</span>
+                        )}
+                        <Play className="h-3.5 w-3.5 text-primary" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
+            <div className="space-y-4">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-white/60">About</h2>
+              {description ? (
+                <p className="whitespace-pre-wrap text-base leading-relaxed text-white/85">
+                  {description}
+                </p>
+              ) : (
+                <p className="text-sm italic text-white/50">
+                  {isOwner
+                    ? 'No description yet. Click "Edit profile" to add one.'
+                    : 'No description yet.'}
+                </p>
+              )}
+            </div>
           </div>
 
           <aside className="space-y-4 rounded-lg border border-white/10 bg-white/[0.02] p-5">

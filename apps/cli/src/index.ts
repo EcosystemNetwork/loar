@@ -10,6 +10,8 @@
  *   loar run "<goal>" [--yes] [--max-turns N] [--effort high]
  *   loar economy [--label L] [--max-usdc 0.05] [--json]
  *   loar skills install [--agent claude|cursor|codex|all]
+ *   loar gpu start | status | connect | check          render your clips on your own GPU
+ *   loar gpu voice install <engine> | status           voice (Kokoro, Chatterbox) on your GPU
  */
 import { parseArgs } from 'node:util';
 import { ALL_TOOLS, LoarClient, LoarApiError } from '@loar/mcp-server';
@@ -19,6 +21,8 @@ import { runAgent } from './run.js';
 import { runEconomy } from './economy.js';
 import { buyCredits, getBalance, listPackages, redeemCredits, CHAINS } from './credits.js';
 import type { ToolDefinition } from './run.js';
+import { connectGpu, describeHost, hostInfo, inspectComfy, startGpu } from './gpu.js';
+import { installVoice, VOICE_ENGINES, voiceReady, type VoiceEngine } from './gpu-voice.js';
 import { installSkills, ALL_TARGETS, type AgentTarget } from './skills.js';
 
 const HELP = `loar — drive LOAR (loar.fun) from any agent
@@ -40,6 +44,15 @@ const HELP = `loar — drive LOAR (loar.fun) from any agent
                                        Redeem an ETH payment already sent
   skills install [--agent claude|cursor|codex|all]
                                        Teach Claude Code / Cursor / Codex to use LOAR
+  gpu start [--name N] [--comfy-url URL]
+                                       Render your LOAR clips on this GPU via ComfyUI
+                                       (opens your browser to connect it the first time)
+  gpu connect [--name N] [--no-browser]
+                                       Connect this machine again, e.g. to another account
+  gpu status                           Show sharing status and what this GPU has earned
+  gpu check [--comfy-url URL]          Check ComfyUI has the models it needs
+  gpu voice install kokoro|chatterbox  Set up a voice engine for your own GPU (needs uv)
+  gpu voice status                     Show which voice engines are ready
 
 Config: ${configPath()}  (env overrides: LOAR_SERVER_URL, LOAR_API_KEY, LOAR_AGENT_PRIVATE_KEY)
 `;
@@ -65,6 +78,8 @@ async function main(argv: string[]): Promise<number> {
       agent: { type: 'string' },
       chain: { type: 'string' },
       tx: { type: 'string' },
+      'comfy-url': { type: 'string' },
+      'no-browser': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -224,6 +239,77 @@ async function main(argv: string[]): Promise<number> {
         'MCP configs read LOAR_API_KEY from the environment. Export it before starting your agent.\n'
       );
       return 0;
+    }
+    case 'gpu': {
+      const comfyUrl = (
+        values['comfy-url'] ??
+        process.env.COMFYUI_BASE_URL ??
+        'http://127.0.0.1:8188'
+      ).replace(/\/$/, '');
+      const stop = new AbortController();
+      process.once('SIGINT', () => stop.abort());
+      process.once('SIGTERM', () => stop.abort());
+      const connect = async () => {
+        cfg.gpu = await connectGpu(cfg.serverUrl, {
+          name: values.name,
+          signal: stop.signal,
+          log: (s) => process.stdout.write(`${s}\n`),
+          ...(values['no-browser'] ? { open: () => {} } : {}),
+        });
+        process.stdout.write(`Connected. Saved to ${saveConfig(cfg)}\n`);
+        return cfg.gpu;
+      };
+      if (rest[0] === 'connect') {
+        await connect();
+        process.stdout.write('Now run: loar gpu start\n');
+        return 0;
+      }
+      if (rest[0] === 'check') {
+        const info = await inspectComfy(comfyUrl);
+        if (values.json) out(info);
+        else {
+          process.stdout.write(
+            `${info.gpuName ?? 'Unknown GPU'}, ${info.vramMb ?? '?'} MB\n` +
+              (info.missing.length
+                ? `Missing:\n  - ${info.missing.join('\n  - ')}\n`
+                : 'Ready.\n') +
+              (info.missingForSharing.length
+                ? `Only needed to render other people's clips:\n  - ${info.missingForSharing.join('\n  - ')}\n`
+                : '')
+          );
+        }
+        return info.missing.length ? 1 : 0;
+      }
+      if (rest[0] === 'status') {
+        if (!cfg.gpu) throw new Error('This machine is not connected. Run: loar gpu connect');
+        const info = await hostInfo(cfg.gpu);
+        if (values.json) out(info);
+        else process.stdout.write(`${describeHost(info)}\n`);
+        return 0;
+      }
+      if (rest[0] === 'voice') {
+        if (rest[1] === 'install' && VOICE_ENGINES.includes(rest[2] as VoiceEngine)) {
+          await installVoice(rest[2] as VoiceEngine, (s) => process.stdout.write(`${s}\n`));
+          process.stdout.write('Restart `loar gpu start` so LOAR sees it.\n');
+          return 0;
+        }
+        if (rest[1] === 'status') {
+          for (const e of VOICE_ENGINES) {
+            process.stdout.write(`${e}: ${voiceReady(e) ? 'ready' : 'not installed'}\n`);
+          }
+          return 0;
+        }
+        throw new Error(`Usage: loar gpu voice install ${VOICE_ENGINES.join('|')} | status`);
+      }
+      if (rest[0] === 'start') {
+        await startGpu(cfg.gpu ?? (await connect()), {
+          comfyUrl,
+          signal: stop.signal,
+          log: (s) => process.stdout.write(`[${new Date().toLocaleTimeString()}] ${s}\n`),
+        });
+        return 0;
+      }
+      throw new Error('Usage: loar gpu start | status | connect | check | voice');
     }
     default:
       process.stderr.write(`Unknown command "${cmd}"\n\n${HELP}`);

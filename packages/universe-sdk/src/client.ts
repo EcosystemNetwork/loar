@@ -1,3 +1,9 @@
+/**
+ * TypeScript client for the LOAR Universe API (default https://api.loar.fun).
+ * LoarClient handles auth and requests; UniverseHandle scopes calls to one
+ * universe (manifest, access requests, terms, licenses, uploads, submissions,
+ * royalty reports, webhooks). Errors are thrown as LoarApiError.
+ */
 import type {
   AccessSummary,
   AcceptTermsInput,

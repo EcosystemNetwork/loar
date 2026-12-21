@@ -9,7 +9,13 @@
  * Users buy credit packages, then spend credits on generations.
  */
 import type { Transaction } from 'firebase-admin/firestore';
-import { adminProcedure, protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import {
+  adminProcedure,
+  protectedProcedure,
+  publicProcedure,
+  requirePermission,
+  router,
+} from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
@@ -712,6 +718,7 @@ export const creditsRouter = router({
   // ── Spend Credits ───────────────────────────────────────────────
 
   spend: protectedProcedure
+    .use(requirePermission('credits.spend'))
     .input(
       z.object({
         generationType: z.string().max(50),

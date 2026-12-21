@@ -1,3 +1,7 @@
+/**
+ * Public entry point for the transcription (speech-to-text) model catalog:
+ * registry, credit quotes and router.
+ */
 export * from './types';
 export {
   TRANSCRIPTION_MODELS,

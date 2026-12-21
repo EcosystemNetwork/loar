@@ -1,3 +1,4 @@
+/** Wiki "Activity" tab: the global activity feed (recent creates, edits, likes). */
 import { useQuery } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
 import { Activity, Clock } from 'lucide-react';

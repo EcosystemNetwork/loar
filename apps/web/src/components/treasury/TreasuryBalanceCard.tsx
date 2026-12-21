@@ -1,3 +1,7 @@
+/**
+ * Summary card for a universe's treasury: pool balance, total purchased,
+ * total spent and utilization.
+ */
 import { Card, CardContent } from '@/components/ui/card';
 import { Coins, TrendingUp, TrendingDown, Wallet, User } from 'lucide-react';
 import { usePoolBalance, useMyAllowance } from '@/hooks/useTreasury';

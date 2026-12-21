@@ -1,3 +1,4 @@
+/** Toast container (sonner), themed to match the app. */
 'use client';
 
 import { useTheme } from 'next-themes';

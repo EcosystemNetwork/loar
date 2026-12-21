@@ -143,7 +143,7 @@ function buildVideoSection(): string {
   const rows = [...VIDEO_MODELS]
     .sort((a, b) => a.providerCostUsd - b.providerCostUsd)
     .map((m) => [
-      `\`${m.id}\``,
+      `\`${m.id}\`${m.pricedDurationSec ? ` (per ${m.pricedDurationSec}s)` : ''}`,
       m.provider,
       m.qualityTier,
       m.priceTier,
@@ -156,7 +156,7 @@ function buildVideoSection(): string {
   return [
     '## Video generation',
     '',
-    `**Unit:** USD per generation. ⚠️ = same ByteDance-needs-verification flag as image.`,
+    `**Unit:** USD per generation. Models marked *(per Ns)* bill per second: the price covers N seconds and longer clips scale linearly. ⚠️ = same ByteDance-needs-verification flag as image.`,
     '',
     table(
       [
@@ -378,7 +378,7 @@ function buildDoc(): string {
     '',
     '## ByteDance $0-cost warning',
     '',
-    `Entries marked ⚠️ have \`providerCostUsd: 0\` in the registry. Since ByteDance Volces is a paid API, this means we are billed by ByteDance but not tracking it in our cost ledger. Boot warning lives in \`apps/server/src/lib/pricing-audit.ts\`. Fix by looking up the real per-call price on the Volces dashboard and patching the registry.`,
+    `Entries marked ⚠️ have \`providerCostUsd: 0\` in the registry. Since ByteDance Volces is a paid API, this means we are billed by ByteDance but not tracking it in our cost ledger. Boot warning lives in \`apps/server/src/lib/pricing-audit.ts\`. The Dreamina Seedance and direct Seedream entries are priced from the sibling rate cards already in the registries (doubao Seedance $0.70 std / $0.30 fast; Seedream 5 Lite $0.035, 4.0 $0.03, 4.5 $0.04). Reconcile those against the Volces invoice with \`pnpm reconcile:spend\` if the direct API bills a different unit.`,
     '',
     '## Keeping these numbers honest',
     '',
