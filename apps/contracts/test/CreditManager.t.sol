@@ -754,9 +754,9 @@ contract CreditManagerTest is Test {
 
         // Spend from user1 only
         vm.prank(platform);
-        credits.spendCredits(user, 50, "image", 1);
+        credits.spendCredits(user, 3, "image", 1);
 
-        assertEq(credits.getBalance(user), 60);
+        assertEq(credits.getBalance(user), 107);
         assertEq(credits.getBalance(user2), 110);
     }
 
@@ -772,9 +772,9 @@ contract CreditManagerTest is Test {
         credits.purchaseWithEth{value: 0.01 ether}(0);
 
         vm.prank(platform);
-        credits.spendCredits(user, 10, "image", 1);
+        credits.spendCredits(user, 3, "image", 1);
 
-        assertEq(credits.getBalance(user), 90);
+        assertEq(credits.getBalance(user), 97);
     }
 
     function test_spendCredits_spendEntireBalance() public {
@@ -783,6 +783,9 @@ contract CreditManagerTest is Test {
 
         vm.prank(user);
         credits.purchaseWithEth{value: 0.01 ether}(0);
+
+        vm.prank(deployer);
+        credits.setGenerationCost("video_premium", 100);
 
         vm.prank(platform);
         credits.spendCredits(user, 100, "video_premium", 1);
@@ -798,10 +801,10 @@ contract CreditManagerTest is Test {
         credits.purchaseWithEth{value: 0.01 ether}(0);
 
         vm.expectEmit(true, false, false, true, address(credits));
-        emit CreditManager.CreditsSpent(user, 10, "image", 42);
+        emit CreditManager.CreditsSpent(user, 3, "image", 42);
 
         vm.prank(platform);
-        credits.spendCredits(user, 10, "image", 42);
+        credits.spendCredits(user, 3, "image", 42);
     }
 
     function test_spendCredits_tracksTotal() public {
@@ -812,21 +815,21 @@ contract CreditManagerTest is Test {
         credits.purchaseWithEth{value: 0.01 ether}(0);
 
         vm.startPrank(platform);
-        credits.spendCredits(user, 10, "image", 1);
-        credits.spendCredits(user, 20, "video_draft", 1);
+        credits.spendCredits(user, 3, "image", 1);
+        credits.spendCredits(user, 5, "video_draft", 1);
         credits.spendCredits(user, 5, "story", 2);
         vm.stopPrank();
 
         (uint256 balance, uint256 purchased, uint256 spent,) = credits.getUserStats(user);
-        assertEq(balance, 65);
+        assertEq(balance, 87);
         assertEq(purchased, 100);
-        assertEq(spent, 35);
+        assertEq(spent, 13);
     }
 
     function test_spendCredits_revert_insufficientCredits() public {
         vm.prank(platform);
         vm.expectRevert(CreditManager.InsufficientCredits.selector);
-        credits.spendCredits(user, 10, "image", 1);
+        credits.spendCredits(user, 3, "image", 1);
     }
 
     function test_spendCredits_revert_exceedsBalance() public {
@@ -836,6 +839,9 @@ contract CreditManagerTest is Test {
         vm.prank(user);
         credits.purchaseWithEth{value: 0.01 ether}(0);
 
+        vm.prank(deployer);
+        credits.setGenerationCost("video_premium", 101);
+
         vm.prank(platform);
         vm.expectRevert(CreditManager.InsufficientCredits.selector);
         credits.spendCredits(user, 101, "video_premium", 1);
@@ -844,7 +850,24 @@ contract CreditManagerTest is Test {
     function test_spendCredits_revert_notPlatform() public {
         vm.prank(stranger);
         vm.expectRevert(CreditManager.NotPlatform.selector);
-        credits.spendCredits(user, 10, "image", 1);
+        credits.spendCredits(user, 3, "image", 1);
+    }
+
+    function test_spendCredits_revert_amountMismatch() public {
+        vm.prank(platform);
+        credits.createPackage("Starter", 100, 0.01 ether, 50e18, 0);
+        vm.prank(user);
+        credits.purchaseWithEth{value: 0.01 ether}(0);
+
+        vm.prank(platform);
+        vm.expectRevert(abi.encodeWithSelector(CreditManager.SpendAmountMismatch.selector, 100, 3));
+        credits.spendCredits(user, 100, "image", 1);
+    }
+
+    function test_spendCredits_revert_unknownGenerationType() public {
+        vm.prank(platform);
+        vm.expectRevert(CreditManager.UnknownGenerationType.selector);
+        credits.spendCredits(user, 1, "not_a_real_type", 1);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -896,7 +919,7 @@ contract CreditManagerTest is Test {
     // ═══════════════════════════════════════════════════════════════
 
     function test_setGenerationCost() public {
-        vm.prank(platform);
+        vm.prank(deployer);
         credits.setGenerationCost("custom_gen", 42);
         assertEq(credits.generationCosts(keccak256(abi.encodePacked("custom_gen"))), 42);
     }
@@ -905,21 +928,24 @@ contract CreditManagerTest is Test {
         vm.expectEmit(false, false, false, true, address(credits));
         emit CreditManager.GenerationCostUpdated("custom_gen", 42);
 
-        vm.prank(platform);
+        vm.prank(deployer);
         credits.setGenerationCost("custom_gen", 42);
     }
 
     function test_setGenerationCost_overwrite() public {
-        vm.startPrank(platform);
+        vm.prank(deployer);
         credits.setGenerationCost("image", 10);
-        vm.stopPrank();
 
         assertEq(credits.generationCosts(keccak256(abi.encodePacked("image"))), 10);
     }
 
-    function test_setGenerationCost_revert_notPlatform() public {
+    function test_setGenerationCost_revert_notOwner() public {
+        vm.prank(platform);
+        vm.expectRevert();
+        credits.setGenerationCost("image", 10);
+
         vm.prank(stranger);
-        vm.expectRevert(CreditManager.NotPlatform.selector);
+        vm.expectRevert();
         credits.setGenerationCost("image", 10);
     }
 
@@ -938,21 +964,61 @@ contract CreditManagerTest is Test {
 
     function test_updateLoarToken() public {
         address newToken = makeAddr("newToken");
-        vm.prank(platform);
+        vm.prank(deployer);
         credits.updateLoarToken(newToken);
         assertEq(address(credits.loarToken()), newToken);
     }
 
     function test_updateLoarToken_revert_zeroAddress() public {
-        vm.prank(platform);
+        vm.prank(deployer);
         vm.expectRevert(CreditManager.ZeroAddress.selector);
         credits.updateLoarToken(address(0));
     }
 
-    function test_updateLoarToken_revert_notPlatform() public {
-        vm.prank(stranger);
-        vm.expectRevert(CreditManager.NotPlatform.selector);
+    function test_updateLoarToken_revert_notOwner() public {
+        vm.prank(platform);
+        vm.expectRevert();
         credits.updateLoarToken(makeAddr("newToken"));
+
+        vm.prank(stranger);
+        vm.expectRevert();
+        credits.updateLoarToken(makeAddr("newToken"));
+    }
+
+    function test_createPackage_revert_zeroPrice() public {
+        vm.prank(platform);
+        vm.expectRevert(CreditManager.ZeroPrice.selector);
+        credits.createPackage("Free", 100, 0, 0, 0);
+    }
+
+    function test_createPackage_revert_zeroCredits() public {
+        vm.prank(platform);
+        vm.expectRevert(CreditManager.ZeroAmount.selector);
+        credits.createPackage("Empty", 0, 0.01 ether, 50e18, 0);
+    }
+
+    function test_createPackage_revert_bonusTooHigh() public {
+        vm.prank(platform);
+        vm.expectRevert(CreditManager.BonusTooHigh.selector);
+        credits.createPackage("TooMuchBonus", 100, 0.01 ether, 50e18, 101);
+    }
+
+    function test_purchaseWithEth_revert_zeroPricePackage() public {
+        // Platform cannot create a free ETH pack; purchasing a LOAR-only pack
+        // with ETH must also revert rather than minting credits for 0 wei.
+        vm.prank(platform);
+        uint256 id = credits.createPackage("LoarOnly", 100, 0, 50e18, 0);
+
+        vm.prank(user);
+        vm.expectRevert(CreditManager.ZeroPrice.selector);
+        credits.purchaseWithEth{value: 0}(id);
+    }
+
+    function test_platformCannotBypassGrantCapWithFreePackage() public {
+        vm.prank(platform);
+        vm.expectRevert(CreditManager.ZeroPrice.selector);
+        credits.createPackage("GrantBypass", 10_000, 0, 0, 0);
+        assertEq(credits.getBalance(user), 0);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -976,13 +1042,7 @@ contract CreditManagerTest is Test {
         credits.grantCredits(user, 1, "reason");
 
         vm.expectRevert(CreditManager.NotPlatform.selector);
-        credits.setGenerationCost("image", 1);
-
-        vm.expectRevert(CreditManager.NotPlatform.selector);
         credits.setHolderDiscount(makeAddr("t"), 100);
-
-        vm.expectRevert(CreditManager.NotPlatform.selector);
-        credits.updateLoarToken(makeAddr("t"));
 
         vm.stopPrank();
     }
@@ -1097,13 +1157,13 @@ contract CreditManagerTest is Test {
 
         // Spend
         vm.prank(platform);
-        credits.spendCredits(user, 30, "image", 1);
+        credits.spendCredits(user, 3, "image", 1);
 
         (uint256 balance, uint256 purchased, uint256 spent, uint256 bonus) =
             credits.getUserStats(user);
-        assertEq(balance, 105); // 110 + 25 - 30
+        assertEq(balance, 132); // 110 + 25 - 3
         assertEq(purchased, 125); // 100 + 25
-        assertEq(spent, 30);
+        assertEq(spent, 3);
         assertEq(bonus, 10);
     }
 
@@ -1119,7 +1179,7 @@ contract CreditManagerTest is Test {
         vm.prank(user);
         credits.purchaseWithEth{value: 10 ether}(0);
 
-        // credits + bonus = 2 * type(uint128).max
+        // credits + 100% bonus cap = 2 * type(uint128).max
         uint256 expected = uint256(type(uint128).max) * 2;
         assertEq(credits.getBalance(user), expected);
     }
@@ -1156,8 +1216,8 @@ contract CreditManagerTest is Test {
     }
 
     function test_spendCredits_zeroAmount() public {
-        // Spending 0 credits should succeed (balance >= 0 always true)
         vm.prank(platform);
+        vm.expectRevert(CreditManager.ZeroAmount.selector);
         credits.spendCredits(user, 0, "image", 1);
         assertEq(credits.getBalance(user), 0);
     }
