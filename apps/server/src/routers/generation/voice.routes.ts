@@ -518,7 +518,12 @@ export const voiceRouter = router({
           category: 'sound',
         });
         trackQuests(ctx.user.uid, [{ questId: 'first_voice_generation' }]);
-        return { generationId: genId, status: 'completed' as const, audioUrl, modelId: input.modelId };
+        return {
+          generationId: genId,
+          status: 'completed' as const,
+          audioUrl,
+          modelId: input.modelId,
+        };
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Unknown error';
         await voiceGenerationsCol()
