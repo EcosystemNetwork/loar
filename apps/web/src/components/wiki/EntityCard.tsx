@@ -62,9 +62,11 @@ const KIND_ICONS: Record<string, React.ComponentType<{ className?: string }>> = 
 interface EntityCardProps {
   entity: WikiEntity;
   showActions?: boolean;
+  /** Show the universe id badge. Off inside a single-universe wiki, where it is the same on every card. */
+  showUniverse?: boolean;
 }
 
-export function EntityCard({ entity, showActions = true }: EntityCardProps) {
+export function EntityCard({ entity, showActions = true, showUniverse = true }: EntityCardProps) {
   const KindIcon = KIND_ICONS[entity.kind] ?? Package;
   const { isAuthenticated } = useWalletAuth();
   const queryClient = useQueryClient();
@@ -77,7 +79,14 @@ export function EntityCard({ entity, showActions = true }: EntityCardProps) {
   const meta = (entity.metadata ?? {}) as {
     model3d?: { thumbnailUrl?: string | null };
     puppet?: { thumbnailUrl?: string | null };
+    niche?: unknown;
+    role?: unknown;
   };
+  // One-line "what they do" under a person's name: a creator's niche, else their role.
+  const tagline =
+    entity.kind === 'person'
+      ? [meta.niche, meta.role].find((v): v is string => typeof v === 'string' && !!v.trim())
+      : undefined;
   const isModelRender =
     !!entity.imageUrl &&
     (entity.imageUrl === meta.model3d?.thumbnailUrl ||
@@ -106,7 +115,7 @@ export function EntityCard({ entity, showActions = true }: EntityCardProps) {
   return (
     <>
       <Card
-        className="hover:shadow-lg transition-shadow h-full overflow-hidden group relative"
+        className="hover:shadow-lg transition-shadow h-full overflow-hidden group relative pt-0"
         onMouseEnter={() => setLikeQueryEnabled(true)}
       >
         <Link to="/wiki/entity/$id" params={{ id: entity.id }} className="block">
@@ -132,21 +141,23 @@ export function EntityCard({ entity, showActions = true }: EntityCardProps) {
                 <SmartImage
                   src={entity.imageUrl}
                   alt={entity.name}
-                  className="absolute inset-0 w-full h-full"
+                  // Portraits cropped to 16:9 lose the head from the centre; anchor people to the top.
+                  className={`absolute inset-0 w-full h-full ${entity.kind === 'person' ? '[&_img]:object-top' : ''}`}
                 />
               ))}
             <div className="absolute top-2 left-2">
               <ContentLaneBadge classification={classification} size="sm" />
             </div>
           </div>
-          <CardHeader className="pb-2">
+          <CardHeader className="pt-4 pb-2">
             <CardTitle className="text-base leading-snug">{entity.name}</CardTitle>
+            {tagline && <p className="text-xs font-medium text-primary line-clamp-1">{tagline}</p>}
           </CardHeader>
           <CardContent>
             {entity.description && (
               <p className="text-sm text-muted-foreground line-clamp-3">{entity.description}</p>
             )}
-            {entity.universeAddress && (
+            {showUniverse && entity.universeAddress && (
               <Badge variant="outline" className="mt-2 text-xs font-mono truncate max-w-full">
                 {entity.universeAddress.slice(0, 10)}...
               </Badge>

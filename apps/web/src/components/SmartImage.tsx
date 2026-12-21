@@ -38,11 +38,21 @@ export interface SmartImageProps extends Omit<
   aspect?: 'video' | 'square' | 'portrait' | 'wide';
   /** Skip the resize proxy (e.g. for SVGs or already-optimized assets). */
   unoptimized?: boolean;
+  /**
+   * Also resize images held in LOAR's Firebase Storage. Opt-in: pass `sizes`
+   * with it, or the browser assumes full-viewport width and picks a big file.
+   * If the proxy can't serve the image, the original loads instead.
+   */
+  resizeStorage?: boolean;
 }
 
 const RESIZE_WIDTHS = [320, 480, 640, 960, 1280, 1600];
 
 const SERVER_URL = (import.meta.env.VITE_SERVER_URL || '').replace(/\/$/, '');
+
+/** Objects the server's resize proxy accepts from our own Firebase Storage. */
+const STORAGE_OBJECT =
+  /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[^/]+\/o\/objects%2F.*[?&]token=/i;
 
 /**
  * Build a srcset pointing at the server resize proxy. The proxy returns a
@@ -54,8 +64,9 @@ const SERVER_URL = (import.meta.env.VITE_SERVER_URL || '').replace(/\/$/, '');
  * no bare-`src` fallback (see handleError below). Mirrors the same guard in
  * `utils/img-proxy.ts`'s `proxyable()`.
  */
-function buildResizeSrcSet(src: string): string | undefined {
-  if (!SERVER_URL || !isIpfsGatewayUrl(src)) return undefined;
+function buildResizeSrcSet(src: string, allowStorage: boolean): string | undefined {
+  if (!SERVER_URL) return undefined;
+  if (!isIpfsGatewayUrl(src) && !(allowStorage && STORAGE_OBJECT.test(src))) return undefined;
   return RESIZE_WIDTHS.map(
     (w) => `${SERVER_URL}/api/img?url=${encodeURIComponent(src)}&w=${w} ${w}w`
   ).join(', ');
@@ -82,6 +93,7 @@ export function SmartImage({
   priority = false,
   aspect,
   unoptimized = false,
+  resizeStorage = false,
   onLoad,
   onError,
   ...rest
@@ -94,6 +106,7 @@ export function SmartImage({
   const [candidateIdx, setCandidateIdx] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
+  const [storageProxyFailed, setStorageProxyFailed] = useState(false);
   // Flipped once the visible <img> has fired load or error. The background
   // gateway race below stops reordering `src` out from under a settled image
   // — an upgrade only helps while the primary is still stalled.
@@ -106,6 +119,7 @@ export function SmartImage({
     setCandidateIdx(0);
     setLoaded(false);
     setErrored(false);
+    setStorageProxyFailed(false);
     settledRef.current = false;
 
     if (candidates.length <= 1) return;
@@ -140,7 +154,15 @@ export function SmartImage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
 
+  const viaStorageProxy =
+    resizeStorage && !unoptimized && !storageProxyFailed && STORAGE_OBJECT.test(activeSrc);
+
   const handleError: React.ReactEventHandler<HTMLImageElement> = (e) => {
+    // Proxy unavailable or rate-limited: drop the srcset and load the original.
+    if (viaStorageProxy && SERVER_URL) {
+      setStorageProxyFailed(true);
+      return;
+    }
     // A failure that advances to the next candidate keeps the race relevant
     // (the new src might stall too); exhausting the chain settles it.
     if (candidateIdx + 1 < orderedCandidates.length) {
@@ -158,7 +180,8 @@ export function SmartImage({
     onLoad?.(e);
   };
 
-  const srcSet = !unoptimized && activeSrc ? buildResizeSrcSet(activeSrc) : undefined;
+  const srcSet =
+    !unoptimized && activeSrc ? buildResizeSrcSet(activeSrc, viaStorageProxy) : undefined;
 
   const wrapperClass = cn(
     'relative overflow-hidden',

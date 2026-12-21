@@ -25,11 +25,22 @@ interface Props {
   isOwner: boolean;
   /** Fired after any successful write so the parent can refetch the entity. */
   onChanged?: () => void;
+  /** "More details" labels rendered elsewhere on the page (e.g. by the talent kit). */
+  hiddenExtraLabels?: ReadonlySet<string>;
+  /** Field key → label, where the story-world wording doesn't fit. */
+  labelOverrides?: Record<string, string>;
 }
 
 const profileKey = (entityId: string) => ['character-profile', entityId] as const;
 
-export function CharacterProfileCard({ entityId, metadata, isOwner, onChanged }: Props) {
+export function CharacterProfileCard({
+  entityId,
+  metadata,
+  isOwner,
+  onChanged,
+  hiddenExtraLabels,
+  labelOverrides,
+}: Props) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -94,7 +105,10 @@ export function CharacterProfileCard({ entityId, metadata, isOwner, onChanged }:
     }
   };
 
-  const { completeness, sections, extra, assets, appearances } = profile;
+  const { completeness, sections, assets, appearances } = profile;
+  const extra = hiddenExtraLabels
+    ? profile.extra.filter((e) => !hiddenExtraLabels.has(e.key))
+    : profile.extra;
   const canComplete = isOwner && completeness.missing.length > 0;
 
   // Visitors only see filled fields — skip the card entirely when there are none.
@@ -181,7 +195,9 @@ export function CharacterProfileCard({ entityId, metadata, isOwner, onChanged }:
                 {visible.map((f) => (
                   <div key={f.key} className={f.long || editing === f.key ? 'sm:col-span-2' : ''}>
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <dt className="text-xs font-medium text-muted-foreground">{f.label}</dt>
+                      <dt className="text-xs font-medium text-muted-foreground">
+                        {labelOverrides?.[f.key] ?? f.label}
+                      </dt>
                       {isOwner && editing !== f.key && f.filled && (
                         <button
                           type="button"
