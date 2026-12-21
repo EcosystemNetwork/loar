@@ -27,6 +27,7 @@ export function HomeEpisodeVideo({
   startTime = 0.1,
   loop = true,
   hoverPlay = true,
+  autoPlay = false,
   className = 'w-full h-full object-cover',
 }: {
   videoUrl: string;
@@ -34,6 +35,8 @@ export function HomeEpisodeVideo({
   startTime?: number;
   loop?: boolean;
   hoverPlay?: boolean;
+  /** Play muted on load (hero use). Callers gate this on reduced motion. */
+  autoPlay?: boolean;
   className?: string;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -89,11 +92,12 @@ export function HomeEpisodeVideo({
           className={`${className} transition-opacity duration-300 ${frameReady ? 'opacity-100' : 'opacity-0'}`}
           muted
           loop={loop}
+          autoPlay={autoPlay}
           playsInline
-          preload="metadata"
+          preload={autoPlay ? 'auto' : 'metadata'}
           onLoadedData={() => setFrameReady(true)}
           onMouseEnter={
-            hoverPlay
+            hoverPlay && !autoPlay
               ? (e) => {
                   const p = e.currentTarget.play();
                   if (p) p.catch(() => {});
@@ -101,7 +105,7 @@ export function HomeEpisodeVideo({
               : undefined
           }
           onMouseLeave={
-            hoverPlay
+            hoverPlay && !autoPlay
               ? (e) => {
                   e.currentTarget.pause();
                   e.currentTarget.currentTime = 0;
