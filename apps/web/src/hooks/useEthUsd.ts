@@ -1,3 +1,4 @@
+/** Current ETH→USD price from CoinGecko, cached with React Query. */
 import { useQuery } from '@tanstack/react-query';
 import { formatEther } from 'viem';
 

@@ -1,3 +1,8 @@
+/**
+ * Wiki "Episodes" tab: lists a universe's episodes in order, merging
+ * universe-scoped episodes, the content feed and story entities, and sorting
+ * them by episode number / date.
+ */
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { trpcClient } from '@/utils/trpc';

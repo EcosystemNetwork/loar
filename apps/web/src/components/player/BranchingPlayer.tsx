@@ -1,3 +1,9 @@
+/**
+ * Interactive "choose your path" video player for a universe. Loads the
+ * story graph from the universe contract, plays each node's video (HLS when
+ * available), shows choice buttons at the end of a clip, and records the
+ * viewer's session and choices on the server for branch analytics.
+ */
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useUniverseBlockchain } from '../../hooks/useUniverseBlockchain';

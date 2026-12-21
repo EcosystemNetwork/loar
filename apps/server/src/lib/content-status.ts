@@ -1,3 +1,8 @@
+/**
+ * Moderation and canon gates for content. Throw before acting on content
+ * that's flagged, hidden or removed, or before monetizing content in a
+ * monetized universe that has no canon episode yet.
+ */
 import { db } from './firebase';
 
 export type ContentStatus =

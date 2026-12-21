@@ -68,8 +68,9 @@ library GraduationPricing {
         uint256 ethAmount,
         uint256 tokenAmount
     ) external {
-        (int24 startTick, int24 bound) =
-            graduationRange(ethAmount, tokenAmount, config.poolConfig.tickSpacing);
+        (int24 startTick, int24 bound) = graduationRange(
+            ethAmount, tokenAmount, config.poolConfig.tickSpacing
+        );
         config.poolConfig.tickIfToken0IsLoar = startTick;
 
         IUniverseManager.LockerConfig storage locker = config.lockerConfig;

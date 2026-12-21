@@ -68,9 +68,10 @@ export function CookieConsent() {
     <div
       role="dialog"
       aria-label="Cookie and tracking preferences"
-      className="fixed bottom-mobile-nav inset-x-0 z-50 border-t bg-background/95 backdrop-blur px-4 py-3"
+      className="fixed bottom-mobile-nav inset-x-0 z-50 border-t bg-background/95 backdrop-blur px-4 py-2.5 md:py-3"
     >
-      <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3 text-sm">
+      {/* Compact on phones: the stacked version covered most of the hero. */}
+      <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 text-xs md:text-sm">
         <p className="text-muted-foreground leading-snug">
           Essential cookies keep you signed in. With your consent, we also record errors and
           sessions to fix bugs.{' '}
@@ -78,18 +79,18 @@ export function CookieConsent() {
             Privacy
           </a>
         </p>
-        <div className="flex gap-2 shrink-0">
+        <div className="flex flex-col sm:flex-row gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => choose('essential')}
-            className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
+            className="rounded-md border px-3 py-1.5 text-xs md:text-sm whitespace-nowrap hover:bg-muted"
           >
             Essential only
           </button>
           <button
             type="button"
             onClick={() => choose('all')}
-            className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
+            className="rounded-md border px-3 py-1.5 text-xs md:text-sm whitespace-nowrap hover:bg-muted"
           >
             Accept all
           </button>

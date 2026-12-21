@@ -1,3 +1,4 @@
+/** Wiki "Timeline" tab: a universe's event entities laid out in time order. */
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { trpcClient } from '@/utils/trpc';

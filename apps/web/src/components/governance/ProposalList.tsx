@@ -1,3 +1,7 @@
+/**
+ * List of a universe's governance proposals, one card each, with status,
+ * vote tallies and For / Against / Abstain voting buttons.
+ */
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';

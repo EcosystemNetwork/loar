@@ -743,6 +743,19 @@ export function getLlmModelById(id: string): LlmModelConfig | undefined {
   return LLM_MODELS.find((m) => m.id === id);
 }
 
+/**
+ * Provider list price (USD per 1M tokens) by the provider's own model name, e.g.
+ * 'gemini-2.5-flash'. Throws for unknown models so a cost is never recorded wrong.
+ */
+export function getProviderPricePerMtok(providerModelId: string): {
+  input: number;
+  output: number;
+} {
+  const m = LLM_MODELS.find((x) => x.providerModelId === providerModelId);
+  if (!m) throw new Error(`No pricing in the LLM registry for ${providerModelId}`);
+  return { input: m.providerInputUsdPerMtok, output: m.providerOutputUsdPerMtok };
+}
+
 export function getEnabledLlmModels(): LlmModelConfig[] {
   return LLM_MODELS.filter((m) => m.isEnabled);
 }

@@ -1,3 +1,8 @@
+/**
+ * Card for one saved sandbox draft. Lets the owner rename/tag it, reuse its
+ * prompt, delete it, or promote it into one of their universes (or straight
+ * to their public gallery) with a content classification and visibility.
+ */
 import React, { useState } from 'react';
 import {
   Wand2,
