@@ -5,11 +5,11 @@ own ComfyUI, tests the card, and works while you're away. The agent itself lives
 in `apps/cli/src/gpu.ts`; see [own-gpu.md](../../docs/own-gpu.md) and
 [shared-gpu.md](../../docs/shared-gpu.md).
 
-| Computer | Needs                                         | Status                          |
-| -------- | --------------------------------------------- | ------------------------------- |
-| Windows  | NVIDIA, 16 GB video memory                    | Not yet built or run on Windows |
-| Linux    | NVIDIA, 16 GB video memory                    | Main development platform       |
-| Mac      | M-series, 24 GB memory (Mac mini included)    | Experimental, not yet run       |
+| Computer | Needs                                      | Status                          |
+| -------- | ------------------------------------------ | ------------------------------- |
+| Windows  | NVIDIA, 16 GB video memory                 | Not yet built or run on Windows |
+| Linux    | NVIDIA, 16 GB video memory                 | Main development platform       |
+| Mac      | M-series, 24 GB memory (Mac mini included) | Experimental, not yet run       |
 
 RTX 50 cards need driver 580 or newer; others need 525. Setup uses about 28 GB.
 

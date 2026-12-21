@@ -17,15 +17,35 @@ import { modelPathsYaml, paths } from '../src/setup';
 import { Worker, type WorkerState } from '../src/worker';
 
 const nvidia = (o: Partial<Machine> = {}): Machine => ({
-  platform: 'win32', arch: 'x64', kind: 'nvidia', gpuName: 'RTX', memoryGb: 16, driver: '550.1', computeCap: 8.6, index: 0, ...o,
+  platform: 'win32',
+  arch: 'x64',
+  kind: 'nvidia',
+  gpuName: 'RTX',
+  memoryGb: 16,
+  driver: '550.1',
+  computeCap: 8.6,
+  index: 0,
+  ...o,
 });
 const mac = (o: Partial<Machine> = {}): Machine => ({
-  platform: 'darwin', arch: 'arm64', kind: 'apple', gpuName: 'Apple M4 Pro', memoryGb: 48, driver: null, computeCap: null, index: null, ...o,
+  platform: 'darwin',
+  arch: 'arm64',
+  kind: 'apple',
+  gpuName: 'Apple M4 Pro',
+  memoryGb: 48,
+  driver: null,
+  computeCap: null,
+  index: null,
+  ...o,
 });
 
 test('reads nvidia-smi', () => {
   assert.deepEqual(parseSmi('0, NVIDIA GeForce RTX 3080 Ti Laptop GPU, 16384, 550.163.01, 8.6\n'), {
-    gpuName: 'NVIDIA GeForce RTX 3080 Ti Laptop GPU', memoryGb: 16, driver: '550.163.01', computeCap: 8.6, index: 0,
+    gpuName: 'NVIDIA GeForce RTX 3080 Ti Laptop GPU',
+    memoryGb: 16,
+    driver: '550.163.01',
+    computeCap: 8.6,
+    index: 0,
   });
   // the bigger card is second in PCI order
   assert.equal(parseSmi('0, A, 8192, 550.1, 8.9\n1, B, 24576, 550.1, 8.6\n')!.index, 1);
@@ -48,7 +68,8 @@ test('judges computers', () => {
 
 test('pins every model the agent asks for', () => {
   for (const { file } of Object.values(MODEL_FILES)) assert.ok(MODELS.some((m) => m.name === file));
-  for (const m of MODELS) assert.match(m.url, /^https:\/\/huggingface\.co\/.*\/resolve\/[0-9a-f]{40}\//);
+  for (const m of MODELS)
+    assert.match(m.url, /^https:\/\/huggingface\.co\/.*\/resolve\/[0-9a-f]{40}\//);
 });
 
 test('keeps ComfyUI on localhost and leaves CUDA flags off a Mac', () => {
@@ -75,14 +96,20 @@ test('stays off a card another program is using', () => {
 });
 
 test('writes Windows paths safely', () => {
-  assert.equal(modelPathsYaml(new Map([['vae', new Set(['C:\\a "b"', 'D:\\c'])]])), 'loar:\n  vae: "C:\\\\a \\"b\\"\\nD:\\\\c"\n');
+  assert.equal(
+    modelPathsYaml(new Map([['vae', new Set(['C:\\a "b"', 'D:\\c'])]])),
+    'loar:\n  vae: "C:\\\\a \\"b\\"\\nD:\\\\c"\n'
+  );
 });
 
 test('one bar covers every stage, never goes back, and learns the real pace', () => {
   let now = 0;
   const seen: Progress[] = [];
   const plan = new Plan(
-    [{ id: 'a', label: 'A', seconds: 100 }, { id: 'b', label: 'B', seconds: 300 }],
+    [
+      { id: 'a', label: 'A', seconds: 100 },
+      { id: 'b', label: 'B', seconds: 300 },
+    ],
     (x) => seen.push(x),
     () => now
   );
@@ -111,7 +138,8 @@ test('follows a clip at its real pace', () => {
   c.read('got prompt', t0);
   c.read('Requested to load WanVAE', t0 + 1_000);
   c.read('  0%|          | 0/3 [00:00<?, ?it/s]', t0 + 9_000);
-  for (const [i, sec] of [24, 34, 44].entries()) c.read(`33%|███▎      | ${i + 1}/3 [00:29<00:58]`, t0 + sec * 1000);
+  for (const [i, sec] of [24, 34, 44].entries())
+    c.read(`33%|███▎      | ${i + 1}/3 [00:29<00:58]`, t0 + sec * 1000);
   let last = 0;
   for (let sec = 44; sec <= 107; sec += 3) {
     const f = at(sec);
@@ -149,7 +177,9 @@ test('downloads resume after a drop, and damaged files are refused', async () =>
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const dir = await mkdtemp(join(tmpdir(), 'loar-dl-'));
   const d = {
-    name: 'f', url: `http://127.0.0.1:${(server.address() as any).port}/f`, bytes: body.length,
+    name: 'f',
+    url: `http://127.0.0.1:${(server.address() as any).port}/f`,
+    bytes: body.length,
     sha256: createHash('sha256').update(body).digest('hex'),
   };
   const signal = new AbortController().signal;
@@ -158,7 +188,10 @@ test('downloads resume after a drop, and damaged files are refused', async () =>
     assert.ok((await readFile(join(dir, 'f'))).equals(body));
     assert.equal(ranges[0], undefined);
     assert.match(ranges[1]!, /^bytes=[1-9]/);
-    await assert.rejects(download({ ...d, sha256: '0'.repeat(64) }, join(dir, 'g'), () => {}, signal, 1), /damaged/);
+    await assert.rejects(
+      download({ ...d, sha256: '0'.repeat(64) }, join(dir, 'g'), () => {}, signal, 1),
+      /damaged/
+    );
     await assert.rejects(readFile(join(dir, 'g')));
     await writeFile(join(dir, 'h.part'), Buffer.alloc(400_000)); // longer than the real file
     await download(d, join(dir, 'h'), () => {}, signal, 1);
@@ -169,7 +202,10 @@ test('downloads resume after a drop, and damaged files are refused', async () =>
 
 function fakeWorker(agent?: (n: number) => Promise<void> | null) {
   const states: WorkerState[] = [];
-  let running = 0, most = 0, starts = 0, disconnected = 0;
+  let running = 0,
+    most = 0,
+    starts = 0,
+    disconnected = 0;
   let crash = () => {};
   const w = new Worker({
     retryMs: 5,
@@ -179,15 +215,28 @@ function fakeWorker(agent?: (n: number) => Promise<void> | null) {
       let end = () => {};
       const exited = new Promise<void>((r) => (end = r));
       crash = end;
-      return { url: 'http://x', exited, stop: async () => { running--; end(); } };
+      return {
+        url: 'http://x',
+        exited,
+        stop: async () => {
+          running--;
+          end();
+        },
+      };
     },
     runAgent: (_c, { signal }) =>
-      agent?.(starts) ?? new Promise<void>((r) => signal.addEventListener('abort', () => r(), { once: true })),
+      agent?.(starts) ??
+      new Promise<void>((r) => signal.addEventListener('abort', () => r(), { once: true })),
     onChange: (s) => states.push(s.state),
     log: () => {},
     onDisconnected: () => disconnected++,
   });
-  return { w, states, stats: () => ({ running, most, starts, disconnected }), crash: () => crash() };
+  return {
+    w,
+    states,
+    stats: () => ({ running, most, starts, disconnected }),
+    crash: () => crash(),
+  };
 }
 const cfg = { agentId: 'a', token: 't', serverUrl: 'https://x' };
 const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
