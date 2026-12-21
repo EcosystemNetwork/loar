@@ -1,3 +1,7 @@
+/**
+ * Dialog for attaching a piece of orphaned gallery content (not yet in any
+ * universe) to one of the signed-in creator's universes.
+ */
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';

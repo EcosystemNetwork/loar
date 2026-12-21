@@ -1,3 +1,4 @@
+/** shadcn/ui form label: wrapper around Radix Label. */
 import * as React from 'react';
 import { Label as LabelPrimitive } from 'radix-ui';
 

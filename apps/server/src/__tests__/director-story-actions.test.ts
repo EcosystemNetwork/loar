@@ -4,7 +4,7 @@
  * emulator (see off-chain-nodes.test.ts); the credit-spending
  * `generate_scene` branch is deliberately not exercised here.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { TRPCError } from '@trpc/server';
 import './_real-firebase';
 
@@ -14,6 +14,13 @@ vi.unmock('../lib/safe-admin');
 
 const ALICE = '0x1234567890abcdef1234567890abcdef12345678';
 const BOB = '0x2222222222222222222222222222222222222222';
+
+// The director router lazily imports the full app router. While that large import
+// is still running, Vitest can hand a second importer a half-loaded module with
+// no `appRouter`, so load it completely before any test calls it.
+beforeAll(async () => {
+  await import('../routers/index');
+}, 60_000);
 
 let universeId: string;
 beforeEach(async () => {

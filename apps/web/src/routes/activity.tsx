@@ -1,3 +1,7 @@
+/**
+ * /activity page: social activity feed, with a "Following" tab (people you
+ * follow) and a "Global" tab (everyone).
+ */
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';

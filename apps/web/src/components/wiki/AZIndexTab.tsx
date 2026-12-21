@@ -1,3 +1,4 @@
+/** Wiki "A–Z" tab: every entity in a universe, grouped alphabetically. */
 import { useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQueries } from '@tanstack/react-query';

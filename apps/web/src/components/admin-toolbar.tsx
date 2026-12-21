@@ -1,3 +1,10 @@
+/**
+ * Floating admin debug toolbar (toggle with Ctrl+Shift+A). Only renders for a
+ * signed-in admin wallet (see isAdminAddress). Shows page performance metrics,
+ * FPS, navigation and network history, storage usage, wallet/chain info, and
+ * model analytics. Lazy-loaded from AdminToolbarGate so normal users never
+ * download it.
+ */
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useWalletAuth, getSiweAddress } from '@/lib/wallet-auth';
 import { useRouterState, useNavigate } from '@tanstack/react-router';

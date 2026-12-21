@@ -1,3 +1,7 @@
+/**
+ * Table of a universe treasury's transactions (fund, spend, allocate,
+ * revenue).
+ */
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { usePoolHistory } from '@/hooks/useTreasury';

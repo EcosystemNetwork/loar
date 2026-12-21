@@ -24,6 +24,7 @@ import {
   type UsageTerms,
 } from './shared';
 
+/** Returns a function that refetches all Universe API data after a change. */
 function useInvalidate() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: UNIVERSE_API_KEY });
@@ -66,6 +67,7 @@ function GrantForm({
           universeId,
           grantee: grantee.trim(),
           permissions: canSubmit ? ['read', 'submit'] : ['read'],
+          // Access lasts through the end of the chosen day (UTC).
           expiresAt: expires ? new Date(`${expires}T23:59:59Z`).toISOString() : null,
           label: label || undefined,
           terms,
@@ -134,6 +136,7 @@ function GrantForm({
   );
 }
 
+/** One wallet's request or grant, with review/edit and decline/revoke actions. */
 function GrantRow({ universeId, grant }: { universeId: string; grant: Grant }) {
   const invalidate = useInvalidate();
   const [editing, setEditing] = useState(false);
@@ -194,6 +197,7 @@ function GrantRow({ universeId, grant }: { universeId: string; grant: Grant }) {
               variant="ghost"
               disabled={revoke.isPending}
               onClick={() => {
+                // Declining a request needs no confirmation; cutting off access does.
                 if (
                   grant.status === 'active' &&
                   !confirm(`Revoke access for ${shortWallet(grant.grantee)}?`)
@@ -215,6 +219,7 @@ function GrantRow({ universeId, grant }: { universeId: string; grant: Grant }) {
   );
 }
 
+/** Rows for a set of grants, or the `empty` message. */
 function GrantList({
   universeId,
   grants,
@@ -234,6 +239,7 @@ function GrantList({
   );
 }
 
+/** Access tab: pending requests, granted wallets, and a collapsed list of revoked ones. */
 export function AccessTab({ universeId }: { universeId: string }) {
   const [inviting, setInviting] = useState(false);
   const { data: grants, isLoading } = useQuery(
@@ -296,6 +302,7 @@ export function AccessTab({ universeId }: { universeId: string }) {
   );
 }
 
+/** Settings tab: what anyone with an API key can do without being granted access. */
 export function SettingsTab({
   universeId,
   settings,
@@ -316,6 +323,8 @@ export function SettingsTab({
   const [publicAssets, setPublicAssets] = useState(settings?.publicAssets ?? false);
   const [openSubmissions, setOpenSubmissions] = useState(settings?.openSubmissions ?? false);
   const [customTerms, setCustomTerms] = useState(settings?.customPublicTerms ?? false);
+  // Starting terms for public readers are stricter than for a grant: no
+  // derivatives, and only lore and images.
   const [terms, setTerms] = useState<UsageTerms>(
     settings?.publicTerms ?? {
       ...DEFAULT_GRANT_TERMS,

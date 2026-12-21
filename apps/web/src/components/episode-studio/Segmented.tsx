@@ -1,3 +1,4 @@
+/** Small segmented control (radio group of buttons) used in the episode editor. */
 import { cn } from '@/lib/utils';
 
 export function Segmented<T extends string>({

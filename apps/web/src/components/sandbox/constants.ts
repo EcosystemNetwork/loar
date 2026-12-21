@@ -1,3 +1,9 @@
+/**
+ * Static option lists for the sandbox generator: style presets, video/restyle
+ * models and their registry IDs, durations, resolutions, camera presets,
+ * relight presets, outpaint aspects, image sizes, edit-op labels and the
+ * concurrency cap.
+ */
 export const STYLE_PRESETS = [
   {
     id: 'cinematic',
