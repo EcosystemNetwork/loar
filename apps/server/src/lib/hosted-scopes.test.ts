@@ -11,6 +11,7 @@ describe('hosted MCP key scopes', () => {
     expect(scopes).not.toContain('marketplace.list');
     expect(scopes).not.toContain('apiKeys.manage');
     expect(scopes).not.toContain('ens.claim');
+    expect(scopes).not.toContain('universes.license');
     expect(scopes).toContain('generation.video');
     expect(scopes).toContain('credits.spend');
     expect(() => hostedApiKeyPermissions('mcp_server')).toThrow(/Refused/);
