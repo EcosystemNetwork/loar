@@ -184,6 +184,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The shared-GPU tests make real clips with ffmpeg and check them with ffprobe.
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
       # 3 server tests (likeness-marketplace, likeness-access, persona) hit a
       # real Firestore via `./_real-firebase.ts`, which throws when the
       # emulator at 127.0.0.1:8080 isn't reachable. Start it in the background
