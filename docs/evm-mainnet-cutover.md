@@ -144,16 +144,16 @@ reflects reality. That leaves the true EVM gate as: \*\*2 external (audit Pass 1
 
 Current `.env` is a **dev** profile. Before prod, the prod replica needs:
 
-| Var                              | Dev (now)           | Prod requirement                                                                   |
-| -------------------------------- | ------------------- | ---------------------------------------------------------------------------------- |
-| `NODE_ENV`                       | development         | **production** (tightens SIWE domain/chain validation)                             |
-| `TRUST_PROXY`                    | unset               | **true** behind Railway/Fly/Vercel LB (else rate-limit keys collapse to the LB IP) |
-| `CORS_ORIGIN`                    | localhost           | the real prod domain(s)                                                            |
-| `SIWE_ALLOWED_DOMAINS`           | default             | prod domain (localhost rejected in prod)                                           |
-| `KMS_KEY_ID` / `KMS_REGION`      | unset (PRIVATE_KEY) | **set** — KMS signing, no raw key on host                                          |
-| `RPC_URL_MAINNET` / `VITE_RPC_1` | unset               | dedicated mainnet RPC (Alchemy/Infura)                                             |
-| `REDIS_URL`                      | set                 | required (rate limit, queue, breakers)                                             |
-| `DMCA_PUTBACK_ENABLED`           | unset               | true on one replica                                                                |
+| Var                              | Dev (now)           | Prod requirement                                                        |
+| -------------------------------- | ------------------- | ----------------------------------------------------------------------- |
+| `NODE_ENV`                       | development         | **production** (tightens SIWE domain/chain validation)                  |
+| `TRUST_PROXY`                    | unset               | **true** behind Railway LB (else rate-limit keys collapse to the LB IP) |
+| `CORS_ORIGIN`                    | localhost           | the real prod domain(s)                                                 |
+| `SIWE_ALLOWED_DOMAINS`           | default             | prod domain (localhost rejected in prod)                                |
+| `KMS_KEY_ID` / `KMS_REGION`      | unset (PRIVATE_KEY) | **set** — KMS signing, no raw key on host                               |
+| `RPC_URL_MAINNET` / `VITE_RPC_1` | unset               | dedicated mainnet RPC (Alchemy/Infura)                                  |
+| `REDIS_URL`                      | set                 | required (rate limit, queue, breakers)                                  |
+| `DMCA_PUTBACK_ENABLED`           | unset               | true on one replica                                                     |
 
 Build/verify status (2026-06-13): web `vite build` ✅, mcp `tsc -b` ✅,
 event-listener esbuild ✅, all 5 packages typecheck ✅, server test suite 232 pass.
