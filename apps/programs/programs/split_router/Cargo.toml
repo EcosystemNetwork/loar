@@ -14,10 +14,13 @@ cpi = ["no-entrypoint"]
 no-entrypoint = []
 no-idl = []
 no-log-ix-name = []
-idl-build = ["anchor-lang/idl-build"]
+idl-build = ["anchor-lang/idl-build", "rights/idl-build"]
 
 [dependencies]
 # `init-if-needed` is required for `set_splits`: first call creates the Splits
 # PDA, subsequent calls update it. PDA uniqueness via entity_hash seed
 # prevents re-init attacks.
 anchor-lang = { version = "0.31.1", features = ["init-if-needed"] }
+# Rights cache types, so the first `set_splits` can require the verified
+# creator the same way `licensing` does. `cpi` strips the rights entrypoint.
+rights = { path = "../rights", features = ["cpi"] }
