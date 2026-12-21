@@ -182,7 +182,9 @@ export async function runModelMatrixLayer(): Promise<ModelMatrixLayerResult> {
           if (p !== undefined && p > ROUND_FLOOR) {
             if (f !== undefined && f < p) badPricing++;
             if (l !== undefined && l < p) badPricing++;
-            if (c !== undefined && c <= 0) badPricing++;
+            // Shared-GPU clips are paid from a prepaid balance, not credits,
+            // so their creditCost is 0 by design.
+            if (c !== undefined && c <= 0 && r.provider !== 'gpu-community') badPricing++;
           }
         }
         if (missingFields > 0 || badPricing > 0) {
@@ -211,7 +213,8 @@ export async function runModelMatrixLayer(): Promise<ModelMatrixLayerResult> {
       // aren't BYOK-managed in the same way; explicitly allow-list those.
       // `sambanova` is the documented hackathon exception: a server-pool
       // SAMBANOVA_API_KEY (see llm-models/dispatch.ts), deliberately not BYOK.
-      const allow = new Set(['comfyui', 'sambanova']);
+      // `gpu-community` is members' own GPUs (services/gpu-agent): no API key.
+      const allow = new Set(['comfyui', 'gpu-community', 'sambanova']);
       const missing: string[] = [];
       for (const p of providerSeen) {
         if (allow.has(p)) continue;
