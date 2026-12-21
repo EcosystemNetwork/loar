@@ -85,6 +85,8 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 
 | Model ID | Provider | Quality | Tier | Provider $/img | Fiat $/img | LOAR $/img | Credits/img | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `local-flux2-klein` | comfyui | standard | low | **$0** | **$0** | **$0** | 0 | ✅ live |
+| `local-z-image-turbo` | comfyui | standard | low | **$0** | **$0** | **$0** | 0 | ✅ live |
 | `flux-schnell` | fal | draft | low | $0.0030 | **$0** | **$0** | 0 | ✅ live |
 | `z-image-turbo` | fal | draft | low | $0.0050 | $0.0100 | $0.0100 | 1 | ✅ live |
 | `nano-banana` | fal | standard | low | $0.0060 | $0.0100 | $0.0100 | 1 | ✅ live |
@@ -369,13 +371,13 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | Registry | Total models | Enabled |
 | --- | --- | --- |
 | LLM | 31 | 23 |
-| Image | 44 | 41 |
+| Image | 46 | 43 |
 | Video | 74 | 67 |
 | TTS | 17 | 17 |
 | Transcription | 21 | 20 |
 | 3D | 21 | 21 |
 | Audio | 20 | 20 |
 | Editing | 37 | 37 |
-| **TOTAL** | **265** | **246** |
+| **TOTAL** | **267** | **248** |
 
 _End of generated document._
