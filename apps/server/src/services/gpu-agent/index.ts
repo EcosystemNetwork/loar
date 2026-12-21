@@ -15,9 +15,19 @@ import {
 } from './community';
 import { assertBalance, type CommunityTerms } from './money';
 import {
+  offeredModels,
+  orderParams,
+  orderTerms,
+  orderText,
+  LOCAL_MODELS,
+  sharedModel,
+  type SharedOrder,
+} from './models';
+import {
   createGpuStore,
   GpuAgentError,
   SHARED_WORKFLOW,
+  type AnyJobParams,
   type GpuJobParams,
   type GpuStore,
   type GpuWorkflow,
@@ -26,6 +36,7 @@ import {
 export * from './store';
 export * from './community';
 export * from './hosting';
+export * from './models';
 export { withTrpcErrors } from './errors';
 
 let store: GpuStore | null = null;
@@ -135,6 +146,79 @@ export async function enqueueGpuGeneration(data: GenerationJobData): Promise<voi
   });
 }
 
+/** Jobs ordered from the shared-GPU studio: an image, a song or a clip, with no generation record. */
+export const MEDIA_PREFIX = 'media_';
+
+/**
+ * Order one job on somebody else's shared GPU, paid from the creator's balance.
+ * The upload route stores the result on the job; the studio page polls it.
+ */
+export async function orderSharedJob(
+  uid: string,
+  order: SharedOrder
+): Promise<{ id: string; priceMicros: number }> {
+  if (!communityEnabled()) throw new GpuAgentError(403, 'Shared GPUs are not available yet.');
+  if (!offeredModels().some((m) => m.id === order.modelId)) {
+    throw new GpuAgentError(
+      400,
+      `${sharedModel(order.modelId)?.label ?? 'That model'} is not offered yet.`
+    );
+  }
+  assertPromptShareable(orderText(order));
+  const params = orderParams(order, randomInt(2 ** 47));
+  const workflow = order.modelId as GpuWorkflow;
+  const size =
+    typeof params.width === 'number' && typeof params.height === 'number'
+      ? { width: params.width, height: params.height }
+      : { width: 0, height: 0 };
+  if (!(await gpuStore().hasOnlineHost(uid, size, workflow))) {
+    throw new GpuAgentError(
+      409,
+      'No shared GPU can run that model right now. Try another, or later.'
+    );
+  }
+  const { randomUUID } = await import('node:crypto');
+  const id = `${MEDIA_PREFIX}${randomUUID()}`;
+  const community = orderTerms(order);
+  // createJob holds the price, and refuses if the balance can't cover it.
+  await gpuStore().createJob({ generationId: id, ownerUid: uid, workflow, params, community });
+  return { id, priceMicros: community.priceMicros };
+}
+
+/** A studio order, for its owner only. */
+export async function sharedJobStatus(uid: string, id: string) {
+  const job = id.startsWith(MEDIA_PREFIX) ? await gpuStore().getJob(id) : null;
+  if (!job || job.ownerUid !== uid) throw new GpuAgentError(404, 'Order not found');
+  const model = sharedModel(job.workflow);
+  return {
+    id,
+    modelId: job.workflow as string,
+    label: model?.label ?? job.workflow,
+    kind: model?.kind ?? 'video',
+    status: job.status as 'queued' | 'leased' | 'completed' | 'failed' | 'cancelled',
+    progress: (job.progress ?? 0) as number,
+    resultUrl: (job.resultUrl ?? null) as string | null,
+    // A host's own error text is never shown to a stranger.
+    error:
+      job.status === 'failed' ? 'Shared GPUs could not make this. You were not charged.' : null,
+    priceMicros: (job.community?.priceMicros ?? 0) as number,
+    prompt: (job.params?.prompt ?? job.params?.tags ?? '') as string,
+    createdAt: job.createdAt?.toDate?.().toISOString?.() ?? null,
+  };
+}
+
+/** A creator's recent studio orders, newest first. */
+export async function listSharedJobs(uid: string) {
+  const ids = await gpuStore().listOwnJobs(uid, MEDIA_PREFIX);
+  return Promise.all(ids.map((id) => sharedJobStatus(uid, id)));
+}
+
+/** Cancel a studio order that hasn't finished; its hold is refunded. */
+export async function cancelSharedJob(uid: string, id: string): Promise<void> {
+  await sharedJobStatus(uid, id); // 404 unless it is theirs
+  await gpuStore().cancelJob(id);
+}
+
 /** Same, for servers without Redis: hold the request open until the clip lands. */
 export async function runGpuGenerationInline(
   ownerUid: string,
@@ -156,6 +240,52 @@ export async function runGpuGenerationInline(
   const error = 'Your GPU did not finish this in time.';
   await gpuStore().abandonJob(id, error);
   return { id, status: 'failed', error };
+}
+
+/**
+ * Run one image or voice job on the caller's own GPU and wait for the file.
+ * Free: nothing is held or charged. Throws GpuAgentError when no machine of
+ * theirs can run `workflow`, or when the job fails or takes too long.
+ */
+export async function runOwnGpuJob(
+  ownerUid: string,
+  workflow: GpuWorkflow,
+  params: AnyJobParams,
+  opts: { imageUrl?: string; timeoutMs?: number } = {}
+): Promise<{ id: string; url: string }> {
+  if (!(await gpuStore().hasOnlineAgent(ownerUid, workflow))) {
+    throw new GpuAgentError(409, ownGpuMissing(workflow));
+  }
+  const { randomUUID } = await import('node:crypto');
+  const id = `own_${randomUUID()}`;
+  await gpuStore().createJob({
+    generationId: id,
+    ownerUid,
+    workflow,
+    params,
+    ...(opts.imageUrl && { imageUrl: opts.imageUrl }),
+  });
+  const giveUpAt = Date.now() + (opts.timeoutMs ?? 10 * 60_000);
+  while (Date.now() < giveUpAt) {
+    await new Promise((r) => setTimeout(r, 1_500));
+    const job = await gpuStore().getJob(id);
+    if (job?.status === 'completed' && job.resultUrl) return { id, url: job.resultUrl };
+    if (!job || job.status === 'failed' || job.status === 'cancelled') {
+      throw new GpuAgentError(409, job?.error ?? 'Your GPU job was cancelled.');
+    }
+  }
+  await gpuStore().abandonJob(id, 'Your GPU did not finish this in time.');
+  throw new GpuAgentError(409, 'Your GPU did not finish this in time.');
+}
+
+/** Why an own-GPU job can't start, in words the creator can act on. */
+export function ownGpuMissing(workflow: string): string {
+  const voice = LOCAL_MODELS.find((m) => m.id === workflow);
+  if (voice) {
+    const engine = voice.id === 'kokoro-82m' ? 'kokoro' : 'chatterbox';
+    return `${voice.label} isn't set up on your GPU. On that computer run \`loar gpu voice install ${engine}\`, then restart \`loar gpu start\`.`;
+  }
+  return `${sharedModel(workflow)?.label ?? 'That model'} isn't ready on your GPU. Start LOAR GPU on your computer and let it finish downloading models.`;
 }
 
 /**
@@ -188,7 +318,8 @@ export async function failGpuGeneration(
   job: { id: string; ownerUid: string; createdAt: number },
   reason: string
 ): Promise<void> {
-  if (!db || job.id.startsWith('inline_')) return;
+  // Inline jobs and shared images/songs have no generation record.
+  if (!db || job.id.startsWith('inline_') || job.id.startsWith(MEDIA_PREFIX)) return;
   const { finalizeGenerationFailure } = await import('../../lib/refund-audit');
   await finalizeGenerationFailure(db, {
     userId: job.ownerUid,

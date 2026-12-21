@@ -11,6 +11,7 @@
  *   loar economy [--label L] [--max-usdc 0.05] [--json]
  *   loar skills install [--agent claude|cursor|codex|all]
  *   loar gpu start | status | connect | check          render your clips on your own GPU
+ *   loar gpu voice install <engine> | status           voice (Kokoro, Chatterbox) on your GPU
  */
 import { parseArgs } from 'node:util';
 import { ALL_TOOLS, LoarClient, LoarApiError } from '@loar/mcp-server';
@@ -21,6 +22,7 @@ import { runEconomy } from './economy.js';
 import { buyCredits, getBalance, listPackages, redeemCredits, CHAINS } from './credits.js';
 import type { ToolDefinition } from './run.js';
 import { connectGpu, describeHost, hostInfo, inspectComfy, startGpu } from './gpu.js';
+import { installVoice, VOICE_ENGINES, voiceReady, type VoiceEngine } from './gpu-voice.js';
 import { installSkills, ALL_TARGETS, type AgentTarget } from './skills.js';
 
 const HELP = `loar — drive LOAR (loar.fun) from any agent
@@ -49,6 +51,8 @@ const HELP = `loar — drive LOAR (loar.fun) from any agent
                                        Connect this machine again, e.g. to another account
   gpu status                           Show sharing status and what this GPU has earned
   gpu check [--comfy-url URL]          Check ComfyUI has the models it needs
+  gpu voice install kokoro|chatterbox  Set up a voice engine for your own GPU (needs uv)
+  gpu voice status                     Show which voice engines are ready
 
 Config: ${configPath()}  (env overrides: LOAR_SERVER_URL, LOAR_API_KEY, LOAR_AGENT_PRIVATE_KEY)
 `;
@@ -283,6 +287,20 @@ async function main(argv: string[]): Promise<number> {
         else process.stdout.write(`${describeHost(info)}\n`);
         return 0;
       }
+      if (rest[0] === 'voice') {
+        if (rest[1] === 'install' && VOICE_ENGINES.includes(rest[2] as VoiceEngine)) {
+          await installVoice(rest[2] as VoiceEngine, (s) => process.stdout.write(`${s}\n`));
+          process.stdout.write('Restart `loar gpu start` so LOAR sees it.\n');
+          return 0;
+        }
+        if (rest[1] === 'status') {
+          for (const e of VOICE_ENGINES) {
+            process.stdout.write(`${e}: ${voiceReady(e) ? 'ready' : 'not installed'}\n`);
+          }
+          return 0;
+        }
+        throw new Error(`Usage: loar gpu voice install ${VOICE_ENGINES.join('|')} | status`);
+      }
       if (rest[0] === 'start') {
         await startGpu(cfg.gpu ?? (await connect()), {
           comfyUrl,
@@ -291,7 +309,7 @@ async function main(argv: string[]): Promise<number> {
         });
         return 0;
       }
-      throw new Error('Usage: loar gpu start | status | connect | check');
+      throw new Error('Usage: loar gpu start | status | connect | check | voice');
     }
     default:
       process.stderr.write(`Unknown command "${cmd}"\n\n${HELP}`);

@@ -6,6 +6,14 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { adminProcedure, protectedProcedure, router, sessionProcedure } from '../../lib/trpc';
 import {
+  cancelSharedJob,
+  listSharedJobs,
+  offeredModels,
+  orderSharedJob,
+  sharedJobStatus,
+  sharedOrderSchema,
+  startingPriceMicros,
+  type SharedModelId,
   communityEnabled,
   communityTerms,
   gpuStore,
@@ -203,6 +211,38 @@ export const gpuRouter = router({
       });
       return { clientSecret: intent.client_secret };
     }),
+
+  /** Models a creator can order now, whether a GPU is online for each, and from what price. */
+  sharedModels: protectedProcedure.query(({ ctx }) =>
+    run(async () => {
+      if (!communityEnabled()) return { enabled: false, models: [] };
+      const online = await gpuStore().onlineWorkflows(ctx.user.uid);
+      return {
+        enabled: true,
+        models: offeredModels().map((m) => ({
+          ...m,
+          online: online.has(m.id),
+          fromMicros: startingPriceMicros(m.id as SharedModelId),
+        })),
+      };
+    })
+  ),
+
+  /** Order an image, a song or a clip on a shared GPU. The price is held until it is delivered. */
+  orderShared: sessionProcedure.input(sharedOrderSchema).mutation(({ ctx, input }) => {
+    assertEnabled();
+    return run(() => orderSharedJob(ctx.user.uid, input));
+  }),
+
+  sharedOrder: protectedProcedure
+    .input(z.object({ id: jobId }))
+    .query(({ ctx, input }) => run(() => sharedJobStatus(ctx.user.uid, input.id))),
+
+  sharedOrders: protectedProcedure.query(({ ctx }) => run(() => listSharedJobs(ctx.user.uid))),
+
+  cancelSharedOrder: sessionProcedure
+    .input(z.object({ id: jobId }))
+    .mutation(({ ctx, input }) => run(() => cancelSharedJob(ctx.user.uid, input.id))),
 
   reportClip: sessionProcedure
     .input(z.object({ jobId, reason: z.string().trim().min(3).max(500) }))

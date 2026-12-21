@@ -1,4 +1,4 @@
-/** What this computer has, and whether it can render Wan 2.2 5B. */
+/** What this computer has, and which models it can render. */
 import { execFile } from 'node:child_process';
 import { statfs } from 'node:fs/promises';
 import { totalmem } from 'node:os';
@@ -26,6 +26,12 @@ export interface Verdict {
   message: string | null;
   /** PyTorch package index; null means PyPI. */
   torchIndex: string | null;
+  /** Video memory the model catalog is matched against. */
+  memoryGb: number;
+  /** Has room for Wan 2.2 video (16 GB). Smaller cards get images and music only. */
+  video: boolean;
+  /** NVIDIA cards also get the catalog's image and music models; Macs only Wan. */
+  catalog: boolean;
 }
 
 export function parseSmi(csv: string): Omit<Machine, 'platform' | 'arch' | 'kind'> | null {
@@ -85,7 +91,14 @@ export async function detectMachine(): Promise<Machine> {
 }
 
 export function judge(m: Machine): Verdict {
-  const no = (message: string): Verdict => ({ ok: false, message, torchIndex: null });
+  const no = (message: string): Verdict => ({
+    ok: false,
+    message,
+    torchIndex: null,
+    memoryGb: m.memoryGb,
+    video: false,
+    catalog: false,
+  });
   if (m.platform === 'darwin') {
     if (m.kind !== 'apple') return no('Intel Macs are too slow for video. You need an M-series Mac.');
     if (m.memoryGb < 23) {
@@ -96,6 +109,9 @@ export function judge(m: Machine): Verdict {
     return {
       ok: true,
       torchIndex: null,
+      memoryGb: m.memoryGb,
+      video: true,
+      catalog: false,
       message:
         'Mac support is experimental. Macs render much more slowly than NVIDIA cards, so run the speed test before you share.',
     };
@@ -104,12 +120,13 @@ export function judge(m: Machine): Verdict {
   if (m.kind !== 'nvidia') {
     return no('No NVIDIA graphics card found. If you have one, install its driver and reopen the app.');
   }
-  // "16 GB" cards report a little under or over 16.
-  if (m.memoryGb < 15) {
+  // "8 GB" and "16 GB" cards report a little under or over.
+  if (m.memoryGb < 7.5) {
     return no(
-      `${m.gpuName} has ${Math.round(m.memoryGb)} GB of video memory. Rendering needs 16 GB.`
+      `${m.gpuName} has ${Math.round(m.memoryGb)} GB of video memory. Rendering needs at least 8 GB.`
     );
   }
+  const video = m.memoryGb >= 15;
   const driver = parseInt(m.driver ?? '0', 10);
   const newest = (m.computeCap ?? 0) >= 12; // RTX 50 series
   const needed = newest ? 580 : 525;
@@ -118,8 +135,13 @@ export function judge(m: Machine): Verdict {
   }
   return {
     ok: true,
-    message: null,
+    message: video
+      ? null
+      : `${m.gpuName} has ${Math.round(m.memoryGb)} GB of video memory: enough for images and music. Video needs 16 GB.`,
     torchIndex: `https://download.pytorch.org/whl/${newest ? 'cu130' : 'cu126'}`,
+    memoryGb: m.memoryGb,
+    video,
+    catalog: true,
   };
 }
 

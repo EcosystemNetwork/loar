@@ -94,7 +94,7 @@ export function createGpuMoney(db: Firestore) {
     creatorUid: string,
     hostUid: string,
     { priceMicros, hostMicros }: CommunityTerms,
-    clip: { agentId: string; renderMs: number; width: number; height: number }
+    clip: { agentId: string; renderMs: number; width: number | null; height: number | null }
   ) {
     move(tx, `settle:${jobId}`, creatorUid, 'settle', 0, {
       held: -priceMicros,

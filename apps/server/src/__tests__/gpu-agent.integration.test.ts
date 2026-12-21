@@ -203,6 +203,15 @@ describe.skipIf(!up)('own-GPU agents', () => {
     expect(steal.status).toBe(409);
   });
 
+  it('still serves an agent that reports models this server does not know', async () => {
+    await enqueue('g1', 'alice');
+    const alice = await pair('alice');
+    const job = await claim(alice.token, [...WORKFLOWS, 'some-future-model', 'another-one']);
+    expect(job).toMatchObject({ id: 'g1', workflow: 'wan22-5b-t2v' });
+    const agent = (await db.collection('gpuAgents').where('ownerUid', '==', 'alice').get()).docs[0];
+    expect(agent.data().workflows).toEqual(WORKFLOWS);
+  });
+
   it('leases a job to only one of two racing GPUs', async () => {
     const [a, b] = [await pair('alice'), await pair('alice')];
     await enqueue('g1', 'alice');

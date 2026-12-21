@@ -53,6 +53,36 @@ Measured on an RTX 3080 Ti Laptop (16 GB), 5-second clips:
 
 That is before electricity, and only while there are clips to render.
 
+## More models: the studio
+
+Creators can also order images, songs and other video models at `/gpu-studio`.
+Each model runs only on GPUs that have its files, so a job always goes to a
+machine that can make it. The list lives in `apps/cli/src/gpu-models.ts` (files,
+SHA-256s, card size and the graph) and `apps/server/src/services/gpu-agent/models.ts`
+(prices and what creators may ask for); `gpu-models.test.ts` keeps them in step.
+
+| Model         | Makes                       | Default price           | Licence    |
+| ------------- | --------------------------- | ----------------------- | ---------- |
+| FLUX.2 klein  | ~1 MP images, optional 4x   | $0.003 (+$0.002 for 4x) | Apache 2.0 |
+| Z-Image Turbo | ~1 MP images, optional 4x   | $0.004 (+$0.002 for 4x) | Apache 2.0 |
+| Wan 2.1 small | 5-second 480p clips, 16 fps | $0.008                  | Apache 2.0 |
+| Wan 2.2 fast  | 5-second 480p/720p clips    | $0.0125 / $0.025        | Apache 2.0 |
+| ACE-Step 1.5  | Songs, 10s to 4 min         | $0.004 per 30 seconds   | Apache 2.0 |
+
+Upscaling uses Real-ESRGAN x4 (BSD). Override any price with
+`GPU_COMMUNITY_PRICE_<KEY>_USD`, where the keys are `FLUX2_KLEIN_IMAGE`,
+`Z_IMAGE_IMAGE`, `UPSCALE`, `WAN21_480P`, `480P`, `720P` and `MUSIC_PER_30S`.
+
+Only models marked `tested` are offered. Set `GPU_COMMUNITY_UNTESTED=true` to
+offer the rest, for example on a staging server. Uploads are checked against the
+order: a PNG of the right size (4x if upscaled), an MP3 within 2 seconds of the
+length paid for, or an MP4 of the right size and length. Studio orders have no
+generation record: their result URL is stored on the `gpuJobs` document, whose
+id starts with `media_`.
+
+Not offered, because of their licences: LTX-2 (paid licence above $10M revenue),
+HunyuanVideo 1.5 (excludes the EU, UK and South Korea), Stable Audio Open.
+
 ## What hosts can control
 
 Set per GPU in **Settings → My GPU**; the server enforces them when a clip is

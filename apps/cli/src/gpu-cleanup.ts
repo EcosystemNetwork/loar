@@ -1,7 +1,7 @@
 /**
  * After a shared clip is uploaded, remove that one file and its prompt from the
  * host's ComfyUI, as hosts promise when they join. Never touches anything else:
- * one .mp4, by exact name, inside ComfyUI's own output/loar folder.
+ * one clip, image or song, by exact name, inside ComfyUI's own output/loar folder.
  */
 import { unlink } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
@@ -40,7 +40,7 @@ export function outputDirFrom(argv: string[]): string | null {
 /** The full path of a clip we saved, or null if it is not one of ours. */
 export function clipPath(outputDir: string, file: SavedClip['file']): string | null {
   const path = resolve(outputDir, file.subfolder ?? '', file.filename);
-  const ours = path.startsWith(join(outputDir, 'loar') + sep) && path.endsWith('.mp4');
+  const ours = path.startsWith(join(outputDir, 'loar') + sep) && /\.(mp4|png|mp3)$/.test(path);
   return ours ? path : null;
 }
 

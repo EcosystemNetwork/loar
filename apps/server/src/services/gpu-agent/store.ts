@@ -33,6 +33,12 @@ import {
   type ShareLimits,
 } from './hosting';
 import { createGpuMoney, type CommunityTerms } from './money';
+import {
+  kindOfWorkflow,
+  type ImageJobParams,
+  type MusicJobParams,
+  type VoiceJobParams,
+} from './models';
 
 export { GpuAgentError };
 
@@ -51,7 +57,19 @@ export const MAX_AGENTS = 10;
 export const SHARED_WORKFLOW = 'wan22-5b-fast-t2v';
 
 /** Workflows an agent may run. The agent holds the graphs; we send only a name. */
-export const GPU_WORKFLOWS = ['wan22-5b-t2v', 'wan22-5b-i2v', 'wan22-5b-fast-t2v'] as const;
+export const GPU_WORKFLOWS = [
+  'wan22-5b-t2v',
+  'wan22-5b-i2v',
+  'wan22-5b-fast-t2v',
+  // Shared-GPU catalog (services/gpu-agent/models.ts).
+  'flux2-klein-4b',
+  'z-image-turbo',
+  'wan21-1.3b-t2v',
+  'ace-step-1.5',
+  // Own-GPU only (LOCAL_MODELS in models.ts): voice engines outside ComfyUI.
+  'kokoro-82m',
+  'chatterbox',
+] as const;
 export type GpuWorkflow = (typeof GPU_WORKFLOWS)[number];
 
 export interface GpuJobParams {
@@ -62,6 +80,13 @@ export interface GpuJobParams {
   length: number;
   seed: number;
 }
+
+/** Params of any job: a video clip, an image or a song. */
+export type AnyJobParams = GpuJobParams | ImageJobParams | MusicJobParams | VoiceJobParams;
+
+/** The host's size limit is about video; images and songs are always small enough. */
+const withinLimits = (limits: ShareLimits, workflow: string, params: any) =>
+  kindOfWorkflow(workflow) !== 'video' || fitsSize(limits, params);
 
 export interface GpuAgentInfo {
   gpuName: string | null;
@@ -264,34 +289,46 @@ export function createGpuStore(db: Firestore) {
     return snap.docs.filter((d) => d.data().status === 'queued').length;
   }
 
-  /** True when somebody else's shared GPU is online and would take a clip this size now. */
+  /** Somebody else's shared GPUs that are online and taking work now, by approved owner. */
+  async function onlineHosts(creatorUid: string) {
+    const snap = await agents.where('shared', '==', true).get();
+    const live = snap.docs
+      .map((doc) => doc.data())
+      .filter(
+        (d) =>
+          d.ownerUid !== creatorUid &&
+          !idleReason(d) &&
+          millis(d.lastSeenAt) > Date.now() - ONLINE_WINDOW_MS
+      );
+    const approved = new Map<string, boolean>();
+    for (const uid of new Set(live.map((d) => d.ownerUid as string))) {
+      approved.set(uid, (await money.hostStatus(uid)) === 'approved');
+    }
+    return live.filter((d) => approved.get(d.ownerUid));
+  }
+
+  /** True when somebody else's shared GPU is online and would take this job now. */
   async function hasOnlineHost(
     creatorUid: string,
-    size: { width: number; height: number } = { width: 0, height: 0 }
+    size: { width: number; height: number } = { width: 0, height: 0 },
+    workflow: GpuWorkflow = SHARED_WORKFLOW
   ) {
-    const snap = await agents.where('shared', '==', true).get();
-    const owners = new Set(
-      snap.docs
-        .map((doc) => doc.data())
-        .filter(
-          (d) =>
-            d.ownerUid !== creatorUid &&
-            d.workflows?.includes(SHARED_WORKFLOW) &&
-            !idleReason(d) &&
-            fitsSize(limitsOf(d), size) &&
-            millis(d.lastSeenAt) > Date.now() - ONLINE_WINDOW_MS
-        )
-        .map((d) => d.ownerUid as string)
+    return (await onlineHosts(creatorUid)).some(
+      (d) => d.workflows?.includes(workflow) && withinLimits(limitsOf(d), workflow, size)
     );
-    for (const uid of owners) if ((await money.hostStatus(uid)) === 'approved') return true;
-    return false;
+  }
+
+  /** Models some online shared GPU can run for this creator now. */
+  async function onlineWorkflows(creatorUid: string): Promise<Set<string>> {
+    const hosts = await onlineHosts(creatorUid);
+    return new Set(hosts.flatMap((d) => (d.workflows ?? []) as string[]));
   }
 
   async function createJob(job: {
     generationId: string;
     ownerUid: string;
     workflow: GpuWorkflow;
-    params: GpuJobParams;
+    params: AnyJobParams;
     imageUrl?: string;
     /** GenerationJobData handed to the worker once the clip is uploaded. */
     completionData?: unknown;
@@ -355,7 +392,8 @@ export function createGpuStore(db: Firestore) {
     });
     if (!d.community) return;
     if (status === 'completed') {
-      const { width, height } = d.params;
+      // Songs have no size; earnings history shows a dash for them.
+      const { width = null, height = null } = d.params;
       const clip = { agentId: d.agentId, renderMs: Number(extra.renderMs) || 0, width, height };
       money.settle(tx, ref.id, d.ownerUid, d.hostUid, d.community, clip);
     } else money.refundHold(tx, ref.id, d.ownerUid, d.community.priceMicros);
@@ -377,7 +415,9 @@ export function createGpuStore(db: Firestore) {
     if (!agent.shared || agent.idle || busy || !communityEnabled()) return mine;
     if ((await money.hostStatus(agent.ownerUid)) !== 'approved') return mine;
     const pool = await jobs.where('pool', '==', 'community').limit(200).get();
-    return [...mine, ...byAge(pool.docs.filter((d) => fitsSize(agent.limits, d.data().params)))];
+    const fits = (d: FirebaseFirestore.QueryDocumentSnapshot) =>
+      withinLimits(agent.limits, d.data().workflow, d.data().params);
+    return [...mine, ...byAge(pool.docs.filter(fits))];
   }
 
   const mayRun = (agent: { ownerUid: string }, d: FirebaseFirestore.DocumentData) =>
@@ -422,7 +462,7 @@ export function createGpuStore(db: Firestore) {
           id: candidate.id,
           leaseId,
           workflow: d.workflow as GpuWorkflow,
-          params: d.params as GpuJobParams,
+          params: d.params as AnyJobParams,
           hasImage: Boolean(d.imageUrl),
           shared: Boolean(d.community),
         };
@@ -469,6 +509,8 @@ export function createGpuStore(db: Firestore) {
         ...(extendMs > LEASE_MS && {
           deadlineAt: new Date(Math.max(millis(d.deadlineAt), until)),
         }),
+        // Images and songs have no generation record, so their page reads it here.
+        ...(progress !== undefined && { progress }),
       });
       if (progress !== undefined && gen.exists && gen.data()?.progress !== progress) {
         tx.update(gen.ref, { progress });
@@ -587,7 +629,7 @@ export function createGpuStore(db: Firestore) {
   }
 
   async function recordRender(agentId: string, job: any, renderMs: number) {
-    const { width, height, length } = job.params;
+    const { width = null, height = null, length = null, seconds = null } = job.params;
     await db.runTransaction(async (tx) => {
       const ref = agents.doc(agentId);
       const d = (await tx.get(ref)).data();
@@ -595,7 +637,7 @@ export function createGpuStore(db: Firestore) {
       const day = shareDay(limitsOf(d));
       tx.update(ref, {
         completedJobs: FieldValue.increment(1),
-        lastRender: { renderMs, workflow: job.workflow, width, height, length },
+        lastRender: { renderMs, workflow: job.workflow, width, height, length, seconds },
         ...(job.community && {
           sharedDone: FieldValue.increment(1),
           failuresInARow: 0,
@@ -607,6 +649,16 @@ export function createGpuStore(db: Firestore) {
 
   async function getJob(jobId: string) {
     return (await jobs.doc(jobId).get()).data() ?? null;
+  }
+
+  /** A creator's recent jobs whose id starts with `prefix`, newest first. */
+  async function listOwnJobs(ownerUid: string, prefix: string, limit = 30) {
+    const snap = await jobs.where('ownerUid', '==', ownerUid).get();
+    return snap.docs
+      .filter((d) => d.id.startsWith(prefix))
+      .sort((a, b) => millis(b.data().createdAt) - millis(a.data().createdAt))
+      .slice(0, limit)
+      .map((d) => d.id);
   }
 
   /** Give up on a job that was never finished. Returns false if it already settled. */
@@ -661,6 +713,7 @@ export function createGpuStore(db: Firestore) {
     setLimits,
     waitingClips,
     hasOnlineHost,
+    onlineWorkflows,
     failLeased,
     cancelJob,
     requestConnect,
@@ -679,6 +732,7 @@ export function createGpuStore(db: Firestore) {
     settleLeased,
     recordRender,
     getJob,
+    listOwnJobs,
     abandonJob,
     sweep,
   };

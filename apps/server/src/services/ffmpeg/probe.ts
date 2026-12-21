@@ -136,6 +136,36 @@ export async function probeVideo(input: string, timeoutMs = 30_000): Promise<Vid
   }
 }
 
+/** Length in seconds of a file's first audio stream; throws if it has none. */
+export async function probeAudioDuration(input: string, timeoutMs = 30_000): Promise<number> {
+  const materialized = await materializeProbeInput(input);
+  try {
+    const args = [
+      '-v',
+      'error',
+      ...localProbeGuard(),
+      '-select_streams',
+      'a:0',
+      '-show_entries',
+      'stream=codec_type,duration:format=duration',
+      '-of',
+      'json',
+      materialized.localPath,
+    ];
+    const { stdout } = await execFileAsync('ffprobe', args, { timeout: timeoutMs });
+    const json = JSON.parse(stdout) as {
+      streams?: Array<{ codec_type?: string; duration?: string }>;
+      format?: { duration?: string };
+    };
+    const stream = json.streams?.[0];
+    if (stream?.codec_type !== 'audio') throw new Error('no audio stream found');
+    const seconds = Number(json.format?.duration ?? stream.duration);
+    return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+  } finally {
+    await materialized.cleanup();
+  }
+}
+
 /**
  * Decode a single frame at `atSec` and return it as a PNG buffer.
  * `-ss` before `-i` seeks by keyframe, which is plenty for fingerprinting.

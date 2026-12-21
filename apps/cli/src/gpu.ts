@@ -6,9 +6,10 @@
  */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { hostname } from 'node:os';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { hostname, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
-  buildGraph,
   FAST_LORA,
   FAST_NODES,
   FAST_WORKFLOW,
@@ -17,7 +18,19 @@ import {
   WORKFLOWS,
 } from './gpu-workflows.js';
 import { forgetClip, type SavedClip } from './gpu-cleanup.js';
-import type { JobParams, Workflow } from './gpu-workflows.js';
+import type { Workflow } from './gpu-workflows.js';
+import {
+  buildModelGraph,
+  fpsOf,
+  kindOf,
+  LOADERS,
+  modelById,
+  MODELS,
+  OUTPUT,
+  type GpuModel,
+  type ModelParams,
+} from './gpu-models.js';
+import { synthesize, voiceReady, type VoiceParams } from './gpu-voice.js';
 
 const HEARTBEAT_MS = 20_000;
 const IDLE_MS = 5_000;
@@ -37,7 +50,7 @@ interface Job {
   id: string;
   leaseId: string;
   workflow: string;
-  params: JobParams;
+  params: ModelParams;
   hasImage: boolean;
   /** Someone else's clip, rendered for pay. */
   shared?: boolean;
@@ -222,7 +235,8 @@ export async function connectGpu(
 export interface ComfyInfo {
   gpuName: string | null;
   vramMb: number | null;
-  workflows: Workflow[];
+  /** Older Wan ids, plus every catalog model whose files and nodes are all here. */
+  workflows: string[];
   missing: string[];
   /** What stops this machine taking shared clips; own clips still work. */
   missingForSharing: string[];
@@ -242,15 +256,30 @@ export async function inspectComfy(comfyUrl: string): Promise<ComfyInfo> {
 
   const stats = await get('/system_stats');
   const device = stats?.devices?.[0];
+  // Several models share loaders, so ask ComfyUI about each node once.
+  const seen = new Map<string, Promise<any>>();
+  const nodeInfo = (node: string) => {
+    if (!seen.has(node)) seen.set(node, get(`/object_info/${node}`));
+    return seen.get(node)!;
+  };
   const lacksFile = async (node: string, input: string, file: string) => {
-    const info = await get(`/object_info/${node}`);
+    const info = await nodeInfo(node);
     const spec = info?.[node]?.input?.required?.[input];
     // Older ComfyUI lists choices first; newer ones use ["COMBO", { options }].
     const choices = Array.isArray(spec?.[0]) ? spec[0] : (spec?.[1]?.options ?? []);
     return choices.includes(file) ? [] : [`model file ${file}`];
   };
   const lacksNode = async (node: string) =>
-    (await get(`/object_info/${node}`))?.[node] ? [] : [`node ${node} (update ComfyUI)`];
+    (await nodeInfo(node))?.[node] ? [] : [`node ${node} (update ComfyUI)`];
+  const ready = async (m: GpuModel) => {
+    if (m.engine) return voiceReady(m.engine);
+    for (const f of m.files) {
+      const { node, input } = LOADERS[f.folder];
+      if ((await lacksFile(node, input, f.name)).length) return false;
+    }
+    for (const node of m.nodes) if ((await lacksNode(node)).length) return false;
+    return true;
+  };
 
   const missing: string[] = [];
   for (const [node, { input, file }] of Object.entries(MODEL_FILES)) {
@@ -262,12 +291,38 @@ export async function inspectComfy(comfyUrl: string): Promise<ComfyInfo> {
   return {
     gpuName: device?.name ? String(device.name).slice(0, 120) : null,
     vramMb: device?.vram_total ? Math.round(device.vram_total / 1024 ** 2) : null,
-    workflows: missing.length
-      ? []
-      : WORKFLOWS.filter((w) => w !== FAST_WORKFLOW || !missingForSharing.length),
+    workflows: [
+      ...(missing.length
+        ? []
+        : WORKFLOWS.filter((w: Workflow) => w !== FAST_WORKFLOW || !missingForSharing.length)),
+      ...(await extraModels(ready)),
+    ],
     missing,
     missingForSharing,
   };
+}
+
+/** One log line: what is being made, and how big. */
+export function describeJob(job: Pick<Job, 'id' | 'workflow' | 'params'>): string {
+  const id = job.id.slice(0, 8);
+  const p = job.params as unknown as Record<string, unknown>;
+  const kind = kindOf(job.workflow);
+  if (kind === 'music') return `song ${id}: ${job.workflow}, ${p.seconds}s`;
+  if (kind === 'voice') return `voice ${id}: ${job.workflow}, ${String(p.text ?? '').length} chars`;
+  const size = `${p.width}x${p.height}`;
+  if (kind === 'image')
+    return `image ${id}: ${job.workflow}, ${size}${p.upscale ? ' then 4x' : ''}`;
+  return `clip ${id}: ${size}, ${(Number(p.length) / fpsOf(job.workflow)).toFixed(1)}s`;
+}
+
+/** Catalog models beyond the Wan ones, each reported only when it can run. */
+async function extraModels(ready: (m: GpuModel) => Promise<boolean>): Promise<string[]> {
+  const ids: string[] = [];
+  for (const m of MODELS as readonly GpuModel[]) {
+    if ((WORKFLOWS as readonly string[]).includes(m.id)) continue;
+    if (await ready(m)) ids.push(m.id);
+  }
+  return ids;
 }
 
 /** Stop only our own prompt. A bare /interrupt would kill the user's render. */
@@ -302,8 +357,10 @@ function watchProgress(comfyUrl: string, clientId: string, onProgress: (pct: num
     if (typeof e.data !== 'string') return; // binary frames are previews
     try {
       const { type, data } = JSON.parse(e.data);
-      // Node 3 is the sampler; decoding and saving are the last few percent.
-      if (type === 'progress' && String(data.node) === '3' && data.max > 0) {
+      // The sampler is node 3 in Wan graphs and "sampler" in catalog ones;
+      // decoding and saving are the last few percent.
+      const sampler = String(data.node) === '3' || data.node === 'sampler';
+      if (type === 'progress' && sampler && data.max > 0) {
         onProgress(Math.min(95, Math.round((data.value / data.max) * 95)));
       }
     } catch {
@@ -330,7 +387,8 @@ async function render(
   clientId: string,
   signal: AbortSignal,
   /** Filled in as we go, so a render that fails can still be cleaned up. */
-  saved: Partial<SavedClip>
+  saved: Partial<SavedClip>,
+  ext: string = OUTPUT.video.ext
 ): Promise<Uint8Array<ArrayBuffer>> {
   const res = await fetch(`${comfyUrl}/prompt`, post({ prompt: graph, client_id: clientId }));
   if (!res.ok) {
@@ -365,9 +423,10 @@ async function render(
       ...(o.images ?? []),
       ...(o.videos ?? []),
       ...(o.gifs ?? []),
+      ...(o.audio ?? []),
     ]);
-    const file = files.find((f: any) => String(f?.filename).toLowerCase().endsWith('.mp4'));
-    if (!file) throw new Error('ComfyUI finished but saved no MP4');
+    const file = files.find((f: any) => String(f?.filename).toLowerCase().endsWith(ext));
+    if (!file) throw new Error(`ComfyUI finished but saved no ${ext} file`);
     saved.file = file;
     const q = new URLSearchParams({
       filename: file.filename,
@@ -385,13 +444,14 @@ async function render(
 // ── Jobs ───────────────────────────────────────────────────────────────
 
 async function upload(cfg: GpuConfig, job: Job, clip: Uint8Array<ArrayBuffer>, renderMs: number) {
+  const { mime } = OUTPUT[kindOf(job.workflow)];
   for (let attempt = 1; ; attempt++) {
     try {
       await loarFetch(cfg, `/jobs/${job.id}/result`, {
         method: 'PUT',
         signal: AbortSignal.timeout(10 * 60_000),
         headers: {
-          'content-type': 'video/mp4',
+          'content-type': mime,
           'x-loar-lease': job.leaseId,
           'x-loar-render-ms': String(renderMs),
         },
@@ -403,6 +463,37 @@ async function upload(cfg: GpuConfig, job: Job, clip: Uint8Array<ArrayBuffer>, r
       if (!retryable || attempt >= UPLOAD_ATTEMPTS) throw err;
       await sleep(attempt * 5_000);
     }
+  }
+}
+
+/** A voice job: Kokoro or Chatterbox in its own Python, never ComfyUI. */
+async function speak(
+  cfg: GpuConfig,
+  job: Job,
+  engine: NonNullable<GpuModel['engine']>,
+  signal: AbortSignal
+): Promise<Uint8Array<ArrayBuffer>> {
+  const dir = await mkdtemp(join(tmpdir(), 'loar-voice-'));
+  try {
+    let reference: string | undefined;
+    if (job.hasImage) {
+      // The voice sample, fetched by the server: the agent never follows a URL itself.
+      const res = await loarFetch(cfg, `/jobs/${job.id}/image`, {
+        headers: { 'x-loar-lease': job.leaseId },
+      });
+      reference = join(dir, 'reference.audio');
+      await writeFile(reference, new Uint8Array(await res.arrayBuffer()));
+    }
+    const out = join(dir, 'voice.mp3');
+    await synthesize(engine, job.params as VoiceParams, out, { reference, signal }).catch(
+      (err) => {
+        if (signal.aborted) throw new JobLostError();
+        throw err;
+      }
+    );
+    return new Uint8Array(await readFile(out));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 }
 
@@ -441,13 +532,23 @@ export async function runJob(
       const d = (await up.json()) as { name: string; subfolder?: string };
       image = d.subfolder ? `${d.subfolder}/${d.name}` : d.name;
     }
+    const model = modelById(job.workflow);
+    if (model?.engine) {
+      const started = Date.now();
+      const audio = await speak(cfg, job, model.engine, signal);
+      const renderMs = Date.now() - started;
+      log(`spoke in ${Math.round(renderMs / 1000)}s, uploading`);
+      await upload(cfg, job, audio, renderMs);
+      return 'done';
+    }
     const started = Date.now();
     const clip = await render(
       comfyUrl,
-      buildGraph(job.workflow, job.params, image),
+      buildModelGraph(job.workflow, job.params, image),
       clientId,
       signal,
-      saved
+      saved,
+      OUTPUT[kindOf(job.workflow)].ext
     );
     const renderMs = Date.now() - started;
     log(`rendered in ${Math.round(renderMs / 1000)}s, uploading`);
@@ -528,9 +629,7 @@ export async function startGpu(
       await sleep(IDLE_MS, signal);
       continue;
     }
-    const { width, height, length } = job.params;
-    const kind = job.shared ? 'shared clip' : 'clip';
-    log(`${kind} ${job.id.slice(0, 8)}: ${width}x${height}, ${(length / 24).toFixed(1)}s`);
+    log(`${job.shared ? 'shared ' : ''}${describeJob(job)}`);
     const outcome = await runJob(cfg, comfyUrl, job, log, signal);
     log(`clip ${job.id.slice(0, 8)}: ${outcome}`);
     // Don't spin through the whole queue if this machine is broken.

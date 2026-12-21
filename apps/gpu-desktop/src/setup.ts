@@ -11,7 +11,7 @@ import { freeBytes, type Verdict } from './machine';
 import {
   COMFY_COMMIT,
   COMFY_URL,
-  MODELS,
+  downloadsFor,
   PYTHON,
   RUNTIME_BYTES,
   TORCH,
@@ -45,7 +45,13 @@ const runtimeId = (v: Verdict) => JSON.stringify([COMFY_COMMIT, PYTHON, TORCH, v
 export async function isInstalled(p: Paths, v: Verdict): Promise<boolean> {
   try {
     const s = JSON.parse(await readFile(p.stamp, 'utf8'));
-    return s.runtime === runtimeId(v) && s.models.every((f: string) => existsSync(f));
+    // An app update that adds a model makes the card set up again; files it has are kept.
+    const have = new Set<string>(s.sha256 ?? []);
+    return (
+      s.runtime === runtimeId(v) &&
+      s.models.every((f: string) => existsSync(f)) &&
+      downloadsFor(v).every((m) => have.has(m.sha256))
+    );
   } catch {
     return false;
   }
@@ -132,6 +138,7 @@ export async function setup(opts: {
     (s) => s === runtime,
     () => false
   );
+  const MODELS = downloadsFor(verdict);
   const dirs = [p.models, ...opts.modelDirs];
   // Size alone says what will probably be reused; the checksum decides below.
   const likely: Model[] = [];
@@ -152,7 +159,7 @@ export async function setup(opts: {
       { id: 'check', label: 'Checking files you already have', seconds: 1 + toCheck / 500e6 },
       ...(runtimeReady ? [] : [{ id: 'engine', label: 'Installing the video engine', seconds: 300 }]),
       ...(toFetch ? [{ id: 'models', label: 'Downloading models', seconds: toFetch / 20e6 }] : []),
-      ...(opts.withTest ? [{ id: 'test', label: 'Rendering a test clip', seconds: 150 }] : []),
+      ...(opts.withTest && verdict.video ? [{ id: 'test', label: 'Rendering a test clip', seconds: 150 }] : []),
     ],
     onProgress
   );
@@ -243,6 +250,9 @@ export async function setup(opts: {
     folders.set(m.folder, (folders.get(m.folder) ?? new Set()).add(dir));
   }
   await writeFile(p.modelConfig, modelPathsYaml(folders));
-  await writeFile(p.stamp, JSON.stringify({ runtime, models: [...found.values()] }));
+  await writeFile(
+    p.stamp,
+    JSON.stringify({ runtime, models: [...found.values()], sha256: [...found.keys()].map((m) => m.sha256) })
+  );
   return plan;
 }
