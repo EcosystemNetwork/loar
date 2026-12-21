@@ -269,7 +269,9 @@ export const MODELS = [
     blurb: 'Speaks in any voice from a short sample. Watermarked.',
     licence: 'mit',
     minVramGb: 6,
-    tested: false,
+    // 2026-12-21, RTX 3080 Ti laptop: ~4 GB peak, Whisper read it back exactly,
+    // and the copy matched its sample (speaker similarity 0.97, default voice 0.57).
+    tested: true,
     engine: 'chatterbox',
     nodes: [],
     files: [],

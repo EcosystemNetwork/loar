@@ -38,7 +38,7 @@ it). You need [uv](https://docs.astral.sh/uv/) (or `LOAR_UV` pointing at one).
 
 | Engine     | Install                             | Disk  | Card  | What it does                                  |
 | ---------- | ----------------------------------- | ----- | ----- | --------------------------------------------- |
-| Kokoro     | `loar gpu voice install kokoro`     | ~6 GB | 2 GB+ | 11 preset US/UK voices, fast                  |
+| Kokoro     | `loar gpu voice install kokoro`     | ~8 GB | 2 GB+ | 11 preset US/UK voices, fast                  |
 | Chatterbox | `loar gpu voice install chatterbox` | ~9 GB | 6 GB+ | Copies a voice from a 10–30s clip; watermarks |
 
 Then restart `loar gpu start`, open the Voice tab, and pick the engine.
