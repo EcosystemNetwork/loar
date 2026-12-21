@@ -36,7 +36,9 @@ import {
   RESTYLE_MODELS,
   INTERPOLATE_MULTIPLIERS,
   VIDEO_DURATIONS,
-  VIDEO_RESOLUTIONS,
+  CLOUD_VIDEO_RESOLUTIONS,
+  GPU_VIDEO_MODELS,
+  GPU_VIDEO_RESOLUTIONS,
   CAMERA_PRESET_OPTIONS,
   QUICK_RELIGHT_PRESETS,
   OUTPAINT_ASPECTS,
@@ -364,6 +366,47 @@ function Field({
   );
 }
 
+function StylePresetTile({
+  preset,
+  selected,
+  onSelect,
+}: {
+  preset: (typeof STYLE_PRESETS)[number];
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const [previewFailed, setPreviewFailed] = useState(false);
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      title={preset.suffix}
+      aria-pressed={selected}
+      className={cn(
+        'group relative h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br ring-2 transition',
+        preset.swatch ?? 'from-muted to-muted-foreground/30',
+        selected ? 'ring-primary' : 'ring-transparent hover:ring-border'
+      )}
+    >
+      {!previewFailed && (
+        <img
+          src={preset.image}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-110"
+          onError={() => setPreviewFailed(true)}
+        />
+      )}
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/80 via-black/45 to-transparent px-1.5 pb-1 pt-4 text-left text-[10px] font-medium text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
+        {preset.label}
+      </span>
+    </button>
+  );
+}
+
 export function GenerateConsole({
   variant = 'full',
   initialUniverse,
@@ -424,6 +467,13 @@ export function GenerateConsole({
   // Video controls (only relevant in video mode)
   const [videoDuration, setVideoDuration] = useState<number>(5);
   const [videoResolution, setVideoResolution] = useState<VideoResolution>('720p');
+  const resolutionChoices: readonly VideoResolution[] = GPU_VIDEO_MODELS.has(videoModel)
+    ? GPU_VIDEO_RESOLUTIONS
+    : CLOUD_VIDEO_RESOLUTIONS;
+  // Switching model keeps the resolution only if the new model can render it.
+  useEffect(() => {
+    if (!resolutionChoices.includes(videoResolution)) setVideoResolution('720p');
+  }, [resolutionChoices, videoResolution]);
   const [cameraPreset, setCameraPreset] = useState<string>('');
   const [cameraIntensity, setCameraIntensity] = useState<CameraIntensity>('standard');
   const [videoAudioOn, setVideoAudioOn] = useState<boolean>(true);
@@ -1002,8 +1052,9 @@ export function GenerateConsole({
         const url = await resolveVideoResult(r, {
           onQueued: (serverId) => {
             pollingIdsRef.current.add(id);
-            updateGen(id, { pollGenerationId: serverId });
+            updateGen(id, { pollGenerationId: serverId, pollMaxWaitMs: r.maxWaitMs });
           },
+          onProgress: (progress) => updateGen(id, { progress }),
         });
         const updated: Generation = { ...gen, status: 'done', videoUrl: url };
         setGenerations((prev) => prev.map((g) => (g.id === id ? updated : g)));
@@ -1878,8 +1929,11 @@ export function GenerateConsole({
       skipLatencyIdsRef.current.add(g.id);
       inFlightCountRef.current += 1;
       resolveVideoResult(
-        { status: 'queued', generationId: g.pollGenerationId! },
-        { signal: pollAbortRef.current?.signal }
+        { status: 'queued', generationId: g.pollGenerationId!, maxWaitMs: g.pollMaxWaitMs },
+        {
+          signal: pollAbortRef.current?.signal,
+          onProgress: (progress) => updateGen(g.id, { progress }),
+        }
       )
         .then((url) => {
           const updated: Generation = { ...g, status: 'done', videoUrl: url };
@@ -2897,23 +2951,12 @@ export function GenerateConsole({
                             </span>
                           </button>
                           {STYLE_PRESETS.map((p) => (
-                            <button
+                            <StylePresetTile
                               key={p.id}
-                              type="button"
-                              onClick={() => setStylePreset(p.id)}
-                              title={p.suffix}
-                              className={cn(
-                                'relative h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br ring-2 transition',
-                                p.swatch ?? 'from-muted to-muted-foreground/30',
-                                stylePreset === p.id
-                                  ? 'ring-primary'
-                                  : 'ring-transparent hover:ring-border'
-                              )}
-                            >
-                              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-3 text-left text-[10px] font-medium text-white">
-                                {p.label}
-                              </span>
-                            </button>
+                              preset={p}
+                              selected={stylePreset === p.id}
+                              onSelect={() => setStylePreset(p.id)}
+                            />
                           ))}
                         </div>
                       </Field>
@@ -2934,7 +2977,7 @@ export function GenerateConsole({
                             </Field>
                             <Field label="Resolution">
                               <Segmented
-                                options={VIDEO_RESOLUTIONS.map((r) => ({ value: r, label: r }))}
+                                options={resolutionChoices.map((r) => ({ value: r, label: r }))}
                                 value={videoResolution}
                                 onChange={setVideoResolution}
                               />

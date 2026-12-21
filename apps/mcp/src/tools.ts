@@ -10,6 +10,7 @@ import { CREATION_TOOLS } from './creation-tools.js';
 
 // ── Tool Definition Type ───────────────────────────────────────────────
 
+/** The subset of JSON Schema used to describe tool arguments to MCP clients. */
 export interface JsonSchemaProperty {
   type: string;
   description?: string;
@@ -32,6 +33,11 @@ export interface ToolAnnotations {
   openWorldHint?: boolean;
 }
 
+/**
+ * One MCP tool: its name, the description and input schema shown to the
+ * agent, and the handler that runs it by calling the LOAR server through
+ * LoarClient (usually a single tRPC query or mutation).
+ */
 export interface ToolDefinition {
   name: string;
   description: string;
@@ -61,6 +67,11 @@ export const PRIVILEGED_HOSTED_TOOL_NAMES = [
 
 const PRIVILEGED_HOSTED_TOOLS = new Set<string>(PRIVILEGED_HOSTED_TOOL_NAMES);
 
+/**
+ * The tools to expose for a session. Local ("full") sessions get every tool;
+ * the hosted connector hides the privileged ones above unless the user's
+ * token carries the `mcp_privileged` scope.
+ */
 export function toolsForSession(options?: {
   profile?: 'full' | 'hosted';
   scopes?: string[];
@@ -76,6 +87,7 @@ export function toolsForSession(options?: {
 // Schemas advertise real arrays and booleans. Older agents and prompts sent
 // comma-separated strings and "true"/"false", so both shapes are accepted.
 
+/** Accepts an array or a comma-separated string; returns trimmed, non-empty strings. */
 export function toStringArray(value: unknown): string[] | undefined {
   if (Array.isArray(value)) return value.map((v) => String(v).trim()).filter(Boolean);
   if (typeof value === 'string') {
@@ -87,6 +99,7 @@ export function toStringArray(value: unknown): string[] | undefined {
   return undefined;
 }
 
+/** Accepts a boolean or the strings "true"/"false"; anything else → undefined. */
 export function toBoolean(value: unknown): boolean | undefined {
   if (typeof value === 'boolean') return value;
   if (value === 'true') return true;
@@ -94,6 +107,7 @@ export function toBoolean(value: unknown): boolean | undefined {
   return undefined;
 }
 
+/** Schema helper: an array-of-strings property, optionally limited to `values`. */
 const stringArray = (description: string, values?: string[]): JsonSchemaProperty => ({
   type: 'array',
   description,
@@ -125,6 +139,7 @@ const ENTITY_KINDS = [
   'domain',
 ];
 
+/** Asset types an asset pack can include (loar_create_asset_pack). */
 const PACK_CAPABILITIES = [
   'portrait',
   'hero_image',
@@ -141,6 +156,7 @@ const PACK_CAPABILITIES = [
   'lore_card',
 ];
 
+/** Permissions that can be granted to an AI agent (loar_create_ai_agent). */
 const AGENT_PERMISSIONS = [
   'create_entities',
   'generate_assets',
@@ -297,6 +313,7 @@ const generateVideo: ToolDefinition = {
     required: ['prompt'],
   },
   handler: async (client, args) => {
+    // An explicit model switches routing to manual; otherwise Smart Auto picks.
     const model = typeof args.model === 'string' ? args.model : undefined;
     const castMemberIds = stringList(args.castMemberIds);
     return client.mutate('generation.generate', {
@@ -322,6 +339,10 @@ const generateVideo: ToolDefinition = {
   },
 };
 
+/**
+ * Like toStringArray, but drops non-strings and caps the list at 5 items
+ * (the server's cast limit). Returns undefined for an empty list.
+ */
 function stringList(value: unknown): string[] | undefined {
   if (Array.isArray(value)) {
     const items = value.filter(
@@ -775,6 +796,7 @@ const generate3D: ToolDefinition = {
 
 // ── Characters in 3D (Tripo: model → rig → animate) ────────────────────
 
+/** Skeleton types Tripo can rig. */
 const RIG_TYPES = ['biped', 'quadruped', 'hexapod', 'octopod', 'avian', 'serpentine', 'aquatic'];
 
 const entityTo3D: ToolDefinition = {
@@ -1366,8 +1388,6 @@ const agentReputation: ToolDefinition = {
   handler: async (client, args) => client.query('agentRegistry.reputation', args),
 };
 
-// ── Export All Tools ───────────────────────────────────────────────────
-
 // ── Universe API (game devs + artists, docs/universe-api.md) ──────────
 
 const universeAccess: ToolDefinition = {
@@ -1699,6 +1719,7 @@ const IDEMPOTENT = new Set([
   'loar_universe_delete_webhook',
 ]);
 
+/** Human title from a tool name: "loar_generate_3d" → "Generate 3D". */
 function titleFromName(name: string): string {
   const words = name.replace(/^loar_/, '').split('_');
   const text = words
@@ -1712,6 +1733,11 @@ function titleFromName(name: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/**
+ * Fill in a tool's MCP annotations from the sets above. Destructive and
+ * idempotent hints only apply to tools that write. Annotations set on the
+ * tool itself win.
+ */
 function annotate(tool: ToolDefinition): ToolDefinition {
   const readOnly = READ_ONLY.has(tool.name);
   return {
@@ -1727,6 +1753,9 @@ function annotate(tool: ToolDefinition): ToolDefinition {
   };
 }
 
+// ── Export All Tools ───────────────────────────────────────────────────
+
+/** Every tool, in the order clients list them. */
 const TOOLS: ToolDefinition[] = [
   // Z.AI integrations
   zaiWorldbuild,
@@ -1809,4 +1838,5 @@ const TOOLS: ToolDefinition[] = [
   ...CREATION_TOOLS,
 ];
 
+/** Every tool with annotations filled in. Filter per session with toolsForSession. */
 export const ALL_TOOLS: ToolDefinition[] = TOOLS.map(annotate);

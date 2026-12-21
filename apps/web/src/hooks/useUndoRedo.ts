@@ -1,3 +1,7 @@
+/**
+ * Undo/redo history for a ReactFlow graph (nodes + edges). See the doc
+ * comment on useUndoRedo below for how snapshots work.
+ */
 import { useCallback, useRef, useState } from 'react';
 import type { Node, Edge } from 'reactflow';
 import { GraphHistory } from './historyStack';

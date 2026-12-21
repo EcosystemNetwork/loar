@@ -45,6 +45,11 @@ export interface GenerationJobData {
    * hold's own expiry does if the job is lost.
    */
   spendHold?: import('../services/cost-tracker').SpendHoldRef;
+  /**
+   * Set when the clip was already rendered on the user's own GPU and stored by
+   * the gpu-agent upload route: the worker only runs the completion steps.
+   */
+  gpuResult?: { url: string; contentHash: string; renderMs: number };
 }
 
 export interface GenerationJobResult {

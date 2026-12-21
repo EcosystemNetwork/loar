@@ -79,7 +79,7 @@ import { useWalletAuth } from '@/lib/wallet-auth';
 const SECONDARY_RAILS_MIN_UNIVERSES = 20;
 
 /** Below this, the Top 10 rail would mostly re-list the browse grid below it. */
-const TOP10_MIN_UNIVERSES = 6;
+const TOP10_MIN_UNIVERSES = 20;
 
 /* ──────────────────────────────────────────
  * Main Home Component
@@ -295,14 +295,16 @@ function HomeComponent() {
       */}
       {!universesLoading && (
         <div className="flex flex-col">
-          {/* Feed-first: remixable community work leads, right under the hero. */}
-          <CommunityCreations />
+          {/* Feed-first for members: remixable community work leads. Visitors
+              see story content first; raw 3D props read as random to them. */}
+          {sessionReady && !isVisitor && <CommunityCreations />}
           <ContinueWatchingRow />
           {/* A "Top 10" of three is a stub that repeats the browse grid. */}
           {universes.length >= TOP10_MIN_UNIVERSES && <Top10Strip universes={universes} />}
           <RecentEpisodes />
           <TrendingRow universes={universes} />
           <ForYouRow />
+          {isVisitor && <CommunityCreations />}
           {universes.length >= SECONDARY_RAILS_MIN_UNIVERSES && (
             <>
               <NewArrivalsRow universes={universes} />

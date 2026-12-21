@@ -40,6 +40,22 @@ describe('resolveVideoResult', () => {
     expect(fetchStatus).toHaveBeenCalledTimes(3);
   });
 
+  it('passes progress on, and waits as long as the server says to', async () => {
+    const onProgress = vi.fn();
+    let t = 0;
+    const fetchStatus = script([
+      { status: 'queued', progress: null },
+      { status: 'running', progress: 40 },
+      { status: 'completed', resultUrl: 'https://v/3.mp4' },
+    ]);
+    const url = await resolveVideoResult(
+      { ...queued, maxWaitMs: 60 * 60_000 },
+      { onProgress, fetchStatus, sleep: noSleep, now: () => (t += 12 * 60_000) }
+    );
+    expect(url).toBe('https://v/3.mp4');
+    expect(onProgress.mock.calls).toEqual([[40]]);
+  });
+
   it('surfaces the failure reason', async () => {
     const fetchStatus = script([{ status: 'failed', message: 'provider exploded' }]);
     await expect(resolveVideoResult(queued, { fetchStatus, sleep: noSleep })).rejects.toThrow(

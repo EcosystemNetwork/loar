@@ -1,3 +1,9 @@
+/**
+ * Upload form for user content (video, image, audio, 3D). Checks the session,
+ * uploads the file to decentralized storage, auto-detects the media type from
+ * MIME + extension, publishes it to the gallery via content.create, and can
+ * optionally attach it to a universe entity.
+ */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
 import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
@@ -37,6 +43,7 @@ import {
 } from 'lucide-react';
 import { LoarIcon } from '@/components/loar-icons';
 
+/** License choices. 'fan-work' is disabled for the monetized lanes. */
 const LICENSES = [
   { value: 'all-rights-reserved', label: 'All Rights Reserved', desc: 'Full copyright protection' },
   { value: 'cc-by', label: 'CC BY', desc: 'Attribution required' },
@@ -46,8 +53,15 @@ const LICENSES = [
   { value: 'fan-work', label: 'Fan Work', desc: 'Derivative/fan content — Non-Commercial only' },
 ];
 
+/**
+ * The IP lane, which decides what can be done with the content:
+ * - fan: non-commercial, can never be monetized
+ * - original: the creator's own work, can be monetized
+ * - licensed: monetized only after LOAR reviews the licensing proof
+ */
 type ContentLane = 'fan' | 'original' | 'licensed';
 
+/** The `default*` ids preselect where the content goes, e.g. when opened from an entity. */
 interface UploadFormProps {
   onSuccess?: () => void;
   onCancel?: () => void;
@@ -63,6 +77,7 @@ export function UploadForm({
 }: UploadFormProps) {
   const queryClient = useQueryClient();
 
+  // Content details
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [mediaUrl, setMediaUrl] = useState('');
@@ -72,11 +87,14 @@ export function UploadForm({
   >('ai-video');
   const [format, setFormat] = useState<'short' | 'long'>('short');
 
+  // File upload progress and result
   const [uploadState, setUploadState] = useState<'idle' | 'uploading' | 'done' | 'error'>('idle');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Set only after a real upload. A pasted media URL leaves it null, and then
+  // nothing is attached to the selected entity.
   const [uploadedManifest, setUploadedManifest] = useState<{
     contentHash: string;
     originalFilename: string;
@@ -89,11 +107,13 @@ export function UploadForm({
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState<string[]>([]);
 
+  // IP declaration
   const [isOriginal, setIsOriginal] = useState(true);
   const [usesCopyrighted, setUsesCopyrighted] = useState(false);
   const [copyrightNotes, setCopyrightNotes] = useState('');
   const [license, setLicense] = useState('all-rights-reserved');
 
+  // Licensing proof (licensed lane only)
   const [licensorName, setLicensorName] = useState('');
   const [licenseType, setLicenseType] = useState<'exclusive' | 'non-exclusive' | 'sublicense'>(
     'non-exclusive'
@@ -131,6 +151,8 @@ export function UploadForm({
   const universeEntities =
     (entitiesResult as any)?.entities ?? (Array.isArray(entitiesResult) ? entitiesResult : []);
 
+  // Publish to the gallery, then attach the file to the chosen entity. These are
+  // two calls: if the attach fails, the content is already published.
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
       await trpcClient.content.create.mutate(data);
@@ -177,6 +199,7 @@ export function UploadForm({
     },
   });
 
+  // Validate and upload one file as soon as it's picked. Publishing is separate.
   const uploadFile = useCallback(async (file: File) => {
     const ALLOWED_MIME = new Set([
       'video/mp4',
@@ -208,6 +231,8 @@ export function UploadForm({
       'audio/aac',
       'application/pdf',
     ]);
+    // Formats browsers don't recognise arrive with a generic or empty MIME type,
+    // so these are accepted by extension instead.
     const ALLOWED_BINARY_EXT = new Set([
       'blend',
       'fbx',
@@ -300,6 +325,7 @@ export function UploadForm({
     const formData = new FormData();
     formData.append('file', file);
 
+    // XMLHttpRequest rather than fetch, because it reports upload progress.
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${serverUrl}/api/upload`);
     xhr.withCredentials = true; // send httpOnly session cookie
@@ -360,6 +386,7 @@ export function UploadForm({
     [uploadFile]
   );
 
+  // Check required fields, then publish.
   const handleSubmit = () => {
     if (!title) return toast.error('Title is required');
     if (!mediaUrl) return toast.error('Media URL is required');
@@ -416,6 +443,7 @@ export function UploadForm({
     );
   };
 
+  // Both monetized lanes must meet the IP rules; any warning disables Publish.
   const isMonetized = classification === 'original' || classification === 'licensed';
   const complianceWarnings: string[] = [];
   if (isMonetized) {

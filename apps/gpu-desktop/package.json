@@ -1,0 +1,26 @@
+{
+  "name": "loar-gpu",
+  "productName": "LOAR GPU",
+  "version": "0.1.1",
+  "private": true,
+  "description": "Render LOAR clips on your own graphics card.",
+  "author": "LOAR",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "check-types": "tsc --noEmit",
+    "test": "node build.mjs --test && node --test \"dist-test/*.cjs\"",
+    "start": "node build.mjs && electron .",
+    "headless": "node build.mjs && node dist/headless.cjs",
+    "dist:linux": "node build.mjs && electron-builder --linux --publish never",
+    "dist:win": "node build.mjs && electron-builder --win --x64 --publish never",
+    "dist:mac": "node build.mjs && electron-builder --mac --arm64 --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "^5.8.3"
+  }
+}

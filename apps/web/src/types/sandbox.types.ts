@@ -1,3 +1,7 @@
+/**
+ * Shared types for the sandbox generator: models, sizes, aspect ratios,
+ * generation kinds/modes and the option types derived from sandbox/constants.
+ */
 import {
   STYLE_PRESETS,
   RESTYLE_MODELS,
@@ -18,7 +22,10 @@ export type VideoModel =
   | 'veo-31-fast-preview-google'
   | 'veo-31-lite-preview-google'
   | 'veo-30-google'
-  | 'veo-30-fast-google';
+  | 'veo-30-fast-google'
+  // Wan 2.2 on the user's own GPU, or on another member's (paid from GPU balance)
+  | 'gpu-local'
+  | 'gpu-shared';
 export type ImageSize = 'landscape_16_9' | 'portrait_16_9' | 'square_hd';
 export type AspectRatio = '16:9' | '9:16' | '1:1';
 
@@ -68,6 +75,10 @@ export type Generation = {
   cameraIntensity?: CameraIntensity;
   videoAudio?: boolean;
   pollGenerationId?: string;
+  /** How long the server may take on this job, when longer than the default wait. */
+  pollMaxWaitMs?: number;
+  /** Percentage reported by the renderer (own GPU only). */
+  progress?: number;
   audioFlavor?: 'tts' | 'sfx' | 'music';
   error?: string;
   draftId?: string;

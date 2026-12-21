@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { UserText } from '@/components/user-text';
+import { isTalentProfile } from './talentKit';
 
 /** [label, metadata keys to read in order] — spec keys first, then older seeded ones. */
 const CHIP_FIELDS: Array<[string, string[]]> = [
@@ -15,6 +16,9 @@ const CHIP_FIELDS: Array<[string, string[]]> = [
   ['Age', ['age']],
 ];
 
+/** Creators are people on an agency's books, so story-world labels read wrong on them. */
+const TALENT_LABELS: Record<string, string> = { Faction: 'Agency', Species: 'Heritage' };
+
 /** Chips are for glanceable facts — anything sentence-length belongs in the dossier below. */
 const MAX_CHIP_LENGTH = 48;
 
@@ -22,13 +26,14 @@ export function characterChips(
   metadata: Record<string, unknown> | null | undefined
 ): Array<{ label: string; value: string }> {
   const md = metadata ?? {};
+  const talent = isTalentProfile(md);
   const chips: Array<{ label: string; value: string }> = [];
   for (const [label, keys] of CHIP_FIELDS) {
     for (const k of keys) {
       const value =
         typeof md[k] === 'string' || typeof md[k] === 'number' ? String(md[k]).trim() : '';
       if (value && value.length <= MAX_CHIP_LENGTH && !/^[-–—?.]+$/.test(value)) {
-        chips.push({ label, value });
+        chips.push({ label: (talent && TALENT_LABELS[label]) || label, value });
         break;
       }
     }

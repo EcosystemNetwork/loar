@@ -35,10 +35,9 @@ export function useFeatureFlags(): FeatureFlags & { isLoading: boolean } {
   return {
     generationEnabled: data?.generationEnabled ?? ALL_ENABLED.generationEnabled,
     mintingEnabled: data?.mintingEnabled ?? ALL_ENABLED.mintingEnabled,
-    // Points are no longer purchased — generation runs on the user's own
-    // provider keys (BYOK). The buy-points UI stays hidden regardless of the
-    // server flag; the Stripe webhook is left intact for in-flight orders.
-    purchaseEnabled: false,
+    // Server resolves this from the admin flag and whether Stripe is configured.
+    // Do not hardcode it off here — that hides checkout even after Stripe is live.
+    purchaseEnabled: data?.purchaseEnabled ?? false,
     registrationEnabled: data?.registrationEnabled ?? ALL_ENABLED.registrationEnabled,
     isLoading,
   };

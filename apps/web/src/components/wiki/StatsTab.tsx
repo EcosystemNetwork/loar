@@ -1,3 +1,7 @@
+/**
+ * Wiki "Stats" tab: counts of entities per kind (people, places, things,
+ * factions, events, ...) for a universe, shown as bars.
+ */
 import { useMemo } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';

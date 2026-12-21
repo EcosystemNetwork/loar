@@ -204,7 +204,10 @@ test.describe('Button Walker', () => {
 
   for (const route of ROUTES_TO_WALK) {
     test(`buttons on ${route} do not throw`, async ({ page }) => {
-      test.setTimeout(90_000);
+      // Up to 40 clicks, with a page reload after any that navigates. /sandbox
+      // needs 90s or more even on a fast machine, so leave room for slow CI runners.
+      // A stuck button can't use this up: each click has its own 2s limit.
+      test.setTimeout(240_000);
       await injectMockSession(page);
       const failures = await walkRoute(page, route);
 

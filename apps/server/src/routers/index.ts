@@ -89,6 +89,7 @@ import { aiAgentsRouter } from './aiAgents/aiAgents.routes';
 import { aiPipelinesRouter } from './aiPipelines/aiPipelines.routes';
 import { directorRouter } from './director/director.routes';
 import { apiKeysRouter } from './apiKeys/apiKeys.routes';
+import { gpuRouter } from './gpu/gpu.routes';
 import { bountiesRouter } from './bounties/bounties.routes';
 import { splitsRouter } from './splits/splits.routes';
 import { universeGenConfigRouter } from './universeGenConfig/universeGenConfig.routes';
@@ -306,6 +307,7 @@ export const appRouter = router({
   // LOAR Director — voice/text intent routing (canon query vs story action)
   director: directorRouter,
   apiKeys: apiKeysRouter,
+  gpu: gpuRouter,
 
   // ── Pricing ────────────────────────────────────────────────────────
   pricing: pricingRouter,

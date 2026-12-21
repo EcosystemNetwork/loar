@@ -62,6 +62,11 @@ export async function assertUploadSafe(args: {
   declaredMime?: string;
   uploaderUid: string;
   source: string;
+  /**
+   * The site operator's own render. Allowed through only while no scanner is
+   * configured; once there is one, this is scanned like everything else.
+   */
+  operatorOwned?: boolean;
 }): Promise<void> {
   const kind = detectMediaKind(args.bytes, args.declaredMime);
   if (!kind) return; // not image/video: outside CSAM scanning
@@ -79,6 +84,10 @@ export async function assertUploadSafe(args: {
   }
 
   if (!outcome || !outcome.configured) {
+    if (args.operatorOwned) {
+      console.warn(`[csam] no scanner configured; storing operator-owned ${args.source} unscanned`);
+      return;
+    }
     if (scanRequired()) {
       console.error(`[csam] no scanner configured; rejecting ${args.source} ${kind} upload`);
       throw new UploadBlockedError(
