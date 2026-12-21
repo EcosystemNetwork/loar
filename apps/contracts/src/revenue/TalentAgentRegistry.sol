@@ -341,9 +341,14 @@ contract TalentAgentRegistry is
 
     function _sendETH(address to, uint256 amount) internal {
         if (amount == 0) return;
+        // Credit the pull balance before the push so a failed send does not
+        // write storage after an external call. `nonReentrant` on route/claim
+        // blocks a recipient from claiming the credit and also receiving the push.
+        pendingETH[to] += amount;
         (bool ok,) = to.call{value: amount}("");
-        if (!ok) {
-            pendingETH[to] += amount;
+        if (ok) {
+            pendingETH[to] -= amount;
+        } else {
             emit ETHPaymentDeferred(to, amount);
         }
     }

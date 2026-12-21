@@ -389,8 +389,10 @@ contract CreditManager is
             // High-level calls to EOAs revert outside try/catch, so check code first.
             if (token.code.length == 0) revert InvalidDiscountToken();
             uint256 timepoint = block.number > 0 ? block.number - 1 : 0;
-            try IVotes(token).getPastTotalSupply(timepoint) returns (uint256) {}
-            catch {
+            try IVotes(token).getPastTotalSupply(timepoint) returns (uint256 totalSupply) {
+                // Supply is unused; a successful votes lookup is the validation.
+                totalSupply;
+            } catch {
                 revert InvalidDiscountToken();
             }
         }
