@@ -65,7 +65,10 @@ export async function detectMachine(): Promise<Machine> {
   try {
     const { stdout } = await run(
       'nvidia-smi',
-      ['--query-gpu=index,name,memory.total,driver_version,compute_cap', '--format=csv,noheader,nounits'],
+      [
+        '--query-gpu=index,name,memory.total,driver_version,compute_cap',
+        '--format=csv,noheader,nounits',
+      ],
       { timeout: 15_000, windowsHide: true }
     );
     const card = parseSmi(stdout);
@@ -87,7 +90,8 @@ export async function detectMachine(): Promise<Machine> {
 export function judge(m: Machine): Verdict {
   const no = (message: string): Verdict => ({ ok: false, message, torchIndex: null });
   if (m.platform === 'darwin') {
-    if (m.kind !== 'apple') return no('Intel Macs are too slow for video. You need an M-series Mac.');
+    if (m.kind !== 'apple')
+      return no('Intel Macs are too slow for video. You need an M-series Mac.');
     if (m.memoryGb < 23) {
       return no(
         `This Mac has ${Math.round(m.memoryGb)} GB of memory. Rendering video needs at least 24 GB.`
@@ -100,9 +104,12 @@ export function judge(m: Machine): Verdict {
         'Mac support is experimental. Macs render much more slowly than NVIDIA cards, so run the speed test before you share.',
     };
   }
-  if (m.arch !== 'x64') return no('This app needs a 64-bit Intel or AMD computer, or an M-series Mac.');
+  if (m.arch !== 'x64')
+    return no('This app needs a 64-bit Intel or AMD computer, or an M-series Mac.');
   if (m.kind !== 'nvidia') {
-    return no('No NVIDIA graphics card found. If you have one, install its driver and reopen the app.');
+    return no(
+      'No NVIDIA graphics card found. If you have one, install its driver and reopen the app.'
+    );
   }
   // "16 GB" cards report a little under or over 16.
   if (m.memoryGb < 15) {

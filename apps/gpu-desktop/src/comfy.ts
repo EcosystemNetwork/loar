@@ -65,7 +65,12 @@ export async function startComfy(
     windowsHide: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     // Lets a Mac use the CPU for the few operations Metal lacks.
-    env: { ...process.env, ...cudaEnv(gpuIndex), PYTORCH_ENABLE_MPS_FALLBACK: '1', PYTHONUNBUFFERED: '1' },
+    env: {
+      ...process.env,
+      ...cudaEnv(gpuIndex),
+      PYTORCH_ENABLE_MPS_FALLBACK: '1',
+      PYTHONUNBUFFERED: '1',
+    },
   });
   let tail = '';
   const clip = new ClipProgress();

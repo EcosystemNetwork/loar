@@ -32,7 +32,8 @@ async function main() {
   say(`${machine.gpuName ?? 'No supported GPU'}, ${machine.memoryGb.toFixed(0)} GB`);
   if (verdict.message) say(verdict.message);
   if (!verdict.ok) return 1;
-  if (cmd === 'check') return say((await isInstalled(p, verdict)) ? 'Installed.' : 'Not installed.'), 0;
+  if (cmd === 'check')
+    return (say((await isInstalled(p, verdict)) ? 'Installed.' : 'Not installed.'), 0);
 
   if (cmd === 'setup') {
     await setup({

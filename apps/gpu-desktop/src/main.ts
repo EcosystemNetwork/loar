@@ -1,6 +1,15 @@
 /** The LOAR GPU window and tray icon. All work happens here; the page only shows it. */
 import {
-  app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerMonitor, safeStorage, shell, Tray,
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  powerMonitor,
+  safeStorage,
+  shell,
+  Tray,
 } from 'electron';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -104,7 +113,10 @@ const view = () => ({
   problem,
   work,
   clips,
-  clip: clip && work.state === 'rendering' ? { percent: clip.percent, seconds: Math.round((Date.now() - clip.startedAt) / 1000) } : null,
+  clip:
+    clip && work.state === 'rendering'
+      ? { percent: clip.percent, seconds: Math.round((Date.now() - clip.startedAt) / 1000) }
+      : null,
   log: log.slice(-40),
   settings,
   estimate: settings.speed
@@ -117,7 +129,7 @@ function push() {
 }
 
 const worker = new Worker({
-  startEngine: (signal) => 
+  startEngine: (signal) =>
     startComfy(p, machine?.index ?? null, signal, (f) => {
       if (clip) clip.percent = Math.round(f * 100);
       push();
@@ -297,7 +309,10 @@ function setAutostart(on: boolean) {
 
 /** Give the computer back the moment its owner is using it. */
 function checkUse() {
-  void worker.pause('in-use', settings.onlyWhenAway && powerMonitor.getSystemIdleTime() < AWAY_SECONDS);
+  void worker.pause(
+    'in-use',
+    settings.onlyWhenAway && powerMonitor.getSystemIdleTime() < AWAY_SECONDS
+  );
   void worker.pause('battery', powerMonitor.isOnBatteryPower());
 }
 
@@ -332,7 +347,11 @@ function drawTray() {
     Menu.buildFromTemplate([
       { label: LABEL[work.state], enabled: false },
       { label: 'Open', click: showWindow },
-      { label: paused ? 'Resume' : 'Pause', enabled: account !== null, click: () => void worker.pause('user', !paused) },
+      {
+        label: paused ? 'Resume' : 'Pause',
+        enabled: account !== null,
+        click: () => void worker.pause('user', !paused),
+      },
       { type: 'separator' },
       { label: 'Quit', click: () => app.quit() },
     ])
@@ -353,7 +372,11 @@ function showWindow() {
     title: 'LOAR GPU',
     backgroundColor: '#000000',
     autoHideMenuBar: true,
-    webPreferences: { preload: join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true },
+    webPreferences: {
+      preload: join(__dirname, 'preload.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+    },
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
