@@ -1,5 +1,6 @@
 /**
- * Static option lists for the sandbox generator: style presets, video/restyle
+ * Static option lists for the sandbox generator: style presets (with Create-tab
+ * preview thumbnails), video/restyle
  * models and their registry IDs, durations, resolutions, camera presets,
  * relight presets, outpaint aspects, image sizes, edit-op labels and the
  * concurrency cap.
@@ -7,42 +8,42 @@
 export const STYLE_PRESETS = [
   {
     id: 'cinematic',
-    image: '/styles/cinematic.webp',
+    image: '/create/styles/cinematic.webp',
     label: 'Cinematic',
     suffix: 'cinematic lighting, 35mm film, shallow depth of field, color graded',
     swatch: 'from-slate-700 via-amber-600 to-slate-900',
   },
   {
     id: 'photoreal',
-    image: '/styles/photoreal.webp',
+    image: '/create/styles/photoreal.webp',
     label: 'Photoreal',
     suffix: 'hyperrealistic, sharp focus, natural lighting, DSLR photo, 8k',
     swatch: 'from-sky-200 via-slate-300 to-slate-500',
   },
   {
     id: 'anime',
-    image: '/styles/anime.webp',
+    image: '/create/styles/anime.webp',
     label: 'Anime',
     suffix: 'anime style, vibrant colors, cel-shaded, expressive eyes, Studio Ghibli inspired',
     swatch: 'from-pink-400 via-fuchsia-400 to-indigo-500',
   },
   {
     id: 'manga',
-    image: '/styles/manga.webp',
+    image: '/create/styles/manga.webp',
     label: 'Manga',
     suffix: 'black and white manga panel, ink lines, screentone shading, dynamic composition',
     swatch: 'from-neutral-200 via-neutral-500 to-neutral-900',
   },
   {
     id: 'comic',
-    image: '/styles/comic.webp',
+    image: '/create/styles/comic.webp',
     label: 'Comic',
     suffix: 'western comic book art, bold ink outlines, halftone dots, dramatic shading',
     swatch: 'from-yellow-400 via-red-500 to-blue-600',
   },
   {
     id: 'pixar',
-    image: '/styles/pixar.webp',
+    image: '/create/styles/pixar.webp',
     label: '3D Render',
     suffix:
       'pixar-style 3D render, soft global illumination, subsurface scattering, expressive character',
@@ -50,70 +51,70 @@ export const STYLE_PRESETS = [
   },
   {
     id: 'watercolor',
-    image: '/styles/watercolor.webp',
+    image: '/create/styles/watercolor.webp',
     label: 'Watercolor',
     suffix: 'soft watercolor painting, paper texture, bleeding edges, pastel palette',
     swatch: 'from-blue-200 via-purple-200 to-rose-200',
   },
   {
     id: 'oil',
-    image: '/styles/oil.webp',
+    image: '/create/styles/oil.webp',
     label: 'Oil Painting',
     suffix: 'classical oil painting, visible brushstrokes, rich impasto, chiaroscuro lighting',
     swatch: 'from-amber-700 via-red-800 to-neutral-900',
   },
   {
     id: 'pixel',
-    image: '/styles/pixel.webp',
+    image: '/create/styles/pixel.webp',
     label: 'Pixel Art',
     suffix: '16-bit pixel art, limited palette, crisp pixels, retro game sprite',
     swatch: 'from-lime-400 via-emerald-500 to-teal-700',
   },
   {
     id: 'cyberpunk',
-    image: '/styles/cyberpunk.webp',
+    image: '/create/styles/cyberpunk.webp',
     label: 'Cyberpunk',
     suffix: 'cyberpunk neon, rain-slick streets, holographic signs, cinematic rim lighting',
     swatch: 'from-fuchsia-500 via-purple-700 to-cyan-500',
   },
   {
     id: 'noir',
-    image: '/styles/noir.webp',
+    image: '/create/styles/noir.webp',
     label: 'Film Noir',
     suffix: 'black and white film noir, harsh shadows, venetian blind lighting, 1940s mood',
     swatch: 'from-neutral-300 via-neutral-600 to-black',
   },
   {
     id: 'fantasy',
-    image: '/styles/fantasy.webp',
+    image: '/create/styles/fantasy.webp',
     label: 'High Fantasy',
     suffix: 'epic fantasy concept art, painterly style, golden hour, mythic scale',
     swatch: 'from-amber-300 via-orange-500 to-purple-700',
   },
   {
     id: 'studio',
-    image: '/styles/studio.webp',
+    image: '/create/styles/studio.webp',
     label: 'Studio Portrait',
     suffix: 'studio portrait photography, softbox lighting, plain backdrop, sharp eyes',
     swatch: 'from-neutral-100 via-neutral-300 to-neutral-500',
   },
   {
     id: 'lowpoly',
-    image: '/styles/lowpoly.webp',
+    image: '/create/styles/lowpoly.webp',
     label: 'Low Poly',
     suffix: 'low poly 3D, flat shading, geometric facets, minimal palette',
     swatch: 'from-teal-400 via-cyan-500 to-blue-600',
   },
   {
     id: 'isometric',
-    image: '/styles/isometric.webp',
+    image: '/create/styles/isometric.webp',
     label: 'Isometric',
     suffix: 'isometric illustration, clean vector shapes, soft shadows, game asset',
     swatch: 'from-violet-300 via-indigo-400 to-blue-500',
   },
   {
     id: 'vaporwave',
-    image: '/styles/vaporwave.webp',
+    image: '/create/styles/vaporwave.webp',
     label: 'Vaporwave',
     suffix: 'vaporwave aesthetic, pastel pink and cyan, retro grid, 1990s VHS feel',
     swatch: 'from-pink-400 via-purple-500 to-cyan-400',
