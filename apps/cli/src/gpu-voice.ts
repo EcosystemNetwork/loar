@@ -39,7 +39,12 @@ const ENGINES: Record<VoiceEngine, EngineSpec> = {
   },
   chatterbox: {
     python: '3.11',
-    packages: ['chatterbox-tts==0.1.7', 'soundfile==0.14.0'],
+    packages: [
+      'chatterbox-tts==0.1.7',
+      'soundfile==0.14.0',
+      // Its watermarker (resemble-perth) imports pkg_resources; uv venvs ship without it.
+      'setuptools==80.9.0',
+    ],
     diskGb: 9,
   },
 };
