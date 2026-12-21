@@ -146,45 +146,72 @@ export async function registerAgentSubname(input: {
   }
 
   const ownerUid = normalizeOwnerUid(input.ownerUid);
-  const existing = await getAgentSubname(label);
-  if (existing && normalizeOwnerUid(existing.ownerUid) !== ownerUid) {
-    throw new Error(`Subname "${label}" is already claimed.`);
-  }
 
-  const isNewClaim = !existing;
-  if (isNewClaim) {
-    const owned = await listAgentSubnamesByOwner(ownerUid);
-    if (owned.length >= MAX_AGENT_SUBNAMES_PER_OWNER) {
+  const assertNotTaken = (existing: AgentSubname | null) => {
+    if (existing && normalizeOwnerUid(existing.ownerUid) !== ownerUid) {
+      throw new Error(`Subname "${label}" is already claimed.`);
+    }
+  };
+  const assertCanClaim = (ownedCount: number) => {
+    if (ownedCount >= MAX_AGENT_SUBNAMES_PER_OWNER) {
       throw new Error(
         `Owner already holds the maximum of ${MAX_AGENT_SUBNAMES_PER_OWNER} agent subnames.`
       );
     }
-    const nowMs = Date.now();
-    if (pruneWindow(ownerUid, nowMs).length >= MAX_AGENT_SUBNAME_CLAIMS_PER_WINDOW) {
+    if (pruneWindow(ownerUid, Date.now()).length >= MAX_AGENT_SUBNAME_CLAIMS_PER_WINDOW) {
       throw new Error('Agent subname claim rate limit exceeded. Try again later.');
     }
-  }
-
-  const now = new Date();
-  const record: AgentSubname = {
-    label,
-    name: `${label}.${agentParentName()}`,
-    address: input.address,
-    aiAgentId: input.aiAgentId,
-    ownerUid,
-    texts: {
-      ...(input.texts ?? {}),
-    },
-    createdAt: existing?.createdAt ?? now,
-    updatedAt: now,
+  };
+  const buildRecord = (existing: AgentSubname | null): AgentSubname => {
+    const now = new Date();
+    return {
+      label,
+      name: `${label}.${agentParentName()}`,
+      address: input.address,
+      aiAgentId: input.aiAgentId,
+      ownerUid,
+      texts: {
+        ...(input.texts ?? {}),
+      },
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
   };
 
   const c = col();
-  if (c) {
-    await c.doc(label).set(record, { merge: true });
-  } else {
+  if (!c) {
+    // No awaits between the checks and the write, so this is atomic too.
+    const existing = mem.get(label) ?? null;
+    assertNotTaken(existing);
+    if (!existing) {
+      assertCanClaim(
+        [...mem.values()].filter((s) => normalizeOwnerUid(s.ownerUid) === ownerUid).length
+      );
+    }
+    const record = buildRecord(existing);
     mem.set(label, record);
+    if (!existing) recordClaim(ownerUid, Date.now());
+    return record;
   }
+
+  // Check and write in one transaction: Firestore locks the documents and the
+  // owner query, so concurrent claims can neither exceed the per-owner cap nor
+  // overwrite a label someone else has just taken.
+  const { record, isNewClaim } = await db.runTransaction(async (tx) => {
+    const ref = c.doc(label);
+    const doc = await tx.get(ref);
+    const existing = doc.exists ? (doc.data() as AgentSubname) : null;
+    assertNotTaken(existing);
+    if (!existing) {
+      const owned = await tx.get(
+        c.where('ownerUid', '==', ownerUid).limit(MAX_AGENT_SUBNAMES_PER_OWNER)
+      );
+      assertCanClaim(owned.size);
+    }
+    const next = buildRecord(existing);
+    tx.set(ref, next, { merge: true });
+    return { record: next, isNewClaim: !existing };
+  });
   if (isNewClaim) recordClaim(ownerUid, Date.now());
   return record;
 }
