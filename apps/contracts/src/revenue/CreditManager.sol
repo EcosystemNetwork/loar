@@ -78,11 +78,6 @@ contract CreditManager is
     ///         credits to drop balance, then receive unlimited follow-on grants.
     mapping(address => uint256) public grantedPerUser;
 
-    /// @notice Block number at which `account` last checkpointed a ≥1e18 holding
-    ///         of `token`. Holder discounts for non-IVotes tokens require a
-    ///         checkpoint from a previous block so a flash loan cannot qualify.
-    mapping(address => mapping(address => uint256)) public holderDiscountCheckpoint;
-
     // ── Margin constants (informational, actual margins baked into package prices) ──
     uint16 public constant FIAT_MARGIN_BPS = 3500; // 35%
     uint16 public constant LOAR_MARGIN_BPS = 2500; // 25%
@@ -125,6 +120,7 @@ contract CreditManager is
     error BonusTooHigh();
     error UnknownGenerationType();
     error SpendAmountMismatch(uint256 amount, uint256 cost);
+    error InvalidDiscountToken();
 
     modifier onlyPlatform() {
         _checkPlatform();
@@ -245,8 +241,22 @@ contract CreditManager is
 
         uint256 bonusFromDiscount = 0;
         if (discountToken != address(0) && holderDiscountBps[discountToken] > 0) {
-            if (_eligibleForHolderDiscount(discountToken, msg.sender)) {
-                bonusFromDiscount = (credits * holderDiscountBps[discountToken]) / 10000;
+            // CREDIT-09: spot `balanceOf` is flash-loanable. Universe discount
+            // tokens are ERC20Votes; `getPastVotes` at the previous block cannot
+            // see a same-transaction borrow. try/catch keeps a broken token from
+            // DoSing the purchase — the buyer simply receives no holder bonus.
+            uint256 timepoint = block.number > 0 ? block.number - 1 : 0;
+            if (discountToken.code.length > 0) {
+                try IVotes(discountToken).getPastVotes(msg.sender, timepoint) returns (
+                    uint256 votes
+                ) {
+                    if (votes >= 1e18) {
+                        bonusFromDiscount =
+                            (credits * holderDiscountBps[discountToken]) / 10000;
+                    }
+                } catch {
+                    // Token call failed — skip discount, proceed without bonus
+                }
             }
         }
 
@@ -399,22 +409,21 @@ contract CreditManager is
 
     function setHolderDiscount(address token, uint16 discountBps) external onlyPlatform {
         if (discountBps > 5000) revert DiscountTooHigh();
-        holderDiscountBps[token] = discountBps;
-    }
-
-    /// @notice Record that the caller currently holds at least 1e18 of `token`.
-    ///         The discount is granted only on a later block, which blocks
-    ///         flash-loan qualification for tokens without `getPastVotes`.
-    function checkpointHolderDiscount(address token) external {
         if (token == address(0)) revert ZeroAddress();
-        uint256 bal = 0;
-        try IERC20(token).balanceOf(msg.sender) returns (uint256 b) {
-            bal = b;
-        } catch {
-            revert InsufficientPayment();
+        if (discountBps > 0) {
+            // Require a votes token so purchase-time checks can use a prior-block
+            // snapshot. A plain ERC20 cannot be flash-loan-hardened this way.
+            // High-level calls to EOAs revert outside try/catch, so check code first.
+            if (token.code.length == 0) revert InvalidDiscountToken();
+            uint256 timepoint = block.number > 0 ? block.number - 1 : 0;
+            try IVotes(token).getPastTotalSupply(timepoint) returns (uint256 totalSupply) {
+                // Supply is unused; a successful votes lookup is the validation.
+                totalSupply;
+            } catch {
+                revert InvalidDiscountToken();
+            }
         }
-        if (bal < 1e18) revert InsufficientPayment();
-        holderDiscountCheckpoint[msg.sender][token] = block.number;
+        holderDiscountBps[token] = discountBps;
     }
 
     function setPlatform(address newPlatform) external onlyOwner {
@@ -470,29 +479,6 @@ contract CreditManager is
         return (uc.balance, uc.totalPurchased, uc.totalSpent, uc.totalBonusReceived);
     }
 
-    /// @dev Previous-block voting power or a prior-block holding checkpoint.
-    ///      Spot `balanceOf` is flash-loanable and is never sufficient alone.
-    function _eligibleForHolderDiscount(address token, address account)
-        internal
-        view
-        returns (bool)
-    {
-        if (block.number < 1) return false;
-        try IVotes(token).getPastVotes(account, block.number - 1) returns (uint256 votes) {
-            if (votes >= 1e18) return true;
-        } catch {
-            // Token does not implement IVotes — fall through to the checkpoint.
-        }
-        uint256 checkpoint = holderDiscountCheckpoint[account][token];
-        if (checkpoint == 0 || checkpoint >= block.number) return false;
-        try IERC20(token).balanceOf(account) returns (uint256 bal) {
-            return bal >= 1e18;
-        } catch {
-            return false;
-        }
-    }
-
-    /// @dev Reserved storage gap for future upgrades — reduced by 1 slot for
-    ///      `grantedPerUser` and 1 slot for `holderDiscountCheckpoint`.
-    uint256[47] private __gap;
+    /// @dev Reserved storage gap for future upgrades — reduced by 1 slot for `grantedPerUser`
+    uint256[48] private __gap;
 }

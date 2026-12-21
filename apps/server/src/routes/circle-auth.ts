@@ -74,22 +74,25 @@ const memAttemptBudget = new Map<string, { attempts: number; windowStart: number
 // all observe the pre-write cap (CWE-362) on the in-memory path.
 const emailLocks = new Map<string, Promise<void>>();
 
+/** Exported for tests: number of emails with a lock held or queued. */
+export const pendingEmailLocks = () => emailLocks.size;
+
 async function withEmailLock<T>(email: string, fn: () => Promise<T>): Promise<T> {
   const prev = emailLocks.get(email) ?? Promise.resolve();
   let release!: () => void;
   const next = new Promise<void>((resolve) => {
     release = resolve;
   });
-  emailLocks.set(
-    email,
-    prev.then(() => next)
-  );
+  const tail = prev.then(() => next);
+  emailLocks.set(email, tail);
   await prev;
   try {
     return await fn();
   } finally {
     release();
-    if (emailLocks.get(email) === next) emailLocks.delete(email);
+    // Drop the entry unless a later caller has queued behind this one, or the
+    // map would keep one entry per email address forever.
+    if (emailLocks.get(email) === tail) emailLocks.delete(email);
   }
 }
 
@@ -108,6 +111,9 @@ setInterval(() => {
     const fresh = times.filter((t) => now - t < OTP_ISSUE_WINDOW_MS);
     if (fresh.length) memIssueLog.set(key, fresh);
     else memIssueLog.delete(key);
+  }
+  for (const [key, budget] of memAttemptBudget) {
+    if (now - budget.windowStart >= OTP_ISSUE_WINDOW_MS) memAttemptBudget.delete(key);
   }
 }, 60_000);
 

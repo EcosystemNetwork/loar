@@ -57,6 +57,17 @@ describe('marketplace router', () => {
     await expect(caller.marketplace.mySubmissions()).rejects.toThrow(TRPCError);
   });
 
+  it('licenseCanon rejects a zero fee', async () => {
+    const caller = createAuthCaller();
+    await expect(
+      caller.marketplace.licenseCanon({
+        submissionId: 'sub1',
+        fee: '0',
+        txHash: '0xabc',
+      })
+    ).rejects.toThrow(/greater than zero/i);
+  });
+
   it('submit validates input schema', async () => {
     const caller = createAuthCaller();
     await expect(

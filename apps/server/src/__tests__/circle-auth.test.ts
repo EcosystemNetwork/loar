@@ -357,6 +357,9 @@ describe('/auth/circle/register + verify-otp', () => {
     const throttled = bodies.filter((b) => b.throttled);
     expect(issued).toHaveLength(3);
     expect(throttled).toHaveLength(7);
+
+    const { pendingEmailLocks } = await import('../routes/circle-auth');
+    expect(pendingEmailLocks()).toBe(0); // finished locks must not pile up
   });
 
   it('does not reset the guess budget when a new OTP is issued', async () => {

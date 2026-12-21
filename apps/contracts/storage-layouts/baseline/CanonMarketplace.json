@@ -145,15 +145,31 @@
       "type": "t_contract(IUniverseManagerLookup)1903"
     },
     {
-      "astId": 3087,
+      "astId": 2037,
+      "contract": "src/revenue/CanonMarketplace.sol:CanonMarketplace",
+      "label": "minLicenseFee",
+      "offset": 0,
+      "slot": "15",
+      "type": "t_uint256"
+    },
+    {
+      "astId": 2042,
+      "contract": "src/revenue/CanonMarketplace.sol:CanonMarketplace",
+      "label": "submissionLicenseFee",
+      "offset": 0,
+      "slot": "16",
+      "type": "t_mapping(t_uint256,t_uint256)"
+    },
+    {
+      "astId": 3231,
       "contract": "src/revenue/CanonMarketplace.sol:CanonMarketplace",
       "label": "__gap",
       "offset": 0,
-      "slot": "15",
-      "type": "t_array(t_uint256)50_storage"
+      "slot": "17",
+      "type": "t_array(t_uint256)48_storage"
     },
     {
-      "astId": 212,
+      "astId": 219,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initialized",
       "offset": 0,
@@ -161,7 +177,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_uint64"
     },
     {
-      "astId": 213,
+      "astId": 220,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initializing",
       "offset": 8,
@@ -169,7 +185,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_bool"
     },
     {
-      "astId": 214,
+      "astId": 221,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/access/OwnableUpgradeable.sol:OwnableUpgradeable",
       "label": "openzeppelin.storage.Ownable._owner",
       "offset": 0,
@@ -177,7 +193,7 @@
       "type": "erc7201(openzeppelin.storage.Ownable)::t_address"
     },
     {
-      "astId": 216,
+      "astId": 223,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
       "label": "openzeppelin.storage.ReentrancyGuard._status",
       "offset": 0,
@@ -185,7 +201,7 @@
       "type": "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256"
     },
     {
-      "astId": 215,
+      "astId": 222,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/PausableUpgradeable.sol:PausableUpgradeable",
       "label": "openzeppelin.storage.Pausable._paused",
       "offset": 0,
@@ -224,10 +240,10 @@
       "label": "address",
       "numberOfBytes": "20"
     },
-    "t_array(t_uint256)50_storage": {
+    "t_array(t_uint256)48_storage": {
       "encoding": "inplace",
-      "label": "uint256[50]",
-      "numberOfBytes": "1600",
+      "label": "uint256[48]",
+      "numberOfBytes": "1536",
       "base": "t_uint256"
     },
     "t_array(t_uint256)dyn_storage": {

@@ -242,16 +242,11 @@ contract LaunchpadStaking is
         StakeInfo storage s = stakes[msg.sender];
         Tier oldTier = s.tier;
 
-        // STAKE-01 fix: Update stakedAt on each deposit using weighted average
-        // to prevent lock-period bypass via small seed deposits. Clamp the
-        // previous timestamp so a long-aged seed cannot absorb a large top-up
-        // and immediately unlock the combined balance.
-        if (s.stakedAt == 0) {
-            s.stakedAt = block.timestamp;
-        } else {
-            uint256 oldStakedAt = _lockClampedStakedAt(s.stakedAt);
-            s.stakedAt = (s.amount * oldStakedAt + amount * block.timestamp) / (s.amount + amount);
-        }
+        // STAKE-02: every deposit restarts minLockPeriod for the whole balance.
+        // A weighted-average clock lets either an aged seed unlock a large
+        // top-up, or a large aged stake unlock a small top-up, before the new
+        // tokens have served the full lock.
+        s.stakedAt = block.timestamp;
 
         s.amount += amount;
         s.lastClaimAt = block.timestamp;
@@ -328,37 +323,30 @@ contract LaunchpadStaking is
     {
         if (amount == 0) revert ZeroAmount();
 
-        loarToken.safeTransferFrom(msg.sender, address(this), amount);
-
         UniversePool storage pool = universePools[universeId];
         UniverseStake storage us = universeStakes[msg.sender][universeId];
 
-        // Claim pending rewards before modifying stake
+        // Settle the pre-deposit reward, then write stake state before any
+        // token transfer so a callback cannot observe a half-updated pool.
+        uint256 pending = 0;
         if (us.amount > 0 && pool.accRewardPerShare > 0) {
-            uint256 pending = (us.amount * pool.accRewardPerShare / 1e18) - us.rewardDebt;
-            if (pending > 0) {
-                loarToken.safeTransfer(msg.sender, pending);
-                emit UniverseRewardClaimed(msg.sender, universeId, pending);
-            }
+            pending = (us.amount * pool.accRewardPerShare / 1e18) - us.rewardDebt;
         }
 
-        // STAKE-01 fix: Update stakedAt on each deposit using weighted average
-        // to prevent lock-period bypass via small seed deposits. Clamp the
-        // previous timestamp so a long-aged seed cannot absorb a large top-up
-        // and immediately unlock the combined balance.
-        if (us.stakedAt == 0) {
-            us.stakedAt = block.timestamp;
-        } else {
-            uint256 oldStakedAt = _lockClampedStakedAt(us.stakedAt);
-            us.stakedAt =
-                (us.amount * oldStakedAt + amount * block.timestamp) / (us.amount + amount);
-        }
+        // STAKE-02: every deposit restarts minLockPeriod for the whole balance.
+        us.stakedAt = block.timestamp;
 
         us.amount += amount;
         us.rewardDebt = us.amount * pool.accRewardPerShare / 1e18;
 
         pool.totalStaked += amount;
         totalUniverseStaked += amount;
+
+        loarToken.safeTransferFrom(msg.sender, address(this), amount);
+        if (pending > 0) {
+            loarToken.safeTransfer(msg.sender, pending);
+            emit UniverseRewardClaimed(msg.sender, universeId, pending);
+        }
 
         emit UniverseStaked(msg.sender, universeId, amount);
     }
@@ -375,19 +363,16 @@ contract LaunchpadStaking is
 
         UniversePool storage pool = universePools[universeId];
 
-        // Claim pending rewards
+        uint256 pending = 0;
         if (pool.accRewardPerShare > 0) {
-            uint256 pending = (us.amount * pool.accRewardPerShare / 1e18) - us.rewardDebt;
-            if (pending > 0) {
-                loarToken.safeTransfer(msg.sender, pending);
-                emit UniverseRewardClaimed(msg.sender, universeId, pending);
-            }
+            pending = (us.amount * pool.accRewardPerShare / 1e18) - us.rewardDebt;
         }
 
         uint256 penalty = 0;
         if (block.timestamp < us.stakedAt + minLockPeriod) {
             penalty = (amount * earlyUnstakePenaltyBps) / 10_000;
         }
+        uint256 payout = amount - penalty;
 
         us.amount -= amount;
         us.rewardDebt = us.amount * pool.accRewardPerShare / 1e18;
@@ -395,14 +380,17 @@ contract LaunchpadStaking is
 
         pool.totalStaked -= amount;
         totalUniverseStaked -= amount;
+        if (penalty > 0) totalPenaltyCollected += penalty;
 
-        uint256 payout = amount - penalty;
+        if (pending > 0) {
+            loarToken.safeTransfer(msg.sender, pending);
+            emit UniverseRewardClaimed(msg.sender, universeId, pending);
+        }
         loarToken.safeTransfer(msg.sender, payout);
 
         if (penalty > 0) {
             address penaltyRecipient = liquidityPool != address(0) ? liquidityPool : treasury;
             loarToken.safeTransfer(penaltyRecipient, penalty);
-            totalPenaltyCollected += penalty;
         }
 
         emit UniverseUnstaked(msg.sender, universeId, amount, penalty);
@@ -450,10 +438,11 @@ contract LaunchpadStaking is
         uint256 cap = (pool.totalStaked * maxBps) / 10_000;
         if (amount > cap) revert DistributionExceedsCap();
 
-        loarToken.safeTransferFrom(msg.sender, address(this), amount);
         pool.accRewardPerShare += (amount * 1e18) / pool.totalStaked;
         pool.totalDistributed += amount;
         lastDistributionBlock[universeId] = block.number;
+
+        loarToken.safeTransferFrom(msg.sender, address(this), amount);
 
         emit UniverseRewardDistributed(universeId, amount);
     }
@@ -495,29 +484,29 @@ contract LaunchpadStaking is
     /// @notice Get a user's allocation weight for launchpad priority
     function getAllocationWeight(address user) external view returns (uint16) {
         Tier t = stakes[user].tier;
-        if (t == Tier.NONE) return 0;
-        return tierConfigs[t].weight;
+        if (t != Tier.NONE) return tierConfigs[t].weight;
+        return 0;
     }
 
     /// @notice Get fee discount for a user based on their tier
     function getFeeDiscount(address user) external view returns (uint16) {
         Tier t = stakes[user].tier;
-        if (t == Tier.NONE) return 0;
-        return tierConfigs[t].feeDiscountBps;
+        if (t != Tier.NONE) return tierConfigs[t].feeDiscountBps;
+        return 0;
     }
 
     /// @notice Check if user has priority queue access
     function hasPriorityAccess(address user) external view returns (bool) {
         Tier t = stakes[user].tier;
-        if (t == Tier.NONE) return false;
-        return tierConfigs[t].priorityQueue;
+        if (t != Tier.NONE) return tierConfigs[t].priorityQueue;
+        return false;
     }
 
     /// @notice Get curation boost multiplier for a user
     function getCurationBoost(address user) external view returns (uint16) {
         Tier t = stakes[user].tier;
-        if (t == Tier.NONE) return 100; // 1x base
-        return tierConfigs[t].curationBoost;
+        if (t != Tier.NONE) return tierConfigs[t].curationBoost;
+        return 100; // 1x base
     }
 
     /// @notice Check if unstake would incur a penalty
@@ -623,15 +612,16 @@ contract LaunchpadStaking is
         emit DistributorChanged(who, allowed);
     }
 
-    /// @notice Hard floor for the per-distribution cap (bps of pool). SC-3:
-    ///         was previously admin-settable to 0, which enabled a mempool
-    ///         sandwich: stake 1 wei, wait for a large distribution, claim,
-    ///         and unstake paying only the flat penalty. 100 bps is the
-    ///         *minimum allowed cap*, not a ceiling — `setDistributionGuard`
-    ///         still accepts values up to `MAX_MAX_REWARD_BPS`.
+    /// @notice Minimum allowed value for `maxRewardBpsPerDistribution`.
+    ///         This is a FLOOR on the configurable cap, not the cap itself:
+    ///         100 bps means the owner cannot set the per-distribution ceiling
+    ///         below 1% of pool TVL. SC-3 previously allowed 0, which disabled
+    ///         the sandwich bound entirely.
     uint16 public constant MIN_MAX_REWARD_BPS = 100; // 1% floor
-    /// @notice Hard ceiling for the per-distribution cap (bps of pool).
-    uint16 public constant MAX_MAX_REWARD_BPS = 10_000; // 100%
+    /// @notice Maximum allowed value for `maxRewardBpsPerDistribution`.
+    ///         500 bps (5%) matches the default early-unstake penalty so a
+    ///         sandwich attacker cannot extract more than the penalty.
+    uint16 public constant MAX_MAX_REWARD_BPS = 500; // 5% ceiling
     /// @notice Hard floor for per-pool distribution cooldown. SC-3: admin could
     ///         previously set this to 0. We now require at least a 1-block
     ///         gap so two distributions can never land in the same block as
@@ -644,15 +634,16 @@ contract LaunchpadStaking is
     /// @notice Configure the sandwich-mitigation guards for distributions.
     /// @param newMinInterval Min blocks between distributions to a single pool.
     /// @param newMaxRewardBps Max distribution size as fraction of pool (bps).
-    /// @dev SC-3: both parameters have hard floors now; passing 0 reverts.
-    ///      This closes the sandwich attack surface regardless of admin key
-    ///      posture (compromised owner key, misconfigured multisig, etc.).
+    /// @dev SC-3: `newMaxRewardBps` is bounded to
+    ///      [`MIN_MAX_REWARD_BPS`, `MAX_MAX_REWARD_BPS`] (1%–5% of pool).
+    ///      Passing 0 reverts. The previous 10_000 (100%) ceiling let an
+    ///      owner disable the sandwich bound the floor was meant to preserve.
     function setDistributionGuard(uint256 newMinInterval, uint16 newMaxRewardBps)
         external
         onlyOwner
     {
         require(newMaxRewardBps >= MIN_MAX_REWARD_BPS, "Max bps below floor");
-        require(newMaxRewardBps <= MAX_MAX_REWARD_BPS, "Max bps > 100%");
+        require(newMaxRewardBps <= MAX_MAX_REWARD_BPS, "Max bps above ceiling");
         require(newMinInterval >= MIN_DISTRIBUTION_INTERVAL_FLOOR, "Interval below floor");
         require(newMinInterval <= 100_000, "Interval too large");
         minDistributionInterval = newMinInterval;
@@ -680,12 +671,4 @@ contract LaunchpadStaking is
     ///      `maxRewardBpsPerDistribution` which sits alone in its own slot (1)
     ///      because the trailing field is the gap array.
     uint256[45] private __gap;
-
-    /// @dev Keep a top-up from washing out the lock: treat an aged deposit as
-    ///      if it were staked `minLockPeriod` ago, so the weighted average
-    ///      cannot land at or before `now - minLockPeriod`.
-    function _lockClampedStakedAt(uint256 oldStakedAt) internal view returns (uint256) {
-        uint256 lockFloor = block.timestamp > minLockPeriod ? block.timestamp - minLockPeriod : 0;
-        return oldStakedAt < lockFloor ? lockFloor : oldStakedAt;
-    }
 }

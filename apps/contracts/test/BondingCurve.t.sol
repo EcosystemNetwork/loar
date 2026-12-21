@@ -108,6 +108,33 @@ contract BondingCurveTest is Test {
     // UNIT TESTS — Buy / Sell / Graduate
     // ═══════════════════════════════════════════════════════════════
 
+    function test_buy_oneWeiAtGenesisDoesNotMintForFree() public {
+        uint256 before = alice.balance;
+        vm.prank(alice);
+        try curveV1.buy{value: 1}(0, block.timestamp + 1 hours) {
+            // Ceil rounding may make a 1-wei buy succeed, but it must charge ETH.
+            assertGt(curveV1.ethRaised(), 0);
+            assertEq(curveV1.ethRaised(), 1);
+            assertEq(alice.balance, before - 1);
+            assertGt(tokenV1.balanceOf(alice), 0);
+        } catch {
+            assertEq(curveV1.tokensSold(), 0);
+            assertEq(tokenV1.balanceOf(alice), 0);
+            assertEq(curveV1.ethRaised(), 0);
+        }
+    }
+
+    function test_buy_smallPaidAmountChargesNonZeroCost() public {
+        uint256 before = alice.balance;
+        vm.prank(alice);
+        curveV1.buy{value: 0.001 ether}(0, block.timestamp + 1 hours);
+
+        assertGt(curveV1.tokensSold(), 0);
+        assertGt(curveV1.ethRaised(), 0);
+        assertLe(curveV1.ethRaised(), 0.001 ether);
+        assertEq(alice.balance, before - curveV1.ethRaised());
+    }
+
     function test_buy_basic_V1() public {
         vm.prank(alice);
         curveV1.buy{value: 0.1 ether}(0, block.timestamp + 1 hours);

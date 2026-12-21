@@ -1,7 +1,7 @@
 {
   "storage": [
     {
-      "astId": 1914,
+      "astId": 1917,
       "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
       "label": "tierConfigs",
       "offset": 0,
@@ -9,15 +9,15 @@
       "type": "t_mapping(t_uint256,t_mapping(t_enum(SubscriptionTier)1879,t_struct(TierConfig)1894_storage))"
     },
     {
-      "astId": 1921,
+      "astId": 1924,
       "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
       "label": "subscriptions",
       "offset": 0,
       "slot": "1",
-      "type": "t_mapping(t_address,t_mapping(t_uint256,t_struct(Subscription)1906_storage))"
+      "type": "t_mapping(t_address,t_mapping(t_uint256,t_struct(Subscription)1909_storage))"
     },
     {
-      "astId": 1928,
+      "astId": 1931,
       "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
       "label": "subscriberCount",
       "offset": 0,
@@ -25,7 +25,7 @@
       "type": "t_mapping(t_uint256,t_mapping(t_enum(SubscriptionTier)1879,t_uint256))"
     },
     {
-      "astId": 1930,
+      "astId": 1933,
       "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
       "label": "platform",
       "offset": 0,
@@ -33,7 +33,7 @@
       "type": "t_address"
     },
     {
-      "astId": 1933,
+      "astId": 1936,
       "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
       "label": "paymentRouter",
       "offset": 0,
@@ -41,7 +41,7 @@
       "type": "t_contract(IPaymentRouter)1847"
     },
     {
-      "astId": 1935,
+      "astId": 1938,
       "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
       "label": "platformFeeBps",
       "offset": 20,
@@ -49,7 +49,7 @@
       "type": "t_uint16"
     },
     {
-      "astId": 1938,
+      "astId": 1941,
       "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
       "label": "universeManager",
       "offset": 0,
@@ -57,7 +57,7 @@
       "type": "t_address"
     },
     {
-      "astId": 1942,
+      "astId": 1945,
       "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
       "label": "universeCreators",
       "offset": 0,
@@ -65,20 +65,12 @@
       "type": "t_mapping(t_uint256,t_address)"
     },
     {
-      "astId": 1949,
-      "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
-      "label": "pricePerMonthPaid",
-      "offset": 0,
-      "slot": "7",
-      "type": "t_mapping(t_address,t_mapping(t_uint256,t_uint256))"
-    },
-    {
-      "astId": 2932,
+      "astId": 3015,
       "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
       "label": "__gap",
       "offset": 0,
-      "slot": "8",
-      "type": "t_array(t_uint256)49_storage"
+      "slot": "7",
+      "type": "t_array(t_uint256)50_storage"
     },
     {
       "astId": 170,
@@ -152,10 +144,10 @@
       "label": "address",
       "numberOfBytes": "20"
     },
-    "t_array(t_uint256)49_storage": {
+    "t_array(t_uint256)50_storage": {
       "encoding": "inplace",
-      "label": "uint256[49]",
-      "numberOfBytes": "1568",
+      "label": "uint256[50]",
+      "numberOfBytes": "1600",
       "base": "t_uint256"
     },
     "t_bool": {
@@ -173,19 +165,12 @@
       "label": "enum SubscriptionManager.SubscriptionTier",
       "numberOfBytes": "1"
     },
-    "t_mapping(t_address,t_mapping(t_uint256,t_struct(Subscription)1906_storage))": {
+    "t_mapping(t_address,t_mapping(t_uint256,t_struct(Subscription)1909_storage))": {
       "encoding": "mapping",
       "key": "t_address",
       "label": "mapping(address => mapping(uint256 => struct SubscriptionManager.Subscription))",
       "numberOfBytes": "32",
-      "value": "t_mapping(t_uint256,t_struct(Subscription)1906_storage)"
-    },
-    "t_mapping(t_address,t_mapping(t_uint256,t_uint256))": {
-      "encoding": "mapping",
-      "key": "t_address",
-      "label": "mapping(address => mapping(uint256 => uint256))",
-      "numberOfBytes": "32",
-      "value": "t_mapping(t_uint256,t_uint256)"
+      "value": "t_mapping(t_uint256,t_struct(Subscription)1909_storage)"
     },
     "t_mapping(t_enum(SubscriptionTier)1879,t_struct(TierConfig)1894_storage)": {
       "encoding": "mapping",
@@ -222,24 +207,17 @@
       "numberOfBytes": "32",
       "value": "t_mapping(t_enum(SubscriptionTier)1879,t_uint256)"
     },
-    "t_mapping(t_uint256,t_struct(Subscription)1906_storage)": {
+    "t_mapping(t_uint256,t_struct(Subscription)1909_storage)": {
       "encoding": "mapping",
       "key": "t_uint256",
       "label": "mapping(uint256 => struct SubscriptionManager.Subscription)",
       "numberOfBytes": "32",
-      "value": "t_struct(Subscription)1906_storage"
+      "value": "t_struct(Subscription)1909_storage"
     },
-    "t_mapping(t_uint256,t_uint256)": {
-      "encoding": "mapping",
-      "key": "t_uint256",
-      "label": "mapping(uint256 => uint256)",
-      "numberOfBytes": "32",
-      "value": "t_uint256"
-    },
-    "t_struct(Subscription)1906_storage": {
+    "t_struct(Subscription)1909_storage": {
       "encoding": "inplace",
       "label": "struct SubscriptionManager.Subscription",
-      "numberOfBytes": "160",
+      "numberOfBytes": "192",
       "members": [
         {
           "astId": 1896,
@@ -280,6 +258,14 @@
           "offset": 0,
           "slot": "4",
           "type": "t_bool"
+        },
+        {
+          "astId": 1908,
+          "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
+          "label": "paidPricePerMonth",
+          "offset": 0,
+          "slot": "5",
+          "type": "t_uint256"
         }
       ]
     },

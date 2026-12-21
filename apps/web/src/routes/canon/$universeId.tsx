@@ -482,6 +482,22 @@ function LicenseCanonDialog({
     | `0x${string}`
     | undefined;
   const onChainSubmissionId: string | null = entry.onChainSubmissionId ?? null;
+  const licenseFeeAbi = [
+    {
+      type: 'function',
+      name: 'requiredLicenseFee',
+      stateMutability: 'view',
+      inputs: [{ name: 'submissionId', type: 'uint256' }],
+      outputs: [{ name: 'fee', type: 'uint256' }],
+    },
+  ] as const;
+  const { data: requiredFeeWei } = useReadContract({
+    address: canonAddress,
+    abi: licenseFeeAbi,
+    functionName: 'requiredLicenseFee',
+    args: onChainSubmissionId ? [BigInt(onChainSubmissionId)] : undefined,
+    query: { enabled: !!canonAddress && !!onChainSubmissionId },
+  });
 
   async function handleLicense() {
     if (!onChainSubmissionId) {
@@ -501,6 +517,14 @@ function LicenseCanonDialog({
     }
     if (parsedValue <= 0n) {
       toast.error('License fee must be greater than zero.');
+      return;
+    }
+    if (requiredFeeWei !== undefined && requiredFeeWei === 0n) {
+      toast.error('This canon submission has no configured license fee yet.');
+      return;
+    }
+    if (requiredFeeWei !== undefined && parsedValue < requiredFeeWei) {
+      toast.error(`License fee must be at least ${formatEther(requiredFeeWei)} ETH.`);
       return;
     }
     setSubmitting(true);
@@ -571,7 +595,9 @@ function LicenseCanonDialog({
               disabled={submitting}
             />
             <p className="text-[11px] text-muted-foreground">
-              The amount is up to you — higher fees strengthen your rights claim.
+              {requiredFeeWei && requiredFeeWei > 0n
+                ? `Minimum on-chain fee is ${formatEther(requiredFeeWei)} ETH. Excess ETH is refunded.`
+                : 'A configured on-chain license fee is required before this canon can be licensed.'}
             </p>
           </div>
           {!onChainSubmissionId && (

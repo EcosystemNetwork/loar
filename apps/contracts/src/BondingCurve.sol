@@ -238,14 +238,15 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
         cumulativeBought[msg.sender] = newCumulative;
 
         // Calculate actual cost for the tokens bought (may be less than msg.value if capped)
+        // CURVE-04: floor rounding in both directions let `buy{value: 1}(0)` mint
+        // ~0.2667 tokens at tokensSold==0 with actualCost==0. Charge the ceil
+        // cost when it fits in msg.value, and never transfer tokens for free.
         uint256 actualCost = _getCostForTokens(tokensBought, _tokensSold);
-        // Independent floor rounding in `_getTokensForEth` and `_getCostForTokens`
-        // can mint a dust amount for `actualCost == 0` (e.g. `buy{value: 1 wei}`
-        // at `tokensSold == 0`). Charge at least 1 wei whenever tokens are sold.
-        if (tokensBought > 0 && actualCost == 0) {
-            actualCost = 1;
+        uint256 ceilCost = _getCostForTokensCeil(tokensBought, _tokensSold);
+        if (ceilCost > actualCost && ceilCost <= msg.value) {
+            actualCost = ceilCost;
         }
-        if (actualCost > msg.value) revert ZeroAmount();
+        if (actualCost == 0) revert ZeroAmount();
 
         tokensSold = _tokensSold + tokensBought;
         ethRaised += actualCost;
@@ -452,6 +453,18 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
         //                        = (endSold + fromSold) * amount
         uint256 squareDiff = (endSold + fromSold) * amount;
         return slopeScaled.mulDiv(squareDiff, 2 * PRECISION);
+    }
+
+    /// @dev Same integral as `_getCostForTokens`, rounded up. Used on buys so
+    ///      the curve is not underpaid by independent floor rounding.
+    function _getCostForTokensCeil(uint256 amount, uint256 fromSold)
+        internal
+        view
+        returns (uint256)
+    {
+        uint256 endSold = fromSold + amount;
+        uint256 squareDiff = (endSold + fromSold) * amount;
+        return slopeScaled.mulDivUp(squareDiff, 2 * PRECISION);
     }
 
     /// @dev Given ETH amount and current tokensSold, compute tokens bought.

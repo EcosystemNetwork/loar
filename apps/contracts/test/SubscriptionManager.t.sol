@@ -427,7 +427,7 @@ contract SubscriptionManagerTest is Test {
         );
 
         // Read the recorded startedAt from the contract
-        (,, uint256 originalStartedAt,,) = sub.subscriptions(alice, UNIVERSE_ID);
+        (,, uint256 originalStartedAt,,,) = sub.subscriptions(alice, UNIVERSE_ID);
 
         // Advance 10 days and extend
         vm.warp(block.timestamp + 10 days);
@@ -438,7 +438,7 @@ contract SubscriptionManagerTest is Test {
         );
 
         // startedAt should remain the original timestamp
-        (uint256 uid,, uint256 startedAt,,) = sub.subscriptions(alice, UNIVERSE_ID);
+        (uint256 uid,, uint256 startedAt,,,) = sub.subscriptions(alice, UNIVERSE_ID);
         assertEq(uid, UNIVERSE_ID);
         assertEq(startedAt, originalStartedAt);
     }

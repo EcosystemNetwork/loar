@@ -113,23 +113,15 @@
       "type": "t_mapping(t_address,t_uint256)"
     },
     {
-      "astId": 2571,
-      "contract": "src/revenue/CreditManager.sol:CreditManager",
-      "label": "holderDiscountCheckpoint",
-      "offset": 0,
-      "slot": "14",
-      "type": "t_mapping(t_address,t_mapping(t_address,t_uint256))"
-    },
-    {
-      "astId": 3973,
+      "astId": 3917,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "__gap",
       "offset": 0,
-      "slot": "15",
-      "type": "t_array(t_uint256)47_storage"
+      "slot": "14",
+      "type": "t_array(t_uint256)48_storage"
     },
     {
-      "astId": 211,
+      "astId": 207,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initialized",
       "offset": 0,
@@ -137,7 +129,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_uint64"
     },
     {
-      "astId": 212,
+      "astId": 208,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initializing",
       "offset": 8,
@@ -145,7 +137,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_bool"
     },
     {
-      "astId": 213,
+      "astId": 209,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/access/OwnableUpgradeable.sol:OwnableUpgradeable",
       "label": "openzeppelin.storage.Ownable._owner",
       "offset": 0,
@@ -153,7 +145,7 @@
       "type": "erc7201(openzeppelin.storage.Ownable)::t_address"
     },
     {
-      "astId": 215,
+      "astId": 211,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
       "label": "openzeppelin.storage.ReentrancyGuard._status",
       "offset": 0,
@@ -161,7 +153,7 @@
       "type": "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256"
     },
     {
-      "astId": 214,
+      "astId": 210,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/PausableUpgradeable.sol:PausableUpgradeable",
       "label": "openzeppelin.storage.Pausable._paused",
       "offset": 0,
@@ -200,10 +192,10 @@
       "label": "address",
       "numberOfBytes": "20"
     },
-    "t_array(t_uint256)47_storage": {
+    "t_array(t_uint256)48_storage": {
       "encoding": "inplace",
-      "label": "uint256[47]",
-      "numberOfBytes": "1504",
+      "label": "uint256[48]",
+      "numberOfBytes": "1536",
       "base": "t_uint256"
     },
     "t_bool": {
@@ -225,13 +217,6 @@
       "encoding": "inplace",
       "label": "contract IPaymentRouter",
       "numberOfBytes": "20"
-    },
-    "t_mapping(t_address,t_mapping(t_address,t_uint256))": {
-      "encoding": "mapping",
-      "key": "t_address",
-      "label": "mapping(address => mapping(address => uint256))",
-      "numberOfBytes": "32",
-      "value": "t_mapping(t_address,t_uint256)"
     },
     "t_mapping(t_address,t_struct(UserCredits)2521_storage)": {
       "encoding": "mapping",

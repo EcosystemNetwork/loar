@@ -30,14 +30,38 @@ contract GasGuzzlerToken {
     }
 }
 
-// ── Helper: simple ERC20 for discount token testing ──
+// ── Helper: ERC20Votes-like discount token with prior-block checkpoints ──
 contract SimpleToken is ERC20 {
+    mapping(address => uint256) public lastChangeBlock;
+    uint256 public lastSupplyChangeBlock;
+
     constructor() ERC20("Discount", "DISC") {
         _mint(msg.sender, 1_000_000e18);
+        lastChangeBlock[msg.sender] = block.number;
+        lastSupplyChangeBlock = block.number;
     }
 
     function mint(address to, uint256 amount) external {
         _mint(to, amount);
+    }
+
+    function getPastVotes(address account, uint256 blockNumber) external view returns (uint256) {
+        require(blockNumber < block.number, "future lookup");
+        if (lastChangeBlock[account] > blockNumber) return 0;
+        return balanceOf(account);
+    }
+
+    function getPastTotalSupply(uint256 blockNumber) external view returns (uint256) {
+        require(blockNumber < block.number, "future lookup");
+        if (lastSupplyChangeBlock > blockNumber) return 0;
+        return totalSupply();
+    }
+
+    function _update(address from, address to, uint256 value) internal override {
+        super._update(from, to, value);
+        if (from != address(0)) lastChangeBlock[from] = block.number;
+        if (to != address(0)) lastChangeBlock[to] = block.number;
+        lastSupplyChangeBlock = block.number;
     }
 }
 
@@ -419,6 +443,7 @@ contract CreditManagerTest is Test {
         // Give user some discount tokens
         vm.prank(deployer);
         discountToken.mint(user, 100e18);
+        vm.roll(block.number + 1);
 
         // Set holder discount: 500 bps = 5%
         vm.prank(platform);
@@ -427,10 +452,6 @@ contract CreditManagerTest is Test {
         // Create package
         vm.prank(platform);
         credits.createPackage("Starter", 100, 0.01 ether, 50e18, 10);
-
-        vm.prank(user);
-        credits.checkpointHolderDiscount(address(discountToken));
-        vm.roll(block.number + 1);
 
         vm.prank(user);
         credits.purchaseWithEth{value: 0.01 ether}(0, address(discountToken));
@@ -444,6 +465,7 @@ contract CreditManagerTest is Test {
         vm.prank(deployer);
         SimpleToken discountToken = new SimpleToken();
 
+        vm.roll(block.number + 1);
         vm.prank(platform);
         credits.setHolderDiscount(address(discountToken), 500);
 
@@ -474,6 +496,7 @@ contract CreditManagerTest is Test {
         SimpleToken discountToken = new SimpleToken();
         vm.prank(deployer);
         discountToken.mint(user, 100e18);
+        vm.roll(block.number + 1);
 
         // Note: no setHolderDiscount call
 
@@ -492,12 +515,13 @@ contract CreditManagerTest is Test {
         MaliciousToken malicious = new MaliciousToken();
 
         vm.prank(platform);
+        vm.expectRevert(CreditManager.InvalidDiscountToken.selector);
         credits.setHolderDiscount(address(malicious), 500);
 
         vm.prank(platform);
         credits.createPackage("Starter", 100, 0.01 ether, 50e18, 10);
 
-        // Should succeed without bonus — try/catch handles the revert
+        // Unregistered / invalid token: purchase succeeds without bonus
         vm.prank(user);
         credits.purchaseWithEth{value: 0.01 ether}(0, address(malicious));
 
@@ -509,6 +533,7 @@ contract CreditManagerTest is Test {
         SimpleToken discountToken = new SimpleToken();
         vm.prank(deployer);
         discountToken.mint(user, 100e18);
+        vm.roll(block.number + 1);
 
         vm.prank(platform);
         credits.setHolderDiscount(address(discountToken), 500);
@@ -517,10 +542,6 @@ contract CreditManagerTest is Test {
         credits.createPackage("Starter", 100, 0.01 ether, 50e18, 10);
 
         // bonus = 10 (package) + 5 (5% holder discount) = 15
-        vm.prank(user);
-        credits.checkpointHolderDiscount(address(discountToken));
-        vm.roll(block.number + 1);
-
         vm.expectEmit(true, true, false, true, address(credits));
         emit CreditManager.CreditsPurchasedWithEth(user, 0, 100, 15, 0.01 ether);
 
@@ -533,16 +554,13 @@ contract CreditManagerTest is Test {
         SimpleToken discountToken = new SimpleToken();
         vm.prank(deployer);
         discountToken.mint(user, 100e18);
+        vm.roll(block.number + 1);
 
         vm.prank(platform);
         credits.setHolderDiscount(address(discountToken), 1000); // 10%
 
         vm.prank(platform);
         credits.createPackage("Starter", 200, 0.02 ether, 100e18, 20);
-
-        vm.prank(user);
-        credits.checkpointHolderDiscount(address(discountToken));
-        vm.roll(block.number + 1);
 
         vm.prank(user);
         credits.purchaseWithEth{value: 0.02 ether}(0, address(discountToken));
@@ -962,10 +980,34 @@ contract CreditManagerTest is Test {
     }
 
     function test_setHolderDiscount() public {
-        address token = makeAddr("token");
+        SimpleToken token = new SimpleToken();
+        vm.roll(block.number + 1);
         vm.prank(platform);
-        credits.setHolderDiscount(token, 500);
-        assertEq(credits.holderDiscountBps(token), 500);
+        credits.setHolderDiscount(address(token), 500);
+        assertEq(credits.holderDiscountBps(address(token)), 500);
+    }
+
+    function test_setHolderDiscount_revert_plainErc20() public {
+        vm.prank(platform);
+        vm.expectRevert(CreditManager.InvalidDiscountToken.selector);
+        credits.setHolderDiscount(makeAddr("token"), 500);
+    }
+
+    function test_purchaseWithEth_holderDiscount_flashLoanSameBlock() public {
+        SimpleToken discountToken = new SimpleToken();
+        vm.roll(block.number + 1);
+
+        vm.prank(platform);
+        credits.setHolderDiscount(address(discountToken), 5000); // 50%
+        vm.prank(platform);
+        credits.createPackage("Starter", 100, 0.01 ether, 50e18, 0);
+
+        // Same-block mint models a flash-borrowed balance. Prior-block votes are 0.
+        discountToken.mint(user, 100e18);
+        vm.prank(user);
+        credits.purchaseWithEth{value: 0.01 ether}(0, address(discountToken));
+
+        assertEq(credits.getBalance(user), 100);
     }
 
     function test_setHolderDiscount_revert_notPlatform() public {
