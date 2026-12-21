@@ -227,12 +227,33 @@ function PricingPage() {
     },
   });
 
+  const portalMutation = useMutation({
+    mutationFn: () =>
+      trpcClient.platformSubscriptions.createPortalSession.mutate({
+        returnUrl: `${window.location.origin}/pricing`,
+      }),
+    onSuccess: (data) => {
+      if (data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      toast.error('Stripe did not return a billing portal URL');
+    },
+    onError: (err: any) => {
+      toast.error(err.message ?? 'Could not open billing');
+    },
+  });
+
   const loarPayable = Boolean(import.meta.env.VITE_TREASURY_ADDRESS);
 
   const handleSubscribe = async (tierId: string) => {
     if (!sessionReady) return;
     if (!isAuthenticated) {
       requireSignIn();
+      return;
+    }
+    if (hasCardPlan) {
+      portalMutation.mutate();
       return;
     }
     if (stripeReady) {
@@ -258,7 +279,16 @@ function PricingPage() {
     packCheckout.mutate(packageId);
   };
 
-  const currentTierId = (mySub as any)?.tierId;
+  const subStatus = (mySub as any)?.status as string | undefined;
+  const subLive =
+    subStatus === 'active' ||
+    subStatus === 'trialing' ||
+    subStatus === 'past_due' ||
+    subStatus === 'unpaid';
+  const currentTierId = subLive ? (mySub as any)?.tierId : undefined;
+  // Card plans are changed and cancelled in the Stripe Billing Portal. A
+  // second Checkout would start a second recurring subscription.
+  const hasCardPlan = subLive && Boolean((mySub as any)?.stripeSubscriptionId);
 
   return (
     <div className="min-h-screen bg-background">
@@ -379,9 +409,25 @@ function PricingPage() {
                   {/* CTA */}
                   <div className="mb-6">
                     {isCurrent ? (
-                      <div className="w-full py-2.5 px-4 rounded-lg text-sm font-semibold bg-primary/10 text-primary border border-primary/30 text-center flex items-center justify-center gap-2">
-                        <Check className="h-4 w-4" />
-                        Current Plan
+                      <div className="flex flex-col gap-2">
+                        <div className="w-full py-2.5 px-4 rounded-lg text-sm font-semibold bg-primary/10 text-primary border border-primary/30 text-center flex items-center justify-center gap-2">
+                          <Check className="h-4 w-4" />
+                          {(mySub as any)?.cancelAtPeriodEnd
+                            ? 'Current plan · ends at period end'
+                            : 'Current Plan'}
+                        </div>
+                        {hasCardPlan && (
+                          <button
+                            onClick={() => portalMutation.mutate()}
+                            disabled={portalMutation.isPending}
+                            className="w-full py-2 px-4 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground border border-border hover:border-foreground/30 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                          >
+                            {portalMutation.isPending && (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            )}
+                            Manage billing / cancel
+                          </button>
+                        )}
                       </div>
                     ) : (
                       <button
@@ -390,7 +436,8 @@ function PricingPage() {
                           isSubscribing ||
                           subscribeMutation.isPending ||
                           checkoutMutation.isPending ||
-                          (!stripeReady && !loarPayable)
+                          portalMutation.isPending ||
+                          (!stripeReady && !loarPayable && !hasCardPlan)
                         }
                         className={`w-full py-2.5 px-4 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 disabled:opacity-50 ${tierButton(!!isPopular)}`}
                       >
@@ -398,6 +445,11 @@ function PricingPage() {
                           <>
                             <Loader2 className="h-4 w-4 animate-spin" />
                             Confirming...
+                          </>
+                        ) : hasCardPlan ? (
+                          <>
+                            Change plan
+                            <ArrowRight className="h-3.5 w-3.5" />
                           </>
                         ) : stripeReady ? (
                           <>

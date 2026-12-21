@@ -212,8 +212,19 @@ const FEATURE_KEY_MAP: Record<FeatureKey, keyof PlatformConfig> = {
  * Fails open when the config fetch fails — circuit breakers and rate limits
  * are the last line of defence, not this.
  */
+function resolvedPurchaseEnabled(cfg: PlatformConfig): boolean {
+  return resolvePurchaseEnabled({
+    stored: cfg.purchaseEnabled,
+    stripeConfigured: !!process.env.STRIPE_SECRET_KEY,
+    envOverride: process.env.PURCHASE_ENABLED,
+  });
+}
+
 export async function isFeatureEnabled(feature: FeatureKey): Promise<boolean> {
   const cfg = await getPlatformConfig();
+  // Purchasing follows the same resolution the client sees in
+  // getPublicFeatureFlags, so the UI never offers a purchase the server rejects.
+  if (feature === 'purchase') return resolvedPurchaseEnabled(cfg);
   const flagName = FEATURE_KEY_MAP[feature];
   const value = cfg[flagName];
   return value !== false;
@@ -247,11 +258,7 @@ export async function getPublicFeatureFlags(): Promise<
     mintingEnabled: cfg.mintingEnabled,
     // Stored default is false (BYOK-era). A configured Stripe account turns
     // checkout on without a code change. PURCHASE_ENABLED=false still kills it.
-    purchaseEnabled: resolvePurchaseEnabled({
-      stored: cfg.purchaseEnabled,
-      stripeConfigured: !!process.env.STRIPE_SECRET_KEY,
-      envOverride: process.env.PURCHASE_ENABLED,
-    }),
+    purchaseEnabled: resolvedPurchaseEnabled(cfg),
     registrationEnabled: cfg.registrationEnabled,
   };
 }

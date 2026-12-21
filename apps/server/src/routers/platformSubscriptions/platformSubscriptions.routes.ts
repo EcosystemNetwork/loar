@@ -12,6 +12,7 @@
  *   4. createPortalSession → Stripe Billing Portal for management
  */
 import { z } from 'zod';
+import { TRPCError } from '@trpc/server';
 import { publicProcedure, protectedProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { getStripe } from '../credits/stripe.routes';
@@ -223,6 +224,13 @@ function getStripePriceId(tierId: string, billing: 'monthly' | 'annual'): string
 
 // ── Firestore helpers ────────────────────────────────────────────────
 
+/** Stripe statuses that still renew (or may, once a retry succeeds). */
+function isLiveStripeStatus(status: string | undefined): boolean {
+  return (
+    status === 'active' || status === 'trialing' || status === 'past_due' || status === 'unpaid'
+  );
+}
+
 const subscriptionsCol = () => db.collection('platformSubscriptions');
 
 async function getUserSubscription(uid: string) {
@@ -309,6 +317,14 @@ export const platformSubscriptionsRouter = router({
 
       // Check for existing subscription
       const existing = await getUserSubscription(ctx.user.uid);
+      // A second Checkout would start a second recurring subscription that
+      // also renews and grants credits. Plan changes go through the portal.
+      if (existing?.stripeSubscriptionId && isLiveStripeStatus(existing.status)) {
+        throw new TRPCError({
+          code: 'CONFLICT',
+          message: 'You already have a card subscription. Use Manage billing to change plans.',
+        });
+      }
       const customerOptions: Record<string, any> = {};
 
       if (existing?.stripeCustomerId) {
@@ -579,7 +595,7 @@ export const platformSubscriptionsRouter = router({
 
 // Stripe API 2025-04-30+ moved current_period_start/end onto subscription items.
 // Older webhooks may still carry them on the subscription itself, so probe both.
-function getSubscriptionPeriod(sub: any): { start?: number; end?: number } {
+export function getSubscriptionPeriod(sub: any): { start?: number; end?: number } {
   const item = Array.isArray(sub?.items?.data) ? sub.items.data[0] : undefined;
   return {
     start: item?.current_period_start ?? sub?.current_period_start ?? undefined,
@@ -630,18 +646,34 @@ async function issueSubscriptionCredits(userId: string, tier: SubscriptionTier, 
 
 /**
  * Record a Stripe subscription and grant its credits. Called from
- * `checkout.session.completed` and from renewal `invoice.paid` events.
- * `session.id` is the dedup key, so a retried webhook does not double-grant.
- * Renewal callers pass `inv-${invoiceId}` as the id.
+ * `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+ * and renewal `invoice.paid` events. `session.id` is the dedup key, so a
+ * retried webhook does not double-grant. Renewal callers pass
+ * `inv-${invoiceId}` as the id.
+ *
+ * A session whose payment has not cleared (`payment_status: 'unpaid'`, e.g.
+ * a delayed bank debit) returns 'pending' and grants nothing; Stripe sends
+ * `checkout.session.async_payment_succeeded` once it clears.
  */
 export async function fulfillStripeSubscriptionCheckout(session: {
   id?: string | null;
   mode?: string | null;
+  payment_status?: string | null;
   customer?: string | { id?: string | null } | null;
   subscription?: string | { id?: string | null } | null;
   metadata?: Record<string, string> | null;
-}): Promise<'ignored' | 'fulfilled' | 'duplicate'> {
+  /** Unix seconds from the Stripe subscription, when the caller has it. */
+  periodStart?: number;
+  periodEnd?: number;
+}): Promise<'ignored' | 'pending' | 'fulfilled' | 'duplicate'> {
   if (session.mode && session.mode !== 'subscription') return 'ignored';
+  if (
+    session.payment_status &&
+    session.payment_status !== 'paid' &&
+    session.payment_status !== 'no_payment_required'
+  ) {
+    return 'pending';
+  }
   const userId = session.metadata?.userId;
   const tierId = session.metadata?.tierId;
   if (!session.id || !userId || !tierId) return 'ignored';
@@ -656,36 +688,53 @@ export async function fulfillStripeSubscriptionCheckout(session: {
       ? session.subscription
       : (session.subscription?.id ?? null);
   const now = new Date();
-  const periodEnd = new Date(now);
-  periodEnd.setMonth(periodEnd.getMonth() + quote.periodMonths);
+  const periodStart = session.periodStart ? new Date(session.periodStart * 1000) : now;
+  let periodEnd: Date;
+  if (session.periodEnd) {
+    periodEnd = new Date(session.periodEnd * 1000);
+  } else {
+    periodEnd = new Date(periodStart);
+    periodEnd.setMonth(periodEnd.getMonth() + quote.periodMonths);
+  }
   const uid = userId.toLowerCase();
   const dedupKey = `sub-stripe-${session.id}`;
 
   let duplicate = false;
   await db.runTransaction(async (tx) => {
+    // Firestore transactions need every read before the first write.
     const txRef = db.collection('creditTransactions').doc(dedupKey);
-    const existing = await tx.get(txRef);
+    const subRef = subscriptionsCol().doc(uid);
+    const creditsRef = db.collection('userCredits').doc(uid);
+    const [existing, subDoc, creditsDoc] = await Promise.all([
+      tx.get(txRef),
+      tx.get(subRef),
+      tx.get(creditsRef),
+    ]);
     if (existing.exists) {
       duplicate = true;
       return;
     }
-    tx.set(subscriptionsCol().doc(uid), {
-      uid,
-      tierId,
-      stripeSubscriptionId: subscriptionId,
-      stripeCustomerId: customerId,
-      status: 'active',
-      paymentMethod: 'stripe',
-      billing,
-      currentPeriodStart: now,
-      currentPeriodEnd: periodEnd,
-      cancelAtPeriodEnd: false,
-      creditsRefreshedAt: now,
-      createdAt: now,
-      updatedAt: now,
-    });
-    const creditsRef = db.collection('userCredits').doc(uid);
-    const creditsDoc = await tx.get(creditsRef);
+    tx.set(
+      subRef,
+      {
+        uid,
+        tierId,
+        stripeSubscriptionId: subscriptionId,
+        stripeCustomerId: customerId,
+        status: 'active',
+        paymentMethod: 'stripe',
+        billing,
+        currentPeriodStart: periodStart,
+        currentPeriodEnd: periodEnd,
+        creditsRefreshedAt: now,
+        updatedAt: now,
+        // A renewal keeps the cancel-at-period-end choice and original start.
+        ...(subDoc.exists && subDoc.data()?.stripeSubscriptionId === subscriptionId
+          ? {}
+          : { cancelAtPeriodEnd: false, createdAt: now }),
+      },
+      { merge: true }
+    );
     const current = creditsDoc.data();
     tx.set(
       creditsRef,
@@ -713,4 +762,54 @@ export async function fulfillStripeSubscriptionCheckout(session: {
     });
   });
   return duplicate ? 'duplicate' : 'fulfilled';
+}
+
+/** Tier for a Stripe price id, from the STRIPE_PRICE_* env vars. */
+export function tierForStripePrice(
+  priceId: string | null | undefined
+): { tierId: string; billing: 'monthly' | 'annual' } | null {
+  if (!priceId) return null;
+  for (const tier of PLATFORM_TIERS) {
+    for (const billing of ['monthly', 'annual'] as const) {
+      if (getStripePriceId(tier.id, billing) === priceId) return { tierId: tier.id, billing };
+    }
+  }
+  return null;
+}
+
+/**
+ * Mirror a Stripe subscription's state onto the Firestore record, from
+ * `customer.subscription.updated` / `.deleted`. Covers cancellations and plan
+ * changes made in the Billing Portal. Only touches the record if it still
+ * points at this subscription, so an old subscription's events cannot
+ * overwrite a newer one.
+ */
+export async function syncStripeSubscription(
+  sub: {
+    id: string;
+    status: string;
+    cancel_at_period_end?: boolean | null;
+    metadata?: Record<string, string> | null;
+    items?: { data?: Array<{ price?: { id?: string | null } | null }> };
+  },
+  deleted = false
+): Promise<'ignored' | 'synced'> {
+  const userId = sub.metadata?.userId;
+  if (!userId) return 'ignored';
+  const ref = subscriptionsCol().doc(userId.toLowerCase());
+  const doc = await ref.get();
+  if (!doc.exists || doc.data()?.stripeSubscriptionId !== sub.id) return 'ignored';
+
+  const status = deleted ? 'canceled' : sub.status === 'trialing' ? 'active' : sub.status;
+  const period = getSubscriptionPeriod(sub);
+  const plan = tierForStripePrice(sub.items?.data?.[0]?.price?.id);
+  await ref.update({
+    status,
+    cancelAtPeriodEnd: !!sub.cancel_at_period_end,
+    ...(period.end ? { currentPeriodEnd: new Date(period.end * 1000) } : {}),
+    ...(period.start ? { currentPeriodStart: new Date(period.start * 1000) } : {}),
+    ...(plan ? { tierId: plan.tierId, billing: plan.billing } : {}),
+    updatedAt: new Date(),
+  });
+  return 'synced';
 }

@@ -12,20 +12,32 @@
 import { z } from 'zod';
 import Stripe from 'stripe';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
-import { getPlatformConfig } from '../../services/platformConfig';
-import { resolvePurchaseEnabled } from '../../lib/purchase-flag';
-import { DEFAULT_PACKAGES } from './credits.routes';
+import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
+import { buildPackagesFromConfig } from './credits.routes';
 
-async function assertPurchasingOpen(): Promise<void> {
-  const cfg = await getPlatformConfig();
-  const open = resolvePurchaseEnabled({
-    stored: cfg.purchaseEnabled,
-    stripeConfigured: !!process.env.STRIPE_SECRET_KEY,
-    envOverride: process.env.PURCHASE_ENABLED,
-  });
-  if (!open) {
-    throw new Error('Purchasing is temporarily unavailable.');
-  }
+/**
+ * The quote the webhook grants against. Only this server (secret key) can
+ * write PaymentIntent metadata, so it is trusted, and an admin margin change
+ * between checkout and webhook cannot change what the buyer receives.
+ */
+function quoteMetadata(
+  pkg: { credits: number; bonusCredits: number },
+  amountCents: number
+): Record<string, string> {
+  return {
+    expectedAmountCents: String(amountCents),
+    credits: String(pkg.credits),
+    bonusCredits: String(pkg.bonusCredits),
+  };
+}
+
+const assertPurchasingOpen = () => assertFeatureEnabledOrForbidden('purchase');
+
+/** Live pricing, the same source `credits.getPackages` shows on /pricing. */
+async function findLivePackage(packageId: string) {
+  const pkg = (await buildPackagesFromConfig()).find((p) => p.id === packageId);
+  if (!pkg || !pkg.active) throw new Error(`Unknown credit package: ${packageId}`);
+  return pkg;
 }
 
 let stripe: Stripe | null = null;
@@ -59,10 +71,7 @@ export const stripeRouter = router({
       }
       await assertPurchasingOpen();
 
-      const pkg = DEFAULT_PACKAGES.find((p) => p.id === input.packageId);
-      if (!pkg) {
-        throw new Error(`Unknown credit package: ${input.packageId}`);
-      }
+      const pkg = await findLivePackage(input.packageId);
       const amountCents = Math.round(pkg.fiatPriceUsd * 100);
       if (amountCents < 50) {
         throw new Error('Package price is below Stripe minimum.');
@@ -75,7 +84,7 @@ export const stripeRouter = router({
           packageId: input.packageId,
           userId: ctx.user.uid,
           userAddress: ctx.user.address ?? '',
-          expectedAmountCents: String(amountCents),
+          ...quoteMetadata(pkg, amountCents),
         },
         automatic_payment_methods: { enabled: true },
       });
@@ -107,8 +116,7 @@ export const stripeRouter = router({
       }
       await assertPurchasingOpen();
 
-      const pkg = DEFAULT_PACKAGES.find((p) => p.id === input.packageId);
-      if (!pkg) throw new Error(`Unknown credit package: ${input.packageId}`);
+      const pkg = await findLivePackage(input.packageId);
       const amountCents = Math.round(pkg.fiatPriceUsd * 100);
       if (amountCents < 50) throw new Error('Package price is below Stripe minimum.');
 
@@ -138,7 +146,7 @@ export const stripeRouter = router({
             packageId: pkg.id,
             userId: ctx.user.uid,
             userAddress: ctx.user.address ?? '',
-            expectedAmountCents: String(amountCents),
+            ...quoteMetadata(pkg, amountCents),
           },
         },
       });
