@@ -323,10 +323,8 @@ test.describe('Homepage — Image Resilience', () => {
     await simulateTotalGatewayOutage(page);
     await page.goto('/');
 
-    // Signed-out visitors get HomePitch instead of the HeroBillboard, and
-    // HomePitch only shows proof posters once there are enough universes with
-    // art — so with the single fixture the universe's image surfaces in its
-    // "Browse every universe" card.
+    // Signed-out visitors get VisitorLanding instead of the HeroBillboard; the
+    // card with a heading is the one in its "Step into a universe" mosaic.
     const card = page.getByRole('link', { name: /E2E Fixture Universe/ }).filter({
       has: page.getByRole('heading', { name: 'E2E Fixture Universe' }),
     });
