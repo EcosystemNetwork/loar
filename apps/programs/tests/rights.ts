@@ -333,5 +333,17 @@ describe('rights', () => {
     c = await program.account.config.fetch(configPda);
     expect(c.rightsOperator.toBase58()).to.equal(newOperator.publicKey.toBase58());
     expect(c.pendingRightsOperator.toBase58()).to.equal(PublicKey.default.toBase58());
+
+    // Hand the operator back. Later suites attest with the shared key, and
+    // this singleton survives for the rest of the validator process.
+    await program.methods
+      .transferRightsOperator(rightsOperator.publicKey)
+      .accountsPartial({ admin: admin.publicKey, config: configPda })
+      .rpc();
+    await program.methods
+      .acceptRightsOperator()
+      .accountsPartial({ newOperator: rightsOperator.publicKey, config: configPda })
+      .signers([rightsOperator])
+      .rpc();
   });
 });

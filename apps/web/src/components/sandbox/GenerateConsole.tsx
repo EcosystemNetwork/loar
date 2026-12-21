@@ -372,6 +372,47 @@ function Field({
   );
 }
 
+function StylePresetTile({
+  preset,
+  selected,
+  onSelect,
+}: {
+  preset: (typeof STYLE_PRESETS)[number];
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const [previewFailed, setPreviewFailed] = useState(false);
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      title={preset.suffix}
+      aria-pressed={selected}
+      className={cn(
+        'group relative h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br ring-2 transition',
+        preset.swatch ?? 'from-muted to-muted-foreground/30',
+        selected ? 'ring-primary' : 'ring-transparent hover:ring-border'
+      )}
+    >
+      {!previewFailed && (
+        <img
+          src={preset.image}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-110"
+          onError={() => setPreviewFailed(true)}
+        />
+      )}
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/80 via-black/45 to-transparent px-1.5 pb-1 pt-4 text-left text-[10px] font-medium text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
+        {preset.label}
+      </span>
+    </button>
+  );
+}
+
 export function GenerateConsole({
   variant = 'full',
   initialUniverse,
@@ -2939,34 +2980,12 @@ export function GenerateConsole({
                             </span>
                           </button>
                           {STYLE_PRESETS.map((p) => (
-                            <button
+                            <StylePresetTile
                               key={p.id}
-                              type="button"
-                              onClick={() => setStylePreset(p.id)}
-                              title={p.suffix}
-                              className={cn(
-                                'relative h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br ring-2 transition',
-                                p.swatch ?? 'from-muted to-muted-foreground/30',
-                                stylePreset === p.id
-                                  ? 'ring-primary'
-                                  : 'ring-transparent hover:ring-border'
-                              )}
-                            >
-                              {/* Sample image over the gradient; the gradient stays as fallback */}
-                              <img
-                                src={p.image}
-                                alt=""
-                                loading="lazy"
-                                decoding="async"
-                                className="absolute inset-0 h-full w-full object-cover"
-                                onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
-                                }}
-                              />
-                              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-3 text-left text-[10px] font-medium text-white">
-                                {p.label}
-                              </span>
-                            </button>
+                              preset={p}
+                              selected={stylePreset === p.id}
+                              onSelect={() => setStylePreset(p.id)}
+                            />
                           ))}
                         </div>
                       </Field>

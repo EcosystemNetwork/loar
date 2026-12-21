@@ -2,29 +2,63 @@ import * as anchor from '@coral-xyz/anchor';
 import { BN, Program } from '@coral-xyz/anchor';
 import { Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram } from '@solana/web3.js';
 import { expect } from 'chai';
+import { Rights } from '../target/types/rights';
 import { SplitRouter } from '../target/types/split_router';
+import { sharedRightsOperator } from './rights-operator';
 
 describe('split_router', () => {
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
   const program = anchor.workspace.SplitRouter as Program<SplitRouter>;
+  const rightsProgram = anchor.workspace.Rights as Program<Rights>;
   const admin = provider.wallet as anchor.Wallet;
+  const rightsOperator = sharedRightsOperator();
 
   const owner = Keypair.generate();
   const intruder = Keypair.generate();
   const payer = Keypair.generate();
+  const recovered = Keypair.generate();
   const recipientA = Keypair.generate();
   const recipientB = Keypair.generate();
   const recipientC = Keypair.generate();
   const treasury = Keypair.generate();
 
   const entityHash = Buffer.alloc(32, 0xab);
+  // Separate hash so the first-claim tests do not trip the cooldown on entityHash.
+  const claimHash = Buffer.alloc(32, 0x51);
 
   let configPda: PublicKey;
   let splitsPda: PublicKey;
+  let rightsPda: PublicKey;
+  let rightsConfigPda: PublicKey;
+  let claimSplitsPda: PublicKey;
+  let claimRightsPda: PublicKey;
+
+  const RightsTypeOriginal = { original: {} };
+
+  async function attestCreator(hash: Buffer, creator: PublicKey, rightsAccount: PublicKey) {
+    await rightsProgram.methods
+      .setRightsViaAttestation(
+        [...hash],
+        RightsTypeOriginal,
+        creator,
+        [...Buffer.alloc(20, 0)],
+        new BN(1),
+        [...Buffer.alloc(32, 0)],
+        new BN(0)
+      )
+      .accountsPartial({
+        operator: rightsOperator.publicKey,
+        config: rightsConfigPda,
+        rights: rightsAccount,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([rightsOperator])
+      .rpc();
+  }
 
   before(async () => {
-    for (const kp of [owner, intruder, payer]) {
+    for (const kp of [owner, intruder, payer, recovered, rightsOperator]) {
       const sig = await provider.connection.requestAirdrop(kp.publicKey, 5 * LAMPORTS_PER_SOL);
       await provider.connection.confirmTransaction(sig);
     }
@@ -36,6 +70,38 @@ describe('split_router', () => {
       [Buffer.from('splits'), entityHash],
       program.programId
     );
+    [rightsConfigPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from('rights_config')],
+      rightsProgram.programId
+    );
+    [rightsPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from('rights'), entityHash],
+      rightsProgram.programId
+    );
+    [claimSplitsPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from('splits'), claimHash],
+      program.programId
+    );
+    [claimRightsPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from('rights'), claimHash],
+      rightsProgram.programId
+    );
+
+    // rights_config is a singleton shared with the rights and licensing suites.
+    try {
+      await rightsProgram.methods
+        .initializeConfig(rightsOperator.publicKey)
+        .accountsPartial({
+          admin: admin.publicKey,
+          config: rightsConfigPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+    } catch (_) {
+      /* already initialized */
+    }
+    await attestCreator(entityHash, owner.publicKey, rightsPda);
+    await attestCreator(claimHash, owner.publicKey, claimRightsPda);
   });
 
   it('initializes config with treasury', async () => {
@@ -66,6 +132,7 @@ describe('split_router', () => {
         .accountsPartial({
           owner: owner.publicKey,
           config: configPda,
+          rights: rightsPda,
           splits: splitsPda,
           systemProgram: SystemProgram.programId,
         })
@@ -90,6 +157,7 @@ describe('split_router', () => {
       .accountsPartial({
         owner: owner.publicKey,
         config: configPda,
+        rights: rightsPda,
         splits: splitsPda,
         systemProgram: SystemProgram.programId,
       })
@@ -188,6 +256,7 @@ describe('split_router', () => {
         .accountsPartial({
           owner: owner.publicKey,
           config: configPda,
+          rights: rightsPda,
           splits: splitsPda,
           systemProgram: SystemProgram.programId,
         })
@@ -207,6 +276,7 @@ describe('split_router', () => {
         .accountsPartial({
           owner: intruder.publicKey,
           config: configPda,
+          rights: rightsPda,
           splits: splitsPda,
           systemProgram: SystemProgram.programId,
         })
@@ -217,5 +287,95 @@ describe('split_router', () => {
     }
     // Either NotSplitOwner or CooldownActive depending on which check fires first.
     expect(String(err)).to.match(/NotSplitOwner|CooldownActive/);
+  });
+
+  it('rejects a stranger making the first claim', async () => {
+    let err: unknown;
+    try {
+      await program.methods
+        .setSplits([...claimHash], [{ recipient: intruder.publicKey, bps: 10000 }])
+        .accountsPartial({
+          owner: intruder.publicKey,
+          config: configPda,
+          rights: claimRightsPda,
+          splits: claimSplitsPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([intruder])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/NotContentCreator/);
+    const info = await provider.connection.getAccountInfo(claimSplitsPda);
+    expect(info).to.equal(null);
+  });
+
+  it('lets the verified creator make the first claim', async () => {
+    await program.methods
+      .setSplits([...claimHash], [{ recipient: owner.publicKey, bps: 10000 }])
+      .accountsPartial({
+        owner: owner.publicKey,
+        config: configPda,
+        rights: claimRightsPda,
+        splits: claimSplitsPda,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([owner])
+      .rpc();
+    const s = await program.account.splits.fetch(claimSplitsPda);
+    expect(s.owner.toBase58()).to.equal(owner.publicKey.toBase58());
+    expect(s.recipientCount).to.equal(1);
+  });
+
+  it('lets the admin reassign ownership of a claimed entity', async () => {
+    await program.methods
+      .adminReassignSplitOwner(recovered.publicKey)
+      .accountsPartial({
+        admin: admin.publicKey,
+        config: configPda,
+        splits: claimSplitsPda,
+      })
+      .rpc();
+    const s = await program.account.splits.fetch(claimSplitsPda);
+    expect(s.owner.toBase58()).to.equal(recovered.publicKey.toBase58());
+    expect(s.lastChangedAt.toNumber()).to.equal(0);
+
+    // Cooldown was cleared, so the new owner can replace recipients now.
+    await program.methods
+      .setSplits([...claimHash], [{ recipient: recovered.publicKey, bps: 10000 }])
+      .accountsPartial({
+        owner: recovered.publicKey,
+        config: configPda,
+        rights: claimRightsPda,
+        splits: claimSplitsPda,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([recovered])
+      .rpc();
+    const after = await program.account.splits.fetch(claimSplitsPda);
+    expect(after.owner.toBase58()).to.equal(recovered.publicKey.toBase58());
+    expect(after.recipients[0].toBase58()).to.equal(recovered.publicKey.toBase58());
+  });
+
+  it('rejects a non-admin reassigning split ownership', async () => {
+    const before = await program.account.splits.fetch(claimSplitsPda);
+    let err: unknown;
+    try {
+      await program.methods
+        .adminReassignSplitOwner(intruder.publicKey)
+        .accountsPartial({
+          admin: intruder.publicKey,
+          config: configPda,
+          splits: claimSplitsPda,
+        })
+        .signers([intruder])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/Unauthorized/);
+    const after = await program.account.splits.fetch(claimSplitsPda);
+    expect(after.owner.toBase58()).to.equal(before.owner.toBase58());
   });
 });
