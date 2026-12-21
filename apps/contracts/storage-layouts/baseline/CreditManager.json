@@ -121,7 +121,7 @@
       "type": "t_mapping(t_address,t_mapping(t_address,t_uint256))"
     },
     {
-      "astId": 3972,
+      "astId": 3973,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "__gap",
       "offset": 0,
