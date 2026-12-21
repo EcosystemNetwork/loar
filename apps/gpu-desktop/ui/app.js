@@ -172,6 +172,28 @@ function planList(s, intro) {
   );
 }
 
+/** "Version 0.1.3 · Up to date" with a button to check now. */
+function versionLine(s) {
+  const u = s.updateStatus ?? { state: 'idle' };
+  const words = {
+    unsupported: 'Updates: download new versions from loar.fun',
+    idle: '',
+    checking: 'Checking for updates…',
+    current: "You're up to date",
+    downloading: `Downloading ${u.version ? `version ${u.version}` : 'an update'}… ${u.percent ?? 0}%`,
+    ready: `Version ${u.version} is ready`,
+    error: u.message,
+  }[u.state];
+  const canCheck = u.state === 'idle' || u.state === 'current' || u.state === 'error';
+  return el(
+    'p',
+    { className: 'soft version' },
+    `Version ${s.version}${words ? ` · ${words}` : ''} `,
+    canCheck && button('Check for updates', 'checkUpdate', 'link'),
+    u.state === 'unsupported' && button('Open download page', 'website', 'link')
+  );
+}
+
 function check(text, name, on) {
   return el(
     'label',
@@ -199,6 +221,19 @@ function render(s) {
   $('problem').hidden = !s.problem;
   $('problem').textContent = s.problem ?? '';
   const parts = [];
+  if (s.updateReady)
+    parts.push(
+      el(
+        'section',
+        {},
+        el('h2', { textContent: `Version ${s.updateReady} is ready` }),
+        el('p', {
+          textContent:
+            "It installs by itself when you're away. Your models, settings and connection stay.",
+        }),
+        el('div', { className: 'row' }, button('Restart and update', 'update', 'main'))
+      )
+    );
   if (!s.verdict) {
     // still checking
   } else if (!s.verdict.ok) {
@@ -297,6 +332,7 @@ function render(s) {
       parts.push(el('section', {}, d));
     }
   }
+  parts.push(versionLine(s));
   $('main').replaceChildren(...parts.filter(Boolean));
   if (focus) $(focus)?.focus();
 }

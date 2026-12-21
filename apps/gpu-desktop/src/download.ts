@@ -1,10 +1,11 @@
 /** Resumable downloads, checked against a pinned SHA-256. */
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, rm, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { moveFile } from './files';
 import type { Download } from './manifest';
 
 const TRIES = 6;
@@ -83,7 +84,7 @@ export async function download(
         await rm(part, { force: true });
         throw new Error('it arrived damaged');
       }
-      await rename(part, dest);
+      await moveFile(part, dest, signal);
       return;
     } catch (err) {
       signal.throwIfAborted();

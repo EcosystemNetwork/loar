@@ -10,10 +10,15 @@ linux:
   category: Utility
 win:
   target: [{ target: nsis, arch: [x64] }]
+# Installed apps look here for updates. The release job in gpu-desktop.yml fills it.
+publish:
+  provider: generic
+  url: https://github.com/EcosystemNetwork/loar/releases/download/gpu-desktop-latest
 nsis:
   oneClick: true
   perMachine: false
   # The engine and models are ~25 GB in the app's data folder.
+  # Updating or reinstalling over the top keeps it; only a real uninstall deletes it.
   deleteAppDataOnUninstall: true
 mac:
   target: [{ target: dmg, arch: [arm64] }]

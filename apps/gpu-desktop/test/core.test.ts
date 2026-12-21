@@ -9,11 +9,13 @@ import { MODEL_FILES } from '../../cli/src/gpu-workflows';
 import { comfyArgs } from '../src/comfy';
 import { download } from '../src/download';
 import { estimate } from '../src/earnings';
+import { moveFile } from '../src/files';
 import { GpuGate } from '../src/gpu-gate';
 import { cudaEnv, judge, parseSmi, type Machine } from '../src/machine';
 import { downloadsFor, MODELS, planFor } from '../src/manifest';
 import { ClipProgress, Plan, type Progress } from '../src/progress';
 import { modelPathsYaml, paths } from '../src/setup';
+import { canInstallNow } from '../src/updates';
 import { Worker, type WorkerState } from '../src/worker';
 
 const nvidia = (o: Partial<Machine> = {}): Machine => ({
@@ -332,4 +334,50 @@ test('stops when the GPU is removed on the website', async () => {
   await f.w.setAccount(cfg);
   await tick(60);
   assert.deepEqual(f.stats(), { running: 0, most: 1, starts: 1, disconnected: 1 });
+});
+
+test('a file held by antivirus is moved once it is let go', async () => {
+  const fail = (code: string) => Object.assign(new Error(code), { code });
+  const signal = new AbortController().signal;
+  let calls = 0;
+  await moveFile(
+    'a',
+    'b',
+    signal,
+    async () => {
+      if (++calls < 4) throw fail('EPERM');
+    },
+    1
+  );
+  assert.equal(calls, 4);
+  calls = 0;
+  const never = (code: string) =>
+    moveFile('a', 'b', signal, async () => (calls++, Promise.reject(fail(code))), 1);
+  await assert.rejects(never('EPERM'), /EPERM/);
+  assert.equal(calls, 15);
+  calls = 0;
+  await assert.rejects(never('ENOENT'), /ENOENT/); // waiting won't help
+  assert.equal(calls, 1);
+});
+
+test('updates install only between clips, with nobody there, and once', () => {
+  const ok = {
+    ready: '2',
+    tried: null,
+    busy: false,
+    work: 'waiting' as WorkerState,
+    idleSeconds: 300,
+    awaySeconds: 300,
+  };
+  assert.equal(canInstallNow(ok), true);
+  assert.equal(canInstallNow({ ...ok, work: 'paused' }), true);
+  for (const no of [
+    { ready: null },
+    { tried: '2' },
+    { busy: true },
+    { work: 'rendering' as WorkerState },
+    { work: 'starting' as WorkerState },
+    { idleSeconds: 299 },
+  ])
+    assert.equal(canInstallNow({ ...ok, ...no }), false);
 });
