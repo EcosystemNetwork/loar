@@ -6,9 +6,9 @@
     "triage": "chargeRemixFee is callable only by platform/owner and nonReentrant; remixer pre-approves the fee."
   },
   {
-    "id": "bc51c3632dcd5840fb2f607750ad38475a2f2228a23fa743ae74b579afd0edd5",
+    "id": "2bd3b5f44d7b604658a008f47b36387463de56bbe5bb4de45b398211dcc61aa6",
     "check": "arbitrary-send-eth",
-    "description": "BondingCurve._graduate() (src/BondingCurve.sol#338-361) sends eth to arbitrary user",
+    "description": "BondingCurve._graduate() (src/BondingCurve.sol#346-369) sends eth to arbitrary user",
     "triage": "ETH goes to fixed, trusted recipients (immutable manager/payment router/treasury) or escrowed parties recorded at deposit time."
   },
   {
@@ -30,9 +30,9 @@
     "triage": "ETH goes to fixed, trusted recipients (immutable manager/payment router/treasury) or escrowed parties recorded at deposit time."
   },
   {
-    "id": "a4cbf48cb655d1b1a9591a6412fc473e57a148f7f603330b146b0a586e6f6556",
+    "id": "308c69b00f9b6b3cb3762c3505cbc181d52d405455bd633dd0615732ba661a4a",
     "check": "arbitrary-send-eth",
-    "description": "TalentAgentRegistry._sendETH(address,uint256) (src/revenue/TalentAgentRegistry.sol#312-316) sends eth to arbitrary user",
+    "description": "TalentAgentRegistry._sendETH(address,uint256) (src/revenue/TalentAgentRegistry.sol#350-362) sends eth to arbitrary user",
     "triage": "ETH goes to fixed, trusted recipients (immutable manager/payment router/treasury) or escrowed parties recorded at deposit time."
   },
   {
@@ -48,33 +48,33 @@
     "triage": "Intentional: caps derived from a bps share, rounding loss is negligible and safe."
   },
   {
-    "id": "d9fd8534377409ed2a0be8ecc22b0ab5865848d089f00c5f773a0644e00c9b6f",
+    "id": "dba7787f7092a7147c4bba9a9399ab45e9d9c921675f1d5304a5987698d63ea4",
     "check": "incorrect-equality",
-    "description": "LaunchpadStaking.getAllocationWeight(address) (src/revenue/LaunchpadStaking.sol#492-496) uses a dangerous strict equality:",
+    "description": "LaunchpadStaking.getAllocationWeight(address) (src/revenue/LaunchpadStaking.sol#483-487) uses a dangerous strict equality:",
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
   },
   {
-    "id": "7aea68e48bf955dc5ccc5f1583046b22fdd7a473fd3e2a0c7c7e5b63e0d9c2a0",
+    "id": "29239f35ddb8dea34d13741ce92419c8c6150cb1146ee48cb231e2a3d66db0a6",
     "check": "incorrect-equality",
-    "description": "LaunchpadStaking.getCurationBoost(address) (src/revenue/LaunchpadStaking.sol#513-517) uses a dangerous strict equality:",
+    "description": "LaunchpadStaking.getCurationBoost(address) (src/revenue/LaunchpadStaking.sol#504-508) uses a dangerous strict equality:",
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
   },
   {
-    "id": "bbc1cd5122939bc4789119577bd2efb0221512654d461fc77b76702ca8afc81a",
+    "id": "1eb05168fdd9c2f3ec741b44a1638bedd78461eebe3b21d394546b328dec1a0e",
     "check": "incorrect-equality",
-    "description": "LaunchpadStaking.getFeeDiscount(address) (src/revenue/LaunchpadStaking.sol#499-503) uses a dangerous strict equality:",
+    "description": "LaunchpadStaking.getFeeDiscount(address) (src/revenue/LaunchpadStaking.sol#490-494) uses a dangerous strict equality:",
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
   },
   {
-    "id": "1e11aa9c95169470b733337218d3e24e12462562cefcc434585c0cff9ce62c3c",
+    "id": "bcb2d643dd9de1adcf4623274af6f180adf3356f11365a0057973c96df0b90a1",
     "check": "incorrect-equality",
-    "description": "LaunchpadStaking.hasPriorityAccess(address) (src/revenue/LaunchpadStaking.sol#506-510) uses a dangerous strict equality:",
+    "description": "LaunchpadStaking.hasPriorityAccess(address) (src/revenue/LaunchpadStaking.sol#497-501) uses a dangerous strict equality:",
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
   },
   {
-    "id": "e6d3f03e7b065a278f8f11122efe7ad5195a7aa1b01e679389be611556d99865",
+    "id": "d765154b56cf125cb499b1035dad84d101f57e7e9abdd682d9d25f43205359ad",
     "check": "incorrect-equality",
-    "description": "LoarSwapRouter._refundETH(address,uint256,uint256) (src/LoarSwapRouter.sol#307-314) uses a dangerous strict equality:",
+    "description": "LoarSwapRouter._refundETH(address,uint256,uint256) (src/LoarSwapRouter.sol#323-330) uses a dangerous strict equality:",
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
   },
   {
@@ -108,27 +108,27 @@
     "triage": "Entry points (deployUniverseToken, createUniverseWithToken, graduateFromBondingCurve) are nonReentrant; callees are the trusted deployer and the just-deployed curve."
   },
   {
-    "id": "a02c209a148530c358ceb0db4610a18e17da587d92d941001ecaa9e51063e010",
+    "id": "ca9413e163a8463713f5b1fc91061bf18405d291338bd5d5738a9d82240eeb27",
     "check": "reentrancy-no-eth",
-    "description": "Reentrancy in BondingCurve.sell(uint256,uint256,uint256) (src/BondingCurve.sol#283-319):",
+    "description": "Reentrancy in BondingCurve.sell(uint256,uint256,uint256) (src/BondingCurve.sol#291-327):",
     "triage": "Function is nonReentrant or onlyOwner, or writes state before the transfer (TokenVesting, owner-chosen tokens); flagged only via unguarded view functions."
   },
   {
-    "id": "b1dbf303dc02422da5526bbab47d8c9d0ba41f400723769ad3ff9e0958d4e4b4",
+    "id": "91f0ef4cd5efc6cdf598a0a7d5b8e0990a5b4a73572dbc43bf454a477a807f35",
     "check": "reentrancy-no-eth",
-    "description": "Reentrancy in LaunchpadStaking.distributeUniverseReward(uint256,uint256) (src/revenue/LaunchpadStaking.sol#412-455):",
+    "description": "Reentrancy in LaunchpadStaking.distributeUniverseReward(uint256,uint256) (src/revenue/LaunchpadStaking.sol#403-446):",
     "triage": "Function is nonReentrant or onlyOwner, or writes state before the transfer (TokenVesting, owner-chosen tokens); flagged only via unguarded view functions."
   },
   {
-    "id": "bd7120cf72089a47a97efc9a2ad83e55894f25d39030c6f4d52e22d91107c657",
+    "id": "ef3465907e2e5778388645db8651cd0aef767f376c02c70847dc4e85abba5c03",
     "check": "reentrancy-no-eth",
-    "description": "Reentrancy in LaunchpadStaking.stakeInUniverse(uint256,uint256) (src/revenue/LaunchpadStaking.sol#322-360):",
+    "description": "Reentrancy in LaunchpadStaking.stakeInUniverse(uint256,uint256) (src/revenue/LaunchpadStaking.sol#318-351):",
     "triage": "Function is nonReentrant or onlyOwner, or writes state before the transfer (TokenVesting, owner-chosen tokens); flagged only via unguarded view functions."
   },
   {
-    "id": "e9e265f40ffef57832c4b2fc4af02d609dbd88693d11f9fba73bc894e9ea0bcc",
+    "id": "73a86affa19cb9f3a4e62a26dbec02bb3e49e51a63d3ed3c01c02c236eeb81a1",
     "check": "reentrancy-no-eth",
-    "description": "Reentrancy in LaunchpadStaking.unstakeFromUniverse(uint256,uint256) (src/revenue/LaunchpadStaking.sol#363-405):",
+    "description": "Reentrancy in LaunchpadStaking.unstakeFromUniverse(uint256,uint256) (src/revenue/LaunchpadStaking.sol#354-396):",
     "triage": "Function is nonReentrant or onlyOwner, or writes state before the transfer (TokenVesting, owner-chosen tokens); flagged only via unguarded view functions."
   },
   {
@@ -156,15 +156,15 @@
     "triage": "Empty bytes is the intended starting value; actions is built by abi.encodePacked in the loop."
   },
   {
-    "id": "c8f7f2d9bae61dbe5dc4851110bde14466c082cb2f76210137af09612d57adb1",
+    "id": "7b204233769425f5d7c98530d42317cfb2a66c50b98a6957b177e3ce9fdc718b",
     "check": "unused-return",
-    "description": "CanonMarketplace.submit(uint256,address,CanonMarketplace.SubmissionType,bytes32,string) (src/revenue/CanonMarketplace.sol#219-277) ignores return value by (None,registeredToken,None,None,None,None) = universeManager.getUniverseData(universeId) (src/revenue/CanonMarketplace.sol#238)",
+    "description": "CanonMarketplace.submit(uint256,address,CanonMarketplace.SubmissionType,bytes32,string) (src/revenue/CanonMarketplace.sol#231-289) ignores return value by (None,registeredToken,None,None,None,None) = universeManager.getUniverseData(universeId) (src/revenue/CanonMarketplace.sol#250)",
     "triage": "Return values not needed: callee reverts on failure, or values are unused by design."
   },
   {
-    "id": "25b863854c380ab68743b2243b0d7a62dabf77313100e24833c2240a6b144a60",
+    "id": "991054689b451d4a4c10c55ced34f76b3576dddb6bd28b5835607341cd130a2c",
     "check": "unused-return",
-    "description": "CanonMarketplace.submit(uint256,address,CanonMarketplace.SubmissionType,bytes32,string) (src/revenue/CanonMarketplace.sol#219-277) ignores return value by IVotes(universeToken).getPastTotalSupply(block.number - 1) (src/revenue/CanonMarketplace.sol#242-245)",
+    "description": "CanonMarketplace.submit(uint256,address,CanonMarketplace.SubmissionType,bytes32,string) (src/revenue/CanonMarketplace.sol#231-289) ignores return value by IVotes(universeToken).getPastTotalSupply(block.number - 1) (src/revenue/CanonMarketplace.sol#254-257)",
     "triage": "Return values not needed: callee reverts on failure, or values are unused by design."
   },
   {
@@ -190,5 +190,35 @@
     "check": "unused-return",
     "description": "UniverseManager.graduateFromBondingCurve(uint256,uint256,uint256,address) (src/UniverseManager.sol#412-483) ignores return value by ILoarLpLocker(config.lockerConfig.locker).placeLiquidity(config.lockerConfig,config.poolConfig,poolkey,tokenAmount,_token,msg.value) (src/UniverseManager.sol#477-480)",
     "triage": "Return values not needed: callee reverts on failure, or values are unused by design."
+  },
+  {
+    "id": "1fbe93e48413828c7629cf34a1828916ad31d8d8f5de202d98af6acf50ed47d2",
+    "check": "arbitrary-send-eth",
+    "description": "CanonMarketplace.licenseCanon(uint256) (src/revenue/CanonMarketplace.sol#420-448) sends eth to arbitrary user",
+    "triage": "ETH goes to the owner-configured PaymentRouter; the caller cannot choose the destination, and the entry point is nonReentrant."
+  },
+  {
+    "id": "366b0e3b8820c569bcbe0382ac127b7af5ea3671ff3f1b648825ab4a08b6b4a6",
+    "check": "reentrancy-eth",
+    "description": "Reentrancy in TalentAgentRegistry.routeCommissionETH(bytes32,uint256,string,bytes32) (src/revenue/TalentAgentRegistry.sol#224-255):",
+    "triage": "routeCommissionETH and claimPendingETHTo, the only functions that touch pendingETH, are both nonReentrant. The balance is credited before the push and removed only when the push succeeds."
+  },
+  {
+    "id": "57d5186af8144dcfd70cae350e332fb4bbc94de59350d1e8b8c8a1c4a5ecc017",
+    "check": "reentrancy-eth",
+    "description": "Reentrancy in TalentAgentRegistry._sendETH(address,uint256) (src/revenue/TalentAgentRegistry.sol#350-362):",
+    "triage": "routeCommissionETH and claimPendingETHTo, the only functions that touch pendingETH, are both nonReentrant. The balance is credited before the push and removed only when the push succeeds."
+  },
+  {
+    "id": "77f32d49fa611ed3d6ae681faeaeb7101ef0f7f4dd716f686e5d1d30bbd8a57d",
+    "check": "reentrancy-eth",
+    "description": "Reentrancy in TalentAgentRegistry.routeCommissionETH(bytes32,uint256,string,bytes32) (src/revenue/TalentAgentRegistry.sol#224-255):",
+    "triage": "routeCommissionETH and claimPendingETHTo, the only functions that touch pendingETH, are both nonReentrant. The balance is credited before the push and removed only when the push succeeds."
+  },
+  {
+    "id": "eb595dc540b2adb77f158b897b4aabb4a182528382565024384586d1dfa207d5",
+    "check": "unused-return",
+    "description": "CreditManager.setHolderDiscount(address,uint16) (src/revenue/CreditManager.sol#410-427) ignores return value by totalSupply = IVotes(token).getPastTotalSupply(timepoint) (src/revenue/CreditManager.sol#419-424)",
+    "triage": "The call only checks that the token supports votes; the supply value itself is not needed."
   }
 ]

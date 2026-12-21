@@ -97,7 +97,7 @@
       "type": "t_mapping(t_uint256,t_array(t_uint256)dyn_storage)"
     },
     {
-      "astId": 3385,
+      "astId": 3394,
       "contract": "src/revenue/StoryBounties.sol:StoryBounties",
       "label": "__gap",
       "offset": 0,
