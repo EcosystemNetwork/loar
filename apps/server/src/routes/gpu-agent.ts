@@ -15,6 +15,7 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
+import { isAdminAddress } from '../lib/trpc';
 import { assertUploadSafe, detectMediaKind, UploadBlockedError } from '../lib/upload-gate';
 import { safeFetch } from '../lib/url-validator';
 import {
@@ -295,6 +296,10 @@ gpuAgentRoutes.put('/jobs/:id/result', bodyLimit({ maxSize: MAX_RESULT_BYTES }),
       declaredMime: out.mime,
       uploaderUid: agent.ownerUid,
       source: `gpu-agent:${id}`,
+      // An admin's own GPU rendering the admin's own job. Never a shared job:
+      // those come from other people's prompts or machines.
+      operatorOwned:
+        !job.community && job.ownerUid === agent.ownerUid && isAdminAddress(agent.ownerUid),
     });
   } catch (err) {
     if (!(err instanceof UploadBlockedError)) throw err;
