@@ -25,19 +25,43 @@ describe('clip results', () => {
   });
 });
 
+const noKeys = { providersWithKey: new Set<string>() };
+
 describe('pickSceneModel', () => {
+  it('looks past the top picks for a model the caller has a key for', () => {
+    for (const provider of ['fal', 'google', 'pollo']) {
+      const limits = { providersWithKey: new Set([provider]) };
+      expect(pickSceneModel({ ...auto, durationSec: 5 }, true, limits)?.provider).toBe(provider);
+    }
+  });
+
+  it("never leaves the universe's allowed models", () => {
+    const only = (id: string) => ({ ...noKeys, isAllowed: (m: string) => m === id });
+    expect(pickSceneModel(auto, false, only('seedance2-t2v'))?.id).toBe('seedance2-t2v');
+    expect(pickSceneModel(auto, false, only('nope'))).toBeUndefined();
+    const manual = { ...auto, routingMode: 'manual', selectedModelId: 'kling-i2v' } as const;
+    expect(pickSceneModel(manual, false, only('nope'))).toBeUndefined();
+  });
+
+  it('picks a model with sound when asked, without giving up clip length', () => {
+    const model = pickSceneModel({ ...auto, audio: true }, false, noKeys);
+    expect(model?.supportsAudio).toBe(true);
+    const long = pickSceneModel({ ...auto, audio: true, durationSec: 20 }, false, noKeys);
+    expect(long?.maxDurationSec).toBeGreaterThanOrEqual(20);
+  });
+
   it('picks a model that accepts an image when the scene starts from one', () => {
-    const keys = new Set(['bytedance', 'fal']);
+    const keys = { providersWithKey: new Set(['bytedance', 'fal']) };
     expect(pickSceneModel(auto, true, keys)?.mode).toContain('image_to_video');
     expect(pickSceneModel(auto, false, keys)?.mode).toContain('text_to_video');
   });
 
   it("returns the router's top pick when the caller has no usable key", () => {
-    expect(pickSceneModel(auto, false, new Set())).toBeDefined();
+    expect(pickSceneModel(auto, false, noKeys)).toBeDefined();
   });
 
   it('honours a manual choice', () => {
     const opts = { ...auto, routingMode: 'manual', selectedModelId: 'kling-i2v' } as const;
-    expect(pickSceneModel(opts, false, new Set())?.id).toBe('kling-i2v');
+    expect(pickSceneModel(opts, false, noKeys)?.id).toBe('kling-i2v');
   });
 });

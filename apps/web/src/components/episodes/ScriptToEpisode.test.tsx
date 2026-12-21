@@ -29,8 +29,9 @@ it('sends the picked cast, up to the server limit of five', async () => {
     </QueryClientProvider>
   );
 
+  await screen.findByText('Actor 6', undefined, { timeout: 4000 });
   for (const n of [1, 2, 3, 4, 5]) {
-    fireEvent.click(await screen.findByRole('button', { name: `Actor ${n}` }));
+    fireEvent.click(screen.getByRole('button', { name: `Actor ${n}` }));
   }
   const sixth = screen.getByRole<HTMLButtonElement>('button', { name: 'Actor 6' });
   expect(sixth.disabled).toBe(true);
@@ -42,4 +43,5 @@ it('sends the picked cast, up to the server limit of five', async () => {
   fireEvent.click(screen.getByRole('button', { name: /^generate/i }));
   await waitFor(() => expect(api.generate).toHaveBeenCalled());
   expect(api.generate.mock.calls[0][0].castMemberIds).toEqual(['c2', 'c3', 'c4', 'c5']);
+  expect(api.generate.mock.calls[0][0].audio).toBe(true);
 });

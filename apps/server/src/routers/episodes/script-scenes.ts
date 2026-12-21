@@ -2,9 +2,16 @@
  * Scene planning for script-to-episode: per-scene progress storage, and which
  * model and images each scene is generated with.
  */
-import { getModelById, routeModel } from '../../services/video-models';
+import {
+  getModelById,
+  getModelsForMode,
+  GPU_PROVIDERS,
+  routeModel,
+} from '../../services/video-models';
 import type { VideoModelConfig } from '../../services/video-models/types';
 import { isKnownProvider } from '../../services/provider-keys';
+
+const QUALITY_ORDER = ['draft', 'standard', 'premium'];
 
 export interface ClipResult {
   index: number;
@@ -55,6 +62,15 @@ export interface SceneModelOptions {
   durationSec: number;
   resolution: string;
   qualityTarget?: 'draft' | 'standard' | 'premium' | null;
+  /** Prefer a model that generates sound with the picture. */
+  audio?: boolean;
+}
+
+export interface SceneModelLimits {
+  /** Providers the caller has a key for. */
+  providersWithKey: ReadonlySet<string>;
+  /** The universe's model rules. */
+  isAllowed?: (modelId: string) => boolean;
 }
 
 /** Whether dispatch needs the caller's own key. MiniMax runs on the platform's. */
@@ -63,30 +79,58 @@ export function needsUserKey(provider: string): boolean {
 }
 
 /**
- * Model for one scene. Auto routing depends on whether the scene has an image
- * to start from, since many text-to-video models ignore one. It prefers the
- * router's best pick that the caller has a key for.
+ * Model for one scene, or undefined if the universe allows none that fits.
+ *
+ * Auto routing depends on whether the scene has an image to start from, since
+ * many text-to-video models ignore one. It takes the router's best allowed pick
+ * that the caller has a key for, then any other model that fits the request.
  */
 export function pickSceneModel(
   opts: SceneModelOptions,
   hasImage: boolean,
-  providersWithKey: ReadonlySet<string>
+  { providersWithKey, isAllowed = () => true }: SceneModelLimits
 ): VideoModelConfig | undefined {
   if (opts.routingMode === 'manual' && opts.selectedModelId) {
-    return getModelById(opts.selectedModelId);
+    const model = getModelById(opts.selectedModelId);
+    return model && isAllowed(model.id) ? model : undefined;
   }
-  const decision = routeModel({
-    mode: hasImage ? 'image_to_video' : 'text_to_video',
-    durationSec: opts.durationSec,
-    resolution: opts.resolution,
-    audio: false,
-    qualityTarget: opts.qualityTarget ?? undefined,
-  });
-  const ranked = [decision.chosenModelId, ...decision.fallbackModelIds]
+  const mode = hasImage ? 'image_to_video' : 'text_to_video';
+  const route = (audio: boolean) =>
+    routeModel({
+      mode,
+      durationSec: opts.durationSec,
+      resolution: opts.resolution,
+      audio,
+      qualityTarget: opts.qualityTarget ?? undefined,
+    });
+  let audio = opts.audio ?? false;
+  let decision = route(audio);
+  // Nothing with sound fits. A silent clip of the right length beats the
+  // router's fallback, which ignores duration and resolution.
+  if (audio && decision.reasonCode === 'provider_unavailable_fallback') {
+    audio = false;
+    decision = route(audio);
+  }
+
+  const routed = [decision.chosenModelId, ...decision.fallbackModelIds]
     .map((id) => getModelById(id))
     .filter((m): m is VideoModelConfig => Boolean(m));
+  const rest = getModelsForMode(mode).filter(
+    (m) =>
+      !routed.some((picked) => picked.id === m.id) &&
+      m.isEnabled &&
+      !GPU_PROVIDERS.has(m.provider) &&
+      m.maxDurationSec >= opts.durationSec &&
+      (m.supportedResolutions.length === 0 ||
+        (m.supportedResolutions as string[]).includes(opts.resolution)) &&
+      (!audio || m.supportsAudio) &&
+      (!opts.qualityTarget ||
+        QUALITY_ORDER.indexOf(m.qualityTier) >= QUALITY_ORDER.indexOf(opts.qualityTarget))
+  );
+  const candidates = [...routed, ...rest].filter((m) => isAllowed(m.id));
   return (
-    ranked.find((m) => !needsUserKey(m.provider) || providersWithKey.has(m.provider)) ?? ranked[0]
+    candidates.find((m) => !needsUserKey(m.provider) || providersWithKey.has(m.provider)) ??
+    candidates[0]
   );
 }
 

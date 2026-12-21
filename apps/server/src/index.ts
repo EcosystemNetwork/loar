@@ -1568,6 +1568,11 @@ import('./services/tripo-world/runner')
   .then(({ startTripoResumeJob }) => startTripoResumeJob())
   .catch((err) => console.warn('[tripo-world] resume job failed to start:', err));
 
+// Script-to-episode jobs also run in-process. Same transactional claim.
+import('./routers/episodes/episodes.routes')
+  .then(({ startScriptJobResume }) => startScriptJobResume())
+  .catch((err) => console.warn('[script-to-episode] resume job failed to start:', err));
+
 // Fail own-GPU jobs whose machine never came back. Transactional, replica-safe.
 import('./services/gpu-agent')
   .then(({ startGpuJobSweep }) => startGpuJobSweep())

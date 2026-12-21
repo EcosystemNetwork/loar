@@ -55,6 +55,7 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
   const [qualityTarget, setQualityTarget] = useState<'draft' | 'standard' | 'premium'>('standard');
   const [mode, setMode] = useState<'continuity' | 'independent'>('continuity');
   const [maxRetries, setMaxRetries] = useState(10);
+  const [audio, setAudio] = useState(true);
   const [castMemberIds, setCastMemberIds] = useState<string[]>([]);
   const [now, setNow] = useState(() => Date.now());
 
@@ -109,6 +110,7 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
         qualityTarget,
         mode,
         maxRetries,
+        audio,
         ...(stylePreset ? { stylePreset } : {}),
         ...(castMemberIds.length > 0 ? { castMemberIds } : {}),
       });
@@ -355,6 +357,23 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                   ))}
                 </div>
               </div>
+
+              {/* Sound */}
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={audio}
+                  onChange={(e) => setAudio(e.target.checked)}
+                  className="mt-0.5 accent-emerald-600"
+                />
+                <span className="text-xs">
+                  <span className="font-medium text-foreground">Generate sound</span>
+                  <span className="block text-[10px] text-muted-foreground mt-0.5">
+                    Dialogue, ambience and effects from the video model. Your provider may charge
+                    more for it.
+                  </span>
+                </span>
+              </label>
 
               {/* Cast (optional) */}
               {castMembers && castMembers.length > 0 && (
