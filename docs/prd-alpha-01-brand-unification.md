@@ -39,12 +39,12 @@ Make **loar.fun** the single canonical public identity across every surface in t
 - Update SIWE domain configuration so wallet auth works on `loar.fun`
 - Add `<title>`, `<meta name="description">`, and OG tags to the web app's `index.html`
 - Define a canonical environment matrix: local / staging / prod-testnet
-- Update `vercel.json` project name and any Vercel-specific domain hints
+- Update Netlify site settings and any host-specific domain hints
 - Update `apps/contracts/README.md` to match the main README on all domain references
 
 ### Out of scope
 
-- Actual DNS changes (handled by ops/Vercel dashboard, not code)
+- Actual DNS changes (handled by ops/Netlify dashboard, not code)
 - Design or copy changes to the landing page
 - New marketing content
 
@@ -136,11 +136,11 @@ Add a step to `.github/workflows/ci.yml` that greps the codebase for legacy doma
 
 Going forward, three environments are canonical:
 
-| Environment      | Web                | API                    | Indexer                | Notes                        |
-| ---------------- | ------------------ | ---------------------- | ---------------------- | ---------------------------- |
-| **local**        | `localhost:3001`   | `localhost:3000`       | `localhost:42069`      | `.env` at repo root          |
-| **staging**      | `staging.loar.fun` | `api-staging.loar.fun` | `idx-staging.loar.fun` | Vercel preview + staging VPS |
-| **prod-testnet** | `loar.fun`         | `api.loar.fun`         | `idx.loar.fun`         | Vercel prod + prod VPS       |
+| Environment      | Web                | API                    | Indexer                | Notes                         |
+| ---------------- | ------------------ | ---------------------- | ---------------------- | ----------------------------- |
+| **local**        | `localhost:3001`   | `localhost:3000`       | `localhost:42069`      | `.env` at repo root           |
+| **staging**      | `staging.loar.fun` | `api-staging.loar.fun` | `idx-staging.loar.fun` | Netlify preview + staging VPS |
+| **prod-testnet** | `loar.fun`         | `api.loar.fun`         | `idx.loar.fun`         | Netlify prod + prod VPS       |
 
 Staging and prod-testnet both run Sepolia. Mainnet gets its own row when that milestone is reached.
 

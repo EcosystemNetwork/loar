@@ -38,7 +38,7 @@ rotated or SA missing the right role). See "When auth fails" below.
 
 ### Recommended setup for production ops
 
-Production deploys (Railway / Vercel / etc.) already inject
+Production deploys (Railway / Fly / etc.) already inject
 `FIREBASE_SERVICE_ACCOUNT` as a secret to the server runtime. For the ops
 scripts (which run on a workstation or in CI), the cleanest pattern is a
 **separate, read-only service account** so a rotated runtime key doesn't
@@ -229,7 +229,7 @@ If the quality degradation is unacceptable on day 1, force the old default
 back via env until the team re-tunes prompts for Flash:
 
 ```bash
-# In server runtime env (Railway / Vercel / local .env):
+# In server runtime env (Railway / Fly / local .env):
 VLM_EXTRACT_MODEL=gemini-2.5-pro
 VLM_RECAP_MODEL=gemini-2.5-pro
 ```

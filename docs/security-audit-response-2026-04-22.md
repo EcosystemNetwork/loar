@@ -29,7 +29,7 @@ every user's browser cache. Assume it's compromised.
 Steps (~10 min):
 
 1. Follow the [Pinata gateway-token rotation procedure](./secrets-rotation.md#rotate-pinata_gateway_token).
-2. Set `PINATA_GATEWAY_TOKEN` on the **server** (Railway/Fly/Vercel env). Do
+2. Set `PINATA_GATEWAY_TOKEN` on the **server** (Railway/Fly env). Do
    not set `VITE_PINATA_GATEWAY_TOKEN` anywhere.
 3. Remove `VITE_PINATA_GATEWAY_TOKEN` from every frontend env config
    (apps/web, staging, preview, mobile Expo config if any).
