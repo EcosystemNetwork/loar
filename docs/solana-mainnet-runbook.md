@@ -263,7 +263,7 @@ upgrades require a Squads-multisig-approved tx.
 
 ## Step 7 — Server env (production)
 
-Update `.env` (or platform env vars on Railway):
+Update `.env` (or platform env vars on Railway/Fly):
 
 ```env
 SOLANA_CLUSTER=mainnet-beta
