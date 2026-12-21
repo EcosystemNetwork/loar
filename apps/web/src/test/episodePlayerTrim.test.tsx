@@ -26,7 +26,10 @@ vi.mock('@/lib/offline-cache', () => ({
   saveEpisode: vi.fn(),
 }));
 vi.mock('@/components/SmartImage', () => ({ SmartImage: () => null }));
-vi.mock('@/utils/ipfs-url', () => ({ resolveIpfsUrlPreferred: (u: string) => u }));
+vi.mock('@/utils/ipfs-url', () => ({
+  resolveIpfsUrlPreferred: (u: string) => u,
+  getIpfsUrlCandidatesPreferred: (u?: string | null) => (u ? [u] : []),
+}));
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (options: unknown) => options,
   useParams: () => ({ id: 'e1' }),

@@ -453,7 +453,7 @@ function PricingPage() {
                 const total = (pkg.credits ?? 0) + (pkg.bonusCredits ?? 0);
                 const pending = buyingPack === pkg.id;
                 return (
-                  <div key={pkg.id} className="rounded-xl border border-border bg-zinc-900/60 p-5">
+                  <div key={pkg.id} className="rounded-xl border border-border bg-card p-5">
                     <div className="text-sm font-semibold">{pkg.name}</div>
                     <div className="mt-1 text-2xl font-bold">
                       {total.toLocaleString()}
