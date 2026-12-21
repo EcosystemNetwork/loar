@@ -28,8 +28,14 @@ interface EngineSpec {
 const ENGINES: Record<VoiceEngine, EngineSpec> = {
   kokoro: {
     python: '3.12',
-    packages: ['kokoro==0.9.4', 'soundfile==0.14.0', 'torch'],
-    diskGb: 6,
+    packages: [
+      'kokoro==0.9.4',
+      'soundfile==0.14.0',
+      'torch',
+      // misaki downloads this on first use with pip, which a uv venv lacks.
+      'en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl',
+    ],
+    diskGb: 8,
   },
   chatterbox: {
     python: '3.11',
@@ -95,6 +101,12 @@ def chunks(text, limit=280):
             cur = (cur + " " + s).strip()
     if cur: parts.append(cur)
     return parts
+
+if p.get("prefetch"):
+    # Install time: fetch every voice now, since jobs run offline.
+    from huggingface_hub import hf_hub_download
+    for v in p["prefetch"]:
+        hf_hub_download("hexgrad/Kokoro-82M", f"voices/{v}.pt")
 
 if engine == "kokoro":
     from kokoro import KPipeline
@@ -210,7 +222,7 @@ export async function installVoice(e: VoiceEngine, log: (s: string) => void): Pr
     e,
     { text: 'Hello from LOAR.', voice: 'af_heart', speed: 1, exaggeration: 0.5, seed: 1 },
     out,
-    { offline: false }
+    { offline: false, prefetch: e === 'kokoro' ? [...KOKORO_VOICES] : undefined }
   );
   await writeFile(
     readyFile(e),
@@ -224,14 +236,18 @@ export async function synthesize(
   e: VoiceEngine,
   params: VoiceParams,
   out: string,
-  opts: { reference?: string; signal?: AbortSignal; offline?: boolean } = {}
+  opts: { reference?: string; signal?: AbortSignal; offline?: boolean; prefetch?: string[] } = {}
 ): Promise<{ seconds: number }> {
   const script = join(engineDir(e), 'voice.py');
   // Rewrite each time so an updated CLI fixes old installs.
   if ((await readFile(script, 'utf8').catch(() => '')) !== SCRIPT) await writeFile(script, SCRIPT);
   const res = await run(venvPython(e), [script, e, out], {
     env: hfEnv(e, opts.offline ?? true),
-    input: JSON.stringify({ ...params, reference: opts.reference ?? null }),
+    input: JSON.stringify({
+      ...params,
+      reference: opts.reference ?? null,
+      prefetch: opts.prefetch ?? null,
+    }),
     signal: opts.signal,
   });
   const last = res.trim().split('\n').pop() ?? '{}';
