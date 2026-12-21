@@ -40,6 +40,7 @@ const OTP_TTL = 5 * 60 * 1000; // 5 minutes
 const OTP_LENGTH = 6;
 const OTP_ISSUE_WINDOW_MS = 15 * 60 * 1000; // 15-min rolling issuance cap
 const OTP_ISSUE_MAX = 3; // max OTP emails per 15 min per email
+const OTP_VERIFY_MAX = 5; // max failed guesses per email per issuance window
 
 // HMAC key for OTP hashing — reuses SIWE_JWT_SECRET so we don't introduce a
 // new secret to rotate. Falls back to a random per-process key in dev so
@@ -67,6 +68,35 @@ interface OTPRecord {
 const memOtps = new Map<string, OTPRecord>();
 // Separate rolling-window issuance log per email (timestamps of each issue).
 const memIssueLog = new Map<string, number[]>();
+// Per-email guess budget that survives OTP re-issue.
+const memAttemptBudget = new Map<string, { attempts: number; windowStart: number }>();
+// Serialize issuance / verify for one email so concurrent requests cannot
+// all observe the pre-write cap (CWE-362) on the in-memory path.
+const emailLocks = new Map<string, Promise<void>>();
+
+async function withEmailLock<T>(email: string, fn: () => Promise<T>): Promise<T> {
+  const prev = emailLocks.get(email) ?? Promise.resolve();
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  emailLocks.set(
+    email,
+    prev.then(() => next)
+  );
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (emailLocks.get(email) === next) emailLocks.delete(email);
+  }
+}
+
+function freshAttempts(attempts: number, windowStart: number, now: number): number {
+  if (!windowStart || now - windowStart >= OTP_ISSUE_WINDOW_MS) return 0;
+  return attempts;
+}
 
 // Clean up expired OTPs + old issuance log entries.
 setInterval(() => {
@@ -88,70 +118,74 @@ function generateOTP(): string {
 }
 
 /**
- * Single-doc design: `authOTPIssuances/{email}` stores `{ timestamps: number[] }`
- * (ms since epoch). One read/write per issuance, filtered in-memory by the
- * 15-min window. Avoids a composite index on (email, issuedAt) and bounds
- * Firestore cost regardless of how many historical issuances exist.
+ * Check the issuance cap, persist the new OTP, and record the issuance in one
+ * critical section so concurrent register calls cannot all pass a cap of 3.
+ * Returns false when the email is throttled.
  */
-async function readIssuanceTimestamps(email: string): Promise<number[]> {
-  if (firebaseAvailable) {
-    const doc = await db.collection('authOTPIssuances').doc(email).get();
-    const raw = (doc.exists ? (doc.data()?.timestamps as unknown) : []) ?? [];
-    return Array.isArray(raw) ? raw.filter((t): t is number => typeof t === 'number') : [];
-  }
-  return memIssueLog.get(email) ?? [];
-}
-
-async function canIssueOTP(email: string): Promise<boolean> {
-  const now = Date.now();
-  const all = await readIssuanceTimestamps(email);
-  const fresh = all.filter((t) => now - t < OTP_ISSUE_WINDOW_MS);
-  return fresh.length < OTP_ISSUE_MAX;
-}
-
-async function recordIssuance(email: string): Promise<void> {
-  const now = Date.now();
-  const all = await readIssuanceTimestamps(email);
-  const fresh = all.filter((t) => now - t < OTP_ISSUE_WINDOW_MS);
-  fresh.push(now);
-
-  if (firebaseAvailable) {
-    await db
-      .collection('authOTPIssuances')
-      .doc(email)
-      .set({
-        timestamps: fresh,
-        updatedAt: new Date(),
-        expiresAt: new Date(now + OTP_ISSUE_WINDOW_MS),
-      });
-    return;
-  }
-  memIssueLog.set(email, fresh);
-}
-
-async function storeOTP(email: string, code: string): Promise<void> {
+async function issueOTPAtomically(email: string, code: string): Promise<boolean> {
   const normalizedEmail = email.toLowerCase().trim();
-  const expiresAt = Date.now() + OTP_TTL;
-  const hash = hashOTP(code, normalizedEmail);
+  return withEmailLock(normalizedEmail, async () => {
+    const now = Date.now();
+    const expiresAt = now + OTP_TTL;
+    const hash = hashOTP(code, normalizedEmail);
 
-  if (firebaseAvailable) {
-    await db
-      .collection('authOTPs')
-      .doc(normalizedEmail)
-      .set({
-        hash,
-        expiresAt: new Date(expiresAt),
-        attempts: 0,
-        createdAt: new Date(),
+    if (firebaseAvailable) {
+      const issueRef = db.collection('authOTPIssuances').doc(normalizedEmail);
+      const otpRef = db.collection('authOTPs').doc(normalizedEmail);
+      return db.runTransaction<boolean>(async (tx) => {
+        const issueDoc = await tx.get(issueRef);
+        const data = issueDoc.exists ? issueDoc.data()! : {};
+        const raw = Array.isArray(data.timestamps) ? data.timestamps : [];
+        const fresh = raw.filter(
+          (t: unknown): t is number => typeof t === 'number' && now - t < OTP_ISSUE_WINDOW_MS
+        );
+        if (fresh.length >= OTP_ISSUE_MAX) return false;
+        fresh.push(now);
+        const attempts = freshAttempts(
+          typeof data.attempts === 'number' ? data.attempts : 0,
+          typeof data.attemptWindowStart === 'number' ? data.attemptWindowStart : 0,
+          now
+        );
+        const attemptWindowStart =
+          typeof data.attemptWindowStart === 'number' &&
+          now - data.attemptWindowStart < OTP_ISSUE_WINDOW_MS
+            ? data.attemptWindowStart
+            : now;
+        tx.set(issueRef, {
+          timestamps: fresh,
+          attempts,
+          attemptWindowStart,
+          updatedAt: new Date(),
+          expiresAt: new Date(now + OTP_ISSUE_WINDOW_MS),
+        });
+        tx.set(otpRef, {
+          hash,
+          expiresAt: new Date(expiresAt),
+          attempts,
+          createdAt: new Date(),
+        });
+        return true;
       });
-  } else {
+    }
+
+    const all = memIssueLog.get(normalizedEmail) ?? [];
+    const fresh = all.filter((t) => now - t < OTP_ISSUE_WINDOW_MS);
+    if (fresh.length >= OTP_ISSUE_MAX) return false;
+    fresh.push(now);
+    memIssueLog.set(normalizedEmail, fresh);
+    const budget = memAttemptBudget.get(normalizedEmail);
+    const attempts = freshAttempts(budget?.attempts ?? 0, budget?.windowStart ?? 0, now);
+    if (!budget || now - budget.windowStart >= OTP_ISSUE_WINDOW_MS) {
+      memAttemptBudget.set(normalizedEmail, { attempts, windowStart: now });
+    }
     memOtps.set(normalizedEmail, {
       hash,
       expiresAt,
-      attempts: 0,
-      issuedAt: Date.now(),
+      attempts,
+      issuedAt: now,
     });
-  }
+    return true;
+  });
 }
 
 async function verifyOTP(email: string, code: string): Promise<boolean> {
@@ -164,12 +198,21 @@ async function verifyOTP(email: string, code: string): Promise<boolean> {
     // let concurrent verify requests each observe the same `attempts` value and
     // all slip past the `>= 5` gate, diluting the per-OTP brute-force cap.
     // Running it in a transaction serialises those attempts.
+    const budgetRef = db.collection('authOTPIssuances').doc(normalizedEmail);
     return db.runTransaction<boolean>(async (tx) => {
       const doc = await tx.get(ref);
+      const budgetDoc = await tx.get(budgetRef);
       if (!doc.exists) return false;
 
       const data = doc.data()!;
-      if (data.attempts >= 5) {
+      const budget = budgetDoc.exists ? budgetDoc.data()! : {};
+      const now = Date.now();
+      const attempts = freshAttempts(
+        typeof budget.attempts === 'number' ? budget.attempts : (data.attempts ?? 0),
+        typeof budget.attemptWindowStart === 'number' ? budget.attemptWindowStart : 0,
+        now
+      );
+      if (attempts >= OTP_VERIFY_MAX) {
         tx.delete(ref);
         return false;
       }
@@ -182,26 +225,61 @@ async function verifyOTP(email: string, code: string): Promise<boolean> {
       // 5 min (OTP TTL) post-deploy.
       const stored: string | undefined = data.hash ?? data.code;
       if (!stored || !constantTimeEqual(stored, data.hash ? candidate : code)) {
-        tx.update(ref, { attempts: (data.attempts ?? 0) + 1 });
+        const nextAttempts = attempts + 1;
+        const windowStart =
+          typeof budget.attemptWindowStart === 'number' &&
+          now - budget.attemptWindowStart < OTP_ISSUE_WINDOW_MS
+            ? budget.attemptWindowStart
+            : now;
+        tx.update(ref, { attempts: nextAttempts });
+        tx.set(
+          budgetRef,
+          {
+            timestamps: Array.isArray(budget.timestamps) ? budget.timestamps : [],
+            attempts: nextAttempts,
+            attemptWindowStart: windowStart,
+            updatedAt: new Date(),
+          },
+          { merge: true }
+        );
         return false;
       }
 
       tx.delete(ref);
+      tx.set(
+        budgetRef,
+        {
+          attempts: 0,
+          attemptWindowStart: now,
+          updatedAt: new Date(),
+        },
+        { merge: true }
+      );
       return true;
     });
   }
 
   const entry = memOtps.get(normalizedEmail);
   if (!entry) return false;
-  if (entry.attempts >= 5 || Date.now() > entry.expiresAt) {
+  const now = Date.now();
+  const budget = memAttemptBudget.get(normalizedEmail);
+  const attempts = freshAttempts(budget?.attempts ?? entry.attempts, budget?.windowStart ?? 0, now);
+  if (attempts >= OTP_VERIFY_MAX || Date.now() > entry.expiresAt) {
     memOtps.delete(normalizedEmail);
     return false;
   }
   if (!constantTimeEqual(entry.hash, candidate)) {
-    entry.attempts++;
+    const next = attempts + 1;
+    entry.attempts = next;
+    memAttemptBudget.set(normalizedEmail, {
+      attempts: next,
+      windowStart:
+        budget && now - budget.windowStart < OTP_ISSUE_WINDOW_MS ? budget.windowStart : now,
+    });
     return false;
   }
   memOtps.delete(normalizedEmail);
+  memAttemptBudget.delete(normalizedEmail);
   return true;
 }
 
@@ -350,14 +428,11 @@ circleAuthRoutes.post('/register', async (c) => {
     // Per-email issuance cap — prevents email bombing + verifier brute-force
     // via repeated re-issues. Return 200 with the same success shape so the
     // response doesn't double as an account-existence oracle.
-    if (!(await canIssueOTP(email))) {
+    const otp = generateOTP();
+    if (!(await issueOTPAtomically(email, otp))) {
       recordAuthEvent('circle_register', 'failure');
       return c.json({ ok: true, email, throttled: true });
     }
-
-    const otp = generateOTP();
-    await storeOTP(email, otp);
-    await recordIssuance(email);
 
     // Dev/test: log the OTP and echo it in the response so we can drive the
     // flow without an email provider during local work + vitest.

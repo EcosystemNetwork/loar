@@ -59,6 +59,10 @@ export const API_KEY_SCOPES = {
   'universes.license':
     'Buy universe licenses and report royalties (you pay on-chain from your wallet)',
 
+  // Claim a gasless agents.loar.eth subname. Irreversible identity write —
+  // not part of the default hosted MCP key.
+  'ens.claim': 'Claim an agents.loar.eth subname for an AI agent you own',
+
   // Payments — moves USDC out of the PLATFORM signer on Arc (arc.pay).
   // Never granted to self-registered agent keys; agents pay from their own
   // wallet over x402 instead.
@@ -129,6 +133,8 @@ export const MCP_HOSTED_PRIVILEGED_SCOPES: ApiKeyScope[] = [
   'marketplace.list',
   'payments.arc',
   'payments.swap',
+  'ens.claim',
+  'universes.license',
 ];
 
 const HOSTED_OAUTH_SCOPES = new Set(['mcp', 'mcp_privileged']);

@@ -429,6 +429,10 @@ contract CreditManagerTest is Test {
         credits.createPackage("Starter", 100, 0.01 ether, 50e18, 10);
 
         vm.prank(user);
+        credits.checkpointHolderDiscount(address(discountToken));
+        vm.roll(block.number + 1);
+
+        vm.prank(user);
         credits.purchaseWithEth{value: 0.01 ether}(0, address(discountToken));
 
         // 100 base + 10 bonus + 5% of 100 = 5 discount bonus = 115
@@ -513,6 +517,10 @@ contract CreditManagerTest is Test {
         credits.createPackage("Starter", 100, 0.01 ether, 50e18, 10);
 
         // bonus = 10 (package) + 5 (5% holder discount) = 15
+        vm.prank(user);
+        credits.checkpointHolderDiscount(address(discountToken));
+        vm.roll(block.number + 1);
+
         vm.expectEmit(true, true, false, true, address(credits));
         emit CreditManager.CreditsPurchasedWithEth(user, 0, 100, 15, 0.01 ether);
 
@@ -531,6 +539,10 @@ contract CreditManagerTest is Test {
 
         vm.prank(platform);
         credits.createPackage("Starter", 200, 0.02 ether, 100e18, 20);
+
+        vm.prank(user);
+        credits.checkpointHolderDiscount(address(discountToken));
+        vm.roll(block.number + 1);
 
         vm.prank(user);
         credits.purchaseWithEth{value: 0.02 ether}(0, address(discountToken));

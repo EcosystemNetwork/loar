@@ -224,9 +224,8 @@ contract TalentAgentRegistry is
         if (a.agent == address(0)) revert UnknownAgreement();
         if (!a.active) revert InactiveAgreement();
 
-        uint256 agentAmount = (grossAmount * a.commissionBps) / 10_000;
-        uint256 platformAmount = (grossAmount * platformFeeBps) / 10_000;
-        uint256 creatorAmount = grossAmount - agentAmount - platformAmount;
+        (uint256 agentAmount, uint256 platformAmount, uint256 creatorAmount) =
+            _split(a.commissionBps, grossAmount);
 
         a.totalGrossRouted += grossAmount;
         a.totalAgentEarned += agentAmount;
@@ -262,9 +261,8 @@ contract TalentAgentRegistry is
         if (a.agent == address(0)) revert UnknownAgreement();
         if (!a.active) revert InactiveAgreement();
 
-        uint256 agentAmount = (grossAmount * a.commissionBps) / 10_000;
-        uint256 platformAmount = (grossAmount * platformFeeBps) / 10_000;
-        uint256 creatorAmount = grossAmount - agentAmount - platformAmount;
+        (uint256 agentAmount, uint256 platformAmount, uint256 creatorAmount) =
+            _split(a.commissionBps, grossAmount);
 
         a.totalGrossRouted += grossAmount;
         a.totalAgentEarned += agentAmount;
@@ -302,9 +300,7 @@ contract TalentAgentRegistry is
     {
         Agreement memory a = agreements[agreementId];
         if (a.agent == address(0)) revert UnknownAgreement();
-        agentAmount = (grossAmount * a.commissionBps) / 10_000;
-        platformAmount = (grossAmount * platformFeeBps) / 10_000;
-        creatorAmount = grossAmount - agentAmount - platformAmount;
+        (agentAmount, platformAmount, creatorAmount) = _split(a.commissionBps, grossAmount);
     }
 
     // ── Internal ────────────────────────────────────────────────────────
@@ -313,5 +309,22 @@ contract TalentAgentRegistry is
         if (amount == 0) return;
         (bool ok,) = to.call{value: amount}("");
         if (!ok) revert TransferFailed();
+    }
+
+    /// @dev Combined agent + platform take is clamped to `MAX_COMBINED_BPS` so a
+    ///      later `setPlatformFeeBps` increase cannot zero out the creator on
+    ///      agreements registered under a lower platform fee.
+    function _split(uint16 commissionBps, uint256 grossAmount)
+        internal
+        view
+        returns (uint256 agentAmount, uint256 platformAmount, uint256 creatorAmount)
+    {
+        uint16 feeBps = platformFeeBps;
+        if (uint256(commissionBps) + uint256(feeBps) > MAX_COMBINED_BPS) {
+            feeBps = MAX_COMBINED_BPS - commissionBps;
+        }
+        agentAmount = (grossAmount * commissionBps) / 10_000;
+        platformAmount = (grossAmount * feeBps) / 10_000;
+        creatorAmount = grossAmount - agentAmount - platformAmount;
     }
 }

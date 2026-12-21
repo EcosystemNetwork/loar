@@ -243,12 +243,14 @@ contract LaunchpadStaking is
         Tier oldTier = s.tier;
 
         // STAKE-01 fix: Update stakedAt on each deposit using weighted average
-        // to prevent lock-period bypass via small seed deposits
+        // to prevent lock-period bypass via small seed deposits. Clamp the
+        // previous timestamp so a long-aged seed cannot absorb a large top-up
+        // and immediately unlock the combined balance.
         if (s.stakedAt == 0) {
             s.stakedAt = block.timestamp;
         } else {
-            // Weighted average: new stakedAt = (oldAmount * oldStakedAt + newAmount * now) / totalAmount
-            s.stakedAt = (s.amount * s.stakedAt + amount * block.timestamp) / (s.amount + amount);
+            uint256 oldStakedAt = _lockClampedStakedAt(s.stakedAt);
+            s.stakedAt = (s.amount * oldStakedAt + amount * block.timestamp) / (s.amount + amount);
         }
 
         s.amount += amount;
@@ -341,13 +343,15 @@ contract LaunchpadStaking is
         }
 
         // STAKE-01 fix: Update stakedAt on each deposit using weighted average
-        // to prevent lock-period bypass via small seed deposits
+        // to prevent lock-period bypass via small seed deposits. Clamp the
+        // previous timestamp so a long-aged seed cannot absorb a large top-up
+        // and immediately unlock the combined balance.
         if (us.stakedAt == 0) {
             us.stakedAt = block.timestamp;
         } else {
-            // Weighted average: new stakedAt = (oldAmount * oldStakedAt + newAmount * now) / totalAmount
+            uint256 oldStakedAt = _lockClampedStakedAt(us.stakedAt);
             us.stakedAt =
-                (us.amount * us.stakedAt + amount * block.timestamp) / (us.amount + amount);
+                (us.amount * oldStakedAt + amount * block.timestamp) / (us.amount + amount);
         }
 
         us.amount += amount;
@@ -622,10 +626,12 @@ contract LaunchpadStaking is
     /// @notice Hard floor for the per-distribution cap (bps of pool). SC-3:
     ///         was previously admin-settable to 0, which enabled a mempool
     ///         sandwich: stake 1 wei, wait for a large distribution, claim,
-    ///         and unstake paying only the flat penalty. Clamping the minimum
-    ///         to 100 bps (1% of pool) guarantees a sandwicher cannot absorb
-    ///         more than that fraction in one shot.
-    uint16 public constant MIN_MAX_REWARD_BPS = 100; // 1%
+    ///         and unstake paying only the flat penalty. 100 bps is the
+    ///         *minimum allowed cap*, not a ceiling — `setDistributionGuard`
+    ///         still accepts values up to `MAX_MAX_REWARD_BPS`.
+    uint16 public constant MIN_MAX_REWARD_BPS = 100; // 1% floor
+    /// @notice Hard ceiling for the per-distribution cap (bps of pool).
+    uint16 public constant MAX_MAX_REWARD_BPS = 10_000; // 100%
     /// @notice Hard floor for per-pool distribution cooldown. SC-3: admin could
     ///         previously set this to 0. We now require at least a 1-block
     ///         gap so two distributions can never land in the same block as
@@ -646,7 +652,7 @@ contract LaunchpadStaking is
         onlyOwner
     {
         require(newMaxRewardBps >= MIN_MAX_REWARD_BPS, "Max bps below floor");
-        require(newMaxRewardBps <= 10_000, "Max bps > 100%");
+        require(newMaxRewardBps <= MAX_MAX_REWARD_BPS, "Max bps > 100%");
         require(newMinInterval >= MIN_DISTRIBUTION_INTERVAL_FLOOR, "Interval below floor");
         require(newMinInterval <= 100_000, "Interval too large");
         minDistributionInterval = newMinInterval;
@@ -674,4 +680,12 @@ contract LaunchpadStaking is
     ///      `maxRewardBpsPerDistribution` which sits alone in its own slot (1)
     ///      because the trailing field is the gap array.
     uint256[45] private __gap;
+
+    /// @dev Keep a top-up from washing out the lock: treat an aged deposit as
+    ///      if it were staked `minLockPeriod` ago, so the weighted average
+    ///      cannot land at or before `now - minLockPeriod`.
+    function _lockClampedStakedAt(uint256 oldStakedAt) internal view returns (uint256) {
+        uint256 lockFloor = block.timestamp > minLockPeriod ? block.timestamp - minLockPeriod : 0;
+        return oldStakedAt < lockFloor ? lockFloor : oldStakedAt;
+    }
 }

@@ -9,7 +9,8 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { router, publicProcedure, protectedProcedure } from '../../lib/trpc';
+import { router, publicProcedure, protectedProcedure, requirePermission } from '../../lib/trpc';
+import { db, firebaseAvailable } from '../../lib/firebase';
 import {
   lookupAddress,
   lookupAddressProfile,
@@ -22,6 +23,7 @@ import {
   listAgentSubnamesByOwner,
   agentParentName,
   isValidLabel,
+  isReservedLabel,
   normalizeLabel,
 } from '../../lib/ens-agent-registry';
 
@@ -33,6 +35,22 @@ function requireEvmAddress(address: string | undefined): string {
     throw new TRPCError({ code: 'BAD_REQUEST', message: 'This account has no EVM address.' });
   }
   return address;
+}
+
+async function requireOwnedAgent(uid: string, aiAgentId: string): Promise<void> {
+  if (!firebaseAvailable || !db) {
+    throw new TRPCError({
+      code: 'PRECONDITION_FAILED',
+      message: 'Agent ownership cannot be verified.',
+    });
+  }
+  const doc = await db.collection('aiAgents').doc(aiAgentId).get();
+  if (!doc.exists || doc.data()?.createdByUid !== uid) {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: 'AI agent not found or not owned by caller.',
+    });
+  }
 }
 
 export const ensRouter = router({
@@ -71,6 +89,7 @@ export const ensRouter = router({
    * discoverable by ENS.
    */
   claimAgentSubname: protectedProcedure
+    .use(requirePermission('ens.claim'))
     .input(
       z.object({
         label: z.string().min(1).max(63),
@@ -78,7 +97,11 @@ export const ensRouter = router({
         description: z.string().max(500).optional(),
         avatar: z.string().url().optional(),
         /** MCP endpoint the agent is reachable at (ENSIP-26 agent-endpoint[mcp]). */
-        mcpEndpoint: z.string().url().optional(),
+        mcpEndpoint: z
+          .string()
+          .url()
+          .refine((u) => u.startsWith('https://'), 'MCP endpoint must be https')
+          .optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -89,6 +112,10 @@ export const ensRouter = router({
           message: 'Label must be 1–63 chars of a–z, 0–9, hyphen (not leading/trailing).',
         });
       }
+      if (isReservedLabel(label)) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: `Subname "${label}" is reserved.` });
+      }
+      await requireOwnedAgent(ctx.user.uid, input.aiAgentId);
       const address = requireEvmAddress(ctx.user.address);
       const mcp =
         input.mcpEndpoint ??

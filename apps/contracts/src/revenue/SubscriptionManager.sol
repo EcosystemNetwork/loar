@@ -62,6 +62,11 @@ contract SubscriptionManager is
     // Universe creator receives revenue
     mapping(uint256 => address) public universeCreators;
 
+    /// @notice Price per month actually paid for the current subscription.
+    ///         Upgrade proration uses this snapshot so a later `configureTier`
+    ///         price hike cannot revalue already-paid remaining time.
+    mapping(address => mapping(uint256 => uint256)) public pricePerMonthPaid;
+
     event TierConfigured(uint256 indexed universeId, SubscriptionTier tier, uint256 pricePerMonth);
     event TierDeactivated(uint256 indexed universeId, SubscriptionTier tier);
     event Subscribed(
@@ -81,6 +86,7 @@ contract SubscriptionManager is
     error TransferFailed();
     error FeeTooHigh();
     error TierDowngradeNotAllowed();
+    error PriceNotMonotonic();
 
     uint16 public constant MAX_FEE_BPS = 5000;
 
@@ -168,6 +174,7 @@ contract SubscriptionManager is
         }
         // SUB-02: Price cap to prevent abusive pricing
         require(pricePerMonth <= 100 ether, "Price too high");
+        _assertMonotonicPrice(universeId, tier, pricePerMonth);
 
         tierConfigs[universeId][tier] = TierConfig({
             pricePerMonth: pricePerMonth,
@@ -239,15 +246,20 @@ contract SubscriptionManager is
                 startTime = sub.expiresAt;
             } else {
                 // SUB-04: Tier upgrade — prorate remaining old-tier value into
-                // equivalent seconds at the new tier's price. Prevents gifting
-                // free premium time (e.g. 25 days BASIC + 30 days paid PREMIUM
-                // previously yielded ~55 days PREMIUM for one month's price).
-                // Downgrades are blocked above, so new tier price is strictly higher.
-                TierConfig storage oldCfg = tierConfigs[universeId][sub.tier];
+                // equivalent seconds at the new tier's price. Use the price the
+                // subscriber actually paid, not the live `configureTier` price,
+                // and never credit more new-tier time than the remaining old-tier
+                // duration (covers inverted live prices).
                 uint256 remainingSecs = sub.expiresAt - block.timestamp;
-                if (pricePerMonth > 0) {
-                    startTime =
-                        block.timestamp + (remainingSecs * oldCfg.pricePerMonth) / pricePerMonth;
+                uint256 paidPrice = pricePerMonthPaid[msg.sender][universeId];
+                if (paidPrice == 0) {
+                    // Legacy subscriptions written before the snapshot existed.
+                    paidPrice = tierConfigs[universeId][sub.tier].pricePerMonth;
+                }
+                if (pricePerMonth > 0 && paidPrice > 0) {
+                    uint256 creditedSecs = (remainingSecs * paidPrice) / pricePerMonth;
+                    if (creditedSecs > remainingSecs) creditedSecs = remainingSecs;
+                    startTime = block.timestamp + creditedSecs;
                 }
                 // If new tier is free-priced (shouldn't happen given downgrade
                 // guard), the upgrade simply begins at block.timestamp.
@@ -280,6 +292,7 @@ contract SubscriptionManager is
             expiresAt: expiry,
             autoRenew: true
         });
+        pricePerMonthPaid[msg.sender][universeId] = pricePerMonth;
 
         // Route only totalPrice through PaymentRouter (not full msg.value)
         if (totalPrice > 0) {
@@ -324,6 +337,23 @@ contract SubscriptionManager is
         return (sub.tier, sub.expiresAt, sub.expiresAt > block.timestamp, sub.autoRenew);
     }
 
-    /// @dev Reserved storage gap for future upgrades (M4)
-    uint256[50] private __gap;
+    /// @dev Higher active tiers must not be cheaper than lower active tiers.
+    ///      Inverted prices would otherwise let an upgrade mint extra time.
+    function _assertMonotonicPrice(uint256 universeId, SubscriptionTier tier, uint256 pricePerMonth)
+        internal
+        view
+    {
+        uint8 t = uint8(tier);
+        for (uint8 i = 0; i < 4; i++) {
+            if (i == t) continue;
+            TierConfig storage other = tierConfigs[universeId][SubscriptionTier(i)];
+            if (!other.active) continue;
+            if (i < t && pricePerMonth < other.pricePerMonth) revert PriceNotMonotonic();
+            if (i > t && pricePerMonth > other.pricePerMonth) revert PriceNotMonotonic();
+        }
+    }
+
+    /// @dev Reserved storage gap for future upgrades (M4).
+    ///      Reduced 50 → 49 for `pricePerMonthPaid`.
+    uint256[49] private __gap;
 }

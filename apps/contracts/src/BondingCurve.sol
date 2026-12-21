@@ -239,6 +239,13 @@ contract BondingCurve is IBondingCurve, ReentrancyGuard {
 
         // Calculate actual cost for the tokens bought (may be less than msg.value if capped)
         uint256 actualCost = _getCostForTokens(tokensBought, _tokensSold);
+        // Independent floor rounding in `_getTokensForEth` and `_getCostForTokens`
+        // can mint a dust amount for `actualCost == 0` (e.g. `buy{value: 1 wei}`
+        // at `tokensSold == 0`). Charge at least 1 wei whenever tokens are sold.
+        if (tokensBought > 0 && actualCost == 0) {
+            actualCost = 1;
+        }
+        if (actualCost > msg.value) revert ZeroAmount();
 
         tokensSold = _tokensSold + tokensBought;
         ethRaised += actualCost;

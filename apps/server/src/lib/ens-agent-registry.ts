@@ -34,6 +34,34 @@ export interface AgentSubname {
 
 const LABEL_RE = /^[a-z0-9-]{1,63}$/;
 
+/** Official / brand labels that must not be first-come squat targets. */
+export const RESERVED_AGENT_LABELS = new Set([
+  'admin',
+  'administrator',
+  'support',
+  'official',
+  'loar',
+  'team',
+  'help',
+  'security',
+  'staff',
+  'mod',
+  'moderator',
+  'root',
+  'system',
+  'api',
+  'www',
+  'mail',
+  'mcp',
+  'agent',
+  'agents',
+  'owner',
+  'platform',
+]);
+
+/** Cap on distinct labels one owner may hold, to slow dictionary squatting. */
+export const MAX_AGENT_SUBNAMES_PER_OWNER = 10;
+
 export function normalizeLabel(label: string): string {
   return label.trim().toLowerCase();
 }
@@ -42,8 +70,17 @@ export function isValidLabel(label: string): boolean {
   return LABEL_RE.test(label) && !label.startsWith('-') && !label.endsWith('-');
 }
 
+export function isReservedLabel(label: string): boolean {
+  return RESERVED_AGENT_LABELS.has(normalizeLabel(label));
+}
+
 const col = () => (firebaseAvailable ? db.collection('ensAgentSubnames') : null);
 const mem = new Map<string, AgentSubname>();
+
+/** Test helper: clear the in-memory registry between cases. */
+export function resetAgentSubnameMemory(): void {
+  mem.clear();
+}
 
 /**
  * Claim/update an agent subname. Idempotent per (label): re-registering the
@@ -61,10 +98,22 @@ export async function registerAgentSubname(input: {
   if (!isValidLabel(label)) {
     throw new Error('Label must be 1–63 chars of a–z, 0–9, hyphen (not leading/trailing).');
   }
+  if (isReservedLabel(label)) {
+    throw new Error(`Subname "${label}" is reserved.`);
+  }
 
   const existing = await getAgentSubname(label);
   if (existing && existing.ownerUid.toLowerCase() !== input.ownerUid.toLowerCase()) {
     throw new Error(`Subname "${label}" is already claimed.`);
+  }
+
+  if (!existing) {
+    const owned = await listAgentSubnamesByOwner(input.ownerUid);
+    if (owned.length >= MAX_AGENT_SUBNAMES_PER_OWNER) {
+      throw new Error(
+        `Each account may claim at most ${MAX_AGENT_SUBNAMES_PER_OWNER} agent subnames.`
+      );
+    }
   }
 
   const now = new Date();

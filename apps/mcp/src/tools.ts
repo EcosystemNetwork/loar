@@ -58,6 +58,9 @@ export const PRIVILEGED_HOSTED_TOOL_NAMES = [
   'loar_create_api_key',
   'loar_mint_content_nft',
   'loar_create_listing',
+  'loar_ens_claim_agent_subname',
+  'loar_universe_buy_license',
+  'loar_universe_delete_webhook',
 ] as const;
 
 const PRIVILEGED_HOSTED_TOOLS = new Set<string>(PRIVILEGED_HOSTED_TOOL_NAMES);

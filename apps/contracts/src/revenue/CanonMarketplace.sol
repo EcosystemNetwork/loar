@@ -389,6 +389,9 @@ contract CanonMarketplace is
     {
         Submission storage sub = submissions[submissionId];
         if (sub.status != SubmissionStatus.ACCEPTED) revert InvalidStatus();
+        // A license record is the access credential. Zero-value calls must not
+        // mint one — the web client already requires a fee greater than zero.
+        if (msg.value == 0) revert InsufficientFee();
 
         licenseId = nextLicenseId++;
         licenses[licenseId] = CanonLicense({

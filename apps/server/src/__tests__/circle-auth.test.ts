@@ -53,7 +53,7 @@ async function loadApp() {
 // `register` → `verify-otp`. For these tests we track OTP docs in a real Map.
 function installOtpStore() {
   const otpStore = new Map<string, any>();
-  const issuanceLog: number[] = [];
+  const issuanceDocs = new Map<string, any>();
   const userAccountDocs = new Map<string, any>();
 
   (db as any).collection = vi.fn().mockImplementation((name: string) => {
@@ -85,16 +85,15 @@ function installOtpStore() {
       };
     }
     if (name === 'authOTPIssuances') {
-      // Single-doc-per-email shape: { timestamps: number[] }
       return {
-        doc: (_id: string) => ({
-          get: vi.fn().mockImplementation(async () => ({
-            exists: issuanceLog.length > 0,
-            data: () => ({ timestamps: issuanceLog }),
-          })),
-          set: vi.fn().mockImplementation(async (val: any) => {
-            issuanceLog.length = 0;
-            if (Array.isArray(val.timestamps)) issuanceLog.push(...val.timestamps);
+        doc: (id: string) => ({
+          get: vi.fn().mockImplementation(async () => {
+            const val = issuanceDocs.get(id);
+            return { exists: !!val, data: () => val };
+          }),
+          set: vi.fn().mockImplementation(async (val: any, opts?: { merge?: boolean }) => {
+            const prev = opts?.merge ? (issuanceDocs.get(id) ?? {}) : {};
+            issuanceDocs.set(id, { ...prev, ...val });
           }),
         }),
       };
@@ -143,13 +142,13 @@ function installOtpStore() {
   (db as any).runTransaction = vi.fn().mockImplementation(async (fn: any) =>
     fn({
       get: (ref: any) => ref.get(),
-      set: (ref: any, data: any) => ref.set(data),
+      set: (ref: any, data: any, opts?: any) => ref.set(data, opts),
       update: (ref: any, data: any) => ref.update(data),
       delete: (ref: any) => ref.delete(),
     })
   );
 
-  return { otpStore, issuanceLog, userAccountDocs };
+  return { otpStore, issuanceDocs, userAccountDocs };
 }
 
 describe('/auth/circle/register + verify-otp', () => {
@@ -335,5 +334,73 @@ describe('/auth/circle/register + verify-otp', () => {
     expect(body.throttled).toBe(true);
     // Must NOT leak a new OTP when throttled
     expect(body._devOtp).toBeUndefined();
+  });
+
+  it('serializes concurrent issuance so the 3-per-window cap holds', async () => {
+    installOtpStore();
+    const app = await loadApp();
+    const email = 'race@example.com';
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        app.fetch(
+          new Request('http://x/auth/circle/register', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ email }),
+          })
+        )
+      )
+    );
+    const bodies = await Promise.all(results.map((r) => r.json()));
+    const issued = bodies.filter((b) => b._devOtp);
+    const throttled = bodies.filter((b) => b.throttled);
+    expect(issued).toHaveLength(3);
+    expect(throttled).toHaveLength(7);
+  });
+
+  it('does not reset the guess budget when a new OTP is issued', async () => {
+    installOtpStore();
+    const app = await loadApp();
+    const email = 'budget@example.com';
+
+    const first = await app.fetch(
+      new Request('http://x/auth/circle/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email }),
+      })
+    );
+    expect(first.status).toBe(200);
+
+    for (let i = 0; i < 5; i++) {
+      const wrong = await app.fetch(
+        new Request('http://x/auth/circle/verify-otp', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email, code: '000000' }),
+        })
+      );
+      expect(wrong.status).toBe(401);
+    }
+
+    const second = await app.fetch(
+      new Request('http://x/auth/circle/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email }),
+      })
+    );
+    const { _devOtp } = await second.json();
+    expect(_devOtp).toMatch(/^\d{6}$/);
+
+    const verify = await app.fetch(
+      new Request('http://x/auth/circle/verify-otp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email, code: _devOtp }),
+      })
+    );
+    expect(verify.status).toBe(401);
   });
 });
