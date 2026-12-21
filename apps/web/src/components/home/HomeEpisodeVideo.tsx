@@ -19,7 +19,8 @@ import { proxiedImage } from '@/utils/img-proxy';
  * the landing page has ~30 of these, almost none with a `thumbnailUrl`, and
  * mounting them all at once opened ~30 parallel multi-MB MP4 requests on first
  * paint. Until the first frame has decoded, the tile shows the poster (when
- * there is one) or a branded placeholder instead of a black box.
+ * there is one) or a branded placeholder instead of a black box. A failed
+ * load unmounts the video so the poster stays up.
  */
 export function HomeEpisodeVideo({
   videoUrl,
@@ -42,8 +43,14 @@ export function HomeEpisodeVideo({
   const wrapRef = useRef<HTMLDivElement>(null);
   const [nearView, setNearView] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
-  const resolved = useResolvedIpfsUrl(nearView ? videoUrl : undefined);
+  const [failed, setFailed] = useState(false);
+  const resolved = useResolvedIpfsUrl(nearView && !failed ? videoUrl : undefined);
   const poster = proxiedImage(thumbnailUrl) || undefined;
+
+  useEffect(() => {
+    setFailed(false);
+    setFrameReady(false);
+  }, [videoUrl]);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -85,7 +92,7 @@ export function HomeEpisodeVideo({
             <Film className="h-7 w-7 text-white/25 motion-safe:animate-pulse" />
           </div>
         ))}
-      {nearView && resolved && (
+      {nearView && resolved && !failed && (
         <video
           src={`${resolved}#t=${startTime}`}
           poster={poster}
@@ -96,6 +103,10 @@ export function HomeEpisodeVideo({
           playsInline
           preload={autoPlay ? 'auto' : 'metadata'}
           onLoadedData={() => setFrameReady(true)}
+          onError={() => {
+            setFailed(true);
+            setFrameReady(false);
+          }}
           onMouseEnter={
             hoverPlay && !autoPlay
               ? (e) => {

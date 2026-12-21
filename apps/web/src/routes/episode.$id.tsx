@@ -10,7 +10,7 @@ import { createFileRoute, Link, useParams } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { trpcClient } from '@/utils/trpc';
-import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
+import { getIpfsUrlCandidatesPreferred, resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 import { SmartImage } from '@/components/SmartImage';
 import { Button } from '@/components/ui/button';
 import {
@@ -137,18 +137,12 @@ function EpisodePlayer() {
   const [offlineBusy, setOfflineBusy] = useState(false);
   const canOffline = offlineSupported();
 
-  // When the active clip changes, load + play the new source. Browsers ignore
-  // autoplay on a fresh <video> in some configurations, so we explicitly call
-  // play() and swallow the rejection (e.g. iOS without user gesture).
+  // Reset the trim cursor when the clip changes. Do not call video.load()
+  // here: on first paint that aborts the request the element just started
+  // and, together with a part-list of extra <video> elements hitting the same
+  // gateway, leaves the player spinning at 0:00 until a hard reload.
   useEffect(() => {
     trimAdvanced.current = false;
-    if (viewMode !== 'clips') return;
-    const v = videoRef.current;
-    if (!v) return;
-    v.load();
-    v.play().catch(() => {
-      /* autoplay blocked — user can press play */
-    });
   }, [activeIndex, viewMode]);
 
   // Reset to the first clip whenever the episode itself changes.
@@ -231,6 +225,19 @@ function EpisodePlayer() {
     if (jump !== null) v.currentTime = jump;
   };
 
+  const activeClipForSource = clips[activeIndex];
+  const playbackSource =
+    viewMode === 'merged' && episode?.exportUrl ? episode.exportUrl : activeClipForSource?.videoUrl;
+  const playbackCandidates = useMemo(
+    () => getIpfsUrlCandidatesPreferred(playbackSource),
+    [playbackSource]
+  );
+  const [playbackIdx, setPlaybackIdx] = useState(0);
+  useEffect(() => {
+    setPlaybackIdx(0);
+  }, [playbackSource]);
+  const playbackSrc = playbackCandidates[playbackIdx];
+
   // Wait for the scene trims too, so playback never starts on the full file and then jumps.
   if (isLoading || sceneEventsLoading) {
     return (
@@ -266,7 +273,6 @@ function EpisodePlayer() {
     );
   }
 
-  const activeClip = clips[activeIndex];
   const universeName = universe?.name || `Universe ${(universeId ?? '').slice(0, 8)}`;
   const universeImage = universe?.image_url || universe?.imageURL || '';
 
@@ -291,25 +297,28 @@ function EpisodePlayer() {
           {/* Player + metadata */}
           <div>
             <div className="relative aspect-video rounded-2xl overflow-hidden bg-black ring-1 ring-white/10">
-              {viewMode === 'merged' && episode.exportUrl ? (
+              {playbackSrc ? (
                 <video
+                  key={playbackSrc}
                   ref={videoRef}
-                  src={resolveIpfsUrlPreferred(episode.exportUrl)}
-                  className="w-full h-full"
+                  src={playbackSrc}
+                  poster={universeImage || undefined}
+                  className="w-full h-full bg-black"
                   controls
                   playsInline
+                  preload="auto"
+                  autoPlay
+                  onEnded={viewMode === 'merged' ? undefined : handleClipEnded}
+                  onLoadedMetadata={viewMode === 'merged' ? undefined : handleLoadedMetadata}
+                  onTimeUpdate={viewMode === 'merged' ? undefined : handleTimeUpdate}
+                  onError={() => {
+                    setPlaybackIdx((i) => (i + 1 < playbackCandidates.length ? i + 1 : i));
+                  }}
                 />
               ) : (
-                <video
-                  ref={videoRef}
-                  src={resolveIpfsUrlPreferred(activeClip.videoUrl!)}
-                  className="w-full h-full"
-                  controls
-                  playsInline
-                  onEnded={handleClipEnded}
-                  onLoadedMetadata={handleLoadedMetadata}
-                  onTimeUpdate={handleTimeUpdate}
-                />
+                <div className="absolute inset-0 flex items-center justify-center text-sm text-white/60">
+                  This clip has no playable file.
+                </div>
               )}
             </div>
 
@@ -435,15 +444,14 @@ function EpisodePlayer() {
                     }`}
                   >
                     <div className="relative aspect-video w-24 flex-shrink-0 rounded-md overflow-hidden bg-muted">
-                      {c.videoUrl ? (
-                        <video
-                          src={resolveIpfsUrlPreferred(c.videoUrl)}
-                          muted
-                          preload="metadata"
-                          className="w-full h-full object-cover"
+                      {universeImage ? (
+                        <SmartImage
+                          src={universeImage}
+                          alt=""
+                          className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="absolute inset-0 bg-gradient-to-br from-amber-950/60 to-stone-950/60" />
+                        <div className="absolute inset-0 bg-gradient-to-br from-stone-800 to-stone-950" />
                       )}
                       {isActive && (
                         <div className="absolute inset-0 flex items-center justify-center bg-black/40">

@@ -31,10 +31,48 @@ import { Hono } from 'hono';
 import { db } from '../lib/firebase';
 import { getStripe } from '../routers/credits/stripe.routes';
 import { DEFAULT_PACKAGES } from '../routers/credits/credits.routes';
+import {
+  fulfillStripeSubscriptionCheckout,
+  getSubscriptionPeriod,
+  syncStripeSubscription,
+  tierForStripePrice,
+} from '../routers/platformSubscriptions/platformSubscriptions.routes';
 import { readVerificationSessionMetadata } from '../services/stripe-identity';
 import { gpuStore } from '../services/gpu-agent';
 
 export const stripeWebhookRoutes = new Hono();
+
+type PackageQuote = { credits: number; bonusCredits: number; fiatPriceUsd: number };
+
+/**
+ * Subscription id on an invoice. API 2025-03-31+ moved it to
+ * `parent.subscription_details.subscription`; older webhook versions carry
+ * a top-level `subscription`.
+ */
+export function invoiceSubscriptionId(invoice: any): string | null {
+  const ref = invoice?.parent?.subscription_details?.subscription ?? invoice?.subscription ?? null;
+  if (!ref) return null;
+  return typeof ref === 'string' ? ref : (ref.id ?? null);
+}
+
+/** Package terms recorded on the PaymentIntent by quoteMetadata, else the static package. */
+export function quotedPackage<T extends PackageQuote>(
+  base: T,
+  metadata: Record<string, string | undefined>
+): T {
+  const cents = Number(metadata.expectedAmountCents);
+  const credits = Number(metadata.credits);
+  const bonus = Number(metadata.bonusCredits);
+  if (!Number.isInteger(cents) || cents <= 0 || !Number.isInteger(credits) || credits <= 0) {
+    return base;
+  }
+  return {
+    ...base,
+    fiatPriceUsd: cents / 100,
+    credits,
+    bonusCredits: Number.isInteger(bonus) && bonus >= 0 ? bonus : 0,
+  };
+}
 
 stripeWebhookRoutes.post('/webhook', async (c) => {
   const stripeClient = getStripe();
@@ -61,6 +99,65 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
   } catch (err: any) {
     console.error('[Stripe Webhook] Signature verification failed:', err.message);
     return c.json({ error: 'Invalid signature' }, 400);
+  }
+
+  if (
+    event.type === 'checkout.session.completed' ||
+    event.type === 'checkout.session.async_payment_succeeded'
+  ) {
+    try {
+      // Unpaid (delayed-method) sessions return 'pending' and are granted on
+      // async_payment_succeeded instead.
+      await fulfillStripeSubscriptionCheckout(event.data.object);
+    } catch (err) {
+      console.error('[Stripe Webhook] Failed to fulfill subscription checkout:', err);
+      return c.json({ error: 'Failed to process' }, 500);
+    }
+  }
+
+  if (event.type === 'invoice.paid') {
+    const invoice = event.data.object;
+    const subId = invoiceSubscriptionId(invoice);
+    // The first invoice (subscription_create) is granted by the Checkout
+    // session; plan-change proration invoices grant nothing.
+    if (invoice.billing_reason === 'subscription_cycle' && subId) {
+      try {
+        const sub = await stripeClient.subscriptions.retrieve(subId);
+        const period = getSubscriptionPeriod(sub);
+        // Portal plan changes switch the price but not the metadata.
+        const plan = tierForStripePrice(sub.items?.data?.[0]?.price?.id);
+        await fulfillStripeSubscriptionCheckout({
+          id: `inv-${invoice.id}`,
+          mode: 'subscription',
+          customer: typeof sub.customer === 'string' ? sub.customer : (sub.customer?.id ?? null),
+          subscription: sub.id,
+          metadata: {
+            ...((sub.metadata ?? {}) as Record<string, string>),
+            ...(plan ?? {}),
+          },
+          periodStart: period.start,
+          periodEnd: period.end,
+        });
+      } catch (err) {
+        console.error('[Stripe Webhook] Failed to fulfill subscription renewal:', err);
+        return c.json({ error: 'Failed to process' }, 500);
+      }
+    }
+  }
+
+  if (
+    event.type === 'customer.subscription.updated' ||
+    event.type === 'customer.subscription.deleted'
+  ) {
+    try {
+      await syncStripeSubscription(
+        event.data.object,
+        event.type === 'customer.subscription.deleted'
+      );
+    } catch (err) {
+      console.error('[Stripe Webhook] Failed to sync subscription:', err);
+      return c.json({ error: 'Failed to process' }, 500);
+    }
   }
 
   if (event.type === 'payment_intent.succeeded') {
@@ -91,11 +188,15 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
     }
 
     try {
-      const pkg = DEFAULT_PACKAGES.find((p) => p.id === packageId);
-      if (!pkg) {
+      const basePkg = DEFAULT_PACKAGES.find((p) => p.id === packageId);
+      if (!basePkg) {
         console.error(`[Stripe Webhook] Unknown package: ${packageId}`);
         return c.json({ received: true, error: 'Unknown package' });
       }
+      // Grant the quote recorded on the intent at creation (live pricing at
+      // checkout time). Intents created before that metadata existed fall back
+      // to the static package.
+      const pkg = quotedPackage(basePkg, intent.metadata ?? {});
 
       // Defense-in-depth: never grant credits if the actual paid amount is less
       // than the package price. createPaymentIntent derives amount server-side,
