@@ -132,7 +132,7 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 
 ## Video generation
 
-**Unit:** USD per generation. ⚠️ = same ByteDance-needs-verification flag as image.
+**Unit:** USD per generation. Models marked *(per Ns)* bill per second: the price covers N seconds and longer clips scale linearly. ⚠️ = same ByteDance-needs-verification flag as image.
 
 | Model ID | Provider | Quality | Tier | Provider $/gen | Fiat $/gen | LOAR $/gen | Credits/gen | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -163,11 +163,11 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `minimax-hailuo-02-i2v` | minimax | standard | medium | $0.2800 | $0.3800 | $0.3500 | 38 | ✅ live |
 | `sora2-t2v` | fal | premium | high | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
 | `sora2-i2v` | fal | premium | high | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
-| `seedance2-fast-t2v` | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
-| `seedance2-fast-i2v` | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
-| `seedance2-fast-ref` | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
-| `seedance-2-0-fast-t2v` | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
-| `seedance-2-0-fast-i2v` | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
+| `seedance2-fast-t2v` (per 5s) | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
+| `seedance2-fast-i2v` (per 5s) | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
+| `seedance2-fast-ref` (per 5s) | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
+| `seedance-2-0-fast-t2v` (per 5s) | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
+| `seedance-2-0-fast-i2v` (per 5s) | bytedance | standard | low | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
 | `pollo-v2-5` | pollo | premium | medium | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
 | `pollo-hailuo-2-3` | pollo | standard | medium | $0.3000 | $0.4100 | $0.3800 | 41 | ✅ live |
 | `pollo-pixverse-v6` | pollo | standard | medium | $0.3500 | $0.4700 | $0.4400 | 47 | ✅ live |
@@ -182,19 +182,19 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `pollo-seedance-2-5` | pollo | premium | medium | $0.5000 | $0.6800 | $0.6300 | 68 | ✅ live |
 | `veo-31-lite-preview-google` | google | standard | low | $0.6000 | $0.8100 | $0.7500 | 81 | ✅ live |
 | `pollo-veo-3-1-fast` | pollo | standard | medium | $0.6000 | $0.8100 | $0.7500 | 81 | ✅ live |
-| `seedance2-t2v` | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
-| `seedance2-i2v` | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
-| `seedance2-ref` | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
-| `seedance-2-0-std-t2v` | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
-| `seedance-2-0-std-i2v` | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
+| `seedance2-t2v` (per 5s) | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
+| `seedance2-i2v` (per 5s) | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
+| `seedance2-ref` (per 5s) | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
+| `seedance-2-0-std-t2v` (per 5s) | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
+| `seedance-2-0-std-i2v` (per 5s) | bytedance | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
 | `pollo-kling-v4` | pollo | premium | medium | $0.7000 | $0.9500 | $0.8800 | 95 | ✅ live |
 | `sora-2-openai` | openai | premium | medium | $0.8000 | $1.0800 | $1.0000 | 108 | ✅ live |
 | `happy-horse-t2v` | fal | premium | medium | $0.8000 | $1.0800 | $1.0000 | 108 | ✅ live |
 | `happy-horse-i2v` | fal | premium | medium | $0.8000 | $1.0800 | $1.0000 | 108 | ✅ live |
 | `veo-31-fast-preview-google` | google | premium | medium | $0.9000 | $1.2200 | $1.1300 | 122 | ✅ live |
 | `pollo-magi-2` | pollo | premium | high | $0.9000 | $1.2200 | $1.1300 | 122 | ✅ live |
-| `seedance-2-0-fal-t2v` | fal | premium | medium | $1.0500 | $1.4200 | $1.3100 | 142 | 🔒 hidden |
-| `seedance-2-0-fal-i2v` | fal | premium | medium | $1.0500 | $1.4200 | $1.3100 | 142 | 🔒 hidden |
+| `seedance-2-0-fal-t2v` (per 5s) | fal | premium | medium | $1.0500 | $1.4200 | $1.3100 | 142 | 🔒 hidden |
+| `seedance-2-0-fal-i2v` (per 5s) | fal | premium | medium | $1.0500 | $1.4200 | $1.3100 | 142 | 🔒 hidden |
 | `veo-30-fast-google` | google | standard | medium | $1.2000 | $1.6200 | $1.5000 | 162 | 🚫 disabled |
 | `pollo-veo-3-1` | pollo | premium | high | $1.2000 | $1.6200 | $1.5000 | 162 | ✅ live |
 | `kling-v3-pro-t2v` | fal | premium | high | $1.6000 | $2.1600 | $2.0000 | 216 | ✅ live |

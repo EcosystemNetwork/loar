@@ -143,7 +143,7 @@ function buildVideoSection(): string {
   const rows = [...VIDEO_MODELS]
     .sort((a, b) => a.providerCostUsd - b.providerCostUsd)
     .map((m) => [
-      `\`${m.id}\``,
+      `\`${m.id}\`${m.pricedDurationSec ? ` (per ${m.pricedDurationSec}s)` : ''}`,
       m.provider,
       m.qualityTier,
       m.priceTier,
@@ -156,7 +156,7 @@ function buildVideoSection(): string {
   return [
     '## Video generation',
     '',
-    `**Unit:** USD per generation. ⚠️ = same ByteDance-needs-verification flag as image.`,
+    `**Unit:** USD per generation. Models marked *(per Ns)* bill per second: the price covers N seconds and longer clips scale linearly. ⚠️ = same ByteDance-needs-verification flag as image.`,
     '',
     table(
       [

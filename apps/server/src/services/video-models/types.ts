@@ -56,6 +56,12 @@ export interface VideoModelConfig {
   providerCostUsd: number; // actual cost to platform from provider
   fiatPriceUsd: number; // price at 35% margin (card/crypto)
   loarPriceUsd: number; // price at 25% margin ($LOAR payments)
+  /**
+   * Seconds of video the prices above cover, for providers that bill per
+   * second. A longer clip is charged proportionally (see priceForDuration).
+   * Unset means the price is per generation, whatever the duration.
+   */
+  pricedDurationSec?: number;
   isEnabled: boolean;
   isVisibleToUsers: boolean;
   /** True when the model is cataloged but not runnable yet (no provider credit). Shown in the UI as "Coming Soon" and excluded from dispatch. */

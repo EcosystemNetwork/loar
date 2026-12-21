@@ -40,6 +40,7 @@ import {
   type StoredMix,
 } from '../../services/ffmpeg/audio-mix';
 import { audioMixSchema } from './audio-mix.schema';
+import { priceForDuration } from '../../services/video-models/duration-pricing';
 
 /**
  * Minimal ABI for the EpisodeCanonized event so we can decode receipts
@@ -1995,7 +1996,7 @@ export const episodesRouter = router({
         if (!model) {
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'Selected model not found' });
         }
-        creditsPerClip = model.creditCost;
+        creditsPerClip = priceForDuration(model, input.clipDurationSec).creditCost;
       } else {
         const decision = routeModel({
           mode: 'text_to_video',
