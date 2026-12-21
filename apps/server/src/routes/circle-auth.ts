@@ -74,9 +74,6 @@ const memAttemptBudget = new Map<string, { attempts: number; windowStart: number
 // all observe the pre-write cap (CWE-362) on the in-memory path.
 const emailLocks = new Map<string, Promise<void>>();
 
-/** Exported for tests: number of emails with a lock held or queued. */
-export const pendingEmailLocks = () => emailLocks.size;
-
 async function withEmailLock<T>(email: string, fn: () => Promise<T>): Promise<T> {
   const prev = emailLocks.get(email) ?? Promise.resolve();
   let release!: () => void;
@@ -90,10 +87,13 @@ async function withEmailLock<T>(email: string, fn: () => Promise<T>): Promise<T>
     return await fn();
   } finally {
     release();
-    // Drop the entry unless a later caller has queued behind this one, or the
-    // map would keep one entry per email address forever.
     if (emailLocks.get(email) === tail) emailLocks.delete(email);
   }
+}
+
+/** Completed per-email locks are removed so distinct addresses cannot grow the map. */
+export function pendingEmailLockCount(): number {
+  return emailLocks.size;
 }
 
 function freshAttempts(attempts: number, windowStart: number, now: number): number {
