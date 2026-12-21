@@ -1,6 +1,14 @@
 name: GPU desktop app
-# Manual only: builds installers and keeps them as artifacts. Publishes nothing.
-on: workflow_dispatch
+# Builds unsigned installers and keeps them as artifacts. Makes no release.
+# Pushes to the feature branch build Windows only; a manual run builds all three.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/own-gpu-agent]
+    paths:
+      - 'apps/gpu-desktop/**'
+      - 'apps/cli/src/gpu*.ts'
+      - '.github/workflows/gpu-desktop.yml'
 permissions:
   contents: read
 jobs:
@@ -8,10 +16,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-latest, script: 'dist:linux' }
-          - { os: windows-latest, script: 'dist:win' }
-          - { os: macos-latest, script: 'dist:mac' }
+        include: >-
+          ${{ fromJSON(github.event_name == 'push'
+          && '[{"os":"windows-latest","script":"dist:win"}]'
+          || '[{"os":"ubuntu-latest","script":"dist:linux"},{"os":"windows-latest","script":"dist:win"},{"os":"macos-latest","script":"dist:mac"}]') }}
     runs-on: ${{ matrix.os }}
     defaults: { run: { working-directory: apps/gpu-desktop, shell: bash } }
     steps:
@@ -28,6 +36,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: loar-gpu-${{ matrix.os }}
+          if-no-files-found: error
+          retention-days: 14
           path: |
             apps/gpu-desktop/release/*.AppImage
             apps/gpu-desktop/release/*.exe
