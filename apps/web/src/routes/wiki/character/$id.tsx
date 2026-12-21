@@ -1,3 +1,7 @@
+/**
+ * /wiki/character/:id page: detail view for one NFT-collection character
+ * (image, traits, rarity rank, description).
+ */
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';

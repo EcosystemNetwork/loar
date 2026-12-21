@@ -146,7 +146,7 @@
 ### UNIVERSE-01: `setMedia`/`swapNodes` rewrites content without attribution update
 
 - **Sources**: B (L14), C (H-4)
-- **Status**: [x] FIXED — `setMedia` is now creator-only after a node becomes canon; admin can only edit non-canon nodes. `swapNodes` reverts if either node is canon. Canon content is immutable. `Universe.sol:267-297`.
+- **Status**: [x] FIXED — `setMedia` reverts once a node is canon, for the creator and the admin alike; before that, only those two can call it. `swapNodes` reverts if either node is canon. Canon content is immutable. `Universe.sol:267-297`.
 
 ### UNIVERSE-02: Canon flag inconsistent after `setCanon`
 

@@ -1,3 +1,7 @@
+/**
+ * Shared types for the sandbox generator: models, sizes, aspect ratios,
+ * generation kinds/modes and the option types derived from sandbox/constants.
+ */
 import {
   STYLE_PRESETS,
   RESTYLE_MODELS,

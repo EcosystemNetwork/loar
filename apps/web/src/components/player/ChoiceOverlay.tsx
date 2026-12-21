@@ -1,3 +1,7 @@
+/**
+ * Overlay shown at the end of a branching-player clip with the choices for
+ * what happens next; the canon path is marked.
+ */
 interface Choice {
   nodeId: number;
   label: string;

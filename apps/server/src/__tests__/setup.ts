@@ -82,7 +82,6 @@ vi.mock('../services/fal', () => ({
       status: 'completed',
     }),
     getStatus: vi.fn().mockResolvedValue({ status: 'completed' }),
-    getGenerationStatus: vi.fn().mockResolvedValue({ status: 'completed' }),
     checkConnection: vi.fn().mockResolvedValue({ connected: true }),
   },
 }));

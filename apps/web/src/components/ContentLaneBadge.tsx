@@ -1,3 +1,7 @@
+/**
+ * Badge showing a piece of content's lane (fan / original / licensed) and,
+ * when relevant, its review status.
+ */
 import { Badge } from '@/components/ui/badge';
 import { Sparkles, DollarSign, FileText, Clock, X, Lock } from 'lucide-react';
 

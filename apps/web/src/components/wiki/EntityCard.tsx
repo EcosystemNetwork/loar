@@ -1,3 +1,7 @@
+/**
+ * Card for one wiki entity (character, place, item, faction, ...). Shows its
+ * image, kind icon and summary, with bookmark (like) and report actions.
+ */
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

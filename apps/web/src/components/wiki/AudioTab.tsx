@@ -1,3 +1,7 @@
+/**
+ * Wiki "Audio" tab: searchable list of a universe's audio from the gallery
+ * (music, voice, sound effects) with inline playback.
+ */
 import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';

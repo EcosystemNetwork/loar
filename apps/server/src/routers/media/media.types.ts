@@ -1,3 +1,8 @@
+/**
+ * Types and allowed values for media attachments: media categories and
+ * sub-categories (textures, animations, images, 3D), target types (universe
+ * or entity), and the attachment record and its create/update inputs.
+ */
 export const MEDIA_CATEGORIES = [
   'image',
   'video',

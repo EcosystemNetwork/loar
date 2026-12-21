@@ -1,3 +1,7 @@
+/**
+ * Access checks for the MCP server's SSE (HTTP) listener: a bearer token is
+ * required unless the server is bound to loopback (localhost) for local dev.
+ */
 import { timingSafeEqual } from 'crypto';
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);

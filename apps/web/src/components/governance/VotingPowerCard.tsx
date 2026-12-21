@@ -1,3 +1,7 @@
+/**
+ * Card showing your governance token balance, voting power and who you've
+ * delegated to, for one universe.
+ */
 import { useReadContract } from 'wagmi';
 import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
 import { governanceErc20Abi } from '@loar/abis/generated';

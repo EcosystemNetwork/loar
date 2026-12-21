@@ -1,3 +1,4 @@
+/** Keyboard shortcuts cheat-sheet for the episode editor (press "?"). */
 import {
   Dialog,
   DialogContent,

@@ -1,3 +1,7 @@
+/**
+ * Dialog for writing and submitting a new governance proposal on a universe's
+ * Governor contract, then syncing it to the server so it shows up in lists.
+ */
 import { useState } from 'react';
 import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
 import { useMutation } from '@tanstack/react-query';
