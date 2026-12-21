@@ -1,3 +1,7 @@
+/**
+ * Header bell icon with unread-count badge (polled every 30s). Opens a
+ * dropdown of recent notifications and marks them read.
+ */
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { notificationTokenAddress } from '../../lib/notification-links';

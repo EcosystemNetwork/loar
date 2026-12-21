@@ -1,3 +1,7 @@
+/**
+ * Returns true when the screen is at least the given Tailwind breakpoint
+ * wide; updates on resize.
+ */
 import { useEffect, useState } from 'react';
 
 const BREAKPOINTS = {

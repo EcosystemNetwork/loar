@@ -1,3 +1,11 @@
+/**
+ * StorageManager: the one place the server stores files. Uploads to several
+ * providers (Pinata, Lighthouse, Firebase; order set by
+ * STORAGE_PROVIDER_PRIORITY), verifies the copies, retries failures in the
+ * background, and keeps a manifest per content hash in Firestore
+ * (`storageManifests`) so files can be resolved, downloaded or removed later.
+ * Use getStorageManager() to get the shared instance.
+ */
 import { db } from '../../lib/firebase';
 import type {
   StorageProvider,

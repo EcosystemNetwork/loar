@@ -1,3 +1,9 @@
+/**
+ * Drop-in <img> replacement used across the app. Lazy-loads, falls back
+ * through IPFS gateways on error, shows a skeleton or blurhash placeholder,
+ * reserves aspect ratio to avoid layout shift, and builds a srcset through the
+ * server's image resize proxy when the source is an allowed IPFS URL.
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { decode as decodeBlurhash } from 'blurhash';
 import { MediaFallback } from '@/components/states';

@@ -1,3 +1,7 @@
+/**
+ * Card for moving a universe's on-chain ETH revenue into its treasury,
+ * split between universe credits and staker rewards (default 70/30).
+ */
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';

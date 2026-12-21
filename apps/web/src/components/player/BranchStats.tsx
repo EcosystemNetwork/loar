@@ -1,3 +1,4 @@
+/** "What others chose" overlay: how often each choice was picked at a node. */
 import { useQuery } from '@tanstack/react-query';
 import { trpc } from '../../utils/trpc';
 

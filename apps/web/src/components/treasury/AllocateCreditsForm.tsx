@@ -1,3 +1,4 @@
+/** Form for giving a team member credits from a universe's treasury pool. */
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';

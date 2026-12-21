@@ -1,3 +1,4 @@
+/** Wiki "Bookmarks" tab: the signed-in user's bookmarked entities. */
 import { useQuery } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
 import { useWalletAuth } from '@/lib/wallet-auth';

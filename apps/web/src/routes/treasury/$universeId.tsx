@@ -1,3 +1,8 @@
+/**
+ * /treasury/:universeId page: a universe's credit treasury. Shows the pool
+ * balance, history, funding, revenue deposits, per-member credit allocation
+ * and treasury rules.
+ */
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useWalletAuth } from '@/lib/wallet-auth';

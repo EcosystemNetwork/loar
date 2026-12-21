@@ -1,3 +1,8 @@
+/**
+ * Header for the wiki page: universe name/art, universe switcher and search
+ * box (press "/" to focus it). Universe admins also get an inline profile
+ * editor; the server re-checks permissions on save.
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Globe, Lock, Pencil, Plus, Search, X } from 'lucide-react';

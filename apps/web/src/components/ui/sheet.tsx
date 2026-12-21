@@ -1,3 +1,4 @@
+/** shadcn/ui sheet: a slide-in side panel built on Radix Dialog. */
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { XIcon } from 'lucide-react';

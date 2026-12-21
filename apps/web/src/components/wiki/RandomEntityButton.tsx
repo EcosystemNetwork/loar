@@ -1,3 +1,7 @@
+/**
+ * "Random" button: jumps to a random wiki entity, optionally limited to one
+ * universe.
+ */
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
