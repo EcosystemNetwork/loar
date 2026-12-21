@@ -6,9 +6,9 @@
     "triage": "chargeRemixFee is callable only by platform/owner and nonReentrant; remixer pre-approves the fee."
   },
   {
-    "id": "bc51c3632dcd5840fb2f607750ad38475a2f2228a23fa743ae74b579afd0edd5",
+    "id": "4731058c9dbc713868e08a9a0cce0ce6445b63d799b49f001ec914cc915a04f4",
     "check": "arbitrary-send-eth",
-    "description": "BondingCurve._graduate() (src/BondingCurve.sol#338-361) sends eth to arbitrary user",
+    "description": "BondingCurve._graduate() (src/BondingCurve.sol#345-368) sends eth to arbitrary user",
     "triage": "ETH goes to fixed, trusted recipients (immutable manager/payment router/treasury) or escrowed parties recorded at deposit time."
   },
   {
@@ -30,9 +30,9 @@
     "triage": "ETH goes to fixed, trusted recipients (immutable manager/payment router/treasury) or escrowed parties recorded at deposit time."
   },
   {
-    "id": "a4cbf48cb655d1b1a9591a6412fc473e57a148f7f603330b146b0a586e6f6556",
+    "id": "82d87c4d42faecbec8cf423993c421037def4a60e1008a2573de3329c03c6fda",
     "check": "arbitrary-send-eth",
-    "description": "TalentAgentRegistry._sendETH(address,uint256) (src/revenue/TalentAgentRegistry.sol#312-316) sends eth to arbitrary user",
+    "description": "TalentAgentRegistry._sendETH(address,uint256) (src/revenue/TalentAgentRegistry.sol#308-312) sends eth to arbitrary user",
     "triage": "ETH goes to fixed, trusted recipients (immutable manager/payment router/treasury) or escrowed parties recorded at deposit time."
   },
   {
@@ -48,27 +48,27 @@
     "triage": "Intentional: caps derived from a bps share, rounding loss is negligible and safe."
   },
   {
-    "id": "d9fd8534377409ed2a0be8ecc22b0ab5865848d089f00c5f773a0644e00c9b6f",
+    "id": "777b917abf10ef11e7df5d11e9cf42c18f7fb59a30d815a53ab8586b4c5b5963",
     "check": "incorrect-equality",
-    "description": "LaunchpadStaking.getAllocationWeight(address) (src/revenue/LaunchpadStaking.sol#492-496) uses a dangerous strict equality:",
+    "description": "LaunchpadStaking.getAllocationWeight(address) (src/revenue/LaunchpadStaking.sol#496-500) uses a dangerous strict equality:",
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
   },
   {
-    "id": "7aea68e48bf955dc5ccc5f1583046b22fdd7a473fd3e2a0c7c7e5b63e0d9c2a0",
+    "id": "0397f6cbe57a1d15d22dedb265ab1eb6c47ff07cd341b9beb309ab0b02882d86",
     "check": "incorrect-equality",
-    "description": "LaunchpadStaking.getCurationBoost(address) (src/revenue/LaunchpadStaking.sol#513-517) uses a dangerous strict equality:",
+    "description": "LaunchpadStaking.getCurationBoost(address) (src/revenue/LaunchpadStaking.sol#517-521) uses a dangerous strict equality:",
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
   },
   {
-    "id": "bbc1cd5122939bc4789119577bd2efb0221512654d461fc77b76702ca8afc81a",
+    "id": "17c95f4bbc132d3dba48dc8fc0b6af6df4198eb93e757534c5db160559f0f2bc",
     "check": "incorrect-equality",
-    "description": "LaunchpadStaking.getFeeDiscount(address) (src/revenue/LaunchpadStaking.sol#499-503) uses a dangerous strict equality:",
+    "description": "LaunchpadStaking.getFeeDiscount(address) (src/revenue/LaunchpadStaking.sol#503-507) uses a dangerous strict equality:",
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
   },
   {
-    "id": "1e11aa9c95169470b733337218d3e24e12462562cefcc434585c0cff9ce62c3c",
+    "id": "8c02ffa2ec9c05914cc5ce33b6f32c7a444296d112cd70ca8e63516156f53daf",
     "check": "incorrect-equality",
-    "description": "LaunchpadStaking.hasPriorityAccess(address) (src/revenue/LaunchpadStaking.sol#506-510) uses a dangerous strict equality:",
+    "description": "LaunchpadStaking.hasPriorityAccess(address) (src/revenue/LaunchpadStaking.sol#510-514) uses a dangerous strict equality:",
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
   },
   {
@@ -108,27 +108,27 @@
     "triage": "Entry points (deployUniverseToken, createUniverseWithToken, graduateFromBondingCurve) are nonReentrant; callees are the trusted deployer and the just-deployed curve."
   },
   {
-    "id": "a02c209a148530c358ceb0db4610a18e17da587d92d941001ecaa9e51063e010",
+    "id": "7812175eec2a78839f8c2cfc946f0f3f0b4907bf2e55e3b5d4dccada48d9bd0f",
     "check": "reentrancy-no-eth",
-    "description": "Reentrancy in BondingCurve.sell(uint256,uint256,uint256) (src/BondingCurve.sol#283-319):",
+    "description": "Reentrancy in BondingCurve.sell(uint256,uint256,uint256) (src/BondingCurve.sol#290-326):",
     "triage": "Function is nonReentrant or onlyOwner, or writes state before the transfer (TokenVesting, owner-chosen tokens); flagged only via unguarded view functions."
   },
   {
-    "id": "b1dbf303dc02422da5526bbab47d8c9d0ba41f400723769ad3ff9e0958d4e4b4",
+    "id": "7c16225c818f036b4ad45042382d10cd3386f868bdf808005badb83b44077ed9",
     "check": "reentrancy-no-eth",
-    "description": "Reentrancy in LaunchpadStaking.distributeUniverseReward(uint256,uint256) (src/revenue/LaunchpadStaking.sol#412-455):",
+    "description": "Reentrancy in LaunchpadStaking.distributeUniverseReward(uint256,uint256) (src/revenue/LaunchpadStaking.sol#416-459):",
     "triage": "Function is nonReentrant or onlyOwner, or writes state before the transfer (TokenVesting, owner-chosen tokens); flagged only via unguarded view functions."
   },
   {
-    "id": "bd7120cf72089a47a97efc9a2ad83e55894f25d39030c6f4d52e22d91107c657",
+    "id": "696b4fb45a925fbd516aa0955c8e49d8c0336c779f40c5de7a1bdcfad0623188",
     "check": "reentrancy-no-eth",
-    "description": "Reentrancy in LaunchpadStaking.stakeInUniverse(uint256,uint256) (src/revenue/LaunchpadStaking.sol#322-360):",
+    "description": "Reentrancy in LaunchpadStaking.stakeInUniverse(uint256,uint256) (src/revenue/LaunchpadStaking.sol#324-364):",
     "triage": "Function is nonReentrant or onlyOwner, or writes state before the transfer (TokenVesting, owner-chosen tokens); flagged only via unguarded view functions."
   },
   {
-    "id": "e9e265f40ffef57832c4b2fc4af02d609dbd88693d11f9fba73bc894e9ea0bcc",
+    "id": "3152483e435f4d39fc5e0d00956c2ebc299b1da304268acf86625bc27857850c",
     "check": "reentrancy-no-eth",
-    "description": "Reentrancy in LaunchpadStaking.unstakeFromUniverse(uint256,uint256) (src/revenue/LaunchpadStaking.sol#363-405):",
+    "description": "Reentrancy in LaunchpadStaking.unstakeFromUniverse(uint256,uint256) (src/revenue/LaunchpadStaking.sol#367-409):",
     "triage": "Function is nonReentrant or onlyOwner, or writes state before the transfer (TokenVesting, owner-chosen tokens); flagged only via unguarded view functions."
   },
   {

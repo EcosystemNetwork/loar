@@ -407,7 +407,7 @@ contract CreditManager is
     ///         flash-loan qualification for tokens without `getPastVotes`.
     function checkpointHolderDiscount(address token) external {
         if (token == address(0)) revert ZeroAddress();
-        uint256 bal;
+        uint256 bal = 0;
         try IERC20(token).balanceOf(msg.sender) returns (uint256 b) {
             bal = b;
         } catch {
@@ -477,7 +477,7 @@ contract CreditManager is
         view
         returns (bool)
     {
-        if (block.number == 0) return false;
+        if (block.number < 1) return false;
         try IVotes(token).getPastVotes(account, block.number - 1) returns (uint256 votes) {
             if (votes >= 1e18) return true;
         } catch {
