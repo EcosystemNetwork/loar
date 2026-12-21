@@ -410,9 +410,16 @@ function Result({ order }: { order: Order }) {
   return (
     <div className="space-y-2">
       {order.kind === 'image' && (
-        <img src={url} alt={order.prompt} className="max-h-[480px] w-full rounded-md object-contain" loading="lazy" />
+        <img
+          src={url}
+          alt={order.prompt}
+          className="max-h-[480px] w-full rounded-md object-contain"
+          loading="lazy"
+        />
       )}
-      {order.kind === 'video' && <video src={url} controls className="max-h-[480px] w-full rounded-md" />}
+      {order.kind === 'video' && (
+        <video src={url} controls className="max-h-[480px] w-full rounded-md" />
+      )}
       {order.kind === 'music' && <audio src={url} controls className="w-full" />}
       <a href={url} download className="inline-flex items-center gap-1 text-sm underline">
         <Download className="h-4 w-4" /> Download

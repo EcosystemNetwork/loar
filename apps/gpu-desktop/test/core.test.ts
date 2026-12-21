@@ -66,7 +66,9 @@ test('judges computers', () => {
   const files = downloadsFor(small).map((m) => m.name);
   assert.ok(files.includes('acestep_v1.5_turbo.safetensors'));
   assert.ok(!files.includes('wan2.2_ti2v_5B_fp16.safetensors'));
-  assert.ok(downloadsFor(judge(nvidia())).some((m) => m.name === 'wan2.2_ti2v_5B_fp16.safetensors'));
+  assert.ok(
+    downloadsFor(judge(nvidia())).some((m) => m.name === 'wan2.2_ti2v_5B_fp16.safetensors')
+  );
   assert.equal(judge(nvidia({ kind: 'none' })).ok, false);
   assert.deepEqual([judge(mac()).ok, judge(mac()).torchIndex], [true, null]);
   assert.match(judge(mac()).message!, /experimental/);

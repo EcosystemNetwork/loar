@@ -27,18 +27,20 @@ Cells: **warm time** (cold time) · peak card memory. Rebuilt by `report.py`;
 don't edit by hand.
 
 <!-- results:start -->
+
 ### NVIDIA GeForce RTX 3080 Ti Laptop GPU
 
 12th Gen Intel(R) Core(TM) i7-12800H, 31 GB RAM, driver 550.163.01
 
-| Job | 8 GB card | 12 GB card |
-| --- | --- | --- |
-| FLUX.2 klein, 1024² image | **13s** (108s) · 7.1 GB | **12s** (36s) · 9.8 GB |
-| Z-Image Turbo, 1024² image | **35s** (63s) · 5.9 GB | **35s** (58s) · 11.3 GB |
-| FLUX.2 klein 512² + 4x upscale | **12s** (29s) · 6.4 GB | **9s** (35s) · 10.8 GB |
-| ACE-Step 1.5, 60 s song | **33s** (288s) · 7.0 GB | – |
-| Wan 2.1 small, 5 s 480p clip | timed out (900s) | – |
-| Wan 2.2 fast, 5 s 480p clip | **106s** (164s) · 7.2 GB | – |
+| Job                            | 8 GB card                | 12 GB card              |
+| ------------------------------ | ------------------------ | ----------------------- |
+| FLUX.2 klein, 1024² image      | **13s** (108s) · 7.1 GB  | **12s** (36s) · 9.8 GB  |
+| Z-Image Turbo, 1024² image     | **35s** (63s) · 5.9 GB   | **35s** (58s) · 11.3 GB |
+| FLUX.2 klein 512² + 4x upscale | **12s** (29s) · 6.4 GB   | **9s** (35s) · 10.8 GB  |
+| ACE-Step 1.5, 60 s song        | **33s** (288s) · 7.0 GB  | –                       |
+| Wan 2.1 small, 5 s 480p clip   | timed out (900s)         | –                       |
+| Wan 2.2 fast, 5 s 480p clip    | **106s** (164s) · 7.2 GB | –                       |
+
 <!-- results:end -->
 
 ## Run it

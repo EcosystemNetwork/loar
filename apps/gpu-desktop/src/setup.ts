@@ -168,7 +168,9 @@ export async function setup(opts: {
         ? []
         : [{ id: 'engine', label: 'Installing the video engine', seconds: 300 }]),
       ...(toFetch ? [{ id: 'models', label: 'Downloading models', seconds: toFetch / 20e6 }] : []),
-      ...(opts.withTest && verdict.video ? [{ id: 'test', label: 'Rendering a test clip', seconds: 150 }] : []),
+      ...(opts.withTest && verdict.video
+        ? [{ id: 'test', label: 'Rendering a test clip', seconds: 150 }]
+        : []),
     ],
     onProgress
   );
@@ -260,7 +262,11 @@ export async function setup(opts: {
   await writeFile(p.modelConfig, modelPathsYaml(folders));
   await writeFile(
     p.stamp,
-    JSON.stringify({ runtime, models: [...found.values()], sha256: [...found.keys()].map((m) => m.sha256) })
+    JSON.stringify({
+      runtime,
+      models: [...found.values()],
+      sha256: [...found.keys()].map((m) => m.sha256),
+    })
   );
   return plan;
 }
