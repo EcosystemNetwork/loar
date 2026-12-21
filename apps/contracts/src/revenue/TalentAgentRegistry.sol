@@ -76,8 +76,13 @@ contract TalentAgentRegistry is
     /// @notice agreementId → terms.
     mapping(bytes32 => Agreement) public agreements;
 
-    /// @notice Storage gap reserved for future upgrades.
-    uint256[50] private __gap;
+    /// @notice ETH that could not be pushed to a reverting recipient.
+    ///         Recipients pull via `claimPendingETH()` or `claimPendingETHTo()`.
+    mapping(address => uint256) public pendingETH;
+
+    /// @notice Storage gap reserved for future upgrades. Reduced from 50 to 49
+    ///         for `pendingETH`.
+    uint256[49] private __gap;
 
     // ── Events ──────────────────────────────────────────────────────────
 
@@ -101,6 +106,8 @@ contract TalentAgentRegistry is
     event PlatformChanged(address indexed oldPlatform, address indexed newPlatform);
     event TreasuryChanged(address indexed oldTreasury, address indexed newTreasury);
     event PlatformFeeBpsChanged(uint16 oldBps, uint16 newBps);
+    event ETHPaymentDeferred(address indexed to, uint256 amount);
+    event ETHClaimed(address indexed to, uint256 amount);
 
     // ── Errors ──────────────────────────────────────────────────────────
 
@@ -112,6 +119,7 @@ contract TalentAgentRegistry is
     error CommissionTooHigh();
     error AmountMismatch();
     error TransferFailed();
+    error NothingToClaim();
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -224,9 +232,8 @@ contract TalentAgentRegistry is
         if (a.agent == address(0)) revert UnknownAgreement();
         if (!a.active) revert InactiveAgreement();
 
-        uint256 agentAmount = (grossAmount * a.commissionBps) / 10_000;
-        uint256 platformAmount = (grossAmount * platformFeeBps) / 10_000;
-        uint256 creatorAmount = grossAmount - agentAmount - platformAmount;
+        (uint256 agentAmount, uint256 platformAmount, uint256 creatorAmount) =
+            _split(a.commissionBps, grossAmount);
 
         a.totalGrossRouted += grossAmount;
         a.totalAgentEarned += agentAmount;
@@ -262,9 +269,8 @@ contract TalentAgentRegistry is
         if (a.agent == address(0)) revert UnknownAgreement();
         if (!a.active) revert InactiveAgreement();
 
-        uint256 agentAmount = (grossAmount * a.commissionBps) / 10_000;
-        uint256 platformAmount = (grossAmount * platformFeeBps) / 10_000;
-        uint256 creatorAmount = grossAmount - agentAmount - platformAmount;
+        (uint256 agentAmount, uint256 platformAmount, uint256 creatorAmount) =
+            _split(a.commissionBps, grossAmount);
 
         a.totalGrossRouted += grossAmount;
         a.totalAgentEarned += agentAmount;
@@ -302,16 +308,56 @@ contract TalentAgentRegistry is
     {
         Agreement memory a = agreements[agreementId];
         if (a.agent == address(0)) revert UnknownAgreement();
-        agentAmount = (grossAmount * a.commissionBps) / 10_000;
-        platformAmount = (grossAmount * platformFeeBps) / 10_000;
-        creatorAmount = grossAmount - agentAmount - platformAmount;
+        return _split(a.commissionBps, grossAmount);
+    }
+
+    /// @notice Pull ETH that could not be pushed during `routeCommissionETH`.
+    function claimPendingETH() external {
+        claimPendingETHTo(msg.sender);
+    }
+
+    /// @notice Pull the caller's deferred ETH to another address. A recipient
+    ///         contract that rejects ETH needs this: paying the caller back
+    ///         would hit the same rejection that deferred the payment.
+    function claimPendingETHTo(address to) public nonReentrant {
+        if (to == address(0)) revert ZeroAddress();
+        uint256 amount = pendingETH[msg.sender];
+        if (amount == 0) revert NothingToClaim();
+        pendingETH[msg.sender] = 0;
+        (bool ok,) = to.call{value: amount}("");
+        if (!ok) revert TransferFailed();
+        emit ETHClaimed(msg.sender, amount);
     }
 
     // ── Internal ────────────────────────────────────────────────────────
 
+    /// @dev Clamp live `platformFeeBps` so commission + platform never exceeds
+    ///      `MAX_COMBINED_BPS` on agreements registered under a lower fee.
+    function _split(uint16 commissionBps, uint256 grossAmount)
+        internal
+        view
+        returns (uint256 agentAmount, uint256 platformAmount, uint256 creatorAmount)
+    {
+        uint16 feeBps = platformFeeBps;
+        if (uint256(commissionBps) + feeBps > MAX_COMBINED_BPS) {
+            feeBps = MAX_COMBINED_BPS - commissionBps;
+        }
+        agentAmount = (grossAmount * commissionBps) / 10_000;
+        platformAmount = (grossAmount * feeBps) / 10_000;
+        creatorAmount = grossAmount - agentAmount - platformAmount;
+    }
+
     function _sendETH(address to, uint256 amount) internal {
         if (amount == 0) return;
+        // Credit the pull balance before the push so a failed send does not
+        // write storage after an external call. `nonReentrant` on route/claim
+        // blocks a recipient from claiming the credit and also receiving the push.
+        pendingETH[to] += amount;
         (bool ok,) = to.call{value: amount}("");
-        if (!ok) revert TransferFailed();
+        if (ok) {
+            pendingETH[to] -= amount;
+        } else {
+            emit ETHPaymentDeferred(to, amount);
+        }
     }
 }

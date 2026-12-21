@@ -11,6 +11,7 @@ import {PausableUpgradeable} from "@openzeppelin-upgradeable/utils/PausableUpgra
 import {IERC20} from "@openzeppelin/interfaces/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/token/ERC20/utils/SafeERC20.sol";
 import {IPaymentRouter} from "../interfaces/IPaymentRouter.sol";
+import {IVotes} from "@openzeppelin/governance/utils/IVotes.sol";
 
 /// @title CreditManager
 /// @notice Manages AI generation credits with dual-margin pricing:
@@ -119,6 +120,7 @@ contract CreditManager is
     error BonusTooHigh();
     error UnknownGenerationType();
     error SpendAmountMismatch(uint256 amount, uint256 cost);
+    error InvalidDiscountToken();
 
     modifier onlyPlatform() {
         _checkPlatform();
@@ -239,14 +241,22 @@ contract CreditManager is
 
         uint256 bonusFromDiscount = 0;
         if (discountToken != address(0) && holderDiscountBps[discountToken] > 0) {
-            // Wrap in try/catch to prevent DoS via malicious token contracts
-            // that revert or consume excessive gas in balanceOf()
-            try IERC20(discountToken).balanceOf(msg.sender) returns (uint256 bal) {
-                if (bal >= 1e18) {
-                    bonusFromDiscount = (credits * holderDiscountBps[discountToken]) / 10000;
+            // CREDIT-09: spot `balanceOf` is flash-loanable. Universe discount
+            // tokens are ERC20Votes; `getPastVotes` at the previous block cannot
+            // see a same-transaction borrow. try/catch keeps a broken token from
+            // DoSing the purchase — the buyer simply receives no holder bonus.
+            uint256 timepoint = block.number > 0 ? block.number - 1 : 0;
+            if (discountToken.code.length > 0) {
+                try IVotes(discountToken).getPastVotes(msg.sender, timepoint) returns (
+                    uint256 votes
+                ) {
+                    if (votes >= 1e18) {
+                        bonusFromDiscount =
+                            (credits * holderDiscountBps[discountToken]) / 10000;
+                    }
+                } catch {
+                    // Token call failed — skip discount, proceed without bonus
                 }
-            } catch {
-                // Token call failed — skip discount, proceed without bonus
             }
         }
 
@@ -399,6 +409,20 @@ contract CreditManager is
 
     function setHolderDiscount(address token, uint16 discountBps) external onlyPlatform {
         if (discountBps > 5000) revert DiscountTooHigh();
+        if (token == address(0)) revert ZeroAddress();
+        if (discountBps > 0) {
+            // Require a votes token so purchase-time checks can use a prior-block
+            // snapshot. A plain ERC20 cannot be flash-loan-hardened this way.
+            // High-level calls to EOAs revert outside try/catch, so check code first.
+            if (token.code.length == 0) revert InvalidDiscountToken();
+            uint256 timepoint = block.number > 0 ? block.number - 1 : 0;
+            try IVotes(token).getPastTotalSupply(timepoint) returns (uint256 totalSupply) {
+                // Supply is unused; a successful votes lookup is the validation.
+                totalSupply;
+            } catch {
+                revert InvalidDiscountToken();
+            }
+        }
         holderDiscountBps[token] = discountBps;
     }
 

@@ -124,6 +124,14 @@ contract CanonMarketplace is
     ///         universeToken is the actual governance token for the universeId (C5 fix).
     IUniverseManagerLookup public universeManager;
 
+    /// @notice Global minimum ETH fee required to license accepted canon.
+    ///         Zero means licensing stays closed until the owner configures a fee.
+    uint256 public minLicenseFee;
+
+    /// @notice Optional per-submission license fee set by the canon creator.
+    ///         The charged fee is max(minLicenseFee, submissionLicenseFee[id]).
+    mapping(uint256 => uint256) public submissionLicenseFee;
+
     event SubmissionCreated(
         uint256 indexed id,
         uint256 universeId,
@@ -141,6 +149,8 @@ contract CanonMarketplace is
         uint256 indexed universeId, uint256 indexed submissionId, bytes32 contentHash
     );
     event RefundClaimed(address indexed creator, uint256 amount);
+    event MinLicenseFeeUpdated(uint256 fee);
+    event SubmissionLicenseFeeSet(uint256 indexed submissionId, uint256 fee);
 
     error AlreadyVoted();
     error VotingNotActive();
@@ -168,6 +178,8 @@ contract CanonMarketplace is
 
     error ZeroAddress();
     error TokenMismatch();
+    error LicenseFeeNotConfigured();
+    error RefundFailed();
 
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor() {
@@ -379,6 +391,31 @@ contract CanonMarketplace is
         return (amount * platformFeeBps) / 10000;
     }
 
+    /// @notice Required ETH fee to license a submission.
+    ///         Reverts as unconfigured when both the global minimum and the
+    ///         per-submission fee are zero.
+    function requiredLicenseFee(uint256 submissionId) public view returns (uint256 fee) {
+        uint256 configured = submissionLicenseFee[submissionId];
+        uint256 minimum = minLicenseFee;
+        fee = configured > minimum ? configured : minimum;
+    }
+
+    /// @notice Set the global minimum canon license fee (owner only).
+    function setMinLicenseFee(uint256 fee) external onlyOwner {
+        minLicenseFee = fee;
+        emit MinLicenseFeeUpdated(fee);
+    }
+
+    /// @notice Set a per-submission license fee. Callable by the canon creator
+    ///         after the submission is accepted.
+    function setSubmissionLicenseFee(uint256 submissionId, uint256 fee) external {
+        Submission storage sub = submissions[submissionId];
+        if (sub.creator != msg.sender) revert NotCreator();
+        if (sub.status != SubmissionStatus.ACCEPTED) revert InvalidStatus();
+        submissionLicenseFee[submissionId] = fee;
+        emit SubmissionLicenseFeeSet(submissionId, fee);
+    }
+
     /// @notice License accepted canon content for use within the universe
     function licenseCanon(uint256 submissionId)
         external
@@ -390,20 +427,24 @@ contract CanonMarketplace is
         Submission storage sub = submissions[submissionId];
         if (sub.status != SubmissionStatus.ACCEPTED) revert InvalidStatus();
 
+        uint256 fee = requiredLicenseFee(submissionId);
+        if (fee == 0) revert LicenseFeeNotConfigured();
+        if (msg.value < fee) revert InsufficientFee();
+
         licenseId = nextLicenseId++;
         licenses[licenseId] = CanonLicense({
-            submissionId: submissionId,
-            licensee: msg.sender,
-            fee: msg.value,
-            grantedAt: block.timestamp
+            submissionId: submissionId, licensee: msg.sender, fee: fee, grantedAt: block.timestamp
         });
 
-        // Route license fee through PaymentRouter
-        if (msg.value > 0) {
-            paymentRouter.route{value: msg.value}(sub.creator, canonLicenseFeeBps);
+        paymentRouter.route{value: fee}(sub.creator, canonLicenseFeeBps);
+
+        uint256 excess = msg.value - fee;
+        if (excess > 0) {
+            (bool refunded,) = msg.sender.call{value: excess}("");
+            if (!refunded) revert RefundFailed();
         }
 
-        emit CanonLicensed(licenseId, submissionId, msg.sender, msg.value);
+        emit CanonLicensed(licenseId, submissionId, msg.sender, fee);
     }
 
     /// @notice Get canon submissions for a universe
@@ -446,6 +487,7 @@ contract CanonMarketplace is
         universeManager = IUniverseManagerLookup(_universeManager);
     }
 
-    /// @dev Reserved storage gap for future upgrades (M4)
-    uint256[50] private __gap;
+    /// @dev Reserved storage gap for future upgrades (M4).
+    ///      Reduced from 50 to 48 for `minLicenseFee` and `submissionLicenseFee`.
+    uint256[48] private __gap;
 }
