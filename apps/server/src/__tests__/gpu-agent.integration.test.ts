@@ -39,6 +39,10 @@ vi.mock('../lib/upload-gate', async (original) => ({
   ...(await original<typeof import('../lib/upload-gate')>()),
   assertUploadSafe: scan,
 }));
+vi.mock('../lib/trpc', async (original) => ({
+  ...(await original<typeof import('../lib/trpc')>()),
+  isAdminAddress: (uid: string) => uid === 'admin',
+}));
 vi.mock('../services/provenance', () => ({ signWithProvenance: async (b: Buffer) => b }));
 vi.mock('../services/storage', () => ({
   getStorageManager: () => ({
@@ -249,6 +253,23 @@ describe.skipIf(!up)('own-GPU agents', () => {
       completedJobs: 1,
       lastRender: { renderMs: 61000 },
     });
+  });
+
+  it("marks only an admin's own, unshared render as the operator's", async () => {
+    const send = async (uid: string, id: string, community = false) => {
+      const { token } = await pair(uid);
+      await enqueue(id, uid);
+      const job = await claim(token);
+      if (community) await db.collection('gpuJobs').doc(id).update({ community: true });
+      scan.mockClear();
+      scan.mockRejectedValueOnce(new UploadBlockedError('stop here', 'SCAN_UNAVAILABLE'));
+      await call('PUT', `/jobs/${id}/result`, token, MP4, { 'x-loar-lease': job.leaseId });
+      return scan.mock.calls[0]?.[0]?.operatorOwned;
+    };
+    expect(await send('admin', 'g1')).toBe(true);
+    expect(await send('alice', 'g2')).toBe(false);
+    // A shared job never counts, even on an admin's machine.
+    expect(await send('admin', 'g3', true)).not.toBe(true);
   });
 
   it('keeps the lease while an upload outlasts it', async () => {
