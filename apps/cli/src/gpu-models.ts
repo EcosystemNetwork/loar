@@ -256,7 +256,8 @@ export const MODELS = [
     blurb: 'Fast, natural speech in preset voices. Runs on any card.',
     licence: 'apache-2.0',
     minVramGb: 2,
-    tested: false,
+    // 2026-12-21, RTX 3080 Ti laptop: ~5s per line cold, Whisper read it back exactly.
+    tested: true,
     engine: 'kokoro',
     nodes: [],
     files: [],
