@@ -99,6 +99,38 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     bestFor: 'Free, private image animation rendered on your own GPU (Wan 2.2 5B)',
   },
 
+  // ── Shared GPUs — someone else's machine, paid from a prepaid balance ─
+  // Prices here are for display (720p); services/gpu-agent/community.ts sets
+  // what is charged. creditCost is 0 because credits do not pay for these.
+  {
+    id: 'shared-wan-t2v',
+    provider: 'gpu-community',
+    displayName: 'Wan 2.2 (Shared GPU)',
+    shortDescription: "Text-to-video on another member's GPU",
+    falModelId: '',
+    comfyModelId: 'wan2.2-ti2v-5b',
+    mode: ['text_to_video'],
+    qualityTier: 'standard',
+    speedTier: 'slow',
+    priceTier: 'low',
+    supportsAudio: false,
+    supports1080p: false,
+    supports4k: false,
+    maxDurationSec: 5,
+    supportedDurations: [2, 3, 4, 5],
+    supportedAspectRatios: ['16:9', '9:16', '1:1'],
+    supportedResolutions: ['512p', '720p'],
+    creditCost: 0,
+    providerCostUsd: 0.02,
+    fiatPriceUsd: 0.025,
+    loarPriceUsd: 0.025,
+    isEnabled: process.env.GPU_COMMUNITY_ENABLED === 'true',
+    isVisibleToUsers: true,
+    allowedPlans: [],
+    tags: ['shared-gpu', 'wan'],
+    bestFor: 'Cheap public drafts. The GPU owner can see your prompt and clip',
+  },
+
   // ── Draft / Fast / Cheap ────────────────────────────────────────────
   {
     id: 'ltx-video',
@@ -2084,6 +2116,9 @@ function polloModel(m: {
 // ── Lookup Helpers ────────────────────────────────────────────────────
 
 const modelsById = new Map(VIDEO_MODELS.map((m) => [m.id, m]));
+
+/** Models that run on people's own machines: only ever used when picked by hand. */
+export const GPU_PROVIDERS = new Set(['comfyui', 'gpu-community']);
 
 export function getModelById(id: string): VideoModelConfig | undefined {
   return modelsById.get(id);

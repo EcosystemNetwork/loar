@@ -1,0 +1,21 @@
+appId: fun.loar.gpu
+productName: LOAR GPU
+electronVersion: 45.8.2
+npmRebuild: false
+directories: { output: release, buildResources: build }
+files: [dist/**, package.json, '!node_modules/**']
+artifactName: LOAR-GPU-${version}-${os}-${arch}.${ext}
+linux:
+  target: [{ target: AppImage, arch: [x64] }]
+  category: Utility
+win:
+  target: [{ target: nsis, arch: [x64] }]
+nsis:
+  oneClick: true
+  perMachine: false
+  # The engine and models are ~25 GB in the app's data folder.
+  deleteAppDataOnUninstall: true
+mac:
+  target: [{ target: dmg, arch: [arm64] }]
+  category: public.app-category.video
+  minimumSystemVersion: '14.0'

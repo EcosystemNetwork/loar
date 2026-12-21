@@ -10,6 +10,8 @@
  */
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { toast } from 'sonner';
 import { trpcClient } from '@/utils/trpc';
 import { requireProviderKey } from '@/lib/apiKeyGate';
 import {
@@ -72,6 +74,8 @@ const PRICE_LABELS: Record<string, string> = {
 
 // ── Component ─────────────────────────────────────────────────────────
 
+const GPU_PROVIDERS = new Set(['comfyui', 'gpu-community']);
+
 export function ModelSelector({
   type,
   value,
@@ -82,6 +86,7 @@ export function ModelSelector({
   compact = false,
 }: ModelSelectorProps) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const queryKey = ['model-catalog', type, task];
   const { data: models, isLoading } = useQuery({
     queryKey,
@@ -108,6 +113,15 @@ export function ModelSelector({
       return;
     }
     const picked = (models ?? []).find((m: ModelOption) => m.id === v);
+    if (picked?.usableByMe === false && GPU_PROVIDERS.has(picked.provider)) {
+      // Runs on a member's machine: there is no key to ask for.
+      // Refetch, so it unlocks once the GPU or balance is there.
+      void queryClient.invalidateQueries({ queryKey });
+      toast.info(picked.unusableReason ?? 'Connect your GPU to use this model.', {
+        action: { label: 'My GPU', onClick: () => navigate({ to: '/settings/gpu' }) },
+      });
+      return;
+    }
     if (picked?.usableByMe === false) {
       const saved = await requireProviderKey(picked.provider, {
         reason: `${picked.displayName} needs your own ${picked.provider} API key to run.`,
@@ -149,7 +163,11 @@ export function ModelSelector({
                   {locked ? (
                     <span className="text-[10px] bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full font-medium inline-flex items-center gap-0.5">
                       <Lock className="h-2.5 w-2.5" />
-                      Add key
+                      {m.provider === 'comfyui'
+                        ? 'Connect GPU'
+                        : m.provider === 'gpu-community'
+                          ? 'Unavailable'
+                          : 'Add key'}
                     </span>
                   ) : (
                     <span

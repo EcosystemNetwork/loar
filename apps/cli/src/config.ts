@@ -17,6 +17,8 @@ export interface LoarConfig {
   privateKey?: `0x${string}`;
   name?: string;
   keyExpiresAt?: string | null;
+  /** Set when the owner allows this machine. The token only works on /api/gpu. */
+  gpu?: { agentId: string; token: string; serverUrl: string };
 }
 
 export const DEFAULT_SERVER_URL = 'https://api.loar.fun';

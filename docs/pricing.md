@@ -145,6 +145,7 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `seedance2-ref` | bytedance | premium | low | **$0** ⚠️ | **$0** | **$0** | 0 | ✅ live |
 | `seedance2-fast-ref` | bytedance | standard | low | **$0** ⚠️ | **$0** | **$0** | 0 | ✅ live |
 | `cogvideox-flash` | zai | draft | low | **$0** | **$0** | **$0** | 0 | 🚫 disabled |
+| `shared-wan-t2v` | gpu-community | standard | low | $0.0200 | $0.0250 | $0.0250 | 0 | 🚫 disabled |
 | `ltx-video` | fal | draft | low | $0.0200 | $0.0300 | $0.0300 | 3 | ✅ live |
 | `hunyuan` | fal | draft | low | $0.0400 | $0.0500 | $0.0500 | 5 | ✅ live |
 | `cogvideox` | fal | standard | low | $0.0500 | $0.0700 | $0.0600 | 8 | ✅ live |
@@ -369,12 +370,12 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | --- | --- | --- |
 | LLM | 31 | 23 |
 | Image | 44 | 41 |
-| Video | 73 | 67 |
+| Video | 74 | 67 |
 | TTS | 17 | 17 |
 | Transcription | 21 | 20 |
 | 3D | 21 | 21 |
 | Audio | 20 | 20 |
 | Editing | 37 | 37 |
-| **TOTAL** | **264** | **246** |
+| **TOTAL** | **265** | **246** |
 
 _End of generated document._

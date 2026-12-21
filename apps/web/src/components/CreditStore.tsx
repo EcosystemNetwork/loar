@@ -3,14 +3,10 @@
  */
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { loadStripe } from '@stripe/stripe-js';
-import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import { StripeCardForm, stripePromise } from '@/components/StripeCardForm';
 import { trpcClient } from '@/utils/trpc';
 import { toast } from 'sonner';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
-
-const STRIPE_PK = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY as string | undefined;
-const stripePromise = STRIPE_PK ? loadStripe(STRIPE_PK) : null;
 
 interface CreditPackage {
   id: string;
@@ -19,77 +15,6 @@ interface CreditPackage {
   bonusCredits: number;
   fiatPriceUsd: number;
   popular: boolean;
-}
-
-/* ------------------------------------------------------------------ */
-/*  Stripe checkout form — rendered inside <Elements> provider        */
-/* ------------------------------------------------------------------ */
-function StripeCheckoutForm({
-  packageId,
-  paymentIntentId,
-  onSuccess,
-  onCancel,
-}: {
-  packageId: string;
-  paymentIntentId: string;
-  onSuccess: (paymentIntentId: string) => void;
-  onCancel: () => void;
-}) {
-  const stripe = useStripe();
-  const elements = useElements();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!stripe || !elements) return;
-
-    setIsSubmitting(true);
-    setErrorMsg(null);
-
-    const { error } = await stripe.confirmPayment({
-      elements,
-      confirmParams: {
-        return_url: window.location.href,
-      },
-      redirect: 'if_required',
-    });
-
-    if (error) {
-      setErrorMsg(error.message ?? 'Payment failed');
-      setIsSubmitting(false);
-    } else {
-      onSuccess(paymentIntentId);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <PaymentElement
-        options={{
-          layout: 'tabs',
-        }}
-      />
-      {errorMsg && <p className="text-xs text-red-400">{errorMsg}</p>}
-      <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={!stripe || isSubmitting}
-          className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-medium rounded-lg transition-colors"
-        >
-          {isSubmitting ? 'Processing...' : 'Pay'}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={isSubmitting}
-          className="px-4 py-3 bg-foreground/10 hover:bg-foreground/20 disabled:opacity-50 text-foreground font-medium rounded-lg transition-colors"
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -140,32 +65,14 @@ function CardPaymentSection({
   // If we have a clientSecret, show the Stripe Elements form
   if (clientSecret && paymentIntentId && stripePromise) {
     return (
-      <Elements
-        stripe={stripePromise}
-        options={{
-          clientSecret,
-          appearance: {
-            theme: 'night',
-            variables: {
-              colorPrimary: '#3b82f6',
-              colorBackground: '#18181b',
-              colorText: '#e4e4e7',
-              colorDanger: '#ef4444',
-              borderRadius: '8px',
-            },
-          },
+      <StripeCardForm
+        clientSecret={clientSecret}
+        onSuccess={() => onSuccess(paymentIntentId)}
+        onCancel={() => {
+          setClientSecret(null);
+          setPaymentIntentId(null);
         }}
-      >
-        <StripeCheckoutForm
-          packageId={pkg.id}
-          paymentIntentId={paymentIntentId}
-          onSuccess={onSuccess}
-          onCancel={() => {
-            setClientSecret(null);
-            setPaymentIntentId(null);
-          }}
-        />
-      </Elements>
+      />
     );
   }
 

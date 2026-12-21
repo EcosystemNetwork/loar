@@ -338,6 +338,13 @@ app.use('/api/paymaster/*', rateLimiter({ windowMs: 60_000, max: 20, name: 'paym
 const { paymasterRoutes } = await import('./routes/paymaster');
 app.route('/api/paymaster', paymasterRoutes);
 
+// Own-GPU agents (`loar gpu start`). Connecting is open to anyone, so it gets
+// its own limits. An agent polls every 3s while its owner decides.
+app.use('/api/gpu/connect', rateLimiter({ windowMs: 60_000, max: 5, name: 'gpu-connect' }));
+app.use('/api/gpu/connect/poll', rateLimiter({ windowMs: 60_000, max: 60, name: 'gpu-poll' }));
+const { gpuAgentRoutes } = await import('./routes/gpu-agent');
+app.route('/api/gpu', gpuAgentRoutes);
+
 // Sepolia ETH drip for empty Circle wallets. No-ops with status
 // `unconfigured` until SEPOLIA_DRIP_PRIVATE_KEY is set. Tight limit: each
 // configured call spends sponsor ETH.
@@ -1549,6 +1556,11 @@ import('./jobs/cost-alerts')
 import('./services/tripo-world/runner')
   .then(({ startTripoResumeJob }) => startTripoResumeJob())
   .catch((err) => console.warn('[tripo-world] resume job failed to start:', err));
+
+// Fail own-GPU jobs whose machine never came back. Transactional, replica-safe.
+import('./services/gpu-agent')
+  .then(({ startGpuJobSweep }) => startGpuJobSweep())
+  .catch((err) => console.warn('[gpu-agent] sweep failed to start:', err));
 
 // Keep the `users` collection (what /admin/dashboard counts) in sync with
 // `userAccounts`. Runs by default — cheap, idempotent, count-guarded. Disable

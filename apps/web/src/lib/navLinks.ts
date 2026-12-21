@@ -90,6 +90,7 @@ export const accountGroups: NavGroup[] = [
     links: [
       { to: '/settings/api-keys', label: 'Provider Keys (BYOK)' },
       { to: '/settings/agent-keys', label: 'API Keys' },
+      { to: '/settings/gpu', label: 'My GPU' },
       { to: '/settings/usage', label: 'Usage' },
       { to: '/settings/wallets', label: 'Wallets' },
       { to: '/docs', label: 'Docs' },

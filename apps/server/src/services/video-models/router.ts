@@ -12,7 +12,7 @@ import type {
   VideoModelConfig,
   QualityTier,
 } from './types';
-import { getModelsForMode, getModelById } from './registry';
+import { getModelsForMode, getModelById, GPU_PROVIDERS } from './registry';
 
 // ── Provider Health (in-memory, upgradeable to Redis/Firestore later) ─
 // Threshold-based: provider is only marked unhealthy after multiple
@@ -104,6 +104,9 @@ function filterEligibleModels(models: VideoModelConfig[], input: RoutingInput): 
     // Must be enabled
     if (!m.isEnabled) return false;
 
+    // GPU models run only when the user picks them
+    if (GPU_PROVIDERS.has(m.provider)) return false;
+
     // Must support requested duration
     if (input.durationSec > m.maxDurationSec) return false;
 
@@ -184,7 +187,11 @@ export function routeModel(input: RoutingInput): RoutingDecision {
   if (eligible.length === 0) {
     // Fallback: relax constraints and try again with all enabled models
     const relaxed = allModels.filter(
-      (m) => m.isEnabled && m.mode.includes(input.mode) && isProviderHealthy(m.provider)
+      (m) =>
+        m.isEnabled &&
+        !GPU_PROVIDERS.has(m.provider) &&
+        m.mode.includes(input.mode) &&
+        isProviderHealthy(m.provider)
     );
 
     if (relaxed.length === 0) {

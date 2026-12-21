@@ -32,6 +32,7 @@ import { db } from '../lib/firebase';
 import { getStripe } from '../routers/credits/stripe.routes';
 import { DEFAULT_PACKAGES } from '../routers/credits/credits.routes';
 import { readVerificationSessionMetadata } from '../services/stripe-identity';
+import { gpuStore } from '../services/gpu-agent';
 
 export const stripeWebhookRoutes = new Hono();
 
@@ -65,6 +66,24 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
   if (event.type === 'payment_intent.succeeded') {
     const intent = event.data.object;
     const { packageId, userId } = intent.metadata ?? {};
+
+    if (intent.metadata?.kind === 'gpu_topup' && userId) {
+      if (intent.currency !== 'usd' || !(intent.amount_received > 0)) {
+        console.error(`[Stripe Webhook] Unexpected GPU top-up ${intent.id}`);
+        return c.json({ error: 'unexpected payment' }, 400);
+      }
+      try {
+        const credited = await gpuStore().money.creditTopup(
+          intent.id,
+          userId,
+          intent.amount_received
+        );
+        return c.json({ received: true, alreadyProcessed: !credited });
+      } catch (err) {
+        console.error('[Stripe Webhook] Failed to credit GPU top-up:', err);
+        return c.json({ error: 'Failed to process' }, 500); // Stripe retries
+      }
+    }
 
     if (!packageId || !userId) {
       // Not a credit purchase PaymentIntent — ignore
@@ -174,6 +193,17 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
       // since credits may have already been spent — that shortfall is logged
       // for manual reconciliation rather than blocking the webhook.
       let clawedBack = false;
+
+      // 0. Shared-GPU balance. A partial refund only takes back what was refunded.
+      const gpuTopup = await gpuStore().money.clawbackTopup(
+        paymentIntentId,
+        event.type === 'charge.refunded' ? obj.amount_refunded : null
+      );
+      if (gpuTopup) return c.json({ received: true });
+      if (obj.metadata?.kind === 'gpu_topup') {
+        // The refund arrived before the payment was credited. Have Stripe retry.
+        return c.json({ error: 'Top-up not credited yet' }, 500);
+      }
 
       // 1. Personal credit purchase (purchaseWithFiat / this webhook's own
       //    payment_intent.succeeded branch both write to this same doc id).

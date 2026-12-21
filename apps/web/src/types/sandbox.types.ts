@@ -68,6 +68,10 @@ export type Generation = {
   cameraIntensity?: CameraIntensity;
   videoAudio?: boolean;
   pollGenerationId?: string;
+  /** How long the server may take on this job, when longer than the default wait. */
+  pollMaxWaitMs?: number;
+  /** Percentage reported by the renderer (own GPU only). */
+  progress?: number;
   audioFlavor?: 'tts' | 'sfx' | 'music';
   error?: string;
   draftId?: string;
