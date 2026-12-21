@@ -485,12 +485,10 @@ async function speak(
       await writeFile(reference, new Uint8Array(await res.arrayBuffer()));
     }
     const out = join(dir, 'voice.mp3');
-    await synthesize(engine, job.params as VoiceParams, out, { reference, signal }).catch(
-      (err) => {
-        if (signal.aborted) throw new JobLostError();
-        throw err;
-      }
-    );
+    await synthesize(engine, job.params as VoiceParams, out, { reference, signal }).catch((err) => {
+      if (signal.aborted) throw new JobLostError();
+      throw err;
+    });
     return new Uint8Array(await readFile(out));
   } finally {
     await rm(dir, { recursive: true, force: true });
