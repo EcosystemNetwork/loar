@@ -44,6 +44,8 @@ jobs:
           path: |
             apps/gpu-desktop/release/*.AppImage
             apps/gpu-desktop/release/*.exe
+            apps/gpu-desktop/release/*.exe.blockmap
+            apps/gpu-desktop/release/latest.yml
             apps/gpu-desktop/release/*.dmg
 
   release:
@@ -65,4 +67,15 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" out/*.exe --verify-tag --prerelease --latest=false \
             --title "LOAR GPU ${GITHUB_REF_NAME#gpu-desktop-v} (beta)" \
-            --notes "Windows installer for LOAR GPU. Beta and unsigned: Windows warns about an unknown publisher; choose More info, then Run anyway. Needs an NVIDIA card with 16 GB of video memory and about 28 GB of disk."
+            --notes "Windows installer for LOAR GPU. Beta and unsigned: Windows warns about an unknown publisher; choose More info, then Run anyway. Needs an NVIDIA card with 16 GB of video memory for video (8 GB for images and music) and about 28 GB of disk. From 0.1.2 on, the app updates itself."
+      # Installed apps poll this fixed release. latest.yml goes last, so they never
+      # see a version whose installer isn't there yet.
+      - name: Offer it to installed apps
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          gh release view gpu-desktop-latest >/dev/null 2>&1 ||
+            gh release create gpu-desktop-latest --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "LOAR GPU update feed" \
+              --notes "Used by installed copies of LOAR GPU to update themselves. Do not delete."
+          gh release upload gpu-desktop-latest out/*.exe out/*.exe.blockmap --clobber
+          gh release upload gpu-desktop-latest out/latest.yml --clobber

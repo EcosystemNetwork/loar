@@ -166,6 +166,19 @@ function render(s) {
   $('problem').hidden = !s.problem;
   $('problem').textContent = s.problem ?? '';
   const parts = [];
+  if (s.updateReady)
+    parts.push(
+      el(
+        'section',
+        {},
+        el('h2', { textContent: `Version ${s.updateReady} is ready` }),
+        el('p', {
+          textContent:
+            "It installs by itself when you're away. Your models, settings and connection stay.",
+        }),
+        el('div', { className: 'row' }, button('Restart and update', 'update', 'main'))
+      )
+    );
   if (!s.verdict) {
     // still checking
   } else if (!s.verdict.ok) {
@@ -260,6 +273,7 @@ function render(s) {
       parts.push(el('section', {}, d));
     }
   }
+  parts.push(el('p', { className: 'soft version', textContent: `Version ${s.version}` }));
   $('main').replaceChildren(...parts.filter(Boolean));
   if (focus) $(focus)?.focus();
 }

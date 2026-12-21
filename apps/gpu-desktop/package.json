@@ -1,7 +1,7 @@
 {
   "name": "loar-gpu",
   "productName": "LOAR GPU",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Render LOAR clips on your own graphics card.",
   "author": "LOAR",
@@ -20,6 +20,7 @@
     "@types/node": "^22.0.0",
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
+    "electron-updater": "6.8.11",
     "esbuild": "0.28.2",
     "typescript": "^5.8.3"
   }

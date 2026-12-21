@@ -157,3 +157,6 @@ pre {
   border-radius: 8px;
   overflow-wrap: anywhere;
 }
+.version {
+  margin-top: 16px;
+}

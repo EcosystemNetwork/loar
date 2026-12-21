@@ -11,7 +11,7 @@ import {
   shell,
   Tray,
 } from 'electron';
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -22,6 +22,7 @@ import { GpuGate } from './gpu-gate';
 import { detectMachine, gpuLoad, judge, type Machine, type Verdict } from './machine';
 import { Plan, type Progress } from './progress';
 import { isInstalled, paths, setup } from './setup';
+import { canInstallNow, installUpdate, startUpdates } from './updates';
 import { Worker, type PauseReason, type WorkerState } from './worker';
 
 const SERVER = process.env.LOAR_SERVER_URL ?? 'https://api.loar.fun';
@@ -34,6 +35,11 @@ interface Settings {
   usdPerKwh: number;
   modelDirs: string[];
   speed: SpeedTest | null;
+  /** The app version the engine was last set up or checked with. */
+  setupVersion: string | null;
+  /** The last update we tried to install, and whether to come back without a window. */
+  triedUpdate: string | null;
+  reopenHidden: boolean;
 }
 
 if (!app.requestSingleInstanceLock()) app.exit(0);
@@ -50,6 +56,9 @@ let settings: Settings = {
   usdPerKwh: 0.17,
   modelDirs: [],
   speed: null,
+  setupVersion: null,
+  triedUpdate: null,
+  reopenHidden: false,
 };
 try {
   settings = { ...settings, ...JSON.parse(readFileSync(settingsFile, 'utf8')) };
@@ -59,8 +68,19 @@ try {
 function save(change: Partial<Settings>) {
   settings = { ...settings, ...change };
   mkdirSync(data, { recursive: true });
-  writeFileSync(`${settingsFile}.tmp`, JSON.stringify(settings, null, 2));
-  renameSync(`${settingsFile}.tmp`, settingsFile);
+  const text = JSON.stringify(settings, null, 2);
+  try {
+    writeFileSync(`${settingsFile}.tmp`, text);
+    renameSync(`${settingsFile}.tmp`, settingsFile);
+  } catch {
+    // Windows antivirus can block the rename for a moment. Settings are not worth
+    // failing a setup over.
+    try {
+      writeFileSync(settingsFile, text);
+    } catch (err) {
+      log.push(`settings not saved: ${(err as Error).message}`);
+    }
+  }
 }
 
 // The token only works on /api/gpu, but it is still kept in the system keychain
@@ -95,6 +115,7 @@ let work: { state: WorkerState; pausedFor: PauseReason[]; error: string | null }
   pausedFor: [],
   error: null,
 };
+let updateReady: string | null = null;
 let clips = 0;
 let clip: { percent: number; startedAt: number } | null = null;
 const log: string[] = [];
@@ -111,6 +132,8 @@ const view = () => ({
   progress,
   connectLines,
   problem,
+  version: app.getVersion(),
+  updateReady,
   work,
   clips,
   clip:
@@ -209,8 +232,9 @@ async function runTest(signal: AbortSignal, plan: Plan) {
 const actions: Record<string, (value: unknown) => unknown> = {
   setup: () =>
     task('setup', async (signal) => {
+      const withTest = !settings.speed; // an engine update keeps the earlier result
       const plan = await setup({
-        withTest: true,
+        withTest,
         root: p.root,
         verdict: verdict!,
         modelDirs: settings.modelDirs,
@@ -218,9 +242,10 @@ const actions: Record<string, (value: unknown) => unknown> = {
         onProgress: show,
       });
       installed = true;
+      save({ setupVersion: app.getVersion() });
       try {
         // The test renders a Wan clip; cards without room for video skip it.
-        if (verdict!.video) await runTest(signal, plan);
+        if (withTest && verdict!.video) await runTest(signal, plan);
       } finally {
         // An app update can reinstall the engine under a connected GPU.
         if (account && !quitting) await worker.setAccount(account);
@@ -285,6 +310,7 @@ const actions: Record<string, (value: unknown) => unknown> = {
     push();
   },
   website: () => openSafe(SITE),
+  update: () => restartToUpdate(false),
 };
 
 async function openSafe(url: string) {
@@ -307,6 +333,39 @@ function setAutostart(on: boolean) {
     file,
     `[Desktop Entry]\nType=Application\nName=LOAR GPU\nExec="${exe.replace(/(["\\`$])/g, '\\$1')}" --hidden\n`
   );
+}
+
+/** Hand back any clip and stop ComfyUI before leaving. */
+async function windDown() {
+  quitting = true;
+  busy?.stop.abort();
+  await Promise.race([worker.shutdown(), new Promise((r) => setTimeout(r, 15_000))]);
+  await clearOutput(p, 0);
+}
+
+async function restartToUpdate(hidden: boolean) {
+  if (!updateReady || quitting) return;
+  save({ triedUpdate: updateReady, reopenHidden: hidden });
+  await windDown().catch(() => {});
+  // If the installer couldn't start we are still here: come back as we were. A
+  // non-zero exit keeps the updater from trying again on the way out.
+  setTimeout(() => {
+    app.relaunch();
+    app.exit(1);
+  }, 20_000);
+  installUpdate();
+}
+
+function updateWhenAway() {
+  const now = canInstallNow({
+    ready: updateReady,
+    tried: settings.triedUpdate,
+    busy: busy !== null,
+    work: work.state,
+    idleSeconds: powerMonitor.getSystemIdleTime(),
+    awaySeconds: AWAY_SECONDS,
+  });
+  if (now) void restartToUpdate(!win?.isVisible());
 }
 
 /** Give the computer back the moment its owner is using it. */
@@ -405,13 +464,8 @@ app.on('window-all-closed', () => {
 });
 app.on('before-quit', (e) => {
   if (quitting) return;
-  // Hand back any clip and stop ComfyUI before leaving.
   e.preventDefault();
-  quitting = true;
-  busy?.stop.abort();
-  void Promise.race([worker.shutdown(), new Promise((r) => setTimeout(r, 15_000))])
-    .then(() => clearOutput(p, 0))
-    .finally(() => app.exit(0));
+  void windDown().finally(() => app.exit(0));
 });
 
 void app.whenReady().then(async () => {
@@ -421,7 +475,10 @@ void app.whenReady().then(async () => {
   } catch {
     tray = null; // some Linux desktops have no tray
   }
-  if (!process.argv.includes('--hidden') || !tray) showWindow();
+  const hidden =
+    process.argv.includes('--hidden') ||
+    (process.argv.includes('--updated') && settings.reopenHidden);
+  if (!hidden || !tray) showWindow();
   machine = await detectMachine();
   verdict = judge(machine);
   installed = await isInstalled(p, verdict);
@@ -431,8 +488,23 @@ void app.whenReady().then(async () => {
   setInterval(() => {
     checkUse();
     void checkGpu();
+    updateWhenAway();
   }, 5_000);
   setInterval(() => void clearOutput(p, 10 * 60_000), 5 * 60_000);
-  if (installed && account) await worker.setAccount(account);
+  startUpdates({
+    ready: (version) => {
+      updateReady = version;
+      push();
+    },
+    log: (line) => log.push(line),
+  });
+  if (installed) {
+    if (settings.setupVersion !== app.getVersion()) save({ setupVersion: app.getVersion() });
+    if (account) await worker.setAccount(account);
+  } else if (verdict.ok && existsSync(p.stamp) && settings.setupVersion !== app.getVersion()) {
+    // This version needs a newer engine or another model. The computer was set
+    // up before, so carry on without waiting for someone to press the button.
+    void actions.setup(null);
+  }
   push();
 });
