@@ -9,8 +9,13 @@ export type PauseReason = 'user' | 'in-use' | 'gpu-busy' | 'battery';
 export type WorkerState = 'stopped' | 'starting' | 'waiting' | 'rendering' | 'paused' | 'error';
 
 export interface WorkerDeps {
-  startEngine(signal: AbortSignal): Promise<{ url: string; exited: Promise<void>; stop(): Promise<void> }>;
-  runAgent(cfg: GpuConfig, o: { comfyUrl: string; log: (s: string) => void; signal: AbortSignal }): Promise<void>;
+  startEngine(
+    signal: AbortSignal
+  ): Promise<{ url: string; exited: Promise<void>; stop(): Promise<void> }>;
+  runAgent(
+    cfg: GpuConfig,
+    o: { comfyUrl: string; log: (s: string) => void; signal: AbortSignal }
+  ): Promise<void>;
   onChange(s: { state: WorkerState; pausedFor: PauseReason[]; error: string | null }): void;
   log(line: string): void;
   /** LOAR no longer knows this GPU: it was removed on the website. */

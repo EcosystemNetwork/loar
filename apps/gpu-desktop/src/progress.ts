@@ -70,7 +70,8 @@ export class ClipProgress {
       this.stepSeconds = null;
     }
     if (this.phase === 'load' || this.phase === 'sample') {
-      for (const m of text.matchAll(/\d+%\|[^|]*\|\s*(\d+)\/(\d+)/g)) this.sampled(+m[1], +m[2], now);
+      for (const m of text.matchAll(/\d+%\|[^|]*\|\s*(\d+)\/(\d+)/g))
+        this.sampled(+m[1], +m[2], now);
     }
     if (text.includes('Prompt executed')) this.phase = 'done';
   }
@@ -101,7 +102,9 @@ export class ClipProgress {
         return LOAD * Math.min(1, seconds / LOAD_SECONDS);
       case 'sample':
         // Up to the edge of the next step, never past it.
-        return units(this.step + (this.stepSeconds ? Math.min(0.95, seconds / this.stepSeconds) : 0));
+        return units(
+          this.step + (this.stepSeconds ? Math.min(0.95, seconds / this.stepSeconds) : 0)
+        );
       case 'decode': {
         const part = seconds / ((this.stepSeconds ?? 10) * DECODE_STEPS);
         return units(this.steps + DECODE_STEPS * Math.min(0.97, part));

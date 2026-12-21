@@ -646,6 +646,7 @@ function TokenDetailPage() {
                   bondingCurveAddress={bondingCurve?.id ?? null}
                   curveActive={stage === 'bonding' || stage === 'graduating'}
                   initialAmount={initialBuyAmount}
+                  retired={isRetiredToken(token)}
                 />
               </div>
             </section>
@@ -998,6 +999,7 @@ function SwapInterface({
   bondingCurveAddress,
   curveActive,
   initialAmount,
+  retired = false,
 }: {
   tokenAddress: string;
   tokenSymbol: string;
@@ -1016,6 +1018,8 @@ function SwapInterface({
   bondingCurveAddress?: string | null;
   curveActive: boolean;
   initialAmount?: string;
+  /** Retired launches can never graduate. Buying into them is blocked. */
+  retired?: boolean;
 }) {
   const [mode, setMode] = useState<'buy' | 'sell'>('buy');
   const [amount, setAmount] = useState(initialAmount ?? '');
@@ -1117,6 +1121,7 @@ function SwapInterface({
   }, [expectedOutWei]);
 
   const handleSwap = async () => {
+    if (retired) return;
     let hash: string | undefined;
     if (inCurve) {
       hash =
@@ -1180,6 +1185,12 @@ function SwapInterface({
         )}
       </div>
 
+      {retired && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">
+          This launch is retired. Buying and selling are disabled.
+        </p>
+      )}
+
       {/* Buy / Sell */}
       <div
         role="tablist"
@@ -1193,9 +1204,11 @@ function SwapInterface({
             role="tab"
             aria-selected={mode === m}
             onClick={() => {
+              if (retired) return;
               setMode(m);
               reset();
             }}
+            disabled={retired}
             className={cn(
               'h-9 rounded-md text-sm font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               mode === m
@@ -1219,7 +1232,11 @@ function SwapInterface({
           {mode === 'buy' && ethBalance && (
             <button
               type="button"
-              onClick={() => setAmount(ethBalance.formatted)}
+              disabled={retired}
+              onClick={() => {
+                if (retired) return;
+                setAmount(ethBalance.formatted);
+              }}
               className="rounded text-[11px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Balance {Number(ethBalance.formatted).toFixed(4)} · Max
@@ -1234,6 +1251,7 @@ function SwapInterface({
             autoComplete="off"
             placeholder="0.0"
             value={amount}
+            disabled={retired}
             onChange={(e) => {
               setAmount(e.target.value.replace(/[^0-9.]/g, ''));
               reset();
@@ -1252,7 +1270,9 @@ function SwapInterface({
             <button
               key={val}
               type="button"
+              disabled={retired}
               onClick={() => {
+                if (retired) return;
                 setAmount(val);
                 reset();
               }}
@@ -1339,6 +1359,7 @@ function SwapInterface({
         )}
         onClick={handleSwap}
         disabled={
+          retired ||
           !amount ||
           !Number.isFinite(Number(amount)) ||
           Number(amount) <= 0 ||
@@ -1349,7 +1370,11 @@ function SwapInterface({
         }
       >
         {busy && <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden />}
-        {mode === 'buy' ? `Buy $${tokenSymbol}` : `Sell $${tokenSymbol}`}
+        {retired
+          ? 'Trading disabled'
+          : mode === 'buy'
+            ? `Buy $${tokenSymbol}`
+            : `Sell $${tokenSymbol}`}
         {!inCurve && !isNativeSwapAvailable && (
           <ExternalLink className="ml-2 h-3.5 w-3.5 opacity-70" aria-hidden />
         )}

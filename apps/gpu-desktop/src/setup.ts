@@ -99,7 +99,11 @@ async function folderBytes(dir: string): Promise<number> {
   for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
     const path = join(dir, e.name);
     if (e.isDirectory()) total += await folderBytes(path);
-    else if (e.isFile()) total += await stat(path).then((s) => s.size, () => 0);
+    else if (e.isFile())
+      total += await stat(path).then(
+        (s) => s.size,
+        () => 0
+      );
   }
   return total;
 }
@@ -144,7 +148,10 @@ export async function setup(opts: {
   const likely: Model[] = [];
   for (const m of MODELS) {
     for (const dir of dirs) {
-      const size = await stat(join(dir, m.folder, m.name)).then((s) => s.size, () => -1);
+      const size = await stat(join(dir, m.folder, m.name)).then(
+        (s) => s.size,
+        () => -1
+      );
       if (size === m.bytes) {
         likely.push(m);
         break;
@@ -157,7 +164,9 @@ export async function setup(opts: {
   const plan = new Plan(
     [
       { id: 'check', label: 'Checking files you already have', seconds: 1 + toCheck / 500e6 },
-      ...(runtimeReady ? [] : [{ id: 'engine', label: 'Installing the video engine', seconds: 300 }]),
+      ...(runtimeReady
+        ? []
+        : [{ id: 'engine', label: 'Installing the video engine', seconds: 300 }]),
       ...(toFetch ? [{ id: 'models', label: 'Downloading models', seconds: toFetch / 20e6 }] : []),
       ...(opts.withTest && verdict.video ? [{ id: 'test', label: 'Rendering a test clip', seconds: 150 }] : []),
     ],
@@ -218,9 +227,13 @@ export async function setup(opts: {
     try {
       await uvRun('venv', '--python', PYTHON, '--managed-python', p.venv);
       await uvRun(
-      'pip', 'install', '--python', p.python, ...TORCH,
-      ...(verdict.torchIndex ? ['--index-url', verdict.torchIndex] : [])
-    );
+        'pip',
+        'install',
+        '--python',
+        p.python,
+        ...TORCH,
+        ...(verdict.torchIndex ? ['--index-url', verdict.torchIndex] : [])
+      );
       await uvRun('pip', 'install', '--python', p.python, '-r', join(p.comfy, 'requirements.txt'));
     } finally {
       unwatch();
@@ -234,12 +247,7 @@ export async function setup(opts: {
   let before = 0;
   for (const m of missing) {
     const file = join(p.models, m.folder, m.name);
-    await download(
-      m,
-      file,
-      (done) => plan.report('models', (before + done) / total),
-      signal
-    );
+    await download(m, file, (done) => plan.report('models', (before + done) / total), signal);
     before += m.bytes;
     found.set(m, file);
   }
