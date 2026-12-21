@@ -116,6 +116,8 @@ function Spotlight({ entry, universeAddress }: { entry: RosterEntry; universeAdd
       <div className="relative aspect-[4/5] bg-muted sm:aspect-auto sm:min-h-[440px]">
         <SmartImage
           src={entry.looks[look] ?? entity.imageUrl}
+          resizeStorage
+          sizes="(min-width: 1024px) 350px, (min-width: 640px) 55vw, 100vw"
           alt={entity.name}
           priority
           className="absolute inset-0 h-full w-full [&_img]:object-top"
@@ -146,6 +148,8 @@ function Spotlight({ entry, universeAddress }: { entry: RosterEntry; universeAdd
             >
               <SmartImage
                 src={entry.looks[l.id]}
+                resizeStorage
+                sizes="64px"
                 alt=""
                 className="absolute inset-0 h-full w-full [&_img]:object-top"
               />
@@ -198,6 +202,8 @@ function CategoryTile({
       <span className="relative block h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-muted">
         <SmartImage
           src={members[0]?.entity.imageUrl}
+          resizeStorage
+          sizes="56px"
           alt=""
           className="absolute inset-0 h-full w-full [&_img]:object-top"
         />

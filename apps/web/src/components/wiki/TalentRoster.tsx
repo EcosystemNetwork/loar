@@ -43,6 +43,8 @@ export function RosterCard({
         <div className="relative aspect-[4/5] overflow-hidden bg-muted">
           <SmartImage
             src={entry.looks[look] ?? entity.imageUrl}
+            resizeStorage
+            sizes="(min-width: 1280px) 240px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
             alt={entity.name}
             className="absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-[1.03] [&_img]:object-top"
           />

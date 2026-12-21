@@ -154,6 +154,8 @@ export function TalentKitCard({ name, metadata: md }: Props) {
                   {(s.portrait || s.sheet) && (
                     <SmartImage
                       src={s.portrait ?? s.sheet}
+                      resizeStorage
+                      sizes="(min-width: 640px) 200px, 50vw"
                       alt={`${name} — ${s.label}`}
                       className="absolute inset-0 h-full w-full transition-transform duration-300 group-hover:scale-[1.03]"
                     />

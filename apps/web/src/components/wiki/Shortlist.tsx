@@ -108,6 +108,8 @@ export function ShortlistTray({
             >
               <SmartImage
                 src={e.entity.imageUrl}
+                resizeStorage
+                sizes="32px"
                 alt={e.entity.name}
                 className="absolute inset-0 h-full w-full [&_img]:object-top"
               />
@@ -150,6 +152,8 @@ export function ShortlistTray({
                   <div className="relative aspect-[4/3] shrink-0 bg-muted">
                     <SmartImage
                       src={entity.imageUrl}
+                      resizeStorage
+                      sizes="224px"
                       alt={entity.name}
                       className="absolute inset-0 h-full w-full [&_img]:object-top"
                     />
