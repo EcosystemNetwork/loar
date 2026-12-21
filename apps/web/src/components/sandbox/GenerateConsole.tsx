@@ -166,6 +166,12 @@ import { resolveIpfsUrl } from '@/utils/ipfs-url';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { cn } from '@/lib/utils';
 import { EffectsGallery } from '@/components/sandbox/EffectsGallery';
+import {
+  DEFAULT_LOCAL_VOICE,
+  LocalVoiceControls,
+  localVoiceBlocker,
+  type LocalVoiceState,
+} from '@/components/sandbox/LocalVoiceControls';
 import type { EffectTemplate } from '@/lib/effect-templates';
 
 export type GenerateConsoleVariant = 'full' | 'console';
@@ -593,6 +599,10 @@ export function GenerateConsole({
   const [voiceMode, setVoiceMode] = useState<'tts' | 'sfx'>('tts');
   const [voiceTier, setVoiceTier] = useState<VoiceTier>('standard');
   const [voiceId, setVoiceId] = useState<string>('');
+  const [localVoice, setLocalVoice] = useState<LocalVoiceState>(DEFAULT_LOCAL_VOICE);
+  /** TTS on the user's own GPU (Kokoro or Chatterbox) instead of a cloud voice. */
+  const ttsLocal = localVoice.engine !== 'elevenlabs';
+  const ttsBlocked = ttsLocal ? localVoiceBlocker(localVoice) !== null : !voiceId;
   const [sfxDuration, setSfxDuration] = useState<number>(5);
   const [audioDuration, setAudioDuration] = useState<number>(15);
   const [audioGenre, setAudioGenre] = useState<string>('');
@@ -1130,7 +1140,13 @@ export function GenerateConsole({
   const runVoiceGen = useCallback(
     async (
       text: string,
-      opts: { voiceId: string; flavor: 'tts' | 'sfx'; sfxDurationSec?: number; tier?: VoiceTier }
+      opts: {
+        voiceId: string;
+        flavor: 'tts' | 'sfx';
+        sfxDurationSec?: number;
+        tier?: VoiceTier;
+        local?: LocalVoiceState;
+      }
     ) => {
       if (!generationEnabled) {
         toast.error('AI generation is temporarily disabled. Please check back soon.');
@@ -1152,7 +1168,18 @@ export function GenerateConsole({
       inFlightCountRef.current += 1;
       try {
         let outUrl: string | undefined;
-        if (opts.flavor === 'tts') {
+        if (opts.flavor === 'tts' && opts.local && opts.local.engine !== 'elevenlabs') {
+          const l = opts.local;
+          const r = await trpcClient.voice.synthesizeLocal.mutate({
+            text,
+            modelId: l.engine as 'kokoro-82m' | 'chatterbox',
+            ...(l.engine === 'kokoro-82m' ? { voice: l.kokoroVoice } : {}),
+            ...(l.engine === 'chatterbox' && l.sampleUrl
+              ? { referenceAudioUrl: l.sampleUrl, voiceConsent: l.consent }
+              : {}),
+          });
+          outUrl = r.audioUrl;
+        } else if (opts.flavor === 'tts') {
           if (!opts.voiceId) throw new Error('Pick a voice first');
           const r: any = await trpcClient.voice.synthesize.mutate({
             text,
@@ -2059,12 +2086,13 @@ export function GenerateConsole({
       if (useAnimate) setReferenceImage(null);
       setPrompt('');
     } else if (mode === 'voice') {
-      if (!prompt.trim() || (voiceMode === 'tts' && !voiceId)) return;
+      if (!prompt.trim() || (voiceMode === 'tts' && ttsBlocked)) return;
       if (checkConcurrency(1) === 0) return;
       runVoiceGen(prompt, {
         voiceId,
         flavor: voiceMode,
         sfxDurationSec: voiceMode === 'sfx' ? sfxDuration : undefined,
+        local: localVoice,
       });
       setPrompt('');
     } else if (mode === 'audio') {
@@ -2131,6 +2159,8 @@ export function GenerateConsole({
     videoAudioOn,
     voiceMode,
     voiceId,
+    localVoice,
+    ttsBlocked,
     sfxDuration,
     runVoiceGen,
     audioDuration,
@@ -3172,7 +3202,7 @@ export function GenerateConsole({
                         value={voiceMode}
                         onChange={setVoiceMode}
                       />
-                      {voiceMode === 'tts' && (
+                      {voiceMode === 'tts' && !ttsLocal && (
                         <VoiceTierSelector
                           value={voiceTier}
                           onChange={setVoiceTier}
@@ -3186,33 +3216,40 @@ export function GenerateConsole({
                         onSpeakTranscript={appendSpokenPrompt}
                         toolbar={
                           voiceMode === 'tts' ? (
-                            Array.isArray(voicesList) && voicesList.length === 0 ? (
-                              <p className="text-[11px] text-destructive">
-                                No voices available — set DEEPGRAM_API_KEY for Standard voice or add
-                                an ElevenLabs key for Pro Voice.
-                              </p>
-                            ) : (
-                              <Select value={voiceId} onValueChange={setVoiceId}>
-                                <SelectTrigger
-                                  className="h-8 w-auto min-w-[160px] rounded-full text-xs"
-                                  title="Voice"
-                                >
-                                  <Mic className="h-3.5 w-3.5 text-muted-foreground" />
-                                  <SelectValue placeholder="Loading voices…" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {(voicesList ?? []).map((v: any) => {
-                                    const id = v.voice_id || v.id;
-                                    const label = v.name || id;
-                                    return (
-                                      <SelectItem key={id} value={id}>
-                                        {label}
-                                      </SelectItem>
-                                    );
-                                  })}
-                                </SelectContent>
-                              </Select>
-                            )
+                            <div className="flex flex-wrap items-center gap-2">
+                              <LocalVoiceControls
+                                value={localVoice}
+                                onChange={setLocalVoice}
+                                enabled={isAuthenticated && mode === 'voice'}
+                              />
+                              {ttsLocal ? null : Array.isArray(voicesList) &&
+                                voicesList.length === 0 ? (
+                                <p className="text-[11px] text-destructive">
+                                  No voices available — set DEEPGRAM_API_KEY for Standard voice or add an ElevenLabs key for Pro Voice.
+                                </p>
+                              ) : (
+                                <Select value={voiceId} onValueChange={setVoiceId}>
+                                  <SelectTrigger
+                                    className="h-8 w-auto min-w-[160px] rounded-full text-xs"
+                                    title="Voice"
+                                  >
+                                    <Mic className="h-3.5 w-3.5 text-muted-foreground" />
+                                    <SelectValue placeholder="Loading voices…" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {(voicesList ?? []).map((v: any) => {
+                                      const id = v.voice_id || v.id;
+                                      const label = v.name || id;
+                                      return (
+                                        <SelectItem key={id} value={id}>
+                                          {label}
+                                        </SelectItem>
+                                      );
+                                    })}
+                                  </SelectContent>
+                                </Select>
+                              )}
+                            </div>
                           ) : (
                             <label className="flex min-w-[200px] flex-1 items-center gap-2 text-xs text-muted-foreground">
                               <span className="whitespace-nowrap">Duration {sfxDuration}s</span>
@@ -3231,7 +3268,7 @@ export function GenerateConsole({
                         action={
                           <Button
                             className="rounded-full px-5"
-                            disabled={!prompt.trim() || (voiceMode === 'tts' && !voiceId)}
+                            disabled={!prompt.trim() || (voiceMode === 'tts' && ttsBlocked)}
                             onClick={() => {
                               if (checkConcurrency(1) === 0) return;
                               runVoiceGen(prompt, {
@@ -3239,6 +3276,7 @@ export function GenerateConsole({
                                 flavor: voiceMode,
                                 sfxDurationSec: voiceMode === 'sfx' ? sfxDuration : undefined,
                                 tier: voiceTier,
+                                local: localVoice,
                               });
                               setPrompt('');
                             }}
