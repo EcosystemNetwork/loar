@@ -1,3 +1,7 @@
+/**
+ * /play/:universeId page: full-screen branching player for a universe,
+ * behind the universe's token gate.
+ */
 import { createFileRoute } from '@tanstack/react-router';
 import { BranchingPlayer } from '@/components/player/BranchingPlayer';
 import { TokenGateGuard } from '@/components/governance/TokenGateGuard';

@@ -70,6 +70,9 @@ import { CreatorsTab } from '@/components/wiki/CreatorsTab';
 import { BookmarksTab } from '@/components/wiki/BookmarksTab';
 import { AskTab } from '@/components/wiki/AskTab';
 import { WikiFrontPage } from '@/components/wiki/WikiFrontPage';
+import { AgencyFront } from '@/components/wiki/AgencyFront';
+import { TalentRoster } from '@/components/wiki/TalentRoster';
+import { useRoster } from '@/components/wiki/useRoster';
 import {
   STRUCTURAL_KIND_DESCRIPTIONS,
   type EntityKind,
@@ -229,7 +232,7 @@ function EntityTab({ kind, universeAddress }: { kind: EntityKind; universeAddres
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {sorted.map((entity) => (
-              <EntityCard key={entity.id} entity={entity} />
+              <EntityCard key={entity.id} entity={entity} showUniverse={!universeAddress} />
             ))}
           </div>
           {hasMore && (
@@ -1347,7 +1350,7 @@ function GlobalSearchResults({
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {entities.map((entity) => (
-          <EntityCard key={entity.id} entity={entity} />
+          <EntityCard key={entity.id} entity={entity} showUniverse={!universeAddress} />
         ))}
       </div>
     </div>
@@ -1454,6 +1457,7 @@ function WikiPage() {
     retry: false,
   });
   const universeInfo = universeResult?.data as ScopedUniverse | undefined;
+  const roster = useRoster(universeAddress);
 
   const { data: allUniverses } = useQuery({
     queryKey: ['all-universes'],
@@ -1483,7 +1487,21 @@ function WikiPage() {
       ) : (
         <>
           <WikiNav activeTab={activeTab} onSelect={selectTab} onPrefetch={prefetchTab} />
-          {activeTabDef.kind ? (
+          {roster.isRoster && universeAddress && activeTab === 'person' ? (
+            <TalentRoster
+              universeAddress={universeAddress}
+              entries={roster.entries}
+              isLoading={roster.isLoading}
+              error={roster.error}
+            />
+          ) : roster.isRoster && !roster.error && universeAddress && activeTab === 'home' ? (
+            <AgencyFront
+              universeAddress={universeAddress}
+              description={universeInfo?.description ?? undefined}
+              entries={roster.entries}
+              isLoading={roster.isLoading}
+            />
+          ) : activeTabDef.kind ? (
             <EntityTab kind={activeTabDef.kind} universeAddress={universeAddress} />
           ) : activeTab === 'character-profiles' ? (
             <CharacterProfilesTab universeAddress={universeAddress} />
@@ -1541,6 +1559,13 @@ function WikiPage() {
 const wikiSearchSchema = z.object({
   universe: z.string().optional(),
   tab: z.string().optional(),
+  // Roster browser filters (TalentRoster). A bad value is dropped, not an error.
+  q: z.string().optional().catch(undefined),
+  category: z.string().optional().catch(undefined),
+  platform: z.string().optional().catch(undefined),
+  max: z.number().positive().optional().catch(undefined),
+  look: z.string().optional().catch(undefined),
+  sort: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/wiki/')({

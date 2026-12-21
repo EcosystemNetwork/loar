@@ -1,3 +1,8 @@
+/**
+ * Hook for a universe's on-chain Governor contract: create proposals, cast
+ * votes (with or without a reason), execute passed proposals, and read
+ * proposal state, vote tallies, voting power and whether you've voted.
+ */
 import { useWaitForTransactionReceipt, useReadContract, useChainId, usePublicClient } from 'wagmi';
 import { useWriteContract } from '@/hooks/useCircleWrite';
 import { universeGovernorAbi } from '@loar/abis/generated';

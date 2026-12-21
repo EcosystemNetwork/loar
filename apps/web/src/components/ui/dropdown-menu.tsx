@@ -1,3 +1,4 @@
+/** shadcn/ui dropdown menu: styled wrappers around Radix DropdownMenu. */
 'use client';
 
 import * as React from 'react';

@@ -1,3 +1,7 @@
+/**
+ * Public entry point for the text-to-speech model catalog: registry, credit
+ * quotes, router and dispatch.
+ */
 export * from './types';
 export {
   TTS_MODELS,

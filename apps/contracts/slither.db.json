@@ -96,15 +96,15 @@
     "triage": "Fee-on-transfer guard around the platform LOAR token; caller paths are nonReentrant."
   },
   {
-    "id": "347f40af2ee358ae98c00514ebcb5d95b879afb44aa72d0d0e74e4aeb1743e50",
+    "id": "eec6019af398100db1117ebedd92a908ad980595c810e3ca5e85c34764721cca",
     "check": "reentrancy-eth",
-    "description": "Reentrancy in UniverseManager._deployUniverseToken(IUniverseManager.DeploymentConfig,uint256) (src/UniverseManager.sol#305-400):",
+    "description": "Reentrancy in UniverseManager._deployUniverseToken(IUniverseManager.DeploymentConfig,uint256) (src/UniverseManager.sol#306-406):",
     "triage": "Entry points (deployUniverseToken, createUniverseWithToken, graduateFromBondingCurve) are nonReentrant; callees are the trusted deployer and the just-deployed curve."
   },
   {
-    "id": "7400c5f439d48162c82a90834500a0bb7d1aa7f5941ff58367f0e21fc03b25fd",
+    "id": "faa974638d82b1a3d5d3c9ef2da554b58e991be8cd0bd4c3d10976f2084921dd",
     "check": "reentrancy-eth",
-    "description": "Reentrancy in UniverseManager.graduateFromBondingCurve(uint256,uint256,uint256,address) (src/UniverseManager.sol#406-470):",
+    "description": "Reentrancy in UniverseManager.graduateFromBondingCurve(uint256,uint256,uint256,address) (src/UniverseManager.sol#412-483):",
     "triage": "Entry points (deployUniverseToken, createUniverseWithToken, graduateFromBondingCurve) are nonReentrant; callees are the trusted deployer and the just-deployed curve."
   },
   {
@@ -174,21 +174,21 @@
     "triage": "Return values not needed: callee reverts on failure, or values are unused by design."
   },
   {
-    "id": "0221ccf4d7ee815a5448780a5ddb865d065a04e19e6d654beefcb3447f79992e",
+    "id": "0bd5fe34df153bd339e2bac70d5bb039c28461714f7daea5b3fbe88b98351ce8",
     "check": "unused-return",
-    "description": "UniverseManager._mintIdentityNfts(address,uint256,address,string,string) (src/UniverseManager.sol#477-537) ignores return value by inft.mint(owner,universeId,1,1,address(0),universeContract,universeName,universeImage) (src/UniverseManager.sol#524-536)",
+    "description": "UniverseManager._mintIdentityNfts(address,uint256,address,string,string) (src/UniverseManager.sol#490-550) ignores return value by inft.mint(owner,universeId,1,1,address(0),universeContract,universeName,universeImage) (src/UniverseManager.sol#537-549)",
     "triage": "Return values not needed: callee reverts on failure, or values are unused by design."
   },
   {
-    "id": "a83466f9e65a45cee2fb47de3df937d02007dd63f0ad991c1706cfcc34a44b55",
+    "id": "8f93573d26f0f2a4e58b612962b24e9807a23de06d5a0ba76b15e8e959e4d437",
     "check": "unused-return",
-    "description": "UniverseManager._mintIdentityNfts(address,uint256,address,string,string) (src/UniverseManager.sol#477-537) ignores return value by inft.mint(owners[i],universeId,uint8(i + 1),uint8(total),owner,universeContract,universeName,universeImage) (src/UniverseManager.sol#502-514)",
+    "description": "UniverseManager._mintIdentityNfts(address,uint256,address,string,string) (src/UniverseManager.sol#490-550) ignores return value by inft.mint(owners[i],universeId,uint8(i + 1),uint8(total),owner,universeContract,universeName,universeImage) (src/UniverseManager.sol#515-527)",
     "triage": "Return values not needed: callee reverts on failure, or values are unused by design."
   },
   {
-    "id": "76ad15f1ea2fbaf99bcd77fdcd0afa4d9c367c020969dac73d7243e82f0fca81",
+    "id": "03e1d6448ea2be72e771460b904444cb400147b5178c54d477022a2d4ef1fe1b",
     "check": "unused-return",
-    "description": "UniverseManager.graduateFromBondingCurve(uint256,uint256,uint256,address) (src/UniverseManager.sol#406-470) ignores return value by ILoarLpLocker(config.lockerConfig.locker).placeLiquidity(config.lockerConfig,config.poolConfig,poolkey,tokenAmount,_token,msg.value) (src/UniverseManager.sol#464-467)",
+    "description": "UniverseManager.graduateFromBondingCurve(uint256,uint256,uint256,address) (src/UniverseManager.sol#412-483) ignores return value by ILoarLpLocker(config.lockerConfig.locker).placeLiquidity(config.lockerConfig,config.poolConfig,poolkey,tokenAmount,_token,msg.value) (src/UniverseManager.sol#477-480)",
     "triage": "Return values not needed: callee reverts on failure, or values are unused by design."
   }
 ]

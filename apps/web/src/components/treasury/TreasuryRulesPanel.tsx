@@ -1,3 +1,8 @@
+/**
+ * Treasury rules for a universe: the split of deposited on-chain revenue
+ * between the credit pool and staker rewards, and each team member's monthly
+ * credit cap (0 = unlimited).
+ */
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';

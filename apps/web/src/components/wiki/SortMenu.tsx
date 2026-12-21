@@ -1,3 +1,4 @@
+/** Sort-order dropdown for wiki lists. */
 import {
   Select,
   SelectContent,

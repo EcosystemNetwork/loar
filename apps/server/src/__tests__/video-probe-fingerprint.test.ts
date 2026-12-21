@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync } from 'child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { extractFramePng, parseProbeOutput, probeVideo } from '../services/ffmpeg/probe';
@@ -100,6 +100,23 @@ describe.skipIf(!haveFfmpeg)('real ffmpeg', () => {
   it('extracts a PNG frame', async () => {
     const png = await extractFramePng(testsrc, 1);
     expect(png.subarray(1, 4).toString()).toBe('PNG');
+  });
+
+  it('refuses playlists and concat scripts disguised as video', async () => {
+    const hls = join(dir, 'hls.mp4');
+    writeFileSync(
+      hls,
+      `#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nfile://${testsrc}\n#EXT-X-ENDLIST\n`
+    );
+    const hlsByExtension = join(dir, 'list.m3u8');
+    writeFileSync(hlsByExtension, readFileSync(hls));
+    const concat = join(dir, 'concat.mp4');
+    writeFileSync(concat, 'ffconcat version 1.0\nfile a.mp4\n');
+
+    for (const path of [hls, hlsByExtension, concat]) {
+      await expect(extractFramePng(path, 0)).rejects.toThrow();
+      await expect(probeVideo(path)).rejects.toThrow();
+    }
   });
 
   it('fingerprints video deterministically as 3 frame hashes', async () => {

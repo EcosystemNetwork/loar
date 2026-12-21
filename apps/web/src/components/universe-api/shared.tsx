@@ -4,7 +4,7 @@
  */
 import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
 import type { AppRouter } from '@loar/shared/trpc';
-import { formatEther } from 'viem';
+import { formatEther, parseEther } from 'viem';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -41,12 +41,33 @@ export function formatDate(iso: string | null | undefined): string {
     : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
+/** For display only: cuts to 6 decimals. Use weiToEthInput for values that get saved back. */
 export function formatEth(wei: string): string {
   try {
     const eth = formatEther(BigInt(wei));
     return `${eth.replace(/(\.\d{0,6})\d*$/, '$1').replace(/\.$/, '')} ETH`;
   } catch {
     return `${wei} wei`;
+  }
+}
+
+/** Parse a typed ETH amount into a wei string, or null if it isn't a valid amount. */
+export function ethToWei(eth: string): string | null {
+  const trimmed = eth.trim();
+  if (!/^\d+(\.\d{1,18})?$/.test(trimmed)) return null;
+  try {
+    return parseEther(trimmed).toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Stored wei price → exact ETH text for an input, so saving it unchanged keeps the price. */
+export function weiToEthInput(wei: string): string {
+  try {
+    return formatEther(BigInt(wei));
+  } catch {
+    return '';
   }
 }
 

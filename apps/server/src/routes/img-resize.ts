@@ -5,7 +5,10 @@
  *
  * GET /api/img?url=<gateway-url>&w=<width>&format=auto|webp|avif|jpeg
  *
- * SSRF-safe: only honors URLs that resolve to a recognized IPFS gateway host.
+ * SSRF-safe: only honors URLs that resolve to a recognized IPFS gateway host,
+ * or tokened objects in LOAR's own Firebase Storage bucket (see
+ * `ownStorageUrl`). The latter are private, so their renditions are never
+ * publicly cacheable and never written to disk.
  *
  * Two paths, in priority order:
  *  1. DELEGATE (production): when a dedicated Pinata gateway + token is
@@ -20,7 +23,7 @@
  *     capped (IMG_MAX_CONCURRENT_TRANSCODES) and cached in-memory + on disk
  *     (IMG_CACHE_DIR) so the cost is paid once per CID and survives restarts.
  *
- * All responses are immutable + `Vary: Accept` so any fronting CDN can cache
+ * IPFS responses are immutable + `Vary: Accept` so any fronting CDN can cache
  * them safely per content-negotiated format.
  */
 import { Hono } from 'hono';
@@ -95,6 +98,36 @@ function isAcceptableSourceUrl(raw: string): boolean {
     return false;
   }
 }
+
+/**
+ * Canonical fetch URL for an object in our own Firebase Storage bucket, or null
+ * for anything else. The download token is what grants access, so a URL without
+ * one is refused, and it stays part of the cache key: a caller has to present
+ * the right token to get a cached rendition.
+ */
+function ownStorageUrl(raw: string): string | null {
+  const bucket = (process.env.FIREBASE_STORAGE_BUCKET || '').trim();
+  if (!bucket) return null;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  const token = u.searchParams.get('token');
+  const prefix = `/v0/b/${bucket}/o/`;
+  if (u.origin !== 'https://firebasestorage.googleapis.com' || !token) return null;
+  if (!u.pathname.startsWith(prefix)) return null;
+  const key = u.pathname.slice(prefix.length);
+  if (!/^objects%2F[a-f0-9]{2}%2F[a-f0-9]{64}(\.[a-z0-9]+)?$/i.test(key)) return null;
+  return `${u.origin}${prefix}${key}?alt=media&token=${encodeURIComponent(token)}`;
+}
+
+// How long a private rendition may be served without re-reading the original,
+// so a deleted object or rotated token stops working here too.
+const PRIVATE_SERVER_TTL_MS = 60 * 60 * 1000;
+const PUBLIC_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+const PRIVATE_CACHE_CONTROL = 'private, max-age=86400';
 
 // Pull the "<cid>[/sub/path]" portion out of any recognized gateway URL so we
 // can re-point the fetch at our fast dedicated gateway.
@@ -240,6 +273,11 @@ function cacheGet(key: string): CacheEntry | undefined {
 }
 
 function cachePut(key: string, body: Buffer, contentType: string) {
+  const previous = cache.get(key);
+  if (previous) {
+    cacheBytes -= previous.body.length;
+    cache.delete(key);
+  }
   cache.set(key, { body, contentType, insertedAt: Date.now() });
   cacheBytes += body.length;
   while (cache.size > CACHE_MAX_ENTRIES || cacheBytes > CACHE_MAX_BYTES) {
@@ -324,7 +362,9 @@ async function diskPut(key: string, body: Buffer, contentType: string): Promise<
 router.get('/', async (c) => {
   const rawUrl = c.req.query('url') || '';
   if (!rawUrl || rawUrl.length > 2048) return c.json({ error: 'invalid url' }, 400);
-  if (!isAcceptableSourceUrl(rawUrl)) return c.json({ error: 'host not allowed' }, 400);
+  const storageUrl = ownStorageUrl(rawUrl);
+  if (!storageUrl && !isAcceptableSourceUrl(rawUrl))
+    return c.json({ error: 'host not allowed' }, 400);
 
   const width = pickWidth(c.req.query('w'));
   const format = pickFormat({
@@ -332,7 +372,8 @@ router.get('/', async (c) => {
     header: (k) => c.req.header(k),
   });
 
-  const upstreamUrl = upstreamFetchUrl(rawUrl);
+  const upstreamUrl = storageUrl ?? upstreamFetchUrl(rawUrl);
+  const cacheControl = storageUrl ? PRIVATE_CACHE_CONTROL : PUBLIC_CACHE_CONTROL;
 
   // ── Production path: delegate the resize to the dedicated gateway's CDN ──
   // Pinata performs the resize + format negotiation on its Cloudflare edge and
@@ -341,7 +382,7 @@ router.get('/', async (c) => {
   // the token kept server-side. This is what makes /api/img horizontally
   // scalable — front it with a CDN and the origin is barely touched. Falls
   // through to origin-side sharp on any non-2xx / network error.
-  const optimizedUrl = pinataOptimizedUrl(upstreamUrl, width, format);
+  const optimizedUrl = storageUrl ? null : pinataOptimizedUrl(upstreamUrl, width, format);
   if (optimizedUrl) {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
@@ -370,19 +411,19 @@ router.get('/', async (c) => {
   // Pinata optimization unavailable). Cached in-memory + on disk and rate-
   // limited via the transcode gate. Cache key is the CID-normalized path (sans
   // token) so the same CID via different gateways shares one rendition.
-  const cidPath = extractCidPath(rawUrl) ?? rawUrl;
+  const cidPath = storageUrl ?? extractCidPath(rawUrl) ?? rawUrl;
   const cacheKey = `${cidPath}|${width}|${format}`;
 
   const hit = cacheGet(cacheKey);
-  if (hit) {
+  if (hit && (!storageUrl || Date.now() - hit.insertedAt < PRIVATE_SERVER_TTL_MS)) {
     c.header('Content-Type', hit.contentType);
-    c.header('Cache-Control', 'public, max-age=31536000, immutable');
+    c.header('Cache-Control', cacheControl);
     c.header('Vary', 'Accept');
     c.header('X-Img-Cache', 'hit');
     return c.body(new Uint8Array(hit.body));
   }
 
-  const onDisk = await diskGet(cacheKey);
+  const onDisk = storageUrl ? undefined : await diskGet(cacheKey);
   if (onDisk) {
     cachePut(cacheKey, onDisk.body, onDisk.contentType);
     c.header('Content-Type', onDisk.contentType);
@@ -396,7 +437,10 @@ router.get('/', async (c) => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(upstreamUrl, { signal: controller.signal });
+    const res = await fetch(upstreamUrl, {
+      signal: controller.signal,
+      redirect: storageUrl ? 'error' : 'follow',
+    });
     clearTimeout(timeout);
     if (!res.ok) return c.json({ error: 'upstream error', status: res.status }, 502);
     const lenHeader = Number(res.headers.get('content-length') || 0);
@@ -410,6 +454,9 @@ router.get('/', async (c) => {
     sourceBuffer = Buffer.from(arr);
   } catch (err) {
     clearTimeout(timeout);
+    const cause = (err as { cause?: { code?: string } }).cause;
+    // Never log the URL: storage URLs carry their access token.
+    console.warn('[img] upstream fetch failed:', cause?.code ?? (err as Error).name);
     return c.json({ error: 'fetch failed', message: (err as Error).message }, 502);
   }
 
@@ -421,7 +468,9 @@ router.get('/', async (c) => {
 
   let contentType = 'image/jpeg';
   if (format === 'avif') {
-    pipeline = pipeline.avif({ quality: 60, effort: 4 });
+    // Effort 0: 20-50ms an image against 0.5-2s at effort 4, for files ~15% larger.
+    // Slow encodes also hold libuv threads that upstream DNS lookups need.
+    pipeline = pipeline.avif({ quality: 60, effort: 0 });
     contentType = 'image/avif';
   } else if (format === 'webp') {
     pipeline = pipeline.webp({ quality: 78 });
@@ -445,10 +494,10 @@ router.get('/', async (c) => {
   }
 
   cachePut(cacheKey, output, contentType);
-  void diskPut(cacheKey, output, contentType);
+  if (!storageUrl) void diskPut(cacheKey, output, contentType);
   c.header('Content-Type', contentType);
-  // Image renditions are content-addressed by `url|w|format`; safe to cache forever.
-  c.header('Cache-Control', 'public, max-age=31536000, immutable');
+  // IPFS renditions are content-addressed by `url|w|format`; safe to cache forever.
+  c.header('Cache-Control', cacheControl);
   c.header('Vary', 'Accept');
   c.header('X-Img-Cache', 'miss');
   return c.body(new Uint8Array(output));

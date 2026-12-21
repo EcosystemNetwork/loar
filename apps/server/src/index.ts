@@ -121,13 +121,24 @@ app.use('/*', metricsMiddleware());
 // pointing at image loading.
 const blanketLimiter = rateLimiter({ windowMs: 60_000, max: 300, name: 'blanket' });
 app.use('/*', async (c, next) => {
-  if (c.req.path.startsWith('/api/img/') || c.req.path.startsWith('/api/ipfs/')) {
+  // The resize proxy is called as `/api/img?url=…`, so its path has no trailing slash.
+  if (
+    c.req.path === '/api/img' ||
+    c.req.path.startsWith('/api/img/') ||
+    c.req.path.startsWith('/api/ipfs/')
+  ) {
     return next();
   }
   return blanketLimiter(c, next);
 });
 
-app.use(logger());
+// Resize requests carry a storage URL whose token grants access to the file, so
+// it must not reach the logs. The URL is itself a query value: `=` may be encoded.
+app.use(
+  logger((message, ...rest) =>
+    console.log(message.replace(/(token(?:=|%3D))[^&%\s]+/gi, '$1***'), ...rest)
+  )
+);
 
 // CSRF protection — validate Origin header on mutating requests.
 // Must be AFTER CORS (which sets response headers) but BEFORE route handlers.

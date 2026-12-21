@@ -1,3 +1,7 @@
+/**
+ * Panel for delegating your universe governance-token votes to an address
+ * (on-chain `delegate` call).
+ */
 import { useState } from 'react';
 import { useWaitForTransactionReceipt } from 'wagmi';
 import { useWriteContract } from '@/hooks/useCircleWrite';

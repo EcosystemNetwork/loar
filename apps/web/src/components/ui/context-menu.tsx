@@ -1,3 +1,7 @@
+/**
+ * shadcn/ui context menu (right-click menu): styled wrappers around Radix
+ * ContextMenu.
+ */
 'use client';
 
 import * as React from 'react';

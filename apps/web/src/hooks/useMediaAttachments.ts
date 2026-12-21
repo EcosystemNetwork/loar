@@ -1,3 +1,7 @@
+/**
+ * Hooks for media attached to a universe or entity: list attachments and
+ * detach one.
+ */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
 
