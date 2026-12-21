@@ -14,6 +14,7 @@ export {
   getEnabledModels,
   getVisibleModels,
   getModelsForMode,
+  GPU_PROVIDERS,
   getModelIds,
 } from './registry';
 export {

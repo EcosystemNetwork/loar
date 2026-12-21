@@ -1,0 +1,68 @@
+name: GPU desktop app
+# Builds unsigned installers and keeps them as artifacts.
+# Pushes to the feature branch build Windows only; a manual run builds all three.
+# Pushing a tag gpu-desktop-vX.Y.Z (X.Y.Z = apps/gpu-desktop version) also
+# publishes the Windows installer as a GitHub pre-release, which /compute links to.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/own-gpu-agent]
+    tags: ['gpu-desktop-v*']
+    paths:
+      - 'apps/gpu-desktop/**'
+      - 'apps/cli/src/gpu*.ts'
+      - '.github/workflows/gpu-desktop.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include: >-
+          ${{ fromJSON(github.event_name == 'push'
+          && '[{"os":"windows-latest","script":"dist:win"}]'
+          || '[{"os":"ubuntu-latest","script":"dist:linux"},{"os":"windows-latest","script":"dist:win"},{"os":"macos-latest","script":"dist:mac"}]') }}
+    runs-on: ${{ matrix.os }}
+    defaults: { run: { working-directory: apps/gpu-desktop, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install -g pnpm@9.15.0
+      # Not `npm install`: that would treat the repo root as the project.
+      - run: pnpm install --ignore-workspace --no-lockfile
+      - run: pnpm run check-types
+      - run: pnpm test
+      - run: pnpm run ${{ matrix.script }}
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loar-gpu-${{ matrix.os }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            apps/gpu-desktop/release/*.AppImage
+            apps/gpu-desktop/release/*.exe
+            apps/gpu-desktop/release/*.dmg
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/gpu-desktop-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches the app version
+        run: |
+          want="gpu-desktop-v$(node -p "require('./apps/gpu-desktop/package.json').version")"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "Tag $GITHUB_REF_NAME, expected $want"; exit 1; }
+      - uses: actions/download-artifact@v4
+        with: { name: loar-gpu-windows-latest, path: out }
+      - name: Publish pre-release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/*.exe --verify-tag --prerelease --latest=false \
+            --title "LOAR GPU ${GITHUB_REF_NAME#gpu-desktop-v} (beta)" \
+            --notes "Windows installer for LOAR GPU. Beta and unsigned: Windows warns about an unknown publisher; choose More info, then Run anyway. Needs an NVIDIA card with 16 GB of video memory and about 28 GB of disk."

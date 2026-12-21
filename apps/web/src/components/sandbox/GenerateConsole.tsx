@@ -1002,8 +1002,9 @@ export function GenerateConsole({
         const url = await resolveVideoResult(r, {
           onQueued: (serverId) => {
             pollingIdsRef.current.add(id);
-            updateGen(id, { pollGenerationId: serverId });
+            updateGen(id, { pollGenerationId: serverId, pollMaxWaitMs: r.maxWaitMs });
           },
+          onProgress: (progress) => updateGen(id, { progress }),
         });
         const updated: Generation = { ...gen, status: 'done', videoUrl: url };
         setGenerations((prev) => prev.map((g) => (g.id === id ? updated : g)));
@@ -1878,8 +1879,11 @@ export function GenerateConsole({
       skipLatencyIdsRef.current.add(g.id);
       inFlightCountRef.current += 1;
       resolveVideoResult(
-        { status: 'queued', generationId: g.pollGenerationId! },
-        { signal: pollAbortRef.current?.signal }
+        { status: 'queued', generationId: g.pollGenerationId!, maxWaitMs: g.pollMaxWaitMs },
+        {
+          signal: pollAbortRef.current?.signal,
+          onProgress: (progress) => updateGen(g.id, { progress }),
+        }
       )
         .then((url) => {
           const updated: Generation = { ...g, status: 'done', videoUrl: url };

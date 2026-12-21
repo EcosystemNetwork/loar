@@ -32,6 +32,7 @@ import {
   Users,
   Database,
   Star,
+  Cpu,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -234,6 +235,12 @@ function AdminHub() {
       title: 'BYOK Codes',
       description: 'Mint and manage fee-waiver unlock codes.',
       icon: KeyRound,
+    },
+    {
+      to: '/admin/gpu',
+      title: 'Shared GPUs',
+      description: 'Approve hosts, settle reports, record payouts.',
+      icon: Cpu,
     },
     {
       to: '/admin/mcp-usage',

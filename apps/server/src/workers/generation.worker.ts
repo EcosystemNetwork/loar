@@ -130,6 +130,16 @@ async function processGenerationBody(
 
       const input = data.input as any;
 
+      // Rendered on the user's own GPU and already stored.
+      if (data.gpuResult) {
+        return {
+          id: data.generationId,
+          status: 'completed',
+          videoUrl: data.gpuResult.url,
+          error: undefined,
+        };
+      }
+
       // Apply scene controls
       if (input.stylePreset) {
         input.prompt = applyStyleToPrompt(input.prompt, input.stylePreset);
@@ -260,7 +270,7 @@ async function processGenerationBody(
     });
 
     await job.updateProgress(70);
-    const latencyMs = Date.now() - startTime;
+    const latencyMs = data.gpuResult?.renderMs ?? Date.now() - startTime;
 
     if (result.status === 'failed' || result.error || !result.videoUrl) {
       markProviderUnhealthy(model.provider);
@@ -308,8 +318,8 @@ async function processGenerationBody(
     // broken players. Retry a few times before giving up, and if it still
     // fails, mark the doc so it's queryable/repairable before it goes dead
     // instead of only after.
-    let permanentUrl: string | null = null;
-    let storageContentHash: string | null = null;
+    let permanentUrl: string | null = data.gpuResult?.url ?? null;
+    let storageContentHash: string | null = data.gpuResult?.contentHash ?? null;
     let mirrorAttempts = 0;
     let lastMirrorError: unknown;
     const MAX_MIRROR_ATTEMPTS = 3;

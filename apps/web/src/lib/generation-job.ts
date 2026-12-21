@@ -14,12 +14,16 @@ export interface JobStatusResult {
   status: JobStatus;
   message?: string | null;
   resultUrl?: string | null;
+  /** 0-100 when the renderer reports it (own GPU). */
+  progress?: number | null;
 }
 
 export interface GenerateResponse {
   videoUrl?: string | null;
   status?: string;
   generationId?: string;
+  /** Server's own limit for this job, when longer than ours (own-GPU renders). */
+  maxWaitMs?: number;
 }
 
 /** The job was cancelled (by the user) before it produced a video. */
@@ -33,6 +37,8 @@ export class GenerationCancelledError extends Error {
 export interface ResolveOptions {
   /** Called once with the server generation id when the job turns out to be queued. */
   onQueued?: (generationId: string) => void;
+  /** Called after each status read that carries a percentage. */
+  onProgress?: (percent: number) => void;
   /** Stops polling silently (rejects with an AbortError) — e.g. on unmount. */
   signal?: AbortSignal;
   fetchStatus?: (generationId: string) => Promise<JobStatusResult>;
@@ -51,7 +57,7 @@ const DEFAULT_TIMEOUT_MS = 20 * 60_000;
 async function defaultFetchStatus(generationId: string): Promise<JobStatusResult> {
   const { trpcClient } = await import('@/utils/trpc');
   const s = await trpcClient.generation.jobStatus.query({ jobId: generationId });
-  return { status: s.status, message: s.message, resultUrl: s.resultUrl };
+  return { status: s.status, message: s.message, resultUrl: s.resultUrl, progress: s.progress };
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -79,7 +85,7 @@ export async function resolveVideoResult(
   const now = opts.now ?? Date.now;
   const maxPollMs = opts.maxPollMs ?? 8_000;
   const maxStatusErrors = opts.maxStatusErrors ?? 5;
-  const deadline = now() + (opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const deadline = now() + (opts.timeoutMs ?? response.maxWaitMs ?? DEFAULT_TIMEOUT_MS);
   let delay = opts.pollMs ?? 3_000;
   let statusErrors = 0;
 
@@ -102,6 +108,7 @@ export async function resolveVideoResult(
       }
       if (status.status === 'failed') throw new Error(status.message || 'Video generation failed');
       if (status.status === 'cancelled') throw new GenerationCancelledError();
+      if (typeof status.progress === 'number') opts.onProgress?.(status.progress);
     }
 
     if (now() >= deadline) throw new Error('Video generation timed out');

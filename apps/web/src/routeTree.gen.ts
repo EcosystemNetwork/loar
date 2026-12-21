@@ -43,6 +43,8 @@ import { Route as DmcaRouteImport } from './routes/dmca'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as CounterNoticeRouteImport } from './routes/counter-notice'
+import { Route as ConnectGpuRouteImport } from './routes/connect-gpu'
+import { Route as ComputeRouteImport } from './routes/compute'
 import { Route as ComingSoonRouteImport } from './routes/coming-soon'
 import { Route as CinematicUniverseCreateRouteImport } from './routes/cinematicUniverseCreate'
 import { Route as CheckoutRouteImport } from './routes/checkout'
@@ -77,6 +79,7 @@ import { Route as StudioCharactersRouteImport } from './routes/studio.characters
 import { Route as ShopUniverseIdRouteImport } from './routes/shop/$universeId'
 import { Route as SettingsWalletsRouteImport } from './routes/settings.wallets'
 import { Route as SettingsUsageRouteImport } from './routes/settings.usage'
+import { Route as SettingsGpuRouteImport } from './routes/settings.gpu'
 import { Route as SettingsApiKeysRouteImport } from './routes/settings.api-keys'
 import { Route as SettingsAgentKeysRouteImport } from './routes/settings.agent-keys'
 import { Route as SellNewRouteImport } from './routes/sell/new'
@@ -121,6 +124,7 @@ import { Route as AdminOpsRouteImport } from './routes/admin/ops'
 import { Route as AdminModerationRouteImport } from './routes/admin/moderation'
 import { Route as AdminMcpUsageRouteImport } from './routes/admin/mcp-usage'
 import { Route as AdminMainnetRouteImport } from './routes/admin/mainnet'
+import { Route as AdminGpuRouteImport } from './routes/admin/gpu'
 import { Route as AdminFeaturedRouteImport } from './routes/admin/featured'
 import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
 import { Route as AdminCostRouteImport } from './routes/admin/cost'
@@ -326,6 +330,16 @@ const CounterNoticeRoute = CounterNoticeRouteImport.update({
   path: '/counter-notice',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConnectGpuRoute = ConnectGpuRouteImport.update({
+  id: '/connect-gpu',
+  path: '/connect-gpu',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComputeRoute = ComputeRouteImport.update({
+  id: '/compute',
+  path: '/compute',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ComingSoonRoute = ComingSoonRouteImport.update({
   id: '/coming-soon',
   path: '/coming-soon',
@@ -494,6 +508,11 @@ const SettingsWalletsRoute = SettingsWalletsRouteImport.update({
 const SettingsUsageRoute = SettingsUsageRouteImport.update({
   id: '/settings/usage',
   path: '/settings/usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsGpuRoute = SettingsGpuRouteImport.update({
+  id: '/settings/gpu',
+  path: '/settings/gpu',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsApiKeysRoute = SettingsApiKeysRouteImport.update({
@@ -716,6 +735,11 @@ const AdminMainnetRoute = AdminMainnetRouteImport.update({
   path: '/admin/mainnet',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminGpuRoute = AdminGpuRouteImport.update({
+  id: '/admin/gpu',
+  path: '/admin/gpu',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminFeaturedRoute = AdminFeaturedRouteImport.update({
   id: '/admin/featured',
   path: '/admin/featured',
@@ -902,6 +926,8 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof CheckoutRoute
   '/cinematicUniverseCreate': typeof CinematicUniverseCreateRoute
   '/coming-soon': typeof ComingSoonRoute
+  '/compute': typeof ComputeRoute
+  '/connect-gpu': typeof ConnectGpuRoute
   '/counter-notice': typeof CounterNoticeRoute
   '/credits': typeof CreditsRoute
   '/discover': typeof DiscoverRoute
@@ -940,6 +966,7 @@ export interface FileRoutesByFullPath {
   '/admin/cost': typeof AdminCostRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/featured': typeof AdminFeaturedRoute
+  '/admin/gpu': typeof AdminGpuRoute
   '/admin/mainnet': typeof AdminMainnetRoute
   '/admin/mcp-usage': typeof AdminMcpUsageRoute
   '/admin/moderation': typeof AdminModerationRoute
@@ -984,6 +1011,7 @@ export interface FileRoutesByFullPath {
   '/sell/new': typeof SellNewRoute
   '/settings/agent-keys': typeof SettingsAgentKeysRoute
   '/settings/api-keys': typeof SettingsApiKeysRoute
+  '/settings/gpu': typeof SettingsGpuRoute
   '/settings/usage': typeof SettingsUsageRoute
   '/settings/wallets': typeof SettingsWalletsRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
@@ -1050,6 +1078,8 @@ export interface FileRoutesByTo {
   '/checkout': typeof CheckoutRoute
   '/cinematicUniverseCreate': typeof CinematicUniverseCreateRoute
   '/coming-soon': typeof ComingSoonRoute
+  '/compute': typeof ComputeRoute
+  '/connect-gpu': typeof ConnectGpuRoute
   '/counter-notice': typeof CounterNoticeRoute
   '/credits': typeof CreditsRoute
   '/discover': typeof DiscoverRoute
@@ -1088,6 +1118,7 @@ export interface FileRoutesByTo {
   '/admin/cost': typeof AdminCostRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/featured': typeof AdminFeaturedRoute
+  '/admin/gpu': typeof AdminGpuRoute
   '/admin/mainnet': typeof AdminMainnetRoute
   '/admin/mcp-usage': typeof AdminMcpUsageRoute
   '/admin/moderation': typeof AdminModerationRoute
@@ -1132,6 +1163,7 @@ export interface FileRoutesByTo {
   '/sell/new': typeof SellNewRoute
   '/settings/agent-keys': typeof SettingsAgentKeysRoute
   '/settings/api-keys': typeof SettingsApiKeysRoute
+  '/settings/gpu': typeof SettingsGpuRoute
   '/settings/usage': typeof SettingsUsageRoute
   '/settings/wallets': typeof SettingsWalletsRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
@@ -1199,6 +1231,8 @@ export interface FileRoutesById {
   '/checkout': typeof CheckoutRoute
   '/cinematicUniverseCreate': typeof CinematicUniverseCreateRoute
   '/coming-soon': typeof ComingSoonRoute
+  '/compute': typeof ComputeRoute
+  '/connect-gpu': typeof ConnectGpuRoute
   '/counter-notice': typeof CounterNoticeRoute
   '/credits': typeof CreditsRoute
   '/discover': typeof DiscoverRoute
@@ -1237,6 +1271,7 @@ export interface FileRoutesById {
   '/admin/cost': typeof AdminCostRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/featured': typeof AdminFeaturedRoute
+  '/admin/gpu': typeof AdminGpuRoute
   '/admin/mainnet': typeof AdminMainnetRoute
   '/admin/mcp-usage': typeof AdminMcpUsageRoute
   '/admin/moderation': typeof AdminModerationRoute
@@ -1281,6 +1316,7 @@ export interface FileRoutesById {
   '/sell/new': typeof SellNewRoute
   '/settings/agent-keys': typeof SettingsAgentKeysRoute
   '/settings/api-keys': typeof SettingsApiKeysRoute
+  '/settings/gpu': typeof SettingsGpuRoute
   '/settings/usage': typeof SettingsUsageRoute
   '/settings/wallets': typeof SettingsWalletsRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
@@ -1349,6 +1385,8 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/cinematicUniverseCreate'
     | '/coming-soon'
+    | '/compute'
+    | '/connect-gpu'
     | '/counter-notice'
     | '/credits'
     | '/discover'
@@ -1387,6 +1425,7 @@ export interface FileRouteTypes {
     | '/admin/cost'
     | '/admin/dashboard'
     | '/admin/featured'
+    | '/admin/gpu'
     | '/admin/mainnet'
     | '/admin/mcp-usage'
     | '/admin/moderation'
@@ -1431,6 +1470,7 @@ export interface FileRouteTypes {
     | '/sell/new'
     | '/settings/agent-keys'
     | '/settings/api-keys'
+    | '/settings/gpu'
     | '/settings/usage'
     | '/settings/wallets'
     | '/shop/$universeId'
@@ -1497,6 +1537,8 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/cinematicUniverseCreate'
     | '/coming-soon'
+    | '/compute'
+    | '/connect-gpu'
     | '/counter-notice'
     | '/credits'
     | '/discover'
@@ -1535,6 +1577,7 @@ export interface FileRouteTypes {
     | '/admin/cost'
     | '/admin/dashboard'
     | '/admin/featured'
+    | '/admin/gpu'
     | '/admin/mainnet'
     | '/admin/mcp-usage'
     | '/admin/moderation'
@@ -1579,6 +1622,7 @@ export interface FileRouteTypes {
     | '/sell/new'
     | '/settings/agent-keys'
     | '/settings/api-keys'
+    | '/settings/gpu'
     | '/settings/usage'
     | '/settings/wallets'
     | '/shop/$universeId'
@@ -1645,6 +1689,8 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/cinematicUniverseCreate'
     | '/coming-soon'
+    | '/compute'
+    | '/connect-gpu'
     | '/counter-notice'
     | '/credits'
     | '/discover'
@@ -1683,6 +1729,7 @@ export interface FileRouteTypes {
     | '/admin/cost'
     | '/admin/dashboard'
     | '/admin/featured'
+    | '/admin/gpu'
     | '/admin/mainnet'
     | '/admin/mcp-usage'
     | '/admin/moderation'
@@ -1727,6 +1774,7 @@ export interface FileRouteTypes {
     | '/sell/new'
     | '/settings/agent-keys'
     | '/settings/api-keys'
+    | '/settings/gpu'
     | '/settings/usage'
     | '/settings/wallets'
     | '/shop/$universeId'
@@ -1794,6 +1842,8 @@ export interface RootRouteChildren {
   CheckoutRoute: typeof CheckoutRoute
   CinematicUniverseCreateRoute: typeof CinematicUniverseCreateRoute
   ComingSoonRoute: typeof ComingSoonRoute
+  ComputeRoute: typeof ComputeRoute
+  ConnectGpuRoute: typeof ConnectGpuRoute
   CounterNoticeRoute: typeof CounterNoticeRoute
   CreditsRoute: typeof CreditsRoute
   DiscoverRoute: typeof DiscoverRoute
@@ -1832,6 +1882,7 @@ export interface RootRouteChildren {
   AdminCostRoute: typeof AdminCostRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminFeaturedRoute: typeof AdminFeaturedRoute
+  AdminGpuRoute: typeof AdminGpuRoute
   AdminMainnetRoute: typeof AdminMainnetRoute
   AdminMcpUsageRoute: typeof AdminMcpUsageRoute
   AdminModerationRoute: typeof AdminModerationRoute
@@ -1876,6 +1927,7 @@ export interface RootRouteChildren {
   SellNewRoute: typeof SellNewRoute
   SettingsAgentKeysRoute: typeof SettingsAgentKeysRoute
   SettingsApiKeysRoute: typeof SettingsApiKeysRoute
+  SettingsGpuRoute: typeof SettingsGpuRoute
   SettingsUsageRoute: typeof SettingsUsageRoute
   SettingsWalletsRoute: typeof SettingsWalletsRoute
   ShopUniverseIdRoute: typeof ShopUniverseIdRoute
@@ -2163,6 +2215,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CounterNoticeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/connect-gpu': {
+      id: '/connect-gpu'
+      path: '/connect-gpu'
+      fullPath: '/connect-gpu'
+      preLoaderRoute: typeof ConnectGpuRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compute': {
+      id: '/compute'
+      path: '/compute'
+      fullPath: '/compute'
+      preLoaderRoute: typeof ComputeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/coming-soon': {
       id: '/coming-soon'
       path: '/coming-soon'
@@ -2399,6 +2465,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/usage'
       fullPath: '/settings/usage'
       preLoaderRoute: typeof SettingsUsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/gpu': {
+      id: '/settings/gpu'
+      path: '/settings/gpu'
+      fullPath: '/settings/gpu'
+      preLoaderRoute: typeof SettingsGpuRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/api-keys': {
@@ -2709,6 +2782,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMainnetRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/gpu': {
+      id: '/admin/gpu'
+      path: '/admin/gpu'
+      fullPath: '/admin/gpu'
+      preLoaderRoute: typeof AdminGpuRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/featured': {
       id: '/admin/featured'
       path: '/admin/featured'
@@ -2991,6 +3071,8 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutRoute: CheckoutRoute,
   CinematicUniverseCreateRoute: CinematicUniverseCreateRoute,
   ComingSoonRoute: ComingSoonRoute,
+  ComputeRoute: ComputeRoute,
+  ConnectGpuRoute: ConnectGpuRoute,
   CounterNoticeRoute: CounterNoticeRoute,
   CreditsRoute: CreditsRoute,
   DiscoverRoute: DiscoverRoute,
@@ -3029,6 +3111,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminCostRoute: AdminCostRoute,
   AdminDashboardRoute: AdminDashboardRoute,
   AdminFeaturedRoute: AdminFeaturedRoute,
+  AdminGpuRoute: AdminGpuRoute,
   AdminMainnetRoute: AdminMainnetRoute,
   AdminMcpUsageRoute: AdminMcpUsageRoute,
   AdminModerationRoute: AdminModerationRoute,
@@ -3073,6 +3156,7 @@ const rootRouteChildren: RootRouteChildren = {
   SellNewRoute: SellNewRoute,
   SettingsAgentKeysRoute: SettingsAgentKeysRoute,
   SettingsApiKeysRoute: SettingsApiKeysRoute,
+  SettingsGpuRoute: SettingsGpuRoute,
   SettingsUsageRoute: SettingsUsageRoute,
   SettingsWalletsRoute: SettingsWalletsRoute,
   ShopUniverseIdRoute: ShopUniverseIdRoute,

@@ -30,6 +30,7 @@ import {
   getModelById,
   getVisibleModels,
   getModelsForMode,
+  GPU_PROVIDERS,
   getEnabledModels,
   VIDEO_MODELS,
   markProviderUnhealthy,
@@ -641,25 +642,27 @@ async function dispatchGenerationInner(
     );
   }
 
+  if (model.provider === 'gpu-community') {
+    // Paid jobs only go through generation.generate, which prices and holds them.
+    return { id: '', status: 'failed', error: 'Shared GPUs only work from the video generator.' };
+  }
+
   if (model.provider === 'comfyui') {
+    const { gpuStore, runGpuGenerationInline, localComfyConfigured, GPU_OFFLINE_MESSAGE } =
+      await import('../../services/gpu-agent');
+    if (callerUid && (await gpuStore().hasOnlineAgent(callerUid))) {
+      return runGpuGenerationInline(callerUid, input, resolvedCastUrls);
+    }
+    if (!localComfyConfigured()) {
+      return { id: '', status: 'failed', error: GPU_OFFLINE_MESSAGE };
+    }
     // Local, self-hosted ComfyUI — $0 inference on the operator's own GPU.
     // No API key, no provider-cost ledger entry (it's free). The returned
     // videoUrl points at the local /view endpoint; persistVideoToStorage
     // fetches it server-side and pins it to IPFS like any other clip.
     const { comfyUIService } = await import('../../services/comfyui');
-    // Wan 2.2 5B dimensions. Native quality is 1280x704 (720p); we drop to a
-    // ~512p tier for faster drafts. All values are /32-aligned for the latent.
-    const hi = input.resolution === '720p';
-    const [width, height] = (() => {
-      switch (input.aspectRatio) {
-        case '9:16':
-          return hi ? [704, 1280] : [480, 832];
-        case '1:1':
-          return hi ? [960, 960] : [640, 640];
-        default: // 16:9
-          return hi ? [1280, 704] : [832, 480];
-      }
-    })();
+    const { comfyDimensions } = await import('../../services/gpu-agent');
+    const [width, height] = comfyDimensions(input.resolution, input.aspectRatio);
     const result = await comfyUIService.generateVideo({
       prompt: input.prompt,
       negativePrompt: input.negativePrompt,
@@ -1402,6 +1405,25 @@ export const generationRouter = router({
       const model = getModelById(finalModelId);
       if (!model) throw new Error(`Model ${finalModelId} not found in registry`);
 
+      // ── Own GPU ─────────────────────────────────────────────────────
+      // Refuse before a record exists if nothing can render this.
+      let onOwnGpu = false;
+      const onSharedGpu = model.provider === 'gpu-community';
+      if (onSharedGpu) {
+        const { assertSharedGpuReady, withTrpcErrors } = await import('../../services/gpu-agent');
+        const terms = await withTrpcErrors(() => assertSharedGpuReady(ctx.user.uid, input));
+        fiatPriceUsd = loarPriceUsd = terms.priceMicros / 1e6;
+        providerCostUsd = terms.hostMicros / 1e6;
+      }
+      if (model.provider === 'comfyui') {
+        const { gpuStore, localComfyConfigured, GPU_OFFLINE_MESSAGE } =
+          await import('../../services/gpu-agent');
+        onOwnGpu = await gpuStore().hasOnlineAgent(ctx.user.uid);
+        if (!onOwnGpu && !localComfyConfigured()) {
+          throw new TRPCError({ code: 'PRECONDITION_FAILED', message: GPU_OFFLINE_MESSAGE });
+        }
+      }
+
       // ── Apply universe credit multiplier ───────────────────────────
       if (genConfig?.creditMultiplier && genConfig.creditMultiplier !== 1.0) {
         creditsCharged = Math.ceil(creditsCharged * genConfig.creditMultiplier);
@@ -1592,9 +1614,63 @@ export const generationRouter = router({
         }
       }
 
+      // ── Own or shared GPU: queue for that machine, not a platform worker ──
+      // A render can take many minutes, so it must not hold a worker slot. The
+      // upload route adds the BullMQ job once the clip exists.
+      if (onSharedGpu || (onOwnGpu && process.env.REDIS_URL)) {
+        const { enqueueGpuGeneration, withTrpcErrors, JOB_DEADLINE_MS } =
+          await import('../../services/gpu-agent');
+        const { assertGenerationAllowed } = await import('../../lib/generation-guards');
+        try {
+          await assertGenerationAllowed(ctx.user.uid, 0);
+          const jobData = {
+            generationId,
+            userId: ctx.user.uid,
+            input: { ...input },
+            finalModelId,
+            provider: model.provider,
+            creditsCharged,
+            fiatPriceUsd,
+            loarPriceUsd,
+            providerCostUsd,
+            reasonCode,
+            originalPrompt,
+            resolvedCastUrls,
+            genConfig,
+          };
+          await withTrpcErrors(() => enqueueGpuGeneration(jobData));
+        } catch (err) {
+          await generationsCol()
+            .doc(generationId)
+            .update({
+              status: 'failed',
+              failureReason: err instanceof Error ? err.message : 'Could not queue on a GPU',
+              completedAt: new Date(),
+            });
+          throw err;
+        }
+        return {
+          generationId,
+          status: 'queued' as const,
+          modelUsed: finalModelId,
+          modelDisplayName: model.displayName,
+          routingMode: input.routingMode,
+          reasonCode,
+          creditsCharged,
+          fiatPriceUsd,
+          wasFallback: false,
+          originalPrompt: originalPrompt !== input.prompt ? originalPrompt : undefined,
+          // Clients stop polling after 20 minutes by default; a home GPU can be slower.
+          maxWaitMs: JOB_DEADLINE_MS,
+          streamUrl: `/api/jobs/${generationId}/stream`,
+        };
+      }
+
       // ── Admission control ────────────────────────────────────────────
       // Check if queue can accept new jobs (prevents overload)
-      let useQueue = !!process.env.REDIS_URL;
+      // The queue worker has no route to a ComfyUI on this box, so that (dev /
+      // self-host) case always runs inline.
+      let useQueue = !!process.env.REDIS_URL && model.provider !== 'comfyui';
       // True when we reserved an in-process inline slot (Redis-down degraded
       // mode). Must be released in the inline path's finally so the bounded
       // concurrency cap doesn't leak slots.
@@ -2066,7 +2142,10 @@ export const generationRouter = router({
       return {
         jobId: doc.id,
         status,
-        progress: status === 'completed' ? 100 : status === 'failed' ? 100 : null,
+        progress:
+          status === 'completed' || status === 'failed'
+            ? 100
+            : ((d.progress ?? null) as number | null),
         message:
           status === 'failed'
             ? (d.failureReason ?? null)
@@ -2121,6 +2200,8 @@ export const generationRouter = router({
       // queue (releasing its spend hold); a running one can't be aborted and the
       // worker will leave the cancelled record alone when it finishes.
       const dequeued = await dequeueGenerationJob(input.jobId);
+      const { cancelGpuJob } = await import('../../services/gpu-agent');
+      await cancelGpuJob(input.jobId);
 
       const creditsToRefund = outcome.creditsCharged;
       let refunded = 0;
@@ -3102,7 +3183,7 @@ async function attemptFallback(
 ): Promise<{ videoUrl: string; fallbackModelId: string } | null> {
   // Get fallback candidates
   const candidates = getModelsForMode(input.mode).filter(
-    (m) => m.id !== failedModelId && m.isEnabled
+    (m) => m.id !== failedModelId && m.isEnabled && !GPU_PROVIDERS.has(m.provider)
   );
 
   // Sort by quality score descending, then cost ascending
