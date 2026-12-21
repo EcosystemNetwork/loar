@@ -1,10 +1,13 @@
 name: GPU desktop app
-# Builds unsigned installers and keeps them as artifacts. Makes no release.
+# Builds unsigned installers and keeps them as artifacts.
 # Pushes to the feature branch build Windows only; a manual run builds all three.
+# Pushing a tag gpu-desktop-vX.Y.Z (X.Y.Z = apps/gpu-desktop version) also
+# publishes the Windows installer as a GitHub pre-release, which /compute links to.
 on:
   workflow_dispatch:
   push:
     branches: [feat/own-gpu-agent]
+    tags: ['gpu-desktop-v*']
     paths:
       - 'apps/gpu-desktop/**'
       - 'apps/cli/src/gpu*.ts'
@@ -42,3 +45,24 @@ jobs:
             apps/gpu-desktop/release/*.AppImage
             apps/gpu-desktop/release/*.exe
             apps/gpu-desktop/release/*.dmg
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/gpu-desktop-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches the app version
+        run: |
+          want="gpu-desktop-v$(node -p "require('./apps/gpu-desktop/package.json').version")"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "Tag $GITHUB_REF_NAME, expected $want"; exit 1; }
+      - uses: actions/download-artifact@v4
+        with: { name: loar-gpu-windows-latest, path: out }
+      - name: Publish pre-release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/*.exe --verify-tag --prerelease --latest=false \
+            --title "LOAR GPU ${GITHUB_REF_NAME#gpu-desktop-v} (beta)" \
+            --notes "Windows installer for LOAR GPU. Beta and unsigned: Windows warns about an unknown publisher; choose More info, then Run anyway. Needs an NVIDIA card with 16 GB of video memory and about 28 GB of disk."

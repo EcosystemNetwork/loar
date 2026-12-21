@@ -44,6 +44,7 @@ import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as CreditsRouteImport } from './routes/credits'
 import { Route as CounterNoticeRouteImport } from './routes/counter-notice'
 import { Route as ConnectGpuRouteImport } from './routes/connect-gpu'
+import { Route as ComputeRouteImport } from './routes/compute'
 import { Route as ComingSoonRouteImport } from './routes/coming-soon'
 import { Route as CinematicUniverseCreateRouteImport } from './routes/cinematicUniverseCreate'
 import { Route as CheckoutRouteImport } from './routes/checkout'
@@ -332,6 +333,11 @@ const CounterNoticeRoute = CounterNoticeRouteImport.update({
 const ConnectGpuRoute = ConnectGpuRouteImport.update({
   id: '/connect-gpu',
   path: '/connect-gpu',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ComputeRoute = ComputeRouteImport.update({
+  id: '/compute',
+  path: '/compute',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ComingSoonRoute = ComingSoonRouteImport.update({
@@ -920,6 +926,7 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof CheckoutRoute
   '/cinematicUniverseCreate': typeof CinematicUniverseCreateRoute
   '/coming-soon': typeof ComingSoonRoute
+  '/compute': typeof ComputeRoute
   '/connect-gpu': typeof ConnectGpuRoute
   '/counter-notice': typeof CounterNoticeRoute
   '/credits': typeof CreditsRoute
@@ -1071,6 +1078,7 @@ export interface FileRoutesByTo {
   '/checkout': typeof CheckoutRoute
   '/cinematicUniverseCreate': typeof CinematicUniverseCreateRoute
   '/coming-soon': typeof ComingSoonRoute
+  '/compute': typeof ComputeRoute
   '/connect-gpu': typeof ConnectGpuRoute
   '/counter-notice': typeof CounterNoticeRoute
   '/credits': typeof CreditsRoute
@@ -1223,6 +1231,7 @@ export interface FileRoutesById {
   '/checkout': typeof CheckoutRoute
   '/cinematicUniverseCreate': typeof CinematicUniverseCreateRoute
   '/coming-soon': typeof ComingSoonRoute
+  '/compute': typeof ComputeRoute
   '/connect-gpu': typeof ConnectGpuRoute
   '/counter-notice': typeof CounterNoticeRoute
   '/credits': typeof CreditsRoute
@@ -1376,6 +1385,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/cinematicUniverseCreate'
     | '/coming-soon'
+    | '/compute'
     | '/connect-gpu'
     | '/counter-notice'
     | '/credits'
@@ -1527,6 +1537,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/cinematicUniverseCreate'
     | '/coming-soon'
+    | '/compute'
     | '/connect-gpu'
     | '/counter-notice'
     | '/credits'
@@ -1678,6 +1689,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/cinematicUniverseCreate'
     | '/coming-soon'
+    | '/compute'
     | '/connect-gpu'
     | '/counter-notice'
     | '/credits'
@@ -1830,6 +1842,7 @@ export interface RootRouteChildren {
   CheckoutRoute: typeof CheckoutRoute
   CinematicUniverseCreateRoute: typeof CinematicUniverseCreateRoute
   ComingSoonRoute: typeof ComingSoonRoute
+  ComputeRoute: typeof ComputeRoute
   ConnectGpuRoute: typeof ConnectGpuRoute
   CounterNoticeRoute: typeof CounterNoticeRoute
   CreditsRoute: typeof CreditsRoute
@@ -2207,6 +2220,13 @@ declare module '@tanstack/react-router' {
       path: '/connect-gpu'
       fullPath: '/connect-gpu'
       preLoaderRoute: typeof ConnectGpuRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/compute': {
+      id: '/compute'
+      path: '/compute'
+      fullPath: '/compute'
+      preLoaderRoute: typeof ComputeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/coming-soon': {
@@ -3051,6 +3071,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutRoute: CheckoutRoute,
   CinematicUniverseCreateRoute: CinematicUniverseCreateRoute,
   ComingSoonRoute: ComingSoonRoute,
+  ComputeRoute: ComputeRoute,
   ConnectGpuRoute: ConnectGpuRoute,
   CounterNoticeRoute: CounterNoticeRoute,
   CreditsRoute: CreditsRoute,

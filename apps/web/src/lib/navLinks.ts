@@ -59,6 +59,7 @@ export const exploreLinks: NavLink[] = [
   { to: '/points-leaderboard', label: 'Leaderboard' },
   { to: '/activity', label: 'Activity' },
   { to: '/agents/discover', label: 'Agent Economy' },
+  { to: '/compute', label: 'Compute' },
   { to: '/residency', label: 'Residency' },
 ];
 
@@ -90,7 +91,6 @@ export const accountGroups: NavGroup[] = [
     links: [
       { to: '/settings/api-keys', label: 'Provider Keys (BYOK)' },
       { to: '/settings/agent-keys', label: 'API Keys' },
-      { to: '/settings/gpu', label: 'My GPU' },
       { to: '/settings/usage', label: 'Usage' },
       { to: '/settings/wallets', label: 'Wallets' },
       { to: '/docs', label: 'Docs' },

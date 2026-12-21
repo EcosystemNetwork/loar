@@ -37,7 +37,7 @@ export function GpuStatus() {
           <Cpu className="h-5 w-5 text-amber-400" />
           My GPU
         </h2>
-        <Link to="/settings/gpu" className="text-sm text-muted-foreground hover:text-foreground">
+        <Link to="/compute" className="text-sm text-muted-foreground hover:text-foreground">
           Manage
         </Link>
       </div>

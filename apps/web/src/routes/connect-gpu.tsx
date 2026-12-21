@@ -57,7 +57,7 @@ function ConnectGpuPage() {
       <Shell title="GPU connected" icon={<CheckCircle2 className="h-5 w-5 text-green-400" />}>
         <p>You can close this tab. Your computer takes it from here.</p>
         <Button asChild variant="outline" className="w-full">
-          <Link to="/settings/gpu">See my GPUs</Link>
+          <Link to="/compute">See my GPUs</Link>
         </Button>
       </Shell>
     ) : (

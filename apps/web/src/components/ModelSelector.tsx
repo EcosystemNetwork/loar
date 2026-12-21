@@ -118,7 +118,7 @@ export function ModelSelector({
       // Refetch, so it unlocks once the GPU or balance is there.
       void queryClient.invalidateQueries({ queryKey });
       toast.info(picked.unusableReason ?? 'Connect your GPU to use this model.', {
-        action: { label: 'My GPU', onClick: () => navigate({ to: '/settings/gpu' }) },
+        action: { label: 'My GPU', onClick: () => navigate({ to: '/compute' }) },
       });
       return;
     }
