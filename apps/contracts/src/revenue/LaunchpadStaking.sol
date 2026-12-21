@@ -242,10 +242,11 @@ contract LaunchpadStaking is
         StakeInfo storage s = stakes[msg.sender];
         Tier oldTier = s.tier;
 
-        // STAKE-01 / STAKE-02: weighted-average stakedAt, with the old timestamp
-        // clamped so an aged seed cannot carry a fully unlocked clock onto a
-        // large top-up and skip minLockPeriod.
-        s.stakedAt = _weightedStakedAt(s.amount, s.stakedAt, amount);
+        // STAKE-02: every deposit restarts minLockPeriod for the whole balance.
+        // A weighted-average clock lets either an aged seed unlock a large
+        // top-up, or a large aged stake unlock a small top-up, before the new
+        // tokens have served the full lock.
+        s.stakedAt = block.timestamp;
 
         s.amount += amount;
         s.lastClaimAt = block.timestamp;
@@ -336,10 +337,8 @@ contract LaunchpadStaking is
             }
         }
 
-        // STAKE-01 / STAKE-02: weighted-average stakedAt, with the old timestamp
-        // clamped so an aged seed cannot carry a fully unlocked clock onto a
-        // large top-up and skip minLockPeriod.
-        us.stakedAt = _weightedStakedAt(us.amount, us.stakedAt, amount);
+        // STAKE-02: every deposit restarts minLockPeriod for the whole balance.
+        us.stakedAt = block.timestamp;
 
         us.amount += amount;
         us.rewardDebt = us.amount * pool.accRewardPerShare / 1e18;
@@ -514,21 +513,6 @@ contract LaunchpadStaking is
     }
 
     // ── Internal ────────────────────────────────────────────────
-
-    /// @dev Weighted-average stake timestamp. `oldStakedAt` is clamped to
-    ///      `max(oldStakedAt, now - minLockPeriod)` so a fully aged seed cannot
-    ///      unlock a subsequent top-up before the lock window elapses.
-    function _weightedStakedAt(uint256 oldAmount, uint256 oldStakedAt, uint256 added)
-        internal
-        view
-        returns (uint256)
-    {
-        if (oldStakedAt == 0 || oldAmount == 0) return block.timestamp;
-        uint256 lock = minLockPeriod;
-        uint256 floorTs = block.timestamp > lock ? block.timestamp - lock : 0;
-        if (oldStakedAt < floorTs) oldStakedAt = floorTs;
-        return (oldAmount * oldStakedAt + added * block.timestamp) / (oldAmount + added);
-    }
 
     function _calculateTier(uint256 amount) internal view returns (Tier) {
         if (amount >= tierConfigs[Tier.DIAMOND].minStake) return Tier.DIAMOND;

@@ -40,7 +40,7 @@ contract LaunchpadStakingSecurityTest is Test {
         staking.stake(1_000_000e18);
 
         (, uint256 stakedAt,,) = staking.stakes(alice);
-        assertGe(stakedAt, block.timestamp - staking.minLockPeriod());
+        assertEq(stakedAt, block.timestamp);
         assertTrue(staking.wouldIncurPenalty(alice));
 
         uint256 balBefore = loar.balanceOf(alice);
@@ -62,12 +62,39 @@ contract LaunchpadStakingSecurityTest is Test {
         staking.stakeInUniverse(1, 1_000_000e18);
 
         (, uint256 stakedAt,) = staking.universeStakes(alice, 1);
-        assertGe(stakedAt, block.timestamp - staking.minLockPeriod());
+        assertEq(stakedAt, block.timestamp);
 
         uint256 balBefore = loar.balanceOf(alice);
         uint256 amount = 1_000_000e18 + 1;
         vm.prank(alice);
         staking.unstakeFromUniverse(1, amount);
+        uint256 received = loar.balanceOf(alice) - balBefore;
+        uint256 expectedPenalty = (amount * uint256(staking.earlyUnstakePenaltyBps())) / 10_000;
+        assertEq(received, amount - expectedPenalty);
+    }
+
+    function test_largeAgedStakeCannotUnlockSmallTopUpEarly() public {
+        vm.prank(alice);
+        staking.stake(99e18);
+
+        vm.warp(block.timestamp + 30 days);
+
+        vm.prank(alice);
+        staking.stake(1e18);
+
+        (, uint256 stakedAt,,) = staking.stakes(alice);
+        assertEq(stakedAt, block.timestamp);
+        assertTrue(staking.wouldIncurPenalty(alice));
+
+        // The reviewer's residual case: after a short wait the weighted clock
+        // would have expired, but the restarted lock still charges a penalty.
+        vm.warp(block.timestamp + 2 hours);
+        assertTrue(staking.wouldIncurPenalty(alice));
+
+        uint256 balBefore = loar.balanceOf(alice);
+        uint256 amount = 100e18;
+        vm.prank(alice);
+        staking.unstake(amount);
         uint256 received = loar.balanceOf(alice) - balBefore;
         uint256 expectedPenalty = (amount * uint256(staking.earlyUnstakePenaltyBps())) / 10_000;
         assertEq(received, amount - expectedPenalty);
