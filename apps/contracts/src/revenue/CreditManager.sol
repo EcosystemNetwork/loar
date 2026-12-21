@@ -78,10 +78,18 @@ contract CreditManager is
     ///         credits to drop balance, then receive unlimited follow-on grants.
     mapping(address => uint256) public grantedPerUser;
 
-    /// @notice Block number at which `account` last checkpointed a ≥1e18 holding
-    ///         of `token`. Holder discounts for non-IVotes tokens require a
-    ///         checkpoint from a previous block so a flash loan cannot qualify.
-    mapping(address => mapping(address => uint256)) public holderDiscountCheckpoint;
+    /// @notice Prior-block holding snapshot used when `token` has no `getPastVotes`.
+    ///         `blockNumber` is the block of the snapshot; `balance` is the
+    ///         caller's balance observed in that transaction.
+    struct HolderDiscountCheckpoint {
+        uint64 blockNumber;
+        uint192 balance;
+    }
+
+    /// @dev Holder discounts for non-IVotes tokens require a snapshot from the
+    ///      immediately preceding block. An older snapshot cannot be revived by
+    ///      a purchase-time `balanceOf`, which a flash loan can satisfy.
+    mapping(address => mapping(address => HolderDiscountCheckpoint)) public holderDiscountCheckpoint;
 
     // ── Margin constants (informational, actual margins baked into package prices) ──
     uint16 public constant FIAT_MARGIN_BPS = 3500; // 35%
@@ -402,9 +410,9 @@ contract CreditManager is
         holderDiscountBps[token] = discountBps;
     }
 
-    /// @notice Record that the caller currently holds at least 1e18 of `token`.
-    ///         The discount is granted only on a later block, which blocks
-    ///         flash-loan qualification for tokens without `getPastVotes`.
+    /// @notice Snapshot that the caller currently holds at least 1e18 of `token`.
+    ///         The discount is granted only in the next block, and only while
+    ///         that snapshot is the immediately preceding block.
     function checkpointHolderDiscount(address token) external {
         if (token == address(0)) revert ZeroAddress();
         uint256 bal = 0;
@@ -414,7 +422,9 @@ contract CreditManager is
             revert InsufficientPayment();
         }
         if (bal < 1e18) revert InsufficientPayment();
-        holderDiscountCheckpoint[msg.sender][token] = block.number;
+        uint192 stored = bal > type(uint192).max ? type(uint192).max : uint192(bal);
+        holderDiscountCheckpoint[msg.sender][token] =
+            HolderDiscountCheckpoint({blockNumber: uint64(block.number), balance: stored});
     }
 
     function setPlatform(address newPlatform) external onlyOwner {
@@ -470,8 +480,9 @@ contract CreditManager is
         return (uc.balance, uc.totalPurchased, uc.totalSpent, uc.totalBonusReceived);
     }
 
-    /// @dev Previous-block voting power or a prior-block holding checkpoint.
-    ///      Spot `balanceOf` is flash-loanable and is never sufficient alone.
+    /// @dev Previous-block voting power, or a holding snapshot from the
+    ///      immediately preceding block. Spot `balanceOf` is flash-loanable
+    ///      and cannot qualify a stale snapshot.
     function _eligibleForHolderDiscount(address token, address account)
         internal
         view
@@ -483,8 +494,8 @@ contract CreditManager is
         } catch {
             // Token does not implement IVotes — fall through to the checkpoint.
         }
-        uint256 checkpoint = holderDiscountCheckpoint[account][token];
-        if (checkpoint == 0 || checkpoint >= block.number) return false;
+        HolderDiscountCheckpoint memory checkpoint = holderDiscountCheckpoint[account][token];
+        if (checkpoint.blockNumber != block.number - 1 || checkpoint.balance < 1e18) return false;
         try IERC20(token).balanceOf(account) returns (uint256 bal) {
             return bal >= 1e18;
         } catch {

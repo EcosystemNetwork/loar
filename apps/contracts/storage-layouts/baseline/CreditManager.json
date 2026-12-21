@@ -113,15 +113,15 @@
       "type": "t_mapping(t_address,t_uint256)"
     },
     {
-      "astId": 2571,
+      "astId": 2578,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "holderDiscountCheckpoint",
       "offset": 0,
       "slot": "14",
-      "type": "t_mapping(t_address,t_mapping(t_address,t_uint256))"
+      "type": "t_mapping(t_address,t_mapping(t_address,t_struct(HolderDiscountCheckpoint)2570_storage))"
     },
     {
-      "astId": 3973,
+      "astId": 4011,
       "contract": "src/revenue/CreditManager.sol:CreditManager",
       "label": "__gap",
       "offset": 0,
@@ -226,12 +226,19 @@
       "label": "contract IPaymentRouter",
       "numberOfBytes": "20"
     },
-    "t_mapping(t_address,t_mapping(t_address,t_uint256))": {
+    "t_mapping(t_address,t_mapping(t_address,t_struct(HolderDiscountCheckpoint)2570_storage))": {
       "encoding": "mapping",
       "key": "t_address",
-      "label": "mapping(address => mapping(address => uint256))",
+      "label": "mapping(address => mapping(address => struct CreditManager.HolderDiscountCheckpoint))",
       "numberOfBytes": "32",
-      "value": "t_mapping(t_address,t_uint256)"
+      "value": "t_mapping(t_address,t_struct(HolderDiscountCheckpoint)2570_storage)"
+    },
+    "t_mapping(t_address,t_struct(HolderDiscountCheckpoint)2570_storage)": {
+      "encoding": "mapping",
+      "key": "t_address",
+      "label": "mapping(address => struct CreditManager.HolderDiscountCheckpoint)",
+      "numberOfBytes": "32",
+      "value": "t_struct(HolderDiscountCheckpoint)2570_storage"
     },
     "t_mapping(t_address,t_struct(UserCredits)2521_storage)": {
       "encoding": "mapping",
@@ -336,6 +343,29 @@
         }
       ]
     },
+    "t_struct(HolderDiscountCheckpoint)2570_storage": {
+      "encoding": "inplace",
+      "label": "struct CreditManager.HolderDiscountCheckpoint",
+      "numberOfBytes": "32",
+      "members": [
+        {
+          "astId": 2567,
+          "contract": "src/revenue/CreditManager.sol:CreditManager",
+          "label": "blockNumber",
+          "offset": 0,
+          "slot": "0",
+          "type": "t_uint64"
+        },
+        {
+          "astId": 2569,
+          "contract": "src/revenue/CreditManager.sol:CreditManager",
+          "label": "balance",
+          "offset": 8,
+          "slot": "0",
+          "type": "t_uint192"
+        }
+      ]
+    },
     "t_struct(UserCredits)2521_storage": {
       "encoding": "inplace",
       "label": "struct CreditManager.UserCredits",
@@ -380,10 +410,20 @@
       "label": "uint16",
       "numberOfBytes": "2"
     },
+    "t_uint192": {
+      "encoding": "inplace",
+      "label": "uint192",
+      "numberOfBytes": "24"
+    },
     "t_uint256": {
       "encoding": "inplace",
       "label": "uint256",
       "numberOfBytes": "32"
+    },
+    "t_uint64": {
+      "encoding": "inplace",
+      "label": "uint64",
+      "numberOfBytes": "8"
     }
   }
 }

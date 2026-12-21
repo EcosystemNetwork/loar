@@ -80,17 +80,20 @@ async function withEmailLock<T>(email: string, fn: () => Promise<T>): Promise<T>
   const next = new Promise<void>((resolve) => {
     release = resolve;
   });
-  emailLocks.set(
-    email,
-    prev.then(() => next)
-  );
+  const tail = prev.then(() => next);
+  emailLocks.set(email, tail);
   await prev;
   try {
     return await fn();
   } finally {
     release();
-    if (emailLocks.get(email) === next) emailLocks.delete(email);
+    if (emailLocks.get(email) === tail) emailLocks.delete(email);
   }
+}
+
+/** Completed per-email locks are removed so distinct addresses cannot grow the map. */
+export function pendingEmailLockCount(): number {
+  return emailLocks.size;
 }
 
 function freshAttempts(attempts: number, windowStart: number, now: number): number {

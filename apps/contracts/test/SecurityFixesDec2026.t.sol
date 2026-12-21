@@ -298,6 +298,52 @@ contract SecurityFixesDec2026Test is Test {
         assertEq(credits.getBalance(alice), 250);
     }
 
+    function test_holderDiscountRejectsStaleCheckpointAfterTokensLeave() public {
+        PaymentRouter routerImpl = new PaymentRouter();
+        PaymentRouter router = PaymentRouter(
+            address(
+                new ERC1967Proxy(
+                    address(routerImpl),
+                    abi.encodeCall(PaymentRouter.initialize, (treasury, 1000, address(0), 0))
+                )
+            )
+        );
+        LoarToken loar = new LoarToken(treasury, address(this));
+        CreditManager impl = new CreditManager();
+        CreditManager credits = CreditManager(
+            address(
+                new ERC1967Proxy(
+                    address(impl),
+                    abi.encodeCall(
+                        CreditManager.initialize,
+                        (address(loar), platform, treasury, address(router))
+                    )
+                )
+            )
+        );
+
+        SimpleDiscountToken token = new SimpleDiscountToken();
+        token.mint(alice, 100e18);
+        vm.prank(platform);
+        credits.setHolderDiscount(address(token), 5000);
+        vm.prank(platform);
+        credits.createPackage("Starter", 100, 0.01 ether, 50e18, 0);
+
+        vm.prank(alice);
+        credits.checkpointHolderDiscount(address(token));
+        vm.prank(alice);
+        token.transfer(makeAddr("bob"), 100e18);
+        vm.roll(block.number + 2);
+
+        // Same-block reacquisition must not revive a checkpoint that is no
+        // longer the immediately preceding block.
+        token.mint(alice, 100e18);
+        vm.deal(alice, 1 ether);
+        vm.prank(alice);
+        credits.purchaseWithEth{value: 0.01 ether}(0, address(token));
+        assertEq(credits.getBalance(alice), 100);
+    }
+
     function test_bondingCurveOneWeiBuyChargesAtLeastOneWei() public {
         CurveToken token = new CurveToken();
         MockGraduationManager manager = new MockGraduationManager();

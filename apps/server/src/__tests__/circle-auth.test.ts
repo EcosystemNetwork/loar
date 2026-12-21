@@ -359,6 +359,26 @@ describe('/auth/circle/register + verify-otp', () => {
     expect(throttled).toHaveLength(7);
   });
 
+  it('drops completed per-email locks so distinct addresses cannot grow the map', async () => {
+    installOtpStore();
+    const { circleAuthRoutes, pendingEmailLockCount } = await import('../routes/circle-auth');
+    const app = new Hono();
+    app.route('/auth/circle', circleAuthRoutes);
+
+    for (let i = 0; i < 5; i++) {
+      const res = await app.fetch(
+        new Request('http://x/auth/circle/register', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: `lock-${i}@example.com` }),
+        })
+      );
+      expect(res.status).toBe(200);
+    }
+
+    expect(pendingEmailLockCount()).toBe(0);
+  });
+
   it('does not reset the guess budget when a new OTP is issued', async () => {
     installOtpStore();
     const app = await loadApp();
