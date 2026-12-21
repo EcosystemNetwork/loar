@@ -34,52 +34,95 @@ export interface AgentSubname {
 
 const LABEL_RE = /^[a-z0-9-]{1,63}$/;
 
-/** Official / brand labels that must not be first-come squat targets. */
+/** Labels that must never be issued as agent subnames. */
 export const RESERVED_AGENT_LABELS = new Set([
-  'admin',
-  'administrator',
-  'support',
-  'official',
-  'loar',
-  'team',
-  'help',
-  'security',
-  'staff',
-  'mod',
-  'moderator',
-  'root',
-  'system',
-  'api',
   'www',
-  'mail',
+  'admin',
+  'api',
+  'app',
   'mcp',
-  'agent',
   'agents',
+  'agent',
+  'loar',
+  'eth',
+  'ens',
+  'resolver',
+  'gateway',
+  'mail',
+  'email',
+  'ftp',
+  'ssh',
+  'blog',
+  'docs',
+  'status',
+  'support',
+  'help',
   'owner',
-  'platform',
+  'root',
+  'null',
+  'localhost',
+  'claim',
+  'register',
+  'cdn',
+  'static',
+  'assets',
 ]);
 
-/** Cap on distinct labels one owner may hold, to slow dictionary squatting. */
+/** Maximum distinct subnames a single owner may hold. */
 export const MAX_AGENT_SUBNAMES_PER_OWNER = 10;
+
+/** Sliding window for new claims (updates of an owned label are exempt). */
+export const AGENT_SUBNAME_CLAIM_WINDOW_MS = 60 * 60 * 1000;
+export const MAX_AGENT_SUBNAME_CLAIMS_PER_WINDOW = 5;
 
 export function normalizeLabel(label: string): string {
   return label.trim().toLowerCase();
 }
 
-export function isValidLabel(label: string): boolean {
-  return LABEL_RE.test(label) && !label.startsWith('-') && !label.endsWith('-');
+export function normalizeOwnerUid(ownerUid: string): string {
+  return ownerUid.trim().toLowerCase();
 }
 
 export function isReservedLabel(label: string): boolean {
   return RESERVED_AGENT_LABELS.has(normalizeLabel(label));
 }
 
+export function isValidLabel(label: string): boolean {
+  return (
+    LABEL_RE.test(label) &&
+    !label.startsWith('-') &&
+    !label.endsWith('-') &&
+    !isReservedLabel(label)
+  );
+}
+
 const col = () => (firebaseAvailable ? db.collection('ensAgentSubnames') : null);
 const mem = new Map<string, AgentSubname>();
+const claimWindows = new Map<string, number[]>();
 
-/** Test helper: clear the in-memory registry between cases. */
-export function resetAgentSubnameMemory(): void {
+function pruneWindow(ownerUid: string, now: number): number[] {
+  const next = (claimWindows.get(ownerUid) ?? []).filter(
+    (ts) => now - ts < AGENT_SUBNAME_CLAIM_WINDOW_MS
+  );
+  claimWindows.set(ownerUid, next);
+  return next;
+}
+
+function recordClaim(ownerUid: string, now: number): void {
+  const window = pruneWindow(ownerUid, now);
+  window.push(now);
+  claimWindows.set(ownerUid, window);
+}
+
+/** Test helper — clears the in-memory registry and claim windows. */
+export function resetAgentSubnameRegistryForTests(): void {
   mem.clear();
+  claimWindows.clear();
+}
+
+/** Test helper — clears claim-rate windows without dropping registered names. */
+export function resetAgentSubnameClaimWindowsForTests(): void {
+  claimWindows.clear();
 }
 
 /**
@@ -95,47 +138,81 @@ export async function registerAgentSubname(input: {
   texts?: Record<string, string>;
 }): Promise<AgentSubname> {
   const label = normalizeLabel(input.label);
-  if (!isValidLabel(label)) {
+  if (!LABEL_RE.test(label) || label.startsWith('-') || label.endsWith('-')) {
     throw new Error('Label must be 1–63 chars of a–z, 0–9, hyphen (not leading/trailing).');
   }
   if (isReservedLabel(label)) {
-    throw new Error(`Subname "${label}" is reserved.`);
+    throw new Error(`Label "${label}" is reserved.`);
   }
 
-  const existing = await getAgentSubname(label);
-  if (existing && existing.ownerUid.toLowerCase() !== input.ownerUid.toLowerCase()) {
-    throw new Error(`Subname "${label}" is already claimed.`);
-  }
+  const ownerUid = normalizeOwnerUid(input.ownerUid);
 
-  if (!existing) {
-    const owned = await listAgentSubnamesByOwner(input.ownerUid);
-    if (owned.length >= MAX_AGENT_SUBNAMES_PER_OWNER) {
+  const assertNotTaken = (existing: AgentSubname | null) => {
+    if (existing && normalizeOwnerUid(existing.ownerUid) !== ownerUid) {
+      throw new Error(`Subname "${label}" is already claimed.`);
+    }
+  };
+  const assertCanClaim = (ownedCount: number) => {
+    if (ownedCount >= MAX_AGENT_SUBNAMES_PER_OWNER) {
       throw new Error(
-        `Each account may claim at most ${MAX_AGENT_SUBNAMES_PER_OWNER} agent subnames.`
+        `Owner already holds the maximum of ${MAX_AGENT_SUBNAMES_PER_OWNER} agent subnames.`
       );
     }
-  }
-
-  const now = new Date();
-  const record: AgentSubname = {
-    label,
-    name: `${label}.${agentParentName()}`,
-    address: input.address,
-    aiAgentId: input.aiAgentId,
-    ownerUid: input.ownerUid,
-    texts: {
-      ...(input.texts ?? {}),
-    },
-    createdAt: existing?.createdAt ?? now,
-    updatedAt: now,
+    if (pruneWindow(ownerUid, Date.now()).length >= MAX_AGENT_SUBNAME_CLAIMS_PER_WINDOW) {
+      throw new Error('Agent subname claim rate limit exceeded. Try again later.');
+    }
+  };
+  const buildRecord = (existing: AgentSubname | null): AgentSubname => {
+    const now = new Date();
+    return {
+      label,
+      name: `${label}.${agentParentName()}`,
+      address: input.address,
+      aiAgentId: input.aiAgentId,
+      ownerUid,
+      texts: {
+        ...(input.texts ?? {}),
+      },
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
   };
 
   const c = col();
-  if (c) {
-    await c.doc(label).set(record, { merge: true });
-  } else {
+  if (!c) {
+    // No awaits between the checks and the write, so this is atomic too.
+    const existing = mem.get(label) ?? null;
+    assertNotTaken(existing);
+    if (!existing) {
+      assertCanClaim(
+        [...mem.values()].filter((s) => normalizeOwnerUid(s.ownerUid) === ownerUid).length
+      );
+    }
+    const record = buildRecord(existing);
     mem.set(label, record);
+    if (!existing) recordClaim(ownerUid, Date.now());
+    return record;
   }
+
+  // Check and write in one transaction: Firestore locks the documents and the
+  // owner query, so concurrent claims can neither exceed the per-owner cap nor
+  // overwrite a label someone else has just taken.
+  const { record, isNewClaim } = await db.runTransaction(async (tx) => {
+    const ref = c.doc(label);
+    const doc = await tx.get(ref);
+    const existing = doc.exists ? (doc.data() as AgentSubname) : null;
+    assertNotTaken(existing);
+    if (!existing) {
+      const owned = await tx.get(
+        c.where('ownerUid', '==', ownerUid).limit(MAX_AGENT_SUBNAMES_PER_OWNER)
+      );
+      assertCanClaim(owned.size);
+    }
+    const next = buildRecord(existing);
+    tx.set(ref, next, { merge: true });
+    return { record: next, isNewClaim: !existing };
+  });
+  if (isNewClaim) recordClaim(ownerUid, Date.now());
   return record;
 }
 
@@ -150,12 +227,13 @@ async function getAgentSubname(label: string): Promise<AgentSubname | null> {
 }
 
 export async function listAgentSubnamesByOwner(ownerUid: string): Promise<AgentSubname[]> {
+  const normalized = normalizeOwnerUid(ownerUid);
   const c = col();
   if (c) {
-    const snap = await c.where('ownerUid', '==', ownerUid.toLowerCase()).limit(100).get();
+    const snap = await c.where('ownerUid', '==', normalized).limit(100).get();
     return snap.docs.map((d) => d.data() as AgentSubname);
   }
-  return [...mem.values()].filter((s) => s.ownerUid.toLowerCase() === ownerUid.toLowerCase());
+  return [...mem.values()].filter((s) => normalizeOwnerUid(s.ownerUid) === normalized);
 }
 
 /**

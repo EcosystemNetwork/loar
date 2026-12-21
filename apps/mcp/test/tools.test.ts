@@ -283,12 +283,15 @@ describe('MCP tools', () => {
     expect(hosted).not.toContain('loar_create_listing');
     expect(hosted).not.toContain('loar_ens_claim_agent_subname');
     expect(hosted).not.toContain('loar_universe_buy_license');
+    expect(hosted).not.toContain('loar_universe_create_webhook');
     expect(hosted).not.toContain('loar_universe_delete_webhook');
+    expect(hosted).not.toContain('loar_universe_report_royalty');
     expect(hosted).toContain('loar_generate_video');
     expect(hosted).toContain('loar_list_presets');
     const privileged = toolsForSession({ profile: 'hosted', scopes: ['mcp', 'mcp_privileged'] });
     expect(privileged.map((tool) => tool.name)).toContain('loar_arc_pay');
     expect(privileged.map((tool) => tool.name)).toContain('loar_ens_claim_agent_subname');
+    expect(privileged.map((tool) => tool.name)).toContain('loar_universe_buy_license');
   });
 
   it('annotates reads and destructive calls', () => {

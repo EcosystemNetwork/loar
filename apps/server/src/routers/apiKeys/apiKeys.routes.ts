@@ -1,7 +1,7 @@
 /**
  * API Keys Router — Manage programmatic access keys for AI agents and integrations
  */
-import { protectedProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, requirePermission, router } from '../../lib/trpc';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import {
@@ -24,6 +24,7 @@ export const apiKeysRouter = router({
    * Generate a new API key. The raw key is returned only once.
    */
   create: protectedProcedure
+    .use(requirePermission('apiKeys.manage'))
     .input(
       z.object({
         name: z.string().min(1).max(100),
@@ -78,7 +79,7 @@ export const apiKeysRouter = router({
   /**
    * List all API keys for the current user (hashed keys are never returned)
    */
-  list: protectedProcedure.query(async ({ ctx }) => {
+  list: protectedProcedure.use(requirePermission('apiKeys.manage')).query(async ({ ctx }) => {
     return listApiKeys(ctx.user.uid);
   }),
 
@@ -86,6 +87,7 @@ export const apiKeysRouter = router({
    * Revoke an API key
    */
   revoke: protectedProcedure
+    .use(requirePermission('apiKeys.manage'))
     .input(z.object({ keyId: z.string() }))
     .mutation(async ({ input, ctx }) => {
       await revokeApiKey(input.keyId, ctx.user.uid);
@@ -97,6 +99,7 @@ export const apiKeysRouter = router({
    * (must already be revoked); without it, clears all of the caller's revoked keys.
    */
   deleteRevoked: protectedProcedure
+    .use(requirePermission('apiKeys.manage'))
     .input(z.object({ keyId: z.string().optional() }))
     .mutation(async ({ input, ctx }) => {
       const deleted = await deleteRevokedApiKeys(ctx.user.uid, input.keyId);
@@ -107,6 +110,7 @@ export const apiKeysRouter = router({
    * Get usage history for a specific key
    */
   getUsage: protectedProcedure
+    .use(requirePermission('apiKeys.manage'))
     .input(
       z.object({
         keyId: z.string(),

@@ -26,6 +26,11 @@ export const API_KEY_SCOPES = {
   'credits.read': 'Read credit balance',
   'profiles.read': 'Read user profiles',
 
+  // Account administration — never implied by a read-only key
+  'apiKeys.manage': 'Create, list, and revoke API keys',
+  'credits.spend': 'Spend credits',
+  'ens.claim': 'Claim ENS agent subnames',
+
   // Write — creation
   'entities.create': 'Create entities',
   'entities.update': 'Update entities',
@@ -58,10 +63,6 @@ export const API_KEY_SCOPES = {
   // txHash, which the server verifies against the offer price.
   'universes.license':
     'Buy universe licenses and report royalties (you pay on-chain from your wallet)',
-
-  // Claim a gasless agents.loar.eth subname. Irreversible identity write —
-  // not part of the default hosted MCP key.
-  'ens.claim': 'Claim an agents.loar.eth subname for an AI agent you own',
 
   // Payments — moves USDC out of the PLATFORM signer on Arc (arc.pay).
   // Never granted to self-registered agent keys; agents pay from their own
@@ -112,6 +113,7 @@ export const AGENT_SELF_REGISTER_SCOPES: ApiKeyScope[] = [
   'generation.audio',
   'generation.lipsync',
   'generation.create',
+  'credits.spend',
   'marketplace.submit',
   'collab.propose',
   'universes.submit',
@@ -133,6 +135,7 @@ export const MCP_HOSTED_PRIVILEGED_SCOPES: ApiKeyScope[] = [
   'marketplace.list',
   'payments.arc',
   'payments.swap',
+  'apiKeys.manage',
   'ens.claim',
   'universes.license',
 ];

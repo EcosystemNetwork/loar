@@ -65,15 +65,23 @@
       "type": "t_mapping(t_uint256,t_address)"
     },
     {
-      "astId": 2803,
+      "astId": 1949,
+      "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
+      "label": "pricePerMonthPaid",
+      "offset": 0,
+      "slot": "7",
+      "type": "t_mapping(t_address,t_mapping(t_uint256,t_uint256))"
+    },
+    {
+      "astId": 2932,
       "contract": "src/revenue/SubscriptionManager.sol:SubscriptionManager",
       "label": "__gap",
       "offset": 0,
-      "slot": "7",
-      "type": "t_array(t_uint256)50_storage"
+      "slot": "8",
+      "type": "t_array(t_uint256)49_storage"
     },
     {
-      "astId": 167,
+      "astId": 170,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initialized",
       "offset": 0,
@@ -81,7 +89,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_uint64"
     },
     {
-      "astId": 168,
+      "astId": 171,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initializing",
       "offset": 8,
@@ -89,7 +97,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_bool"
     },
     {
-      "astId": 169,
+      "astId": 172,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/access/OwnableUpgradeable.sol:OwnableUpgradeable",
       "label": "openzeppelin.storage.Ownable._owner",
       "offset": 0,
@@ -97,7 +105,7 @@
       "type": "erc7201(openzeppelin.storage.Ownable)::t_address"
     },
     {
-      "astId": 171,
+      "astId": 174,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
       "label": "openzeppelin.storage.ReentrancyGuard._status",
       "offset": 0,
@@ -105,7 +113,7 @@
       "type": "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256"
     },
     {
-      "astId": 170,
+      "astId": 173,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/PausableUpgradeable.sol:PausableUpgradeable",
       "label": "openzeppelin.storage.Pausable._paused",
       "offset": 0,
@@ -144,10 +152,10 @@
       "label": "address",
       "numberOfBytes": "20"
     },
-    "t_array(t_uint256)50_storage": {
+    "t_array(t_uint256)49_storage": {
       "encoding": "inplace",
-      "label": "uint256[50]",
-      "numberOfBytes": "1600",
+      "label": "uint256[49]",
+      "numberOfBytes": "1568",
       "base": "t_uint256"
     },
     "t_bool": {
@@ -171,6 +179,13 @@
       "label": "mapping(address => mapping(uint256 => struct SubscriptionManager.Subscription))",
       "numberOfBytes": "32",
       "value": "t_mapping(t_uint256,t_struct(Subscription)1906_storage)"
+    },
+    "t_mapping(t_address,t_mapping(t_uint256,t_uint256))": {
+      "encoding": "mapping",
+      "key": "t_address",
+      "label": "mapping(address => mapping(uint256 => uint256))",
+      "numberOfBytes": "32",
+      "value": "t_mapping(t_uint256,t_uint256)"
     },
     "t_mapping(t_enum(SubscriptionTier)1879,t_struct(TierConfig)1894_storage)": {
       "encoding": "mapping",
@@ -213,6 +228,13 @@
       "label": "mapping(uint256 => struct SubscriptionManager.Subscription)",
       "numberOfBytes": "32",
       "value": "t_struct(Subscription)1906_storage"
+    },
+    "t_mapping(t_uint256,t_uint256)": {
+      "encoding": "mapping",
+      "key": "t_uint256",
+      "label": "mapping(uint256 => uint256)",
+      "numberOfBytes": "32",
+      "value": "t_uint256"
     },
     "t_struct(Subscription)1906_storage": {
       "encoding": "inplace",

@@ -136,14 +136,17 @@ contract LoarSwapRouter is IUnlockCallback, Ownable {
             revert InsufficientOutputAmount(outputDelta, amountOutMinimum);
         }
 
-        // Uniswap v4 exact-input swaps may fill only part of `amountIn` when
-        // the pool hits the price limit. The callback settles the actual
-        // negative delta, so any unspent ERC-20 pulled above must be returned
-        // to this caller — otherwise it sits on the router until `rescueTokens`.
+        // Exact-input swaps can fill partially (price limit, thin liquidity,
+        // or a hook that returns a smaller delta). The full `amountIn` was
+        // pulled up front, so unused ERC20 must go back to this caller.
+        // Refund `amountIn - spent`, never `balanceOf(router)`, so tokens
+        // that were already sitting on the router stay put.
         int128 inputDelta = zeroForOne ? delta.amount0() : delta.amount1();
         if (inputDelta >= 0) revert NoSwapOccurred();
         uint256 spent = uint256(uint128(-inputDelta));
-        if (spent > uint256(amountIn)) revert ExcessiveInputAmount(inputDelta, amountIn);
+        if (spent > uint256(amountIn)) {
+            revert ExcessiveInputAmount(inputDelta, amountIn);
+        }
         if (!inputCurrency.isAddressZero() && spent < uint256(amountIn)) {
             IERC20(Currency.unwrap(inputCurrency))
                 .safeTransfer(msg.sender, uint256(amountIn) - spent);

@@ -234,6 +234,11 @@ contract StoryBounties is
         Bounty storage b = bounties[bountyId];
         if (b.status != BountyStatus.OPEN) revert BountyNotOpen();
         if (msg.sender != b.poster) revert NotPoster();
+        // Cancellation is only valid strictly before the deadline. At or after
+        // `b.deadline` the poster must award (including through the grace
+        // period) or wait for `expireBounty`; they cannot front-run an award
+        // and reclaim the pot.
+        if (block.timestamp >= b.deadline) revert DeadlinePassed();
 
         uint256 reward = b.reward;
         uint256 fee = (reward * cancellationFeeBps) / 10_000;

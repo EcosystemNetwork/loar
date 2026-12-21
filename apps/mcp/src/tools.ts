@@ -60,6 +60,8 @@ export const PRIVILEGED_HOSTED_TOOL_NAMES = [
   'loar_create_listing',
   'loar_ens_claim_agent_subname',
   'loar_universe_buy_license',
+  'loar_universe_report_royalty',
+  'loar_universe_create_webhook',
   'loar_universe_delete_webhook',
 ] as const;
 

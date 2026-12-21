@@ -72,9 +72,9 @@
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
   },
   {
-    "id": "e6d3f03e7b065a278f8f11122efe7ad5195a7aa1b01e679389be611556d99865",
+    "id": "d765154b56cf125cb499b1035dad84d101f57e7e9abdd682d9d25f43205359ad",
     "check": "incorrect-equality",
-    "description": "LoarSwapRouter._refundETH(address,uint256,uint256) (src/LoarSwapRouter.sol#307-314) uses a dangerous strict equality:",
+    "description": "LoarSwapRouter._refundETH(address,uint256,uint256) (src/LoarSwapRouter.sol#323-330) uses a dangerous strict equality:",
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
   },
   {

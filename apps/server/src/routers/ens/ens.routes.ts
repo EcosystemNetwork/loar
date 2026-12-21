@@ -10,7 +10,7 @@
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { router, publicProcedure, protectedProcedure, requirePermission } from '../../lib/trpc';
-import { db, firebaseAvailable } from '../../lib/firebase';
+import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import {
   lookupAddress,
   lookupAddressProfile,
@@ -23,7 +23,6 @@ import {
   listAgentSubnamesByOwner,
   agentParentName,
   isValidLabel,
-  isReservedLabel,
   normalizeLabel,
 } from '../../lib/ens-agent-registry';
 
@@ -35,22 +34,6 @@ function requireEvmAddress(address: string | undefined): string {
     throw new TRPCError({ code: 'BAD_REQUEST', message: 'This account has no EVM address.' });
   }
   return address;
-}
-
-async function requireOwnedAgent(uid: string, aiAgentId: string): Promise<void> {
-  if (!firebaseAvailable || !db) {
-    throw new TRPCError({
-      code: 'PRECONDITION_FAILED',
-      message: 'Agent ownership cannot be verified.',
-    });
-  }
-  const doc = await db.collection('aiAgents').doc(aiAgentId).get();
-  if (!doc.exists || doc.data()?.createdByUid !== uid) {
-    throw new TRPCError({
-      code: 'FORBIDDEN',
-      message: 'AI agent not found or not owned by caller.',
-    });
-  }
 }
 
 export const ensRouter = router({
@@ -97,11 +80,7 @@ export const ensRouter = router({
         description: z.string().max(500).optional(),
         avatar: z.string().url().optional(),
         /** MCP endpoint the agent is reachable at (ENSIP-26 agent-endpoint[mcp]). */
-        mcpEndpoint: z
-          .string()
-          .url()
-          .refine((u) => u.startsWith('https://'), 'MCP endpoint must be https')
-          .optional(),
+        mcpEndpoint: z.string().url().optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -109,17 +88,42 @@ export const ensRouter = router({
       if (!isValidLabel(label)) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
-          message: 'Label must be 1–63 chars of a–z, 0–9, hyphen (not leading/trailing).',
+          message:
+            'Label must be 1–63 chars of a–z, 0–9, hyphen (not leading/trailing), and must not be reserved.',
         });
       }
-      if (isReservedLabel(label)) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: `Subname "${label}" is reserved.` });
-      }
-      await requireOwnedAgent(ctx.user.uid, input.aiAgentId);
-      const address = requireEvmAddress(ctx.user.address);
-      const mcp =
+
+      let mcp =
         input.mcpEndpoint ??
         `${process.env.PUBLIC_BASE_URL ?? 'https://loar.fun'}/api/mcp/agents/${input.aiAgentId}`;
+      if (input.mcpEndpoint) {
+        try {
+          const parsed = assertSafeExternalUrl(input.mcpEndpoint);
+          if (parsed.protocol !== 'https:') {
+            throw new Error('mcpEndpoint must use https');
+          }
+          mcp = parsed.toString();
+        } catch (err) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: err instanceof Error ? err.message : 'Invalid mcpEndpoint',
+          });
+        }
+      }
+
+      const { db } = await import('../../lib/firebase');
+      if (db) {
+        const agentDoc = await db.collection('aiAgents').doc(input.aiAgentId).get();
+        if (!agentDoc.exists) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'AI agent not found' });
+        }
+        const createdByUid = String(agentDoc.data()?.createdByUid ?? '').toLowerCase();
+        if (createdByUid !== ctx.user.uid.toLowerCase()) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'Not the agent owner' });
+        }
+      }
+
+      const address = requireEvmAddress(ctx.user.address);
 
       const texts: Record<string, string> = {
         'agent-endpoint[mcp]': mcp,

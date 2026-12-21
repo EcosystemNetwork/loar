@@ -9,9 +9,11 @@ describe('hosted MCP key scopes', () => {
     expect(scopes).not.toContain('payments.arc');
     expect(scopes).not.toContain('payments.swap');
     expect(scopes).not.toContain('marketplace.list');
+    expect(scopes).not.toContain('apiKeys.manage');
     expect(scopes).not.toContain('ens.claim');
     expect(scopes).not.toContain('universes.license');
     expect(scopes).toContain('generation.video');
+    expect(scopes).toContain('credits.spend');
     expect(() => hostedApiKeyPermissions('mcp_server')).toThrow(/Refused/);
   });
 
@@ -20,6 +22,7 @@ describe('hosted MCP key scopes', () => {
     expect(scopes).toContain('payments.arc');
     expect(scopes).toContain('payments.swap');
     expect(scopes).toContain('marketplace.list');
+    expect(scopes).toContain('apiKeys.manage');
     expect(scopes).toContain('ens.claim');
     expect(scopes).toContain('universes.license');
     expect(scopes).not.toContain('mcp_server');
