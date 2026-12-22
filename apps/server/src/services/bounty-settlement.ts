@@ -42,12 +42,27 @@ export function storyBountiesAddress(chainId?: number): Hex | null {
   return deployed && ADDRESS_RE.test(deployed) ? (deployed.toLowerCase() as Hex) : null;
 }
 
-function bountyLogs(receipt: any, contract: string, eventName: 'BountyCreated' | 'BountyClaimed') {
-  const logs = ((receipt?.logs ?? []) as Array<{ address?: string }>).filter(
+function contractLogs(receipt: any, contract: string): any[] {
+  return ((receipt?.logs ?? []) as Array<{ address?: string }>).filter(
     (l) => (l.address ?? '').toLowerCase() === contract
   );
-  return parseEventLogs({ abi: storyBountiesAbi, logs: logs as any, eventName, strict: true });
 }
+
+const createdLogs = (receipt: any, contract: string) =>
+  parseEventLogs({
+    abi: storyBountiesAbi,
+    logs: contractLogs(receipt, contract),
+    eventName: 'BountyCreated',
+    strict: true,
+  });
+
+const claimedLogs = (receipt: any, contract: string) =>
+  parseEventLogs({
+    abi: storyBountiesAbi,
+    logs: contractLogs(receipt, contract),
+    eventName: 'BountyClaimed',
+    strict: true,
+  });
 
 export interface VerifiedEscrow {
   onChainBountyId: string;
@@ -78,7 +93,7 @@ export async function verifyBountyEscrow(params: {
     chainId,
     expectedTo: contract,
     assertReceipt: (receipt) => {
-      for (const log of bountyLogs(receipt, contract, 'BountyCreated')) {
+      for (const log of createdLogs(receipt, contract)) {
         if (log.args.poster.toLowerCase() !== poster) continue;
         if (log.args.reward < minRewardWei) continue;
         found = { onChainBountyId: log.args.bountyId, reward: log.args.reward };
@@ -126,7 +141,7 @@ export async function verifyBountySettlement(params: {
     chainId,
     expectedTo: contract,
     assertReceipt: (receipt) => {
-      for (const log of bountyLogs(receipt, contract, 'BountyClaimed')) {
+      for (const log of claimedLogs(receipt, contract)) {
         if (log.args.bountyId !== wantId) continue;
         if (log.args.winner.toLowerCase() !== winner) continue;
         gross = log.args.reward + log.args.platformFee;

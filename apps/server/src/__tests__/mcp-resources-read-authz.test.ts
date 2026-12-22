@@ -82,6 +82,6 @@ describe('mcp.resources.read authorization', () => {
       code: 'NOT_FOUND',
     });
     const res = await read(CREATOR, 'loar://creation/c1');
-    expect(JSON.parse(res.text).prompt).toBe('p');
+    expect(JSON.parse(res.text ?? '{}').prompt).toBe('p');
   });
 });

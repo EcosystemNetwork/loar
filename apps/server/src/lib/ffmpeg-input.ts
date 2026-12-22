@@ -87,7 +87,7 @@ export async function downloadMediaForFfmpeg(
       if (!value) continue;
       received += value.byteLength;
       if (received > maxBytes) throw new Error(`Media exceeds ${maxBytes} bytes`);
-      if (!out.write(value)) await new Promise((r) => out.once('drain', r));
+      if (!out.write(value)) await new Promise<void>((r) => out.once('drain', () => r()));
     }
     await new Promise<void>((resolve, reject) => {
       out.once('error', reject);
