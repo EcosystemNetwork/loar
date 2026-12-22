@@ -104,6 +104,14 @@ export class SynapseService {
       const buffer = await readResponseCapped(response, 100 * 1024 * 1024);
       console.log(`Buffer created, size: ${buffer.length} bytes`);
 
+      const { assertUploadSafe } = await import('../lib/upload-gate');
+      await assertUploadSafe({
+        bytes: buffer,
+        declaredMime: response.headers.get('content-type') ?? undefined,
+        uploaderUid: 'synapse-upload-from-url',
+        source: 'synapse.uploadFromUrl',
+      });
+
       return this.upload(buffer);
     } catch (error) {
       console.error(`Failed to fetch URL ${input}:`, error);

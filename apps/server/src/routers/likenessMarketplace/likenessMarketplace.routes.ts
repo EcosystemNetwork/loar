@@ -35,7 +35,8 @@ import {
   readCreatorNonce,
   readIsMonetizable,
   readContentRegistration,
-  readBuyerDeal,
+  readDealById,
+  readLicensingDealFromTx,
   readSplitRouterAddress,
   readSplitOwner,
   submitRegisterSplitOwner,
@@ -1166,30 +1167,78 @@ export const likenessMarketplaceRouter = router({
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'Cannot buy from your own listing' });
       }
 
-      // Verify the tx landed at ContentLicensing on the listing's chain.
-      const txVerify = await verifyContractTx({
+      // Bind this tx to the deal it actually created. Decoding the event
+      // prevents recording a 1-day rental as a perpetual BUY, and reading
+      // that specific dealId (not "the buyer's latest deal") stops replay
+      // of an older rental after a later purchase.
+      const decoded = await readLicensingDealFromTx({
         chainId: listing.onChainChainId,
         txHash: input.txHash as Hash,
       });
-      if (!txVerify.ok) {
+      if (!decoded.receiptOk || !decoded.event) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
-          message: 'Transaction did not target ContentLicensing on the listing chain',
+          message: 'Transaction did not emit a ContentLicensing deal event on the listing chain',
+        });
+      }
+      if (decoded.event.contentHash.toLowerCase() !== listing.onChainContentHash.toLowerCase()) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'On-chain deal content hash does not match this listing',
+        });
+      }
+      if (decoded.event.buyer.toLowerCase() !== ctx.user.address.toLowerCase()) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'On-chain deal buyer does not match the caller',
         });
       }
 
-      // Read the on-chain deal that should now exist for this buyer.
-      const onChainDeal = await readBuyerDeal({
+      const onChainDeal = await readDealById({
         chainId: listing.onChainChainId,
-        contentHash: listing.onChainContentHash as Hex,
-        buyer: ctx.user.address as Address,
+        dealId: decoded.event.dealId,
       });
       if (!onChainDeal) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message:
-            'No active on-chain deal found for this buyer + content. The contract call may have failed.',
+            'No on-chain deal found for this transaction. The contract call may have failed.',
         });
+      }
+      if (onChainDeal.contentHash.toLowerCase() !== listing.onChainContentHash.toLowerCase()) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'On-chain deal content hash does not match this listing',
+        });
+      }
+      if (onChainDeal.buyer.toLowerCase() !== ctx.user.address.toLowerCase()) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'On-chain deal buyer does not match the caller',
+        });
+      }
+      if (onChainDeal.status !== 0) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'On-chain deal is not active',
+        });
+      }
+      const derivedDealType =
+        onChainDeal.dealType === 0 ? 'BUY' : onChainDeal.dealType === 1 ? 'LEASE' : 'LICENSE';
+      if (decoded.event.dealType !== onChainDeal.dealType || input.dealType !== derivedDealType) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: `dealType ${input.dealType} does not match the on-chain deal (${derivedDealType})`,
+        });
+      }
+      if (derivedDealType !== 'BUY') {
+        const endSec = Number(onChainDeal.endTime);
+        if (!Number.isFinite(endSec) || endSec * 1000 <= Date.now()) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'On-chain rental or license has already ended',
+          });
+        }
       }
 
       // Consent + use-case enforcement (same gate as the off-chain path).
@@ -1232,17 +1281,17 @@ export const likenessMarketplaceRouter = router({
         id: dealId,
         listingId: input.listingId,
         entityId: listing.entityId,
-        dealType: input.dealType,
+        dealType: derivedDealType,
         sellerUid: listing.sellerUid,
         sellerAddress: listing.sellerAddress,
         buyerUid: ctx.user.uid,
         buyerAddress: ctx.user.address.toLowerCase(),
         pricePaidWei: onChainDeal.pricePaid.toString(),
         durationDays:
-          input.dealType === 'BUY'
+          derivedDealType === 'BUY'
             ? null
             : Math.round(Number(onChainDeal.endTime - onChainDeal.startTime) / 86400),
-        endTime: endTimeMs !== null ? new Date(endTimeMs) : null,
+        endTime: derivedDealType === 'BUY' ? null : endTimeMs !== null ? new Date(endTimeMs) : null,
         txHash: input.txHash.toLowerCase(),
         status: 'ACTIVE',
         declaredUseCase: input.declaredUseCase,
@@ -1252,14 +1301,51 @@ export const likenessMarketplaceRouter = router({
         personaVersionAtSale,
         personaVersionIdAtSale,
       };
-      await dealsCol().doc(dealId).set(deal);
 
-      // Transactional read-modify-write so concurrent buyers can't clobber
-      // each other's totalSales/totalRevenueWei via a stale snapshot read.
       const listingRef = listingsCol().doc(input.listingId);
+      const txClaimRef = db
+        .collection('usedTransactionHashes')
+        .doc(`${listing.onChainChainId}:${input.txHash.toLowerCase()}`);
+      const dealClaimRef = db
+        .collection('likenessOnChainDealClaims')
+        .doc(`${listing.onChainChainId}:${onChainDeal.dealId.toString()}`);
+
       await db.runTransaction(async (tx) => {
-        const freshSnap = await tx.get(listingRef);
+        const [txClaim, dealClaim, freshSnap] = await Promise.all([
+          tx.get(txClaimRef),
+          tx.get(dealClaimRef),
+          tx.get(listingRef),
+        ]);
+        if (txClaim.exists) {
+          throw new TRPCError({
+            code: 'CONFLICT',
+            message: 'This transaction has already been recorded',
+          });
+        }
+        if (dealClaim.exists) {
+          throw new TRPCError({
+            code: 'CONFLICT',
+            message: 'This on-chain deal has already been recorded',
+          });
+        }
+        if (!freshSnap.exists) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Listing not found' });
+        }
         const fresh = freshSnap.data() as LikenessListing;
+        tx.set(txClaimRef, {
+          purpose: `likeness-onchain-deal:${input.listingId}`,
+          callerUid: ctx.user.uid,
+          chainId: listing.onChainChainId,
+          claimedAt: now,
+        });
+        tx.set(dealClaimRef, {
+          listingId: input.listingId,
+          dealId,
+          buyerUid: ctx.user.uid,
+          txHash: input.txHash.toLowerCase(),
+          claimedAt: now,
+        });
+        tx.set(dealsCol().doc(dealId), deal);
         tx.update(listingRef, {
           totalSales: fresh.totalSales + 1,
           totalRevenueWei: (BigInt(fresh.totalRevenueWei) + onChainDeal.pricePaid).toString(),
@@ -1274,7 +1360,7 @@ export const likenessMarketplaceRouter = router({
         amountWei: onChainDeal.pricePaid.toString(),
         universeId: null,
         metadata: {
-          dealType: input.dealType,
+          dealType: derivedDealType,
           listingId: input.listingId,
           entityKind: listing.entityKind,
           useCase: input.declaredUseCase,

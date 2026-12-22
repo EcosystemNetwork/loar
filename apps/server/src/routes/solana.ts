@@ -24,7 +24,11 @@ import { mintEpisodeCnft } from '../services/solana/episode-mint';
 import { canonizeEpisode, CanonizePrecheckError } from '../services/solana/canon-promote';
 import { decompressCnft, CnftDecompressError } from '../services/solana/cnft-decompress';
 import { initializeSolanaUniverse } from '../services/solana/universe-init';
-import { getAttestationPublicKey, getTrustedAttestationKeys } from '../lib/attestation';
+import {
+  getTrustedAttestationKeys,
+  verifyAttestation,
+  type SignedAttestation,
+} from '../lib/attestation';
 import { hasScope } from '../lib/apiKeys';
 import { consumeRateLimit, getClientKey } from '../middleware/rate-limit';
 
@@ -357,6 +361,15 @@ solanaRoutes.get('/attestation/key', async (c) => {
     encoding: 'base58',
     verify: 'standard ed25519 over canonical JSON of receipt minus { signer, sig }',
   });
+});
+
+/** Verify a receipt against the active and previous trusted attestation keys. */
+solanaRoutes.post('/attestation/verify', async (c) => {
+  const body = (await c.req.json().catch(() => null)) as SignedAttestation | null;
+  if (!body) return c.json({ error: 'invalid receipt' }, 400);
+  const { active, previous } = await getTrustedAttestationKeys();
+  const ok = verifyAttestation(body, [active, ...previous]);
+  return c.json({ ok });
 });
 
 /**

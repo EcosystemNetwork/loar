@@ -17,7 +17,7 @@
  * editor surface (`CaptionsPanel`) usable while still preserving the
  * word grid underneath.
  */
-import * as fal from '@fal-ai/serverless-client';
+import { falSubscribe } from './fal-isolated';
 import { NoKeyAvailableError } from './provider-keys/types';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -78,11 +78,11 @@ const WORD_GROUPING = {
 
 class TranscriptionService {
   /**
-   * The FAL client only has a global `fal.config({ credentials })`, so we set it
-   * before each call (same tradeoff as `FalService.configureCall`). No `FAL_KEY`
-   * env fallback — callers must route through `resolveProviderKey(uid, 'fal')`.
+   * BYOK-only. Each call uses an isolated queue client keyed to the caller.
+   * No `FAL_KEY` env fallback — callers must route through
+   * `resolveProviderKey(uid, 'fal')`.
    */
-  private configureCall(apiKey?: string): void {
+  private requireKey(apiKey?: string): string {
     const key = apiKey?.trim();
     if (!key) {
       throw new NoKeyAvailableError(
@@ -90,11 +90,11 @@ class TranscriptionService {
         'No fal.ai API key available — add one at /settings/api-keys to use transcription.'
       );
     }
-    fal.config({ credentials: key });
+    return key;
   }
 
   async transcribe(options: TranscriptionOptions): Promise<TranscriptionResult> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
 
     const wantsWords = !!options.wordTimings;
     const wantsSpeakers = !!options.diarize;
@@ -117,10 +117,15 @@ class TranscriptionService {
         }
       }
 
-      const result = await fal.subscribe('fal-ai/whisper', {
-        input,
-        logs: true,
-      });
+      const result = await falSubscribe(
+        falKey,
+        'fal-ai/whisper',
+        {
+          input,
+          logs: true,
+        },
+        'transcription'
+      );
 
       const resultAny = result as any;
       const data = resultAny.data || resultAny;

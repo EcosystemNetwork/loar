@@ -178,12 +178,16 @@ class StorageService {
     const buffer = await readResponseCapped(response, 100 * 1024 * 1024);
     const urlFilename =
       filename || url.split('/').pop()?.split('?')[0] || `video-${Date.now()}.mp4`;
+    const declaredMime = response.headers.get('content-type') ?? undefined;
+    const { assertUploadSafe } = await import('../lib/upload-gate');
+    await assertUploadSafe({
+      bytes: buffer,
+      declaredMime,
+      uploaderUid: 'firebase-upload-from-url',
+      source: 'firebase.uploadFromUrl',
+    });
 
-    return await this.upload(
-      buffer,
-      urlFilename,
-      response.headers.get('content-type') ?? undefined
-    );
+    return await this.upload(buffer, urlFilename, declaredMime);
   }
 
   async download(key: string): Promise<Uint8Array> {

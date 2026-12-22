@@ -6,8 +6,8 @@
  *      mcp.loar.fun/authorize?client_id=...&redirect_uri=...&...
  *   2. The gateway persists the PKCE challenge and redirects to THIS page:
  *      loar.fun/oauth/siwe?authz=<code>&return_to=<gateway-callback>
- *   3. This page signs a SIWE message with the user's wallet and redirects to
- *      ${return_to}?authz=<code>&address=0x...&signature=...&message=...
+ *   3. This page loads the pending authorization from the gateway (read-only)
+ *      and signs a SIWE message bound to that server-side record.
  *   4. The gateway verifies the signature upstream and issues an OAuth authz
  *      code back to the agent's redirect_uri.
  *
@@ -20,30 +20,21 @@
  * See docs/mcp-hosted-sse-deploy.md Phase 1.1.
  */
 import { createFileRoute, useSearch } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
-import { useAccount } from 'wagmi';
+import { useEffect, useMemo, useState } from 'react';
+import { useAccount, useSignMessage } from 'wagmi';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { WalletConnectButton } from '@/components/wallet-connect-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { AlertCircle, CheckCircle2, ExternalLink, Loader2, ShieldCheck } from 'lucide-react';
 import { z } from 'zod';
+import { buildMcpConsentStatement, siweUriForGateway } from '@/lib/oauth-siwe';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3000';
 
-// #audit finding 5: both fields optional here (rather than required, as they
-// were) — the gateway is the only caller expected to hit this URL with
-// params attached, but a stale bookmark, a truncated share link, or a typo'd
-// direct visit hits it without them. `.parse()` throwing on a missing field
-// escaped the route entirely and hit the root error boundary as a generic,
-// unhelpful crash; validation now always succeeds and the component renders
-// its own specific "invalid link" state below instead.
 const searchSchema = z.object({
   authz: z.string().min(1).optional(),
   return_to: z.string().optional(),
-  client_name: z.string().max(120).optional(),
-  redirect_uri: z.string().max(2000).optional(),
-  scope: z.string().max(200).optional(),
 });
 
 export const Route = createFileRoute('/oauth/siwe')({
@@ -51,16 +42,25 @@ export const Route = createFileRoute('/oauth/siwe')({
   component: OAuthSiwePage,
 });
 
+interface PendingConsent {
+  clientName: string;
+  redirectUri: string;
+  scope: string;
+  authzSha256: string;
+}
+
 function OAuthSiwePage() {
-  const { authz, return_to, client_name, redirect_uri, scope } = useSearch({ from: '/oauth/siwe' });
+  const { authz, return_to } = useSearch({ from: '/oauth/siwe' });
   const { address: wagmiAddress, chain } = useAccount();
   const { address: authAddress } = useWalletAuth();
+  const { signMessageAsync } = useSignMessage();
   const address = (wagmiAddress ?? authAddress) as `0x${string}` | undefined;
 
   const [state, setState] = useState<'idle' | 'signing' | 'redirecting' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingConsent | null>(null);
+  const [pendingError, setPendingError] = useState<string | null>(null);
 
-  // Parse the gateway origin out of return_to so we can display it prominently.
   const gatewayOrigin = useMemo(() => {
     if (!return_to) return null;
     try {
@@ -70,8 +70,6 @@ function OAuthSiwePage() {
     }
   }, [return_to]);
 
-  // Defense-in-depth: reject return_to URLs that aren't https://mcp.loar.fun
-  // or a known dev host. Prevents open-redirect to a phishing site.
   const ALLOWED_RETURN_HOSTS = useMemo(() => {
     const prod = ['https://mcp.loar.fun'];
     if (import.meta.env.DEV) {
@@ -80,6 +78,32 @@ function OAuthSiwePage() {
     return new Set(prod);
   }, []);
   const returnAllowed = gatewayOrigin ? ALLOWED_RETURN_HOSTS.has(gatewayOrigin) : false;
+
+  useEffect(() => {
+    if (!authz || !gatewayOrigin || !returnAllowed) return;
+    let cancelled = false;
+    setPending(null);
+    setPendingError(null);
+    void fetch(`${gatewayOrigin}/pending-authorization?authz=${encodeURIComponent(authz)}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error('This authorization request is unknown or has expired.');
+        return (await res.json()) as PendingConsent;
+      })
+      .then((body) => {
+        if (cancelled) return;
+        if (!body?.clientName || !body.redirectUri || !body.scope || !body.authzSha256) {
+          throw new Error('The gateway returned an incomplete authorization record.');
+        }
+        setPending(body);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setPendingError(err instanceof Error ? err.message : 'Could not load authorization');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authz, gatewayOrigin, returnAllowed]);
 
   if (!authz || !return_to) {
     return (
@@ -101,7 +125,7 @@ function OAuthSiwePage() {
   }
 
   const authorize = async () => {
-    if (!address) return;
+    if (!address || !pending || !gatewayOrigin) return;
     setState('signing');
     setError(null);
     try {
@@ -112,11 +136,6 @@ function OAuthSiwePage() {
       const now = new Date();
       const expires = new Date(now.getTime() + 2 * 60 * 1000);
       const chainId = chain?.id ?? 11155111;
-      // WEB-3: pin the SIWE message `host` to the canonical gateway, not to
-      // whatever origin was parsed out of `return_to`. The returnAllowed
-      // check above rejects unknown hosts, but the signed message itself
-      // should commit to a single domain so a misconfigured CDN rule or
-      // subdomain takeover cannot widen the replay surface.
       const PROD_GATEWAY_HOST = 'mcp.loar.fun';
       const DEV_GATEWAY_HOSTS: Record<string, string> = {
         'http://localhost:3334': 'localhost:3334',
@@ -126,13 +145,19 @@ function OAuthSiwePage() {
         import.meta.env.DEV && gatewayOrigin && DEV_GATEWAY_HOSTS[gatewayOrigin]
           ? DEV_GATEWAY_HOSTS[gatewayOrigin]
           : PROD_GATEWAY_HOST;
+      const statement = await buildMcpConsentStatement({
+        authz,
+        clientName: pending.clientName,
+        scope: pending.scope,
+        redirectUri: pending.redirectUri,
+      });
       const message = [
         `${host} wants you to sign in with your Ethereum account:`,
         address,
         '',
-        `Authorize MCP client ${client_name || 'unknown'} (authz=${authz.slice(0, 8)}…).`,
+        statement,
         '',
-        `URI: ${host}`,
+        `URI: ${siweUriForGateway(gatewayOrigin, host)}`,
         `Version: 1`,
         `Chain ID: ${chainId}`,
         `Nonce: ${nonce}`,
@@ -140,26 +165,24 @@ function OAuthSiwePage() {
         `Expiration Time: ${expires.toISOString()}`,
       ].join('\n');
 
-      // Circle DCW — request server-side signature
-      const sigRes = await fetch(`${SERVER_URL}/auth/circle/sign`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
-      });
-
       let signature: string;
-      if (sigRes.ok) {
-        const data = await sigRes.json();
-        signature = data.signature;
+      if (wagmiAddress) {
+        signature = await signMessageAsync({ message });
       } else {
-        // Fallback: use session proof for OAuth
-        signature = `circle-auth:${address}:${nonce}`;
+        const sigRes = await fetch(`${SERVER_URL}/auth/circle/sign`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message }),
+        });
+        if (!sigRes.ok) throw new Error('Wallet signature required to authorize this session');
+        const data = (await sigRes.json()) as { signature?: string };
+        if (!data.signature) throw new Error('Wallet signature required to authorize this session');
+        signature = data.signature;
       }
 
       setState('redirecting');
 
-      // POST the signature so it stays out of the URL, history, and Referer.
       const form = document.createElement('form');
       form.method = 'POST';
       form.action = return_to;
@@ -207,6 +230,38 @@ function OAuthSiwePage() {
     );
   }
 
+  if (pendingError) {
+    return (
+      <CenteredCard>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg text-destructive">
+            <AlertCircle className="h-5 w-5" />
+            Authorization unavailable
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p>{pendingError}</p>
+        </CardContent>
+      </CenteredCard>
+    );
+  }
+
+  if (!pending) {
+    return (
+      <CenteredCard>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Loader2 className="h-5 w-5 animate-spin" />
+            Loading authorization
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="text-sm text-muted-foreground">
+          Fetching the request details from the LOAR gateway.
+        </CardContent>
+      </CenteredCard>
+    );
+  }
+
   return (
     <CenteredCard>
       <CardHeader>
@@ -217,27 +272,23 @@ function OAuthSiwePage() {
       </CardHeader>
       <CardContent className="space-y-5 text-sm">
         <p>
-          <strong>{client_name || 'An MCP client'}</strong> is asking to connect to{' '}
+          <strong>{pending.clientName}</strong> is asking to connect to{' '}
           <strong>{gatewayOrigin}</strong> on your behalf. After you sign, it can call LOAR tools
           scoped to your wallet.
         </p>
         <div className="rounded-lg border bg-muted/50 p-3 text-xs space-y-1">
           <div>
             <span className="text-muted-foreground">Client </span>
-            <span className="font-medium">{client_name || 'Unnamed client'}</span>
+            <span className="font-medium">{pending.clientName}</span>
           </div>
-          {redirect_uri ? (
-            <div className="break-all">
-              <span className="text-muted-foreground">Will return to </span>
-              <code>{redirect_uri}</code>
-            </div>
-          ) : null}
-          {scope ? (
-            <div>
-              <span className="text-muted-foreground">Scope </span>
-              <code>{scope}</code>
-            </div>
-          ) : null}
+          <div className="break-all">
+            <span className="text-muted-foreground">Will return to </span>
+            <code>{pending.redirectUri}</code>
+          </div>
+          <div>
+            <span className="text-muted-foreground">Scope </span>
+            <code>{pending.scope}</code>
+          </div>
         </div>
 
         <div className="rounded-lg border bg-muted/50 p-3 text-xs">

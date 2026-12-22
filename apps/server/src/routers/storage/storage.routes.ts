@@ -6,7 +6,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { assertUploadSafe, UploadBlockedError } from '../../lib/upload-gate';
-import { adminProcedure, protectedProcedure, router } from '../../lib/trpc';
+import { adminProcedure, protectedProcedure, requirePermission, router } from '../../lib/trpc';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { getStorageManager } from '../../services/storage';
@@ -65,6 +65,7 @@ export const storageRouter = router({
    * and size. The server does not fetch a remote URL.
    */
   createUploadUrl: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         filename: z.string().max(200).optional(),
@@ -113,6 +114,7 @@ export const storageRouter = router({
 
   /** Upload a file from URL via the unified StorageManager. Returns manifest immediately. */
   upload: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         url: z.string().url('A valid URL is required'),
@@ -137,6 +139,7 @@ export const storageRouter = router({
 
   /** Upload base64-encoded data directly via tRPC (for smaller files). */
   uploadDirect: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         data: z.string().min(1, 'Data is required'), // base64-encoded
@@ -167,6 +170,7 @@ export const storageRouter = router({
 
   /** Resolve a contentHash to the best available URL. Owner only. */
   resolve: protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(z.object({ contentHash: z.string() }))
     .query(async ({ input, ctx }) => {
       const manager = getStorageManager();
@@ -182,6 +186,7 @@ export const storageRouter = router({
 
   /** Get the full storage manifest for a contentHash. */
   getManifest: protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(z.object({ contentHash: z.string() }))
     .query(async ({ input, ctx }) => {
       const manager = getStorageManager();
@@ -193,6 +198,7 @@ export const storageRouter = router({
 
   /** Enqueue an upload (returns job ID immediately, processes in background). */
   uploadAsync: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         url: z.string().url(),
@@ -214,6 +220,7 @@ export const storageRouter = router({
 
   /** Poll the status of an upload job. */
   uploadStatus: protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(z.object({ jobId: z.string() }))
     .query(async ({ input, ctx }) => {
       const queue = getUploadQueue();
@@ -226,16 +233,19 @@ export const storageRouter = router({
     }),
 
   /** Get all active uploads for the current user. */
-  activeUploads: protectedProcedure.query(async ({ ctx }) => {
-    const queue = getUploadQueue();
-    const jobs = await queue.getJobs(['waiting', 'active', 'delayed'], 0, 999, true);
-    return Promise.all(
-      jobs.filter((job) => job.data.userId === ctx.user.uid).map(serializeUploadJob)
-    );
-  }),
+  activeUploads: protectedProcedure
+    .use(requirePermission('entities.read'))
+    .query(async ({ ctx }) => {
+      const queue = getUploadQueue();
+      const jobs = await queue.getJobs(['waiting', 'active', 'delayed'], 0, 999, true);
+      return Promise.all(
+        jobs.filter((job) => job.data.userId === ctx.user.uid).map(serializeUploadJob)
+      );
+    }),
 
   /** Get recent uploads (active + completed + failed). */
   recentUploads: protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(z.object({ limit: z.number().min(1).max(50).optional() }).optional())
     .query(async ({ ctx, input }) => {
       const queue = getUploadQueue();
@@ -256,6 +266,7 @@ export const storageRouter = router({
 
   /** Retry a failed upload job. */
   retryUpload: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(z.object({ jobId: z.string() }))
     .mutation(async ({ input, ctx }) => {
       const queue = getUploadQueue();
@@ -274,6 +285,7 @@ export const storageRouter = router({
    * Covers both storage and AI generation costs linked to a contentHash.
    */
   assetCost: protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(z.object({ contentHash: z.string() }))
     .query(async ({ input, ctx }) => {
       const manifest = await getStorageManager().getManifest(input.contentHash);
@@ -288,6 +300,7 @@ export const storageRouter = router({
 
   /** Aggregated cost summary for the authenticated user. */
   myCosts: protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(z.object({ limit: z.number().min(1).max(1000).optional() }).optional())
     .query(async ({ ctx, input }) => {
       const ledger = getCostLedger();
@@ -304,6 +317,7 @@ export const storageRouter = router({
    * the content was verified post-upload.
    */
   uploadTrace: protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(z.object({ contentHash: z.string() }))
     .query(async ({ input, ctx }) => {
       const manager = getStorageManager();
