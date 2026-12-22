@@ -194,6 +194,16 @@ describe('bridge caps and dust', () => {
     ]);
     expect([first, second].filter((claim) => claim.kind === 'mint')).toHaveLength(1);
     expect(locks.intents.get(pending.id)?.state).toBe('settling');
+
+    locks.intents.set(pending.id, {
+      ...pending,
+      state: 'pending_destination',
+      destinationTxRef: '0xabc',
+    });
+    const submitted = await locks.claim(pending.id, 2_000);
+    expect(submitted.kind).toBe('done');
+    // A recorded destination tx is not completed until settlement reconciles it.
+    expect(submitted.intent.state).toBe('pending_destination');
   });
 
   it('clears a failed idempotency key and starts only one replacement', async () => {

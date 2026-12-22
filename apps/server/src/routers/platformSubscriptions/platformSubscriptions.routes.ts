@@ -98,13 +98,18 @@ export interface SubscriptionTier {
   featureList: string[]; // UI display bullets
 }
 
+// Credits are sized so every plan costs about $0.010 a credit monthly
+// ($0.008 annually), below one-time packs (~$0.0108). A credit costs us about
+// $0.0074 at the provider (creditCost = provider USD x 1.35 / $0.01), so a
+// fully used annual plan still covers provider cost and card fees.
+// Prices themselves live in Stripe (STRIPE_PRICE_*); change only credits here.
 const PLATFORM_TIERS: SubscriptionTier[] = [
   {
     id: 'starter',
     name: 'Starter',
     monthlyPriceUsd: 15,
     annualPriceUsd: 12,
-    monthlyCredits: 150,
+    monthlyCredits: 1500,
     features: {
       maxVideoQuality: 'standard',
       maxConcurrentJobs: 1,
@@ -118,7 +123,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
       dedicatedSupport: false,
     },
     featureList: [
-      '150 credits/month',
+      '1,500 credits/month',
       '720p video generation',
       '1 concurrent job',
       '5 GB storage',
@@ -130,7 +135,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
     name: 'Plus',
     monthlyPriceUsd: 40,
     annualPriceUsd: 32,
-    monthlyCredits: 1000,
+    monthlyCredits: 4000,
     features: {
       maxVideoQuality: 'premium',
       maxConcurrentJobs: 3,
@@ -144,7 +149,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
       dedicatedSupport: false,
     },
     featureList: [
-      '1,000 credits/month',
+      '4,000 credits/month',
       '4K video generation',
       '3 concurrent jobs',
       '25 GB storage',
@@ -157,7 +162,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
     name: 'Ultra',
     monthlyPriceUsd: 80,
     annualPriceUsd: 64,
-    monthlyCredits: 3500,
+    monthlyCredits: 8000,
     popular: true,
     features: {
       maxVideoQuality: 'premium',
@@ -172,7 +177,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
       dedicatedSupport: false,
     },
     featureList: [
-      '3,500 credits/month',
+      '8,000 credits/month',
       '4K video generation',
       '5 concurrent jobs',
       'Priority queue',
@@ -187,7 +192,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
     name: 'Business',
     monthlyPriceUsd: 150,
     annualPriceUsd: 120,
-    monthlyCredits: 8000,
+    monthlyCredits: 15000,
     features: {
       maxVideoQuality: 'premium',
       maxConcurrentJobs: 10,
@@ -201,7 +206,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
       dedicatedSupport: true,
     },
     featureList: [
-      '8,000 credits/month',
+      '15,000 credits/month',
       '4K video generation',
       '10 concurrent jobs',
       'Priority queue',

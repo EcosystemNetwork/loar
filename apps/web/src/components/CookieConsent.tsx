@@ -73,19 +73,24 @@ export function CookieConsent() {
       {/* Compact on phones: the stacked version covered most of the hero. */}
       <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 text-xs md:text-sm">
         <p className="text-muted-foreground leading-snug">
-          Essential cookies keep you signed in. With your consent, we also record errors and
-          sessions to fix bugs.{' '}
+          <span className="sm:hidden">Cookies keep you signed in.</span>
+          <span className="hidden sm:inline">
+            Essential cookies keep you signed in. With your consent, we also record errors and
+            sessions to fix bugs.
+          </span>{' '}
           <a href="/privacy" className="text-primary underline">
             Privacy
           </a>
         </p>
-        <div className="flex flex-col sm:flex-row gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex flex-row gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => choose('essential')}
+            aria-label="Essential only"
             className="rounded-md border px-3 py-1.5 text-xs md:text-sm whitespace-nowrap hover:bg-muted"
           >
-            Essential only
+            <span className="sm:hidden">Essential</span>
+            <span className="hidden sm:inline">Essential only</span>
           </button>
           <button
             type="button"

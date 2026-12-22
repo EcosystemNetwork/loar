@@ -40,7 +40,7 @@
  * monorepo dep chain into the bridge worker).
  */
 import { PublicKey } from '@solana/web3.js';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   createTransferCheckedInstruction,
   createMintToCheckedInstruction,
@@ -56,8 +56,10 @@ import {
   executeSolanaTransaction,
   getOrCreateSolanaWallet,
   getSolanaConnection,
+  getSolanaTransactionStatus,
 } from './circle-solana';
-import { executeTransaction, getOrCreateWallet } from './circle-wallets';
+import { executeTransaction, getOrCreateWallet, getTransactionStatus } from './circle-wallets';
+import { circleTxIsFinalSuccess, circleTxOutcome } from './circle-tx-state';
 import { db, firebaseAvailable } from './firebase';
 import {
   initiateDeveloperControlledWalletsClient,
@@ -266,6 +268,14 @@ export interface BridgeIntent {
   state: BridgeState;
   sourceTxRef?: string;
   destinationTxRef?: string;
+  /** Circle DCW id for the EVM source leg, persisted as soon as Circle accepts. */
+  sourceCircleTxId?: string;
+  /** Circle DCW id for the EVM destination mint, persisted as soon as Circle accepts. */
+  destinationCircleTxId?: string;
+  /** Incremented only after a destination mint is verified failed on-chain. */
+  destinationAttempt?: number;
+  /** Cap bucket reserved for this intent, used to release quota on terminal source failure. */
+  capBucket?: number;
   /** Set when a destination mint has claimed the intent and not yet finished. */
   settlingAt?: number;
   error?: string;
@@ -275,6 +285,36 @@ export interface BridgeIntent {
   updatedAt: number;
   /** Firestore TTL trigger field — configure a TTL policy on this. */
   expiresAt: number;
+}
+
+export type BridgeTxFinality = 'success' | 'failed' | 'pending';
+
+const EVM_TX_HASH_RE = /^0x[0-9a-fA-F]{64}$/;
+
+export function isEvmTxHash(ref: string | undefined | null): boolean {
+  return Boolean(ref && EVM_TX_HASH_RE.test(ref));
+}
+
+/** Deterministic Circle idempotency key for a bridge leg. UUID-shaped. */
+export function bridgeCircleIdempotencyKey(
+  intentId: string,
+  leg: 'source' | 'destination',
+  attempt = 0
+): string {
+  const hex = createHash('sha256')
+    .update(`loar-bridge:${intentId}:${leg}:${attempt}`)
+    .digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+function reservationFromIntent(intent: BridgeIntent): CapReservation | null {
+  if (intent.capBucket === undefined) return null;
+  return {
+    userId: intent.userId,
+    direction: intent.direction,
+    amount: BigInt(intent.amountBaseUnits),
+    bucket: intent.capBucket,
+  };
 }
 
 // ── Caps & idempotency ─────────────────────────────────────────────────────
@@ -671,9 +711,24 @@ export async function reconcileBridge(): Promise<BridgeReconciliation[]> {
  */
 const getCol = () => (firebaseAvailable ? db.collection('bridgeIntents') : null);
 
+const CLEARABLE_INTENT_FIELDS = [
+  'sourceTxRef',
+  'destinationTxRef',
+  'sourceCircleTxId',
+  'destinationCircleTxId',
+  'error',
+] as const;
+
 async function saveIntent(intent: BridgeIntent): Promise<void> {
   const col = getCol();
-  if (col) await col.doc(intent.id).set(intent, { merge: true });
+  if (!col) return;
+  // merge:true ignores `undefined`, which would leave a failed destination
+  // tx ref in Firestore and block a legitimate remint after on-chain failure.
+  const payload: Record<string, unknown> = { ...intent };
+  for (const key of CLEARABLE_INTENT_FIELDS) {
+    if (intent[key] === undefined) payload[key] = FieldValue.delete();
+  }
+  await col.doc(intent.id).set(payload, { merge: true });
 }
 
 export async function getIntent(id: string): Promise<BridgeIntent | null> {
@@ -765,14 +820,9 @@ export function memoryBridgeLocks() {
         if (!current) throw new Error('intent not found');
         const decision = decideDestinationClaim(current, now);
         if (decision === 'already-submitted') {
-          const done = {
-            ...current,
-            state: 'completed' as const,
-            error: undefined,
-            updatedAt: now,
-          };
-          intents.set(id, done);
-          return { kind: 'done' as const, intent: done };
+          // A saved destination tx is not proof of success — the caller must
+          // reconcile Circle/on-chain status before marking completed.
+          return { kind: 'done' as const, intent: current };
         }
         if (decision !== 'mint') return { kind: 'done' as const, intent: current };
         const claimed = {
@@ -811,14 +861,9 @@ async function claimDestination(
     const now = Date.now();
     const decision = decideDestinationClaim(current, now);
     if (decision === 'already-submitted') {
-      const done: BridgeIntent = {
-        ...current,
-        state: 'completed',
-        error: undefined,
-        updatedAt: now,
-      };
-      tx.set(ref, done, { merge: true });
-      return { kind: 'done' as const, intent: done };
+      // Do not mark completed here. settleDestination reconciles the persisted
+      // Circle id / signature / hash before any completion or remint.
+      return { kind: 'done' as const, intent: current };
     }
     if (decision !== 'mint') return { kind: 'done' as const, intent: current };
     const claimed: BridgeIntent = {
@@ -902,11 +947,143 @@ async function commitIdempotentIntent(
   });
 }
 
+async function verifyEvmReceipt(txHash: string): Promise<BridgeTxFinality> {
+  const rpcUrl = process.env.RPC_URL || process.env.PONDER_RPC_URL_2;
+  if (!rpcUrl) return 'pending';
+  try {
+    const client = createPublicClient({ transport: http(rpcUrl) });
+    const receipt = await client.getTransactionReceipt({ hash: txHash as `0x${string}` });
+    if (!receipt) return 'pending';
+    return receipt.status === 'success' ? 'success' : 'failed';
+  } catch {
+    return 'pending';
+  }
+}
+
+async function reconcileEvmTx(args: {
+  txId?: string;
+  txHash?: string;
+  state?: string;
+}): Promise<{ status: BridgeTxFinality; txHash?: string; txId?: string; state?: string }> {
+  let { txId, txHash, state } = args;
+  if (txId && (!circleTxIsFinalSuccess(state, txHash) || circleTxOutcome(state) === 'pending')) {
+    try {
+      const latest = await getTransactionStatus(txId);
+      state = latest.state;
+      txHash = latest.txHash ?? txHash;
+      txId = latest.txId;
+    } catch {
+      /* Circle lookup failed — fall through to receipt / pending */
+    }
+  }
+  if (circleTxOutcome(state) === 'failed') {
+    return { status: 'failed', txHash, txId, state };
+  }
+  if (txHash && isEvmTxHash(txHash)) {
+    const receipt = await verifyEvmReceipt(txHash);
+    if (receipt !== 'pending') return { status: receipt, txHash, txId, state };
+  }
+  if (circleTxIsFinalSuccess(state, txHash) && txHash) {
+    // Circle says confirmed but the receipt is not yet visible — stay pending.
+    return { status: 'pending', txHash, txId, state };
+  }
+  return { status: 'pending', txHash, txId, state };
+}
+
+async function reconcileSolanaTx(signature: string | undefined): Promise<BridgeTxFinality> {
+  if (!signature) return 'pending';
+  try {
+    const status = await getSolanaTransactionStatus(signature);
+    if (status.state === 'COMPLETE') return 'success';
+    if (status.state === 'FAILED') return 'failed';
+    return 'pending';
+  } catch {
+    return 'pending';
+  }
+}
+
+async function markIntent(
+  intent: BridgeIntent,
+  patch: Partial<BridgeIntent>
+): Promise<BridgeIntent> {
+  Object.assign(intent, patch, { updatedAt: Date.now() });
+  await saveIntent(intent);
+  return intent;
+}
+
+async function failSourceAndRelease(intent: BridgeIntent, error: string): Promise<BridgeIntent> {
+  await markIntent(intent, { state: 'failed', error });
+  const reservation = reservationFromIntent(intent);
+  if (reservation) await releaseCaps(reservation);
+  return intent;
+}
+
+async function reconcileDestination(intent: BridgeIntent): Promise<BridgeIntent> {
+  if (intent.direction === 'sol_to_evm') {
+    const rec = await reconcileEvmTx({
+      txId: intent.destinationCircleTxId,
+      txHash: isEvmTxHash(intent.destinationTxRef) ? intent.destinationTxRef : undefined,
+    });
+    if (rec.txId) intent.destinationCircleTxId = rec.txId;
+    if (rec.txHash) intent.destinationTxRef = rec.txHash;
+    if (rec.status === 'success') {
+      return markIntent(intent, { state: 'completed', error: undefined });
+    }
+    if (rec.status === 'failed') {
+      return markIntent(intent, {
+        state: 'pending_destination',
+        destinationTxRef: undefined,
+        destinationCircleTxId: undefined,
+        destinationAttempt: (intent.destinationAttempt ?? 0) + 1,
+        error: `destination mint failed (${rec.state ?? 'on-chain'})`,
+      });
+    }
+    return markIntent(intent, {
+      state: intent.state === 'settling' ? 'settling' : 'pending_destination',
+      error: `destination mint still in flight (${rec.state ?? 'pending'})`,
+    });
+  }
+
+  const signature = intent.destinationTxRef;
+  const status = await reconcileSolanaTx(signature);
+  if (status === 'success') {
+    return markIntent(intent, { state: 'completed', error: undefined });
+  }
+  if (status === 'failed') {
+    return markIntent(intent, {
+      state: 'pending_destination',
+      destinationTxRef: undefined,
+      destinationAttempt: (intent.destinationAttempt ?? 0) + 1,
+      error: 'destination mint failed on-chain',
+    });
+  }
+  return markIntent(intent, {
+    state: intent.state === 'settling' ? 'settling' : 'pending_destination',
+    error: 'destination mint still in flight',
+  });
+}
+
 async function settleDestination(intent: BridgeIntent): Promise<BridgeIntent> {
   const cfg = getConfig();
   if (!cfg) throw new Error('Custodial bridge not configured');
+
+  if (intent.destinationTxRef || intent.destinationCircleTxId) {
+    const reconciled = await reconcileDestination(intent);
+    if (reconciled.state === 'completed') return reconciled;
+    if (reconciled.destinationTxRef || reconciled.destinationCircleTxId) {
+      // Still in flight — never remint.
+      return reconciled;
+    }
+    intent = reconciled;
+  }
+
   const claimed = await claimDestination(intent.id);
-  if (claimed.kind !== 'mint') return claimed.intent;
+  if (claimed.kind !== 'mint') {
+    if (claimed.intent.destinationTxRef || claimed.intent.destinationCircleTxId) {
+      return reconcileDestination(claimed.intent);
+    }
+    return claimed.intent;
+  }
   intent = claimed.intent;
   try {
     if (intent.direction === 'sol_to_evm') {
@@ -921,10 +1098,40 @@ async function settleDestination(intent: BridgeIntent): Promise<BridgeIntent> {
         contractAddress: cfg.loarTokenAddress,
         calldata,
         chainId: cfg.evmChainId,
+        idempotencyKey: bridgeCircleIdempotencyKey(
+          intent.id,
+          'destination',
+          intent.destinationAttempt ?? 0
+        ),
+        onAccepted: async ({ txId }) => {
+          intent.destinationCircleTxId = txId;
+          intent.destinationTxRef = intent.destinationTxRef ?? txId;
+          intent.updatedAt = Date.now();
+          await saveIntent(intent);
+        },
       });
-      intent.destinationTxRef = evmTx.txHash ?? evmTx.txId;
-      intent.state = 'completed';
-      intent.error = undefined;
+      intent.destinationCircleTxId = evmTx.txId;
+      if (evmTx.txHash) intent.destinationTxRef = evmTx.txHash;
+      else intent.destinationTxRef = intent.destinationTxRef ?? evmTx.txId;
+      const rec = await reconcileEvmTx({
+        txId: evmTx.txId,
+        txHash: evmTx.txHash,
+        state: evmTx.state,
+      });
+      if (rec.status === 'success') {
+        intent.destinationTxRef = rec.txHash ?? intent.destinationTxRef;
+        intent.state = 'completed';
+        intent.error = undefined;
+      } else if (rec.status === 'failed') {
+        intent.state = 'pending_destination';
+        intent.destinationTxRef = undefined;
+        intent.destinationCircleTxId = undefined;
+        intent.destinationAttempt = (intent.destinationAttempt ?? 0) + 1;
+        intent.error = `destination mint failed (${rec.state ?? evmTx.state})`;
+      } else {
+        intent.state = 'pending_destination';
+        intent.error = `destination mint still ${evmTx.state}`;
+      }
     } else {
       const splAmount = splAmountFromEvmWei(BigInt(intent.amountBaseUnits));
       if (splAmount === 0n) {
@@ -967,18 +1174,95 @@ async function settleDestination(intent: BridgeIntent): Promise<BridgeIntent> {
         cluster,
         instructions: [ataIx, mintIx],
         computeUnitLimit: 200_000,
+        onBroadcast: async ({ signature }) => {
+          intent.destinationTxRef = signature;
+          intent.updatedAt = Date.now();
+          await saveIntent(intent);
+        },
       });
       intent.destinationTxRef = solTx.signature ?? solTx.txId;
-      intent.state = 'completed';
-      intent.error = undefined;
+      const status = await reconcileSolanaTx(intent.destinationTxRef);
+      if (status === 'failed' || solTx.state === 'FAILED') {
+        intent.state = 'pending_destination';
+        intent.destinationTxRef = undefined;
+        intent.destinationAttempt = (intent.destinationAttempt ?? 0) + 1;
+        intent.error = 'destination mint failed on-chain';
+      } else if (status === 'success' || solTx.state === 'COMPLETE') {
+        intent.state = 'completed';
+        intent.error = undefined;
+      } else {
+        intent.state = 'pending_destination';
+        intent.error = `destination mint still ${solTx.state}`;
+      }
     }
   } catch (err) {
+    if (intent.destinationTxRef || intent.destinationCircleTxId) {
+      const reconciled = await reconcileDestination(intent);
+      return reconciled;
+    }
     intent.state = 'pending_destination';
     intent.error = err instanceof Error ? err.message : 'destination leg failed';
   }
   intent.updatedAt = Date.now();
   await saveIntent(intent);
   return intent;
+}
+
+async function resumeExistingIntent(intent: BridgeIntent): Promise<BridgeIntent> {
+  if (intent.state === 'pending_source') {
+    return resumePendingSource(intent);
+  }
+  if (intent.state === 'pending_destination' || intent.state === 'settling') {
+    return settleDestination(intent);
+  }
+  return intent;
+}
+
+async function resumePendingSource(intent: BridgeIntent): Promise<BridgeIntent> {
+  if (intent.direction === 'evm_to_sol') {
+    if (intent.sourceCircleTxId || isEvmTxHash(intent.sourceTxRef)) {
+      const rec = await reconcileEvmTx({
+        txId: intent.sourceCircleTxId,
+        txHash: isEvmTxHash(intent.sourceTxRef) ? intent.sourceTxRef : undefined,
+      });
+      if (rec.txHash) intent.sourceTxRef = rec.txHash;
+      if (rec.txId) intent.sourceCircleTxId = rec.txId;
+      if (rec.status === 'success') {
+        await markIntent(intent, { state: 'pending_destination', error: undefined });
+        return settleDestination(intent);
+      }
+      if (rec.status === 'failed') {
+        return failSourceAndRelease(intent, `source transfer failed (${rec.state ?? 'on-chain'})`);
+      }
+      return markIntent(intent, {
+        state: 'pending_source',
+        error: `source transfer still in flight (${rec.state ?? 'pending'})`,
+      });
+    }
+    return markIntent(intent, {
+      state: 'pending_source',
+      error: intent.error ?? 'source transfer not yet accepted',
+    });
+  }
+
+  if (intent.sourceTxRef) {
+    const status = await reconcileSolanaTx(intent.sourceTxRef);
+    if (status === 'success') {
+      await markIntent(intent, { state: 'pending_destination', error: undefined });
+      return settleDestination(intent);
+    }
+    if (status === 'failed') {
+      return failSourceAndRelease(intent, 'source transfer failed on-chain');
+    }
+    return markIntent(intent, {
+      state: 'pending_source',
+      error: 'source transfer still in flight',
+    });
+  }
+  return markIntent(intent, {
+    state: 'pending_source',
+    error: intent.error ?? 'source transfer not yet broadcast',
+  });
 }
 
 /** Owner retry for a destination leg that failed after the source transfer. */
@@ -988,10 +1272,14 @@ export async function retryBridgeDestination(
 ): Promise<BridgeIntent> {
   const intent = await getIntent(intentId);
   if (!intent || intent.userId !== userId) throw new Error('intent not found');
-  if (intent.state !== 'pending_destination' && intent.state !== 'settling') {
+  if (
+    intent.state !== 'pending_destination' &&
+    intent.state !== 'settling' &&
+    intent.state !== 'pending_source'
+  ) {
     throw new Error(`intent is ${intent.state}, not pending_destination`);
   }
-  return settleDestination(intent);
+  return resumeExistingIntent(intent);
 }
 
 // ── Solana → EVM ────────────────────────────────────────────────────────────
@@ -1068,6 +1356,7 @@ export async function bridgeSolToEvm(args: BridgeSolToEvmArgs): Promise<BridgeIn
         recipient: checksummedRecipient,
         state: 'pending_source',
         idempotencyKey: args.idempotencyKey,
+        capBucket: reservation.bucket,
         createdAt: Date.now(),
         updatedAt: Date.now(),
         expiresAt: intentExpiresAt(),
@@ -1078,11 +1367,7 @@ export async function bridgeSolToEvm(args: BridgeSolToEvmArgs): Promise<BridgeIn
   );
   if (!committedSol.created) {
     await releaseCaps(reservation);
-    const existing = committedSol.intent;
-    if (existing.state === 'pending_destination' || existing.state === 'settling') {
-      return settleDestination(existing);
-    }
-    return existing;
+    return resumeExistingIntent(committedSol.intent);
   }
 
   let sourceTx;
@@ -1092,17 +1377,47 @@ export async function bridgeSolToEvm(args: BridgeSolToEvmArgs): Promise<BridgeIn
       cluster,
       instructions: [transferIx],
       computeUnitLimit: 100_000,
+      onBroadcast: async ({ signature }) => {
+        intent.sourceTxRef = signature;
+        intent.updatedAt = Date.now();
+        await saveIntent(intent);
+      },
     });
   } catch (err) {
-    intent.state = 'failed';
-    intent.error = err instanceof Error ? err.message : 'source transfer failed';
-    intent.updatedAt = Date.now();
-    await saveIntent(intent);
-    await releaseCaps(reservation);
-    return intent;
+    if (intent.sourceTxRef) {
+      const status = await reconcileSolanaTx(intent.sourceTxRef);
+      if (status === 'success') {
+        await markIntent(intent, { state: 'pending_destination', error: undefined });
+        return settleDestination(intent);
+      }
+      if (status === 'failed') {
+        return failSourceAndRelease(
+          intent,
+          err instanceof Error ? err.message : 'source transfer failed'
+        );
+      }
+      return markIntent(intent, {
+        state: 'pending_source',
+        error: err instanceof Error ? err.message : 'source transfer still in flight',
+      });
+    }
+    return failSourceAndRelease(
+      intent,
+      err instanceof Error ? err.message : 'source transfer failed'
+    );
   }
 
   intent.sourceTxRef = sourceTx.signature ?? sourceTx.txId;
+  const sourceStatus = await reconcileSolanaTx(intent.sourceTxRef);
+  if (sourceStatus === 'failed' || sourceTx.state === 'FAILED') {
+    return failSourceAndRelease(intent, 'source transfer failed on-chain');
+  }
+  if (sourceStatus !== 'success' && sourceTx.state !== 'COMPLETE') {
+    return markIntent(intent, {
+      state: 'pending_source',
+      error: `source transfer still ${sourceTx.state}`,
+    });
+  }
   intent.state = 'pending_destination';
   intent.updatedAt = Date.now();
   await saveIntent(intent);
@@ -1154,6 +1469,7 @@ export async function bridgeEvmToSol(args: BridgeEvmToSolArgs): Promise<BridgeIn
         recipient: args.recipient,
         state: 'pending_source',
         idempotencyKey: args.idempotencyKey,
+        capBucket: reservation.bucket,
         createdAt: Date.now(),
         updatedAt: Date.now(),
         expiresAt: intentExpiresAt(),
@@ -1164,11 +1480,7 @@ export async function bridgeEvmToSol(args: BridgeEvmToSolArgs): Promise<BridgeIn
   );
   if (!committedEvm.created) {
     await releaseCaps(reservation);
-    const existing = committedEvm.intent;
-    if (existing.state === 'pending_destination' || existing.state === 'settling') {
-      return settleDestination(existing);
-    }
-    return existing;
+    return resumeExistingIntent(committedEvm.intent);
   }
 
   try {
@@ -1177,16 +1489,58 @@ export async function bridgeEvmToSol(args: BridgeEvmToSolArgs): Promise<BridgeIn
       contractAddress: cfg.loarTokenAddress,
       calldata,
       chainId: cfg.evmChainId,
+      idempotencyKey: bridgeCircleIdempotencyKey(intent.id, 'source'),
+      onAccepted: async ({ txId }) => {
+        intent.sourceCircleTxId = txId;
+        intent.sourceTxRef = intent.sourceTxRef ?? txId;
+        intent.updatedAt = Date.now();
+        await saveIntent(intent);
+      },
     });
-    intent.sourceTxRef = evmTx.txHash ?? evmTx.txId;
+    intent.sourceCircleTxId = evmTx.txId;
+    if (evmTx.txHash) intent.sourceTxRef = evmTx.txHash;
+    const rec = await reconcileEvmTx({
+      txId: evmTx.txId,
+      txHash: evmTx.txHash,
+      state: evmTx.state,
+    });
+    if (rec.txHash) intent.sourceTxRef = rec.txHash;
+    if (rec.status === 'failed') {
+      return failSourceAndRelease(intent, `source transfer failed (${rec.state ?? evmTx.state})`);
+    }
+    if (rec.status !== 'success') {
+      return markIntent(intent, {
+        state: 'pending_source',
+        error: `source transfer still ${evmTx.state}`,
+      });
+    }
     intent.state = 'pending_destination';
   } catch (err) {
-    intent.state = 'failed';
-    intent.error = err instanceof Error ? err.message : 'source transfer failed';
-    intent.updatedAt = Date.now();
-    await saveIntent(intent);
-    await releaseCaps(reservation);
-    return intent;
+    if (intent.sourceCircleTxId || intent.sourceTxRef) {
+      const rec = await reconcileEvmTx({
+        txId: intent.sourceCircleTxId,
+        txHash: isEvmTxHash(intent.sourceTxRef) ? intent.sourceTxRef : undefined,
+      });
+      if (rec.txHash) intent.sourceTxRef = rec.txHash;
+      if (rec.status === 'success') {
+        await markIntent(intent, { state: 'pending_destination', error: undefined });
+        return settleDestination(intent);
+      }
+      if (rec.status === 'failed') {
+        return failSourceAndRelease(
+          intent,
+          err instanceof Error ? err.message : 'source transfer failed'
+        );
+      }
+      return markIntent(intent, {
+        state: 'pending_source',
+        error: err instanceof Error ? err.message : 'source transfer still in flight',
+      });
+    }
+    return failSourceAndRelease(
+      intent,
+      err instanceof Error ? err.message : 'source transfer failed'
+    );
   }
   intent.updatedAt = Date.now();
   await saveIntent(intent);

@@ -11,11 +11,18 @@ import { useWalletAuth } from '@/lib/wallet-auth';
 import { trpcClient } from '@/utils/trpc';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { WalletConnectButton } from '@/components/wallet-connect-button';
 import { ShareControls } from '@/components/gpu/ShareControls';
 import { SharedGpuSection } from '@/components/gpu/SharedGpuSection';
 import { GPU_APP_VERSION, GPU_WINDOWS_URL } from '@/lib/gpu-download';
+import { pageHead } from '@/lib/page-head';
 
 export const Route = createFileRoute('/compute')({
+  head: () =>
+    pageHead(
+      'Compute',
+      'Render LOAR clips on your own NVIDIA graphics card with no per-clip cost.'
+    ),
   component: ComputePage,
 });
 
@@ -63,7 +70,10 @@ function ComputePage() {
       <div className="container mx-auto max-w-2xl px-4 py-10 space-y-8">
         {header}
         <DownloadCard />
-        <p className="text-sm text-muted-foreground">Connect a wallet to see your GPUs here.</p>
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <WalletConnectButton size="sm" />
+          <span>to see your GPUs here.</span>
+        </div>
       </div>
     );
   }
@@ -147,7 +157,7 @@ function DownloadCard() {
               </span>
             </p>
             <p className="text-sm text-muted-foreground">
-              Version {GPU_APP_VERSION} · NVIDIA card with 16 GB of video memory
+              Version {GPU_APP_VERSION} · NVIDIA card with 8 GB of video memory (16 GB for video)
             </p>
           </div>
           <Button asChild>
@@ -162,7 +172,10 @@ function DownloadCard() {
             Open the installer. Windows may warn that it is from an unknown publisher: choose More
             info, then Run anyway.
           </li>
-          <li>The app installs its engine and models, about 28 GB, and tests your card.</li>
+          <li>
+            The app installs its engine and the models your card can run (up to about 28 GB) and
+            tests your card.
+          </li>
           <li>Your browser opens. Click Allow, and the GPU appears on this page.</li>
         </ol>
         <p className="text-xs text-muted-foreground">

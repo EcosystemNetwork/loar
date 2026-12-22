@@ -76,8 +76,18 @@ async function loadPinnedContent(ids: string[]): Promise<any[]> {
 
 /** Pinned items first, then `rest` minus duplicates, capped at `limit`. */
 export function withPinned(pinned: any[], rest: any[], limit: number): any[] {
-  const seen = new Set(pinned.map((p) => p.contentId || p.id));
-  return [...pinned, ...rest.filter((r) => !seen.has(r.contentId || r.id))].slice(0, limit);
+  const seen = new Set<string>();
+  const out: any[] = [];
+  for (const item of [...pinned, ...rest]) {
+    // The same clip can live in two docs (the generation and its published
+    // copy); key on the media file too so trending never shows it twice.
+    const keys = [item.contentId || item.id, item.mediaUrl].filter(Boolean) as string[];
+    if (keys.some((k) => seen.has(k))) continue;
+    keys.forEach((k) => seen.add(k));
+    out.push(item);
+    if (out.length === limit) break;
+  }
+  return out;
 }
 
 export const feedRouter = router({

@@ -23,6 +23,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2, Sparkles, Trophy, ExternalLink } from 'lucide-react';
+import { pageHead } from '@/lib/page-head';
 
 type TargetTypeFilter = 'all' | 'entity' | 'universe' | 'content';
 
@@ -158,6 +159,7 @@ const leaderboardSearchSchema = z.object({
 });
 
 export const Route = createFileRoute('/leaderboard')({
+  head: () => pageHead('Leaderboard', 'Top LOAR universes and creators.'),
   component: Leaderboard,
   validateSearch: leaderboardSearchSchema,
 });

@@ -41,6 +41,14 @@ describe('getOrCreateWallet concurrency', () => {
             set: vi.fn().mockImplementation(async (val: any) => {
               walletDocs.set(id, val);
             }),
+            create: vi.fn().mockImplementation(async (val: any) => {
+              if (walletDocs.has(id)) {
+                const err: any = new Error('ALREADY_EXISTS');
+                err.code = 6;
+                throw err;
+              }
+              walletDocs.set(id, val);
+            }),
           }),
         };
       }
@@ -98,6 +106,7 @@ describe('getOrCreateWallet concurrency', () => {
           doc: () => ({
             get: vi.fn().mockResolvedValue({ exists: true, data: () => existing }),
             set: vi.fn(),
+            create: vi.fn(),
           }),
         };
       }
@@ -112,5 +121,104 @@ describe('getOrCreateWallet concurrency', () => {
     const result = await getOrCreateWallet('email:known@example.com');
     expect(result).toEqual(existing);
     expect(createWalletsMock).not.toHaveBeenCalled();
+  });
+
+  it('returns the winning Firestore doc when create() loses a cross-replica race', async () => {
+    const winner = {
+      walletId: 'w-winner',
+      address: '0xaaa0000000000000000000000000000000000001',
+      blockchain: 'ETH-SEPOLIA',
+    };
+    let sawInitialMiss = false;
+    (db as any).collection = vi.fn().mockImplementation((name: string) => {
+      if (name === 'circleWallets') {
+        return {
+          doc: () => ({
+            get: vi.fn().mockImplementation(async () => {
+              // First lookup misses so this replica tries to create; the
+              // re-read after ALREADY_EXISTS sees the other replica's write.
+              if (!sawInitialMiss) {
+                sawInitialMiss = true;
+                return { exists: false, data: () => null };
+              }
+              return { exists: true, data: () => winner };
+            }),
+            set: vi.fn(),
+            create: vi.fn().mockImplementation(async () => {
+              const err: any = new Error('ALREADY_EXISTS');
+              err.code = 6;
+              throw err;
+            }),
+          }),
+        };
+      }
+      return {
+        doc: () => ({
+          get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+        }),
+      };
+    });
+
+    createWalletsMock.mockResolvedValue({
+      data: {
+        wallets: [
+          {
+            id: 'w-loser',
+            address: '0xbbb0000000000000000000000000000000000002',
+            blockchain: 'ETH-SEPOLIA',
+          },
+        ],
+      },
+    });
+
+    const { getOrCreateWallet } = await import('../lib/circle-wallets');
+    const result = await getOrCreateWallet('email:cross-replica@example.com');
+    expect(result.walletId).toBe('w-winner');
+    expect(result.address).toBe(winner.address);
+  });
+
+  it('returns the winning chain-scoped wallet when create() loses the race', async () => {
+    const winner = {
+      walletId: 'w-chain-winner',
+      address: '0xccc0000000000000000000000000000000000003',
+      blockchain: 'ETH',
+    };
+    let sawInitialMiss = false;
+    (db as any).collection = vi.fn().mockImplementation((name: string) => {
+      if (name === 'circleWallets') {
+        return {
+          doc: () => ({
+            get: vi.fn().mockImplementation(async () => {
+              if (!sawInitialMiss) {
+                sawInitialMiss = true;
+                return { exists: false, data: () => null };
+              }
+              return { exists: true, data: () => winner };
+            }),
+            create: vi.fn().mockImplementation(async () => {
+              const err: any = new Error('ALREADY_EXISTS');
+              err.code = 6;
+              throw err;
+            }),
+          }),
+        };
+      }
+      return { doc: () => ({ get: vi.fn().mockResolvedValue({ exists: false }) }) };
+    });
+    createWalletsMock.mockResolvedValue({
+      data: {
+        wallets: [
+          {
+            id: 'w-chain-loser',
+            address: '0xddd0000000000000000000000000000000000004',
+            blockchain: 'ETH',
+          },
+        ],
+      },
+    });
+
+    const { getOrCreateWalletForChain } = await import('../lib/circle-wallets');
+    const result = await getOrCreateWalletForChain('email:chain-race@example.com', 1);
+    expect(result.walletId).toBe('w-chain-winner');
   });
 });

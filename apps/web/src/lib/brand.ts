@@ -8,5 +8,5 @@ export const BRAND = {
   /** <title> and share-card title. */
   title: 'LOAR — AI Cinematic Universe Studio',
   /** The one-sentence product line. */
-  tagline: 'Create cinematic universes with AI. Own them on-chain.',
+  tagline: 'Build a story world once. Make every episode with the same cast.',
 } as const;

@@ -107,12 +107,12 @@ function LandingHero({ heroes }: { heroes: EnrichedUniverse[] }) {
       <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-4 pb-8 pt-28 md:px-12 md:pb-14 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
         <div className="min-w-0 max-w-3xl">
           <h1 className="font-lore text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.025em] text-balance sm:text-6xl lg:text-7xl">
-            Create cinematic universes with AI.{' '}
-            <span className="block text-primary">Own them on-chain.</span>
+            Build a story world once.{' '}
+            <span className="block text-primary">Make every episode with the same cast.</span>
           </h1>
           <p className="mb-6 mt-4 max-w-lg text-base leading-relaxed text-foreground/85 text-pretty md:mb-8 md:mt-6 md:text-lg">
-            Describe a world, generate its episodes, and let the people who love it have a stake in
-            what happens next.
+            Describe a world and its characters, write a script, and LOAR makes the episodes with AI
+            video, voice and music. Episode twelve has the same faces as episode one.
           </p>
           <PromptBar id="hero-world-prompt" />
         </div>
@@ -209,7 +209,7 @@ function HowItWorks({ heroes }: { heroes: EnrichedUniverse[] }) {
   const scenes = story.filter((e) => e.kind === 'event').slice(0, 2);
   // Catalog unreachable or empty: show the steps as text, not blank frames.
   const hasArt = heroes.length > 0;
-  const proposal = vote.find((e) => e.kind === 'event') ?? cover(voteU);
+  const cast = vote.find((e) => e.kind === 'character') ?? cover(voteU);
 
   return (
     <section
@@ -241,14 +241,14 @@ function HowItWorks({ heroes }: { heroes: EnrichedUniverse[] }) {
         visual={hasArt && <BranchVisual root={cover(storyU)} scenes={scenes} />}
       />
       <Step
-        title="Decide together"
-        body="Any universe can launch its own token. Holders back the story and vote on which episodes and characters become canon."
+        title="Keep the cast"
+        body="Characters, places and lore live in the universe, so every episode uses the same people in the same world. Post the series anywhere."
         link={
           <Link to="/discover" className={STEP_LINK}>
-            Find a universe to back
+            Watch what people are making
           </Link>
         }
-        visual={hasArt && <VoteVisual still={proposal} universe={voteU ? nameOf(voteU) : ''} />}
+        visual={hasArt && <CastVisual still={cast} universe={voteU ? nameOf(voteU) : ''} />}
       />
     </section>
   );
@@ -378,8 +378,8 @@ function BranchVisual({ root, scenes }: { root: Still; scenes: Still[] }) {
   );
 }
 
-/** What a canon proposal looks like. Decorative — labelled as an example. */
-function VoteVisual({ still, universe }: { still: Still; universe: string }) {
+/** A character from a real universe, captioned as recurring cast. Decorative. */
+function CastVisual({ still, universe }: { still: Still; universe: string }) {
   return (
     <div
       aria-hidden
@@ -389,14 +389,14 @@ function VoteVisual({ still, universe }: { still: Still; universe: string }) {
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
       <div className="absolute inset-x-5 bottom-5 flex flex-col gap-4 text-white sm:flex-row sm:items-end sm:justify-between md:inset-x-8 md:bottom-8">
         <div className="min-w-0">
-          <p className="text-[13px] text-white/75">Example proposal{universe && `, ${universe}`}</p>
+          <p className="text-[13px] text-white/75">Recurring cast{universe && `, ${universe}`}</p>
           <p className="mt-1 font-lore text-xl font-semibold leading-tight text-balance md:text-3xl">
-            Should “{still.name}” become canon?
+            {still.name}
           </p>
         </div>
         <div className="flex shrink-0 gap-2 text-sm font-semibold">
-          <span className="rounded-full bg-primary px-5 py-2 text-black">For</span>
-          <span className="rounded-full border border-white/40 px-5 py-2">Against</span>
+          <span className="rounded-full bg-primary px-5 py-2 text-black">Ep. 1</span>
+          <span className="rounded-full border border-white/40 px-5 py-2">Ep. 12</span>
         </div>
       </div>
     </div>
