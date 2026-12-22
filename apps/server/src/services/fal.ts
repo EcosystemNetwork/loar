@@ -4,7 +4,7 @@
  * generation, audio generation, and edits such as upscale, frame
  * interpolation, video restyle, inpaint, erase and background removal.
  */
-import * as fal from '@fal-ai/serverless-client';
+import { falSubscribe } from './fal-isolated';
 import { NoKeyAvailableError } from './provider-keys/types';
 
 /** Text-to-image request. Defaults to nano-banana when `model` is omitted. */
@@ -211,18 +211,12 @@ class FalService {
   }
 
   /**
-   * BYOK-aware configuration. The FAL serverless client uses a global
-   * `fal.config({ credentials })` — there is no per-request credential. We set
-   * it before each subscribe to scope the upcoming call to the right key.
-   * In a multi-user request burst this is racy at the millisecond level, which
-   * is acceptable for the demo and tracked as a known limitation.
-   *
-   * `apiKey` is required — no `FAL_KEY` env fallback. Callers must route
-   * through `resolveProviderKey(userId, 'fal')` so BYOK lookup runs and the
-   * key is always the caller's own (see openai.ts's Auditor note M5, which
-   * closed this same hole first).
+   * BYOK-only key check. Each subscribe uses an isolated queue client whose
+   * Authorization header is this caller's key — never process-global
+   * `fal.config`, and never `FAL_KEY`. Callers must route through
+   * `resolveProviderKey(userId, 'fal')`.
    */
-  private configureCall(apiKey?: string) {
+  private requireKey(apiKey?: string): string {
     const key = apiKey?.trim();
     if (!key) {
       throw new NoKeyAvailableError(
@@ -230,7 +224,7 @@ class FalService {
         'No fal.ai API key available — add one at /settings/api-keys to use this model.'
       );
     }
-    fal.config({ credentials: key });
+    return key;
   }
 
   /**
@@ -239,7 +233,7 @@ class FalService {
    * cancelled rather than reconciled for a fabricated result.
    */
   async textToSpeech(options: FalTtsOptions): Promise<FalTtsResult> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
 
     const input: Record<string, unknown> = {
       prompt: options.text,
@@ -257,7 +251,7 @@ class FalService {
       };
     }
 
-    const result = await fal.subscribe(options.endpoint, { input, logs: true });
+    const result = await falSubscribe(falKey, options.endpoint, { input, logs: true });
     const data: any = (result as any).data ?? result;
     const url: unknown = data?.audio?.url;
     if (typeof url !== 'string' || !url) {
@@ -274,7 +268,7 @@ class FalService {
 
   /** Text-to-image. Only the options that were set are sent. */
   async generateImage(options: FalImageGenerationOptions): Promise<FalImageGenerationResult> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
 
     try {
       const model = options.model || 'fal-ai/nano-banana';
@@ -289,7 +283,7 @@ class FalService {
       if (options.enableSafetyChecker !== undefined)
         input.enable_safety_checker = options.enableSafetyChecker;
 
-      const result = await fal.subscribe(model, {
+      const result = await falSubscribe(falKey, model, {
         input,
         logs: true,
       });
@@ -335,7 +329,7 @@ class FalService {
 
   /** Edit existing image(s) with a prompt. See FalImageEditOptions for what is sent. */
   async editImage(options: FalImageEditOptions): Promise<FalImageGenerationResult> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
 
     try {
       const model = 'fal-ai/nano-banana/edit';
@@ -347,7 +341,7 @@ class FalService {
         sync_mode: false,
       };
 
-      const result = await fal.subscribe(model, {
+      const result = await falSubscribe(falKey, model, {
         input,
         logs: true,
       });
@@ -394,7 +388,7 @@ class FalService {
    * `{ width, height }` is ignored because the model takes only ratios.
    */
   async imageToImage(options: FalImageToImageOptions): Promise<FalImageGenerationResult> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
 
     try {
       const model = 'fal-ai/nano-banana/edit';
@@ -463,7 +457,7 @@ class FalService {
         input.aspect_ratio = aspectRatio;
       }
 
-      const result = await fal.subscribe(model, {
+      const result = await falSubscribe(falKey, model, {
         input,
         logs: true,
         onQueueUpdate: (update) => {
@@ -527,7 +521,7 @@ class FalService {
    *    from the request stripped out.
    */
   async generateVideo(options: FalVideoGenerationOptions): Promise<FalVideoGenerationResult> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
     try {
       const model = options.model || 'fal-ai/ltx-video';
       const input: any = { prompt: options.prompt };
@@ -790,7 +784,7 @@ class FalService {
 
       let result;
       try {
-        result = await fal.subscribe(model, {
+        result = await falSubscribe(falKey, model, {
           input,
           logs: true,
           onQueueUpdate: (update) => {
@@ -1003,7 +997,7 @@ class FalService {
 
   /** Music or sound from a prompt. Default length: 30s (Stable Audio) or 15s (MusicGen). */
   async generateAudio(options: FalAudioGenerationOptions): Promise<FalAudioGenerationResult> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
     try {
       const model = options.model || 'fal-ai/stable-audio';
       const input: any = { prompt: options.prompt };
@@ -1017,7 +1011,7 @@ class FalService {
         input.duration = options.durationSec || 15;
       }
 
-      const result = await fal.subscribe(model, {
+      const result = await falSubscribe(falKey, model, {
         input,
         logs: true,
       });
@@ -1068,7 +1062,7 @@ class FalService {
     scale?: number;
     apiKey?: string;
   }): Promise<{ id: string; status: string; imageUrl?: string; error?: string }> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
     try {
       const model = options.model || 'fal-ai/real-esrgan';
       const input: any = { image_url: options.imageUrl };
@@ -1080,7 +1074,7 @@ class FalService {
         input.scale = options.scale;
       }
 
-      const result = await fal.subscribe(model, { input, logs: true });
+      const result = await falSubscribe(falKey, model, { input, logs: true });
       const data = (result as any).data || result;
       const imageUrl = data.image?.url || data.images?.[0]?.url || data.url;
 
@@ -1105,7 +1099,7 @@ class FalService {
     multiplier?: number;
     apiKey?: string;
   }): Promise<{ id: string; status: string; videoUrl?: string; error?: string }> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
     try {
       const model = options.model || 'fal-ai/frame-interpolation';
       const input: any = {
@@ -1113,7 +1107,7 @@ class FalService {
         multiplier: options.multiplier || 2,
       };
 
-      const result = await fal.subscribe(model, { input, logs: true });
+      const result = await falSubscribe(falKey, model, { input, logs: true });
       const data = (result as any).data || result;
       const videoUrl = data.video?.url || data.video_url || data.url;
 
@@ -1140,7 +1134,7 @@ class FalService {
     negativePrompt?: string;
     apiKey?: string;
   }): Promise<{ id: string; status: string; videoUrl?: string; error?: string }> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
     try {
       const model = options.model || 'fal-ai/wan/v2.1/video-to-video';
       const input: any = {
@@ -1151,7 +1145,7 @@ class FalService {
       if (options.strength !== undefined) input.strength = options.strength;
       if (options.negativePrompt) input.negative_prompt = options.negativePrompt;
 
-      const result = await fal.subscribe(model, { input, logs: true });
+      const result = await falSubscribe(falKey, model, { input, logs: true });
       const data = (result as any).data || result;
       const videoUrl = data.video?.url || data.video_url || data.url;
 
@@ -1188,7 +1182,7 @@ class FalService {
     seed?: number;
     error?: string;
   }> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
     try {
       const model = options.model || 'fal-ai/flux/dev/inpainting';
       const input: any = {
@@ -1204,7 +1198,7 @@ class FalService {
       if (typeof options.numInferenceSteps === 'number')
         input.num_inference_steps = options.numInferenceSteps;
 
-      const result = await fal.subscribe(model, { input, logs: true });
+      const result = await falSubscribe(falKey, model, { input, logs: true });
       const data = (result as any).data || result;
       const imageUrl = data.images?.[0]?.url || data.image?.url || data.url;
       const seed = typeof data.seed === 'number' ? data.seed : options.seed;
@@ -1237,7 +1231,7 @@ class FalService {
     seed?: number;
     error?: string;
   }> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
     try {
       const model = options.model || 'fal-ai/lama';
       const input = {
@@ -1245,7 +1239,7 @@ class FalService {
         mask_url: options.maskUrl,
       };
 
-      const result = await fal.subscribe(model, { input, logs: true });
+      const result = await falSubscribe(falKey, model, { input, logs: true });
       const data = (result as any).data || result;
       const imageUrl = data.image?.url || data.images?.[0]?.url || data.url;
 
@@ -1269,12 +1263,12 @@ class FalService {
     model?: string;
     apiKey?: string;
   }): Promise<{ id: string; status: string; imageUrl?: string; error?: string }> {
-    this.configureCall(options.apiKey);
+    const falKey = this.requireKey(options.apiKey);
     try {
       const model = options.model || 'fal-ai/birefnet';
       const input: any = { image_url: options.imageUrl };
 
-      const result = await fal.subscribe(model, { input, logs: true });
+      const result = await falSubscribe(falKey, model, { input, logs: true });
       const data = (result as any).data || result;
       const imageUrl = data.image?.url || data.images?.[0]?.url || data.url;
 

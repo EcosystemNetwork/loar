@@ -123,7 +123,7 @@ const JWT_EXPIRY = '24h';
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i;
 const ALLOWED_DOMAINS = new Set(
   (() => {
-    const raw = process.env.SIWE_ALLOWED_DOMAINS || 'localhost,loar.fun';
+    const raw = process.env.SIWE_ALLOWED_DOMAINS || 'localhost,loar.fun,mcp.loar.fun';
     const domains = raw
       .split(',')
       .map((d) => d.trim())

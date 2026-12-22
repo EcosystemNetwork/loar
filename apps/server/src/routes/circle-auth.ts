@@ -14,7 +14,13 @@
 import { Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
 import { issueSessionToken } from '../lib/siwe';
-import { getOrCreateWallet, isCircleConfigured, type CircleWallet } from '../lib/circle-wallets';
+import {
+  getOrCreateWallet,
+  getUserWallet,
+  isCircleConfigured,
+  isFirestoreAlreadyExists,
+  type CircleWallet,
+} from '../lib/circle-wallets';
 import { getOrCreateSolanaWallet, isCircleSolanaConfigured } from '../lib/circle-solana';
 import { verifyGoogleIdToken, isGoogleOAuthConfigured } from '../lib/oauth-verify';
 import { sendOtpEmail, isEmailConfigured } from '../lib/email';
@@ -306,7 +312,15 @@ interface UserAccount {
  * with ALREADY_EXISTS (gRPC code 6) on race, in which case we read the
  * winner's doc and return that.
  */
-async function getOrCreateUserAccount(
+function walletFromAccount(account: UserAccount, fallback?: CircleWallet | null): CircleWallet {
+  return {
+    walletId: account.walletId,
+    address: account.walletAddress,
+    blockchain: fallback?.blockchain ?? 'ETH-SEPOLIA',
+  };
+}
+
+export async function getOrCreateUserAccount(
   email: string,
   provider: 'email' | 'google' = 'email'
 ): Promise<{
@@ -321,8 +335,16 @@ async function getOrCreateUserAccount(
     const existing = await ref.get();
     if (existing.exists) {
       const account = existing.data() as UserAccount;
-      const wallet = await getOrCreateWallet(userId);
-      return { account, wallet };
+      const mapped = await getOrCreateWallet(userId);
+      // Session identity is the account's recorded wallet. A replica race
+      // must not issue a JWT for a different address than userAccounts.
+      if (
+        mapped.walletId === account.walletId &&
+        mapped.address.toLowerCase() === account.walletAddress.toLowerCase()
+      ) {
+        return { account, wallet: mapped };
+      }
+      return { account, wallet: walletFromAccount(account, mapped) };
     }
 
     const wallet = await getOrCreateWallet(userId);
@@ -338,11 +360,15 @@ async function getOrCreateUserAccount(
       await ref.create(account);
       return { account, wallet };
     } catch (err: unknown) {
-      const code = (err as { code?: number })?.code;
-      if (code === 6) {
+      if (isFirestoreAlreadyExists(err)) {
         const winner = await ref.get();
         if (winner.exists) {
-          return { account: winner.data() as UserAccount, wallet };
+          const winningAccount = winner.data() as UserAccount;
+          const winningMapped = await getUserWallet(userId);
+          return {
+            account: winningAccount,
+            wallet: walletFromAccount(winningAccount, winningMapped),
+          };
         }
       }
       throw err;

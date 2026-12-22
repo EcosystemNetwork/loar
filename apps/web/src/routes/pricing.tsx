@@ -25,8 +25,14 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ErrorState } from '@/components/states';
+import { pageHead } from '@/lib/page-head';
 
 export const Route = createFileRoute('/pricing')({
+  head: () =>
+    pageHead(
+      'Pricing',
+      'LOAR plans and credit packs for AI video, image, voice, music and 3D generation.'
+    ),
   component: PricingPage,
 });
 

@@ -130,26 +130,63 @@ async function createCircleWalletRaw(chainId: number): Promise<CircleWallet> {
   };
 }
 
+/** Firestore ALREADY_EXISTS is gRPC code 6; some mocks use the string form. */
+export function isFirestoreAlreadyExists(err: unknown): boolean {
+  const code = (err as { code?: number | string })?.code;
+  return code === 6 || code === 'already-exists' || code === 'ALREADY_EXISTS';
+}
+
+/**
+ * Persist a wallet mapping only if the doc is absent. On a lost race, return
+ * the winner and log the orphan Circle wallet so ops can garbage-collect it.
+ */
+async function persistWalletIfAbsent(
+  docKey: string,
+  wallet: CircleWallet,
+  extra: Record<string, unknown>
+): Promise<CircleWallet> {
+  const col = getUserWalletsCol();
+  if (!col) {
+    const existing = memWallets.get(docKey);
+    if (existing) {
+      if (existing.walletId !== wallet.walletId) {
+        console.warn(
+          `[circle] concurrent wallet creation for ${docKey} — keeping ${existing.walletId}, orphan: ${wallet.walletId}`
+        );
+      }
+      return existing;
+    }
+    memWallets.set(docKey, wallet);
+    return wallet;
+  }
+
+  try {
+    await col.doc(docKey).create({
+      ...wallet,
+      ...extra,
+      createdAt: new Date(),
+    });
+    return wallet;
+  } catch (err) {
+    if (!isFirestoreAlreadyExists(err)) throw err;
+    const snap = await col.doc(docKey).get();
+    if (!snap.exists) throw err;
+    const stored = snap.data() as CircleWallet;
+    console.warn(
+      `[circle] concurrent wallet creation for ${docKey} — keeping ${stored.walletId}, orphan: ${wallet.walletId}`
+    );
+    return stored;
+  }
+}
+
 /**
  * Create a new Circle wallet for a user and persist it under doc(userId)
  * (the default-chain mapping). Creates an EOA on the configured blockchain.
+ * Uses create-if-absent so a second replica cannot overwrite the winner.
  */
 async function createUserWallet(userId: string, chainId = 11155111): Promise<CircleWallet> {
   const circleWallet = await createCircleWalletRaw(chainId);
-
-  // Persist the mapping
-  const col = getUserWalletsCol();
-  if (col) {
-    await col.doc(userId).set({
-      ...circleWallet,
-      userId,
-      createdAt: new Date(),
-    });
-  } else {
-    memWallets.set(userId, circleWallet);
-  }
-
-  return circleWallet;
+  return persistWalletIfAbsent(userId, circleWallet, { userId });
 }
 
 /**
@@ -159,9 +196,8 @@ async function createUserWallet(userId: string, chainId = 11155111): Promise<Cir
  * for the same userId will share a single Circle wallet. We can't use a
  * Firestore transaction (Circle is an external API call), so instead:
  *  - In-memory mutex dedupes in-process concurrent calls.
- *  - Post-create we re-check the Firestore doc; if another replica/process
- *    already wrote one, we keep the existing record and log the orphan so ops
- *    can garbage-collect it in Circle's dashboard.
+ *  - Firestore `.create()` is compare-and-set across replicas; the loser
+ *    re-reads the winner and logs the orphan Circle wallet.
  */
 const _inflight = new Map<string, Promise<CircleWallet>>();
 
@@ -174,9 +210,9 @@ export async function getOrCreateWallet(userId: string, chainId = 11155111): Pro
 
   const promise = (async (): Promise<CircleWallet> => {
     const wallet = await createUserWallet(userId, chainId);
-    // Post-create: another process may have won the race. Firestore write-wins
-    // semantics mean our doc would have overwritten theirs — re-read to detect
-    // the race and log it. (Single-replica deploys never hit this path.)
+    // createUserWallet already returns the Firestore winner on ALREADY_EXISTS.
+    // Re-read as a belt-and-suspenders check in case a concurrent writer landed
+    // between create and return.
     const col = getUserWalletsCol();
     if (col) {
       const reread = await col.doc(userId).get();
@@ -238,17 +274,7 @@ export async function getOrCreateWalletForChain(
     // Raw create (no doc(userId) write) so we never clobber the user's
     // default-chain wallet record — store only under the chain-scoped key.
     const wallet = await createCircleWalletRaw(chainId);
-    if (col) {
-      await col.doc(docKey).set({
-        ...wallet,
-        userId,
-        chainId,
-        createdAt: new Date(),
-      });
-    } else {
-      memWallets.set(docKey, wallet);
-    }
-    return wallet;
+    return persistWalletIfAbsent(docKey, wallet, { userId, chainId });
   })().finally(() => {
     _inflightByChain.delete(docKey);
   });
@@ -364,6 +390,8 @@ export async function executeTransaction(req: TxRequest): Promise<TxResult> {
 
   // Sync path: poll until the tx is on-chain (CONFIRMED or COMPLETE) or a
   // terminal failure, up to 60s. CONFIRMED + hash returns immediately.
+  // SENT / timeout is returned as the in-flight state so the caller can
+  // persist the hash; it is not a successful settlement.
   const deadline = Date.now() + 60_000;
   while (true) {
     const decision = resolveCirclePoll({
@@ -371,7 +399,7 @@ export async function executeTransaction(req: TxRequest): Promise<TxResult> {
       txHash,
       timedOut: Date.now() >= deadline,
     });
-    if (decision.action === 'return') {
+    if (decision.action === 'return' || decision.action === 'pending') {
       return { txId, txHash, state };
     }
     if (decision.action === 'fail') {

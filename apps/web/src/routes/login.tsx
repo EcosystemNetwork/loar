@@ -12,6 +12,7 @@ import { useState, useEffect, useRef } from 'react';
 import { z } from 'zod';
 import { LoarLogo } from '@/components/LoarLogo';
 import { BRAND } from '@/lib/brand';
+import { pageHead } from '@/lib/page-head';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID as string | undefined;
 
@@ -35,6 +36,7 @@ const loginSearchSchema = z.object({
 });
 
 export const Route = createFileRoute('/login')({
+  head: () => pageHead('Sign in', 'Sign in to LOAR to create and own cinematic universes.'),
   component: LoginPage,
   validateSearch: loginSearchSchema,
 });

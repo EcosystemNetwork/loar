@@ -170,3 +170,16 @@ At 10K MAU with normal engagement, 1M events/mo is plenty. Past that, PostHog pr
 - Feature flags via PostHog — could replace the `platformConfig` kill switches for per-cohort rollouts, but the current Firestore-backed system works and has audit log + Slack alerts built in.
 - A/B tests — same SDK supports experiments; add when there's a hypothesis to test.
 - Retention cohorts — PostHog builds these automatically once events flow; no extra wiring.
+
+## Launch funnel (server events)
+
+Sent from the server, so ad blockers and closed tabs don't drop them. All use the wallet address as `distinctId`.
+
+| Step | Event                                                              | Sent from                                              |
+| ---- | ------------------------------------------------------------------ | ------------------------------------------------------ |
+| 1    | `user:signed_up`                                                   | `lib/record-login.ts`, once per wallet                 |
+| 2    | `universe:created`                                                 | `routers/universes/universes.handlers.ts`              |
+| 3    | `episode:exported` (and `episode:generated` for Script to Episode) | `routers/episodes/episodes.routes.ts`                  |
+| 4    | `credits:purchase_completed` or `subscription:started`             | `credits.purchaseWithFiat`, `routes/stripe-webhook.ts` |
+
+Nothing is sent until `POSTHOG_API_KEY` is set on the server (Railway) and `posthog-node` is installed.

@@ -35,6 +35,7 @@ import {
   type OAuthState,
 } from './oauth-state.js';
 import { sessionStore as defaultSessionStore, type PendingAuthorization } from './sessionStore.js';
+import { buildMcpConsentStatement, hashAuthz, siweStatementMatches } from './siwe-consent.js';
 
 type SessionStore = typeof defaultSessionStore;
 
@@ -113,6 +114,13 @@ export function createGateway(options: GatewayOptions): GatewayListener {
       if (req.method === 'GET' && url.pathname === '/authorize') {
         if (!authorizeLimit.allow(ip)) return rateLimited(res);
         return handleAuthorize(req, res, url, options, sessions, oauthState, allowlist);
+      }
+      if (
+        (req.method === 'GET' || req.method === 'OPTIONS') &&
+        url.pathname === '/pending-authorization'
+      ) {
+        if (req.method === 'GET' && !authorizeLimit.allow(ip)) return rateLimited(res);
+        return handlePendingAuthorization(req, res, url, options, sessions);
       }
       if ((req.method === 'GET' || req.method === 'POST') && url.pathname === '/callback') {
         if (!callbackLimit.allow(ip)) return rateLimited(res);
@@ -311,11 +319,69 @@ async function handleAuthorize(
   const siweUrl = new URL(`${options.loarWebUrl}/oauth/siwe`);
   siweUrl.searchParams.set('authz', authzCode);
   siweUrl.searchParams.set('return_to', `${options.issuer}/callback`);
-  siweUrl.searchParams.set('client_name', client.clientName.slice(0, 80));
-  siweUrl.searchParams.set('redirect_uri', redirectUri);
-  siweUrl.searchParams.set('scope', scope.scope);
   res.writeHead(302, { Location: siweUrl.toString() }).end();
   void req;
+}
+
+function corsHeaders(req: http.IncomingMessage, webUrl: string): Record<string, string> {
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
+  const allowed = new Set<string>([webUrl.replace(/\/$/, '')]);
+  try {
+    allowed.add(new URL(webUrl).origin);
+  } catch {
+    /* ignore malformed web URL */
+  }
+  allowed.add('https://loar.fun');
+  if (process.env.NODE_ENV !== 'production') {
+    allowed.add('http://localhost:3001');
+    allowed.add('http://localhost:5173');
+    allowed.add('http://127.0.0.1:3001');
+  }
+  if (!origin || !allowed.has(origin)) return {};
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    Vary: 'Origin',
+  };
+}
+
+async function handlePendingAuthorization(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: URL,
+  options: GatewayOptions,
+  sessions: SessionStore
+) {
+  const cors = corsHeaders(req, options.loarWebUrl);
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, cors).end();
+    return;
+  }
+  const authz = url.searchParams.get('authz') ?? '';
+  if (!authz) {
+    return json(res, 400, { error: 'invalid_request', error_description: 'missing authz' }, cors);
+  }
+  const pending = await sessions.peekPendingAuthorization(authz);
+  if (!pending) {
+    return json(
+      res,
+      404,
+      { error: 'invalid_grant', error_description: 'authz code expired or unknown' },
+      cors
+    );
+  }
+  return json(
+    res,
+    200,
+    {
+      clientName: pending.clientName || pending.clientId,
+      redirectUri: pending.redirectUri,
+      scope: pending.scope,
+      authzSha256: hashAuthz(authz),
+    },
+    { ...cors, 'Cache-Control': 'no-store' }
+  );
 }
 
 async function handleCallback(
@@ -349,8 +415,22 @@ async function handleCallback(
   if (!authzCode || !address || !signature || !message) {
     return oauthError(res, 'invalid_request', 'missing authz/address/signature/message');
   }
-  const pending = await sessions.consumePendingAuthorization(authzCode);
+  const pending = await sessions.peekPendingAuthorization(authzCode);
   if (!pending) return oauthError(res, 'invalid_grant', 'authz code expired or unknown');
+
+  const expectedStatement = buildMcpConsentStatement({
+    authz: authzCode,
+    clientName: pending.clientName || pending.clientId,
+    scope: pending.scope,
+    redirectUri: pending.redirectUri,
+  });
+  if (!siweStatementMatches(message, expectedStatement)) {
+    return oauthError(
+      res,
+      'access_denied',
+      'SIWE statement does not match the pending authorization'
+    );
+  }
 
   let verifiedAddress = address.toLowerCase();
   const verifyHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -363,6 +443,9 @@ async function handleCallback(
   if (!verifyRes.ok) return oauthError(res, 'access_denied', 'SIWE verification failed');
   const data = (await verifyRes.json()) as { address?: string };
   if (data.address) verifiedAddress = data.address.toLowerCase();
+
+  const consumed = await sessions.consumePendingAuthorization(authzCode);
+  if (!consumed) return oauthError(res, 'invalid_grant', 'authz code expired or unknown');
 
   await sessions.bindAuthorizationToWallet(authzCode, verifiedAddress, {
     clientId: pending.clientId,
