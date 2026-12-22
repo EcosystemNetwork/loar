@@ -372,6 +372,10 @@ const generateEpisodeFromScript: ToolDefinition = {
         items: { type: 'string' },
       },
       stylePreset: { type: 'string', description: 'Named style preset' },
+      audio: {
+        type: 'boolean',
+        description: 'Generate sound with each clip. Can cost more. Default false.',
+      },
     },
     required: ['universeId', 'title', 'script'],
   },
@@ -398,6 +402,7 @@ const generateEpisodeFromScript: ToolDefinition = {
       clipDurationSec: args.clipDurationSec,
       castMemberIds: stringList(args.castMemberIds),
       stylePreset,
+      audio: args.audio === true,
       selectedModelId: model,
       routingMode: model ? 'manual' : undefined,
     });

@@ -24,8 +24,11 @@ import { db } from '../../lib/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { firebaseStorageService } from '../../services/firebase-storage';
 import { getStorageManager } from '../../services/storage';
-import { routeModel, getModelById } from '../../services/video-models';
-import { dispatchGeneration, saveGenerationRecord } from '../generation/generation.routes';
+import {
+  dispatchGeneration,
+  persistVideoToStorage,
+  saveGenerationRecord,
+} from '../generation/generation.routes';
 import { publishToGallery } from '../../lib/gallery-publish';
 import { isUniverseCollaborator, isUniverseAdmin, getChainClient } from '../../lib/safe-admin';
 import { validateAgainstLaws } from '../physics/physics.handlers';
@@ -41,6 +44,26 @@ import {
 } from '../../services/ffmpeg/audio-mix';
 import { audioMixSchema } from './audio-mix.schema';
 import { priceForDuration } from '../../services/video-models/duration-pricing';
+import { NoKeyAvailableError } from '../../services/provider-keys';
+import type { ProviderId } from '../../services/provider-keys/types';
+import { getByokProviderSet } from '../../services/provider-keys/usability';
+import { buildGenerationContext, resolveWikiReferences } from '../../services/wiki-context';
+import {
+  applyPromptRules,
+  assertMayGenerate,
+  loadGenRules,
+  modelRefusal,
+} from '../../services/universe-gen-rules';
+import { sanitizePrompt } from '../../lib/prompt-sanitize';
+import {
+  initialClipResults,
+  listClipResults,
+  needsUserKey,
+  pickSceneModel,
+  takesIdentityRefs,
+  type SceneModelLimits,
+  type SceneModelOptions,
+} from './script-scenes';
 
 /**
  * Minimal ABI for the EpisodeCanonized event so we can decode receipts
@@ -400,9 +423,8 @@ const scriptToEpisodeInputSchema = z.object({
    *               blocks the loop: retry with backoff until it succeeds, the
    *               user skips it, or the user aborts. Never advances with a
    *               stale frame.
-   * independent — scenes are generated independently. A failed scene is
-   *               refunded and skipped; subsequent scenes continue without a
-   *               seed frame from that point.
+   * independent — every scene is generated on its own, with no seed frame. A
+   *               failed scene is refunded and skipped.
    */
   mode: z.enum(['continuity', 'independent']).default('continuity'),
 
@@ -420,6 +442,8 @@ const scriptToEpisodeInputSchema = z.object({
   cameraIntensity: z.enum(['subtle', 'standard', 'pronounced']).optional(),
   useWikiContext: z.boolean().default(true),
   qualityTarget: z.enum(['draft', 'standard', 'premium']).optional(),
+  /** Generate sound with the picture (dialogue, ambience, effects) where the model can. */
+  audio: z.boolean().default(false),
 });
 
 // ── Script splitting ───────────────────────────────────────────────────
@@ -482,6 +506,17 @@ async function extractLastFrame(videoUrl: string, tag: string): Promise<string |
 
 // ── Script-to-Episode background job ───────────────────────────────────
 
+const SCRIPT_JOB_HEARTBEAT_MS = 30_000;
+/** A live job with an older heartbeat has lost its server process. */
+const SCRIPT_JOB_STALE_MS = 3 * 60_000;
+/** Past this, restarting would spend the creator's money on a job they've moved on from. */
+const SCRIPT_JOB_RESUME_WINDOW_MS = 24 * 60 * 60_000;
+const SCRIPT_JOB_MAX_RESUMES = 3;
+const LIVE_SCRIPT_JOB_STATUSES = ['pending', 'generating', 'awaiting_intervention', 'assembling'];
+
+/** Another server process claimed this job, so this one must stop touching it. */
+class JobTakenOverError extends Error {}
+
 /**
  * Read a one-shot control signal the user has written onto the job doc,
  * consuming it (clearing the field) so the loop only acts on it once.
@@ -489,9 +524,11 @@ async function extractLastFrame(videoUrl: string, tag: string): Promise<string |
  * 'retry' (wake from awaiting_intervention and try the current scene again).
  */
 async function consumeControlSignal(
-  jobRef: FirebaseFirestore.DocumentReference
+  jobRef: FirebaseFirestore.DocumentReference,
+  runId: string
 ): Promise<'abort' | 'skip' | 'retry' | null> {
   const snap = await jobRef.get();
+  if (snap.data()?.runId !== runId) throw new JobTakenOverError();
   const signal = snap.data()?.controlSignal as 'abort' | 'skip' | 'retry' | undefined;
   if (!signal) return null;
   await jobRef.update({
@@ -505,8 +542,36 @@ async function sleep(ms: number): Promise<void> {
   await new Promise((r) => setTimeout(r, ms));
 }
 
-async function runScriptToEpisode(jobId: string, userId: string): Promise<void> {
+const AWAITING_INTERVENTION_TIMEOUT_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Wait for the user to decide about a paused scene. Aborts 24h after the pause
+ * so forgotten jobs don't poll Firestore forever.
+ */
+async function awaitDecision(
+  jobRef: FirebaseFirestore.DocumentReference,
+  runId: string
+): Promise<'abort' | 'skip' | 'retry'> {
+  const parkedAt = Date.parse((await jobRef.get()).data()?.awaitingInterventionAt) || Date.now();
+  while (Date.now() - parkedAt < AWAITING_INTERVENTION_TIMEOUT_MS) {
+    const signal = await consumeControlSignal(jobRef, runId);
+    if (signal) return signal;
+    await sleep(3000);
+  }
+  console.warn(`[script-to-episode] Job ${jobRef.id} auto-aborted after 24h without a decision`);
+  return 'abort';
+}
+
+/**
+ * Run a job, or carry on with one whose server process died: finished scenes
+ * are kept, and the scene that was in progress is generated again.
+ */
+async function runScriptToEpisode(jobId: string, userId: string, runId: string): Promise<void> {
   const jobRef = scriptJobsCol().doc(jobId);
+  const heartbeat = setInterval(() => {
+    jobRef.update({ heartbeatAt: Date.now() }).catch(() => undefined);
+  }, SCRIPT_JOB_HEARTBEAT_MS);
+  heartbeat.unref?.();
 
   try {
     const jobSnap = await jobRef.get();
@@ -516,7 +581,12 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
     const mode = (job.mode as 'continuity' | 'independent') || 'continuity';
     const maxRetries = Math.max(1, Math.min(50, (job.maxRetries as number) || 10));
 
-    await jobRef.update({ status: 'generating', updatedAt: new Date().toISOString() });
+    const savedResults = listClipResults(job.clipResults, scenes.length);
+    const wasParked = job.status === 'awaiting_intervention';
+
+    if (!wasParked) {
+      await jobRef.update({ status: 'generating', updatedAt: new Date().toISOString() });
+    }
 
     // Resolve cast member reference images once
     let resolvedCastUrls: string[] | undefined;
@@ -535,21 +605,29 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
       }
     }
 
-    // Resolve model once
-    let model: ReturnType<typeof getModelById>;
-    if (job.routingMode === 'manual' && job.selectedModelId) {
-      model = getModelById(job.selectedModelId as string);
-    } else {
-      const decision = routeModel({
-        mode: 'text_to_video',
-        durationSec: clipDurationSec,
-        resolution: job.resolution as string,
-        audio: false,
-        qualityTarget: job.qualityTarget as any,
-      });
-      model = getModelById(decision.chosenModelId);
-    }
-    if (!model) throw new Error('No video model available for generation');
+    const modelOptions: SceneModelOptions = {
+      routingMode: job.routingMode,
+      selectedModelId: job.selectedModelId,
+      durationSec: clipDurationSec,
+      resolution: job.resolution,
+      qualityTarget: job.qualityTarget,
+      audio: job.audio,
+    };
+    const genRules = await loadGenRules(job.universeId as string);
+    const modelLimits: SceneModelLimits = {
+      providersWithKey: await getByokProviderSet(userId),
+      isAllowed: (id) => !modelRefusal(genRules, id),
+    };
+
+    // Universe canon for every scene's prompt. generation.generate adds this
+    // before dispatch, so a job calling dispatchGeneration has to do it itself.
+    const useWikiContext = (job.useWikiContext as boolean | undefined) ?? true;
+    const wikiContext = useWikiContext
+      ? await buildGenerationContext({ universeId: job.universeId as string }).catch((err) => {
+          console.warn(`[script-to-episode] ${jobId}: wiki context failed:`, err);
+          return null;
+        })
+      : null;
 
     let previousLastFrameUrl: string | null = null;
     let aborted = false;
@@ -558,39 +636,85 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
       if (aborted) break;
       const scene = scenes[i];
 
-      await jobRef.update({
-        currentSceneIndex: i,
-        [`clipResults.${i}.status`]: 'generating',
-        [`clipResults.${i}.retryAttempt`]: 0,
-        [`clipResults.${i}.retryStatus`]: null,
-        updatedAt: new Date().toISOString(),
-      });
+      // Settled before a restart.
+      const saved = savedResults[i];
+      if (saved.status === 'completed' || saved.status === 'failed') {
+        if (mode === 'continuity') previousLastFrameUrl = saved.lastFrameUrl ?? null;
+        continue;
+      }
+      // Paused for the user before a restart: stay paused, don't spend.
+      let parked = wasParked && saved.status === 'awaiting_intervention';
 
-      const generateOnce = async (): Promise<{ videoUrl: string; generationId: string }> => {
+      if (!parked) {
+        await jobRef.update({
+          currentSceneIndex: i,
+          [`clipResults.${i}.status`]: 'generating',
+          [`clipResults.${i}.retryAttempt`]: 0,
+          [`clipResults.${i}.retryStatus`]: null,
+          updatedAt: new Date().toISOString(),
+        });
+      }
+
+      const generateOnce = async (): Promise<{
+        videoUrl: string;
+        generationId: string;
+        modelId: string;
+      }> => {
         const generationId = randomUUID();
-        const isFirstClip = i === 0 && !previousLastFrameUrl;
+        // A start frame already shows the cast, and ByteDance drops it when
+        // identity references are sent too. So references are only for scenes
+        // that start fresh.
+        const startFrameUrl = previousLastFrameUrl;
+        let referenceUrls = startFrameUrl ? [] : (resolvedCastUrls ?? []);
+        const model = pickSceneModel(
+          modelOptions,
+          Boolean(startFrameUrl) || referenceUrls.length > 0,
+          modelLimits
+        );
+        if (!model) throw new Error('No video model available for generation');
 
+        if (!startFrameUrl && useWikiContext && takesIdentityRefs(model)) {
+          const wikiRefs = await resolveWikiReferences({
+            universeId: job.universeId as string,
+            prompt: scene.prompt,
+          }).catch((err) => {
+            console.warn(`[script-to-episode] ${jobId}: wiki references failed:`, err);
+            return [];
+          });
+          // Cast the user picked for this episode comes first.
+          referenceUrls = [...new Set([...referenceUrls, ...wikiRefs.map((ref) => ref.url)])];
+        }
+        referenceUrls = referenceUrls.slice(0, 5);
+
+        const mode = startFrameUrl ? 'image_to_video' : 'text_to_video';
+        const ruled = applyPromptRules(genRules, scene.prompt);
         const input: any = {
-          prompt: scene.prompt,
-          mode: isFirstClip ? 'text_to_video' : 'image_to_video',
+          prompt: wikiContext ? `${wikiContext}\n\n${ruled.prompt}` : ruled.prompt,
+          negativePrompt: ruled.negativePrompt,
+          mode,
           durationSec: clipDurationSec,
           resolution: job.resolution,
           aspectRatio: job.aspectRatio,
           routingMode: job.routingMode,
-          audio: false,
-          useWikiContext: job.useWikiContext ?? true,
+          audio: Boolean(job.audio) && model.supportsAudio,
+          useWikiContext,
           universeId: job.universeId,
         };
 
-        if (previousLastFrameUrl) {
-          input.startFrameUrl = previousLastFrameUrl;
-          input.imageUrl = previousLastFrameUrl;
+        if (startFrameUrl) {
+          input.startFrameUrl = startFrameUrl;
+          input.imageUrl = startFrameUrl;
         }
         if (job.stylePreset) input.stylePreset = job.stylePreset;
         if (job.cameraPreset) input.cameraPreset = job.cameraPreset;
         if (job.cameraIntensity) input.cameraIntensity = job.cameraIntensity;
 
-        const result = await dispatchGeneration(model!, input, resolvedCastUrls);
+        const result = await dispatchGeneration(
+          model,
+          input,
+          referenceUrls.length > 0 ? referenceUrls : undefined,
+          userId
+        );
 
         if (result.status === 'failed' || !result.videoUrl) {
           throw new Error(result.error || 'Generation failed — no video URL returned');
@@ -602,19 +726,19 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
           userId,
           universeId: job.universeId as string,
           routingMode: job.routingMode as 'auto' | 'manual',
-          finalModelId: model!.id,
-          provider: model!.provider,
+          finalModelId: model.id,
+          provider: model.provider,
           status: 'completed',
           prompt: scene.prompt,
-          mode: isFirstClip ? 'text_to_video' : 'image_to_video',
+          mode,
           durationSec: clipDurationSec,
           resolution: job.resolution as string,
           aspectRatio: job.aspectRatio as string,
-          providerCostUsd: model!.providerCostUsd,
-          fiatPriceUsd: model!.fiatPriceUsd,
-          loarPriceUsd: model!.loarPriceUsd,
+          providerCostUsd: model.providerCostUsd,
+          fiatPriceUsd: model.fiatPriceUsd,
+          loarPriceUsd: model.loarPriceUsd,
           creditsCharged: job.creditsPerClip as number,
-          marginUsd: model!.fiatPriceUsd - model!.providerCostUsd,
+          marginUsd: model.fiatPriceUsd - model.providerCostUsd,
           routingReasonCode:
             job.routingMode === 'manual' ? 'manual_user_selection' : 'default_draft_model',
           videoUrl: result.videoUrl,
@@ -622,7 +746,16 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
           completedAt: new Date(),
         });
 
-        return { videoUrl: result.videoUrl, generationId };
+        // Provider URLs expire, and Google's need its key to read at all, so
+        // the episode has to point at our own copy.
+        const permanentUrl = await persistVideoToStorage({
+          generationId,
+          videoUrl: result.videoUrl,
+          userId,
+          modelId: model.id,
+          prompt: scene.prompt,
+        });
+        return { videoUrl: permanentUrl ?? result.videoUrl, generationId, modelId: model.id };
       };
 
       // ── Retry loop ──────────────────────────────────────────────────
@@ -644,11 +777,36 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
       let retried = false;
       let clipDone = false;
       let sceneSkipped = false;
-      let lastError: string | undefined;
+      let lastError: string | undefined = saved.error ?? undefined;
 
       while (!clipDone && !aborted) {
+        if (parked) {
+          const decision = await awaitDecision(jobRef, runId);
+          if (decision === 'abort') {
+            aborted = true;
+            break;
+          }
+          if (decision === 'skip') {
+            sceneSkipped = true;
+            break;
+          }
+          // Reset counter so user gets a fresh retry budget.
+          parked = false;
+          attempt = 0;
+          retried = true;
+          await jobRef.update({
+            status: 'generating',
+            [`clipResults.${i}.status`]: 'generating',
+            [`clipResults.${i}.retryStatus`]: 'retrying',
+            [`clipResults.${i}.retryAttempt`]: 0,
+            [`clipResults.${i}.error`]: null,
+            awaitingInterventionAt: FieldValue.delete(),
+            updatedAt: new Date().toISOString(),
+          });
+        }
+
         // Honor any user signal queued before this attempt starts.
-        const pre = await consumeControlSignal(jobRef);
+        const pre = await consumeControlSignal(jobRef, runId);
         if (pre === 'abort') {
           aborted = true;
           break;
@@ -668,10 +826,12 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
             });
           }
 
-          const { videoUrl, generationId } = await generateOnce();
+          const { videoUrl, generationId, modelId } = await generateOnce();
+          if ((await jobRef.get()).data()?.runId !== runId) throw new JobTakenOverError();
 
           const lastFrameUrl = await extractLastFrame(videoUrl, `${jobId}-scene-${i}`);
-          if (lastFrameUrl) previousLastFrameUrl = lastFrameUrl;
+          // No frame means the next scene starts fresh, never from a stale one.
+          if (mode === 'continuity') previousLastFrameUrl = lastFrameUrl;
 
           void publishToGallery({
             creatorUid: userId,
@@ -682,7 +842,7 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
             description: scene.prompt,
             thumbnailUrl: lastFrameUrl,
             generationId,
-            generationModel: model!.id,
+            generationModel: modelId,
             tags: ['episode', 'script-to-episode'],
           });
 
@@ -702,9 +862,13 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
           });
           clipDone = true;
         } catch (err) {
+          if (err instanceof JobTakenOverError) throw err;
           lastError = (err as Error).message?.slice(0, 300) || 'Unknown error';
           retried = attempt > 0 ? true : retried;
           attempt++;
+
+          // Retrying can't fix a missing key; stop and let the user act.
+          if (err instanceof NoKeyAvailableError) attempt = Math.max(attempt, hardRetryCap);
 
           if (attempt < hardRetryCap) {
             const backoffMs = Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS * Math.pow(2, attempt - 1));
@@ -719,7 +883,7 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
             // Sleep in 2s ticks so user signals are seen promptly.
             const deadline = Date.now() + backoffMs;
             while (Date.now() < deadline && !aborted) {
-              const s = await consumeControlSignal(jobRef);
+              const s = await consumeControlSignal(jobRef, runId);
               if (s === 'abort') {
                 aborted = true;
                 break;
@@ -738,67 +902,23 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
 
           // ── Retries exhausted ─────────────────────────────────────
           if (mode === 'independent') {
-            // Legacy behavior: refund and keep going. `previousLastFrameUrl`
-            // is preserved from the last successful clip.
+            // Refund and keep going.
             sceneSkipped = true;
             break;
           }
 
           // Continuity: park the job and wait for the user.
-          const parkedAt = Date.now();
+          const parkedAt = new Date().toISOString();
           await jobRef.update({
             status: 'awaiting_intervention',
             [`clipResults.${i}.status`]: 'awaiting_intervention',
             [`clipResults.${i}.retryAttempt`]: attempt,
             [`clipResults.${i}.retryStatus`]: 'awaiting_intervention',
             [`clipResults.${i}.error`]: lastError,
-            awaitingInterventionAt: new Date(parkedAt).toISOString(),
-            updatedAt: new Date(parkedAt).toISOString(),
+            awaitingInterventionAt: parkedAt,
+            updatedAt: parkedAt,
           });
-
-          // Poll for a user decision. Auto-abort after AWAITING_INTERVENTION_TIMEOUT_MS
-          // so orphaned jobs don't park workers indefinitely (Firestore 2+ reads/sec).
-          const AWAITING_INTERVENTION_TIMEOUT_MS = 24 * 60 * 60 * 1000; // 24h
-          while (!clipDone && !aborted && !sceneSkipped) {
-            const s = await consumeControlSignal(jobRef);
-            if (s === 'abort') {
-              aborted = true;
-              break;
-            }
-            if (s === 'skip') {
-              sceneSkipped = true;
-              break;
-            }
-            if (s === 'retry') {
-              // Reset counter so user gets a fresh retry budget.
-              attempt = 0;
-              retried = true;
-              await jobRef.update({
-                status: 'generating',
-                [`clipResults.${i}.status`]: 'generating',
-                [`clipResults.${i}.retryStatus`]: 'retrying',
-                [`clipResults.${i}.retryAttempt`]: 0,
-                [`clipResults.${i}.error`]: null,
-                awaitingInterventionAt: FieldValue.delete(),
-                updatedAt: new Date().toISOString(),
-              });
-              break; // exits inner poll; outer `while (!clipDone)` retries.
-            }
-            if (Date.now() - parkedAt > AWAITING_INTERVENTION_TIMEOUT_MS) {
-              console.warn(
-                `[script-to-episode] Job ${jobId} scene ${i} auto-aborted after ` +
-                  `${AWAITING_INTERVENTION_TIMEOUT_MS}ms without user intervention`
-              );
-              aborted = true;
-              await jobRef.update({
-                [`clipResults.${i}.error`]:
-                  (lastError ? lastError + ' — ' : '') + 'Auto-aborted after 24h no intervention',
-                updatedAt: new Date().toISOString(),
-              });
-              break;
-            }
-            await sleep(3000);
-          }
+          parked = true;
         }
       }
 
@@ -841,10 +961,9 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
     await jobRef.update({ status: 'assembling', updatedAt: new Date().toISOString() });
 
     const finalSnap = await jobRef.get();
-    const finalResults = finalSnap.data()!.clipResults as any[];
-    const completedClips = finalResults
-      .filter((r: any) => r.status === 'completed' && r.videoUrl)
-      .map((r: any) => ({
+    const completedClips = listClipResults(finalSnap.data()!.clipResults, scenes.length)
+      .filter((r) => r.status === 'completed' && r.videoUrl)
+      .map((r) => ({
         nodeId: r.generationId || `scene-${r.index}`,
         label: (scenes[r.index]?.prompt || `Scene ${r.index + 1}`).slice(0, 80),
         videoUrl: r.videoUrl as string,
@@ -853,7 +972,8 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
       }));
 
     if (completedClips.length > 0) {
-      const episodeId = randomUUID();
+      // Derived from the job, so assembling again after a restart can't duplicate it.
+      const episodeId = jobId;
       const now = new Date().toISOString();
       await episodesCol()
         .doc(episodeId)
@@ -887,6 +1007,10 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
       });
     }
   } catch (err: any) {
+    if (err instanceof JobTakenOverError) {
+      console.warn(`[script-to-episode] Job ${jobId} was taken over by another process`);
+      return;
+    }
     console.error(`[script-to-episode] Job ${jobId} failed:`, err);
     await jobRef.update({
       status: 'failed',
@@ -894,7 +1018,85 @@ async function runScriptToEpisode(jobId: string, userId: string): Promise<void> 
       completedAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     });
+  } finally {
+    clearInterval(heartbeat);
   }
+}
+
+const isStale = (job: FirebaseFirestore.DocumentData): boolean =>
+  LIVE_SCRIPT_JOB_STATUSES.includes(job.status) &&
+  Date.now() - lastHeartbeat(job) >= SCRIPT_JOB_STALE_MS;
+
+const lastHeartbeat = (job: FirebaseFirestore.DocumentData): number =>
+  (job.heartbeatAt as number | undefined) ?? (Date.parse(job.updatedAt) || 0);
+
+/**
+ * Restart one job if its server process died (redeploy or crash). The claim is
+ * a transaction, so replicas can race for it. A job that is too old, keeps
+ * dying, or predates heartbeats is failed instead, which also frees the
+ * creator's concurrent-job slot.
+ */
+export async function recoverScriptJob(jobId: string): Promise<'resumed' | 'failed' | null> {
+  const ref = scriptJobsCol().doc(jobId);
+  const runId = randomUUID();
+  const claim = await db.runTransaction(async (tx) => {
+    const job = (await tx.get(ref)).data();
+    if (!job || !isStale(job)) return null;
+    const resumeCount = ((job.resumeCount as number | undefined) ?? 0) + 1;
+    const userId = job.userId as string;
+    if (
+      job.heartbeatAt &&
+      Date.now() - lastHeartbeat(job) < SCRIPT_JOB_RESUME_WINDOW_MS &&
+      resumeCount <= SCRIPT_JOB_MAX_RESUMES
+    ) {
+      tx.update(ref, { runId, resumeCount, heartbeatAt: Date.now() });
+      return { outcome: 'resumed' as const, userId };
+    }
+    const now = new Date().toISOString();
+    tx.update(ref, {
+      runId,
+      status: 'failed',
+      error: 'Interrupted by a server restart. Finished clips are in your gallery.',
+      completedAt: now,
+      updatedAt: now,
+    });
+    return { outcome: 'failed' as const, userId };
+  });
+  if (claim?.outcome === 'resumed') {
+    void runScriptToEpisode(jobId, claim.userId, runId).catch((err) => {
+      console.error(`[script-to-episode] Uncaught error in job ${jobId}:`, err);
+    });
+  }
+  return claim?.outcome ?? null;
+}
+
+async function recoverStaleScriptJobs(): Promise<void> {
+  const live = await scriptJobsCol()
+    .where('status', 'in', LIVE_SCRIPT_JOB_STATUSES)
+    .limit(200)
+    .get();
+  for (const doc of live.docs) {
+    if (!isStale(doc.data())) continue;
+    const outcome = await recoverScriptJob(doc.id).catch((err) => {
+      console.warn(`[script-to-episode] Could not recover job ${doc.id}:`, err);
+      return null;
+    });
+    if (outcome) console.log(`[script-to-episode] Interrupted job ${doc.id}: ${outcome}`);
+  }
+}
+
+let resumeTimer: ReturnType<typeof setInterval> | null = null;
+
+/** Boot hook: sweep shortly after start, then periodically. */
+export function startScriptJobResume(): void {
+  if (resumeTimer || !db) return;
+  const sweep = () =>
+    recoverStaleScriptJobs().catch((err) =>
+      console.warn('[script-to-episode] recovery sweep failed:', err)
+    );
+  setTimeout(sweep, 45_000).unref?.();
+  resumeTimer = setInterval(sweep, SCRIPT_JOB_STALE_MS);
+  resumeTimer.unref?.();
 }
 
 // ── Router ──────────────────────────────────────────────────────────────
@@ -1968,7 +2170,7 @@ export const episodesRouter = router({
       const MAX_CONCURRENT_JOBS_PER_USER = 3;
       const inFlight = await scriptJobsCol()
         .where('userId', '==', ctx.user.uid)
-        .where('status', 'in', ['pending', 'generating', 'awaiting_intervention', 'assembling'])
+        .where('status', 'in', LIVE_SCRIPT_JOB_STATUSES)
         .limit(MAX_CONCURRENT_JOBS_PER_USER + 1)
         .get();
       if (inFlight.size >= MAX_CONCURRENT_JOBS_PER_USER) {
@@ -1978,7 +2180,13 @@ export const episodesRouter = router({
         });
       }
 
-      const scenes = splitScript(input.script, input.clipDurationSec, input.targetDurationSec);
+      const genRules = await loadGenRules(input.universeId);
+      await assertMayGenerate(genRules, input.universeId, ctx.user);
+
+      const scenes = splitScript(input.script, input.clipDurationSec, input.targetDurationSec).map(
+        // Per scene: sanitizing caps the length, which would cut a long script short.
+        (scene) => sanitizePrompt(scene)
+      );
       if (scenes.length > 200) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
@@ -1989,24 +2197,43 @@ export const episodesRouter = router({
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'Script produced no scenes.' });
       }
 
-      // Resolve credit cost per clip
-      let creditsPerClip: number;
-      if (input.routingMode === 'manual' && input.selectedModelId) {
-        const model = getModelById(input.selectedModelId);
-        if (!model) {
-          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Selected model not found' });
-        }
-        creditsPerClip = priceForDuration(model, input.clipDurationSec).creditCost;
-      } else {
-        const decision = routeModel({
-          mode: 'text_to_video',
-          durationSec: input.clipDurationSec,
-          resolution: input.resolution,
-          audio: false,
-          qualityTarget: input.qualityTarget,
+      // Resolve the models this job will use, and refuse now if the caller has
+      // no key for one: otherwise the job would only fail in the background.
+      const modelOptions: SceneModelOptions = {
+        routingMode: input.routingMode,
+        selectedModelId: input.selectedModelId,
+        durationSec: input.clipDurationSec,
+        resolution: input.resolution,
+        qualityTarget: input.qualityTarget,
+        audio: input.audio,
+      };
+      const providersWithKey = await getByokProviderSet(ctx.user.uid);
+      const modelLimits: SceneModelLimits = {
+        providersWithKey,
+        isAllowed: (id) => !modelRefusal(genRules, id),
+      };
+      const hasCast = Boolean(input.castMemberIds?.length);
+      const firstModel = pickSceneModel(modelOptions, hasCast, modelLimits);
+      const chainedModel =
+        input.mode === 'continuity' && scenes.length > 1
+          ? pickSceneModel(modelOptions, true, modelLimits)
+          : firstModel;
+      if (!firstModel || !chainedModel) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message:
+            input.routingMode === 'manual' && input.selectedModelId
+              ? (modelRefusal(genRules, input.selectedModelId) ?? 'Selected model not found')
+              : "None of this universe's approved models can generate this episode",
         });
-        creditsPerClip = decision.creditCost;
       }
+      for (const { provider } of [firstModel, chainedModel]) {
+        if (needsUserKey(provider) && !providersWithKey.has(provider)) {
+          const cause = new NoKeyAvailableError(provider as ProviderId);
+          throw new TRPCError({ code: 'FORBIDDEN', message: cause.message, cause });
+        }
+      }
+      const creditsPerClip = priceForDuration(firstModel, input.clipDurationSec).creditCost;
 
       const totalCredits = creditsPerClip * scenes.length;
 
@@ -2014,6 +2241,7 @@ export const episodesRouter = router({
       await deductCredits(ctx.user.uid, totalCredits);
 
       const jobId = randomUUID();
+      const runId = randomUUID();
       const now = new Date().toISOString();
 
       await scriptJobsCol()
@@ -2045,19 +2273,16 @@ export const episodesRouter = router({
           totalCredits,
           creditsRefunded: 0,
           currentSceneIndex: 0,
-          clipResults: scenes.map((_, i) => ({
-            index: i,
-            status: 'pending',
-            retried: false,
-            retryAttempt: 0,
-            retryStatus: null,
-          })),
+          audio: input.audio,
+          clipResults: initialClipResults(scenes.length),
+          runId,
+          heartbeatAt: Date.now(),
           createdAt: now,
           updatedAt: now,
         });
 
       // Fire and forget — same pattern as runExport
-      runScriptToEpisode(jobId, ctx.user.uid).catch((err) => {
+      runScriptToEpisode(jobId, ctx.user.uid, runId).catch((err) => {
         console.error(`[script-to-episode] Uncaught error in job ${jobId}:`, err);
       });
 
@@ -2080,17 +2305,7 @@ export const episodesRouter = router({
         clipCount: data.clipCount as number,
         mode: (data.mode as 'continuity' | 'independent') || 'continuity',
         maxRetries: (data.maxRetries as number) || 10,
-        clipResults: data.clipResults as Array<{
-          index: number;
-          status: string;
-          generationId?: string;
-          videoUrl?: string;
-          error?: string;
-          retried: boolean;
-          retryAttempt?: number;
-          retryStatus?: 'retrying' | 'backing_off' | 'awaiting_intervention' | 'skipped' | null;
-          retryAt?: string;
-        }>,
+        clipResults: listClipResults(data.clipResults, data.clipCount as number),
         episodeId: (data.episodeId as string) || undefined,
         creditsRefunded: data.creditsRefunded as number,
         error: (data.error as string) || undefined,
