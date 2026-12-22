@@ -2126,26 +2126,8 @@ export const generationRouter = router({
           await generationsCol().doc(input.jobId).update({ creditsRefunded: true });
           refunded = creditsToRefund;
         }
-      } else if (creditsToRefund > 0 && !outcome.creditsRefunded) {
-        try {
-          const userCreditsRef = db!.collection('userCredits').doc(ctx.user.uid);
-          await userCreditsRef.update({
-            balance: FieldValue.increment(creditsToRefund),
-            totalSpent: FieldValue.increment(-creditsToRefund),
-            updatedAt: new Date(),
-          });
-          refunded = creditsToRefund;
-          await generationsCol().doc(input.jobId).update({ creditsRefunded: true });
-        } catch (refundErr) {
-          logFailedRefund({
-            userId: ctx.user.uid,
-            credits: creditsToRefund,
-            source: 'generation.cancel',
-            generationId: input.jobId,
-            error: refundErr instanceof Error ? refundErr.message : 'Unknown',
-          });
-        }
       }
+      // Records without a reservation were BYOK: nothing was charged, nothing to refund.
 
       return {
         ok: true,

@@ -219,3 +219,45 @@ describe('settling', () => {
     expect(await balance()).toBe(100);
   });
 });
+
+describe('cancelling never creates credits', () => {
+  async function jobsCaller() {
+    const { router } = await import('../lib/trpc');
+    const { jobsRouter } = await import('../routers/jobs/jobs.routes');
+    return router({ jobs: jobsRouter }).createCaller({
+      user: { uid, address: uid, email: 'credits@test.com' },
+      clientIp: '127.0.0.1',
+    } as any);
+  }
+
+  it('refunds nothing for a BYOK job that only recorded a creditsCharged estimate', async () => {
+    const jobId = `t-${randomUUID()}`;
+    await fs.collection('threeDGenerations').doc(jobId).set({
+      userId: uid,
+      status: 'queued',
+      creditsCharged: 50,
+      createdAt: new Date(),
+    });
+    const out = await (await jobsCaller()).jobs.cancel({ jobId, kind: '3d' });
+    expect(out).toMatchObject({ refunded: 0 });
+    expect(await balance()).toBe(100);
+  });
+
+  it('refunds a credit-paid job through its reservation, once', async () => {
+    const r = await credits.reserve(job());
+    const jobId = `i-${randomUUID()}`;
+    await fs.collection('imageGenerations').doc(jobId).set({
+      userId: uid,
+      status: 'running',
+      creditsCharged: 30,
+      creditReservationId: r.reservationId,
+      creditsPaid: true,
+      createdAt: new Date(),
+    });
+    const c = await jobsCaller();
+    expect(await c.jobs.cancel({ jobId, kind: 'image' })).toMatchObject({ refunded: 30 });
+    expect(await balance()).toBe(100);
+    expect(await c.jobs.cancel({ jobId, kind: 'image' })).toMatchObject({ refunded: 0 });
+    expect(await balance()).toBe(100);
+  });
+});

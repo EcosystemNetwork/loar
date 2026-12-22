@@ -1,6 +1,8 @@
 # Credits (hybrid BYOK + credits)
 
-Models run free on a user's own provider keys. A user without a key for a
+Models run free on a user's own provider keys: BYOK jobs are never charged,
+never refunded and pay no fee. The 20% is a platform fee only for running
+inference on LOAR's keys. A user without a key for a
 provider can run on LOAR's server key instead and pay in credits.
 
 Off by default. Nothing changes until `CREDITS_ENABLED=true` is set.
@@ -79,6 +81,15 @@ Still BYOK-only (they reserve without `creditsPayable: true`):
   sell below cost (fal bills lip-sync by clip length). Price them from provider
   cost first.
 - Captions (calls `reserve` directly, not `withReservation`).
+
+## No credits from nothing
+
+BYOK-era code used to refund credits it never took: 3D, multilingual dubbing
+and character pipeline failure refunds, `jobs.cancel`, the old video cancel
+branch, `image.generateCharacter` / `generateImage` / `editImage` /
+`imageToImage` / `analyzeCharacter`, `generateControlled`, outpaint and LoRA.
+Those now move no balance. Refunds only ever go through a paid reservation
+(`creditsPaid: true` + `creditReservationId` on the record).
 
 ## How it works
 

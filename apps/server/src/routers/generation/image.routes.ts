@@ -1445,35 +1445,7 @@ export const imageRouter = router({
       await saveRecord(record);
 
       // Deduct credits
-      if (!db) {
-        throw new TRPCError({
-          code: 'SERVICE_UNAVAILABLE',
-          message: 'Server storage is not configured — cannot deduct credits',
-        });
-      }
-      const userCreditsRef = db.collection('userCredits').doc(ctx.user.uid);
-      try {
-        await db.runTransaction(async (tx) => {
-          const doc = await tx.get(userCreditsRef);
-          const balance = doc.exists ? doc.data()?.balance || 0 : 0;
-          // Points no longer gate generation (BYOK) — record spend, clamp at 0.
-          tx.set(
-            userCreditsRef,
-            {
-              balance: Math.max(0, balance - totalCredits),
-              totalSpent: (doc.data()?.totalSpent || 0) + totalCredits,
-              updatedAt: new Date(),
-            },
-            { merge: true }
-          );
-        });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Points ledger update failed';
-        await imageGenerationsCol()
-          .doc(genId)
-          .update({ status: 'failed', failureReason: message, completedAt: new Date() });
-        throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message });
-      }
+      // BYOK: runs on the user's own Google key, so nothing is charged.
 
       try {
         await imageGenerationsCol().doc(genId).update({ status: 'running' });
@@ -1596,24 +1568,6 @@ export const imageRouter = router({
         const latencyMs = Date.now() - startTime;
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
         markImageProviderUnhealthy('google');
-
-        // Refund
-        try {
-          await userCreditsRef.update({
-            balance: FieldValue.increment(totalCredits),
-            totalSpent: FieldValue.increment(-totalCredits),
-            updatedAt: new Date(),
-          });
-        } catch (refundErr) {
-          console.error(`CRITICAL: controlled-gen refund failed for ${ctx.user.uid}:`, refundErr);
-          logFailedRefund({
-            userId: ctx.user.uid,
-            credits: totalCredits,
-            source: 'image.generateControlled',
-            generationId: genId,
-            error: refundErr instanceof Error ? refundErr.message : 'Unknown',
-          });
-        }
 
         await imageGenerationsCol().doc(genId).update({
           status: 'failed',
@@ -1849,19 +1803,7 @@ export const imageRouter = router({
       const startTime = Date.now();
       const { resolveProviderKey } = await import('../../lib/byok');
       const apiKey = await resolveProviderKey(ctx.user.uid, 'fal');
-      let result;
-      try {
-        result = await falService.generateImage({ ...input, apiKey });
-      } catch (genError) {
-        // Refund credits on generation failure
-        if (db) {
-          const userRef = db.collection('userCredits').doc(ctx.user.uid);
-          await userRef
-            .update({ balance: FieldValue.increment(cost), updatedAt: new Date() })
-            .catch(() => {});
-        }
-        throw genError;
-      }
+      const result = await falService.generateImage({ ...input, apiKey });
       if (result.status === 'completed' && result.imageUrl) {
         const imgGenId = result.id || randomUUID();
         try {
@@ -1935,19 +1877,7 @@ export const imageRouter = router({
       const startTime = Date.now();
       const { resolveProviderKey } = await import('../../lib/byok');
       const apiKey = await resolveProviderKey(ctx.user.uid, 'fal');
-      let result;
-      try {
-        result = await falService.editImage({ ...input, apiKey });
-      } catch (genError) {
-        // Refund credits on generation failure
-        if (db) {
-          const userRef2 = db.collection('userCredits').doc(ctx.user.uid);
-          await userRef2
-            .update({ balance: FieldValue.increment(cost), updatedAt: new Date() })
-            .catch(() => {});
-        }
-        throw genError;
-      }
+      const result = await falService.editImage({ ...input, apiKey });
       if (result.status === 'completed' && result.imageUrl) {
         const editGenId = result.id || randomUUID();
         try {
@@ -2029,19 +1959,7 @@ export const imageRouter = router({
       const startTime = Date.now();
       const { resolveProviderKey } = await import('../../lib/byok');
       const apiKey = await resolveProviderKey(ctx.user.uid, 'fal');
-      let result;
-      try {
-        result = await falService.imageToImage({ ...input, apiKey });
-      } catch (genError) {
-        // Refund credits on generation failure
-        if (db) {
-          const userRef2 = db.collection('userCredits').doc(ctx.user.uid);
-          await userRef2
-            .update({ balance: FieldValue.increment(cost), updatedAt: new Date() })
-            .catch(() => {});
-        }
-        throw genError;
-      }
+      const result = await falService.imageToImage({ ...input, apiKey });
       if (result.status === 'completed' && result.imageUrl) {
         const i2iGenId = result.id || randomUUID();
         try {
@@ -2118,34 +2036,15 @@ export const imageRouter = router({
 
       const { resolveProviderKey } = await import('../../lib/byok');
       const falKey = await resolveProviderKey(ctx.user.uid, 'fal');
-      let imageResult;
-      try {
-        imageResult = await falService.generateImage({
-          prompt: fullPrompt,
-          model: 'fal-ai/nano-banana',
-          imageSize: 'square_hd',
-          numImages: 1,
-          apiKey: falKey,
-        });
-      } catch (genError) {
-        if (db) {
-          await db
-            .collection('userCredits')
-            .doc(ctx.user.uid)
-            .update({ balance: FieldValue.increment(cost), updatedAt: new Date() })
-            .catch(() => {});
-        }
-        throw genError;
-      }
+      const imageResult = await falService.generateImage({
+        prompt: fullPrompt,
+        model: 'fal-ai/nano-banana',
+        imageSize: 'square_hd',
+        numImages: 1,
+        apiKey: falKey,
+      });
 
       if (imageResult.status !== 'completed' || !imageResult.imageUrl) {
-        if (db) {
-          await db
-            .collection('userCredits')
-            .doc(ctx.user.uid)
-            .update({ balance: FieldValue.increment(cost), updatedAt: new Date() })
-            .catch(() => {});
-        }
         throw new Error(imageResult.error || 'Failed to generate character image');
       }
 
@@ -2216,13 +2115,6 @@ export const imageRouter = router({
           detailedVisualDescription: detailedDescription,
         };
       } catch (error) {
-        if (db) {
-          await db
-            .collection('userCredits')
-            .doc(ctx.user.uid)
-            .update({ balance: FieldValue.increment(cost), updatedAt: new Date() })
-            .catch(() => {});
-        }
         throw wrapError(error, 'Failed to analyze character image');
       }
     }),

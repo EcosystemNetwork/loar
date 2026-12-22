@@ -200,28 +200,16 @@ export const jobsRouter = router({
       const snap = await ref.get();
       const d = (snap.data() ?? {}) as any;
 
-      // Refund credits: video/image/voice/3d use `creditsCharged`; studio uses `totalCreditsCharged`.
-      const creditsToRefund =
-        (job.kind === 'studio' ? d.totalCreditsCharged : d.creditsCharged) ?? 0;
-
+      // Refund only what was really charged: a credit-paid reservation
+      // (services/credits). BYOK jobs record a `creditsCharged` estimate but
+      // were never charged, so refunding that would create free credits.
       let refunded = 0;
-      if (creditsToRefund > 0 && !d.creditsRefunded) {
-        try {
-          const userCreditsRef = db!.collection('userCredits').doc(ctx.user.uid);
-          await userCreditsRef.update({
-            balance: FieldValue.increment(creditsToRefund),
-            totalSpent: FieldValue.increment(-creditsToRefund),
-            updatedAt: new Date(),
-          });
-          refunded = creditsToRefund;
-        } catch (err) {
-          logFailedRefund({
-            userId: ctx.user.uid,
-            credits: creditsToRefund,
-            source: `jobs.cancel:${job.kind}`,
-            generationId: job.jobId,
-            error: err instanceof Error ? err.message : 'Unknown',
-          });
+      const reservationId = d.creditReservationId as string | undefined;
+      if (d.creditsPaid === true && reservationId && !d.creditsRefunded) {
+        const { cancel, isPaidReservationId } = await import('../../services/credits');
+        if (isPaidReservationId(reservationId)) {
+          await cancel(reservationId, input.reason ?? `jobs.cancel:${job.kind}`); // never throws
+          refunded = (d.creditsCharged as number) ?? 0;
         }
       }
 

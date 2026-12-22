@@ -128,32 +128,19 @@ const userCreditsCol = () => {
   return db.collection('userCredits');
 };
 
+/**
+ * Was a post-reconcile refund. This route is BYOK-only: it never charges
+ * credits (its reservation is not `creditsPayable`), so there is nothing to
+ * refund, and refunding anyway created free credits on every failure. If the
+ * route ever opts in to credits, refund through its reservation instead
+ * (services/credits `cancel`).
+ */
 async function refundCreditsAfterReconcile(
-  userId: string,
-  credits: number,
-  genId?: string
+  _userId: string,
+  _credits: number,
+  _genId?: string
 ): Promise<void> {
-  const ref = userCreditsCol().doc(userId);
-  const { recordCreditsTx, recordAiGeneration } = await import('../../lib/metrics');
-  try {
-    await ref.update({
-      balance: FieldValue.increment(credits),
-      totalSpent: FieldValue.increment(-credits),
-      updatedAt: new Date(),
-    });
-    recordCreditsTx('refund', 'success');
-  } catch (err) {
-    recordCreditsTx('refund', 'failure');
-    console.error(`CRITICAL: 3D credit refund failed for ${userId}:`, err);
-    logFailedRefund({
-      userId,
-      credits,
-      source: 'threed',
-      generationId: genId ?? 'unknown',
-      error: err instanceof Error ? err.message : 'Unknown',
-    });
-  }
-  recordAiGeneration('meshy', 'threed', 'failure');
+  // no-op: see above
 }
 
 // ── Auto-attach helper ───────────────────────────────────────────────
