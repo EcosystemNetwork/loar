@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runClaimedAggregateMutation } from '../idempotency';
+import { runClaimedAggregateMutation, writeCreationDoc } from '../idempotency';
 
 function createFirestore() {
   const claims = new Map<string, any>();
@@ -64,5 +64,66 @@ describe('runClaimedAggregateMutation', () => {
     const second = await runClaimedAggregateMutation(firestore, 'tally', envelope, mutate);
     expect(second).toBe(false);
     expect(mutate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('writeCreationDoc', () => {
+  function createStore() {
+    const docs = new Map<string, any>();
+    const ref = {
+      id: 'universe-1',
+      get: async () => ({ exists: docs.has('universe-1'), data: () => docs.get('universe-1') }),
+    };
+    return {
+      docs,
+      ref,
+      firestore: {
+        runTransaction: async (fn: any) => {
+          const tx = {
+            get: async (r: any) => r.get(),
+            set: (r: any, data: any) => {
+              docs.set(r.id, data);
+            },
+            update: (r: any, patch: any) => {
+              docs.set(r.id, { ...docs.get(r.id), ...patch });
+            },
+          };
+          return fn(tx);
+        },
+      } as any,
+    };
+  }
+
+  it('creates the document when it is absent', async () => {
+    const store = createStore();
+    const created = await writeCreationDoc(store.firestore, store.ref as any, {
+      nodeCount: 0,
+      tokenAddress: null,
+    });
+    expect(created).toBe(true);
+    expect(store.docs.get('universe-1')).toEqual({ nodeCount: 0, tokenAddress: null });
+  });
+
+  it('does not overwrite aggregates on replay and only refreshes immutable metadata', async () => {
+    const store = createStore();
+    store.docs.set('universe-1', {
+      nodeCount: 4,
+      tokenAddress: '0xtoken',
+      name: 'Old',
+    });
+
+    const created = await writeCreationDoc(
+      store.firestore,
+      store.ref as any,
+      { nodeCount: 0, tokenAddress: null, name: 'Fresh' },
+      { name: 'Fresh' }
+    );
+
+    expect(created).toBe(false);
+    expect(store.docs.get('universe-1')).toEqual({
+      nodeCount: 4,
+      tokenAddress: '0xtoken',
+      name: 'Fresh',
+    });
   });
 });
