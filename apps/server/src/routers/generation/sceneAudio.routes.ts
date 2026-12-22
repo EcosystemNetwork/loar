@@ -29,6 +29,13 @@ import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import { elevenLabsService } from '../../services/elevenlabs';
+import {
+  quoteVoiceTtsCredits,
+  resolveVoiceRoute,
+  synthesizeWithRoute,
+  type VoiceTier,
+} from '../../services/voice-provider';
+import { transcribeWithDeepgram } from '../../services/voice-transcribe';
 import { falService } from '../../services/fal';
 import { lipSyncService } from '../../services/lipsync';
 import { getStorageManager } from '../../services/storage';
@@ -51,6 +58,7 @@ const VOICE_DESIGN_COST_USD = 0.08;
 const LIPSYNC_COST_USD = 0.05;
 const COMPOSITE_COST_USD = 0.02;
 const TTS_COST_PER_CHAR_USD = 0.00004; // eleven_v3 rate
+const DEEPGRAM_TTS_COST_PER_CHAR_USD = 0.00003; // Aura-2 rate
 
 async function getMargins() {
   const cfg = await getPlatformConfig();
@@ -131,6 +139,36 @@ async function refundCredits(_userId: string, _credits: number, _jobId?: string)
 async function uploadAudioBuffer(buffer: Buffer, filename: string): Promise<string> {
   const manifest = await getStorageManager().upload(buffer, `scene-audio-${filename}`);
   return manifest.uploads[0]?.url ?? '';
+}
+
+async function synthesizeSceneLine(opts: {
+  userId: string;
+  text: string;
+  profile?: Record<string, any> | null;
+  voiceTier?: VoiceTier;
+}): Promise<{ audioBuffer: Buffer; provider: string; tier: VoiceTier; creditsHint: number }> {
+  const route = await resolveVoiceRoute(opts.userId, opts.voiceTier ?? 'standard');
+  const result = await synthesizeWithRoute({
+    route,
+    text: sanitizePrompt(opts.text),
+    voiceId: route.provider === 'elevenlabs' ? opts.profile?.voiceId : undefined,
+    gender: opts.profile?.gender,
+    elevenModelId: 'eleven_v3',
+    stability: opts.profile?.stability ?? 0.5,
+    similarityBoost: 0.75,
+    style: opts.profile?.style ?? 0.3,
+  });
+  return {
+    audioBuffer: result.audioBuffer,
+    provider: route.provider,
+    tier: route.tier,
+    creditsHint: quoteVoiceTtsCredits(route.tier, opts.text.length),
+  };
+}
+
+function dialogueCostUsd(totalChars: number, tier: VoiceTier): number {
+  const rate = tier === 'pro' ? TTS_COST_PER_CHAR_USD : DEEPGRAM_TTS_COST_PER_CHAR_USD;
+  return totalChars * rate;
 }
 
 // ── Schemas ─────────────────────────────────────────────────────────────
@@ -326,6 +364,7 @@ export const sceneAudioRouter = router({
         universeId: z.string().min(1),
         sceneId: z.string().min(1),
         dialogue: z.array(dialogueLineSchema).min(1),
+        voiceTier: z.enum(['standard', 'pro']).default('standard'),
       })
     )
     .mutation(async ({ input, ctx }) => {
@@ -342,7 +381,8 @@ export const sceneAudioRouter = router({
 
       // Calculate cost based on total character count
       const totalChars = input.dialogue.reduce((sum, d) => sum + d.text.length, 0);
-      const costUsd = totalChars * TTS_COST_PER_CHAR_USD;
+      const routePreview = await resolveVoiceRoute(ctx.user.uid, input.voiceTier);
+      const costUsd = dialogueCostUsd(totalChars, routePreview.tier);
       const { fiatMargin } = await getMargins();
       const credits = Math.max(2, toCredits(costUsd, fiatMargin));
       const jobId = randomUUID();
@@ -350,15 +390,13 @@ export const sceneAudioRouter = router({
       return withReservation(
         {
           userId: ctx.user.uid,
-          modelId: 'elevenlabs-dialogue',
-          provider: 'elevenlabs',
+          modelId: routePreview.provider === 'deepgram' ? 'aura-2-deepgram' : 'elevenlabs-dialogue',
+          provider: routePreview.provider,
           estimatedCredits: credits,
-          byok: false,
+          byok: routePreview.byok,
           meta: { generationId: jobId, universeId: input.universeId, sceneId: input.sceneId },
         },
         async () => {
-          const { resolveProviderKey: resolveDialogueKey } = await import('../../lib/byok');
-          const dialogueKey = await resolveDialogueKey(ctx.user.uid, 'elevenlabs');
           const audioBuffers: Buffer[] = [];
 
           for (const line of input.dialogue) {
@@ -367,15 +405,11 @@ export const sceneAudioRouter = router({
               throw new Error(`Voice profile ${line.voiceProfileId} not found`);
             }
 
-            const result = await elevenLabsService.textToSpeech({
-              text: sanitizePrompt(line.text),
-              voiceId: profile.voiceId,
-              modelId: 'eleven_v3',
-              stability: profile.stability ?? 0.5,
-              similarityBoost: 0.75,
-              style: profile.style ?? 0.3,
-              useSpeakerBoost: true,
-              apiKey: dialogueKey,
+            const result = await synthesizeSceneLine({
+              userId: ctx.user.uid,
+              text: line.text,
+              profile,
+              voiceTier: input.voiceTier,
             });
 
             audioBuffers.push(result.audioBuffer);
@@ -643,7 +677,7 @@ export const sceneAudioRouter = router({
       // Dialogue TTS
       if (scene.dialogue.length > 0) {
         const totalChars = scene.dialogue.reduce((sum, d) => sum + d.text.length, 0);
-        totalCredits += Math.max(2, toCredits(totalChars * TTS_COST_PER_CHAR_USD, fiatMargin));
+        totalCredits += Math.max(2, toCredits(dialogueCostUsd(totalChars, 'standard'), fiatMargin));
 
         // Lip-sync (if dialogue + faces + not skipped)
         if (scene.hasFaces && !scene.skipLipsync) {
@@ -693,15 +727,11 @@ export const sceneAudioRouter = router({
               );
             }
 
-            const ttsResult = await elevenLabsService.textToSpeech({
-              text: sanitizePrompt(line.text),
-              voiceId: profile.voiceId,
-              modelId: 'eleven_v3',
-              stability: profile.stability ?? 0.5,
-              similarityBoost: 0.75,
-              style: profile.style ?? 0.3,
-              useSpeakerBoost: true,
-              apiKey: sceneElevenKey,
+            const ttsResult = await synthesizeSceneLine({
+              userId: ctx.user.uid,
+              text: line.text,
+              profile,
+              voiceTier: 'standard',
             });
             audioBuffers.push(ttsResult.audioBuffer);
             audioBuffers.push(Buffer.alloc(8820)); // gap
@@ -717,7 +747,7 @@ export const sceneAudioRouter = router({
             const totalChars = scene.dialogue.reduce((s, d) => s + d.text.length, 0);
             creditsUsed += Math.max(
               2,
-              toCredits(totalChars * TTS_COST_PER_CHAR_USD, (await getMargins()).fiatMargin)
+              toCredits(dialogueCostUsd(totalChars, 'standard'), (await getMargins()).fiatMargin)
             );
           }
         }
@@ -892,7 +922,7 @@ export const sceneAudioRouter = router({
 
           if (scene.dialogue.length > 0) {
             const chars = scene.dialogue.reduce((s, d) => s + d.text.length, 0);
-            sceneCredits += Math.max(2, toCredits(chars * TTS_COST_PER_CHAR_USD, fiatMargin));
+            sceneCredits += Math.max(2, toCredits(dialogueCostUsd(chars, 'standard'), fiatMargin));
             if (scene.hasFaces && !scene.skipLipsync) {
               sceneCredits += toCredits(LIPSYNC_COST_USD, fiatMargin);
             }
@@ -923,14 +953,11 @@ export const sceneAudioRouter = router({
               if (!profile) {
                 throw new Error(`Voice profile ${line.voiceProfileId} not found`);
               }
-              const tts = await elevenLabsService.textToSpeech({
-                text: sanitizePrompt(line.text),
-                voiceId: profile.voiceId,
-                modelId: 'eleven_v3',
-                stability: profile.stability ?? 0.5,
-                similarityBoost: 0.75,
-                style: profile.style ?? 0.3,
-                apiKey: timelineElevenKey,
+              const tts = await synthesizeSceneLine({
+                userId: ctx.user.uid,
+                text: line.text,
+                profile,
+                voiceTier: 'standard',
               });
               buffers.push(tts.audioBuffer);
               buffers.push(Buffer.alloc(8820));
@@ -1065,7 +1092,7 @@ export const sceneAudioRouter = router({
         if (s.hasDialogue && s.dialogueChars > 0) {
           sceneCredits += Math.max(
             2,
-            toCredits(s.dialogueChars * TTS_COST_PER_CHAR_USD, fiatMargin)
+            toCredits(dialogueCostUsd(s.dialogueChars, 'standard'), fiatMargin)
           );
           layers.push('dialogue');
           if (s.hasFaces && !s.skipLipsync) {
@@ -1169,7 +1196,7 @@ export const sceneAudioRouter = router({
           break;
         case 'dialogue': {
           const chars = input.prompt.length;
-          costUsd = Math.max(0.02, chars * TTS_COST_PER_CHAR_USD);
+          costUsd = Math.max(0.02, dialogueCostUsd(chars, 'standard'));
           break;
         }
       }
@@ -1231,14 +1258,11 @@ export const sceneAudioRouter = router({
                 throw new Error(`Voice profile ${input.voiceProfileId} not found`);
               }
               const profile = profileDoc.data()!;
-              const ttsResult = await elevenLabsService.textToSpeech({
-                text: sanitizePrompt(input.prompt),
-                voiceId: profile.voiceId,
-                modelId: 'eleven_v3',
-                stability: profile.stability ?? 0.5,
-                similarityBoost: 0.75,
-                style: profile.style ?? 0.3,
-                apiKey: nodeElevenKey,
+              const ttsResult = await synthesizeSceneLine({
+                userId: ctx.user.uid,
+                text: input.prompt,
+                profile,
+                voiceTier: 'standard',
               });
               audioUrl = await uploadAudioBuffer(
                 ttsResult.audioBuffer,
@@ -1332,7 +1356,7 @@ export const sceneAudioRouter = router({
             costUsd = MUSIC_COST_USD;
             break;
           case 'dialogue':
-            costUsd = Math.max(0.02, spec.prompt.length * TTS_COST_PER_CHAR_USD);
+            costUsd = Math.max(0.02, dialogueCostUsd(spec.prompt.length, 'standard'));
             break;
         }
 
@@ -1375,14 +1399,11 @@ export const sceneAudioRouter = router({
               const pDoc = await voiceProfilesCol().doc(spec.voiceProfileId).get();
               if (!pDoc.exists) throw new Error('Voice profile not found');
               const p = pDoc.data()!;
-              const tts = await elevenLabsService.textToSpeech({
-                text: sanitizePrompt(spec.prompt),
-                voiceId: p.voiceId,
-                modelId: 'eleven_v3',
-                stability: p.stability ?? 0.5,
-                similarityBoost: 0.75,
-                style: p.style ?? 0.3,
-                apiKey: batchElevenKey,
+              const tts = await synthesizeSceneLine({
+                userId: ctx.user.uid,
+                text: spec.prompt,
+                profile: p,
+                voiceTier: 'standard',
               });
               audioUrl = await uploadAudioBuffer(
                 tts.audioBuffer,
@@ -1547,5 +1568,79 @@ export const sceneAudioRouter = router({
       }
       await batch.commit();
       return { updated: input.updates.length };
+    }),
+
+  /**
+   * Transcribe scene audio into timed captions (Nova-3 / Nova-2).
+   * Accepts a remote audio URL (SSRF-checked) or a base64 buffer from the
+   * browser MediaRecorder. Universe-scoped calls require collaborator access.
+   */
+  transcribeAudio: expensiveProcedure
+    .input(
+      z
+        .object({
+          universeId: z.string().min(1).optional(),
+          audioUrl: z.string().url().optional(),
+          audioBase64: z.string().min(1).max(35_000_000).optional(),
+          mimeType: z.string().max(80).optional(),
+          language: z.string().max(10).optional(),
+          model: z.enum(['nova-3', 'nova-2']).optional(),
+          diarize: z.boolean().optional(),
+        })
+        .refine((v) => !!v.audioUrl || !!v.audioBase64, {
+          message: 'Provide audioUrl or audioBase64',
+        })
+    )
+    .mutation(async ({ input, ctx }) => {
+      if (input.universeId) {
+        await assertSceneAudioWritable(input.universeId, ctx.user);
+      }
+      if (input.audioUrl) {
+        try {
+          assertSafeExternalUrl(input.audioUrl);
+        } catch (err) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: err instanceof Error ? err.message : 'audioUrl rejected',
+          });
+        }
+      }
+
+      return withReservation(
+        {
+          userId: ctx.user.uid,
+          modelId: input.model === 'nova-2' ? 'nova-2-deepgram' : 'nova-3-deepgram',
+          provider: 'deepgram',
+          estimatedCredits: 1,
+          byok: false,
+          meta: { universeId: input.universeId ?? null },
+        },
+        async () => {
+          const result = await transcribeWithDeepgram({
+            userId: ctx.user.uid,
+            audioUrl: input.audioUrl,
+            audioBase64: input.audioBase64,
+            mimeType: input.mimeType,
+            language: input.language,
+            model: input.model,
+            diarize: input.diarize,
+          });
+          return {
+            result: {
+              text: result.text,
+              words: result.words,
+              utterances: result.utterances,
+              segments: result.segments,
+              language: result.language ?? null,
+              durationSec: result.durationSec,
+              vtt: result.vtt,
+              srt: result.srt,
+              model: result.model,
+              credits: result.credits,
+            },
+            actualCredits: result.credits,
+          };
+        }
+      );
     }),
 });

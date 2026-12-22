@@ -72,14 +72,15 @@ You need **either** `FIREBASE_SERVICE_ACCOUNT` (inline JSON) **or** `FIREBASE_SE
 
 Needed for AI-powered features (video generation, wiki creation, storyline generation, 3D, voice).
 
-| Variable             | App    | Description                                                                  |
-| -------------------- | ------ | ---------------------------------------------------------------------------- |
-| `FAL_KEY`            | server | [Fal AI](https://fal.ai/) API key — image/video generation                   |
-| `BYTEDANCE_API_KEY`  | server | ByteDance ModelArk API key — Seedance 2.0 video generation                   |
-| `GOOGLE_API_KEY`     | server | [Google Gemini](https://ai.google.dev/) API key — wiki generation from video |
-| `OPENAI_API_KEY`     | server | [OpenAI](https://platform.openai.com/) API key — storyline generation        |
-| `MESHY_API_KEY`      | server | [Meshy](https://www.meshy.ai/) API key — 3D model generation                 |
-| `ELEVENLABS_API_KEY` | server | [ElevenLabs](https://elevenlabs.io/) API key — TTS and voice cloning         |
+| Variable             | App    | Description                                                                                   |
+| -------------------- | ------ | --------------------------------------------------------------------------------------------- |
+| `FAL_KEY`            | server | [Fal AI](https://fal.ai/) API key — image/video generation                                    |
+| `BYTEDANCE_API_KEY`  | server | ByteDance ModelArk API key — Seedance 2.0 video generation                                    |
+| `GOOGLE_API_KEY`     | server | [Google Gemini](https://ai.google.dev/) API key — wiki generation from video                  |
+| `OPENAI_API_KEY`     | server | [OpenAI](https://platform.openai.com/) API key — storyline generation                         |
+| `MESHY_API_KEY`      | server | [Meshy](https://www.meshy.ai/) API key — 3D model generation                                  |
+| `ELEVENLABS_API_KEY` | server | [ElevenLabs](https://elevenlabs.io/) API key — Pro Voice TTS and voice cloning                |
+| `DEEPGRAM_API_KEY`   | server | [Deepgram](https://console.deepgram.com/) API key — Standard Aura TTS and Nova STT / captions |
 
 The server starts without these keys but AI features will throw errors when called.
 

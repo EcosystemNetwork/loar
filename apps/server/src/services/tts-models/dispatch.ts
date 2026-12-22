@@ -277,7 +277,9 @@ async function dispatchTtsInner(
 
   // ── Deepgram Aura-2 ────────────────────────────────────────────────
   if (model.provider === 'deepgram') {
-    const apiKey = await resolveProviderKey(input.userId ?? null, 'deepgram');
+    const { resolveDeepgramKey } = await import('../voice-provider');
+    const resolved = input.userId ? await resolveDeepgramKey(input.userId) : null;
+    const apiKey = resolved?.apiKey;
     if (!apiKey) {
       throw new TRPCError({
         code: 'BAD_REQUEST',
@@ -287,31 +289,26 @@ async function dispatchTtsInner(
     // Voice goes in the model param itself (`aura-2-<voice>-<lang>`).
     const voice = defaultVoiceFor(model, input.voiceId);
     const encoding = format === 'wav' ? 'linear16' : 'mp3';
-    const res = await fetch(
-      `https://api.deepgram.com/v1/speak?model=${encodeURIComponent(voice)}&encoding=${encoding}`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Token ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ text: input.text }),
-        signal: AbortSignal.timeout(120_000),
-      }
-    );
-    if (!res.ok) {
-      const err = await res.text().catch(() => '');
+    try {
+      const { deepgramClient } = await import('../deepgram');
+      const result = await deepgramClient.speak({
+        text: input.text,
+        model: voice,
+        encoding,
+        apiKey,
+      });
+      return {
+        audioBuffer: result.audioBuffer,
+        contentType: result.contentType,
+        modelId: model.id,
+        provider: model.provider,
+      };
+    } catch (err) {
       throw new TRPCError({
         code: 'BAD_GATEWAY',
-        message: `Deepgram TTS ${res.status}: ${redactSecrets(err).slice(0, 200)}`,
+        message: `Deepgram TTS failed: ${redactSecrets(err instanceof Error ? err.message : String(err)).slice(0, 200)}`,
       });
     }
-    return {
-      audioBuffer: Buffer.from(await res.arrayBuffer()),
-      contentType: res.headers.get('content-type') ?? audioMime(format),
-      modelId: model.id,
-      provider: model.provider,
-    };
   }
 
   // ── Groq (Orpheus / PlayAI) ────────────────────────────────────────

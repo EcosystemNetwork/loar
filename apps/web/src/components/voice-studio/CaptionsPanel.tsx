@@ -77,7 +77,7 @@ interface ModelInfo {
   sourceOnDispatch: 'byok' | 'server' | null;
 }
 
-const DEFAULT_MODEL_ID = 'whisper-fal';
+const DEFAULT_MODEL_ID = 'nova-3-deepgram';
 
 interface StyleState {
   maxCharsPerLine: number;

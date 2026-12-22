@@ -29,6 +29,7 @@ import {
   Megaphone,
 } from 'lucide-react';
 import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
+import { VoiceTierSelector, type VoiceTier } from '@/components/voice/VoiceTierSelector';
 
 export interface SelectedClip {
   videoUrl: string;
@@ -161,6 +162,7 @@ export function AudioToolbar({
   // Lipsync state
   const [dialogueText, setDialogueText] = useState('');
   const [selectedVoiceId, setSelectedVoiceId] = useState('');
+  const [voiceTier, setVoiceTier] = useState<VoiceTier>('standard');
 
   // Result state
   const [lastResult, setLastResult] = useState<{
@@ -246,6 +248,7 @@ export function AudioToolbar({
             voiceProfileId: selectedVoiceId,
           },
         ],
+        voiceTier,
       });
 
       // Run lip-sync
@@ -541,6 +544,8 @@ export function AudioToolbar({
                   </select>
                 )}
               </div>
+
+              <VoiceTierSelector value={voiceTier} onChange={setVoiceTier} />
 
               {/* Dialogue text */}
               <div className="space-y-1">

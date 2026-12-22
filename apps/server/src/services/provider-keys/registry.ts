@@ -125,7 +125,7 @@ export const PROVIDER_REGISTRY: Record<ProviderId, ProviderRegistryEntry> = {
     id: 'deepgram',
     displayName: 'Deepgram',
     apiKeyDocsUrl: 'https://console.deepgram.com/project',
-    serverPoolEnvVar: 'DEEPGRAM_SERVER_API_KEY',
+    serverPoolEnvVar: 'DEEPGRAM_API_KEY',
     testKey: testDeepgramKey,
   },
   groq: {

@@ -57,4 +57,21 @@ describe('sceneAudio authorization', () => {
       })
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
+
+  it('rejects transcribeAudio when the caller is not a universe collaborator', async () => {
+    await expect(
+      caller().sceneAudio.transcribeAudio({
+        universeId: 'private-uni',
+        audioUrl: 'https://cdn.example.com/scene.mp3',
+      })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('rejects transcribeAudio for a loopback audio URL', async () => {
+    await expect(
+      caller().sceneAudio.transcribeAudio({
+        audioUrl: 'http://127.0.0.1/secret.mp3',
+      })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
 });
