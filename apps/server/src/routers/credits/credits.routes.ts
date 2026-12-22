@@ -2,7 +2,7 @@
  * Credits Router — generation credit system
  *
  * Pricing (services/credits/pricing.ts): one credit sells for $0.01 in every
- * package; LOAR's 20% take is built into each model's credit price. The $LOAR
+ * package; LOAR's 35% take is built into each model's credit price. The $LOAR
  * token discount path is disabled for the alpha launch (purchaseWithLoar
  * returns a disabled error; package pricing reports fiat-equivalent fields).
  *
@@ -253,7 +253,7 @@ function getMarginForMethod(method: PaymentMethod): number {
 
 function getMarginLabel(method: PaymentMethod): string {
   void method;
-  return '20%';
+  return '35%';
 }
 
 // ── Credit Packages (hardcoded defaults, overridable via Firestore) ───
@@ -283,9 +283,9 @@ const BASE_CREDIT_COST_USD = 0.008;
 // Static package *definitions* — credits and bonuses never change.
 // Prices (fiatPriceUsd, loarPriceUsd, etc.) are computed dynamically
 // from platformConfig so the admin can adjust margins without redeployment.
-// One credit = $0.01 in every package (services/credits/pricing.ts). LOAR's 20%
+// One credit = $0.01 in every package (services/credits/pricing.ts). LOAR's 35%
 // is already in each model's credit price, so packages add no margin and carry
-// no bonus credits: a bonus is a discount that would eat into the 20%.
+// no bonus credits: a bonus is a discount that would eat into the 35%.
 const PACKAGE_DEFINITIONS = [
   { id: 'starter', name: 'Starter', credits: 100, bonusCredits: 0, popular: false },
   { id: 'creator', name: 'Creator', credits: 500, bonusCredits: 0, popular: true },
@@ -306,7 +306,7 @@ function buildPackage(
   baseCreditCostUsd = BASE_CREDIT_COST_USD,
   ethPriceUsd = 3000
 ): CreditPackage {
-  // Margin and base cost are deliberately unused: the 20% is in model prices.
+  // Margin and base cost are deliberately unused: the 35% is in model prices.
   void fiatMargin;
   void baseCreditCostUsd;
   const fiatPriceUsd = packagePriceUsd(credits);
@@ -618,7 +618,7 @@ export const creditsRouter = router({
         bonusCredits: txResult.bonusCredits,
         pricePaid: txResult.pricePaid,
         paymentMethod: input.paymentMethod,
-        margin: '20%',
+        margin: '35%',
         idempotent: txResult.idempotent,
       };
     }),

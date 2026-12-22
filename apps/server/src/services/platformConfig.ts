@@ -19,9 +19,9 @@ import { resolvePurchaseEnabled } from '../lib/purchase-flag';
 
 export interface PlatformConfig {
   // ── Credit pricing ────────────────────────────────────────────────
-  /** Price multiplier on provider cost for card / ETH / crypto (1.2 = LOAR's 20% take) */
+  /** Price multiplier on provider cost for card / ETH / crypto (1.35 = LOAR's 35% take) */
   fiatMargin: number;
-  /** Price multiplier on provider cost for $LOAR payments (1.2 = 20%) */
+  /** Price multiplier on provider cost for $LOAR payments (1.35 = 35%) */
   loarMargin: number;
   /** Bonus credits awarded on $LOAR purchases as a fraction of base (e.g. 0.1 = 10%) */
   loarCreditBonusFraction: number;
@@ -113,7 +113,7 @@ export interface PlatformConfig {
 }
 
 export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
-  // LOAR's 20% take (services/credits/pricing.ts). A value stored in
+  // LOAR's 35% take (services/credits/pricing.ts). A value stored in
   // platformConfig/fees overrides these.
   fiatMargin: PLATFORM_MARKUP,
   loarMargin: PLATFORM_MARKUP,

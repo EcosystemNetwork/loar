@@ -1,24 +1,24 @@
 /**
- * Credit pricing: LOAR takes 20%.
+ * Credit pricing: LOAR takes 35%.
  *
  * One credit sells for exactly `CREDIT_USD` ($0.01) in every package. A job
- * that runs on LOAR's provider key costs its provider price plus 20%:
+ * that runs on LOAR's provider key costs its provider price plus 35%:
  *
- *   credits = ceil(providerCostUsd × 1.20 / $0.01)
+ *   credits = ceil(providerCostUsd × 1.35 / $0.01)
  *
- * So for every $1.00 of provider spend the user pays $1.20 and LOAR keeps
- * $0.20. The margin lives only in model prices, never again in package
+ * So for every $1.00 of provider spend the user pays $1.35 and LOAR keeps
+ * $0.35. The margin lives only in model prices, never again in package
  * prices, and packages carry no bonus credits (a bonus is a discount that
- * would eat the 20%).
+ * would eat the 35%).
  *
  * Every registry's FIAT/LOAR margin and the platformConfig defaults derive
  * from here. Pure module: no imports, safe to use anywhere.
  */
 
-/** LOAR's take on provider cost (0.2 = 20%). */
-export const PLATFORM_TAKE = 0.2;
+/** LOAR's take on provider cost (0.35 = 35%). */
+export const PLATFORM_TAKE = 0.35;
 
-/** Provider cost multiplier users pay (1.20). */
+/** Provider cost multiplier users pay (1.35). */
 export const PLATFORM_MARKUP = 1 + PLATFORM_TAKE;
 
 /** Sale price of one credit in USD, in every package. Also 1 $LOAR = $0.01. */
@@ -40,7 +40,7 @@ export function creditsAtMarkup(providerCostUsd: number, markup: number): number
   return Math.ceil(clean((providerCostUsd * markup) / CREDIT_USD));
 }
 
-/** Credits for a given provider cost: provider × 1.20, in $0.01 credits, rounded up. */
+/** Credits for a given provider cost: provider × 1.35, in $0.01 credits, rounded up. */
 export function creditsForProviderCost(providerCostUsd: number): number {
   return creditsAtMarkup(providerCostUsd, PLATFORM_MARKUP);
 }

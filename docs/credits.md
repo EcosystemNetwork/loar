@@ -1,7 +1,7 @@
 # Credits (hybrid BYOK + credits)
 
 Models run free on a user's own provider keys: BYOK jobs are never charged,
-never refunded and pay no fee. The 20% is a platform fee only for running
+never refunded and pay no fee. The 35% is a platform fee only for running
 inference on LOAR's keys. A user without a key for a
 provider can run on LOAR's server key instead and pay in credits.
 
@@ -18,24 +18,24 @@ Off by default. Nothing changes until `CREDITS_ENABLED=true` is set.
 3. Set `STRIPE_SECRET_KEY` (and the webhook) so users can buy credits at
    `/credits`. Buying with LOAR works without Stripe.
 
-## Pricing: LOAR takes 20%
+## Pricing: LOAR takes 35%
 
 All in `apps/server/src/services/credits/pricing.ts`:
 
 - One credit sells for **$0.01** in every package (Starter 100 = $1.00 …
   Enterprise 20,000 = $200). Packages have no bonus credits: a bonus is a
-  discount that would eat the 20%.
-- A job costs **provider cost × 1.20**, in credits, rounded **up**:
-  `ceil(providerCostUsd × 1.20 / 0.01)`. $1.00 of provider spend → 120 credits →
-  user pays $1.20, LOAR keeps $0.20.
+  discount that would eat the 35%.
+- A job costs **provider cost × 1.35**, in credits, rounded **up**:
+  `ceil(providerCostUsd × 1.35 / 0.01)`. $1.00 of provider spend → 135 credits →
+  user pays $1.35, LOAR keeps $0.35.
 - Every registry (video, image, editing, audio, TTS, LLM, transcription, 3D),
   the route-level helpers and the `platformConfig` defaults derive from it.
 - `credits-pricing.test.ts` fails if any model's credit price leaves LOAR under
-  20%.
+  35%.
 - A universe's `creditMultiplier` can only raise video prices, never lower them.
 
 Admin overrides: a `fiatMargin` / `loarMargin` saved in Firestore
-`platformConfig/fees` (admin → ops) beats the 1.20 default for routes that read
+`platformConfig/fees` (admin → ops) beats the 1.35 default for routes that read
 it (voice, scene audio, dubbing, audio, 3D). Firestore `creditPackages` with
 `active: true` replace the default packages. Check both before turning credits
 on. Subscriptions are fine: every plan costs more than its credits are worth at
