@@ -132,17 +132,30 @@ export function sessionMaxLifetimeSec(): number {
  *  captures an empty string matches.
  */
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i;
+/**
+ * Domain the hosted MCP OAuth consent page signs SIWE messages for. Always
+ * allowed: an explicit SIWE_ALLOWED_DOMAINS in production (e.g.
+ * "loar.fun") used to drop it, which broke every hosted MCP connector
+ * sign-in. Override with MCP_SIWE_DOMAIN for a different gateway host.
+ */
+export const HOSTED_MCP_SIWE_DOMAIN = (process.env.MCP_SIWE_DOMAIN || 'mcp.loar.fun')
+  .trim()
+  .toLowerCase();
+
 const ALLOWED_DOMAINS = new Set(
   (() => {
-    const raw = process.env.SIWE_ALLOWED_DOMAINS || 'localhost,loar.fun,mcp.loar.fun';
+    const raw = process.env.SIWE_ALLOWED_DOMAINS || 'localhost,loar.fun';
     const domains = raw
       .split(',')
       .map((d) => d.trim())
       .filter((d) => d.length > 0 && DOMAIN_RE.test(d));
+    if (DOMAIN_RE.test(HOSTED_MCP_SIWE_DOMAIN) && !domains.includes(HOSTED_MCP_SIWE_DOMAIN)) {
+      domains.push(HOSTED_MCP_SIWE_DOMAIN);
+    }
     // Reject localhost in production to prevent domain spoofing
     if (process.env.NODE_ENV === 'production') {
       const filtered = domains.filter((d) => d !== 'localhost');
-      if (filtered.length === 0) {
+      if (filtered.every((d) => d === HOSTED_MCP_SIWE_DOMAIN)) {
         throw new Error(
           'SIWE_ALLOWED_DOMAINS must contain at least one non-localhost domain in production'
         );
