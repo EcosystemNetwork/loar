@@ -6,7 +6,7 @@
  *
  * Provider health is tracked so the router can fall back gracefully.
  */
-import * as fal from '@fal-ai/serverless-client';
+import { falSubscribe } from './fal-isolated';
 import { NoKeyAvailableError } from './provider-keys/types';
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -41,11 +41,11 @@ class LipSyncService {
   private providerHealth: Record<string, ProviderHealth> = {};
 
   /**
-   * The FAL client only has a global `fal.config({ credentials })`, so we set it
-   * before each call (same tradeoff as `FalService.configureCall`). No `FAL_KEY`
-   * env fallback — callers must route through `resolveProviderKey(uid, 'fal')`.
+   * BYOK-only. Each call uses an isolated queue client keyed to the caller.
+   * No `FAL_KEY` env fallback — callers must route through
+   * `resolveProviderKey(uid, 'fal')`.
    */
-  private configureCall(apiKey?: string): void {
+  private requireKey(apiKey?: string): string {
     const key = apiKey?.trim();
     if (!key) {
       throw new NoKeyAvailableError(
@@ -53,7 +53,7 @@ class LipSyncService {
         'No fal.ai API key available — add one at /settings/api-keys to use lip-sync.'
       );
     }
-    fal.config({ credentials: key });
+    return key;
   }
 
   private getHealth(provider: string): ProviderHealth {
@@ -93,7 +93,7 @@ class LipSyncService {
   }
 
   async sync(options: LipSyncOptions): Promise<LipSyncResult> {
-    this.configureCall(options.apiKey);
+    this.requireKey(options.apiKey);
 
     const primaryModel = options.model || 'fal-ai/lipsync';
     const fallbackModel: 'fal-ai/lipsync' | 'fal-ai/sadtalker' =
@@ -134,10 +134,15 @@ class LipSyncService {
         audio_url: options.audioUrl,
       };
 
-      const result = await fal.subscribe(model, {
-        input,
-        logs: true,
-      });
+      const result = await falSubscribe(
+        options.apiKey,
+        model,
+        {
+          input,
+          logs: true,
+        },
+        'lip-sync'
+      );
 
       const resultAny = result as any;
       const data = resultAny.data || resultAny;

@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 import Stripe from 'stripe';
-import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import { sessionProcedure, publicProcedure, router } from '../../lib/trpc';
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { buildPackagesFromConfig } from './credits.routes';
 
@@ -58,7 +58,7 @@ export const stripeRouter = router({
 
   /** Create a PaymentIntent for a credit package purchase. Amount is derived
    * server-side from the package id — never trusted from the client. */
-  createPaymentIntent: protectedProcedure
+  createPaymentIntent: sessionProcedure
     .input(
       z.object({
         packageId: z.string(),
@@ -101,7 +101,7 @@ export const stripeRouter = router({
    * in before this mutation. `payment_intent_data.metadata` is what the
    * webhook reads to grant credits.
    */
-  createPackageCheckout: protectedProcedure
+  createPackageCheckout: sessionProcedure
     .input(
       z.object({
         packageId: z.string(),
@@ -155,7 +155,7 @@ export const stripeRouter = router({
     }),
 
   /** Verify a completed payment (webhook alternative for simple setup) */
-  verifyPayment: protectedProcedure
+  verifyPayment: sessionProcedure
     .input(z.object({ paymentIntentId: z.string() }))
     .query(async ({ input }) => {
       const stripeClient = getStripe();

@@ -4,8 +4,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { subscribe, config } = vi.hoisted(() => ({ subscribe: vi.fn(), config: vi.fn() }));
-vi.mock('@fal-ai/serverless-client', () => ({ subscribe, config }));
+const { subscribe } = vi.hoisted(() => ({ subscribe: vi.fn() }));
+vi.mock('./fal-isolated', () => ({
+  falSubscribe: (key: string, endpoint: string, opts: unknown) => subscribe(key, endpoint, opts),
+}));
 
 import { lipSyncService } from './lipsync';
 import { transcriptionService } from './transcription';
@@ -15,7 +17,6 @@ describe('fal-backed services are BYOK-only', () => {
   beforeEach(() => {
     process.env.FAL_KEY = 'platform-key-must-not-be-used';
     subscribe.mockReset();
-    config.mockReset();
   });
   afterEach(() => {
     if (original === undefined) delete process.env.FAL_KEY;
@@ -27,7 +28,6 @@ describe('fal-backed services are BYOK-only', () => {
       lipSyncService.sync({ videoUrl: 'https://x/v.mp4', audioUrl: 'https://x/a.mp3' })
     ).rejects.toThrow(/fal\.ai API key/);
     expect(subscribe).not.toHaveBeenCalled();
-    expect(config).not.toHaveBeenCalled();
   });
 
   it('transcription rejects without an apiKey even when FAL_KEY is set', async () => {
@@ -45,7 +45,7 @@ describe('fal-backed services are BYOK-only', () => {
       apiKey: 'user-key',
     });
     expect(res.status).toBe('completed');
-    expect(config).toHaveBeenCalledWith({ credentials: 'user-key' });
+    expect(subscribe).toHaveBeenCalledWith('user-key', 'fal-ai/lipsync', expect.anything());
   });
 });
 

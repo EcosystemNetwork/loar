@@ -13,7 +13,7 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { publicProcedure, protectedProcedure, router } from '../../lib/trpc';
+import { publicProcedure, sessionProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { getStripe } from '../credits/stripe.routes';
 import { getPlatformConfig } from '../../services/platformConfig';
@@ -266,7 +266,7 @@ export const platformSubscriptionsRouter = router({
   }),
 
   /** Get the current user's active subscription */
-  getMySubscription: protectedProcedure.query(async ({ ctx }) => {
+  getMySubscription: sessionProcedure.query(async ({ ctx }) => {
     const sub = await getUserSubscription(ctx.user.uid);
     if (!sub) return null;
 
@@ -283,7 +283,7 @@ export const platformSubscriptionsRouter = router({
   }),
 
   /** Create a Stripe Checkout Session for a subscription */
-  createCheckoutSession: protectedProcedure
+  createCheckoutSession: sessionProcedure
     .input(
       z.object({
         tierId: z.enum(['starter', 'plus', 'ultra', 'business']),
@@ -357,7 +357,7 @@ export const platformSubscriptionsRouter = router({
     }),
 
   /** Create a Stripe Billing Portal session for subscription management */
-  createPortalSession: protectedProcedure
+  createPortalSession: sessionProcedure
     .input(z.object({ returnUrl: z.string().url() }))
     .mutation(async ({ input, ctx }) => {
       const stripeClient = getStripe();
@@ -377,7 +377,7 @@ export const platformSubscriptionsRouter = router({
     }),
 
   /** Cancel subscription at period end */
-  cancelSubscription: protectedProcedure.mutation(async ({ ctx }) => {
+  cancelSubscription: sessionProcedure.mutation(async ({ ctx }) => {
     const sub = await getUserSubscription(ctx.user.uid);
     if (!sub) throw new Error('No active subscription found.');
 
@@ -407,7 +407,7 @@ export const platformSubscriptionsRouter = router({
    *
    * Each $LOAR = $0.0025 (0.25 cents).
    */
-  subscribeWithLoar: protectedProcedure
+  subscribeWithLoar: sessionProcedure
     .input(
       z.object({
         tierId: z.enum(['starter', 'plus', 'ultra', 'business']),

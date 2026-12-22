@@ -30,9 +30,11 @@ import {
   encodePacked,
   keccak256,
   parseSignature,
+  decodeEventLog,
   type Address,
   type Hash,
   type Hex,
+  type TransactionReceipt,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { mainnet, sepolia } from 'viem/chains';
@@ -501,6 +503,130 @@ export async function readBuyerDeal(opts: {
     return null;
   }
   return null;
+}
+
+export interface DecodedLicensingDealEvent {
+  dealId: bigint;
+  contentHash: Hex;
+  buyer: Address;
+  dealType: 0 | 1 | 2;
+  eventName: 'ContentBought' | 'ContentRented' | 'ContentLicensed';
+}
+
+export interface OnChainDealState {
+  dealId: bigint;
+  dealType: 0 | 1 | 2;
+  pricePaid: bigint;
+  startTime: bigint;
+  endTime: bigint;
+  status: number;
+  buyer: Address;
+  contentHash: Hex;
+}
+
+const DEAL_EVENT_TYPE: Record<DecodedLicensingDealEvent['eventName'], 0 | 1 | 2> = {
+  ContentBought: 0,
+  ContentRented: 1,
+  ContentLicensed: 2,
+};
+
+/**
+ * Decode the ContentBought / ContentRented / ContentLicensed log emitted by
+ * the listing's ContentLicensing contract. Binds (dealId, contentHash, buyer)
+ * to this specific transaction rather than "whatever deal the buyer last had".
+ */
+export function decodeLicensingDealEvent(
+  receipt: Pick<TransactionReceipt, 'logs' | 'to' | 'status'>,
+  contentLicensing: Address
+): DecodedLicensingDealEvent | null {
+  if (receipt.status !== 'success') return null;
+  if (receipt.to?.toLowerCase() !== contentLicensing.toLowerCase()) return null;
+  for (const log of receipt.logs) {
+    if (log.address.toLowerCase() !== contentLicensing.toLowerCase()) continue;
+    try {
+      const decoded = decodeEventLog({
+        abi: contentLicensingAbi,
+        data: log.data,
+        topics: log.topics,
+      });
+      if (
+        decoded.eventName !== 'ContentBought' &&
+        decoded.eventName !== 'ContentRented' &&
+        decoded.eventName !== 'ContentLicensed'
+      ) {
+        continue;
+      }
+      const args = decoded.args as {
+        dealId: bigint;
+        contentHash: Hex;
+        buyer: Address;
+      };
+      return {
+        dealId: args.dealId,
+        contentHash: args.contentHash,
+        buyer: args.buyer,
+        dealType: DEAL_EVENT_TYPE[decoded.eventName],
+        eventName: decoded.eventName,
+      };
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+/** Read one deal by id from ContentLicensing.deals(dealId). */
+export async function readDealById(opts: {
+  chainId: number;
+  dealId: bigint;
+}): Promise<OnChainDealState | null> {
+  const env = getOnChainEnv(opts.chainId);
+  if (!env) return null;
+  const client = publicClient(env);
+  try {
+    const deal = (await client.readContract({
+      address: env.contentLicensing,
+      abi: contentLicensingAbi,
+      functionName: 'deals',
+      args: [opts.dealId],
+    })) as readonly [bigint, Hex, Hex, number, number, Address, bigint, bigint, bigint];
+    if (!deal[0] || deal[0] === 0n) return null;
+    return {
+      dealId: deal[0],
+      contentHash: deal[1],
+      dealType: deal[3] as 0 | 1 | 2,
+      status: deal[4],
+      buyer: deal[5],
+      pricePaid: deal[6],
+      startTime: deal[7],
+      endTime: deal[8],
+    };
+  } catch (err) {
+    console.warn('[likeness-onchain] readDealById failed:', err);
+    return null;
+  }
+}
+
+/** Fetch a receipt and decode the licensing deal event it emitted. */
+export async function readLicensingDealFromTx(opts: {
+  chainId: number;
+  txHash: Hash;
+}): Promise<{ receiptOk: boolean; event: DecodedLicensingDealEvent | null }> {
+  const env = getOnChainEnv(opts.chainId);
+  if (!env) return { receiptOk: false, event: null };
+  const client = publicClient(env);
+  try {
+    const receipt = await client.getTransactionReceipt({ hash: opts.txHash });
+    const receiptOk =
+      receipt.status === 'success' &&
+      receipt.to?.toLowerCase() === env.contentLicensing.toLowerCase();
+    return {
+      receiptOk,
+      event: receiptOk ? decodeLicensingDealEvent(receipt, env.contentLicensing) : null,
+    };
+  } catch {
+    return { receiptOk: false, event: null };
+  }
 }
 
 /** Verify a buyContent/rentContent/licenseContent tx exists and confirmed. */

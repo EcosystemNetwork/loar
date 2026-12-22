@@ -14,8 +14,9 @@ const PORT = vi.hoisted(() => 40000 + Math.floor(Math.random() * 20000));
 const subscribe = vi.hoisted(() => vi.fn());
 // setup.ts stubs services/fal; this file needs the real service (only fal's network client is stubbed).
 vi.unmock('../services/fal');
-// fal.ts uses a namespace import (`import * as fal`), so config/subscribe are top-level exports.
-vi.mock('@fal-ai/serverless-client', () => ({ config: vi.fn(), subscribe }));
+vi.mock('../services/fal-isolated', () => ({
+  falSubscribe: (_key: string, endpoint: string, opts: unknown) => subscribe(endpoint, opts),
+}));
 
 vi.mock('../lib/url-validator', async (orig) => ({
   ...(await orig<typeof import('../lib/url-validator')>()),
