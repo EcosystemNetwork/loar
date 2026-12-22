@@ -287,7 +287,8 @@ const BASE_CREDIT_COST_USD = 0.008;
 // is already in each model's credit price, so packages add no margin and carry
 // no bonus credits: a bonus is a discount that would eat into the 35%.
 const PACKAGE_DEFINITIONS = [
-  { id: 'starter', name: 'Starter', credits: 100, bonusCredits: 0, popular: false },
+  // 400, not 100: a $1 card charge lost about 30% to the fixed card fee.
+  { id: 'starter', name: 'Starter', credits: 400, bonusCredits: 0, popular: false },
   { id: 'creator', name: 'Creator', credits: 500, bonusCredits: 0, popular: true },
   { id: 'pro', name: 'Pro', credits: 1500, bonusCredits: 0, popular: false },
   { id: 'studio', name: 'Studio', credits: 5000, bonusCredits: 0, popular: false },
