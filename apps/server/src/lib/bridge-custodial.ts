@@ -276,6 +276,8 @@ export interface BridgeIntent {
   destinationAttempt?: number;
   /** Cap bucket reserved for this intent, used to release quota on terminal source failure. */
   capBucket?: number;
+  /** Set when this intent has claimed the right to release its cap reservation. */
+  capsReleased?: boolean;
   /** Set when a destination mint has claimed the intent and not yet finished. */
   settlingAt?: number;
   error?: string;
@@ -1011,11 +1013,51 @@ async function markIntent(
   return intent;
 }
 
+/**
+ * Mark a source transfer failed and release its cap reservation once.
+ * Concurrent retries can both observe `pending_source` as failed; only the
+ * transaction that claims `capsReleased` may decrement the shared counters.
+ */
 async function failSourceAndRelease(intent: BridgeIntent, error: string): Promise<BridgeIntent> {
-  await markIntent(intent, { state: 'failed', error });
-  const reservation = reservationFromIntent(intent);
+  const claimed = await claimSourceFailureRelease(intent.id, error);
+  Object.assign(intent, claimed.intent);
+  if (!claimed.release) return claimed.intent;
+  const reservation = reservationFromIntent(claimed.intent);
   if (reservation) await releaseCaps(reservation);
-  return intent;
+  return claimed.intent;
+}
+
+async function claimSourceFailureRelease(
+  intentId: string,
+  error: string
+): Promise<{ release: boolean; intent: BridgeIntent }> {
+  if (!firebaseAvailable || !db) {
+    throw new BridgeLimitError(
+      'CAPS_UNAVAILABLE',
+      'bridge intent store unavailable — refusing transfer'
+    );
+  }
+  const ref = db.collection('bridgeIntents').doc(intentId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new Error('intent not found');
+    const current = snap.data() as BridgeIntent;
+    if (current.capsReleased) {
+      return { release: false, intent: current };
+    }
+    if (current.state !== 'pending_source' && current.state !== 'failed') {
+      return { release: false, intent: current };
+    }
+    const failed: BridgeIntent = {
+      ...current,
+      state: 'failed',
+      error,
+      capsReleased: true,
+      updatedAt: Date.now(),
+    };
+    tx.set(ref, failed, { merge: true });
+    return { release: true, intent: failed };
+  });
 }
 
 async function reconcileDestination(intent: BridgeIntent): Promise<BridgeIntent> {

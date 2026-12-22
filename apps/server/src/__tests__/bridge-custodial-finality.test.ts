@@ -64,11 +64,22 @@ vi.mock('../lib/firebase', () => {
     firebaseAvailable: true,
     db: {
       collection,
-      runTransaction: async (fn: any) =>
-        fn({
-          get: (r: any) => r.get(),
-          set: (r: any, d: any, o?: any) => r.set(d, o),
-        }),
+      runTransaction: (() => {
+        let chain: Promise<unknown> = Promise.resolve();
+        return (fn: any) => {
+          const run = chain.then(() =>
+            fn({
+              get: (r: any) => r.get(),
+              set: (r: any, d: any, o?: any) => r.set(d, o),
+            })
+          );
+          chain = run.then(
+            () => undefined,
+            () => undefined
+          );
+          return run;
+        };
+      })(),
     },
   };
 });
@@ -337,6 +348,47 @@ describe('evm → sol finality', () => {
     const intent = await retryBridgeDestination('bridge_stale', 'u-stale');
     expect(intent.state).not.toBe('completed');
     expect(executeSolanaTransaction).not.toHaveBeenCalled();
+  });
+
+  it('releases source-failure caps only once across concurrent retries', async () => {
+    const { retryBridgeDestination, capBucket } = await loadBridge();
+    const amount = 10n ** 18n;
+    const bucket = capBucket();
+    const used = (amount * 3n).toString();
+    store.set(`bridgeCapCounters/u-capfail:evm_to_sol:h${bucket}`, { used });
+    store.set(`bridgeCapCounters/global:evm_to_sol:h${bucket}`, { used });
+    store.set('bridgeIntents/bridge_capfail', {
+      id: 'bridge_capfail',
+      userId: 'u-capfail',
+      direction: 'evm_to_sol',
+      amountBaseUnits: amount.toString(),
+      recipient: keys.destSol,
+      state: 'pending_source',
+      sourceCircleTxId: 'src-circle',
+      sourceTxRef: EVM_HASH,
+      capBucket: bucket,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      expiresAt: Date.now() + 1000,
+    });
+    getTransactionStatus.mockResolvedValue({
+      txId: 'src-circle',
+      state: 'FAILED',
+      txHash: EVM_HASH,
+    });
+
+    const [a, b] = await Promise.all([
+      retryBridgeDestination('bridge_capfail', 'u-capfail'),
+      retryBridgeDestination('bridge_capfail', 'u-capfail'),
+    ]);
+    expect(a.state).toBe('failed');
+    expect(b.state).toBe('failed');
+    expect(store.get(`bridgeCapCounters/u-capfail:evm_to_sol:h${bucket}`)?.used).toBe(
+      (amount * 2n).toString()
+    );
+    expect(store.get(`bridgeCapCounters/global:evm_to_sol:h${bucket}`)?.used).toBe(
+      (amount * 2n).toString()
+    );
   });
 });
 
