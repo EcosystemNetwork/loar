@@ -112,6 +112,17 @@ const JWT_SECRET_PREVIOUS = jwtSecretPreviousRaw
 const JWT_ISSUER = 'loar-server';
 const JWT_AUDIENCE = 'loar-app';
 const JWT_EXPIRY = '24h';
+const JWT_EXPIRY_SEC = 24 * 60 * 60;
+
+/**
+ * Absolute session lifetime. Refresh rotates the 24h token but keeps the
+ * original sign-in time (`sat`), and refuses to extend a session past this
+ * cap, so a stolen token can't be refreshed forever. Default 30 days.
+ */
+export function sessionMaxLifetimeSec(): number {
+  const raw = Number(process.env.SIWE_SESSION_MAX_LIFETIME_SEC);
+  return Number.isFinite(raw) && raw >= 3600 ? Math.floor(raw) : 30 * 24 * 60 * 60;
+}
 
 /** Allowed SIWE domains. In production, SIWE_ALLOWED_DOMAINS must be set explicitly.
  *
@@ -170,6 +181,8 @@ export interface SiweSessionPayload extends JWTPayload {
   evm?: string;
   /** Linked Solana base58 address, when the session also represents a Solana wallet. */
   sol?: string;
+  /** Original sign-in time (seconds); preserved across refresh. Absent ⇒ legacy, use `iat`. */
+  sat?: number;
 }
 
 /** Options for {@link issueSessionToken}. All optional ⇒ EVM-only behaviour, backward compatible. */
@@ -180,6 +193,8 @@ export interface IssueSessionOpts {
   evmAddress?: string;
   /** Linked Solana base58 address to embed as the `sol` claim. */
   solanaAddress?: string;
+  /** Original sign-in time (seconds) — set by refresh; defaults to now. */
+  sessionStartedAt?: number;
 }
 
 /** Generate a cryptographically random nonce and store it with a 2-minute TTL. */
@@ -408,18 +423,23 @@ export async function issueSessionToken(
   const ns = opts.namespace ?? 'eip155';
   const sub = ns === 'eip155' ? getAddress(address) : address;
 
-  const claims: Record<string, unknown> = { sub };
+  const now = Math.floor(Date.now() / 1000);
+  const sat = opts.sessionStartedAt ?? now;
+  const claims: Record<string, unknown> = { sub, sat };
   if (ns !== 'eip155') claims.ns = ns;
   if (opts.evmAddress) claims.evm = getAddress(opts.evmAddress);
   if (opts.solanaAddress) claims.sol = opts.solanaAddress;
+
+  // Never issue a token that outlives the session's absolute cap.
+  const exp = Math.min(now + JWT_EXPIRY_SEC, sat + sessionMaxLifetimeSec());
 
   return new SignJWT(claims)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuer(JWT_ISSUER)
     .setAudience(JWT_AUDIENCE)
-    .setIssuedAt()
+    .setIssuedAt(now)
     .setJti(jti)
-    .setExpirationTime(JWT_EXPIRY)
+    .setExpirationTime(exp)
     .sign(JWT_SECRET);
 }
 
@@ -518,6 +538,11 @@ export async function refreshSessionToken(token: string): Promise<string | null>
   if (!result?.payload?.sub) return null;
   if (result.secret !== 'current') return null;
 
+  // Absolute lifetime: the session started at `sat` (legacy tokens: `iat`)
+  // and can't be extended past the cap, however often it is refreshed.
+  const sat = Number(result.payload.sat ?? result.payload.iat);
+  if (!Number.isFinite(sat) || Date.now() / 1000 - sat >= sessionMaxLifetimeSec()) return null;
+
   // Revoke the old token so it can't be reused
   if (result.payload.jti) {
     await revokeToken(result.payload.jti);
@@ -528,6 +553,7 @@ export async function refreshSessionToken(token: string): Promise<string | null>
     namespace: result.payload.ns,
     evmAddress: result.payload.evm,
     solanaAddress: result.payload.sol,
+    sessionStartedAt: sat,
   });
 }
 

@@ -12,6 +12,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   requestEmailOTP as apiRequestEmailOTP,
+  revokeSession,
   socialLogin,
   verifyEmailOTP,
   type CircleAuthResult,
@@ -127,6 +128,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    // Revoke server-side first so the JWT is dead even if a copy was lifted
+    // from the device; clearing local storage alone left it valid until expiry.
+    const token = state.token ?? (await getStoredSession().catch(() => null))?.token;
+    if (token) await revokeSession(token);
     await clearSession();
     setState({
       address: null,
@@ -138,7 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isLoading: false,
       error: null,
     });
-  }, []);
+  }, [state.token]);
 
   const clearError = useCallback(() => {
     setState((s) => ({ ...s, error: null }));
