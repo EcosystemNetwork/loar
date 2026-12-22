@@ -95,7 +95,7 @@ describe('bridge caps', () => {
       bridgeEvmToSol({
         userId: 'u1',
         amountBaseUnits: (10n ** 24n).toString(),
-        recipient: '11111111111111111111111111111114',
+        recipient: 'AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9',
       })
     ).rejects.toThrow(/wallet service down/);
     for (const [, v] of counters()) expect(v.used).toBe('0');

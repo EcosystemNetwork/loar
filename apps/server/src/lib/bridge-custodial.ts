@@ -39,6 +39,7 @@
  * means it doesn't pull in the ABI package (which would force a full
  * monorepo dep chain into the bridge worker).
  */
+import { assertSolanaRecipient } from './solana-recipient';
 import { PublicKey } from '@solana/web3.js';
 import { createHash, randomBytes } from 'node:crypto';
 import {
@@ -1437,6 +1438,11 @@ interface BridgeEvmToSolArgs {
 }
 
 export async function bridgeEvmToSol(args: BridgeEvmToSolArgs): Promise<BridgeIntent> {
+  // Validate before reserving caps or touching EVM funds: an invalid or
+  // off-curve recipient would otherwise lock the source transfer in the
+  // vault and fail the destination ATA derivation (see lib/solana-recipient).
+  const recipient = assertSolanaRecipient(args.recipient);
+
   const cfg = getConfig();
   if (!cfg) throw new Error('Custodial bridge not configured');
 
@@ -1466,7 +1472,7 @@ export async function bridgeEvmToSol(args: BridgeEvmToSolArgs): Promise<BridgeIn
         userId: args.userId,
         direction: 'evm_to_sol',
         amountBaseUnits: args.amountBaseUnits,
-        recipient: args.recipient,
+        recipient,
         state: 'pending_source',
         idempotencyKey: args.idempotencyKey,
         capBucket: reservation.bucket,
