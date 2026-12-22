@@ -68,7 +68,11 @@ describe('resolveVoiceRoute', () => {
     );
     const route = await resolveVoiceRoute('user-1', 'standard');
     expect(route.provider).toBe('elevenlabs');
+    expect(route.tier).toBe('pro');
     expect(route.fallback).toBe(true);
+    expect(quoteVoiceTtsCredits(route.tier, 1000)).toBeGreaterThan(
+      quoteVoiceTtsCredits('standard', 1000)
+    );
   });
 
   it('falls back to Deepgram when Pro Voice has no ElevenLabs key', async () => {

@@ -74,4 +74,20 @@ describe('sceneAudio authorization', () => {
       })
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
+
+  it('rejects transcribeAudio for an API key without generation.voice', async () => {
+    const restricted = appRouter.createCaller({
+      user: {
+        ...CALLER,
+        apiKeyId: 'key-readonly',
+        apiKeyPermissions: ['entities.read'],
+      },
+      clientIp: TEST_CLIENT_IP,
+    });
+    await expect(
+      restricted.sceneAudio.transcribeAudio({
+        audioUrl: 'https://cdn.example.com/scene.mp3',
+      })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
 });

@@ -24,7 +24,7 @@
  *   Composite:       2 credits
  *   Full pipeline:   sum of above per scene
  */
-import { router, protectedProcedure, expensiveProcedure } from '../../lib/trpc';
+import { router, protectedProcedure, expensiveProcedure, requirePermission } from '../../lib/trpc';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
@@ -169,6 +169,13 @@ async function synthesizeSceneLine(opts: {
 function dialogueCostUsd(totalChars: number, tier: VoiceTier): number {
   const rate = tier === 'pro' ? TTS_COST_PER_CHAR_USD : DEEPGRAM_TTS_COST_PER_CHAR_USD;
   return totalChars * rate;
+}
+
+async function resolvedDialogueTier(
+  userId: string,
+  requested: VoiceTier = 'standard'
+): Promise<VoiceTier> {
+  return (await resolveVoiceRoute(userId, requested)).tier;
 }
 
 // ── Schemas ─────────────────────────────────────────────────────────────
@@ -677,7 +684,11 @@ export const sceneAudioRouter = router({
       // Dialogue TTS
       if (scene.dialogue.length > 0) {
         const totalChars = scene.dialogue.reduce((sum, d) => sum + d.text.length, 0);
-        totalCredits += Math.max(2, toCredits(dialogueCostUsd(totalChars, 'standard'), fiatMargin));
+        const dialogueTier = await resolvedDialogueTier(ctx.user.uid);
+        totalCredits += Math.max(
+          2,
+          toCredits(dialogueCostUsd(totalChars, dialogueTier), fiatMargin)
+        );
 
         // Lip-sync (if dialogue + faces + not skipped)
         if (scene.hasFaces && !scene.skipLipsync) {
@@ -747,7 +758,10 @@ export const sceneAudioRouter = router({
             const totalChars = scene.dialogue.reduce((s, d) => s + d.text.length, 0);
             creditsUsed += Math.max(
               2,
-              toCredits(dialogueCostUsd(totalChars, 'standard'), (await getMargins()).fiatMargin)
+              toCredits(
+                dialogueCostUsd(totalChars, await resolvedDialogueTier(ctx.user.uid)),
+                (await getMargins()).fiatMargin
+              )
             );
           }
         }
@@ -922,7 +936,11 @@ export const sceneAudioRouter = router({
 
           if (scene.dialogue.length > 0) {
             const chars = scene.dialogue.reduce((s, d) => s + d.text.length, 0);
-            sceneCredits += Math.max(2, toCredits(dialogueCostUsd(chars, 'standard'), fiatMargin));
+            const dialogueTier = await resolvedDialogueTier(ctx.user.uid);
+            sceneCredits += Math.max(
+              2,
+              toCredits(dialogueCostUsd(chars, dialogueTier), fiatMargin)
+            );
             if (scene.hasFaces && !scene.skipLipsync) {
               sceneCredits += toCredits(LIPSYNC_COST_USD, fiatMargin);
             }
@@ -1071,8 +1089,9 @@ export const sceneAudioRouter = router({
         includeSharedMusic: z.boolean().default(false),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const { fiatMargin } = await getMargins();
+      const dialogueTier = await resolvedDialogueTier(ctx.user.uid);
       let totalCredits = 0;
       const breakdown: Array<{ scene: number; credits: number; layers: string[] }> = [];
 
@@ -1092,7 +1111,7 @@ export const sceneAudioRouter = router({
         if (s.hasDialogue && s.dialogueChars > 0) {
           sceneCredits += Math.max(
             2,
-            toCredits(dialogueCostUsd(s.dialogueChars, 'standard'), fiatMargin)
+            toCredits(dialogueCostUsd(s.dialogueChars, dialogueTier), fiatMargin)
           );
           layers.push('dialogue');
           if (s.hasFaces && !s.skipLipsync) {
@@ -1196,7 +1215,10 @@ export const sceneAudioRouter = router({
           break;
         case 'dialogue': {
           const chars = input.prompt.length;
-          costUsd = Math.max(0.02, dialogueCostUsd(chars, 'standard'));
+          costUsd = Math.max(
+            0.02,
+            dialogueCostUsd(chars, await resolvedDialogueTier(ctx.user.uid))
+          );
           break;
         }
       }
@@ -1356,7 +1378,10 @@ export const sceneAudioRouter = router({
             costUsd = MUSIC_COST_USD;
             break;
           case 'dialogue':
-            costUsd = Math.max(0.02, dialogueCostUsd(spec.prompt.length, 'standard'));
+            costUsd = Math.max(
+              0.02,
+              dialogueCostUsd(spec.prompt.length, await resolvedDialogueTier(ctx.user.uid))
+            );
             break;
         }
 
@@ -1576,6 +1601,7 @@ export const sceneAudioRouter = router({
    * browser MediaRecorder. Universe-scoped calls require collaborator access.
    */
   transcribeAudio: expensiveProcedure
+    .use(requirePermission('generation.voice'))
     .input(
       z
         .object({
