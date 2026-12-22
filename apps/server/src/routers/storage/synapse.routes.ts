@@ -3,7 +3,7 @@
  * Extracted from the root appRouter inline definition.
  */
 import { TRPCError } from '@trpc/server';
-import { protectedProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, requirePermission, router } from '../../lib/trpc';
 import { z } from 'zod';
 import { getSynapseService } from '../../services/synapse';
 import { getStorageManager } from '../../services/storage';
@@ -21,6 +21,7 @@ async function assertOwnsPiece(contentHash: string, pieceCid: string, uid: strin
 export const synapseRouter = router({
   /** Upload a file from URL to Filecoin via Synapse. */
   uploadFromUrl: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(z.object({ url: z.string().min(1, 'URL is required') }))
     .mutation(async ({ input }) => {
       try {
@@ -33,6 +34,7 @@ export const synapseRouter = router({
 
   /** Download content by PieceCID from Filecoin (base64, max 5MB). Owner only. */
   download: protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(z.object({ pieceCid: z.string(), contentHash: z.string() }))
     .query(async ({ input, ctx }) => {
       try {
@@ -60,6 +62,7 @@ export const synapseRouter = router({
 
   /** Get the HTTP gateway URL for a PieceCID. Owner only. */
   getHttpUrl: protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(z.object({ pieceCid: z.string(), contentHash: z.string() }))
     .query(async ({ input, ctx }) => {
       await assertOwnsPiece(input.contentHash, input.pieceCid, ctx.user.uid);

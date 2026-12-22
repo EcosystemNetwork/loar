@@ -17,6 +17,7 @@ import { TRPCError } from '@trpc/server';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { getStorageManager } from '../../services/storage/manager';
+import { assertUploadSafe, UploadBlockedError } from '../../lib/upload-gate';
 import { getEditingModelById } from '../../services/editing-models';
 import { editOpSchema, layerStateSchema, type EditJobRecord, type EditOp } from './editJobs.types';
 import {
@@ -199,6 +200,22 @@ export const editJobsRouter = router({
       }
 
       const filename = `mask-${session.id}-${Date.now()}.png`;
+      try {
+        await assertUploadSafe({
+          bytes: buffer,
+          declaredMime: 'image/png',
+          uploaderUid: ctx.user.uid,
+          source: 'editJobs.mask',
+        });
+      } catch (err) {
+        if (err instanceof UploadBlockedError) {
+          throw new TRPCError({
+            code: err.code === 'CSAM_BLOCKED' ? 'UNPROCESSABLE_CONTENT' : 'SERVICE_UNAVAILABLE',
+            message: err.message,
+          });
+        }
+        throw err;
+      }
       const manifest = await getStorageManager().upload(
         buffer,
         filename,
@@ -252,6 +269,22 @@ export const editJobsRouter = router({
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'Frame exceeds 15MB' });
       }
       const filename = `frame-${session.id}-${Date.now()}.${mime === 'image/jpeg' ? 'jpg' : 'png'}`;
+      try {
+        await assertUploadSafe({
+          bytes: buffer,
+          declaredMime: mime,
+          uploaderUid: ctx.user.uid,
+          source: 'editJobs.frame',
+        });
+      } catch (err) {
+        if (err instanceof UploadBlockedError) {
+          throw new TRPCError({
+            code: err.code === 'CSAM_BLOCKED' ? 'UNPROCESSABLE_CONTENT' : 'SERVICE_UNAVAILABLE',
+            message: err.message,
+          });
+        }
+        throw err;
+      }
       const manifest = await getStorageManager().upload(buffer, filename, mime, ctx.user.uid);
       const url = manifest.uploads[0]?.url;
       if (!url)

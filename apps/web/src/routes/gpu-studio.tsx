@@ -12,9 +12,16 @@ import { useWalletAuth } from '@/lib/wallet-auth';
 import { trpcClient } from '@/utils/trpc';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { WalletConnectButton } from '@/components/wallet-connect-button';
 import { usd } from '@/components/gpu/usd';
+import { pageHead } from '@/lib/page-head';
 
 export const Route = createFileRoute('/gpu-studio')({
+  head: () =>
+    pageHead(
+      'Shared GPU studio',
+      'Order images, clips and music rendered on another member’s graphics card.'
+    ),
   component: GpuStudioPage,
 });
 
@@ -63,7 +70,10 @@ function GpuStudioPage() {
     return (
       <Page>
         {header}
-        <p className="text-sm text-muted-foreground">Connect a wallet to order.</p>
+        <p className="text-sm text-muted-foreground">
+          Shared GPUs are invite-only while they are in trial. Sign in to see whether you can order.
+        </p>
+        <WalletConnectButton size="sm" />
       </Page>
     );
   }

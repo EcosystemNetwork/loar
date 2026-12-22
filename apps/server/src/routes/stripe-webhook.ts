@@ -39,6 +39,7 @@ import {
 } from '../routers/platformSubscriptions/platformSubscriptions.routes';
 import { readVerificationSessionMetadata } from '../services/stripe-identity';
 import { gpuStore } from '../services/gpu-agent';
+import { captureServerEvent } from '../lib/analytics';
 
 export const stripeWebhookRoutes = new Hono();
 
@@ -108,7 +109,17 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
     try {
       // Unpaid (delayed-method) sessions return 'pending' and are granted on
       // async_payment_succeeded instead.
-      await fulfillStripeSubscriptionCheckout(event.data.object);
+      const result = await fulfillStripeSubscriptionCheckout(event.data.object);
+      const meta = event.data.object?.metadata ?? {};
+      if (result === 'fulfilled' && meta.userId) {
+        // Funnel step 4 (plans). Renewals come through invoice.paid, not here.
+        void captureServerEvent('subscription:started', {
+          distinctId: String(meta.userId),
+          tierId: meta.tierId ?? null,
+          billing: meta.billing ?? 'monthly',
+          amountUsd: (event.data.object?.amount_total ?? 0) / 100,
+        });
+      }
     } catch (err) {
       console.error('[Stripe Webhook] Failed to fulfill subscription checkout:', err);
       return c.json({ error: 'Failed to process' }, 500);
@@ -267,6 +278,15 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
       }
 
       console.log(`[Stripe Webhook] Issued ${totalCredits} credits to ${userId} for ${packageId}`);
+      // Funnel step 4 (credit packs).
+      // Same event and dedup id as credits.purchaseWithFiat, so one fires per payment.
+      void captureServerEvent('credits:purchase_completed', {
+        distinctId: userId,
+        paymentMethod: 'card',
+        packageId,
+        credits: totalCredits,
+        pricePaidUsd: pkg.fiatPriceUsd,
+      });
     } catch (err) {
       console.error('[Stripe Webhook] Failed to issue credits:', err);
       // Return 500 so Stripe retries

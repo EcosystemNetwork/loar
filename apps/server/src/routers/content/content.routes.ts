@@ -22,11 +22,13 @@ const contentCol = () => {
   return db.collection('content');
 };
 
-const LINEAGE_PARENT_COLLECTIONS = [
+export const LINEAGE_PARENT_COLLECTIONS = [
   'content',
   'assetEvents',
   'videoGenerations',
   'imageGenerations',
+  'voiceGenerations',
+  'threeDGenerations',
   'editingJobs',
   'outpaintJobs',
   'talkingScenes',

@@ -220,7 +220,7 @@ function ogPage(o: {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">${tags.join('')}</head><body><p><a href="${escapeHtml(o.target)}">Continue to ${SITE}</a></p></body></html>`;
 }
 
-const DEFAULT_DESC = 'Create cinematic universes with AI. Own them on-chain.';
+const DEFAULT_DESC = 'Build a story world once. Make every episode with the same cast.';
 
 export function buildUniverseSharePage(opts: {
   universe: ShareUniverse | null;

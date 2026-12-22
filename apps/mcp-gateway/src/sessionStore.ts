@@ -101,6 +101,7 @@ export interface BoundAuthorization {
 
 interface Backend {
   savePendingAuthorization(code: string, authz: PendingAuthorization): Promise<void>;
+  peekPendingAuthorization(code: string): Promise<PendingAuthorization | null>;
   consumePendingAuthorization(code: string): Promise<PendingAuthorization | null>;
   bindAuthorizationToWallet(
     code: string,
@@ -146,6 +147,13 @@ class MemoryBackend implements Backend {
 
   async savePendingAuthorization(code: string, authz: PendingAuthorization) {
     this.pending.set(code, authz);
+  }
+
+  async peekPendingAuthorization(code: string) {
+    const authz = this.pending.get(code);
+    if (!authz) return null;
+    if (Date.now() - authz.createdAt > PENDING_TTL_MS) return null;
+    return authz;
   }
 
   async consumePendingAuthorization(code: string) {
@@ -208,6 +216,18 @@ class RedisBackend implements Backend {
 
   async savePendingAuthorization(code: string, authz: PendingAuthorization) {
     await this.client.set(KEY_PENDING(code), JSON.stringify(authz), 'PX', PENDING_TTL_MS);
+  }
+
+  async peekPendingAuthorization(code: string): Promise<PendingAuthorization | null> {
+    const raw = await this.client.get(KEY_PENDING(code));
+    if (typeof raw !== 'string') return null;
+    try {
+      const authz = JSON.parse(raw) as PendingAuthorization;
+      if (Date.now() - authz.createdAt > PENDING_TTL_MS) return null;
+      return authz;
+    } catch {
+      return null;
+    }
   }
 
   async consumePendingAuthorization(code: string): Promise<PendingAuthorization | null> {
@@ -301,6 +321,9 @@ export const sessionStore = {
   async savePendingAuthorization(code: string, authz: PendingAuthorization) {
     return (await getBackend()).savePendingAuthorization(code, authz);
   },
+  async peekPendingAuthorization(code: string) {
+    return (await getBackend()).peekPendingAuthorization(code);
+  },
   async consumePendingAuthorization(code: string) {
     return (await getBackend()).consumePendingAuthorization(code);
   },
@@ -327,6 +350,7 @@ export function createMemorySessionStore() {
   const memory = new MemoryBackend();
   return {
     savePendingAuthorization: memory.savePendingAuthorization.bind(memory),
+    peekPendingAuthorization: memory.peekPendingAuthorization.bind(memory),
     consumePendingAuthorization: memory.consumePendingAuthorization.bind(memory),
     bindAuthorizationToWallet: memory.bindAuthorizationToWallet.bind(memory),
     consumeBoundAuthorization: memory.consumeBoundAuthorization.bind(memory),

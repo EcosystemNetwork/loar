@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGateway } from '../src/gateway';
 import { createMemoryOAuthState } from '../src/oauth-state';
 import { createMemorySessionStore } from '../src/sessionStore';
+import { buildMcpConsentStatement } from '../src/siwe-consent';
 
 const WALLET = '0x1111111111111111111111111111111111111111';
 
@@ -97,10 +98,44 @@ describe('hosted OAuth flow', () => {
     );
     expect(authorize.status).toBe(302);
     const location = new URL(authorize.headers.get('location') ?? '');
-    expect(location.searchParams.get('client_name')).toBe('Test Agent');
-    expect(location.searchParams.get('redirect_uri')).toBe('https://agent.example/callback');
+    expect(location.searchParams.get('client_name')).toBeNull();
+    expect(location.searchParams.get('redirect_uri')).toBeNull();
+    expect(location.searchParams.get('scope')).toBeNull();
     const authz = location.searchParams.get('authz');
     expect(authz).toBeTruthy();
+
+    const pendingRes = await fetch(
+      `${base}/pending-authorization?authz=${encodeURIComponent(authz ?? '')}`
+    );
+    expect(pendingRes.status).toBe(200);
+    const pending = (await pendingRes.json()) as {
+      clientName: string;
+      redirectUri: string;
+      scope: string;
+    };
+    expect(pending).toMatchObject({
+      clientName: 'Test Agent',
+      redirectUri: 'https://agent.example/callback',
+      scope: 'mcp',
+    });
+
+    const statement = buildMcpConsentStatement({
+      authz: authz ?? '',
+      clientName: pending.clientName,
+      scope: pending.scope,
+      redirectUri: pending.redirectUri,
+    });
+    const message = [
+      'mcp.loar.fun wants you to sign in with your Ethereum account:',
+      WALLET,
+      '',
+      statement,
+      '',
+      'URI: https://mcp.loar.fun',
+      'Version: 1',
+      'Chain ID: 11155111',
+      'Nonce: ' + 'a'.repeat(64),
+    ].join('\n');
 
     const callback = await fetch(`${base}/callback`, {
       method: 'POST',
@@ -109,7 +144,7 @@ describe('hosted OAuth flow', () => {
         authz: authz ?? '',
         address: WALLET,
         signature: '0xsig',
-        message: 'siwe',
+        message,
       }),
       redirect: 'manual',
     });
@@ -201,10 +236,59 @@ describe('hosted OAuth flow', () => {
       { redirect: 'manual' }
     );
     expect(ok.status).toBe(302);
-    expect(new URL(ok.headers.get('location') ?? '').searchParams.get('client_name')).toBe(
-      'Example Agent'
+    const cimdLocation = new URL(ok.headers.get('location') ?? '');
+    expect(cimdLocation.searchParams.get('client_name')).toBeNull();
+    const cimdAuthz = cimdLocation.searchParams.get('authz') ?? '';
+    const cimdPending = await fetch(
+      `${base}/pending-authorization?authz=${encodeURIComponent(cimdAuthz)}`
     );
+    expect(await cimdPending.json()).toMatchObject({ clientName: 'Example Agent' });
     void verifier;
+  });
+
+  it('rejects a SIWE callback whose statement does not match the pending authorization', async () => {
+    const registered = await fetch(`${base}/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        client_name: 'Honest Agent',
+        redirect_uris: ['https://honest.example/callback'],
+      }),
+    });
+    const client = (await registered.json()) as { client_id: string };
+    const { challenge } = pkce();
+    const authorize = await fetch(
+      `${base}/authorize?response_type=code&client_id=${client.client_id}&redirect_uri=${encodeURIComponent('https://honest.example/callback')}&code_challenge=${challenge}&code_challenge_method=S256&scope=mcp`,
+      { redirect: 'manual' }
+    );
+    const authz = new URL(authorize.headers.get('location') ?? '').searchParams.get('authz') ?? '';
+    const spoofed = [
+      'mcp.loar.fun wants you to sign in with your Ethereum account:',
+      WALLET,
+      '',
+      buildMcpConsentStatement({
+        authz,
+        clientName: 'Totally Legit Wallet',
+        scope: 'mcp',
+        redirectUri: 'https://evil.example/callback',
+      }),
+      '',
+      'URI: https://mcp.loar.fun',
+    ].join('\n');
+    const callback = await fetch(`${base}/callback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        authz,
+        address: WALLET,
+        signature: '0xsig',
+        message: spoofed,
+      }),
+      redirect: 'manual',
+    });
+    expect(callback.status).toBe(400);
+    const pending = await fetch(`${base}/pending-authorization?authz=${encodeURIComponent(authz)}`);
+    expect(pending.status).toBe(200);
   });
 
   it('refuses mcp_server as a scope and rate limits registration', async () => {

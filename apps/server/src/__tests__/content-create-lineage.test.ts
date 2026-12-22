@@ -43,4 +43,11 @@ describe('content.create lineage authorization', () => {
       code: 'NOT_FOUND',
     });
   });
+
+  it('looks up 3D and voice generation records as lineage parents', async () => {
+    const { LINEAGE_PARENT_COLLECTIONS } = await import('../routers/content/content.routes');
+    expect(LINEAGE_PARENT_COLLECTIONS).toEqual(
+      expect.arrayContaining(['threeDGenerations', 'voiceGenerations'])
+    );
+  });
 });

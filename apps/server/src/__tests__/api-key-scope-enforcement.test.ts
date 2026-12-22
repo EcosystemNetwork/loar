@@ -106,7 +106,7 @@ describe('API key scope enforcement', () => {
       caller.credits.purchaseWithBalance({ packageId: 'starter' })
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      message: expect.stringContaining('credits.spend'),
+      message: expect.stringContaining('session'),
     });
     await expect(
       caller.universeTreasury.spendFromPool({
@@ -116,7 +116,7 @@ describe('API key scope enforcement', () => {
       })
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      message: expect.stringContaining('credits.spend'),
+      message: expect.stringContaining('session'),
     });
     await expect(
       caller.universeTreasury.allocateToMember({

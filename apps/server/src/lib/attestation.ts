@@ -293,21 +293,65 @@ export async function signAttestation(payload: AttestationPayload): Promise<Sign
   };
 }
 
-/**
- * Verify a receipt against a known signer pubkey. Returns true iff the
- * signature is valid AND the signer matches. External integrators should
- * fetch the canonical signer via GET /api/solana/attestation/key.
- */
-export function verifyAttestation(receipt: SignedAttestation): boolean {
+const ATTESTATION_SCHEMA = 'loar-cnft-cross-chain-v1';
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function decodeFixed(b58: string, expectedLen: number): Buffer | null {
   try {
+    const bytes = Buffer.from(bs58.decode(b58));
+    return bytes.length === expectedLen ? bytes : null;
+  } catch {
+    return null;
+  }
+}
+
+function receiptLooksValid(receipt: unknown): receipt is SignedAttestation {
+  if (!receipt || typeof receipt !== 'object') return false;
+  const r = receipt as Record<string, unknown>;
+  if (r.schema !== ATTESTATION_SCHEMA) return false;
+  if (!isNonEmptyString(r.mintedAt) || Number.isNaN(Date.parse(r.mintedAt))) return false;
+  if (!r.solana || typeof r.solana !== 'object') return false;
+  const solana = r.solana as Record<string, unknown>;
+  if (!isNonEmptyString(solana.cluster)) return false;
+  if (!isNonEmptyString(solana.episodePda)) return false;
+  if (!isNonEmptyString(solana.mintTxSignature)) return false;
+  if (!isNonEmptyString(r.signer) || !isNonEmptyString(r.sig)) return false;
+  return true;
+}
+
+/**
+ * Verify a receipt against an explicit trusted signer set. Returns true iff
+ * the receipt schema is well-formed, `receipt.signer` is in `trustedSigners`,
+ * and the Ed25519 signature is valid. A self-signed receipt whose signer is
+ * not trusted is rejected before any signature check.
+ *
+ * External integrators should fetch the canonical signer via
+ * GET /api/solana/attestation/key (active + previous rotation keys).
+ */
+export function verifyAttestation(
+  receipt: SignedAttestation,
+  trustedSigners: readonly string[]
+): boolean {
+  try {
+    if (!Array.isArray(trustedSigners) || trustedSigners.length === 0) return false;
+    if (!receiptLooksValid(receipt)) return false;
+    if (!trustedSigners.includes(receipt.signer)) return false;
+    const signerBytes = decodeFixed(receipt.signer, 32);
+    const sigBytes = decodeFixed(receipt.sig, 64);
+    if (!signerBytes || !sigBytes) return false;
     const { sig, signer, ...payload } = receipt;
+    void sig;
+    void signer;
     const pubKey = createPublicKey({
-      key: Buffer.concat([ED25519_SPKI_PREFIX, Buffer.from(bs58.decode(signer))]),
+      key: Buffer.concat([ED25519_SPKI_PREFIX, signerBytes]),
       format: 'der',
       type: 'spki',
     });
     const message = Buffer.from(canonicalJson(payload), 'utf8');
-    return verify(null, message, pubKey, Buffer.from(bs58.decode(sig)));
+    return verify(null, message, pubKey, sigBytes);
   } catch {
     return false;
   }

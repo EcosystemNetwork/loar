@@ -18,8 +18,8 @@ import {
   protectedProcedure,
   publicProcedure,
   requirePermission,
-  router,
   sessionProcedure,
+  router,
 } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
@@ -468,8 +468,7 @@ export const universeTreasuryRouter = router({
   // Called server-side by credits.spend when useUniversePool=true.
   // Exposed here so it can also be called directly by generation routes.
 
-  spendFromPool: protectedProcedure
-    .use(requirePermission('credits.spend'))
+  spendFromPool: sessionProcedure
     .input(
       z.object({
         universeId: z.string().max(200),
@@ -909,6 +908,7 @@ export const universeTreasuryRouter = router({
   // ── Transaction history for the universe pool ────────────────────
 
   getPoolHistory: protectedProcedure
+    .use(requirePermission('universes.read'))
     .input(
       z.object({
         universeId: z.string(),

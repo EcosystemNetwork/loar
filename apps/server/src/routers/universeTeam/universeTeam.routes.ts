@@ -8,7 +8,13 @@
  * Firestore collections:
  *   universeTeamMembers/{universeId}-{memberUid}
  */
-import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import {
+  protectedProcedure,
+  publicProcedure,
+  requirePermission,
+  sessionProcedure,
+  router,
+} from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { isUniverseAdmin, isUniverseAdminStrict } from '../../lib/safe-admin';
@@ -32,7 +38,7 @@ async function getMembership(universeId: string, uid: string) {
 export const universeTeamRouter = router({
   // ── Add member (admin only) ───────────────────────────────────────
 
-  addMember: protectedProcedure
+  addMember: sessionProcedure
     .input(
       z.object({
         universeId: z.string(),
@@ -73,7 +79,7 @@ export const universeTeamRouter = router({
 
   // ── Remove member (admin only) ────────────────────────────────────
 
-  removeMember: protectedProcedure
+  removeMember: sessionProcedure
     .input(z.object({ universeId: z.string(), memberUid: z.string() }))
     .mutation(async ({ input, ctx }) => {
       // INF-5: removal flips access to universe credits; strict check too.
@@ -94,7 +100,7 @@ export const universeTeamRouter = router({
 
   // ── Update member role / allowance (admin only) ───────────────────
 
-  updateMember: protectedProcedure
+  updateMember: sessionProcedure
     .input(
       z.object({
         universeId: z.string(),
@@ -137,21 +143,24 @@ export const universeTeamRouter = router({
 
   // ── Get universes where the caller is a team member ───────────────
 
-  getMyUniverses: protectedProcedure.query(async ({ ctx }) => {
-    const snapshot = await teamCol()
-      .where('memberUid', '==', ctx.user.uid.toLowerCase())
-      .where('status', '==', 'active')
-      .get();
+  getMyUniverses: protectedProcedure
+    .use(requirePermission('universes.read'))
+    .query(async ({ ctx }) => {
+      const snapshot = await teamCol()
+        .where('memberUid', '==', ctx.user.uid.toLowerCase())
+        .where('status', '==', 'active')
+        .get();
 
-    return snapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...(doc.data() as Record<string, unknown>),
-    }));
-  }),
+      return snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...(doc.data() as Record<string, unknown>),
+      }));
+    }),
 
   // ── Check if caller is an active member of a universe ────────────
 
   isMember: protectedProcedure
+    .use(requirePermission('universes.read'))
     .input(z.object({ universeId: z.string() }))
     .query(async ({ input, ctx }) => {
       const membership = await getMembership(input.universeId, ctx.user.uid);

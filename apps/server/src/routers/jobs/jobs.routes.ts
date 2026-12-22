@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { protectedProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, requirePermission, router } from '../../lib/trpc';
 import { db, firebaseAvailable } from '../../lib/firebase';
 import { enqueueWebhook } from '../../lib/webhooks';
 import { cancelJobWithRefund, JOB_CANCEL_TERMINAL } from '../../lib/jobs-cancel-refund';
@@ -144,6 +144,7 @@ export const jobsRouter = router({
    * 5 generation collections by default; pass `kind` to skip probes.
    */
   status: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         jobId: z.string().min(1),
@@ -168,6 +169,7 @@ export const jobsRouter = router({
    * `status` field at safe points and skip remaining work.
    */
   cancel: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         jobId: z.string().min(1),
