@@ -203,12 +203,6 @@ function RootComponent() {
     select: (s) => s.isLoading,
   });
 
-  // Home (`/`) is a locked single-viewport experience — hide the footer there
-  // so the page never needs to scroll vertically.
-  const isHome = useRouterState({
-    select: (s) => s.location.pathname === '/',
-  });
-
   return (
     <ErrorBoundary>
       <HeadContent />
@@ -226,39 +220,35 @@ function RootComponent() {
           <main className="flex-1">
             <Outlet />
           </main>
-          {!isHome && (
-            <footer className="border-t border-border/60 px-4 lg:px-6 py-6 pb-bottom-nav md:pb-6">
-              <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-4 text-[13px] text-muted-foreground md:flex-row md:justify-between">
-                <div className="flex items-center gap-3">
-                  <LoarLogo size="sm" decorative />
-                  <span className="text-muted-foreground/70">
-                    &copy; {new Date().getFullYear()}
-                  </span>
-                </div>
-                <nav
-                  aria-label="Footer"
-                  className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
-                >
-                  {FOOTER_LINKS.map((l) => (
-                    <Link key={l.to} to={l.to} className="hover:text-foreground transition-colors">
-                      {l.label}
-                    </Link>
-                  ))}
-                  {SOCIAL_LINKS.map((l) => (
-                    <a
-                      key={l.href}
-                      href={l.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-foreground transition-colors"
-                    >
-                      {l.label}
-                    </a>
-                  ))}
-                </nav>
+          <footer className="border-t border-border/60 px-4 lg:px-6 py-6 pb-bottom-nav md:pb-6">
+            <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-4 text-[13px] text-muted-foreground md:flex-row md:justify-between">
+              <div className="flex items-center gap-3">
+                <LoarLogo size="sm" decorative />
+                <span className="text-muted-foreground/70">&copy; {new Date().getFullYear()}</span>
               </div>
-            </footer>
-          )}
+              <nav
+                aria-label="Footer"
+                className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
+              >
+                {FOOTER_LINKS.map((l) => (
+                  <Link key={l.to} to={l.to} className="hover:text-foreground transition-colors">
+                    {l.label}
+                  </Link>
+                ))}
+                {SOCIAL_LINKS.map((l) => (
+                  <a
+                    key={l.href}
+                    href={l.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-foreground transition-colors"
+                  >
+                    {l.label}
+                  </a>
+                ))}
+              </nav>
+            </div>
+          </footer>
           <MobileBottomNav />
         </div>
         <Toaster richColors position="top-right" toastOptions={{ duration: 5000 }} />
