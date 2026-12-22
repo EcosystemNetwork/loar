@@ -11,8 +11,10 @@ import { useWalletAuth } from '@/lib/wallet-auth';
 import { trpcClient } from '@/utils/trpc';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { pageHead } from '@/lib/page-head';
 
 export const Route = createFileRoute('/connect-gpu')({
+  head: () => pageHead('Connect your GPU', 'Connect a graphics card to your LOAR account.'),
   // A mangled link must reach the "not valid" message, not the error boundary.
   validateSearch: z.object({ code: z.string().optional().catch(undefined) }),
   component: ConnectGpuPage,

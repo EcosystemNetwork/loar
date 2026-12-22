@@ -15,6 +15,7 @@ import { trpcClient } from '@/utils/trpc';
 import { GenerateConsole } from '@/components/sandbox/GenerateConsole';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { RandomUniverseBuilder } from '@/components/RandomUniverseBuilder';
+import { pageHead } from '@/lib/page-head';
 
 function CreateHub() {
   const {
@@ -73,6 +74,11 @@ const createHubSearchSchema = z.object({
 });
 
 export const Route = createFileRoute('/create/')({
+  head: () =>
+    pageHead(
+      'Create',
+      'Make images, video, voice, music and 3D from one prompt, and publish them into a universe.'
+    ),
   component: CreateHub,
   validateSearch: createHubSearchSchema,
 });

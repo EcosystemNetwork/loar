@@ -12,6 +12,7 @@ import { Compass } from 'lucide-react';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { AdminToolbarGate } from '@/components/AdminToolbarGate';
 import { CookieConsent } from '@/components/CookieConsent';
+import { DocumentHead } from '@/components/DocumentHead';
 import { ApiKeyGateModal } from '@/components/ApiKeyGateModal';
 import Header from '@/components/header';
 import { LoarLogo } from '@/components/LoarLogo';
@@ -212,6 +213,7 @@ function RootComponent() {
   return (
     <ErrorBoundary>
       <HeadContent />
+      <DocumentHead />
       <ThemeProvider
         attribute="class"
         defaultTheme="dark"

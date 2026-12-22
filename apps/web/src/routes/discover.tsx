@@ -59,6 +59,7 @@ import {
   Rotate3d,
   BookOpen,
 } from 'lucide-react';
+import { pageHead } from '@/lib/page-head';
 
 /** "1 view" / "1.2K views". Zero-view items show nothing — an empty count reads as a dead product. */
 function formatViews(n: number | null | undefined): string {
@@ -73,6 +74,11 @@ function formatViews(n: number | null | undefined): string {
 }
 
 export const Route = createFileRoute('/discover')({
+  head: () =>
+    pageHead(
+      'Discover universes',
+      'Browse AI-made cinematic universes, creators, episodes and 3D models on LOAR.'
+    ),
   component: DiscoverPage,
 });
 
