@@ -59,6 +59,12 @@ import {
 } from '../../services/scene-controls';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
 import { buildGenerationContext, resolveWikiReferences } from '../../services/wiki-context';
+import {
+  applyPromptRules,
+  assertMayGenerate,
+  loadGenRules,
+  modelRefusal,
+} from '../../services/universe-gen-rules';
 import { publishToGallery, buildGalleryDoc } from '../../lib/gallery-publish';
 import { recordRemixAwareEventAsync } from '../../services/lineage';
 import { reserveClientToken } from '../../lib/jobIdempotency';
@@ -831,7 +837,7 @@ function isGeminiFilesUrl(url: string): boolean {
 // forget it; callers holding a Gemini Files URL must await it — see
 // isGeminiFilesUrl above — since the raw URL 403s for the client.
 
-async function persistVideoToStorage(opts: {
+export async function persistVideoToStorage(opts: {
   generationId: string;
   videoUrl: string;
   userId: string;
@@ -1275,63 +1281,15 @@ export const generationRouter = router({
       // ── Universe Gen Config enforcement ─────────────────────────────
       let genConfig: any = null;
       if (input.universeId && db) {
-        const genConfigDoc = await db
-          .collection('universeGenConfigs')
-          .doc(input.universeId.toLowerCase())
-          .get();
-        if (genConfigDoc.exists) {
-          genConfig = genConfigDoc.data();
-
-          // Access control
-          if (genConfig.accessType === 'WHITELISTED') {
-            const address = ctx.user.address?.toLowerCase();
-            const whitelisted = (genConfig.whitelistedAddresses || []).map((a: string) =>
-              a.toLowerCase()
-            );
-            if (!address || !whitelisted.includes(address)) {
-              // Check if universe admin
-              const universeDoc = await db
-                .collection('cinematicUniverses')
-                .doc(input.universeId.toLowerCase())
-                .get();
-              const isAdmin =
-                universeDoc.exists &&
-                universeDoc.data()?.creator?.toLowerCase() === ctx.user.uid.toLowerCase();
-              if (!isAdmin) {
-                throw new Error('Not whitelisted for generation in this universe');
-              }
-            }
-          }
-          // HOLDERS access type — client-side check (on-chain token balance)
-
-          // Model validation
-          if (input.routingMode === 'manual' && input.selectedModelId) {
-            const approved: string[] = genConfig.approvedModelIds || [];
-            const blocked: string[] = genConfig.blockedModelIds || [];
-            if (approved.length > 0 && !approved.includes(input.selectedModelId)) {
-              throw new Error('Selected model is not approved for this universe');
-            }
-            if (blocked.includes(input.selectedModelId)) {
-              throw new Error('Selected model is blocked in this universe');
-            }
-          }
-
-          // Prompt modification — sanitize config values to prevent prompt injection
-          const sanitize = (s: string, maxLen = 2000) => s.replace(/[\n\r]/g, ' ').slice(0, maxLen);
-          if (genConfig.defaultPromptPrefix) {
-            input.prompt = `${sanitize(genConfig.defaultPromptPrefix)} ${input.prompt}`;
-          }
-          if (genConfig.defaultPromptSuffix) {
-            input.prompt = `${input.prompt} ${sanitize(genConfig.defaultPromptSuffix)}`;
-          }
-
-          // Inject negative prompts
-          if (genConfig.negativePrompts?.length > 0) {
-            const existingNeg = input.negativePrompt || '';
-            const configNeg = genConfig.negativePrompts.map((s: string) => sanitize(s)).join(', ');
-            input.negativePrompt = existingNeg ? `${existingNeg}, ${configNeg}` : configNeg;
-          }
+        genConfig = await loadGenRules(input.universeId);
+        await assertMayGenerate(genConfig, input.universeId, ctx.user);
+        if (input.routingMode === 'manual' && input.selectedModelId) {
+          const refusal = modelRefusal(genConfig, input.selectedModelId);
+          if (refusal) throw new Error(refusal);
         }
+        const ruled = applyPromptRules(genConfig, input.prompt, input.negativePrompt);
+        input.prompt = ruled.prompt;
+        input.negativePrompt = ruled.negativePrompt;
       }
 
       // ── Wiki context injection ──────────────────────────────────────
