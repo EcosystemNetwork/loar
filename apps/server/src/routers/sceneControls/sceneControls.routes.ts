@@ -37,6 +37,11 @@ import {
   type EffectModelProfile,
 } from '../../services/scene-controls/effects';
 import { TRPCError } from '@trpc/server';
+import {
+  assertFfmpegMediaUrl,
+  downloadMediaForFfmpeg,
+  FFMPEG_LOCAL_INPUT_ARGS,
+} from '../../lib/ffmpeg-input';
 
 type GenMode = 'text_to_video' | 'image_to_video';
 type PreparedRouting =
@@ -337,6 +342,17 @@ export const sceneControlsRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      // ffmpeg only ever reads a server-downloaded copy of an allowlisted
+      // https media URL (see lib/ffmpeg-input) — reject anything else up front.
+      try {
+        assertFfmpegMediaUrl(input.videoUrl);
+      } catch (err) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: err instanceof Error ? err.message : 'videoUrl rejected',
+        });
+      }
+
       const jobId = randomUUID();
       const now = new Date();
 
@@ -514,29 +530,6 @@ async function processVfxJob(
 ): Promise<void> {
   await vfxJobsCol().doc(jobId).update({ status: 'processing' });
 
-  // Validate URL — ffmpeg's default protocol allowlist accepts `file:` /
-  // `concat:` / `subfile:` and HLS-with-nested-`file:`, all of which read
-  // local files into the encoded output when the URL is attacker-controlled.
-  let parsed: URL;
-  try {
-    parsed = new URL(videoUrl);
-  } catch {
-    await vfxJobsCol().doc(jobId).update({
-      status: 'failed',
-      error: 'Invalid video URL',
-      completedAt: new Date(),
-    });
-    return;
-  }
-  if (parsed.protocol !== 'https:') {
-    await vfxJobsCol().doc(jobId).update({
-      status: 'failed',
-      error: 'Only https:// video URLs are supported',
-      completedAt: new Date(),
-    });
-    return;
-  }
-
   const { execFile } = await import('child_process');
   const { promisify } = await import('util');
   const { tmpdir } = await import('os');
@@ -545,19 +538,22 @@ async function processVfxJob(
   const execFileAsync = promisify(execFile);
 
   const outPath = join(tmpdir(), `vfx-${jobId}.mp4`);
+  let input: Awaited<ReturnType<typeof downloadMediaForFfmpeg>> | null = null;
 
   try {
-    // Single-pass: read from the remote URL, apply the filter chain, write
-    // an mp4 to /tmp. `-vf <chain>` carries the composite; `-c:a copy`
-    // preserves the original audio track without re-encoding.
+    // Download through the SSRF-safe fetcher (allowlisted https host, public
+    // pinned IP, no redirects, size cap); ffmpeg reads only the local copy.
+    input = await downloadMediaForFfmpeg(videoUrl, { ext: '.mp4' });
+
+    // `-vf <chain>` carries the composite; `-c:a copy` preserves the
+    // original audio track without re-encoding.
     await execFileAsync(
       'ffmpeg',
       [
         '-y',
-        '-protocol_whitelist',
-        'https,tls,tcp',
+        ...FFMPEG_LOCAL_INPUT_ARGS,
         '-i',
-        videoUrl,
+        input.path,
         '-vf',
         filterChain,
         '-c:a',
@@ -609,5 +605,7 @@ async function processVfxJob(
       error: msg,
       completedAt: new Date(),
     });
+  } finally {
+    await input?.cleanup();
   }
 }

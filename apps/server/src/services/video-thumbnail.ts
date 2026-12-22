@@ -12,6 +12,7 @@
  */
 
 import { getStorageManager } from './storage';
+import { downloadMediaForFfmpeg, FFMPEG_LOCAL_INPUT_ARGS } from '../lib/ffmpeg-input';
 
 export interface ExtractVideoThumbnailOptions {
   /** Seconds into the video to grab. Defaults to 0.5. */
@@ -35,21 +36,6 @@ export async function extractVideoThumbnail(
   const uploaderUid = options.uploaderUid ?? 'system';
 
   try {
-    // Only accept HTTPS URLs. ffmpeg's default protocol set includes `file:`,
-    // `concat:`, `subfile:`, HLS-with-nested-`file:`, etc., which let an
-    // attacker-controlled `videoUrl` read local files into the encoded frame
-    // (env-var dumps, service-account JSON, /proc/self/environ).
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(videoUrl);
-    } catch {
-      return null;
-    }
-    if (parsedUrl.protocol !== 'https:') {
-      console.warn(`[thumbnail] rejecting non-https videoUrl for ${idHint}`);
-      return null;
-    }
-
     const { execFile } = await import('child_process');
     const { promisify } = await import('util');
     const { tmpdir } = await import('os');
@@ -59,28 +45,33 @@ export async function extractVideoThumbnail(
 
     const outPath = join(tmpdir(), `thumb-${idHint}.jpg`);
 
-    await execFileAsync(
-      'ffmpeg',
-      [
-        '-y',
-        // Belt-and-braces — even if a future caller slips a non-https URL
-        // through, ffmpeg will refuse to open `file:` / `concat:` / etc.
-        '-protocol_whitelist',
-        'https,tls,tcp',
-        '-i',
-        videoUrl,
-        '-ss',
-        String(seek),
-        '-frames:v',
-        '1',
-        '-q:v',
-        '2',
-        '-vf',
-        `scale=${width}:-1`,
-        outPath,
-      ],
-      { timeout }
-    );
+    // ffmpeg never fetches the URL itself (blind SSRF via its own DNS lookup
+    // and redirects): download through the allowlisted, IP-pinned fetcher and
+    // let ffmpeg read only the local copy.
+    const source = await downloadMediaForFfmpeg(videoUrl, { ext: '.mp4' });
+    try {
+      await execFileAsync(
+        'ffmpeg',
+        [
+          '-y',
+          ...FFMPEG_LOCAL_INPUT_ARGS,
+          '-i',
+          source.path,
+          '-ss',
+          String(seek),
+          '-frames:v',
+          '1',
+          '-q:v',
+          '2',
+          '-vf',
+          `scale=${width}:-1`,
+          outPath,
+        ],
+        { timeout }
+      );
+    } finally {
+      await source.cleanup();
+    }
 
     const thumbBuffer = await readFile(outPath);
     unlink(outPath).catch(() => {});
