@@ -32,6 +32,7 @@ import bs58 from 'bs58';
 import type { SolanaCluster } from '@loar/abis/chain';
 import { db, firebaseAvailable } from './firebase';
 import { recordWalletLink } from './wallet-bridge';
+import { isFirestoreAlreadyExists } from './circle-wallets';
 
 // ── Client singleton (shared shape with circle-wallets.ts) ──────────────────
 
@@ -173,24 +174,56 @@ export async function createUserSolanaWallet(
   };
 
   const key = `${userId}__${cluster}`;
-  const col = getSolanaWalletsCol();
-  if (col) {
-    await col.doc(key).set({ ...cw, userId, createdAt: new Date() });
-  } else {
-    memSolanaWallets.set(key, cw);
+  const persisted = await persistSolanaWalletIfAbsent(key, cw, { userId });
+
+  // Only the replica that won the mapping may publish the EVM ↔ Solana link.
+  // Linking the loser's orphan would point creatorUid queries at a wallet the
+  // user does not own. The helper validates `userId` shape — system signer
+  // ids (e.g. `platform_bridge_signer_v1`) are skipped silently.
+  if (persisted.walletId === cw.walletId) {
+    void recordWalletLink({
+      evmAddress: userId,
+      solanaAddress: persisted.address,
+      source: 'circle-provision',
+    });
   }
 
-  // Persist the EVM ↔ Solana link so `creatorUid`-keyed queries find the
-  // user's content regardless of which chain they sign in via. The helper
-  // validates `userId` shape — system signer ids (e.g. `platform_bridge_signer_v1`)
-  // are skipped silently.
-  void recordWalletLink({
-    evmAddress: userId,
-    solanaAddress: wallet.address,
-    source: 'circle-provision',
-  });
+  return persisted;
+}
 
-  return cw;
+async function persistSolanaWalletIfAbsent(
+  docKey: string,
+  wallet: CircleSolanaWallet,
+  extra: Record<string, unknown>
+): Promise<CircleSolanaWallet> {
+  const col = getSolanaWalletsCol();
+  if (!col) {
+    const existing = memSolanaWallets.get(docKey);
+    if (existing) {
+      if (existing.walletId !== wallet.walletId) {
+        console.warn(
+          `[circle-solana] concurrent wallet creation for ${docKey} — keeping ${existing.walletId}, orphan ${wallet.walletId}`
+        );
+      }
+      return existing;
+    }
+    memSolanaWallets.set(docKey, wallet);
+    return wallet;
+  }
+
+  try {
+    await col.doc(docKey).create({ ...wallet, ...extra, createdAt: new Date() });
+    return wallet;
+  } catch (err) {
+    if (!isFirestoreAlreadyExists(err)) throw err;
+    const snap = await col.doc(docKey).get();
+    if (!snap.exists) throw err;
+    const stored = snap.data() as CircleSolanaWallet;
+    console.warn(
+      `[circle-solana] concurrent wallet creation for ${docKey} — keeping ${stored.walletId}, orphan ${wallet.walletId}`
+    );
+    return stored;
+  }
 }
 
 /** Idempotent: returns existing wallet or creates one, deduping concurrent calls. */
@@ -247,6 +280,11 @@ export interface SolanaTxRequest {
   priorityFeeMicroLamports?: number;
   /** When true, return immediately after Circle accepts; caller polls status. */
   async?: boolean;
+  /**
+   * Fired once the signed tx is broadcast and before confirmation. Persist
+   * the signature here so a timeout or crash cannot lose the in-flight tx.
+   */
+  onBroadcast?: (info: { txId: string; signature: string }) => Promise<void> | void;
 }
 
 export interface SolanaTxResult {
@@ -430,6 +468,17 @@ export async function executeSolanaTransaction(req: SolanaTxRequest): Promise<So
   // — it returns the signature + signedTransaction. Use the Solana signature
   // as our cross-system tracking identifier so callers can poll via getSolanaTransactionStatus.
   const txId = signature;
+
+  if (req.onBroadcast) {
+    try {
+      await req.onBroadcast({ txId, signature });
+    } catch (err) {
+      console.error(
+        `[circle-solana] onBroadcast failed for tx ${signature} (tx is in-flight):`,
+        err
+      );
+    }
+  }
 
   if (req.async) {
     return { txId, signature, state: 'SENT' };
