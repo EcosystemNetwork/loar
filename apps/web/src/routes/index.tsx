@@ -67,8 +67,8 @@ import {
   RecentEpisodes,
   CommunityCreations,
   CreateBanner,
-  HomePitch,
 } from '../components/home/HomeSections';
+import { VisitorLanding } from '../components/home/VisitorLanding';
 import { useWalletAuth } from '@/lib/wallet-auth';
 
 /**
@@ -247,22 +247,25 @@ function HomeComponent() {
   }, [firestoreUniverses, ponderUniverses, tokensData, swapsData, holdersData]);
 
   return (
-    <div className="min-h-[calc(100svh-3.5rem)] flex flex-col bg-background pb-bottom-nav md:pb-12">
-      {ponderOnline && (
+    <div className="min-h-[calc(100svh-3.5rem)] flex flex-col bg-background">
+      {ponderOnline && isAuthenticated && (
         <div className="shrink-0">
           <ActivityTicker featuredUniverseIds={featuredUniverseIds} />
         </div>
       )}
 
-      {/* Floating search button — sits above the mobile bottom nav. */}
-      <button
-        onClick={() => setSearchOpen(true)}
-        aria-label="Open search"
-        className="fixed right-4 z-40 w-12 h-12 rounded-full bg-primary text-white shadow-lg shadow-primary/30 flex items-center justify-center active:scale-95 transition-transform md:hidden"
-        style={{ bottom: 'calc(56px + env(safe-area-inset-bottom, 0px) + 1rem)' }}
-      >
-        <Search className="h-5 w-5" />
-      </button>
+      {/* Floating search button — sits above the mobile bottom nav. Members only:
+          for visitors it would cover the hero, and the Discover tab has search. */}
+      {isAuthenticated && (
+        <button
+          onClick={() => setSearchOpen(true)}
+          aria-label="Open search"
+          className="fixed right-4 z-40 w-12 h-12 rounded-full bg-primary text-white shadow-lg shadow-primary/30 flex items-center justify-center active:scale-95 transition-transform md:hidden"
+          style={{ bottom: 'calc(56px + env(safe-area-inset-bottom, 0px) + 1rem)' }}
+        >
+          <Search className="h-5 w-5" />
+        </button>
+      )}
 
       {/* Desktop: Cmd/Ctrl+K opens search. The old floating "Search" pill was
           pinned at a fixed offset over the header and collided with its
@@ -274,45 +277,45 @@ function HomeComponent() {
       <GettingStartedPopup />
 
       {/*
-        Hero. Visitors get the product pitch first (what LOAR is + one CTA +
-        real universes as proof); signed-in users go straight to the featured
+        Hero. Visitors get the whole pitch page (VisitorLanding); signed-in users go straight to the featured
         billboard. Skeleton until both the catalog and the session are known.
       */}
       <div className="shrink-0">
         {universesLoading || !sessionReady ? (
           <HeroSkeleton />
         ) : isVisitor ? (
-          <HomePitch universes={universes} featuredUniverseIds={featuredUniverseIds} />
+          <VisitorLanding universes={universes} featuredUniverseIds={featuredUniverseIds} />
         ) : (
           <HeroBillboard universes={universes} featuredUniverseIds={featuredUniverseIds} />
         )}
       </div>
 
       {/*
-        Content rows — full Netflix-style category set on a normally-scrolling
-        page. Each row self-hides when it has no items (see HomeSections), so the
-        layout stays gap-free for logged-out/empty states.
+        Content rows for members — full Netflix-style category set. Each row
+        self-hides when it has no items (see HomeSections), so the layout stays
+        gap-free. Visitors get the curated VisitorLanding sections instead.
       */}
-      {!universesLoading && (
+      {!universesLoading && sessionReady && (
         <div className="flex flex-col">
-          {/* Feed-first for members: remixable community work leads. Visitors
-              see story content first; raw 3D props read as random to them. */}
-          {sessionReady && !isVisitor && <CommunityCreations />}
-          <ContinueWatchingRow />
-          {/* A "Top 10" of three is a stub that repeats the browse grid. */}
-          {universes.length >= TOP10_MIN_UNIVERSES && <Top10Strip universes={universes} />}
-          <RecentEpisodes />
-          <TrendingRow universes={universes} />
-          <ForYouRow />
-          {isVisitor && <CommunityCreations />}
-          {universes.length >= SECONDARY_RAILS_MIN_UNIVERSES && (
+          {!isVisitor && (
             <>
-              <NewArrivalsRow universes={universes} />
-              <TokenPoweredRow universes={universes} />
-              <MostEpisodesRow universes={universes} />
+              <CommunityCreations />
+              <ContinueWatchingRow />
+              {/* A "Top 10" of three is a stub that repeats the browse grid. */}
+              {universes.length >= TOP10_MIN_UNIVERSES && <Top10Strip universes={universes} />}
+              <RecentEpisodes />
+              <TrendingRow universes={universes} />
+              <ForYouRow />
+              {universes.length >= SECONDARY_RAILS_MIN_UNIVERSES && (
+                <>
+                  <NewArrivalsRow universes={universes} />
+                  <TokenPoweredRow universes={universes} />
+                  <MostEpisodesRow universes={universes} />
+                </>
+              )}
+              <AllUniversesRow universes={universes} />
             </>
           )}
-          <AllUniversesRow universes={universes} />
           <CreateBanner universes={universes} />
         </div>
       )}

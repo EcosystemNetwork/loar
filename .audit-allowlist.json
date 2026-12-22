@@ -44,5 +44,6 @@
   "GHSA-98v3-7xjr-fg83": "tar@7.5.24 via @expo/cli and cacache only. No 7.x fix; tar 8 is the patch and those packages do not accept it. They unpack this repo's own modules and the npm cache, not attacker-supplied archives on the server.",
   "GHSA-72fp-85cc-g945": "tar@7.5.24 via @expo/cli and cacache only. No 7.x fix; tar 8 is the patch and those packages do not accept it. They unpack this repo's own modules and the npm cache, not attacker-supplied archives on the server.",
   "GHSA-5qxq-cgm8-6j7r": "tar@7.5.24 via @expo/cli and cacache only. No 7.x fix; tar 8 is the patch and those packages do not accept it. They unpack this repo's own modules and the npm cache, not attacker-supplied archives on the server.",
-  "GHSA-343g-5v7x-x325": "tar@7.5.24 via @expo/cli and cacache only. No 7.x fix; tar 8 is the patch and those packages do not accept it. They unpack this repo's own modules and the npm cache, not attacker-supplied archives on the server."
+  "GHSA-343g-5v7x-x325": "tar@7.5.24 via @expo/cli and cacache only. No 7.x fix; tar 8 is the patch and those packages do not accept it. They unpack this repo's own modules and the npm cache, not attacker-supplied archives on the server.",
+  "GHSA-rwwr-mcmf-whxp": "plist@3 via simple-plist > xcode > @expo/config-plugins only — build-time iOS project tooling that parses this repo's own Info.plist files, never untrusted input on the server. The fix is ESM-only plist 5, which CommonJS simple-plist cannot require."
 }
