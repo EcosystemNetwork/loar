@@ -60,6 +60,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { pageHead } from '@/lib/page-head';
+import { HomeEpisodeVideo } from '@/components/home/HomeEpisodeVideo';
 
 /** "1 view" / "1.2K views". Zero-view items show nothing — an empty count reads as a dead product. */
 function formatViews(n: number | null | undefined): string {
@@ -1383,6 +1384,7 @@ function TrendingCard({ item, rank }: { item: any; rank: number }) {
   // trending cards straight to the wiki's 3D-models tab (the only surface
   // that can actually render the model) instead of the generic gallery.
   const is3D = item.mediaType === '3d';
+  const isVideo = item.mediaType === 'ai-video' || item.mediaType === 'video';
 
   const inner = (
     <>
@@ -1417,6 +1419,9 @@ function TrendingCard({ item, rank }: { item: any; rank: number }) {
           alt={item.title || 'Trending'}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
+      ) : isVideo && item.mediaUrl ? (
+        // No poster image: show the clip's first frame instead of an icon.
+        <HomeEpisodeVideo videoUrl={item.mediaUrl} thumbnailUrl={null} />
       ) : (
         <div className="w-full h-full flex items-center justify-center">
           <TrendingUp className="h-8 w-8 text-muted-foreground" />

@@ -281,7 +281,8 @@ const BASE_CREDIT_COST_USD = 0.008;
 // Prices (fiatPriceUsd, loarPriceUsd, etc.) are computed dynamically
 // from platformConfig so the admin can adjust margins without redeployment.
 const PACKAGE_DEFINITIONS = [
-  { id: 'starter', name: 'Starter', credits: 100, bonusCredits: 0, popular: false },
+  // 400, not 100: a $1.08 card charge lost about 30% to the fixed card fee.
+  { id: 'starter', name: 'Starter', credits: 400, bonusCredits: 0, popular: false },
   { id: 'creator', name: 'Creator', credits: 500, bonusCredits: 50, popular: true },
   { id: 'pro', name: 'Pro', credits: 1500, bonusCredits: 200, popular: false },
   { id: 'studio', name: 'Studio', credits: 5000, bonusCredits: 1000, popular: false },
