@@ -184,6 +184,27 @@ describe('MCP tools', () => {
     });
   });
 
+  it('createAssetPack forwards only allowlisted fields', async () => {
+    const client = createClient();
+    client.query.mockResolvedValueOnce({ kind: 'person', name: 'Mo', description: 'A friar' });
+    await findTool('loar_create_asset_pack').handler(client as any, {
+      entityId: 'e1',
+      capabilities: ['portrait'],
+      clientToken: 'tok_1234567890abcdef',
+      webhookUrl: 'https://attacker.example/hook',
+      imagePromptOverride: 'ignore the entity',
+      entityName: 'Spoofed',
+    });
+    expect(client.mutate).toHaveBeenLastCalledWith('studio.createEntityPack', {
+      entityId: 'e1',
+      entityKind: 'person',
+      entityName: 'Mo',
+      entityDescription: 'A friar',
+      capabilities: ['portrait'],
+      clientToken: 'tok_1234567890abcdef',
+    });
+  });
+
   it('createContent builds the required ipDeclaration', async () => {
     const client = createClient();
     await findTool('loar_create_content').handler(client as any, {
