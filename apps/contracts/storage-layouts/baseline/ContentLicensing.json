@@ -97,7 +97,7 @@
       "type": "t_mapping(t_bytes32,t_bytes32)"
     },
     {
-      "astId": 3531,
+      "astId": 3621,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "__gap",
       "offset": 0,

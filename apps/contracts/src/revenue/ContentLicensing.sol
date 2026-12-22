@@ -120,6 +120,7 @@ contract ContentLicensing is
     error RentPriceTooHigh();
     error NotContentCreator();
     error AlreadySold();
+    error CreatorCannotBuy();
 
     uint16 public constant MAX_FEE_BPS = 5000;
 
@@ -222,13 +223,16 @@ contract ContentLicensing is
         returns (uint256 dealId)
     {
         ContentRegistration storage reg = registrations[contentHash];
+        if (reg.creator == address(0)) revert ContentNotActive();
+        // BUY is exclusive permanent ownership. A second buyer must not pay full price.
+        if (contentOwner[contentHash] != reg.creator) revert AlreadySold();
         if (!reg.active) revert ContentNotActive();
         uint256 buyPrice = reg.buyPrice;
         bytes32 splitEntityHash = reg.splitEntityHash;
         if (buyPrice == 0) revert NotForSale();
         if (msg.value < buyPrice) revert InsufficientPayment();
-        // BUY is exclusive permanent ownership. A second buyer must not pay full price.
-        if (contentOwner[contentHash] != reg.creator) revert AlreadySold();
+        // Creator self-buy would leave contentOwner == creator and reopen a second sale.
+        if (msg.sender == reg.creator) revert CreatorCannotBuy();
 
         dealId = nextDealId++;
         deals[dealId] = Deal({
@@ -246,14 +250,18 @@ contract ContentLicensing is
         _contentDeals[contentHash].push(dealId);
         _buyerLatestDeal[contentHash][msg.sender] = dealId;
 
-        // Transfer ownership
+        // Transfer ownership and close the listing. Exclusive BUY removes the
+        // piece from rent/license inventory so later fees cannot keep flowing
+        // to the original creator.
         contentOwner[contentHash] = msg.sender;
+        reg.active = false;
 
         // Route exact price through splits; refund overpayment
         _routePayment(splitEntityHash, buyPrice, reg.creator);
         _refundExcess(msg.value, buyPrice);
 
         emit ContentBought(dealId, contentHash, msg.sender, buyPrice);
+        emit ContentDeactivated(contentHash);
     }
 
     /// @notice Rent content for a duration. Payment through SplitRouter.
@@ -357,7 +365,13 @@ contract ContentLicensing is
         }
 
         ContentRegistration storage reg = registrations[deal.contentHash];
-        _routePayment(reg.splitEntityHash, msg.value, reg.creator);
+        address owner = contentOwner[deal.contentHash];
+        // After an exclusive BUY, remaining license royalties belong to the buyer.
+        if (owner != address(0) && owner != reg.creator) {
+            _routePayment(bytes32(0), msg.value, owner);
+        } else {
+            _routePayment(reg.splitEntityHash, msg.value, reg.creator);
+        }
 
         emit RoyaltyPaid(dealId, msg.value);
     }
@@ -459,6 +473,7 @@ contract ContentLicensing is
     ) external whenNotPaused {
         ContentRegistration storage reg = registrations[contentHash];
         if (reg.creator != msg.sender) revert NotCreator();
+        if (contentOwner[contentHash] != reg.creator) revert AlreadySold();
         if (licenseRoyaltyBps > MAX_FEE_BPS) revert FeeTooHigh();
 
         reg.buyPrice = buyPrice;
@@ -473,6 +488,10 @@ contract ContentLicensing is
     function deactivateContent(bytes32 contentHash) external whenNotPaused {
         ContentRegistration storage reg = registrations[contentHash];
         if (reg.creator != msg.sender && msg.sender != platform) revert NotCreator();
+        // After exclusive sale the original creator no longer controls the listing.
+        if (msg.sender == reg.creator && contentOwner[contentHash] != reg.creator) {
+            revert AlreadySold();
+        }
         reg.active = false;
         emit ContentDeactivated(contentHash);
     }

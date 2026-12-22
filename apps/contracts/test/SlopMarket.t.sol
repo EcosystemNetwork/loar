@@ -3,6 +3,7 @@ pragma solidity =0.8.30;
 
 import {Test} from "forge-std/Test.sol";
 import {IERC165} from "@openzeppelin/interfaces/IERC165.sol";
+import {IERC2981} from "@openzeppelin/interfaces/IERC2981.sol";
 import {ERC721} from "@openzeppelin/token/ERC721/ERC721.sol";
 import {ERC1155} from "@openzeppelin/token/ERC1155/ERC1155.sol";
 import {SlopMarket} from "../src/revenue/SlopMarket.sol";
@@ -119,6 +120,11 @@ contract SlopMarketTest is Test {
 
         vm.prank(deployer);
         market = new SlopMarket(platformAddr, address(router), address(registry), FEE_BPS);
+
+        vm.startPrank(deployer);
+        market.setAllowedTokenContract(address(nft721), true);
+        market.setAllowedTokenContract(address(nft1155), true);
+        vm.stopPrank();
 
         // Set content hash as monetizable (default is true in mock, but be explicit)
         registry.setRights(CONTENT_HASH, IRightsRegistry.RightsType.ORIGINAL);
@@ -316,6 +322,8 @@ contract SlopMarketTest is Test {
 
     function test_list_revert_unsupportedStandard() public {
         UnsupportedToken bad = new UnsupportedToken();
+        vm.prank(deployer);
+        market.setAllowedTokenContract(address(bad), true);
 
         vm.prank(seller);
         vm.expectRevert(SlopMarket.UnsupportedTokenStandard.selector);
@@ -733,5 +741,134 @@ contract SlopMarketTest is Test {
         // and that buying works (implying the guard is correctly initialized)
         // This is a sanity check — the guard is tested by OZ itself.
         assertTrue(address(market) != address(0));
+    }
+
+    // ════════════════════════════════════════════════════════════
+    // Allowlist + royalty cap regressions
+    // ════════════════════════════════════════════════════════════
+
+    function test_list_revert_tokenNotAllowed() public {
+        MockERC721 rogue = new MockERC721();
+        uint256 tokenId = rogue.mint(seller);
+        vm.prank(seller);
+        rogue.setApprovalForAll(address(market), true);
+
+        vm.prank(seller);
+        vm.expectRevert(SlopMarket.TokenContractNotAllowed.selector);
+        market.list(address(rogue), tokenId, 1, 1 ether, CONTENT_HASH);
+    }
+
+    function test_setAllowedTokenContract_onlyOwner() public {
+        vm.prank(seller);
+        vm.expectRevert();
+        market.setAllowedTokenContract(address(nft721), false);
+    }
+
+    function test_setAllowedTokenContract_revokeBlocksListing() public {
+        vm.prank(deployer);
+        market.setAllowedTokenContract(address(nft721), false);
+
+        uint256 tokenId = _mintAndApprove721(seller);
+        vm.prank(seller);
+        vm.expectRevert(SlopMarket.TokenContractNotAllowed.selector);
+        market.list(address(nft721), tokenId, 1, 1 ether, CONTENT_HASH);
+    }
+
+    function test_buy_revert_royaltyEqualsPriceBypassingPlatformFee() public {
+        RoyaltyNFT royaltyNft = new RoyaltyNFT();
+        vm.prank(deployer);
+        market.setAllowedTokenContract(address(royaltyNft), true);
+
+        uint256 tokenId = royaltyNft.mint(seller);
+        royaltyNft.setRoyalty(tokenId, seller, 1 ether); // 100% of 1 ether sale
+        vm.prank(seller);
+        royaltyNft.setApprovalForAll(address(market), true);
+
+        vm.prank(seller);
+        uint256 listingId = market.list(address(royaltyNft), tokenId, 1, 1 ether, CONTENT_HASH);
+
+        vm.prank(buyer);
+        vm.expectRevert(SlopMarket.RoyaltyTooHigh.selector);
+        market.buy{value: 1 ether}(listingId, 1);
+    }
+
+    function test_buy_cappedRoyaltyStillPaysPlatformFee() public {
+        RoyaltyNFT royaltyNft = new RoyaltyNFT();
+        vm.prank(deployer);
+        market.setAllowedTokenContract(address(royaltyNft), true);
+
+        uint256 tokenId = royaltyNft.mint(seller);
+        address royaltyRecv = makeAddr("royaltyRecv");
+        uint256 price = 1 ether;
+        uint256 royalty = (price * 1000) / 10_000; // 10%
+        royaltyNft.setRoyalty(tokenId, royaltyRecv, royalty);
+        vm.prank(seller);
+        royaltyNft.setApprovalForAll(address(market), true);
+
+        vm.prank(seller);
+        uint256 listingId = market.list(address(royaltyNft), tokenId, 1, price, CONTENT_HASH);
+
+        uint256 treasuryBefore = treasury.balance;
+        vm.prank(buyer);
+        market.buy{value: price}(listingId, 1);
+
+        uint256 sellerAmount = price - royalty;
+        uint256 expectedFee = (sellerAmount * uint256(FEE_BPS)) / 10_000;
+        assertEq(treasury.balance - treasuryBefore, expectedFee);
+        assertEq(router.claimable(seller), sellerAmount - expectedFee);
+        assertEq(router.claimable(royaltyRecv), royalty);
+        assertGt(expectedFee, 0);
+    }
+
+    function test_buy_revert_royaltyAboveMaxBps() public {
+        RoyaltyNFT royaltyNft = new RoyaltyNFT();
+        vm.prank(deployer);
+        market.setAllowedTokenContract(address(royaltyNft), true);
+
+        uint256 tokenId = royaltyNft.mint(seller);
+        uint256 price = 1 ether;
+        uint256 tooHigh = (price * (uint256(market.MAX_ROYALTY_BPS()) + 1)) / 10_000;
+        royaltyNft.setRoyalty(tokenId, seller, tooHigh);
+        vm.prank(seller);
+        royaltyNft.setApprovalForAll(address(market), true);
+
+        vm.prank(seller);
+        uint256 listingId = market.list(address(royaltyNft), tokenId, 1, price, CONTENT_HASH);
+
+        vm.prank(buyer);
+        vm.expectRevert(SlopMarket.RoyaltyTooHigh.selector);
+        market.buy{value: price}(listingId, 1);
+    }
+}
+
+/// @dev ERC-721 that reports a caller-controlled ERC-2981 royalty and content hash.
+contract RoyaltyNFT is ERC721 {
+    uint256 private _nextId;
+    bytes32 public hash = keccak256("test-content");
+    mapping(uint256 => address) public royaltyReceiver;
+    mapping(uint256 => uint256) public royaltyAmount;
+
+    constructor() ERC721("RoyaltyNFT", "RNFT") {}
+
+    function mint(address to) external returns (uint256 id) {
+        id = _nextId++;
+        _mint(to, id);
+    }
+
+    function contentHashOf(uint256) external view returns (bytes32) {
+        return hash;
+    }
+
+    function setRoyalty(uint256 id, address receiver, uint256 amount) external {
+        royaltyReceiver[id] = receiver;
+        royaltyAmount[id] = amount;
+    }
+
+    function royaltyInfo(uint256 tokenId, uint256) external view returns (address, uint256) {
+        return (royaltyReceiver[tokenId], royaltyAmount[tokenId]);
+    }
+
+    function supportsInterface(bytes4 interfaceId) public view override returns (bool) {
+        return interfaceId == type(IERC2981).interfaceId || super.supportsInterface(interfaceId);
     }
 }

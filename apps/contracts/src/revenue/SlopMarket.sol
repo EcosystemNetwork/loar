@@ -87,8 +87,20 @@ contract SlopMarket is ReentrancyGuard, Ownable {
     error ContentHashUnbound();
     /// @notice A malicious ERC-2981 returned a royalty > totalPrice. SC-4.
     error RoyaltyExceedsPrice();
+    error TokenContractNotAllowed();
+    error RoyaltyTooHigh();
 
     uint16 public constant MAX_FEE_BPS = 5000;
+    /// @notice Cap on ERC-2981 royalties so a token cannot consume the sale
+    ///         and skip `platformFeeBps`. Matches LOAR NFT `MAX_FEE_BPS`.
+    uint16 public constant MAX_ROYALTY_BPS = 5000;
+
+    /// @notice Owner-managed allowlist of ERC-721 / ERC-1155 contracts that
+    ///         may be listed. Untrusted tokens can spoof `contentHashOf` and
+    ///         `royaltyInfo`.
+    mapping(address => bool) public allowedTokenContracts;
+
+    event TokenContractAllowlistUpdated(address indexed tokenContract, bool allowed);
 
     constructor(
         address _platform,
@@ -119,6 +131,7 @@ contract SlopMarket is ReentrancyGuard, Ownable {
         bytes32 contentHash
     ) external returns (uint256 listingId) {
         if (amount == 0) revert InvalidAmount();
+        if (!allowedTokenContracts[tokenContract]) revert TokenContractNotAllowed();
         TokenStandard std = _detectStandard(tokenContract);
 
         // Paid listings use the hash the token itself reports. A caller-supplied
@@ -217,14 +230,21 @@ contract SlopMarket is ReentrancyGuard, Ownable {
         //      from the seller payout so the net payout never exceeds
         //      totalPrice, then pay the royalty leg directly (same seller).
         if (royaltyAmount > totalPrice) revert RoyaltyExceedsPrice();
+        uint256 maxRoyalty = (totalPrice * uint256(MAX_ROYALTY_BPS)) / 10_000;
+        if (royaltyAmount > maxRoyalty) revert RoyaltyTooHigh();
         if (royaltyAmount > 0 && royaltyReceiver != address(0)) {
             uint256 sellerAmount = totalPrice - royaltyAmount;
+            // Seller remainder is always > 0 under MAX_ROYALTY_BPS < 100%, so
+            // platformFeeBps is applied to a non-zero seller leg.
             if (sellerAmount > 0) {
+                // slither-disable-next-line arbitrary-send-eth
                 paymentRouter.route{value: sellerAmount}(l.seller, platformFeeBps);
             }
             // Royalty leg does NOT take platform fee (matches prior semantics).
+            // slither-disable-next-line arbitrary-send-eth
             paymentRouter.route{value: royaltyAmount}(royaltyReceiver, 0);
         } else {
+            // slither-disable-next-line arbitrary-send-eth
             paymentRouter.route{value: totalPrice}(l.seller, platformFeeBps);
         }
 
@@ -272,6 +292,13 @@ contract SlopMarket is ReentrancyGuard, Ownable {
         if (newFeeBps > MAX_FEE_BPS) revert FeeTooHigh();
         platformFeeBps = newFeeBps;
         emit PlatformFeeUpdated(newFeeBps);
+    }
+
+    /// @notice Allow or revoke an NFT contract for listing.
+    function setAllowedTokenContract(address tokenContract, bool allowed) external onlyOwner {
+        if (tokenContract == address(0)) revert ZeroAddress();
+        allowedTokenContracts[tokenContract] = allowed;
+        emit TokenContractAllowlistUpdated(tokenContract, allowed);
     }
 
     error ZeroAddress();

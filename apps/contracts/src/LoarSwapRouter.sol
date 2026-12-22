@@ -216,6 +216,15 @@ contract LoarSwapRouter is IUnlockCallback, Ownable {
             revert ExcessiveInputAmount(inputDelta, amountInMaximum);
         }
 
+        // Exact-output swaps can fill partially (price limit, thin liquidity,
+        // or a hook that returns a smaller delta). Require the requested
+        // output actually arrived, matching swapExactInput's min-out check.
+        int128 outputDelta = zeroForOne ? delta.amount1() : delta.amount0();
+        if (outputDelta <= 0) revert NoSwapOccurred();
+        if (uint128(outputDelta) < amountOut) {
+            revert InsufficientOutputAmount(outputDelta, amountOut);
+        }
+
         // Refund only this call's unused input. balanceOf would also sweep
         // tokens that were already sitting on the router (donations, or a
         // prior call that reverted after transferFrom).
@@ -325,7 +334,7 @@ contract LoarSwapRouter is IUnlockCallback, Ownable {
         if (balance <= baseline) return;
         uint256 owed = balance - baseline;
         if (owed > maxRefund) owed = maxRefund;
-        if (owed == 0) return;
+        if (owed < 1) return;
         Address.sendValue(payable(recipient), owed);
     }
 

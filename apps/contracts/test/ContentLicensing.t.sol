@@ -313,8 +313,10 @@ contract ContentLicensingTest is Test {
         assertEq(startTime, block.timestamp);
         assertEq(endTime, 0); // permanent
 
-        // Ownership transferred
+        // Ownership transferred and exclusive BUY closes the listing
         assertEq(licensing.contentOwner(CONTENT_HASH), buyer);
+        ContentLicensing.ContentRegistration memory sold = licensing.getRegistration(CONTENT_HASH);
+        assertFalse(sold.active);
 
         // Content deals array updated
         uint256[] memory dealIds = licensing.getContentDeals(CONTENT_HASH);
@@ -404,6 +406,60 @@ contract ContentLicensingTest is Test {
         licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
         assertEq(licensing.contentOwner(CONTENT_HASH), buyer);
         assertEq(deal1, 1);
+    }
+
+    function test_buyContent_revert_creatorCannotBuy() public {
+        vm.deal(creator, BUY_PRICE);
+        vm.prank(creator);
+        vm.expectRevert(ContentLicensing.CreatorCannotBuy.selector);
+        licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
+        assertEq(licensing.contentOwner(CONTENT_HASH), creator);
+    }
+
+    function test_exclusiveBuy_blocksRentLicenseAndCreatorManagement() public {
+        vm.prank(buyer);
+        licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
+
+        uint256 rentCost = RENT_PRICE_PER_DAY * 7;
+        vm.prank(alice);
+        vm.expectRevert(ContentLicensing.ContentNotActive.selector);
+        licensing.rentContent{value: rentCost}(CONTENT_HASH, 7);
+
+        vm.prank(alice);
+        vm.expectRevert(ContentLicensing.ContentNotActive.selector);
+        licensing.licenseContent{value: LICENSE_FEE}(CONTENT_HASH, 30);
+
+        vm.prank(creator);
+        vm.expectRevert(ContentLicensing.AlreadySold.selector);
+        licensing.updatePricing(CONTENT_HASH, 2 ether, 0.02 ether, 1 ether, 2000);
+
+        vm.prank(creator);
+        vm.expectRevert(ContentLicensing.AlreadySold.selector);
+        licensing.deactivateContent(CONTENT_HASH);
+
+        vm.prank(buyer);
+        vm.expectRevert(ContentLicensing.NotCreator.selector);
+        licensing.updatePricing(CONTENT_HASH, 2 ether, 0, 0, 0);
+    }
+
+    function test_exclusiveBuy_payRoyaltyRoutesToBuyer() public {
+        vm.prank(alice);
+        uint256 licenseDeal = licensing.licenseContent{value: LICENSE_FEE}(CONTENT_HASH, 30);
+
+        vm.prank(buyer);
+        licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
+
+        uint256 royaltyAmount = 0.1 ether;
+        uint256 buyerClaimableBefore = paymentRouter._claimable(buyer);
+        uint256 creatorClaimableBefore = paymentRouter._claimable(creator);
+
+        vm.prank(alice);
+        licensing.payRoyalty{value: royaltyAmount}(licenseDeal);
+
+        uint256 expectedPlatformFee = (royaltyAmount * PLATFORM_FEE_BPS) / 10000;
+        uint256 expectedBuyerShare = royaltyAmount - expectedPlatformFee;
+        assertEq(paymentRouter._claimable(buyer) - buyerClaimableBefore, expectedBuyerShare);
+        assertEq(paymentRouter._claimable(creator), creatorClaimableBefore);
     }
 
     // ════════════════════════════════════════════════════════════════════
@@ -1051,14 +1107,15 @@ contract ContentLicensingTest is Test {
     }
 
     function test_getContentDealsPaginated() public {
-        // Create 3 deals
+        // Create 3 deals. Rent/license must precede exclusive BUY, which
+        // deactivates the listing.
         vm.startPrank(buyer);
-        licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
-
         uint256 rentCost = RENT_PRICE_PER_DAY * 7;
         licensing.rentContent{value: rentCost}(CONTENT_HASH, 7);
 
         licensing.licenseContent{value: LICENSE_FEE}(CONTENT_HASH, 30);
+
+        licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
         vm.stopPrank();
 
         // Get page 1 (offset=0, limit=2)
@@ -1108,14 +1165,14 @@ contract ContentLicensingTest is Test {
     }
 
     function test_multipleDealsForSameContent() public {
-        // Buy, rent, license on the same content
+        // Rent, license, then exclusive buy on the same content
         vm.startPrank(buyer);
-        uint256 d1 = licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
-
         uint256 rentCost = RENT_PRICE_PER_DAY * 7;
-        uint256 d2 = licensing.rentContent{value: rentCost}(CONTENT_HASH, 7);
+        uint256 d1 = licensing.rentContent{value: rentCost}(CONTENT_HASH, 7);
 
-        uint256 d3 = licensing.licenseContent{value: LICENSE_FEE}(CONTENT_HASH, 30);
+        uint256 d2 = licensing.licenseContent{value: LICENSE_FEE}(CONTENT_HASH, 30);
+
+        uint256 d3 = licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
         vm.stopPrank();
 
         assertEq(d1, 1);
