@@ -51,6 +51,7 @@ import {
   useWorldOverview,
   type WorldOverviewRow,
 } from '@/components/world/useTripoJob';
+import { pageHead } from '@/lib/page-head';
 
 /** The selected universe and character live in the URL, so links and reloads keep them. */
 const searchSchema = z.object({
@@ -59,6 +60,7 @@ const searchSchema = z.object({
 });
 
 export const Route = createFileRoute('/studio/characters')({
+  head: () => pageHead('Character studio', 'Turn characters into rigged, animated 3D models.'),
   component: CharacterStudioPage,
   validateSearch: searchSchema,
 });
