@@ -153,6 +153,8 @@ contract EpisodeNFT is
     {
         Episode storage ep = episodes[episodeId];
         if (!ep.active) revert EpisodeNotActive();
+        // Live RightsRegistry check: a freeze after listing must stop sales.
+        if (!rightsRegistry.isMonetizable(ep.contentHash)) revert ContentNotMonetizable();
         if (ep.maxSupply > 0 && ep.minted >= ep.maxSupply) revert MaxSupplyReached();
         uint256 mintPrice = ep.mintPrice;
         address creator = ep.creator;
