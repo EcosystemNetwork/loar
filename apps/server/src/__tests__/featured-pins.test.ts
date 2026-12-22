@@ -25,6 +25,16 @@ describe('withPinned (admin-featured content ahead of trending)', () => {
     expect(out.map((i) => i.id)).toEqual(['p1', 'p2', 'a']);
   });
 
+  it('shows a clip once when two docs share its media file', () => {
+    const clip = 'https://cdn.example/clip.mp4';
+    const out = withPinned(
+      [],
+      [item('gen', { mediaUrl: clip }), item('pub', { mediaUrl: clip }), item('other')],
+      10
+    );
+    expect(out.map((i) => i.id)).toEqual(['gen', 'other']);
+  });
+
   it('is pure trending when nothing is pinned', () => {
     expect(withPinned([], [item('a'), item('b')], 1).map((i) => i.id)).toEqual(['a']);
   });

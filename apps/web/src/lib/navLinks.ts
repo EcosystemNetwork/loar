@@ -37,7 +37,7 @@ export const signedOutLinks = [
   { to: '/discover', label: 'Discover' },
   { to: '/create', label: 'Create' },
   { to: '/wiki', label: 'Wiki' },
-  { to: '/world', label: '3D World' },
+  { to: '/pricing', label: 'Pricing' },
 ] as const satisfies readonly NavLink[];
 
 /** Signed-in users: the four jobs, in funnel order. */

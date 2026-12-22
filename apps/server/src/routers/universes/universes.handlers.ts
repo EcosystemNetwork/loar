@@ -6,6 +6,7 @@
  * remains 'cinematicUniverses' for data continuity.
  */
 import { db } from '../../lib/firebase';
+import { captureServerEvent } from '../../lib/analytics';
 import { randomUUID } from 'crypto';
 import { getSafeInfo } from '../../lib/safe-admin';
 import { TRPCError } from '@trpc/server';
@@ -90,6 +91,14 @@ export async function createUniverse(input: CreateUniverseInput) {
     };
 
     await collection().doc(id).set(data);
+
+    // Funnel step 2.
+    void captureServerEvent('universe:created', {
+      distinctId: data.creator,
+      universeId: id,
+      universeType,
+      chainNamespace: namespace,
+    });
 
     // Seeding failures are logged but must not silently break the onboarding flow.
     // Surface errors so callers know credits/config may need manual intervention.

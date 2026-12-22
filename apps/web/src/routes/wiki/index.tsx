@@ -80,6 +80,7 @@ import {
   type WikiTab,
   type WikiSort,
 } from '@/components/wiki/types';
+import { pageHead } from '@/lib/page-head';
 
 // Wiki entity/gallery lists rarely change mid-session. Caching for 5 minutes
 // makes tab switches back to a previously-viewed tab instant (no refetch),
@@ -1569,6 +1570,11 @@ const wikiSearchSchema = z.object({
 });
 
 export const Route = createFileRoute('/wiki/')({
+  head: () =>
+    pageHead(
+      'World encyclopedia',
+      'Characters, places and lore from every LOAR universe, kept in one canon wiki.'
+    ),
   component: WikiPage,
   validateSearch: wikiSearchSchema,
 });
