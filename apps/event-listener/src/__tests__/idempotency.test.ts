@@ -126,4 +126,47 @@ describe('writeCreationDoc', () => {
       name: 'Fresh',
     });
   });
+
+  it('clears unconfirmed on a later confirmed replay without resetting aggregates', async () => {
+    const store = createStore();
+    store.docs.set('universe-1', {
+      nodeCount: 4,
+      tokenAddress: '0xtoken',
+      _event: { unconfirmed: true, blockNumber: 123 },
+    });
+
+    await writeCreationDoc(
+      store.firestore,
+      store.ref as any,
+      {
+        nodeCount: 0,
+        tokenAddress: null,
+        _event: { unconfirmed: false, blockNumber: 123 },
+      },
+      { name: 'Fresh' }
+    );
+
+    expect(store.docs.get('universe-1')).toMatchObject({
+      nodeCount: 4,
+      tokenAddress: '0xtoken',
+      name: 'Fresh',
+      _event: { unconfirmed: false, blockNumber: 123 },
+    });
+  });
+
+  it('does not flip a confirmed creation doc back to unconfirmed', async () => {
+    const store = createStore();
+    store.docs.set('universe-1', {
+      nodeCount: 4,
+      _event: { unconfirmed: false, blockNumber: 123 },
+    });
+
+    await writeCreationDoc(store.firestore, store.ref as any, {
+      nodeCount: 0,
+      _event: { unconfirmed: true, blockNumber: 123 },
+    });
+
+    expect(store.docs.get('universe-1')._event.unconfirmed).toBe(false);
+    expect(store.docs.get('universe-1').nodeCount).toBe(4);
+  });
 });

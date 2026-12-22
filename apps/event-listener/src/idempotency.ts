@@ -44,7 +44,10 @@ export async function runClaimedAggregateMutation(
  * exist. Create-if-absent keeps the first write and leaves later state intact.
  *
  * When the document already exists, optional `immutablePatch` refreshes
- * creation metadata only — never aggregate or status fields.
+ * creation metadata only — never aggregate or status fields. The event
+ * envelope is also refreshed so a later confirmed replay can clear
+ * `_event.unconfirmed`; indexer reads hide unconfirmed docs by default.
+ * A confirmed envelope is never flipped back to unconfirmed.
  */
 export async function writeCreationDoc(
   firestore: Firestore,
@@ -58,8 +61,17 @@ export async function writeCreationDoc(
       tx.set(ref, data);
       return true;
     }
-    if (immutablePatch && Object.keys(immutablePatch).length > 0) {
-      tx.update(ref, immutablePatch);
+    const patch: FirebaseFirestore.DocumentData = { ...(immutablePatch ?? {}) };
+    const incomingEvent = data._event as EventEnvelope | undefined;
+    if (incomingEvent) {
+      const existingEvent = (snap.data() as { _event?: EventEnvelope } | undefined)?._event;
+      const existingConfirmed = existingEvent?.unconfirmed === false;
+      if (!existingConfirmed || incomingEvent.unconfirmed === false) {
+        patch._event = incomingEvent;
+      }
+    }
+    if (Object.keys(patch).length > 0) {
+      tx.update(ref, patch);
     }
     return false;
   });

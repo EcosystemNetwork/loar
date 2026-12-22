@@ -164,6 +164,37 @@ describe('creation-handler replay', () => {
     });
   });
 
+  it('confirmed UniverseCreated replay clears unconfirmed without resetting nodeCount', async () => {
+    const universe = '0x2222222222222222222222222222222222222222';
+    const creator = '0x3333333333333333333333333333333333333333';
+    const manager = '0x1111111111111111111111111111111111111111';
+    const readContract = vi
+      .fn()
+      .mockResolvedValueOnce('The Expanse')
+      .mockResolvedValueOnce('A space opera')
+      .mockResolvedValueOnce('ipfs://cover');
+
+    const first = ctx(manager, { universe, creator }, 1, readContract);
+    first.envelope = { ...first.envelope, unconfirmed: true };
+    await findHandler(universeManagerHandlers, 'UniverseCreated').run(first);
+
+    const universeId = scopedId(chainId, universe);
+    store.set(COLLECTIONS.universes, universeId, {
+      ...store.get(COLLECTIONS.universes, universeId),
+      nodeCount: 3,
+    });
+    expect(store.get(COLLECTIONS.universes, universeId)._event.unconfirmed).toBe(true);
+
+    await findHandler(universeManagerHandlers, 'UniverseCreated').run(
+      ctx(manager, { universe, creator }, 1, vi.fn().mockResolvedValue('The Expanse'))
+    );
+
+    expect(store.get(COLLECTIONS.universes, universeId)).toMatchObject({
+      nodeCount: 3,
+      _event: expect.objectContaining({ unconfirmed: false }),
+    });
+  });
+
   it('replayed NodeCreated does not restore nodeCount after UniverseCreated replay', async () => {
     const universe = '0x2222222222222222222222222222222222222222';
     const creator = '0x3333333333333333333333333333333333333333';
