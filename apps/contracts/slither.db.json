@@ -48,7 +48,7 @@
     "triage": "Intentional: caps derived from a bps share, rounding loss is negligible and safe."
   },
   {
-    "id": "d765154b56cf125cb499b1035dad84d101f57e7e9abdd682d9d25f43205359ad",
+    "id": "a04da6e6b05d22a782a5bb3b886ad7de511247dd9c9f3846c50dfa85ec9b539b",
     "check": "incorrect-equality",
     "description": "LoarSwapRouter._refundETH(address,uint256,uint256) (src/LoarSwapRouter.sol#332-339) uses a dangerous strict equality:",
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
