@@ -70,7 +70,7 @@ const CANON_MARKETPLACE_SUBMIT_ABI = [
 
 // ── Types ──────────────────────────────────────────────────────────────
 
-interface AgentContext {
+export interface AgentContext {
   agentId: string;
   createdByUid: string;
   universeId: string | null;
@@ -129,6 +129,69 @@ async function executeAgentEvmTx(input: AgentEvmTxInput): Promise<{ txHash: stri
 interface StepResult {
   output: Record<string, unknown>;
   creditsUsed: number;
+}
+
+export type PipelineStepHandler = (
+  input: Record<string, unknown>,
+  ctx: AgentContext
+) => Promise<StepResult>;
+
+/**
+ * Run a pipeline handler, then debit. Handler failures retry. A debit
+ * failure after a successful handler retries only the debit so a paid
+ * external action is never re-executed because billing threw.
+ */
+export async function runStepHandlerWithDebit(opts: {
+  handler: PipelineStepHandler;
+  input: Record<string, unknown>;
+  agentContext: AgentContext;
+  agentId: string;
+  maxAttempts: number;
+  deduct?: (agentId: string, amount: number) => Promise<unknown>;
+  sleep?: (ms: number) => Promise<void>;
+}): Promise<StepResult> {
+  const deduct = opts.deduct ?? deductAgentCredits;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+  let lastError: string | null = null;
+  let result: StepResult | null = null;
+
+  for (let attempt = 0; attempt < opts.maxAttempts; attempt++) {
+    try {
+      result = await opts.handler(opts.input, opts.agentContext);
+      lastError = null;
+      break;
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+      if (attempt < opts.maxAttempts - 1) {
+        await sleep(1000 * Math.pow(2, attempt));
+      }
+    }
+  }
+
+  if (lastError || !result) {
+    throw new Error(lastError || 'Unknown error');
+  }
+
+  if (result.creditsUsed > 0) {
+    let debitError: string | null = null;
+    for (let attempt = 0; attempt < opts.maxAttempts; attempt++) {
+      try {
+        await deduct(opts.agentId, result.creditsUsed);
+        debitError = null;
+        break;
+      } catch (err) {
+        debitError = err instanceof Error ? err.message : String(err);
+        if (attempt < opts.maxAttempts - 1) {
+          await sleep(1000 * Math.pow(2, attempt));
+        }
+      }
+    }
+    if (debitError) {
+      throw new Error(debitError);
+    }
+  }
+
+  return result;
 }
 
 // ── Action Registry ────────────────────────────────────────────────────
@@ -532,34 +595,26 @@ export async function executePipeline(
       error: null,
     });
 
-    // Execute with retry
+    // Execute with retry. Handler failures retry; a debit failure after a
+    // completed handler retries only the debit (see runStepHandlerWithDebit).
     let lastError: string | null = null;
     let result: StepResult | null = null;
     const maxAttempts = 1 + (step.retryCount || 0);
 
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      try {
-        const handler = ACTION_REGISTRY[step.action];
-        if (!handler) {
-          throw new Error(`Unknown action: ${step.action}`);
-        }
-
-        result = await handler(input, agentContext);
-
-        // Deduct credits if this step costs anything
-        if (result.creditsUsed > 0) {
-          await deductAgentCredits(agentContext.agentId, result.creditsUsed);
-        }
-
-        lastError = null;
-        break;
-      } catch (err) {
-        lastError = err instanceof Error ? err.message : String(err);
-        if (attempt < maxAttempts - 1) {
-          // Wait before retry (exponential backoff)
-          await new Promise((resolve) => setTimeout(resolve, 1000 * Math.pow(2, attempt)));
-        }
+    try {
+      const handler = ACTION_REGISTRY[step.action];
+      if (!handler) {
+        throw new Error(`Unknown action: ${step.action}`);
       }
+      result = await runStepHandlerWithDebit({
+        handler,
+        input,
+        agentContext,
+        agentId: agentContext.agentId,
+        maxAttempts,
+      });
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
     }
 
     if (lastError || !result) {

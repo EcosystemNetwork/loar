@@ -2,7 +2,7 @@
  * Subscriptions Router — Universe subscription management
  * Subscribe, manage tiers, check access, handle renewals
  */
-import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, publicProcedure, router, sessionProcedure } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { resolveActingUid, recordAgentCommission } from '../../services/agentAuth';
 import { claimTxHash, getSuccessfulTx } from '../../services/tx-verify';
@@ -28,7 +28,7 @@ const tierEnum = z.enum(['FREE', 'BASIC', 'PREMIUM', 'VIP']);
 export const subscriptionsRouter = router({
   // ---- Tier Config ----
 
-  configureTier: protectedProcedure
+  configureTier: sessionProcedure
     .input(
       z.object({
         universeId: z.string(),
@@ -81,7 +81,7 @@ export const subscriptionsRouter = router({
 
   // ---- Subscribe ----
 
-  subscribe: protectedProcedure
+  subscribe: sessionProcedure
     .input(
       z.object({
         universeId: z.string(),
@@ -207,7 +207,7 @@ export const subscriptionsRouter = router({
 
   // ---- Cancel ----
 
-  cancel: protectedProcedure
+  cancel: sessionProcedure
     .input(
       z.object({
         universeId: z.string(),
