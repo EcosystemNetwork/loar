@@ -40,6 +40,7 @@ import { hasScope } from '../lib/apiKeys';
 import { UniverseApiError, reasonOf } from '../services/universe-api/errors';
 import { isReplay } from '../services/universe-api/submissions';
 import { readCapped, resolveUploadType, storeUpload } from '../services/universe-api/uploads';
+import { assertUploadSafe, UploadBlockedError } from '../lib/upload-gate';
 import {
   SANDBOX_UPLOAD_MAX_BYTES,
   isSandbox,
@@ -374,6 +375,12 @@ universeApiRoutes.post('/:id/uploads', async (c) => {
     if (isSandbox(c.req.param('id') as string)) {
       // Checked and hashed, never stored.
       const bytes = await readCapped(c.req.raw.body, declared, SANDBOX_UPLOAD_MAX_BYTES);
+      await assertUploadSafe({
+        bytes,
+        declaredMime: type.mimeType,
+        uploaderUid: ctx.user.uid,
+        source: 'universe-api-sandbox-upload',
+      });
       const { url, hash } = sandboxFileUrl(bytes, type.filename);
       return c.json({ url, bytes: bytes.length, contentHash: hash, mimeType: type.mimeType }, 201);
     }
@@ -384,6 +391,12 @@ universeApiRoutes.post('/:id/uploads', async (c) => {
     );
     return c.json(stored, 201);
   } catch (err) {
+    if (err instanceof UploadBlockedError) {
+      return c.json(
+        { error: { code: err.code, message: err.message } },
+        err.code === 'CSAM_BLOCKED' ? 422 : 503
+      );
+    }
     return fail(c, err);
   }
 });

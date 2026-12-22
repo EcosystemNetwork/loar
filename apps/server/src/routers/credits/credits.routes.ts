@@ -14,6 +14,7 @@ import {
   protectedProcedure,
   publicProcedure,
   requirePermission,
+  sessionProcedure,
   router,
 } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
@@ -426,7 +427,7 @@ export async function grantCreditsInTxn(
 export const creditsRouter = router({
   // ── Balance ─────────────────────────────────────────────────────
 
-  getBalance: protectedProcedure.query(async ({ ctx }) => {
+  getBalance: protectedProcedure.use(requirePermission('credits.read')).query(async ({ ctx }) => {
     const doc = await creditsCol().doc(ctx.user.uid).get();
     if (!doc.exists) {
       return {
@@ -471,7 +472,7 @@ export const creditsRouter = router({
 
   // ── Purchase with Fiat / ETH / Crypto (35% margin) ─────────────
 
-  purchaseWithFiat: protectedProcedure
+  purchaseWithFiat: sessionProcedure
     .input(
       z
         .object({
@@ -618,7 +619,7 @@ export const creditsRouter = router({
 
   // ── Purchase with $LOAR — DISABLED for alpha launch ────────────
 
-  purchaseWithLoar: protectedProcedure
+  purchaseWithLoar: sessionProcedure
     .input(
       z.object({
         packageId: z.string(),
@@ -635,7 +636,7 @@ export const creditsRouter = router({
 
   // ── Purchase with LOAR Balance (reward credits → package credits) ──
 
-  purchaseWithBalance: protectedProcedure
+  purchaseWithBalance: sessionProcedure
     .input(
       z.object({
         packageId: z.string(),
@@ -919,6 +920,7 @@ export const creditsRouter = router({
   // ── History ─────────────────────────────────────────────────────
 
   getHistory: protectedProcedure
+    .use(requirePermission('credits.read'))
     .input(z.object({ limit: z.number().min(1).max(100).default(20) }))
     .query(async ({ input, ctx }) => {
       const snapshot = await creditTxCol()

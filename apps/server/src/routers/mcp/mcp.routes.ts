@@ -18,7 +18,7 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { isAdminAddress, protectedProcedure, router } from '../../lib/trpc';
+import { isAdminAddress, protectedProcedure, requirePermission, router } from '../../lib/trpc';
 import { getUniverse, getUniversesByCreator } from '../universes/universes.handlers';
 import { getEntity, getEntitiesByCreator } from '../entities/entities.handlers';
 import { db, firebaseAvailable } from '../../lib/firebase';
@@ -63,6 +63,7 @@ export const mcpRouter = router({
    * falling back to ctx.user.address).
    */
   'resources.list': protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(
       z.object({
         cursor: z.string().optional(),
@@ -179,6 +180,7 @@ export const mcpRouter = router({
    * (or public, for profiles).
    */
   'resources.read': protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(z.object({ uri: z.string() }))
     .query(async ({ input, ctx }) => {
       const parsed = parseUri(input.uri);

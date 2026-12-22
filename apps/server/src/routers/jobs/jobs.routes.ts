@@ -12,7 +12,7 @@
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { FieldValue } from 'firebase-admin/firestore';
-import { protectedProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, requirePermission, router } from '../../lib/trpc';
 import { db, firebaseAvailable } from '../../lib/firebase';
 import { logFailedRefund } from '../../lib/refund-audit';
 import { enqueueWebhook } from '../../lib/webhooks';
@@ -145,6 +145,7 @@ export const jobsRouter = router({
    * 5 generation collections by default; pass `kind` to skip probes.
    */
   status: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         jobId: z.string().min(1),
@@ -169,6 +170,7 @@ export const jobsRouter = router({
    * `status` field at safe points and skip remaining work.
    */
   cancel: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         jobId: z.string().min(1),
