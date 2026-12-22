@@ -62,6 +62,10 @@ export declare const LoarFeeLocker: {
     readonly '11155111': "0x965f5C192E38b86Fa4a79A561E695C48B1DC3582";
 };
 export type LoarFeeLockerChainId = keyof typeof LoarFeeLocker;
+export declare const LoarHookStaticFee: {
+    readonly '11155111': "0xF5b2676E0fbc7551ae3E38f25D87C941C5a968CC";
+};
+export type LoarHookStaticFeeChainId = keyof typeof LoarHookStaticFee;
 export declare const LoarLpLockerMultiple: {
     readonly '11155111': "0x7d30fd57e44aB0ca407D312976816E7052905E0A";
 };
@@ -120,6 +124,4 @@ export declare const UniverseTokenDeployer: {
 export type UniverseTokenDeployerChainId = keyof typeof UniverseTokenDeployer;
 export declare const StoryBounties: Record<string, `0x${string}`>;
 export type StoryBountiesChainId = keyof typeof StoryBounties;
-export declare const LoarHookStaticFee: Record<string, `0x${string}`>;
-export type LoarHookStaticFeeChainId = keyof typeof LoarHookStaticFee;
 //# sourceMappingURL=addresses.d.ts.map

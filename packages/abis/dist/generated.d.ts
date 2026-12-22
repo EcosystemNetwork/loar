@@ -4877,11 +4877,19 @@ export declare const contentLicensingAbi: readonly [{
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -18772,6 +18780,16 @@ export declare const slopMarketAbi: readonly [{
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -18786,6 +18804,20 @@ export declare const slopMarketAbi: readonly [{
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -19016,6 +19048,20 @@ export declare const slopMarketAbi: readonly [{
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -19134,6 +19180,21 @@ export declare const slopMarketAbi: readonly [{
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -19201,6 +19262,14 @@ export declare const slopMarketAbi: readonly [{
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -281677,11 +281746,19 @@ export declare const useContentLicensing_undefined_read: import("wagmi/codegen")
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -282690,11 +282767,19 @@ export declare const useContentLicensing_MaxDealsPerContent_read: import("wagmi/
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -283703,11 +283788,19 @@ export declare const useContentLicensing_MaxDurationDays_read: import("wagmi/cod
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -284716,11 +284809,19 @@ export declare const useContentLicensing_MaxFeeBps_read: import("wagmi/codegen")
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -285729,11 +285830,19 @@ export declare const useContentLicensing_MaxRentPricePerDay_read: import("wagmi/
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -286742,11 +286851,19 @@ export declare const useContentLicensing_UpgradeInterfaceVersion_read: import("w
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -287755,11 +287872,19 @@ export declare const useContentLicensing_ContentOwner_read: import("wagmi/codege
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -288768,11 +288893,19 @@ export declare const useContentLicensing_Deals_read: import("wagmi/codegen").Cre
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -289781,11 +289914,19 @@ export declare const useContentLicensing_GetContentDeals_read: import("wagmi/cod
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -290794,11 +290935,19 @@ export declare const useContentLicensing_GetContentDealsPaginated_read: import("
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -291807,11 +291956,19 @@ export declare const useContentLicensing_GetRegistration_read: import("wagmi/cod
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -292820,11 +292977,19 @@ export declare const useContentLicensing_HasAccess_read: import("wagmi/codegen")
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -293833,11 +293998,19 @@ export declare const useContentLicensing_HasAccessFast_read: import("wagmi/codeg
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -294846,11 +295019,19 @@ export declare const useContentLicensing_IsDealActive_read: import("wagmi/codege
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -295859,11 +296040,19 @@ export declare const useContentLicensing_NextDealId_read: import("wagmi/codegen"
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -296872,11 +297061,19 @@ export declare const useContentLicensing_Owner_read: import("wagmi/codegen").Cre
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -297885,11 +298082,19 @@ export declare const useContentLicensing_Paused_read: import("wagmi/codegen").Cr
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -298898,11 +299103,19 @@ export declare const useContentLicensing_PaymentRouter_read: import("wagmi/codeg
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -299911,11 +300124,19 @@ export declare const useContentLicensing_Platform_read: import("wagmi/codegen").
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -300924,11 +301145,19 @@ export declare const useContentLicensing_PlatformFeeBps_read: import("wagmi/code
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -301937,11 +302166,19 @@ export declare const useContentLicensing_ProxiableUuid_read: import("wagmi/codeg
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -302950,11 +303187,19 @@ export declare const useContentLicensing_Registrations_read: import("wagmi/codeg
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -303963,11 +304208,19 @@ export declare const useContentLicensing_RightsRegistry_read: import("wagmi/code
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -304976,11 +305229,19 @@ export declare const useContentLicensing_SplitRouter_read: import("wagmi/codegen
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -305989,11 +306250,19 @@ export declare const useContentLicensing_SplitToContent_read: import("wagmi/code
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -307002,11 +307271,19 @@ export declare const useContentLicensing_undefined_write: import("wagmi/codegen"
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -308015,11 +308292,19 @@ export declare const useContentLicensing_BuyContent_write: import("wagmi/codegen
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -309028,11 +309313,19 @@ export declare const useContentLicensing_CheckAccess_write: import("wagmi/codege
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -310041,11 +310334,19 @@ export declare const useContentLicensing_DeactivateContent_write: import("wagmi/
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -311054,11 +311355,19 @@ export declare const useContentLicensing_ExpireDeal_write: import("wagmi/codegen
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -312067,11 +312376,19 @@ export declare const useContentLicensing_ExpireDeals_write: import("wagmi/codege
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -313080,11 +313397,19 @@ export declare const useContentLicensing_Initialize_write: import("wagmi/codegen
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -314093,11 +314418,19 @@ export declare const useContentLicensing_LicenseContent_write: import("wagmi/cod
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -315106,11 +315439,19 @@ export declare const useContentLicensing_Pause_write: import("wagmi/codegen").Cr
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -316119,11 +316460,19 @@ export declare const useContentLicensing_PayRoyalty_write: import("wagmi/codegen
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -317132,11 +317481,19 @@ export declare const useContentLicensing_RegisterContent_write: import("wagmi/co
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -318145,11 +318502,19 @@ export declare const useContentLicensing_RenounceOwnership_write: import("wagmi/
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -319158,11 +319523,19 @@ export declare const useContentLicensing_RentContent_write: import("wagmi/codege
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -320171,11 +320544,19 @@ export declare const useContentLicensing_SetPlatformFee_write: import("wagmi/cod
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -321184,11 +321565,19 @@ export declare const useContentLicensing_TransferOwnership_write: import("wagmi/
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -322197,11 +322586,19 @@ export declare const useContentLicensing_Unpause_write: import("wagmi/codegen").
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -323210,11 +323607,19 @@ export declare const useContentLicensing_UpdatePricing_write: import("wagmi/code
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -324223,11 +324628,19 @@ export declare const useContentLicensing_UpgradeToAndCall_write: import("wagmi/c
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -325236,11 +325649,19 @@ export declare const useContentLicensing_undefined_simulate: import("wagmi/codeg
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -326249,11 +326670,19 @@ export declare const useContentLicensing_BuyContent_simulate: import("wagmi/code
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -327262,11 +327691,19 @@ export declare const useContentLicensing_CheckAccess_simulate: import("wagmi/cod
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -328275,11 +328712,19 @@ export declare const useContentLicensing_DeactivateContent_simulate: import("wag
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -329288,11 +329733,19 @@ export declare const useContentLicensing_ExpireDeal_simulate: import("wagmi/code
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -330301,11 +330754,19 @@ export declare const useContentLicensing_ExpireDeals_simulate: import("wagmi/cod
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -331314,11 +331775,19 @@ export declare const useContentLicensing_Initialize_simulate: import("wagmi/code
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -332327,11 +332796,19 @@ export declare const useContentLicensing_LicenseContent_simulate: import("wagmi/
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -333340,11 +333817,19 @@ export declare const useContentLicensing_Pause_simulate: import("wagmi/codegen")
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -334353,11 +334838,19 @@ export declare const useContentLicensing_PayRoyalty_simulate: import("wagmi/code
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -335366,11 +335859,19 @@ export declare const useContentLicensing_RegisterContent_simulate: import("wagmi
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -336379,11 +336880,19 @@ export declare const useContentLicensing_RenounceOwnership_simulate: import("wag
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -337392,11 +337901,19 @@ export declare const useContentLicensing_RentContent_simulate: import("wagmi/cod
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -338405,11 +338922,19 @@ export declare const useContentLicensing_SetPlatformFee_simulate: import("wagmi/
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -339418,11 +339943,19 @@ export declare const useContentLicensing_TransferOwnership_simulate: import("wag
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -340431,11 +340964,19 @@ export declare const useContentLicensing_Unpause_simulate: import("wagmi/codegen
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -341444,11 +341985,19 @@ export declare const useContentLicensing_UpdatePricing_simulate: import("wagmi/c
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -342457,11 +343006,19 @@ export declare const useContentLicensing_UpgradeToAndCall_simulate: import("wagm
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -343470,11 +344027,19 @@ export declare const useContentLicensing_undefined_watch: import("wagmi/codegen"
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -344483,11 +345048,19 @@ export declare const useContentLicensing_ContentBought_watch: import("wagmi/code
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -345496,11 +346069,19 @@ export declare const useContentLicensing_ContentDeactivated_watch: import("wagmi
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -346509,11 +347090,19 @@ export declare const useContentLicensing_ContentLicensed_watch: import("wagmi/co
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -347522,11 +348111,19 @@ export declare const useContentLicensing_ContentRegistered_watch: import("wagmi/
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -348535,11 +349132,19 @@ export declare const useContentLicensing_ContentRented_watch: import("wagmi/code
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -349548,11 +350153,19 @@ export declare const useContentLicensing_DealExpired_watch: import("wagmi/codege
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -350561,11 +351174,19 @@ export declare const useContentLicensing_Initialized_watch: import("wagmi/codege
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -351574,11 +352195,19 @@ export declare const useContentLicensing_OwnershipTransferred_watch: import("wag
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -352587,11 +353216,19 @@ export declare const useContentLicensing_Paused_watch: import("wagmi/codegen").C
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -353600,11 +354237,19 @@ export declare const useContentLicensing_PricingUpdated_watch: import("wagmi/cod
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -354613,11 +355258,19 @@ export declare const useContentLicensing_RoyaltyPaid_watch: import("wagmi/codege
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -355626,11 +356279,19 @@ export declare const useContentLicensing_Unpaused_watch: import("wagmi/codegen")
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -356639,11 +357300,19 @@ export declare const useContentLicensing_Upgraded_watch: import("wagmi/codegen")
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "AlreadySold";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "ContentNotActive";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "CreatorCannotBuy";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1149705,6 +1150374,16 @@ export declare const useSlopMarket_undefined_read: import("wagmi/codegen").Creat
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1149719,6 +1150398,20 @@ export declare const useSlopMarket_undefined_read: import("wagmi/codegen").Creat
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1149949,6 +1150642,20 @@ export declare const useSlopMarket_undefined_read: import("wagmi/codegen").Creat
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1150067,6 +1150774,21 @@ export declare const useSlopMarket_undefined_read: import("wagmi/codegen").Creat
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1150134,6 +1150856,14 @@ export declare const useSlopMarket_undefined_read: import("wagmi/codegen").Creat
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1150178,6 +1150908,16 @@ export declare const useSlopMarket_MaxFeeBps_read: import("wagmi/codegen").Creat
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1150192,6 +1150932,20 @@ export declare const useSlopMarket_MaxFeeBps_read: import("wagmi/codegen").Creat
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1150422,6 +1151176,20 @@ export declare const useSlopMarket_MaxFeeBps_read: import("wagmi/codegen").Creat
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1150540,6 +1151308,21 @@ export declare const useSlopMarket_MaxFeeBps_read: import("wagmi/codegen").Creat
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1150610,12 +1151393,554 @@ export declare const useSlopMarket_MaxFeeBps_read: import("wagmi/codegen").Creat
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "UnsupportedTokenStandard";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ZeroAddress";
 }], undefined, "MAX_FEE_BPS", "abi" | "functionName">;
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"MAX_ROYALTY_BPS"`
+ */
+export declare const useSlopMarket_MaxRoyaltyBps_read: import("wagmi/codegen").CreateUseReadContractReturnType<readonly [{
+    readonly type: "constructor";
+    readonly inputs: readonly [{
+        readonly name: "_platform";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_paymentRouter";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_rightsRegistry";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_platformFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_FEE_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "activeERC721Listing";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "buy";
+    readonly outputs: readonly [];
+    readonly stateMutability: "payable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "delist";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "getListing";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "struct SlopMarket.Listing";
+        readonly type: "tuple";
+        readonly components: readonly [{
+            readonly name: "seller";
+            readonly internalType: "address";
+            readonly type: "address";
+        }, {
+            readonly name: "tokenContract";
+            readonly internalType: "address";
+            readonly type: "address";
+        }, {
+            readonly name: "tokenId";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "standard";
+            readonly internalType: "enum SlopMarket.TokenStandard";
+            readonly type: "uint8";
+        }, {
+            readonly name: "amount";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "pricePerUnit";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "active";
+            readonly internalType: "bool";
+            readonly type: "bool";
+        }];
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "getSellerListings";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256[]";
+        readonly type: "uint256[]";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "contentHash";
+        readonly internalType: "bytes32";
+        readonly type: "bytes32";
+    }];
+    readonly name: "list";
+    readonly outputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "listings";
+    readonly outputs: readonly [{
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "standard";
+        readonly internalType: "enum SlopMarket.TokenStandard";
+        readonly type: "uint8";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "active";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "nextListingId";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "owner";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "paymentRouter";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "contract IPaymentRouter";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "platform";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "platformFeeBps";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "renounceOwnership";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "rightsRegistry";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "contract IRightsRegistry";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newRouter";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "setPaymentRouter";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly name: "setPlatformFee";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "transferOwnership";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }];
+    readonly name: "Delisted";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }, {
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "standard";
+        readonly internalType: "enum SlopMarket.TokenStandard";
+        readonly type: "uint8";
+        readonly indexed: false;
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }];
+    readonly name: "Listed";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "previousOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "newOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }];
+    readonly name: "OwnershipTransferred";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "newFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+        readonly indexed: false;
+    }];
+    readonly name: "PlatformFeeUpdated";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }, {
+        readonly name: "buyer";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "totalPaid";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }];
+    readonly name: "Sale";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "AlreadyListed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "FeeTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "InsufficientPayment";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "InvalidAmount";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ListingNotActive";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotApproved";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotEnoughStock";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotSeller";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotTokenOwner";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [{
+        readonly name: "owner";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "OwnableInvalidOwner";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [{
+        readonly name: "account";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "OwnableUnauthorizedAccount";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ReentrancyGuardReentrantCall";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RefundFailed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "UnsupportedTokenStandard";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ZeroAddress";
+}], undefined, "MAX_ROYALTY_BPS", "abi" | "functionName">;
 /**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"activeERC721Listing"`
  */
@@ -1150651,6 +1151976,16 @@ export declare const useSlopMarket_ActiveErc721Listing_read: import("wagmi/codeg
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1150665,6 +1152000,20 @@ export declare const useSlopMarket_ActiveErc721Listing_read: import("wagmi/codeg
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1150895,6 +1152244,20 @@ export declare const useSlopMarket_ActiveErc721Listing_read: import("wagmi/codeg
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1151013,6 +1152376,21 @@ export declare const useSlopMarket_ActiveErc721Listing_read: import("wagmi/codeg
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1151083,12 +1152461,554 @@ export declare const useSlopMarket_ActiveErc721Listing_read: import("wagmi/codeg
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "UnsupportedTokenStandard";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ZeroAddress";
 }], undefined, "activeERC721Listing", "abi" | "functionName">;
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"allowedTokenContracts"`
+ */
+export declare const useSlopMarket_AllowedTokenContracts_read: import("wagmi/codegen").CreateUseReadContractReturnType<readonly [{
+    readonly type: "constructor";
+    readonly inputs: readonly [{
+        readonly name: "_platform";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_paymentRouter";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_rightsRegistry";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_platformFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_FEE_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "activeERC721Listing";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "buy";
+    readonly outputs: readonly [];
+    readonly stateMutability: "payable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "delist";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "getListing";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "struct SlopMarket.Listing";
+        readonly type: "tuple";
+        readonly components: readonly [{
+            readonly name: "seller";
+            readonly internalType: "address";
+            readonly type: "address";
+        }, {
+            readonly name: "tokenContract";
+            readonly internalType: "address";
+            readonly type: "address";
+        }, {
+            readonly name: "tokenId";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "standard";
+            readonly internalType: "enum SlopMarket.TokenStandard";
+            readonly type: "uint8";
+        }, {
+            readonly name: "amount";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "pricePerUnit";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "active";
+            readonly internalType: "bool";
+            readonly type: "bool";
+        }];
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "getSellerListings";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256[]";
+        readonly type: "uint256[]";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "contentHash";
+        readonly internalType: "bytes32";
+        readonly type: "bytes32";
+    }];
+    readonly name: "list";
+    readonly outputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "listings";
+    readonly outputs: readonly [{
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "standard";
+        readonly internalType: "enum SlopMarket.TokenStandard";
+        readonly type: "uint8";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "active";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "nextListingId";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "owner";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "paymentRouter";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "contract IPaymentRouter";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "platform";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "platformFeeBps";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "renounceOwnership";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "rightsRegistry";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "contract IRightsRegistry";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newRouter";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "setPaymentRouter";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly name: "setPlatformFee";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "transferOwnership";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }];
+    readonly name: "Delisted";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }, {
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "standard";
+        readonly internalType: "enum SlopMarket.TokenStandard";
+        readonly type: "uint8";
+        readonly indexed: false;
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }];
+    readonly name: "Listed";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "previousOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "newOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }];
+    readonly name: "OwnershipTransferred";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "newFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+        readonly indexed: false;
+    }];
+    readonly name: "PlatformFeeUpdated";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }, {
+        readonly name: "buyer";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "totalPaid";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }];
+    readonly name: "Sale";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "AlreadyListed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "FeeTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "InsufficientPayment";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "InvalidAmount";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ListingNotActive";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotApproved";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotEnoughStock";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotSeller";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotTokenOwner";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [{
+        readonly name: "owner";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "OwnableInvalidOwner";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [{
+        readonly name: "account";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "OwnableUnauthorizedAccount";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ReentrancyGuardReentrantCall";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RefundFailed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "UnsupportedTokenStandard";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ZeroAddress";
+}], undefined, "allowedTokenContracts", "abi" | "functionName">;
 /**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"getListing"`
  */
@@ -1151124,6 +1153044,16 @@ export declare const useSlopMarket_GetListing_read: import("wagmi/codegen").Crea
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1151138,6 +1153068,20 @@ export declare const useSlopMarket_GetListing_read: import("wagmi/codegen").Crea
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1151368,6 +1153312,20 @@ export declare const useSlopMarket_GetListing_read: import("wagmi/codegen").Crea
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1151486,6 +1153444,21 @@ export declare const useSlopMarket_GetListing_read: import("wagmi/codegen").Crea
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1151553,6 +1153526,14 @@ export declare const useSlopMarket_GetListing_read: import("wagmi/codegen").Crea
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1151597,6 +1153578,16 @@ export declare const useSlopMarket_GetSellerListings_read: import("wagmi/codegen
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1151611,6 +1153602,20 @@ export declare const useSlopMarket_GetSellerListings_read: import("wagmi/codegen
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1151841,6 +1153846,20 @@ export declare const useSlopMarket_GetSellerListings_read: import("wagmi/codegen
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1151959,6 +1153978,21 @@ export declare const useSlopMarket_GetSellerListings_read: import("wagmi/codegen
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1152026,6 +1154060,14 @@ export declare const useSlopMarket_GetSellerListings_read: import("wagmi/codegen
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1152070,6 +1154112,16 @@ export declare const useSlopMarket_Listings_read: import("wagmi/codegen").Create
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1152084,6 +1154136,20 @@ export declare const useSlopMarket_Listings_read: import("wagmi/codegen").Create
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1152314,6 +1154380,20 @@ export declare const useSlopMarket_Listings_read: import("wagmi/codegen").Create
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1152432,6 +1154512,21 @@ export declare const useSlopMarket_Listings_read: import("wagmi/codegen").Create
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1152499,6 +1154594,14 @@ export declare const useSlopMarket_Listings_read: import("wagmi/codegen").Create
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1152543,6 +1154646,16 @@ export declare const useSlopMarket_NextListingId_read: import("wagmi/codegen").C
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1152557,6 +1154670,20 @@ export declare const useSlopMarket_NextListingId_read: import("wagmi/codegen").C
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1152787,6 +1154914,20 @@ export declare const useSlopMarket_NextListingId_read: import("wagmi/codegen").C
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1152905,6 +1155046,21 @@ export declare const useSlopMarket_NextListingId_read: import("wagmi/codegen").C
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1152972,6 +1155128,14 @@ export declare const useSlopMarket_NextListingId_read: import("wagmi/codegen").C
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1153016,6 +1155180,16 @@ export declare const useSlopMarket_Owner_read: import("wagmi/codegen").CreateUse
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1153030,6 +1155204,20 @@ export declare const useSlopMarket_Owner_read: import("wagmi/codegen").CreateUse
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1153260,6 +1155448,20 @@ export declare const useSlopMarket_Owner_read: import("wagmi/codegen").CreateUse
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1153378,6 +1155580,21 @@ export declare const useSlopMarket_Owner_read: import("wagmi/codegen").CreateUse
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1153445,6 +1155662,14 @@ export declare const useSlopMarket_Owner_read: import("wagmi/codegen").CreateUse
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1153489,6 +1155714,16 @@ export declare const useSlopMarket_PaymentRouter_read: import("wagmi/codegen").C
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1153503,6 +1155738,20 @@ export declare const useSlopMarket_PaymentRouter_read: import("wagmi/codegen").C
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1153733,6 +1155982,20 @@ export declare const useSlopMarket_PaymentRouter_read: import("wagmi/codegen").C
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1153851,6 +1156114,21 @@ export declare const useSlopMarket_PaymentRouter_read: import("wagmi/codegen").C
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1153918,6 +1156196,14 @@ export declare const useSlopMarket_PaymentRouter_read: import("wagmi/codegen").C
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1153962,6 +1156248,16 @@ export declare const useSlopMarket_Platform_read: import("wagmi/codegen").Create
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1153976,6 +1156272,20 @@ export declare const useSlopMarket_Platform_read: import("wagmi/codegen").Create
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1154206,6 +1156516,20 @@ export declare const useSlopMarket_Platform_read: import("wagmi/codegen").Create
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1154324,6 +1156648,21 @@ export declare const useSlopMarket_Platform_read: import("wagmi/codegen").Create
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1154391,6 +1156730,14 @@ export declare const useSlopMarket_Platform_read: import("wagmi/codegen").Create
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1154435,6 +1156782,16 @@ export declare const useSlopMarket_PlatformFeeBps_read: import("wagmi/codegen").
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1154449,6 +1156806,20 @@ export declare const useSlopMarket_PlatformFeeBps_read: import("wagmi/codegen").
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1154679,6 +1157050,20 @@ export declare const useSlopMarket_PlatformFeeBps_read: import("wagmi/codegen").
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1154797,6 +1157182,21 @@ export declare const useSlopMarket_PlatformFeeBps_read: import("wagmi/codegen").
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1154864,6 +1157264,14 @@ export declare const useSlopMarket_PlatformFeeBps_read: import("wagmi/codegen").
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1154908,6 +1157316,16 @@ export declare const useSlopMarket_RightsRegistry_read: import("wagmi/codegen").
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1154922,6 +1157340,20 @@ export declare const useSlopMarket_RightsRegistry_read: import("wagmi/codegen").
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1155152,6 +1157584,20 @@ export declare const useSlopMarket_RightsRegistry_read: import("wagmi/codegen").
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1155270,6 +1157716,21 @@ export declare const useSlopMarket_RightsRegistry_read: import("wagmi/codegen").
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1155337,6 +1157798,14 @@ export declare const useSlopMarket_RightsRegistry_read: import("wagmi/codegen").
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1155381,6 +1157850,16 @@ export declare const useSlopMarket_undefined_write: import("wagmi/codegen").Crea
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1155395,6 +1157874,20 @@ export declare const useSlopMarket_undefined_write: import("wagmi/codegen").Crea
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1155625,6 +1158118,20 @@ export declare const useSlopMarket_undefined_write: import("wagmi/codegen").Crea
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1155743,6 +1158250,21 @@ export declare const useSlopMarket_undefined_write: import("wagmi/codegen").Crea
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1155810,6 +1158332,14 @@ export declare const useSlopMarket_undefined_write: import("wagmi/codegen").Crea
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1155854,6 +1158384,16 @@ export declare const useSlopMarket_Buy_write: import("wagmi/codegen").CreateUseW
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1155868,6 +1158408,20 @@ export declare const useSlopMarket_Buy_write: import("wagmi/codegen").CreateUseW
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1156098,6 +1158652,20 @@ export declare const useSlopMarket_Buy_write: import("wagmi/codegen").CreateUseW
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1156216,6 +1158784,21 @@ export declare const useSlopMarket_Buy_write: import("wagmi/codegen").CreateUseW
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1156283,6 +1158866,14 @@ export declare const useSlopMarket_Buy_write: import("wagmi/codegen").CreateUseW
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1156327,6 +1158918,16 @@ export declare const useSlopMarket_Delist_write: import("wagmi/codegen").CreateU
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1156341,6 +1158942,20 @@ export declare const useSlopMarket_Delist_write: import("wagmi/codegen").CreateU
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1156571,6 +1159186,20 @@ export declare const useSlopMarket_Delist_write: import("wagmi/codegen").CreateU
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1156689,6 +1159318,21 @@ export declare const useSlopMarket_Delist_write: import("wagmi/codegen").CreateU
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1156756,6 +1159400,14 @@ export declare const useSlopMarket_Delist_write: import("wagmi/codegen").CreateU
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1156800,6 +1159452,16 @@ export declare const useSlopMarket_List_write: import("wagmi/codegen").CreateUse
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1156814,6 +1159476,20 @@ export declare const useSlopMarket_List_write: import("wagmi/codegen").CreateUse
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1157044,6 +1159720,20 @@ export declare const useSlopMarket_List_write: import("wagmi/codegen").CreateUse
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1157162,6 +1159852,21 @@ export declare const useSlopMarket_List_write: import("wagmi/codegen").CreateUse
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1157229,6 +1159934,14 @@ export declare const useSlopMarket_List_write: import("wagmi/codegen").CreateUse
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1157273,6 +1159986,16 @@ export declare const useSlopMarket_RenounceOwnership_write: import("wagmi/codege
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1157287,6 +1160010,20 @@ export declare const useSlopMarket_RenounceOwnership_write: import("wagmi/codege
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1157517,6 +1160254,20 @@ export declare const useSlopMarket_RenounceOwnership_write: import("wagmi/codege
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1157635,6 +1160386,21 @@ export declare const useSlopMarket_RenounceOwnership_write: import("wagmi/codege
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1157702,6 +1160468,14 @@ export declare const useSlopMarket_RenounceOwnership_write: import("wagmi/codege
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1157746,6 +1160520,16 @@ export declare const useSlopMarket_SetPaymentRouter_write: import("wagmi/codegen
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1157760,6 +1160544,20 @@ export declare const useSlopMarket_SetPaymentRouter_write: import("wagmi/codegen
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1157990,6 +1160788,20 @@ export declare const useSlopMarket_SetPaymentRouter_write: import("wagmi/codegen
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1158108,6 +1160920,21 @@ export declare const useSlopMarket_SetPaymentRouter_write: import("wagmi/codegen
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1158178,12 +1161005,554 @@ export declare const useSlopMarket_SetPaymentRouter_write: import("wagmi/codegen
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "UnsupportedTokenStandard";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ZeroAddress";
 }], undefined, "setPaymentRouter">;
+/**
+ * Wraps __{@link useWriteContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"setAllowedTokenContract"`
+ */
+export declare const useSlopMarket_SetAllowedTokenContract_write: import("wagmi/codegen").CreateUseWriteContractReturnType<readonly [{
+    readonly type: "constructor";
+    readonly inputs: readonly [{
+        readonly name: "_platform";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_paymentRouter";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_rightsRegistry";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_platformFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_FEE_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "activeERC721Listing";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "buy";
+    readonly outputs: readonly [];
+    readonly stateMutability: "payable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "delist";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "getListing";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "struct SlopMarket.Listing";
+        readonly type: "tuple";
+        readonly components: readonly [{
+            readonly name: "seller";
+            readonly internalType: "address";
+            readonly type: "address";
+        }, {
+            readonly name: "tokenContract";
+            readonly internalType: "address";
+            readonly type: "address";
+        }, {
+            readonly name: "tokenId";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "standard";
+            readonly internalType: "enum SlopMarket.TokenStandard";
+            readonly type: "uint8";
+        }, {
+            readonly name: "amount";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "pricePerUnit";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "active";
+            readonly internalType: "bool";
+            readonly type: "bool";
+        }];
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "getSellerListings";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256[]";
+        readonly type: "uint256[]";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "contentHash";
+        readonly internalType: "bytes32";
+        readonly type: "bytes32";
+    }];
+    readonly name: "list";
+    readonly outputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "listings";
+    readonly outputs: readonly [{
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "standard";
+        readonly internalType: "enum SlopMarket.TokenStandard";
+        readonly type: "uint8";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "active";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "nextListingId";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "owner";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "paymentRouter";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "contract IPaymentRouter";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "platform";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "platformFeeBps";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "renounceOwnership";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "rightsRegistry";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "contract IRightsRegistry";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newRouter";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "setPaymentRouter";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly name: "setPlatformFee";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "transferOwnership";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }];
+    readonly name: "Delisted";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }, {
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "standard";
+        readonly internalType: "enum SlopMarket.TokenStandard";
+        readonly type: "uint8";
+        readonly indexed: false;
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }];
+    readonly name: "Listed";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "previousOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "newOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }];
+    readonly name: "OwnershipTransferred";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "newFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+        readonly indexed: false;
+    }];
+    readonly name: "PlatformFeeUpdated";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }, {
+        readonly name: "buyer";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "totalPaid";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }];
+    readonly name: "Sale";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "AlreadyListed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "FeeTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "InsufficientPayment";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "InvalidAmount";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ListingNotActive";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotApproved";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotEnoughStock";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotSeller";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotTokenOwner";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [{
+        readonly name: "owner";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "OwnableInvalidOwner";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [{
+        readonly name: "account";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "OwnableUnauthorizedAccount";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ReentrancyGuardReentrantCall";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RefundFailed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "UnsupportedTokenStandard";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ZeroAddress";
+}], undefined, "setAllowedTokenContract">;
 /**
  * Wraps __{@link useWriteContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"setPlatformFee"`
  */
@@ -1158219,6 +1161588,16 @@ export declare const useSlopMarket_SetPlatformFee_write: import("wagmi/codegen")
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1158233,6 +1161612,20 @@ export declare const useSlopMarket_SetPlatformFee_write: import("wagmi/codegen")
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1158463,6 +1161856,20 @@ export declare const useSlopMarket_SetPlatformFee_write: import("wagmi/codegen")
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1158581,6 +1161988,21 @@ export declare const useSlopMarket_SetPlatformFee_write: import("wagmi/codegen")
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1158648,6 +1162070,14 @@ export declare const useSlopMarket_SetPlatformFee_write: import("wagmi/codegen")
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1158692,6 +1162122,16 @@ export declare const useSlopMarket_TransferOwnership_write: import("wagmi/codege
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1158706,6 +1162146,20 @@ export declare const useSlopMarket_TransferOwnership_write: import("wagmi/codege
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1158936,6 +1162390,20 @@ export declare const useSlopMarket_TransferOwnership_write: import("wagmi/codege
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1159054,6 +1162522,21 @@ export declare const useSlopMarket_TransferOwnership_write: import("wagmi/codege
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1159121,6 +1162604,14 @@ export declare const useSlopMarket_TransferOwnership_write: import("wagmi/codege
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1159165,6 +1162656,16 @@ export declare const useSlopMarket_undefined_simulate: import("wagmi/codegen").C
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1159179,6 +1162680,20 @@ export declare const useSlopMarket_undefined_simulate: import("wagmi/codegen").C
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1159409,6 +1162924,20 @@ export declare const useSlopMarket_undefined_simulate: import("wagmi/codegen").C
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1159527,6 +1163056,21 @@ export declare const useSlopMarket_undefined_simulate: import("wagmi/codegen").C
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1159594,6 +1163138,14 @@ export declare const useSlopMarket_undefined_simulate: import("wagmi/codegen").C
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1159638,6 +1163190,16 @@ export declare const useSlopMarket_Buy_simulate: import("wagmi/codegen").CreateU
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1159652,6 +1163214,20 @@ export declare const useSlopMarket_Buy_simulate: import("wagmi/codegen").CreateU
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1159882,6 +1163458,20 @@ export declare const useSlopMarket_Buy_simulate: import("wagmi/codegen").CreateU
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1160000,6 +1163590,21 @@ export declare const useSlopMarket_Buy_simulate: import("wagmi/codegen").CreateU
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1160067,6 +1163672,14 @@ export declare const useSlopMarket_Buy_simulate: import("wagmi/codegen").CreateU
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1160111,6 +1163724,16 @@ export declare const useSlopMarket_Delist_simulate: import("wagmi/codegen").Crea
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1160125,6 +1163748,20 @@ export declare const useSlopMarket_Delist_simulate: import("wagmi/codegen").Crea
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1160355,6 +1163992,20 @@ export declare const useSlopMarket_Delist_simulate: import("wagmi/codegen").Crea
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1160473,6 +1164124,21 @@ export declare const useSlopMarket_Delist_simulate: import("wagmi/codegen").Crea
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1160540,6 +1164206,14 @@ export declare const useSlopMarket_Delist_simulate: import("wagmi/codegen").Crea
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1160584,6 +1164258,16 @@ export declare const useSlopMarket_List_simulate: import("wagmi/codegen").Create
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1160598,6 +1164282,20 @@ export declare const useSlopMarket_List_simulate: import("wagmi/codegen").Create
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1160828,6 +1164526,20 @@ export declare const useSlopMarket_List_simulate: import("wagmi/codegen").Create
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1160946,6 +1164658,21 @@ export declare const useSlopMarket_List_simulate: import("wagmi/codegen").Create
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1161013,6 +1164740,14 @@ export declare const useSlopMarket_List_simulate: import("wagmi/codegen").Create
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1161057,6 +1164792,16 @@ export declare const useSlopMarket_RenounceOwnership_simulate: import("wagmi/cod
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1161071,6 +1164816,20 @@ export declare const useSlopMarket_RenounceOwnership_simulate: import("wagmi/cod
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1161301,6 +1165060,20 @@ export declare const useSlopMarket_RenounceOwnership_simulate: import("wagmi/cod
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1161419,6 +1165192,21 @@ export declare const useSlopMarket_RenounceOwnership_simulate: import("wagmi/cod
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1161486,6 +1165274,14 @@ export declare const useSlopMarket_RenounceOwnership_simulate: import("wagmi/cod
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1161530,6 +1165326,16 @@ export declare const useSlopMarket_SetPaymentRouter_simulate: import("wagmi/code
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1161544,6 +1165350,20 @@ export declare const useSlopMarket_SetPaymentRouter_simulate: import("wagmi/code
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1161774,6 +1165594,20 @@ export declare const useSlopMarket_SetPaymentRouter_simulate: import("wagmi/code
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1161892,6 +1165726,21 @@ export declare const useSlopMarket_SetPaymentRouter_simulate: import("wagmi/code
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1161962,12 +1165811,554 @@ export declare const useSlopMarket_SetPaymentRouter_simulate: import("wagmi/code
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "UnsupportedTokenStandard";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ZeroAddress";
 }], undefined, "setPaymentRouter">;
+/**
+ * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"setAllowedTokenContract"`
+ */
+export declare const useSlopMarket_SetAllowedTokenContract_simulate: import("wagmi/codegen").CreateUseSimulateContractReturnType<readonly [{
+    readonly type: "constructor";
+    readonly inputs: readonly [{
+        readonly name: "_platform";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_paymentRouter";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_rightsRegistry";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_platformFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_FEE_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "activeERC721Listing";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "buy";
+    readonly outputs: readonly [];
+    readonly stateMutability: "payable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "delist";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "getListing";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "struct SlopMarket.Listing";
+        readonly type: "tuple";
+        readonly components: readonly [{
+            readonly name: "seller";
+            readonly internalType: "address";
+            readonly type: "address";
+        }, {
+            readonly name: "tokenContract";
+            readonly internalType: "address";
+            readonly type: "address";
+        }, {
+            readonly name: "tokenId";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "standard";
+            readonly internalType: "enum SlopMarket.TokenStandard";
+            readonly type: "uint8";
+        }, {
+            readonly name: "amount";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "pricePerUnit";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "active";
+            readonly internalType: "bool";
+            readonly type: "bool";
+        }];
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "getSellerListings";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256[]";
+        readonly type: "uint256[]";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "contentHash";
+        readonly internalType: "bytes32";
+        readonly type: "bytes32";
+    }];
+    readonly name: "list";
+    readonly outputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "listings";
+    readonly outputs: readonly [{
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "standard";
+        readonly internalType: "enum SlopMarket.TokenStandard";
+        readonly type: "uint8";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "active";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "nextListingId";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "owner";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "paymentRouter";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "contract IPaymentRouter";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "platform";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "platformFeeBps";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "renounceOwnership";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "rightsRegistry";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "contract IRightsRegistry";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newRouter";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "setPaymentRouter";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly name: "setPlatformFee";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "transferOwnership";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }];
+    readonly name: "Delisted";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }, {
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "standard";
+        readonly internalType: "enum SlopMarket.TokenStandard";
+        readonly type: "uint8";
+        readonly indexed: false;
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }];
+    readonly name: "Listed";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "previousOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "newOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }];
+    readonly name: "OwnershipTransferred";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "newFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+        readonly indexed: false;
+    }];
+    readonly name: "PlatformFeeUpdated";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }, {
+        readonly name: "buyer";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "totalPaid";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }];
+    readonly name: "Sale";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "AlreadyListed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "FeeTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "InsufficientPayment";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "InvalidAmount";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ListingNotActive";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotApproved";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotEnoughStock";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotSeller";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotTokenOwner";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [{
+        readonly name: "owner";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "OwnableInvalidOwner";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [{
+        readonly name: "account";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "OwnableUnauthorizedAccount";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ReentrancyGuardReentrantCall";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RefundFailed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "UnsupportedTokenStandard";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ZeroAddress";
+}], undefined, "setAllowedTokenContract">;
 /**
  * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"setPlatformFee"`
  */
@@ -1162003,6 +1166394,16 @@ export declare const useSlopMarket_SetPlatformFee_simulate: import("wagmi/codege
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1162017,6 +1166418,20 @@ export declare const useSlopMarket_SetPlatformFee_simulate: import("wagmi/codege
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1162247,6 +1166662,20 @@ export declare const useSlopMarket_SetPlatformFee_simulate: import("wagmi/codege
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1162365,6 +1166794,21 @@ export declare const useSlopMarket_SetPlatformFee_simulate: import("wagmi/codege
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1162432,6 +1166876,14 @@ export declare const useSlopMarket_SetPlatformFee_simulate: import("wagmi/codege
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1162476,6 +1166928,16 @@ export declare const useSlopMarket_TransferOwnership_simulate: import("wagmi/cod
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1162490,6 +1166952,20 @@ export declare const useSlopMarket_TransferOwnership_simulate: import("wagmi/cod
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1162720,6 +1167196,20 @@ export declare const useSlopMarket_TransferOwnership_simulate: import("wagmi/cod
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1162838,6 +1167328,21 @@ export declare const useSlopMarket_TransferOwnership_simulate: import("wagmi/cod
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1162905,6 +1167410,14 @@ export declare const useSlopMarket_TransferOwnership_simulate: import("wagmi/cod
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1162949,6 +1167462,16 @@ export declare const useSlopMarket_undefined_watch: import("wagmi/codegen").Crea
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1162963,6 +1167486,20 @@ export declare const useSlopMarket_undefined_watch: import("wagmi/codegen").Crea
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1163193,6 +1167730,20 @@ export declare const useSlopMarket_undefined_watch: import("wagmi/codegen").Crea
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1163311,6 +1167862,21 @@ export declare const useSlopMarket_undefined_watch: import("wagmi/codegen").Crea
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1163378,6 +1167944,14 @@ export declare const useSlopMarket_undefined_watch: import("wagmi/codegen").Crea
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1163422,6 +1167996,16 @@ export declare const useSlopMarket_Delisted_watch: import("wagmi/codegen").Creat
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1163436,6 +1168020,20 @@ export declare const useSlopMarket_Delisted_watch: import("wagmi/codegen").Creat
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1163666,6 +1168264,20 @@ export declare const useSlopMarket_Delisted_watch: import("wagmi/codegen").Creat
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1163784,6 +1168396,21 @@ export declare const useSlopMarket_Delisted_watch: import("wagmi/codegen").Creat
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1163851,6 +1168478,14 @@ export declare const useSlopMarket_Delisted_watch: import("wagmi/codegen").Creat
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1163895,6 +1168530,16 @@ export declare const useSlopMarket_Listed_watch: import("wagmi/codegen").CreateU
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1163909,6 +1168554,20 @@ export declare const useSlopMarket_Listed_watch: import("wagmi/codegen").CreateU
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1164139,6 +1168798,20 @@ export declare const useSlopMarket_Listed_watch: import("wagmi/codegen").CreateU
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1164257,6 +1168930,21 @@ export declare const useSlopMarket_Listed_watch: import("wagmi/codegen").CreateU
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1164324,6 +1169012,14 @@ export declare const useSlopMarket_Listed_watch: import("wagmi/codegen").CreateU
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1164368,6 +1169064,16 @@ export declare const useSlopMarket_OwnershipTransferred_watch: import("wagmi/cod
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1164382,6 +1169088,20 @@ export declare const useSlopMarket_OwnershipTransferred_watch: import("wagmi/cod
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1164612,6 +1169332,20 @@ export declare const useSlopMarket_OwnershipTransferred_watch: import("wagmi/cod
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1164730,6 +1169464,21 @@ export declare const useSlopMarket_OwnershipTransferred_watch: import("wagmi/cod
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1164797,6 +1169546,14 @@ export declare const useSlopMarket_OwnershipTransferred_watch: import("wagmi/cod
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1164841,6 +1169598,16 @@ export declare const useSlopMarket_PlatformFeeUpdated_watch: import("wagmi/codeg
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1164855,6 +1169622,20 @@ export declare const useSlopMarket_PlatformFeeUpdated_watch: import("wagmi/codeg
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1165085,6 +1169866,20 @@ export declare const useSlopMarket_PlatformFeeUpdated_watch: import("wagmi/codeg
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1165203,6 +1169998,21 @@ export declare const useSlopMarket_PlatformFeeUpdated_watch: import("wagmi/codeg
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1165270,6 +1170080,14 @@ export declare const useSlopMarket_PlatformFeeUpdated_watch: import("wagmi/codeg
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
@@ -1165314,6 +1170132,16 @@ export declare const useSlopMarket_Sale_watch: import("wagmi/codegen").CreateUse
     readonly stateMutability: "view";
 }, {
     readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
     readonly inputs: readonly [{
         readonly name: "";
         readonly internalType: "address";
@@ -1165328,6 +1170156,20 @@ export declare const useSlopMarket_Sale_watch: import("wagmi/codegen").CreateUse
         readonly name: "";
         readonly internalType: "uint256";
         readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
     }];
     readonly stateMutability: "view";
 }, {
@@ -1165558,6 +1170400,20 @@ export declare const useSlopMarket_Sale_watch: import("wagmi/codegen").CreateUse
 }, {
     readonly type: "function";
     readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
         readonly name: "newFeeBps";
         readonly internalType: "uint16";
         readonly type: "uint16";
@@ -1165676,6 +1170532,21 @@ export declare const useSlopMarket_Sale_watch: import("wagmi/codegen").CreateUse
     }];
     readonly name: "Sale";
 }, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "AlreadyListed";
@@ -1165746,12 +1170617,554 @@ export declare const useSlopMarket_Sale_watch: import("wagmi/codegen").CreateUse
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
     readonly name: "UnsupportedTokenStandard";
 }, {
     readonly type: "error";
     readonly inputs: readonly [];
     readonly name: "ZeroAddress";
 }], undefined, "Sale", "abi" | "eventName">;
+/**
+ * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link slopMarketAbi}__ and `eventName` set to `"TokenContractAllowlistUpdated"`
+ */
+export declare const useSlopMarket_TokenContractAllowlistUpdated_watch: import("wagmi/codegen").CreateUseWatchContractEventReturnType<readonly [{
+    readonly type: "constructor";
+    readonly inputs: readonly [{
+        readonly name: "_platform";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_paymentRouter";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_rightsRegistry";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "_platformFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_FEE_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "MAX_ROYALTY_BPS";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "activeERC721Listing";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "allowedTokenContracts";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "buy";
+    readonly outputs: readonly [];
+    readonly stateMutability: "payable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "delist";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "getListing";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "struct SlopMarket.Listing";
+        readonly type: "tuple";
+        readonly components: readonly [{
+            readonly name: "seller";
+            readonly internalType: "address";
+            readonly type: "address";
+        }, {
+            readonly name: "tokenContract";
+            readonly internalType: "address";
+            readonly type: "address";
+        }, {
+            readonly name: "tokenId";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "standard";
+            readonly internalType: "enum SlopMarket.TokenStandard";
+            readonly type: "uint8";
+        }, {
+            readonly name: "amount";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "pricePerUnit";
+            readonly internalType: "uint256";
+            readonly type: "uint256";
+        }, {
+            readonly name: "active";
+            readonly internalType: "bool";
+            readonly type: "bool";
+        }];
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "getSellerListings";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256[]";
+        readonly type: "uint256[]";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "contentHash";
+        readonly internalType: "bytes32";
+        readonly type: "bytes32";
+    }];
+    readonly name: "list";
+    readonly outputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly name: "listings";
+    readonly outputs: readonly [{
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "standard";
+        readonly internalType: "enum SlopMarket.TokenStandard";
+        readonly type: "uint8";
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }, {
+        readonly name: "active";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "nextListingId";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "owner";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "paymentRouter";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "contract IPaymentRouter";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "platform";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "platformFeeBps";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "renounceOwnership";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [];
+    readonly name: "rightsRegistry";
+    readonly outputs: readonly [{
+        readonly name: "";
+        readonly internalType: "contract IRightsRegistry";
+        readonly type: "address";
+    }];
+    readonly stateMutability: "view";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newRouter";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "setPaymentRouter";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+    }];
+    readonly name: "setAllowedTokenContract";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+    }];
+    readonly name: "setPlatformFee";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "function";
+    readonly inputs: readonly [{
+        readonly name: "newOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "transferOwnership";
+    readonly outputs: readonly [];
+    readonly stateMutability: "nonpayable";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }];
+    readonly name: "Delisted";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }, {
+        readonly name: "seller";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "tokenId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "standard";
+        readonly internalType: "enum SlopMarket.TokenStandard";
+        readonly type: "uint8";
+        readonly indexed: false;
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "pricePerUnit";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }];
+    readonly name: "Listed";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "previousOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "newOwner";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }];
+    readonly name: "OwnershipTransferred";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "newFeeBps";
+        readonly internalType: "uint16";
+        readonly type: "uint16";
+        readonly indexed: false;
+    }];
+    readonly name: "PlatformFeeUpdated";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "listingId";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: true;
+    }, {
+        readonly name: "buyer";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "amount";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }, {
+        readonly name: "totalPaid";
+        readonly internalType: "uint256";
+        readonly type: "uint256";
+        readonly indexed: false;
+    }];
+    readonly name: "Sale";
+}, {
+    readonly type: "event";
+    readonly anonymous: false;
+    readonly inputs: readonly [{
+        readonly name: "tokenContract";
+        readonly internalType: "address";
+        readonly type: "address";
+        readonly indexed: true;
+    }, {
+        readonly name: "allowed";
+        readonly internalType: "bool";
+        readonly type: "bool";
+        readonly indexed: false;
+    }];
+    readonly name: "TokenContractAllowlistUpdated";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "AlreadyListed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ContentNotMonetizable";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "FeeTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "InsufficientPayment";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "InvalidAmount";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ListingNotActive";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotApproved";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotEnoughStock";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotSeller";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "NotTokenOwner";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [{
+        readonly name: "owner";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "OwnableInvalidOwner";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [{
+        readonly name: "account";
+        readonly internalType: "address";
+        readonly type: "address";
+    }];
+    readonly name: "OwnableUnauthorizedAccount";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ReentrancyGuardReentrantCall";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RefundFailed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyExceedsPrice";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "RoyaltyTooHigh";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "TokenContractNotAllowed";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "UnsupportedTokenStandard";
+}, {
+    readonly type: "error";
+    readonly inputs: readonly [];
+    readonly name: "ZeroAddress";
+}], undefined, "TokenContractAllowlistUpdated", "abi" | "eventName">;
 /**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link splitRouterAbi}__
  */
