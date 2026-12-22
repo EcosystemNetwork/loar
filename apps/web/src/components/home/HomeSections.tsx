@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { HomeEpisodeVideo } from '@/components/home/HomeEpisodeVideo';
+import { PromptBar } from '@/components/home/PromptBar';
 import { SmartImage } from '@/components/SmartImage';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 
@@ -333,7 +334,7 @@ export function HeroSkeleton() {
 /** How long each featured universe holds the billboard. */
 const HERO_SLIDE_MS = 8000;
 
-function usePrefersReducedMotion() {
+export function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(
     () =>
       typeof window !== 'undefined' &&
@@ -835,7 +836,7 @@ export function ActivityTicker({
  * when no canon episodes exist yet — universes with raw nodes are still shown
  * via the universe-card rails below.
  * ────────────────────────────────────────── */
-type FeedEpisode = {
+export type FeedEpisode = {
   id: string;
   universeId: string;
   title: string;
@@ -855,7 +856,7 @@ type FeedEpisode = {
  * episodes (e.g. two cuts of the same 20-part episode) otherwise fills the
  * opening tiles of the row and buries everything else.
  */
-function diversifyByUniverse<T extends { universeId: string }>(items: T[]): T[] {
+export function diversifyByUniverse<T extends { universeId: string }>(items: T[]): T[] {
   const seen = new Set<string>();
   const firsts: T[] = [];
   const rest: T[] = [];
@@ -1296,343 +1297,14 @@ export function ContentCard({ item }: { item: any }) {
 }
 
 /* ──────────────────────────────────────────
- * Pitch — what LOAR is, for visitors who aren't signed in
- * ────────────────────────────────────────── */
-const PITCH_STEPS = [
-  {
-    icon: Sparkles,
-    title: 'Imagine',
-    body: 'Describe a world. LOAR drafts its characters, factions, places and lore into a living canon wiki.',
-  },
-  {
-    icon: Tv,
-    title: 'Generate',
-    body: 'Turn scenes into video episodes with frontier AI models, and branch the story wherever it wants to go.',
-  },
-  {
-    icon: Users,
-    title: 'Own it together',
-    body: 'Launch a universe token so fans can back the story and vote on what becomes canon.',
-  },
-] as const;
-
-/** Up to `n` universes with real art for the visitor hero — admin-featured
- *  first, then ones with episodes, so the proof is the best of the catalog. */
-function pickProofUniverses(
-  universes: EnrichedUniverse[],
-  featuredUniverseIds: string[] = [],
-  n = 3
-): EnrichedUniverse[] {
-  const art = (u: EnrichedUniverse) => u.portraitImageURL || u.imageURL || u.tokenData?.imageURL;
-  const withArt = universes.filter((u) => !!art(u));
-  const rank = new Map(featuredUniverseIds.map((id, i) => [id.toLowerCase(), i]));
-  return [...withArt]
-    .sort((a, b) => {
-      const ra = rank.get(a.id.toLowerCase()) ?? Infinity;
-      const rb = rank.get(b.id.toLowerCase()) ?? Infinity;
-      if (ra !== rb) return ra - rb;
-      return (b.nodeCount || 0) - (a.nodeCount || 0);
-    })
-    .slice(0, n);
-}
-
-/** Back-to-front offsets for the hero's overlapping episode frames. */
-const PROOF_FRAME_POS = [
-  'right-0 top-0 z-0 opacity-90',
-  'left-0 top-[24%] z-10',
-  'right-[2%] bottom-0 z-20',
-] as const;
-
-/**
- * Visitor hero — the first thing a signed-out visitor sees. One product line,
- * one primary action, and real universes as proof (audit 2026-09-13 #4).
- * Signed-in users get the HeroBillboard instead; this renders nothing for them.
- */
-export function HomePitch({
-  universes,
-  featuredUniverseIds,
-}: {
-  universes: EnrichedUniverse[];
-  featuredUniverseIds?: string[];
-}) {
-  const { isAuthenticated, sessionReady } = useWalletAuth();
-
-  const stats = useMemo(() => {
-    const episodes = universes.reduce((n, u) => n + (u.nodeCount || 0), 0);
-    const creators = new Set(universes.map((u) => u.creator?.toLowerCase()).filter(Boolean)).size;
-    const shown = [
-      { label: 'universes', value: universes.length >= 5 ? universes.length : 0 },
-      { label: 'episodes', value: episodes >= 10 ? episodes : 0 },
-      // A handful of creators undersells the platform — only brag once it's real.
-      { label: 'creators', value: creators >= 5 ? creators : 0 },
-    ].filter((s) => s.value > 0);
-    // One lonely number ("12 universes") reads as thin, not as proof.
-    return shown.length >= 2 ? shown : [];
-  }, [universes]);
-
-  const proof = useMemo(
-    () => pickProofUniverses(universes, featuredUniverseIds),
-    [universes, featuredUniverseIds]
-  );
-  const reducedMotion = usePrefersReducedMotion();
-  // Same query (and cache entry) as the New Episodes row, so no extra request.
-  const { data: feed } = useQuery<FeedEpisode[]>({
-    queryKey: ['episodes', 'feed', 20],
-    queryFn: () => trpcClient.episodes.feed.query({ limit: 20 }) as Promise<FeedEpisode[]>,
-    enabled: sessionReady && !isAuthenticated,
-    staleTime: 60_000,
-    retry: false,
-    meta: { silent: true },
-  });
-
-  // Show the product, not just posters: the front frame plays a real episode
-  // from one of the proof universes, which is moved to the front slot.
-  const { frames, clip } = useMemo(() => {
-    const ids = new Set(proof.map((u) => u.id.toLowerCase()));
-    const ep = (feed ?? []).find((e) => e.videoUrl && ids.has(e.universeId?.toLowerCase()));
-    if (!ep) return { frames: proof, clip: null };
-    const key = ep.universeId.toLowerCase();
-    return {
-      frames: [
-        ...proof.filter((u) => u.id.toLowerCase() !== key),
-        ...proof.filter((u) => u.id.toLowerCase() === key),
-      ],
-      clip: ep,
-    };
-  }, [proof, feed]);
-  const showProof = proof.length >= 2;
-
-  // Signed-in users already know the pitch — go straight to the content.
-  if (!sessionReady || isAuthenticated) return null;
-
-  return (
-    <section className="relative isolate overflow-hidden px-4 md:px-12 pt-10 pb-12 md:pt-16 md:pb-20">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_15%_0%,color-mix(in_oklch,var(--primary)_14%,transparent),transparent_55%)]"
-      />
-      <div className="mx-auto grid max-w-[1440px] gap-6 md:gap-10 lg:gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center">
-        <div>
-          <h1 className="font-lore text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight text-foreground leading-[1.02] text-balance">
-            Create cinematic universes with AI.{' '}
-            <span className="text-primary">Own them on-chain.</span>
-          </h1>
-          <p className="mt-5 text-base md:text-lg text-muted-foreground max-w-lg leading-relaxed text-pretty">
-            Prompt a world into existence, generate its episodes, keep its canon in one place — and
-            let the people who love it have a stake in what happens next.
-          </p>
-
-          <div className="mt-6 md:mt-8 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Button size="lg" className="h-12 rounded-full px-7 font-semibold" asChild>
-              <Link to="/create">
-                <Sparkles className="h-4 w-4 mr-2" />
-                Start creating — it&apos;s free
-              </Link>
-            </Button>
-            <Link
-              to="/discover"
-              className="inline-flex h-12 items-center px-3 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors duration-100"
-            >
-              Browse universes →
-            </Link>
-          </div>
-          <p className="mt-4 max-w-lg text-xs md:text-sm text-muted-foreground leading-relaxed">
-            <span className="font-medium text-foreground/85">What owning means:</span> any universe
-            can launch its own token. Holders back the story and vote on which episodes and
-            characters become canon.
-          </p>
-
-          {stats.length > 0 && (
-            <dl className="mt-6 md:mt-10 flex max-w-lg flex-wrap items-center gap-x-3 gap-y-2 border-t border-border/70 pt-4 md:pt-5 text-sm text-muted-foreground">
-              {stats.map((s, i) => (
-                <div key={s.label} className="flex items-center gap-3">
-                  {i > 0 && (
-                    <span aria-hidden className="text-border">
-                      ·
-                    </span>
-                  )}
-                  <dt className="sr-only">{s.label}</dt>
-                  <dd className="flex items-baseline gap-1.5 tabular-nums">
-                    <span className="font-medium text-foreground">{s.value.toLocaleString()}</span>
-                    <span>{s.label}</span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
-
-        {showProof ? (
-          // Overlapping 16:9 "episode frames" — a cinematic stack, back to front.
-          <ul
-            className="relative mx-auto aspect-[16/11] w-full max-w-[640px]"
-            aria-label="Universes made on LOAR"
-          >
-            {frames.map((u, i) => {
-              const isClip = !!clip && i === frames.length - 1;
-              return (
-                <li
-                  key={u.id}
-                  className={`absolute w-[72%] transition-transform duration-300 hover:z-30 hover:-translate-y-1 ${PROOF_FRAME_POS[i] ?? ''}`}
-                >
-                  <Link
-                    to="/universe/$id/watch"
-                    params={{ id: u.id }}
-                    className="group relative block aspect-video overflow-hidden rounded-xl bg-muted ring-1 ring-white/10 shadow-2xl shadow-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    {isClip && clip?.videoUrl ? (
-                      <HomeEpisodeVideo
-                        videoUrl={clip.videoUrl}
-                        thumbnailUrl={clip.thumbnailUrl || u.imageURL}
-                        autoPlay={!reducedMotion}
-                        hoverPlay={!reducedMotion}
-                        className="absolute inset-0 h-full w-full object-cover"
-                      />
-                    ) : (
-                      <SmartImage
-                        src={u.imageURL || u.portraitImageURL || u.tokenData?.imageURL}
-                        alt={u.name || 'Universe still'}
-                        sizes="(min-width: 1024px) 32vw, 70vw"
-                        priority={i < 2}
-                        className="absolute inset-0 h-full w-full transition-transform duration-500 group-hover:scale-[1.03]"
-                      />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-                    <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-black/60 px-2 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
-                      {isClip && (
-                        <>
-                          <Play className="h-3 w-3 fill-current text-primary" aria-hidden />
-                          <span className="text-white/70">Now playing ·</span>
-                        </>
-                      )}
-                      <span className="max-w-[14ch] truncate">{u.name || 'Untitled universe'}</span>
-                      {!isClip && u.nodeCount > 0 && (
-                        <span className="text-white/60">
-                          · {u.nodeCount} {u.nodeCount === 1 ? 'ep' : 'eps'}
-                        </span>
-                      )}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <PitchSteps />
-        )}
-      </div>
-
-      {showProof && (
-        <div className="mx-auto mt-14 max-w-[1440px] md:mt-20">
-          <PitchSteps compact />
-        </div>
-      )}
-
-      <PitchAudiences />
-    </section>
-  );
-}
-
-const PITCH_AUDIENCES = [
-  {
-    title: 'For creators',
-    points: [
-      'AI video, voice and music in one studio',
-      '3D characters you can rig and animate',
-      'A canon wiki that keeps the story straight',
-      'API and MCP access for your own tools',
-    ],
-    cta: { to: '/create', label: 'Start a universe →' },
-  },
-  {
-    title: 'For fans',
-    points: [
-      'Watch every episode',
-      'Remix characters into your own scenes',
-      'Back the universes you love with their token',
-      'Vote on what becomes canon',
-    ],
-    cta: { to: '/discover', label: 'Find a universe →' },
-  },
-] as const;
-
-/** Who LOAR is for — a two-column split under the steps. */
-function PitchAudiences() {
-  return (
-    <div className="mx-auto mt-12 grid max-w-[1440px] gap-4 md:mt-16 md:grid-cols-2 md:gap-6">
-      {PITCH_AUDIENCES.map((a) => (
-        <div key={a.title} className="rounded-2xl border border-border/60 bg-card/40 p-6 md:p-8">
-          <h3 className="font-lore text-2xl font-semibold text-foreground">{a.title}</h3>
-          <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
-            {a.points.map((pt) => (
-              <li key={pt} className="flex gap-3">
-                <span aria-hidden className="mt-2 h-1 w-1 shrink-0 rounded-full bg-primary" />
-                {pt}
-              </li>
-            ))}
-          </ul>
-          <Link
-            to={a.cta.to}
-            className="mt-6 inline-flex text-sm font-medium text-primary hover:text-primary/80 transition-colors"
-          >
-            {a.cta.label}
-          </Link>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Imagine → Generate → Own: the three-step "how it works". */
-function PitchSteps({ compact = false }: { compact?: boolean }) {
-  return (
-    <ol
-      className={`grid gap-8 sm:grid-cols-3 sm:gap-10 ${compact ? 'border-t border-border/60 pt-10 md:pt-14' : ''}`}
-      aria-label="How LOAR works"
-    >
-      {PITCH_STEPS.map((step, i) => (
-        <li key={step.title}>
-          <div className="mb-4 flex items-center gap-4">
-            <span className="font-lore text-3xl font-semibold text-primary tabular-nums leading-none">
-              0{i + 1}
-            </span>
-            <span
-              aria-hidden
-              className="h-px flex-1 bg-gradient-to-r from-primary/50 to-primary/0"
-            />
-          </div>
-          <h3 className="font-lore text-xl font-semibold text-foreground mb-1.5">{step.title}</h3>
-          <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">{step.body}</p>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/* ──────────────────────────────────────────
  * Closing CTA — poster collage behind a create prompt
  * ────────────────────────────────────────── */
-const EXAMPLE_PROMPTS = [
-  'A drowned Tokyo ruled by oracles',
-  'Rabbits on a vacation planet',
-  'A cathedral that remembers everyone',
-] as const;
-
 export function CreateBanner({ universes = [] }: { universes?: EnrichedUniverse[] }) {
-  const navigate = useNavigate();
-  const [prompt, setPrompt] = useState('');
-
   // One wide still as the band's backdrop: first universe with landscape art.
   const backdrop = useMemo(
     () => universes.map((u) => u.imageURL || u.tokenData?.imageURL).find(Boolean),
     [universes]
   );
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const text = prompt.trim();
-    navigate({ to: '/create', search: text ? { prompt: text.slice(0, 2000) } : {} });
-  };
 
   return (
     <section className="relative isolate mt-12 overflow-hidden border-y border-border/60">
@@ -1648,43 +1320,11 @@ export function CreateBanner({ universes = [] }: { universes?: EnrichedUniverse[
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_120%,color-mix(in_oklch,var(--primary)_22%,transparent),transparent_60%)]" />
 
       <div className="mx-auto flex max-w-3xl flex-col items-center px-4 py-20 text-center md:py-28">
-        <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.25em] text-primary">
-          Start creating
-        </p>
         <h2 className="font-lore text-4xl md:text-6xl font-semibold tracking-[-0.02em] text-foreground leading-[1.02] text-balance">
           Your universe is one prompt away.
         </h2>
-        <form
-          onSubmit={submit}
-          className="mt-10 flex w-full max-w-xl items-center gap-2 rounded-full border border-border bg-card/80 p-1.5 pl-5 shadow-2xl shadow-black/40 backdrop-blur-md focus-within:border-primary/60 transition-colors"
-        >
-          <label htmlFor="home-world-prompt" className="sr-only">
-            Describe a world
-          </label>
-          <input
-            id="home-world-prompt"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe a world…"
-            maxLength={2000}
-            className="min-w-0 flex-1 bg-transparent text-base text-foreground placeholder:text-muted-foreground focus:outline-none"
-          />
-          <Button type="submit" className="h-11 shrink-0 rounded-full px-6 font-semibold">
-            <Sparkles className="h-4 w-4 mr-1.5" />
-            Generate
-          </Button>
-        </form>
-        <div className="mt-4 flex flex-wrap justify-center gap-2" aria-label="Example prompts">
-          {EXAMPLE_PROMPTS.map((ex) => (
-            <button
-              key={ex}
-              type="button"
-              onClick={() => setPrompt(ex)}
-              className="rounded-full border border-border/70 bg-background/40 px-3 py-1.5 text-xs text-muted-foreground backdrop-blur-sm hover:border-primary/50 hover:text-foreground transition-colors"
-            >
-              {ex}
-            </button>
-          ))}
+        <div className="mt-10 flex w-full justify-center">
+          <PromptBar id="home-world-prompt" align="center" />
         </div>
         <Link
           to="/wiki"

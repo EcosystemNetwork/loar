@@ -41,6 +41,9 @@ interface ScriptToEpisodeProps {
 
 type ClipDuration = 5 | 10 | 15 | 20;
 
+/** Server limit on `castMemberIds`. */
+const MAX_CAST = 5;
+
 export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpisodeProps) {
   // ── Input state ──────────────────────────────────────────────────────
 
@@ -52,6 +55,8 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
   const [qualityTarget, setQualityTarget] = useState<'draft' | 'standard' | 'premium'>('standard');
   const [mode, setMode] = useState<'continuity' | 'independent'>('continuity');
   const [maxRetries, setMaxRetries] = useState(10);
+  const [audio, setAudio] = useState(true);
+  const [castMemberIds, setCastMemberIds] = useState<string[]>([]);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -79,6 +84,17 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
     : Math.max(1, Math.ceil(targetDuration / clipDuration));
   const estimatedDuration = sceneCount * clipDuration;
 
+  const { data: castMembers } = useQuery({
+    queryKey: ['cast', universeId],
+    queryFn: () => trpcClient.cast.list.query({ universeId }),
+  });
+
+  const toggleCast = (id: string) =>
+    setCastMemberIds((ids) => {
+      if (ids.includes(id)) return ids.filter((x) => x !== id);
+      return ids.length < MAX_CAST ? [...ids, id] : ids;
+    });
+
   // ── Mutations ────────────────────────────────────────────────────────
 
   const generateMutation = useMutation({
@@ -94,7 +110,9 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
         qualityTarget,
         mode,
         maxRetries,
+        audio,
         ...(stylePreset ? { stylePreset } : {}),
+        ...(castMemberIds.length > 0 ? { castMemberIds } : {}),
       });
       return result;
     },
@@ -118,7 +136,7 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
     enabled: !!jobId,
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      if (status === 'completed' || status === 'failed') return false;
+      if (status === 'completed' || status === 'failed' || status === 'aborted') return false;
       return 5000;
     },
   });
@@ -339,6 +357,63 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                   ))}
                 </div>
               </div>
+
+              {/* Sound */}
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={audio}
+                  onChange={(e) => setAudio(e.target.checked)}
+                  className="mt-0.5 accent-emerald-600"
+                />
+                <span className="text-xs">
+                  <span className="font-medium text-foreground">Generate sound</span>
+                  <span className="block text-[10px] text-muted-foreground mt-0.5">
+                    Dialogue, ambience and effects from the video model. Your provider may charge
+                    more for it.
+                  </span>
+                </span>
+              </label>
+
+              {/* Cast (optional) */}
+              {castMembers && castMembers.length > 0 && (
+                <div>
+                  <div className="text-xs font-medium text-muted-foreground mb-1.5">
+                    Cast{' '}
+                    <span className="text-muted-foreground/70 font-normal">
+                      (optional, up to {MAX_CAST})
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {castMembers.map((member) => {
+                      const selected = castMemberIds.includes(member.id);
+                      return (
+                        <button
+                          key={member.id}
+                          type="button"
+                          aria-pressed={selected}
+                          disabled={!selected && castMemberIds.length >= MAX_CAST}
+                          onClick={() => toggleCast(member.id)}
+                          className={`flex items-center gap-1.5 px-2 py-1.5 rounded text-xs font-medium transition-colors disabled:opacity-50 ${
+                            selected
+                              ? 'bg-emerald-600 text-white'
+                              : 'bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground/80'
+                          }`}
+                        >
+                          {member.referenceImageUrls[0] && (
+                            <img
+                              src={resolveIpfsUrlPreferred(member.referenceImageUrls[0])}
+                              alt=""
+                              className="h-5 w-5 rounded object-cover"
+                            />
+                          )}
+                          {member.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Style preset (optional) */}
               <div>
