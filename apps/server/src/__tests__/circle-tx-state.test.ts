@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { circleTxOutcome, resolveCirclePoll } from '../lib/circle-tx-state';
+import { circleTxIsFinalSuccess, circleTxOutcome, resolveCirclePoll } from '../lib/circle-tx-state';
 
 const HASH = '0x' + 'ab'.repeat(32);
 
@@ -10,6 +10,9 @@ describe('circle transaction states', () => {
     expect(circleTxOutcome('COMPLETE')).toBe('success');
     expect(circleTxOutcome('FAILED')).toBe('failed');
     expect(circleTxOutcome('SENT')).toBe('pending');
+    expect(circleTxIsFinalSuccess('SENT', HASH)).toBe(false);
+    expect(circleTxIsFinalSuccess('CONFIRMED', HASH)).toBe(true);
+    expect(circleTxIsFinalSuccess('CONFIRMED', undefined)).toBe(false);
   });
 
   it('returns a CONFIRMED tx that has a hash instead of throwing', () => {
@@ -28,13 +31,15 @@ describe('circle transaction states', () => {
     expect(resolveCirclePoll({ state: 'CONFIRMED', timedOut: true }).action).toBe('fail');
   });
 
-  it('returns SENT + hash at the deadline so the client can wait on the receipt', () => {
+  it('treats SENT + hash at the deadline as pending, not a successful return', () => {
     expect(resolveCirclePoll({ state: 'SENT', txHash: HASH, timedOut: true })).toEqual({
-      action: 'return',
+      action: 'pending',
+      message: `Transaction still SENT after timeout (tx ${HASH})`,
     });
     expect(resolveCirclePoll({ state: 'SENT', txHash: HASH, timedOut: false })).toEqual({
       action: 'wait',
     });
+    expect(resolveCirclePoll({ state: 'INITIATED', timedOut: true }).action).toBe('pending');
   });
 
   it('still fails terminal Circle failures', () => {

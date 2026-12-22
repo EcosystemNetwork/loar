@@ -18,6 +18,11 @@ vi.mock('../lib/circle-wallets', async (importOriginal) => {
       address: '0xabcabcabcabcabcabcabcabcabcabcabcabcabc0',
       blockchain: 'BASE-SEPOLIA',
     })),
+    getUserWallet: vi.fn(async () => ({
+      walletId: 'w-abc',
+      address: '0xabcabcabcabcabcabcabcabcabcabcabcabcabc0',
+      blockchain: 'BASE-SEPOLIA',
+    })),
   };
 });
 
@@ -422,5 +427,61 @@ describe('/auth/circle/register + verify-otp', () => {
       })
     );
     expect(verify.status).toBe(401);
+  });
+
+  it('returns the winning account wallet when userAccounts.create loses the race', async () => {
+    const winner = {
+      email: 'race-account@example.com',
+      walletAddress: '0x1111111111111111111111111111111111111111',
+      walletId: 'w-winner',
+      provider: 'email' as const,
+      createdAt: new Date(),
+    };
+    const loserWallet = {
+      walletId: 'w-loser',
+      address: '0x2222222222222222222222222222222222222222',
+      blockchain: 'ETH-SEPOLIA',
+    };
+    const { getOrCreateWallet, getUserWallet } = await import('../lib/circle-wallets');
+    vi.mocked(getOrCreateWallet).mockResolvedValue(loserWallet);
+    vi.mocked(getUserWallet).mockResolvedValue({
+      walletId: winner.walletId,
+      address: winner.walletAddress,
+      blockchain: 'ETH-SEPOLIA',
+    });
+
+    let accountReads = 0;
+    (db as any).collection = vi.fn().mockImplementation((name: string) => {
+      if (name === 'userAccounts') {
+        return {
+          doc: () => ({
+            get: vi.fn().mockImplementation(async () => {
+              accountReads += 1;
+              if (accountReads === 1) return { exists: false, data: () => null };
+              return { exists: true, data: () => winner };
+            }),
+            create: vi.fn().mockImplementation(async () => {
+              const err: any = new Error('ALREADY_EXISTS');
+              err.code = 6;
+              throw err;
+            }),
+          }),
+        };
+      }
+      return {
+        doc: () => ({
+          get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+          set: vi.fn(),
+          create: vi.fn(),
+        }),
+      };
+    });
+
+    const { getOrCreateUserAccount } = await import('../routes/circle-auth');
+    const result = await getOrCreateUserAccount('race-account@example.com', 'email');
+    expect(result.account.walletId).toBe('w-winner');
+    expect(result.wallet.walletId).toBe('w-winner');
+    expect(result.wallet.address).toBe(winner.walletAddress);
+    expect(result.wallet.address).not.toBe(loserWallet.address);
   });
 });

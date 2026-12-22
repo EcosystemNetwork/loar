@@ -9,6 +9,10 @@
  * Treating only COMPLETE as success made POST /api/tx/write return
  * "Transaction ended in state: CONFIRMED" after the contract was already
  * deployed. Callers then retried and deployed a second universe.
+ *
+ * SENT is *not* success: the hash is known but the transaction is still
+ * in-flight. Callers that mint, lock, or mark a ledger completed must wait
+ * for CONFIRMED/COMPLETE and an on-chain receipt.
  */
 
 const SUCCESS = new Set(['COMPLETE', 'CONFIRMED']);
@@ -23,9 +27,18 @@ export function circleTxOutcome(state: string | undefined | null): CircleTxOutco
   return 'pending';
 }
 
+/** True only when Circle reports an on-chain success state *and* a hash. */
+export function circleTxIsFinalSuccess(
+  state: string | undefined | null,
+  txHash?: string | null
+): boolean {
+  return circleTxOutcome(state) === 'success' && Boolean(txHash?.trim());
+}
+
 export type CirclePollDecision =
   | { action: 'return' }
   | { action: 'wait' }
+  | { action: 'pending'; message: string }
   | { action: 'fail'; message: string };
 
 /**
@@ -34,8 +47,10 @@ export type CirclePollDecision =
  * A successful on-chain state with a hash is returned immediately — including
  * when the poll deadline has already passed. Timing out on CONFIRMED used to
  * throw even though the hash was known, which is what surfaced as HTTP 500.
- * SENT + hash at the deadline is also returned so the client can wait for the
- * receipt instead of submitting a second transaction.
+ *
+ * SENT + hash at the deadline is *pending*, not a successful return. The
+ * hash can be handed back so a client can wait on the receipt, but custodial
+ * settlement must not mint or mark an intent completed from SENT alone.
  */
 export function resolveCirclePoll(input: {
   state: string | undefined | null;
@@ -58,17 +73,21 @@ export function resolveCirclePoll(input: {
     return { action: 'wait' };
   }
 
-  // Deadline. Prefer handing back a broadcast hash over forcing a retry.
-  if (txHash && (outcome === 'success' || state === 'SENT')) {
-    return { action: 'return' };
+  // Deadline. CONFIRMED/COMPLETE without a hash still fails closed.
+  if (outcome === 'success') {
+    return { action: 'fail', message: `Transaction ended in state: ${state}` };
   }
 
+  // In-flight at the deadline — never treat as completed or failed.
   if (txHash) {
     return {
-      action: 'fail',
+      action: 'pending',
       message: `Transaction still ${state} after timeout (tx ${txHash})`,
     };
   }
 
-  return { action: 'fail', message: `Transaction ended in state: ${state}` };
+  return {
+    action: 'pending',
+    message: `Transaction still ${state} after timeout`,
+  };
 }
