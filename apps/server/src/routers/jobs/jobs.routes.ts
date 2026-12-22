@@ -11,11 +11,10 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { FieldValue } from 'firebase-admin/firestore';
 import { protectedProcedure, router } from '../../lib/trpc';
 import { db, firebaseAvailable } from '../../lib/firebase';
-import { logFailedRefund } from '../../lib/refund-audit';
 import { enqueueWebhook } from '../../lib/webhooks';
+import { cancelJobWithRefund, JOB_CANCEL_TERMINAL } from '../../lib/jobs-cancel-refund';
 
 export const JOB_KINDS = ['video', 'image', 'voice', '3d', 'studio'] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
@@ -28,7 +27,7 @@ const JOB_COLLECTIONS: Record<JobKind, string> = {
   studio: 'studioJobs',
 };
 
-const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled']);
+const TERMINAL_STATUSES = JOB_CANCEL_TERMINAL;
 
 type NormalizedStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 
@@ -197,41 +196,25 @@ export const jobsRouter = router({
       }
 
       const ref = db!.collection(JOB_COLLECTIONS[job.kind]).doc(job.jobId);
+      const cancelResult = await cancelJobWithRefund(db!, {
+        collection: JOB_COLLECTIONS[job.kind],
+        jobId: job.jobId,
+        userId: ctx.user.uid,
+        kind: job.kind,
+        reason: input.reason ?? null,
+      });
+      if (cancelResult.alreadyTerminal) {
+        return {
+          ok: true,
+          refunded: 0,
+          alreadyTerminal: true as const,
+          status: cancelResult.status,
+          kind: job.kind,
+        };
+      }
+      const refunded = cancelResult.refunded;
       const snap = await ref.get();
       const d = (snap.data() ?? {}) as any;
-
-      // Refund credits: video/image/voice/3d use `creditsCharged`; studio uses `totalCreditsCharged`.
-      const creditsToRefund =
-        (job.kind === 'studio' ? d.totalCreditsCharged : d.creditsCharged) ?? 0;
-
-      let refunded = 0;
-      if (creditsToRefund > 0 && !d.creditsRefunded) {
-        try {
-          const userCreditsRef = db!.collection('userCredits').doc(ctx.user.uid);
-          await userCreditsRef.update({
-            balance: FieldValue.increment(creditsToRefund),
-            totalSpent: FieldValue.increment(-creditsToRefund),
-            updatedAt: new Date(),
-          });
-          refunded = creditsToRefund;
-        } catch (err) {
-          logFailedRefund({
-            userId: ctx.user.uid,
-            credits: creditsToRefund,
-            source: `jobs.cancel:${job.kind}`,
-            generationId: job.jobId,
-            error: err instanceof Error ? err.message : 'Unknown',
-          });
-        }
-      }
-
-      await ref.update({
-        status: 'cancelled',
-        cancelledAt: new Date(),
-        cancelReason: input.reason ?? null,
-        creditsRefunded: refunded > 0 ? true : (d.creditsRefunded ?? false),
-        completedAt: new Date(),
-      });
       if (job.kind === 'video') {
         const { cancelGpuJob } = await import('../../services/gpu-agent');
         await cancelGpuJob(job.jobId);

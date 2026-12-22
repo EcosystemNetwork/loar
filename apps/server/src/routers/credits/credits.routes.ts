@@ -15,6 +15,7 @@ import {
   publicProcedure,
   requirePermission,
   router,
+  sessionProcedure,
 } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
@@ -470,7 +471,7 @@ export const creditsRouter = router({
 
   // ── Purchase with Fiat / ETH / Crypto (35% margin) ─────────────
 
-  purchaseWithFiat: protectedProcedure
+  purchaseWithFiat: sessionProcedure
     .input(
       z
         .object({
@@ -617,7 +618,7 @@ export const creditsRouter = router({
 
   // ── Purchase with $LOAR — DISABLED for alpha launch ────────────
 
-  purchaseWithLoar: protectedProcedure
+  purchaseWithLoar: sessionProcedure
     .input(
       z.object({
         packageId: z.string(),
@@ -635,6 +636,7 @@ export const creditsRouter = router({
   // ── Purchase with LOAR Balance (reward credits → package credits) ──
 
   purchaseWithBalance: protectedProcedure
+    .use(requirePermission('credits.spend'))
     .input(
       z.object({
         packageId: z.string(),

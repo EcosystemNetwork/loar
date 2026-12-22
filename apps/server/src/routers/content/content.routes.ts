@@ -14,11 +14,64 @@ import { triggerContentThumbnailAsync } from '../../services/content-cover-image
 import { triggerContentHlsAsync } from '../../services/content-hls';
 import { recordAssetEventAsync } from '../../services/lineage';
 import type { AssetOutputKind } from '../../services/lineage/types';
+import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { TRPCError } from '@trpc/server';
 
 const contentCol = () => {
   if (!db) throw new Error('Firebase is not configured');
   return db.collection('content');
 };
+
+const LINEAGE_PARENT_COLLECTIONS = [
+  'content',
+  'assetEvents',
+  'videoGenerations',
+  'imageGenerations',
+  'editingJobs',
+  'outpaintJobs',
+  'talkingScenes',
+  'editJobs',
+  'generations',
+] as const;
+
+async function assertContentCreateAuthorized(
+  uid: string,
+  address: string | null | undefined,
+  universeId: string | undefined,
+  sourceGenerationId: string | undefined
+): Promise<void> {
+  if (universeId) {
+    const caller = address ?? uid;
+    if (!(await isUniverseCollaborator(universeId, caller))) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'Not authorized to publish content into this universe',
+      });
+    }
+  }
+
+  if (!sourceGenerationId) return;
+  if (!db) throw new Error('Firebase is not configured');
+
+  for (const col of LINEAGE_PARENT_COLLECTIONS) {
+    const doc = await db.collection(col).doc(sourceGenerationId).get();
+    if (!doc.exists) continue;
+    const data = doc.data() ?? {};
+    const ownerUid = data.creatorUid ?? data.userId ?? data.uid ?? null;
+    if (!ownerUid || ownerUid !== uid) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'You do not own the referenced source asset',
+      });
+    }
+    return;
+  }
+
+  throw new TRPCError({
+    code: 'NOT_FOUND',
+    message: 'Referenced source asset was not found',
+  });
+}
 const profilesCol = () => {
   if (!db) throw new Error('Firebase is not configured');
   return db.collection('profiles');
@@ -79,6 +132,13 @@ const updateContentSchema = z.object({
 export const contentRouter = router({
   /** Create a new content item */
   create: protectedProcedure.input(createContentSchema).mutation(async ({ ctx, input }) => {
+    await assertContentCreateAuthorized(
+      ctx.user.uid,
+      ctx.user.address,
+      input.universeId,
+      input.sourceGenerationId
+    );
+
     // Enforce IP rules for monetized content
     if (input.classification === 'original' || input.classification === 'licensed') {
       if (input.ipDeclaration.usesCopyrightedMaterial) {
