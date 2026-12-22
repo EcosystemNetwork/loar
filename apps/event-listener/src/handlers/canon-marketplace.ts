@@ -143,7 +143,7 @@ const submissionAccepted: Handler<typeof submissionAcceptedEvent> = {
   event: 'SubmissionAccepted',
   abi: submissionAcceptedEvent,
   async run(ctx) {
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.canonSubmissions)
         .doc(scopedId(ctx.envelope.chainId, ctx.args.submissionId.toString())),
@@ -157,7 +157,7 @@ const submissionRejected: Handler<typeof submissionRejectedEvent> = {
   event: 'SubmissionRejected',
   abi: submissionRejectedEvent,
   async run(ctx) {
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.canonSubmissions)
         .doc(scopedId(ctx.envelope.chainId, ctx.args.submissionId.toString())),

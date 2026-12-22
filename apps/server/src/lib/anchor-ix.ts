@@ -616,6 +616,8 @@ export interface SubscribeArgs {
   platformTreasury: PublicKey; // from Config.platform
   tierId: number;
   months: number;
+  /** Most the subscriber agreed to pay in total; the program rejects more. */
+  maxTotalLamports: bigint;
 }
 
 export function buildSubscribeIx(args: SubscribeArgs): TransactionInstruction {
@@ -631,12 +633,13 @@ export function buildSubscribeIx(args: SubscribeArgs): TransactionInstruction {
   const [tierPda] = deriveTierPda(args.programId, args.universe, args.tierId);
   const [subscriptionPda] = deriveSubscriptionPda(args.programId, args.subscriber, args.universe);
 
-  // ix args: (universe: Pubkey, tier_id: u8, months: u8)
+  // ix args: (universe: Pubkey, tier_id: u8, months: u8, max_total_lamports: u64)
   const data = Buffer.concat([
     anchorDiscriminator('subscribe'),
     args.universe.toBuffer(),
     Buffer.from([args.tierId]),
     Buffer.from([args.months]),
+    encodeU64Le(args.maxTotalLamports),
   ]);
 
   return new TransactionInstruction({
@@ -1479,6 +1482,8 @@ export interface ChargeRemixFeeArgs {
   lpAta: PublicKey;
   treasuryAta: PublicKey;
   contentHash: Buffer;
+  /** Most the remixer agreed to pay; the program rejects a higher live fee. */
+  maxFee: bigint;
 }
 
 export function buildChargeRemixFeeIx(args: ChargeRemixFeeArgs): TransactionInstruction {
@@ -1488,6 +1493,7 @@ export function buildChargeRemixFeeIx(args: ChargeRemixFeeArgs): TransactionInst
     anchorDiscriminator('charge_remix_fee'),
     args.universe.toBuffer(),
     encodeFixedBytes(args.contentHash, 32),
+    encodeU64Le(args.maxFee),
   ]);
   return new TransactionInstruction({
     programId: args.programId,

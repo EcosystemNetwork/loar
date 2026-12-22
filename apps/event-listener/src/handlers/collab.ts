@@ -78,7 +78,7 @@ const collabAccepted: Handler<typeof collabAcceptedEvent> = {
   event: 'CollabAccepted',
   abi: collabAcceptedEvent,
   async run(ctx) {
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.collabs)
         .doc(scopedId(ctx.envelope.chainId, ctx.args.collabId.toString())),
@@ -95,7 +95,7 @@ const collabCompleted: Handler<typeof collabCompletedEvent> = {
   event: 'CollabCompleted',
   abi: collabCompletedEvent,
   async run(ctx) {
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.collabs)
         .doc(scopedId(ctx.envelope.chainId, ctx.args.collabId.toString())),
@@ -113,7 +113,7 @@ const collabCancelled: Handler<typeof collabCancelledEvent> = {
   event: 'CollabCancelled',
   abi: collabCancelledEvent,
   async run(ctx) {
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.collabs)
         .doc(scopedId(ctx.envelope.chainId, ctx.args.collabId.toString())),

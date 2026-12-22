@@ -18,9 +18,9 @@
  *                              the printed tree address into:
  *                                  BUBBLEGUM_TREE_DEVNET / BUBBLEGUM_TREE_MAINNET
  *                                  packages/abis/src/solana-addresses.ts
- *                              AND hand off tree delegate authority to the Circle
- *                              DCW wallet that will be the runtime fee payer:
- *                                  `node scripts/solana/set-tree-delegate.ts <tree> <circle-pubkey>`
+ *                              AND hand off tree delegate authority to the server mint
+ *                              key (BUBBLEGUM_TREE_DELEGATE_KEYPAIR):
+ *                                  `pnpm tsx apps/server/scripts/solana/set-tree-delegate.ts <tree> <BUBBLEGUM_TREE_DELEGATE_KEYPAIR pubkey> --execute`
  *   BUBBLEGUM_MAX_DEPTH      — optional override (must be supported by SPL account compression)
  *   BUBBLEGUM_MAX_BUFFER     — optional override
  *   BUBBLEGUM_CANOPY_DEPTH   — optional override

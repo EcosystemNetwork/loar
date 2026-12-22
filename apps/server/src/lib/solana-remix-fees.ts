@@ -54,6 +54,19 @@ export interface ChargeRemixFeeArgs {
   originalCreator: PublicKey;
   contentHash: Buffer; // 32 bytes
   tokenProgramId?: PublicKey;
+  /** Most the user agreed to pay (from the quote they saw). Defaults to the
+   *  fee read just before sending, so a later increase still can't land. */
+  maxFee?: bigint;
+}
+
+export class FeeAboveMaxError extends Error {
+  readonly code = 'FEE_ABOVE_MAX';
+  constructor(
+    readonly currentFee: bigint,
+    readonly maxFee: bigint
+  ) {
+    super(`current fee ${currentFee} exceeds max ${maxFee}`);
+  }
 }
 
 export interface ChargeRemixFeeResult {
@@ -76,6 +89,12 @@ export async function chargeRemixFee(args: ChargeRemixFeeArgs): Promise<ChargeRe
 
   const conn = getSolanaConnection();
   const cfg = await resolveConfig(conn);
+  const override = await readUniverseFee(args.universe, conn);
+  const currentFee = override.feeLamports ?? cfg.defaultRemixFee;
+  if (args.maxFee !== undefined && currentFee > args.maxFee) {
+    throw new FeeAboveMaxError(currentFee, args.maxFee);
+  }
+  const maxFee = args.maxFee ?? currentFee;
 
   // ATAs for all 3 destinations + remixer source.
   const remixerAta = getAssociatedTokenAddressSync(cfg.loarMint, remixer, false, tokenProgramId);
@@ -112,6 +131,7 @@ export async function chargeRemixFee(args: ChargeRemixFeeArgs): Promise<ChargeRe
     lpAta,
     treasuryAta,
     contentHash: args.contentHash,
+    maxFee,
   });
 
   const result = await executeSolanaTransaction({
@@ -124,7 +144,7 @@ export async function chargeRemixFee(args: ChargeRemixFeeArgs): Promise<ChargeRe
   return {
     txId: result.txId,
     signature: result.signature,
-    feeLamports: cfg.defaultRemixFee, // best-effort hint; on-chain may use per-universe override
+    feeLamports: currentFee, // on-chain fee is ≤ maxFee
     state: result.state,
   };
 }
