@@ -1050,7 +1050,9 @@ async function claimSourceFailureRelease(
     const reservation = reservationFromIntent(current);
     if (reservation) {
       const col = fdb.collection('bridgeCapCounters');
-      const userRef = col.doc(capCounterId(reservation.userId, reservation.direction, reservation.bucket));
+      const userRef = col.doc(
+        capCounterId(reservation.userId, reservation.direction, reservation.bucket)
+      );
       const globalRef = col.doc(capCounterId('global', reservation.direction, reservation.bucket));
       const [u, g] = await Promise.all([tx.get(userRef), tx.get(globalRef)]);
       const dec = (v: bigint) => (v > reservation.amount ? v - reservation.amount : 0n);
