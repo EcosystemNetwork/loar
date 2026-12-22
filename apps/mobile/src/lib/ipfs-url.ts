@@ -56,18 +56,22 @@ const ACTIVE_GATEWAY = IS_DEDICATED ? PUBLIC_GATEWAY : CONFIGURED_GATEWAY;
 // always pointed at `gateway.pinata.cloud` — rate-limited and ~8s TTFB
 // unauthenticated — and only `useIpfsUrl` upgraded to the fast dedicated
 // gateway, per CID, via `/api/ipfs/resolve`. Instead: fetch the gateway
-// base + token once from `/api/ipfs/gateway-config` at app launch, cache it
-// (memory + AsyncStorage for an instant warm start next launch), and let
-// `resolveIpfsUrl` compose the dedicated URL synchronously. The token is no
-// more exposed than `/api/ipfs/resolve` already makes it.
-type DedicatedGatewayConfig = { base: string; host: string; token: string };
-const DEDICATED_CFG_STORAGE_KEY = 'loar:ipfs-gateway-config:v1';
+// base once from `/api/ipfs/gateway-config` at app launch, cache it (memory +
+// AsyncStorage for an instant warm start next launch), and let
+// `resolveIpfsUrl` compose the URL synchronously. For a dedicated gateway the
+// base is the server's `/api/ipfs/proxy`, which adds the gateway token
+// server-side: no token is ever returned to, composed by, or stored on the
+// device.
+type DedicatedGatewayConfig = { base: string; host: string };
+const DEDICATED_CFG_STORAGE_KEY = 'loar:ipfs-gateway-config:v2';
+// v1 cached the raw PINATA_GATEWAY_TOKEN in plaintext — purge it.
+void AsyncStorage.removeItem('loar:ipfs-gateway-config:v1').catch(() => {});
 
 function normalizeDedicatedConfig(input: unknown): DedicatedGatewayConfig | null {
   if (!input || typeof input !== 'object') return null;
-  const { base, host, token } = input as Record<string, unknown>;
-  if (typeof base !== 'string' || typeof host !== 'string') return null;
-  if (!host.endsWith('.mypinata.cloud')) return null;
+  const { base, host, isDedicated } = input as Record<string, unknown>;
+  if (typeof base !== 'string' || typeof host !== 'string' || !host) return null;
+  if (isDedicated !== true) return null;
   const trimmedBase = base.trim().replace(/\/$/, '');
   try {
     // A corrupted/schemeless base must never reach URL composition.
@@ -75,7 +79,7 @@ function normalizeDedicatedConfig(input: unknown): DedicatedGatewayConfig | null
   } catch {
     return null;
   }
-  return { base: trimmedBase, host, token: typeof token === 'string' ? token : '' };
+  return { base: trimmedBase, host };
 }
 
 let dedicatedConfig: DedicatedGatewayConfig | null = null;
@@ -128,7 +132,6 @@ function composeDedicatedUrl(cidPath: string): string | null {
   const kept = (rawQuery ? rawQuery.split('&') : []).filter(
     (p) => p && !p.startsWith('pinataGatewayToken=')
   );
-  if (cfg.token) kept.push(`pinataGatewayToken=${encodeURIComponent(cfg.token)}`);
   const qs = kept.join('&');
   return `${cfg.base}/ipfs/${rawPath}${qs ? `?${qs}` : ''}`;
 }

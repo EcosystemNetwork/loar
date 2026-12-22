@@ -219,10 +219,12 @@ describe('raceIpfsGateways', () => {
  */
 describe('primeIpfsGatewayConfig / dedicated-gateway primary', () => {
   const originalFetch = global.fetch;
+  // Token-gated dedicated gateways are served through the server proxy; the
+  // config never carries the gateway token.
   const CFG = {
-    base: 'https://peach-impressive-moth-978.mypinata.cloud',
-    host: 'peach-impressive-moth-978.mypinata.cloud',
-    token: 'tok_abc123',
+    base: 'https://api.loar.test/api/ipfs/proxy',
+    host: 'api.loar.test',
+    token: '',
     isDedicated: true,
   };
 
@@ -258,8 +260,7 @@ describe('primeIpfsGatewayConfig / dedicated-gateway primary', () => {
       await import('../ipfs-url');
     await primeIpfsGatewayConfig();
 
-    const dedicated =
-      'https://peach-impressive-moth-978.mypinata.cloud/ipfs/QmWarm/file.png?pinataGatewayToken=tok_abc123';
+    const dedicated = 'https://api.loar.test/api/ipfs/proxy/ipfs/QmWarm/file.png';
     expect(resolveIpfsUrl('ipfs://QmWarm/file.png')).toBe(dedicated);
     expect(resolveIpfsUrl('https://ipfs.io/ipfs/QmWarm/file.png')).toBe(dedicated);
 
@@ -277,7 +278,7 @@ describe('primeIpfsGatewayConfig / dedicated-gateway primary', () => {
     const CUSTOM_DOMAIN_CFG = {
       base: 'https://media.loar.fun',
       host: 'media.loar.fun',
-      token: 'tok_xyz789',
+      token: '',
       isDedicated: true,
     };
     global.fetch = vi.fn((input: unknown) => {
@@ -292,8 +293,42 @@ describe('primeIpfsGatewayConfig / dedicated-gateway primary', () => {
     await primeIpfsGatewayConfig();
 
     expect(resolveIpfsUrl('ipfs://QmWarm/file.png')).toBe(
-      'https://media.loar.fun/ipfs/QmWarm/file.png?pinataGatewayToken=tok_xyz789'
+      'https://media.loar.fun/ipfs/QmWarm/file.png'
     );
+  });
+
+  it('never composes or caches a gateway token, even from an older server', async () => {
+    const mem = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+      removeItem: (k: string) => void mem.delete(k),
+    });
+    localStorage.setItem(
+      'loar:ipfs-gateway-config:v1',
+      JSON.stringify({ base: 'https://media.loar.fun', host: 'media.loar.fun', token: 'old' })
+    );
+    global.fetch = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        json: async () => ({
+          base: 'https://media.loar.fun',
+          host: 'media.loar.fun',
+          token: 'tok_legacy_server',
+          isDedicated: true,
+        }),
+      } as Response)
+    ) as unknown as typeof fetch;
+
+    const { primeIpfsGatewayConfig, resolveIpfsUrl } = await import('../ipfs-url');
+    await primeIpfsGatewayConfig();
+
+    expect(resolveIpfsUrl('ipfs://QmT/file.png')).toBe('https://media.loar.fun/ipfs/QmT/file.png');
+    expect(localStorage.getItem('loar:ipfs-gateway-config:v1')).toBeNull();
+    const cached = localStorage.getItem('loar:ipfs-gateway-config:v2') ?? '';
+    expect(cached).toContain('media.loar.fun');
+    expect(cached).not.toContain('tok_');
+    vi.unstubAllGlobals();
   });
 
   it('ignores a schemeless / corrupted base from the endpoint (no unparseable URL)', async () => {
@@ -332,7 +367,7 @@ describe('primeIpfsGatewayConfig / dedicated-gateway primary', () => {
           json: async () => ({
             base: 'https://media.loar.fun',
             host: 'media.loar.fun',
-            token: 'tok_xyz789',
+            token: '',
             isDedicated: true,
           }),
         } as Response);
@@ -342,7 +377,7 @@ describe('primeIpfsGatewayConfig / dedicated-gateway primary', () => {
     const { primeIpfsGatewayConfig, getNextIpfsFallback } = await import('../ipfs-url');
     await primeIpfsGatewayConfig();
 
-    const dedicated = 'https://media.loar.fun/ipfs/QmStored?pinataGatewayToken=tok_xyz789';
+    const dedicated = 'https://media.loar.fun/ipfs/QmStored';
     expect(
       getNextIpfsFallback('https://peach-impressive-moth-978.mypinata.cloud/ipfs/QmStored')
     ).toBe(dedicated);
