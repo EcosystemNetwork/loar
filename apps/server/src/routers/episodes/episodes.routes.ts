@@ -15,6 +15,7 @@
  *   episodes.generateFromScript — Batch-generate clips from script, auto-assemble episode
  *   episodes.scriptJobStatus    — Poll script-to-episode job progress
  */
+import { captureServerEvent } from '../../lib/analytics';
 import { router, protectedProcedure, publicProcedure, adminProcedure } from '../../lib/trpc';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -385,6 +386,13 @@ async function runExport(
       storageKey,
       warnings,
       completedAt: new Date().toISOString(),
+    });
+
+    // Funnel step 3: a finished, downloadable episode.
+    void captureServerEvent('episode:exported', {
+      distinctId: userId,
+      episodeId,
+      clipCount: clips.length,
     });
 
     // Cleanup temp files
@@ -997,6 +1005,14 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
         episodeId,
         completedAt: now,
         updatedAt: now,
+      });
+
+      void captureServerEvent('episode:generated', {
+        distinctId: userId,
+        episodeId,
+        universeId: job.universeId,
+        clipCount: completedClips.length,
+        source: 'script_to_episode',
       });
     } else {
       await jobRef.update({

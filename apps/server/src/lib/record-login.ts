@@ -14,6 +14,7 @@
  * longer depends on a best-effort client call.
  */
 import { db, firebaseAvailable } from './firebase';
+import { captureServerEvent } from './analytics';
 import { grantCreditsInTxn } from '../routers/credits/credits.routes';
 
 /**
@@ -108,6 +109,13 @@ export async function recordLogin(input: RecordLoginInput): Promise<RecordLoginR
   });
 
   if (!isNewUser) return { ok: true, newUser: false, creditsGranted: 0 };
+
+  // Funnel step 1. Fires once per wallet: only the transaction that created the doc gets here.
+  void captureServerEvent('user:signed_up', {
+    distinctId: address,
+    connector,
+    provider: input.provider ?? null,
+  });
 
   // 2) Best-effort one-time signup grant. A failure here leaves the user
   //    recorded (step 1) and just logs — the reconcile sweep / a later login
