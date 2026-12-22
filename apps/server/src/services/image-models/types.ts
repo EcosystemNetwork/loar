@@ -38,8 +38,8 @@ export interface ImageModelConfig {
   supportsSeed: boolean;
   creditCostPerImage: number; // credits per single image
   providerCostUsd: number; // cost per image to platform
-  fiatPriceUsd: number; // user price at 35% margin
-  loarPriceUsd: number; // user price at 25% margin (LOAR payments)
+  fiatPriceUsd: number; // provider cost × 1.20 (LOAR's 20% take)
+  loarPriceUsd: number; // provider cost × 1.20 ($LOAR payments)
   isEnabled: boolean;
   isVisibleToUsers: boolean;
   /** True when the model is cataloged but not runnable yet (no provider credit). Shown in the UI as "Coming Soon" and excluded from dispatch. */

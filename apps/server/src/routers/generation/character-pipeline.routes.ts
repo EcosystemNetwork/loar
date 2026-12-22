@@ -17,6 +17,7 @@
  *   Total pipeline      ~$0.34
  */
 import { router, protectedProcedure, expensiveProcedure } from '../../lib/trpc';
+import { PLATFORM_MARKUP, creditsAtMarkup } from '../../services/credits/pricing';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
@@ -52,7 +53,7 @@ const userCreditsCol = () => {
 // ── Pricing ──────────────────────────────────────────────────────────
 
 const LOAR_TO_USD = 0.01;
-const FIAT_MARGIN = 1.35;
+const FIAT_MARGIN = PLATFORM_MARKUP; // LOAR's 20% take (services/credits/pricing.ts)
 
 const COSTS = {
   imagen_2d: 0.04,
@@ -62,7 +63,7 @@ const COSTS = {
 const TOTAL_PIPELINE_COST = COSTS.imagen_2d + COSTS.meshy_image_to_3d + COSTS.meshy_texture;
 
 function toCredits(usd: number) {
-  return Math.ceil((usd * FIAT_MARGIN) / LOAR_TO_USD);
+  return creditsAtMarkup(usd, FIAT_MARGIN);
 }
 
 // ── Credit helpers ───────────────────────────────────────────────────

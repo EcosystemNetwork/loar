@@ -32,6 +32,8 @@ export interface GenerationJobData {
   finalModelId: string;
   provider: string;
   creditsCharged: number;
+  /** services/credits reservation; the worker resumes its paid scope and settles it. */
+  creditReservationId?: string;
   fiatPriceUsd: number;
   loarPriceUsd: number;
   providerCostUsd: number;

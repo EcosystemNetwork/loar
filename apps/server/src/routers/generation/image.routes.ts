@@ -939,7 +939,7 @@ export const imageRouter = router({
         }
       }
 
-      const totalCredits = creditCostPerImage * input.numImages;
+      let totalCredits = creditCostPerImage * input.numImages;
       const totalFiat = fiatPriceUsd * input.numImages;
       const totalLoar = loarPriceUsd * input.numImages;
       const totalProvider = providerCostUsd * input.numImages;
@@ -988,38 +988,6 @@ export const imageRouter = router({
       if (input.clientToken) recordWithStyle.clientToken = input.clientToken;
       await saveRecord(recordWithStyle);
 
-      // ── Deduct credits ───────────────────────────────────────────────
-      if (!db) {
-        throw new TRPCError({
-          code: 'SERVICE_UNAVAILABLE',
-          message: 'Server storage is not configured — cannot deduct credits',
-        });
-      }
-      const userCreditsRef = db.collection('userCredits').doc(ctx.user.uid);
-      try {
-        await db.runTransaction(async (tx) => {
-          const doc = await tx.get(userCreditsRef);
-          const balance = doc.exists ? doc.data()?.balance || 0 : 0;
-          // Points no longer gate generation (BYOK) — record spend for
-          // display, clamp the balance at 0, never reject the job.
-          tx.set(
-            userCreditsRef,
-            {
-              balance: Math.max(0, balance - totalCredits),
-              totalSpent: (doc.data()?.totalSpent || 0) + totalCredits,
-              updatedAt: new Date(),
-            },
-            { merge: true }
-          );
-        });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Points ledger update failed';
-        await imageGenerationsCol()
-          .doc(genId)
-          .update({ status: 'failed', failureReason: message, completedAt: new Date() });
-        throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message });
-      }
-
       // ── Per-call cost ceiling ────────────────────────────────────────
       // Refuse a $50 batch (e.g. 20× nano-banana 2 at $2.50 ea) when
       // MAX_IMAGE_CALL_USD is set lower. Catches fat-fingered numImages.
@@ -1028,14 +996,52 @@ export const imageRouter = router({
         assertCostCeiling('image_gen', totalProvider);
       }
 
+      // ── Charge credits (hybrid) ──────────────────────────────────────
+      // Own key for this provider (or own GPU): not charged. No key: paid in
+      // credits and run on LOAR's server key inside the paid scope.
+      const { reserve, reconcile, cancel, runInPaidScope } = await import('../../services/credits');
+      let reservation: Awaited<ReturnType<typeof reserve>>;
+      try {
+        reservation = await reserve({
+          userId: ctx.user.uid,
+          modelId: finalModelId,
+          provider: model.provider,
+          estimatedCredits: totalCredits,
+          creditsPayable: true,
+          meta: { generationId: genId, kind: 'image' },
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Credit charge failed';
+        await imageGenerationsCol().doc(genId).update({
+          status: 'failed',
+          failureReason: message,
+          creditsCharged: 0,
+          completedAt: new Date(),
+        });
+        throw err;
+      }
+      const creditReservationId = reservation.reservationId;
+      totalCredits = reservation.charged;
+      await imageGenerationsCol().doc(genId).update({
+        creditsCharged: totalCredits,
+        creditReservationId,
+        creditsPaid: reservation.paid,
+      });
+      const inPaidScope = <T>(fn: () => Promise<T>): Promise<T> =>
+        reservation.paid
+          ? runInPaidScope({ userId: ctx.user.uid, reservationId: creditReservationId }, fn)
+          : fn();
+
       // ── Generate ─────────────────────────────────────────────────────
       try {
         await imageGenerationsCol().doc(genId).update({ status: 'running' });
 
-        const result = await dispatchImageGen(model, input, {
-          userId: ctx.user.uid,
-          generationId: genId,
-        });
+        const result = await inPaidScope(() =>
+          dispatchImageGen(model, input, {
+            userId: ctx.user.uid,
+            generationId: genId,
+          })
+        );
 
         if (result.status !== 'completed' || !result.images?.length) {
           // One person's GPU failing says nothing about anyone else's, and a
@@ -1044,11 +1050,19 @@ export const imageRouter = router({
           if (!ownGpu) markImageProviderUnhealthy(model.provider);
 
           if (input.allowFallback && !ownGpu) {
-            const fallback = await attemptFallback(input, model.id, {
-              userId: ctx.user.uid,
-              generationId: genId,
-            });
+            const fallback = await inPaidScope(() =>
+              attemptFallback(input, model.id, {
+                userId: ctx.user.uid,
+                generationId: genId,
+              })
+            );
             if (fallback) {
+              void reconcile({
+                reservationId: creditReservationId,
+                actualCredits: totalCredits,
+              }).catch((err: Error) =>
+                console.error('[image] credit reconcile failed:', err.message)
+              );
               const latencyMs = Date.now() - startTime;
               await imageGenerationsCol().doc(genId).update({
                 status: 'completed',
@@ -1115,22 +1129,8 @@ export const imageRouter = router({
           const failLatencyMs = Date.now() - startTime;
           const failReason = result.error || 'Image generation failed';
 
-          try {
-            await userCreditsRef.update({
-              balance: FieldValue.increment(totalCredits),
-              totalSpent: FieldValue.increment(-totalCredits),
-              updatedAt: new Date(),
-            });
-          } catch (refundErr) {
-            console.error(`CRITICAL: Image credit refund failed for ${ctx.user.uid}:`, refundErr);
-            logFailedRefund({
-              userId: ctx.user.uid,
-              credits: totalCredits,
-              source: 'image.generate',
-              generationId: genId,
-              error: refundErr instanceof Error ? refundErr.message : 'Unknown',
-            });
-          }
+          // Never throws; a failed refund is logged to failedRefunds.
+          await cancel(creditReservationId, failReason);
 
           await imageGenerationsCol().doc(genId).update({
             status: 'failed',
@@ -1149,6 +1149,9 @@ export const imageRouter = router({
         }
 
         markImageProviderHealthy(model.provider);
+        void reconcile({ reservationId: creditReservationId, actualCredits: totalCredits }).catch(
+          (err: Error) => console.error('[image] credit reconcile failed:', err.message)
+        );
         const latencyMs = Date.now() - startTime;
         const imageUrls = result.images.map((img) => img.url);
 
@@ -1301,22 +1304,8 @@ export const imageRouter = router({
         const alreadyRefunded = genDoc.exists && genDoc.data()?.creditsRefunded === true;
 
         if (!alreadyRefunded) {
-          try {
-            await userCreditsRef.update({
-              balance: FieldValue.increment(totalCredits),
-              totalSpent: FieldValue.increment(-totalCredits),
-              updatedAt: new Date(),
-            });
-          } catch (refundErr) {
-            console.error(`CRITICAL: Image credit refund failed for ${ctx.user.uid}:`, refundErr);
-            logFailedRefund({
-              userId: ctx.user.uid,
-              credits: totalCredits,
-              source: 'image.generate',
-              generationId: genId,
-              error: refundErr instanceof Error ? refundErr.message : 'Unknown',
-            });
-          }
+          // Idempotent: a reservation already settled is left alone.
+          await cancel(creditReservationId, errorMessage);
 
           await imageGenerationsCol().doc(genId).update({
             status: 'failed',
@@ -1735,7 +1724,7 @@ export const imageRouter = router({
         loarPriceUsd: m.loarPriceUsd,
         tags: m.tags,
         bestFor: m.bestFor,
-        ...computeModelUsability(m.provider, byokProviders),
+        ...computeModelUsability(m.provider, byokProviders, true, true),
       }));
     }),
 

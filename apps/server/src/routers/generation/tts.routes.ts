@@ -73,7 +73,7 @@ export const ttsRouter = router({
       creditCostPer1kChars: m.creditCostPer1kChars,
       tags: m.tags,
       bestFor: m.bestFor,
-      ...computeModelUsability(m.provider, byokProviders, m.serverPoolAvailable),
+      ...computeModelUsability(m.provider, byokProviders, m.serverPoolAvailable, true),
     }));
   }),
 
@@ -114,7 +114,8 @@ export const ttsRouter = router({
           modelId: model.id,
           provider: model.provider,
           estimatedCredits,
-          byok: false,
+          // Synchronous: every provider call happens inside the reservation.
+          creditsPayable: true,
           meta: {
             chars: text.length,
             format: input.format,

@@ -46,7 +46,12 @@ describe('cancelGenerationRecord', () => {
       userId: 'u1',
       reason: 'changed my mind',
     });
-    expect(out).toEqual({ kind: 'cancelled', creditsCharged: 4, creditsRefunded: false });
+    expect(out).toEqual({
+      kind: 'cancelled',
+      creditsCharged: 4,
+      creditsRefunded: false,
+      creditReservationId: null,
+    });
     expect(state.g1).toMatchObject({ status: 'cancelled', cancelReason: 'changed my mind' });
   });
 

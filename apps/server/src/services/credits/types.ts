@@ -10,7 +10,8 @@
  *                    user can no longer cover the true cost.
  *   cancel(...)    → full refund for failed jobs.
  *
- * Matches PRD `docs/prd-model-metering.md` §"Per-job flow".
+ * Matches PRD `docs/prd-model-metering.md` §"Per-job flow". Hybrid rules
+ * (who is charged) live in `config.ts` and `reserve.ts`.
  */
 
 export type ReservationStatus = 'pending' | 'reconciled' | 'cancelled' | 'overrun_blocked';
@@ -44,14 +45,29 @@ export interface ReserveInput {
   provider: string;
   /** Credits the caller has already padded with the 1.20 buffer. */
   estimatedCredits: number;
-  byok: boolean;
+  /** Ignored: reserve() looks up whether the user has their own key. */
+  byok?: boolean;
+  /**
+   * Opt in to charging credits (and the server key) for users without their
+   * own key. Set it only when every provider call for the job happens inside
+   * the reservation, or the job resumes the scope later (`resumePaidScope`).
+   * Async jobs that poll the provider outside it (3D, tripo-world, dubbing…)
+   * would charge the user and then fail to fetch the result. Default false:
+   * the job is BYOK-only and never charged.
+   */
+  creditsPayable?: boolean;
   meta?: Record<string, string | number | boolean | null>;
 }
 
 export interface ReserveResult {
+  /** `byok_…` when nothing was charged; reconcile/cancel ignore those. */
   reservationId: string;
-  /** Caller's balance after the debit, for UI display. */
-  balanceAfter: number;
+  /** Balance after the debit, or null when nothing was charged. */
+  balanceAfter: number | null;
+  /** True when credits were debited and the work may use LOAR's server key. */
+  paid: boolean;
+  /** Credits debited (0 when not paid). */
+  charged: number;
 }
 
 export interface ReconcileInput {
@@ -63,7 +79,8 @@ export interface ReconcileResult {
   status: 'reconciled' | 'overrun_blocked' | 'already_reconciled';
   refunded: number; // 0 if no refund
   charged: number; // 0 if no overrun charge
-  balanceAfter: number;
+  /** null for BYOK reservations, where no balance was touched. */
+  balanceAfter: number | null;
 }
 
 export class InsufficientCreditsError extends Error {

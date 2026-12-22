@@ -72,6 +72,18 @@ export const queryClient = new QueryClient({
         });
       }
 
+      // Hybrid credits: no own key for this provider and not enough credits
+      // to run it on LOAR's key. Offer both ways forward.
+      if (error?.data?.insufficientCredits) {
+        const need = Number(error.data.creditsRequired) || 0;
+        const have = Number(error.data.creditsAvailable) || 0;
+        toast.error(`Not enough credits: this needs ${need}, you have ${have}.`, {
+          description: 'Buy credits, or add your own API key to run it for free.',
+          action: { label: 'Buy credits', onClick: () => window.location.assign('/credits') },
+        });
+        return;
+      }
+
       // Skip if the mutation already has its own onError handler
       if (mutation.options.onError) return;
 

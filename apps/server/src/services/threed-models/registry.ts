@@ -8,9 +8,10 @@
  * during integration. The user's BYOK key can route directly to Meshy.
  */
 import type { ThreedModelConfig } from './types';
+import { creditsForProviderCost } from '../credits/pricing';
 
 export { FIAT_MARGIN, LOAR_MARGIN, LOAR_TO_USD } from '../video-models/registry';
-import { FIAT_MARGIN, LOAR_MARGIN, LOAR_TO_USD } from '../video-models/registry';
+import { FIAT_MARGIN, LOAR_MARGIN } from '../video-models/registry';
 
 /** Pro-tier conversion: $0.020 per Meshy credit. */
 const MESHY_CREDIT_TO_USD = 0.02;
@@ -20,9 +21,6 @@ function withFiatMargin(c: number): number {
 }
 function withLoarMargin(c: number): number {
   return Math.round(c * LOAR_MARGIN * 100) / 100;
-}
-function usdToCredits(usd: number): number {
-  return Math.max(1, Math.ceil(usd / LOAR_TO_USD));
 }
 
 function meshyEntry(args: {
@@ -37,7 +35,7 @@ function meshyEntry(args: {
     providerCostUsd: providerUsd,
     fiatPriceUsd: withFiatMargin(providerUsd),
     loarPriceUsd: withLoarMargin(providerUsd),
-    creditCost: usdToCredits(withFiatMargin(providerUsd)),
+    creditCost: creditsForProviderCost(providerUsd),
   };
 }
 
@@ -53,7 +51,7 @@ function tripoEntry(args: {
     providerCostUsd: args.providerUsd,
     fiatPriceUsd: withFiatMargin(args.providerUsd),
     loarPriceUsd: withLoarMargin(args.providerUsd),
-    creditCost: usdToCredits(withFiatMargin(args.providerUsd)),
+    creditCost: creditsForProviderCost(args.providerUsd),
   };
 }
 
@@ -68,7 +66,7 @@ function falEntry(args: {
     providerCostUsd: args.providerUsd,
     fiatPriceUsd: withFiatMargin(args.providerUsd),
     loarPriceUsd: withLoarMargin(args.providerUsd),
-    creditCost: usdToCredits(withFiatMargin(args.providerUsd)),
+    creditCost: creditsForProviderCost(args.providerUsd),
   };
 }
 

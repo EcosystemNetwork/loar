@@ -1,43 +1,29 @@
 /**
- * `withReservation` — single canonical helper for the reserve/reconcile/cancel
- * lifecycle. Every generation router should call this instead of rolling its
- * own `deductCredits`/`refundCredits` pair.
- *
- * Usage:
+ * `withReservation`: the reserve → work → reconcile/cancel lifecycle.
  *
  *   return withReservation(
- *     {
- *       userId: ctx.user.uid,
- *       modelId: 'fal-flux-pro',
- *       provider: 'fal',
- *       estimatedCredits: cost,
- *       byok: false,
- *       meta: { generationId, episodeId },
- *     },
+ *     { userId, modelId: 'fal-flux-pro', provider: 'fal', estimatedCredits: cost, byok: false },
  *     async (reservationId) => {
  *       const result = await provider.generate(...);
  *       if (result.status === 'failed') throw new Error(result.error);
- *       // Optional: refine to actual cost. Defaults to estimatedCredits.
- *       return { result, actualCredits: cost };
+ *       return { result, actualCredits: cost }; // actualCredits defaults to the estimate
  *     }
  *   );
  *
- * On success: reserves estimated × 1 buffer, runs fn, then reconciles to the
- * actual cost (refunds delta if estimate > actual, debits if estimate <
- * actual and bucket can cover, marks `overrun_blocked` otherwise).
+ * If the user has their own key for `provider`, nothing is charged and the work
+ * runs on that key. Otherwise (credits enabled, LOAR holds a key) the estimate
+ * is debited first and the work runs inside the paid scope, so key resolution
+ * may fall back to LOAR's server key. A throw refunds in full and rethrows.
  *
- * On thrown error: cancels the reservation (full refund), rethrows for the
- * caller to handle.
+ * The `byok` field of the input is ignored: whether the user brings a key is
+ * looked up, not trusted from the caller.
  *
- * The caller is responsible for the reservation buffer. Most generation
- * call sites have deterministic pricing (per-image / per-second-at-known-
- * duration) so `actualCredits === estimatedCredits` is the common case and
- * the buffer is effectively 1.0×. Variable-duration call sites (captions,
- * transcribe-then-bill-by-minute) should pass a 1.20× buffer in
- * `estimatedCredits`.
+ * Async jobs that keep using the provider after `fn` returns (pollers, queue
+ * workers) must store the reservation id and call `resumePaidScope`.
  */
 import { reserve } from './reserve';
 import { reconcile, cancel } from './reconcile';
+import { runInPaidScope } from './scope';
 import type { ReserveInput } from './types';
 
 export interface ReservedWork<T> {
@@ -50,16 +36,27 @@ export async function withReservation<T>(
   input: ReserveInput,
   fn: (reservationId: string) => Promise<ReservedWork<T>>
 ): Promise<T> {
-  const { reservationId } = await reserve(input);
+  const reservation = await reserve(input);
+  const { reservationId } = reservation;
+  const run = () => fn(reservationId);
+  let work: ReservedWork<T>;
   try {
-    const work = await fn(reservationId);
-    await reconcile({
-      reservationId,
-      actualCredits: work.actualCredits ?? input.estimatedCredits,
-    });
-    return work.result;
+    work = reservation.paid
+      ? await runInPaidScope({ userId: input.userId, reservationId }, run)
+      : await run();
   } catch (err) {
     await cancel(reservationId, err instanceof Error ? err.message : 'failed');
     throw err;
   }
+  // The work is done and delivered: a settle failure must not lose the result.
+  // The reservation stays `pending` at the estimate, which is what was charged.
+  try {
+    await reconcile({
+      reservationId,
+      actualCredits: work.actualCredits ?? input.estimatedCredits,
+    });
+  } catch (err) {
+    console.error(`[credits] reconcile failed for ${reservationId}:`, err);
+  }
+  return work.result;
 }

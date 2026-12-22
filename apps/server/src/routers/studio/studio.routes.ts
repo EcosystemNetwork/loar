@@ -40,6 +40,7 @@
  *   studio.estimatePackCost   — Pre-flight cost for a capability set
  */
 import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
+import { PLATFORM_MARKUP } from '../../services/credits/pricing';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
@@ -115,7 +116,7 @@ const CAPABILITY_COST_USD: Record<Capability, number> = {
   lore_card: 0.01, // Gemini text gen (estimate)
 };
 
-const FIAT_MARGIN = 1.35;
+const FIAT_MARGIN = PLATFORM_MARKUP; // LOAR's 20% take (services/credits/pricing.ts)
 const LOAR_MARGIN = 1.25;
 const LOAR_TO_USD = 0.01;
 

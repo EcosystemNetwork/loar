@@ -687,6 +687,27 @@ let uploadWorker: Worker<UploadJobData> | null = null;
  * Start the generation worker. Can be called from the main server process
  * or run as a standalone process.
  */
+/**
+ * Runs the job inside its credit-paid scope (so it may use LOAR's server key
+ * when the user paid in credits), then settles the reservation on success.
+ * Failures are refunded by `finalizeGenerationFailure`.
+ */
+async function processPaidGeneration(
+  job: Job<GenerationJobData, GenerationJobResult>
+): Promise<GenerationJobResult> {
+  const { resumePaidScope, reconcile } = await import('../services/credits');
+  const { creditReservationId, userId, creditsCharged } = job.data;
+  const result = await resumePaidScope(creditReservationId, userId, () =>
+    processGenerationBody(job)
+  );
+  if (creditReservationId && result.status === 'completed') {
+    await reconcile({ reservationId: creditReservationId, actualCredits: creditsCharged }).catch(
+      (err: Error) => console.error(`[worker] credit reconcile failed for ${job.id}:`, err.message)
+    );
+  }
+  return result;
+}
+
 export function startGenerationWorker(
   concurrency = 5
 ): Worker<GenerationJobData, GenerationJobResult> {
@@ -706,7 +727,7 @@ export function startGenerationWorker(
       requestId: job.data.generationId,
     };
     return Promise.resolve(
-      withCostScope(rootScope, () => runReleasingSpendHold(job, () => processGenerationBody(job)))
+      withCostScope(rootScope, () => runReleasingSpendHold(job, () => processPaidGeneration(job)))
     );
   };
 

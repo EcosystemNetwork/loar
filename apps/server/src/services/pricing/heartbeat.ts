@@ -14,6 +14,7 @@
  */
 
 import { FIAT_MARGIN, LOAR_MARGIN, LOAR_TO_USD } from '../video-models/registry';
+import { creditsForProviderCost } from '../credits/pricing';
 import { VIDEO_MODELS } from '../video-models/registry';
 import { IMAGE_MODELS } from '../image-models/registry';
 
@@ -68,7 +69,7 @@ function calcLoarPrice(providerCost: number): number {
 }
 
 function calcCreditCost(providerCost: number): number {
-  return Math.ceil((providerCost * FIAT_MARGIN) / LOAR_TO_USD);
+  return creditsForProviderCost(providerCost);
 }
 
 // ── Initialize from hardcoded registries ───────────────────────────────

@@ -25,6 +25,7 @@ import {
   requirePermission,
   expensiveProcedure,
 } from '../../lib/trpc';
+import { PLATFORM_MARKUP, creditsAtMarkup } from '../../services/credits/pricing';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
@@ -73,8 +74,6 @@ const clientTokenSchema = z
   .regex(/^[A-Za-z0-9_-]+$/, 'clientToken must match [A-Za-z0-9_-]{16,128}')
   .optional();
 
-const LOAR_TO_USD = 0.01;
-
 /** Remesh output formats we re-host to permanent storage (see threed.remesh). */
 const REMESH_OUTPUT_FORMATS = ['glb', 'fbx', 'obj', 'usdz'] as const;
 
@@ -96,14 +95,15 @@ async function getMargins() {
   const cfg = await getPlatformConfig();
   return { fiatMargin: cfg.fiatMargin, loarMargin: cfg.loarMargin };
 }
-function withFiat(usd: number, fiatMargin = 1.35) {
+function withFiat(usd: number, fiatMargin = PLATFORM_MARKUP) {
   return Math.round(usd * fiatMargin * 100) / 100;
 }
-function withLoar(usd: number, loarMargin = 1.25) {
+function withLoar(usd: number, loarMargin = PLATFORM_MARKUP) {
   return Math.round(usd * loarMargin * 100) / 100;
 }
-function toCredits(usd: number, fiatMargin = 1.35) {
-  return Math.ceil(withFiat(usd, fiatMargin) / LOAR_TO_USD);
+function toCredits(usd: number, fiatMargin = PLATFORM_MARKUP) {
+  // Rounds up from the exact price: rounding to cents first could drop the margin.
+  return creditsAtMarkup(usd, fiatMargin);
 }
 
 // ── Collections ───────────────────────────────────────────────────────

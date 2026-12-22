@@ -54,8 +54,8 @@ export interface VideoModelConfig {
   supportedResolutions: string[];
   creditCost: number; // internal credits consumed per generation
   providerCostUsd: number; // actual cost to platform from provider
-  fiatPriceUsd: number; // price at 35% margin (card/crypto)
-  loarPriceUsd: number; // price at 25% margin ($LOAR payments)
+  fiatPriceUsd: number; // provider cost × 1.20 (LOAR's 20% take)
+  loarPriceUsd: number; // provider cost × 1.20 ($LOAR payments)
   /**
    * Seconds of video the prices above cover, for providers that bill per
    * second. A longer clip is charged proportionally (see priceForDuration).

@@ -29,6 +29,7 @@ import {
   requirePermission,
   expensiveProcedure,
 } from '../../lib/trpc';
+import { PLATFORM_MARKUP, creditsAtMarkup } from '../../services/credits/pricing';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
@@ -60,8 +61,6 @@ const clientTokenSchema = z
 
 import { getPlatformConfig } from '../../services/platformConfig';
 
-const LOAR_TO_USD = 0.01;
-
 // Provider cost per character (USD)
 const CHAR_COST: Record<ElevenLabsVoiceModel, number> = {
   eleven_flash_v2_5: 0.000024,
@@ -79,14 +78,15 @@ async function getMargins() {
   const cfg = await getPlatformConfig();
   return { fiatMargin: cfg.fiatMargin, loarMargin: cfg.loarMargin };
 }
-function withFiat(usd: number, fiatMargin = 1.35) {
+function withFiat(usd: number, fiatMargin = PLATFORM_MARKUP) {
   return Math.round(usd * fiatMargin * 100) / 100;
 }
-function withLoar(usd: number, loarMargin = 1.25) {
+function withLoar(usd: number, loarMargin = PLATFORM_MARKUP) {
   return Math.round(usd * loarMargin * 100) / 100;
 }
-function toCredits(usd: number, fiatMargin = 1.35) {
-  return Math.ceil(withFiat(usd, fiatMargin) / LOAR_TO_USD);
+function toCredits(usd: number, fiatMargin = PLATFORM_MARKUP) {
+  // Rounds up from the exact price: rounding to cents first could drop the margin.
+  return creditsAtMarkup(usd, fiatMargin);
 }
 
 // ── Collections ───────────────────────────────────────────────────────
@@ -293,6 +293,7 @@ export const voiceRouter = router({
             modelId: input.modelId,
             provider: 'elevenlabs',
             estimatedCredits: credits,
+            creditsPayable: true,
             byok: false,
             meta: {
               generationId: genId,
@@ -614,6 +615,7 @@ export const voiceRouter = router({
             modelId: 'elevenlabs-sound-effect',
             provider: 'elevenlabs',
             estimatedCredits: credits,
+            creditsPayable: true,
             byok: false,
             meta: { generationId: genId, entityId: input.entityId ?? null },
           },
@@ -758,6 +760,7 @@ export const voiceRouter = router({
             modelId: 'elevenlabs-voice-design',
             provider: 'elevenlabs',
             estimatedCredits: credits,
+            creditsPayable: true,
             byok: false,
             meta: { generationId: genId },
           },
@@ -862,6 +865,7 @@ export const voiceRouter = router({
             modelId: 'elevenlabs-instant-clone',
             provider: 'elevenlabs',
             estimatedCredits: credits,
+            creditsPayable: true,
             byok: false,
             meta: { generationId: genId },
           },
@@ -1078,6 +1082,7 @@ export const voiceRouter = router({
             modelId: input.modelId,
             provider: 'elevenlabs',
             estimatedCredits: credits,
+            creditsPayable: true,
             byok: false,
             meta: {
               generationId: genId,

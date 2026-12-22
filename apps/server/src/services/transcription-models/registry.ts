@@ -3,20 +3,21 @@
  *
  * Pricing convention (matches audio/video/image registries):
  *   providerCostUsdPerMinute  — what we pay the provider
- *   fiatPriceUsdPerMinute     — providerCost × FIAT_MARGIN (1.35)
- *   loarPriceUsdPerMinute     — providerCost × LOAR_MARGIN (1.25)
- *   creditCostPerMinute       — ceil(fiatPrice / LOAR_TO_USD)
+ *   fiatPriceUsdPerMinute     — providerCost × FIAT_MARGIN (1.20, LOAR's 20% take)
+ *   loarPriceUsdPerMinute     — providerCost × LOAR_MARGIN (1.20)
+ *   creditCostPerMinute       — creditsForProviderCost(providerCost) (services/credits/pricing.ts)
  *
  * Phase 1 of the model-metering PRD lands with one entry (FAL Whisper).
  * Phase 2 adds AssemblyAI, Deepgram, Groq, and ElevenLabs Scribe.
  */
 import type { TranscriptionModelConfig } from './types';
+import { creditsForProviderCost } from '../credits/pricing';
 
 // Reuse the shared margin constants from the existing registries so a
 // future consolidation pass can lift them into `services/pricing/` in
 // one move without per-registry drift.
 export { FIAT_MARGIN, LOAR_MARGIN, LOAR_TO_USD } from '../video-models/registry';
-import { FIAT_MARGIN, LOAR_MARGIN, LOAR_TO_USD } from '../video-models/registry';
+import { FIAT_MARGIN, LOAR_MARGIN } from '../video-models/registry';
 
 function withFiatMargin(providerCost: number): number {
   return Math.round(providerCost * FIAT_MARGIN * 100) / 100;
@@ -24,10 +25,6 @@ function withFiatMargin(providerCost: number): number {
 
 function withLoarMargin(providerCost: number): number {
   return Math.round(providerCost * LOAR_MARGIN * 100) / 100;
-}
-
-function usdToCredits(usd: number): number {
-  return Math.ceil(usd / LOAR_TO_USD);
 }
 
 export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
@@ -48,7 +45,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.012,
     fiatPriceUsdPerMinute: withFiatMargin(0.012),
     loarPriceUsdPerMinute: withLoarMargin(0.012),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.012)),
+    creditCostPerMinute: creditsForProviderCost(0.012),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -74,7 +71,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.0145,
     fiatPriceUsdPerMinute: withFiatMargin(0.0145),
     loarPriceUsdPerMinute: withLoarMargin(0.0145),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.0145)),
+    creditCostPerMinute: creditsForProviderCost(0.0145),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -100,7 +97,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.0043,
     fiatPriceUsdPerMinute: withFiatMargin(0.0043),
     loarPriceUsdPerMinute: withLoarMargin(0.0043),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.0043)),
+    creditCostPerMinute: creditsForProviderCost(0.0043),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -126,7 +123,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.0011,
     fiatPriceUsdPerMinute: withFiatMargin(0.0011),
     loarPriceUsdPerMinute: withLoarMargin(0.0011),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.0011)),
+    creditCostPerMinute: creditsForProviderCost(0.0011),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -155,7 +152,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.0045,
     fiatPriceUsdPerMinute: withFiatMargin(0.0045),
     loarPriceUsdPerMinute: withLoarMargin(0.0045),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.0045)),
+    creditCostPerMinute: creditsForProviderCost(0.0045),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -181,7 +178,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.002,
     fiatPriceUsdPerMinute: withFiatMargin(0.002),
     loarPriceUsdPerMinute: withLoarMargin(0.002),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.002)),
+    creditCostPerMinute: creditsForProviderCost(0.002),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -209,7 +206,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.0077,
     fiatPriceUsdPerMinute: withFiatMargin(0.0077),
     loarPriceUsdPerMinute: withLoarMargin(0.0077),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.0077)),
+    creditCostPerMinute: creditsForProviderCost(0.0077),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: false, // gate behind a "medical" feature flag at UI level
@@ -235,7 +232,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.0092,
     fiatPriceUsdPerMinute: withFiatMargin(0.0092),
     loarPriceUsdPerMinute: withLoarMargin(0.0092),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.0092)),
+    creditCostPerMinute: creditsForProviderCost(0.0092),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -261,7 +258,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.0043,
     fiatPriceUsdPerMinute: withFiatMargin(0.0043),
     loarPriceUsdPerMinute: withLoarMargin(0.0043),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.0043)),
+    creditCostPerMinute: creditsForProviderCost(0.0043),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: false, // hidden — Nova-3 supersedes for new users
@@ -287,7 +284,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.0048,
     fiatPriceUsdPerMinute: withFiatMargin(0.0048),
     loarPriceUsdPerMinute: withLoarMargin(0.0048),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.0048)),
+    creditCostPerMinute: creditsForProviderCost(0.0048),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: false,
@@ -315,7 +312,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.000667, // $0.04/hr
     fiatPriceUsdPerMinute: withFiatMargin(0.000667),
     loarPriceUsdPerMinute: withLoarMargin(0.000667),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.000667)),
+    creditCostPerMinute: creditsForProviderCost(0.000667),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -341,7 +338,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.000333, // $0.02/hr
     fiatPriceUsdPerMinute: withFiatMargin(0.000333),
     loarPriceUsdPerMinute: withLoarMargin(0.000333),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.000333)),
+    creditCostPerMinute: creditsForProviderCost(0.000333),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -369,7 +366,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.006,
     fiatPriceUsdPerMinute: withFiatMargin(0.006),
     loarPriceUsdPerMinute: withLoarMargin(0.006),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.006)),
+    creditCostPerMinute: creditsForProviderCost(0.006),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -395,7 +392,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.003,
     fiatPriceUsdPerMinute: withFiatMargin(0.003),
     loarPriceUsdPerMinute: withLoarMargin(0.003),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.003)),
+    creditCostPerMinute: creditsForProviderCost(0.003),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -421,7 +418,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.006,
     fiatPriceUsdPerMinute: withFiatMargin(0.006),
     loarPriceUsdPerMinute: withLoarMargin(0.006),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.006)),
+    creditCostPerMinute: creditsForProviderCost(0.006),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -448,7 +445,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.006,
     fiatPriceUsdPerMinute: withFiatMargin(0.006),
     loarPriceUsdPerMinute: withLoarMargin(0.006),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.006)),
+    creditCostPerMinute: creditsForProviderCost(0.006),
     lastVerified: '2026-05-17',
     isEnabled: true,
     isVisibleToUsers: false, // hidden: gpt-4o-transcribe is the upgrade
@@ -480,7 +477,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.002, // approximate; needs console verification
     fiatPriceUsdPerMinute: withFiatMargin(0.002),
     loarPriceUsdPerMinute: withLoarMargin(0.002),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.002)),
+    creditCostPerMinute: creditsForProviderCost(0.002),
     lastVerified: '2026-05-17',
     isEnabled: false,
     isVisibleToUsers: true,
@@ -511,7 +508,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.0024, // ~1920 audio tokens/min @ Flash rates
     fiatPriceUsdPerMinute: withFiatMargin(0.0024),
     loarPriceUsdPerMinute: withLoarMargin(0.0024),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.0024)),
+    creditCostPerMinute: creditsForProviderCost(0.0024),
     lastVerified: '2026-06-14',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -537,7 +534,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.006,
     fiatPriceUsdPerMinute: withFiatMargin(0.006),
     loarPriceUsdPerMinute: withLoarMargin(0.006),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.006)),
+    creditCostPerMinute: creditsForProviderCost(0.006),
     lastVerified: '2026-06-14',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -563,7 +560,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.0012,
     fiatPriceUsdPerMinute: withFiatMargin(0.0012),
     loarPriceUsdPerMinute: withLoarMargin(0.0012),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.0012)),
+    creditCostPerMinute: creditsForProviderCost(0.0012),
     lastVerified: '2026-06-14',
     isEnabled: true,
     isVisibleToUsers: true,
@@ -589,7 +586,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     providerCostUsdPerMinute: 0.0096,
     fiatPriceUsdPerMinute: withFiatMargin(0.0096),
     loarPriceUsdPerMinute: withLoarMargin(0.0096),
-    creditCostPerMinute: usdToCredits(withFiatMargin(0.0096)),
+    creditCostPerMinute: creditsForProviderCost(0.0096),
     lastVerified: '2026-06-14',
     isEnabled: true,
     isVisibleToUsers: true,

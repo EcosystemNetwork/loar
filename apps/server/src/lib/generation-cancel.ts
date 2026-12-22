@@ -23,7 +23,13 @@ export type CancelRecordOutcome =
   | { kind: 'not_found' }
   | { kind: 'not_owner' }
   | { kind: 'already_terminal'; status: string }
-  | { kind: 'cancelled'; creditsCharged: number; creditsRefunded: boolean };
+  | {
+      kind: 'cancelled';
+      creditsCharged: number;
+      creditsRefunded: boolean;
+      /** Set on records charged through services/credits; refund with `cancel()`. */
+      creditReservationId: string | null;
+    };
 
 /** Atomically flips a non-terminal generation to `cancelled`. */
 export async function cancelGenerationRecord(
@@ -48,6 +54,7 @@ export async function cancelGenerationRecord(
       kind: 'cancelled',
       creditsCharged: (d.creditsCharged ?? 0) as number,
       creditsRefunded: Boolean(d.creditsRefunded),
+      creditReservationId: (d.creditReservationId as string | undefined) ?? null,
     } as const;
   });
 }
