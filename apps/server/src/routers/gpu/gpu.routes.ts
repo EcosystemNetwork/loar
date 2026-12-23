@@ -40,6 +40,17 @@ function assertEnabled() {
 const adminRouter = router({
   overview: adminProcedure.query(() => run(() => gpuStore().money.adminOverview())),
 
+  /** Every machine, recent jobs, balances and payouts. Read-only. */
+  fleet: adminProcedure
+    .input(z.object({ jobLimit: z.number().int().min(1).max(500).optional() }).optional())
+    .query(async ({ input }) => {
+      const { db } = await import('../../lib/firebase');
+      if (!db)
+        throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Firebase not configured' });
+      const { gpuAdminFleet } = await import('../../services/gpu-agent/admin');
+      return gpuAdminFleet(db, { jobLimit: input?.jobLimit });
+    }),
+
   updateHost: adminProcedure
     .input(
       z.object({
