@@ -2,7 +2,7 @@
  * Credits — full-page credit balance and history. Generation is BYOK, so
  * credits are informational only; purchasing is disabled (see purchaseEnabled).
  */
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, Zap, TrendingUp, TrendingDown, Gift, Coins } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -69,10 +69,17 @@ function CreditsPage() {
           <Zap className="w-4 h-4 text-primary" />
           Credits
         </h1>
-        {!showStore && purchaseEnabled && (
-          <Button size="sm" className="ml-auto" onClick={() => setShowStore(true)}>
-            Buy Credits
-          </Button>
+        {!showStore && (
+          <div className="ml-auto flex items-center gap-2">
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/pricing">Plans</Link>
+            </Button>
+            {purchaseEnabled && (
+              <Button size="sm" onClick={() => setShowStore(true)}>
+                Buy Credits
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
@@ -106,7 +113,11 @@ function CreditsPage() {
                     )}
                     <p className="text-xs text-muted-foreground mt-2 max-w-sm">
                       Credits track usage. Generation runs on your own provider keys — no balance
-                      required.
+                      required.{' '}
+                      <Link to="/pricing" className="text-primary hover:underline">
+                        Get monthly credits with a plan
+                      </Link>
+                      .
                     </p>
                   </div>
                   <div className="text-right space-y-1 text-xs text-muted-foreground">
