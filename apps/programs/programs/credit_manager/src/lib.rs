@@ -46,6 +46,7 @@ pub const SOL_VAULT_SEED: &[u8] = b"credit_sol_vault";
 pub const LOAR_VAULT_SEED: &[u8] = b"credit_loar_vault";
 pub const USER_CREDITS_SEED: &[u8] = b"user_credits";
 pub const PACKAGE_SEED: &[u8] = b"package";
+pub const GEN_COST_SEED: &[u8] = b"generation_cost";
 
 #[program]
 pub mod credit_manager {
@@ -245,7 +246,32 @@ pub mod credit_manager {
         Ok(())
     }
 
+    /// Admin publishes (or, with `cost = 0`, withdraws) the credit cost of a
+    /// generation type. `spend_credits` may only debit exactly this amount.
+    pub fn set_generation_cost(
+        ctx: Context<SetGenerationCost>,
+        generation_type: String,
+        cost: u64,
+    ) -> Result<()> {
+        require!(
+            !generation_type.is_empty() && generation_type.len() <= 32,
+            CreditError::NameTooLong
+        );
+        let gc = &mut ctx.accounts.generation_cost;
+        gc.cost = cost;
+        gc.bump = ctx.bumps.generation_cost;
+        emit!(GenerationCostSet {
+            generation_type,
+            cost,
+        });
+        Ok(())
+    }
+
     /// Spend credits. Platform-only. Mirrors EVM `spendCredits`.
+    ///
+    /// CREDIT-08 parity: the debit must equal the admin-published cost of
+    /// `generation_type`, so a compromised platform key cannot drain an
+    /// arbitrary balance in one call or invent a free-form spend amount.
     pub fn spend_credits(
         ctx: Context<SpendCredits>,
         amount: u64,
@@ -254,6 +280,9 @@ pub mod credit_manager {
         require!(!ctx.accounts.config.paused, CreditError::Paused);
         require!(amount > 0, CreditError::ZeroAmount);
         require!(generation_type.len() <= 32, CreditError::NameTooLong);
+        let cost = ctx.accounts.generation_cost.cost;
+        require!(cost > 0, CreditError::UnknownGenerationType);
+        require!(amount == cost, CreditError::SpendAmountMismatch);
 
         let user = &mut ctx.accounts.user_credits;
         require!(user.balance >= amount, CreditError::InsufficientCredits);
@@ -607,17 +636,42 @@ pub struct PurchaseWithLoar<'info> {
 }
 
 #[derive(Accounts)]
+#[instruction(amount: u64, generation_type: String)]
 pub struct SpendCredits<'info> {
     #[account(address = config.platform @ CreditError::NotPlatform)]
     pub platform: Signer<'info>,
     #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
+    /// Admin-published cost for `generation_type`. Missing PDA = unknown type.
+    #[account(
+        seeds = [GEN_COST_SEED, generation_type.as_bytes()],
+        bump = generation_cost.bump,
+    )]
+    pub generation_cost: Account<'info, GenerationCost>,
     #[account(
         mut,
         seeds = [USER_CREDITS_SEED, user_credits.user.as_ref()],
         bump = user_credits.bump,
     )]
     pub user_credits: Account<'info, UserCredits>,
+}
+
+#[derive(Accounts)]
+#[instruction(generation_type: String)]
+pub struct SetGenerationCost<'info> {
+    #[account(mut, address = config.admin @ CreditError::Unauthorized)]
+    pub admin: Signer<'info>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
+    pub config: Account<'info, Config>,
+    #[account(
+        init_if_needed,
+        payer = admin,
+        space = 8 + GenerationCost::INIT_SPACE,
+        seeds = [GEN_COST_SEED, generation_type.as_bytes()],
+        bump,
+    )]
+    pub generation_cost: Account<'info, GenerationCost>,
+    pub system_program: Program<'info, System>,
 }
 
 #[derive(Accounts)]
@@ -859,6 +913,19 @@ pub struct AdminTransferred {
     pub new_admin: Pubkey,
 }
 
+#[account]
+#[derive(InitSpace)]
+pub struct GenerationCost {
+    pub cost: u64,
+    pub bump: u8,
+}
+
+#[event]
+pub struct GenerationCostSet {
+    pub generation_type: String,
+    pub cost: u64,
+}
+
 #[event]
 pub struct PlatformTransferProposed {
     pub new_platform: Pubkey,
@@ -912,6 +979,10 @@ pub enum CreditError {
     NotPaused,
     #[msg("SOL vault has insufficient lamports above the rent-exempt floor")]
     InsufficientVault,
+    #[msg("Generation type has no published cost")]
+    UnknownGenerationType,
+    #[msg("Spend amount does not match the published generation cost")]
+    SpendAmountMismatch,
 }
 
 /// Move lamports out of a program-owned vault PDA directly. CPI to the system

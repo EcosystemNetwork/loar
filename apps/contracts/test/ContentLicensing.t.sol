@@ -7,6 +7,7 @@ import {ContentLicensing} from "../src/revenue/ContentLicensing.sol";
 import {SplitRouter} from "../src/SplitRouter.sol";
 import {MockPaymentRouter} from "./mocks/MockPaymentRouter.sol";
 import {MockRightsRegistry} from "./mocks/MockRightsRegistry.sol";
+import {IRightsRegistry} from "../src/interfaces/IRightsRegistry.sol";
 
 contract ContentLicensingTest is Test {
     ContentLicensing public licensing;
@@ -1207,6 +1208,32 @@ contract ContentLicensingTest is Test {
         vm.prank(deployer);
         licensing.setPlatformFee(fee);
         assertEq(licensing.platformFeeBps(), fee);
+    }
+
+    // ── W2: live RightsRegistry freeze checks ──────────────────────────
+
+    function test_freeze_blocksBuyRentLicenseAfterListing() public {
+        rightsRegistry.setRights(CONTENT_HASH, IRightsRegistry.RightsType.FROZEN);
+
+        vm.startPrank(buyer);
+        vm.expectRevert(ContentLicensing.ContentNotMonetizable.selector);
+        licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
+        vm.expectRevert(ContentLicensing.ContentNotMonetizable.selector);
+        licensing.rentContent{value: RENT_PRICE_PER_DAY}(CONTENT_HASH, 1);
+        vm.expectRevert(ContentLicensing.ContentNotMonetizable.selector);
+        licensing.licenseContent{value: LICENSE_FEE}(CONTENT_HASH, 30);
+        vm.stopPrank();
+    }
+
+    function test_freeze_blocksRoyaltyOnExistingLicense() public {
+        vm.prank(buyer);
+        uint256 dealId = licensing.licenseContent{value: LICENSE_FEE}(CONTENT_HASH, 30);
+
+        rightsRegistry.setRights(CONTENT_HASH, IRightsRegistry.RightsType.FROZEN);
+
+        vm.prank(buyer);
+        vm.expectRevert(ContentLicensing.ContentNotMonetizable.selector);
+        licensing.payRoyalty{value: 0.01 ether}(dealId);
     }
 
     function test_exclusiveBuy_blocksRentLicenseAndCreatorPricing() public {

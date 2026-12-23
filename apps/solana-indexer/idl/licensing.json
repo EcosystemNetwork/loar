@@ -33,6 +33,105 @@
       "args": []
     },
     {
+      "name": "admin_deactivate_content",
+      "docs": [
+        "Per-registration deactivate. Admin only. Not pause-gated so a frozen",
+        "or disputed listing can be taken down while the program is halted."
+      ],
+      "discriminator": [250, 155, 233, 0, 250, 14, 219, 68],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108, 105, 99, 101, 110, 115, 105, 110, 103, 95, 99, 111, 110, 102, 105, 103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "registration",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [114, 101, 103, 105, 115, 116, 114, 97, 116, 105, 111, 110]
+              },
+              {
+                "kind": "account",
+                "path": "registration.content_hash",
+                "account": "Registration"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "admin_reassign_creator",
+      "docs": [
+        "Move `registration.creator` to `new_creator`. Admin only.",
+        "",
+        "Mirrors `split_router::admin_reassign_split_owner`: used when the",
+        "rights cache records a new creator and the registration must follow",
+        "before `update_pricing` / `buy_content` will succeed again.",
+        "Not pause-gated, so recovery still works while the program is halted."
+      ],
+      "discriminator": [112, 34, 30, 254, 28, 179, 220, 75],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108, 105, 99, 101, 110, 115, 105, 110, 103, 95, 99, 111, 110, 102, 105, 103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "registration",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [114, 101, 103, 105, 115, 116, 114, 97, 116, 105, 111, 110]
+              },
+              {
+                "kind": "account",
+                "path": "registration.content_hash",
+                "account": "Registration"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "new_creator",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "buy_content",
       "docs": [
         "Permanent sale. Buyer pays `buy_price_lamports` to the creator and",
@@ -74,7 +173,36 @@
           }
         },
         {
+          "name": "rights",
+          "docs": [
+            "Rights cache PDA for this registration's content_hash. Frozen /",
+            "taken-down content cannot be purchased even if the listing is still",
+            "marked active."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [114, 105, 103, 104, 116, 115]
+              },
+              {
+                "kind": "account",
+                "path": "registration.content_hash",
+                "account": "Registration"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                5, 111, 177, 64, 65, 97, 187, 184, 129, 23, 169, 1, 38, 102, 240, 116, 85, 161, 132,
+                189, 22, 243, 8, 79, 121, 40, 177, 11, 101, 96, 216, 22
+              ]
+            }
+          }
+        },
+        {
           "name": "registration",
+          "writable": true,
           "pda": {
             "seeds": [
               {
@@ -124,7 +252,10 @@
     },
     {
       "name": "deactivate_content",
-      "docs": ["Deactivate a registration. Creator-only. Idempotent."],
+      "docs": [
+        "Deactivate a registration. Creator-only. Idempotent.",
+        "Allowed even when rights are frozen so a listing can still be taken down."
+      ],
       "discriminator": [93, 88, 148, 17, 198, 120, 81, 31],
       "accounts": [
         {
@@ -375,7 +506,10 @@
     },
     {
       "name": "update_pricing",
-      "docs": ["Update the buy price for already-registered content. Creator-only."],
+      "docs": [
+        "Update the buy price for already-registered content. Creator-only.",
+        "Frozen / non-monetizable rights cannot be relisted via this path."
+      ],
       "discriminator": [157, 225, 208, 150, 23, 153, 253, 18],
       "accounts": [
         {
@@ -393,6 +527,33 @@
                 ]
               }
             ]
+          }
+        },
+        {
+          "name": "rights",
+          "docs": [
+            "Rights cache PDA for this registration's content_hash. Required so a",
+            "freeze cannot be bypassed by repricing (`active = true`)."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [114, 105, 103, 104, 116, 115]
+              },
+              {
+                "kind": "account",
+                "path": "registration.content_hash",
+                "account": "Registration"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                5, 111, 177, 64, 65, 97, 187, 184, 129, 23, 169, 1, 38, 102, 240, 116, 85, 161, 132,
+                189, 22, 243, 8, 79, 121, 40, 177, 11, 101, 96, 216, 22
+              ]
+            }
           }
         },
         {
@@ -463,6 +624,10 @@
     {
       "name": "ContentRegistered",
       "discriminator": [234, 59, 220, 137, 21, 89, 2, 148]
+    },
+    {
+      "name": "CreatorReassigned",
+      "discriminator": [58, 35, 124, 148, 107, 82, 246, 173]
     },
     {
       "name": "Paused",
@@ -540,6 +705,11 @@
     },
     {
       "code": 6012,
+      "name": "CreatorRightsMismatch",
+      "msg": "Registration creator does not match the current rights-cache creator"
+    },
+    {
+      "code": 6013,
       "name": "PriceExceedsMax",
       "msg": "Live buy price exceeds the buyer's max_price"
     }
@@ -706,6 +876,32 @@
       }
     },
     {
+      "name": "CreatorReassigned",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "content_hash",
+            "type": {
+              "array": ["u8", 32]
+            }
+          },
+          {
+            "name": "old_creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
       "name": "Paused",
       "type": {
         "kind": "struct",
@@ -760,6 +956,11 @@
           {
             "name": "bump",
             "type": "u8"
+          },
+          {
+            "name": "sold",
+            "docs": ["Set by the permanent sale in `buy_content`; never cleared."],
+            "type": "bool"
           }
         ]
       }

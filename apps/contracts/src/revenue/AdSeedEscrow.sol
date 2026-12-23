@@ -129,15 +129,27 @@ contract AdSeedEscrow is
 
     // ── Sponsor flow ────────────────────────────────────────────────────
 
+    /// @notice On-chain seed id for a sponsor's salt. The id commits to the
+    ///         sponsor, so nobody else can fund (squat) it first.
+    function seedIdFor(address sponsor, bytes32 salt) public pure returns (bytes32) {
+        return keccak256(abi.encode(sponsor, salt));
+    }
+
     /// @notice Sponsor escrows $LOAR for a new seed. The sponsor must
     ///         have approved `amount` of LOAR to this contract first.
-    /// @param seedId Unique identifier — server generates from
-    ///        keccak256(sponsorUid || seedConfigHash).
-    function fundSeed(bytes32 seedId, uint256 amount, uint64 expiresAt)
+    /// @dev W2: the seed id is `seedIdFor(msg.sender, salt)`. Before, the
+    ///      caller chose the id outright, so anyone watching the server's
+    ///      pending id could fund it first with dust and take the seed (or
+    ///      block it with SeedAlreadyExists).
+    /// @param salt Server-generated salt (see adSeeds.routes.ts).
+    /// @return seedId The id approvePlacement / refundExpiredSeed use.
+    function fundSeed(bytes32 salt, uint256 amount, uint64 expiresAt)
         external
         nonReentrant
         whenNotPaused
+        returns (bytes32 seedId)
     {
+        seedId = seedIdFor(msg.sender, salt);
         if (amount == 0) revert ZeroAmount();
         if (expiresAt <= block.timestamp) revert InvalidExpiry();
         if (seeds[seedId].sponsor != address(0)) revert SeedAlreadyExists();

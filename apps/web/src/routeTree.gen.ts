@@ -26,6 +26,7 @@ import { Route as SandboxRouteImport } from './routes/sandbox'
 import { Route as RoyaltiesRouteImport } from './routes/royalties'
 import { Route as ResidencyRouteImport } from './routes/residency'
 import { Route as RelightRouteImport } from './routes/relight'
+import { Route as QuestsRouteImport } from './routes/quests'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PointsLeaderboardRouteImport } from './routes/points-leaderboard'
@@ -244,6 +245,11 @@ const ResidencyRoute = ResidencyRouteImport.update({
 const RelightRoute = RelightRouteImport.update({
   id: '/relight',
   path: '/relight',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuestsRoute = QuestsRouteImport.update({
+  id: '/quests',
+  path: '/quests',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -952,6 +958,7 @@ export interface FileRoutesByFullPath {
   '/points-leaderboard': typeof PointsLeaderboardRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/quests': typeof QuestsRoute
   '/relight': typeof RelightRoute
   '/residency': typeof ResidencyRoute
   '/royalties': typeof RoyaltiesRoute
@@ -1105,6 +1112,7 @@ export interface FileRoutesByTo {
   '/points-leaderboard': typeof PointsLeaderboardRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/quests': typeof QuestsRoute
   '/relight': typeof RelightRoute
   '/residency': typeof ResidencyRoute
   '/royalties': typeof RoyaltiesRoute
@@ -1259,6 +1267,7 @@ export interface FileRoutesById {
   '/points-leaderboard': typeof PointsLeaderboardRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/quests': typeof QuestsRoute
   '/relight': typeof RelightRoute
   '/residency': typeof ResidencyRoute
   '/royalties': typeof RoyaltiesRoute
@@ -1414,6 +1423,7 @@ export interface FileRouteTypes {
     | '/points-leaderboard'
     | '/pricing'
     | '/privacy'
+    | '/quests'
     | '/relight'
     | '/residency'
     | '/royalties'
@@ -1567,6 +1577,7 @@ export interface FileRouteTypes {
     | '/points-leaderboard'
     | '/pricing'
     | '/privacy'
+    | '/quests'
     | '/relight'
     | '/residency'
     | '/royalties'
@@ -1720,6 +1731,7 @@ export interface FileRouteTypes {
     | '/points-leaderboard'
     | '/pricing'
     | '/privacy'
+    | '/quests'
     | '/relight'
     | '/residency'
     | '/royalties'
@@ -1874,6 +1886,7 @@ export interface RootRouteChildren {
   PointsLeaderboardRoute: typeof PointsLeaderboardRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
+  QuestsRoute: typeof QuestsRoute
   RelightRoute: typeof RelightRoute
   ResidencyRoute: typeof ResidencyRoute
   RoyaltiesRoute: typeof RoyaltiesRoute
@@ -2107,6 +2120,13 @@ declare module '@tanstack/react-router' {
       path: '/relight'
       fullPath: '/relight'
       preLoaderRoute: typeof RelightRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quests': {
+      id: '/quests'
+      path: '/quests'
+      fullPath: '/quests'
+      preLoaderRoute: typeof QuestsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -3111,6 +3131,7 @@ const rootRouteChildren: RootRouteChildren = {
   PointsLeaderboardRoute: PointsLeaderboardRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
+  QuestsRoute: QuestsRoute,
   RelightRoute: RelightRoute,
   ResidencyRoute: ResidencyRoute,
   RoyaltiesRoute: RoyaltiesRoute,

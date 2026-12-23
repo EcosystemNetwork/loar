@@ -643,6 +643,7 @@ import {
 import {
   subscribe as subscriptionSubscribe,
   readSubscription as subscriptionRead,
+  PriceAboveMaxError,
 } from '../lib/solana-subscription';
 import {
   buyTokens as curveBuy,
@@ -658,7 +659,7 @@ import {
   readAction as premiumReadAction,
   PREMIUM_ACTION_LABELS,
 } from '../lib/solana-premium-actions';
-import { chargeRemixFee } from '../lib/solana-remix-fees';
+import { chargeRemixFee, FeeAboveMaxError } from '../lib/solana-remix-fees';
 import {
   routeWithSplits as splitRouterRoute,
   readSplits as splitRouterReadSplits,
@@ -1002,6 +1003,11 @@ const subscribeBody = z.object({
   universe: z.string().regex(SOL_ADDR_RE, 'invalid Solana address'),
   tierId: z.number().int().min(0).max(3),
   months: z.number().int().min(1).max(60),
+  /** W2: most the user agreed to pay (lamports, decimal string). */
+  maxTotalLamports: z
+    .string()
+    .regex(/^\d{1,20}$/)
+    .optional(),
 });
 
 solanaRoutes.post('/subscription/subscribe', async (c) => {
@@ -1027,9 +1033,19 @@ solanaRoutes.post('/subscription/subscribe', async (c) => {
       platformTreasury,
       tierId: parsed.data.tierId,
       months: parsed.data.months,
+      maxTotalLamports:
+        parsed.data.maxTotalLamports !== undefined
+          ? BigInt(parsed.data.maxTotalLamports)
+          : undefined,
     });
     return c.json(result);
   } catch (err) {
+    if (err instanceof PriceAboveMaxError) {
+      return c.json(
+        { error: err.message, code: err.code, currentTotal: err.currentTotal.toString() },
+        409
+      );
+    }
     return c.json({ error: err instanceof Error ? err.message : 'subscribe failed' }, 500);
   }
 });
@@ -1231,6 +1247,11 @@ solanaRoutes.get('/premium-actions/read/:label', async (c) => {
 const remixFeeBody = z.object({
   universe: z.string().regex(SOL_ADDR_RE, 'invalid Solana address'),
   contentHashHex: z.string().regex(HEX32_RE, 'expected 0x + 64 hex chars'),
+  /** W2: most the user agreed to pay (base units, decimal string). */
+  maxFee: z
+    .string()
+    .regex(/^\d{1,20}$/)
+    .optional(),
 });
 
 solanaRoutes.post('/remix-fees/charge', async (c) => {
@@ -1252,9 +1273,16 @@ solanaRoutes.post('/remix-fees/charge', async (c) => {
       universe: new PublicKey(parsed.data.universe),
       originalCreator: creator,
       contentHash: hexBytes(parsed.data.contentHashHex),
+      maxFee: parsed.data.maxFee !== undefined ? BigInt(parsed.data.maxFee) : undefined,
     });
     return c.json({ ...result, feeLamports: result.feeLamports.toString() });
   } catch (err) {
+    if (err instanceof FeeAboveMaxError) {
+      return c.json(
+        { error: err.message, code: err.code, currentFee: err.currentFee.toString() },
+        409
+      );
+    }
     return c.json({ error: err instanceof Error ? err.message : 'charge failed' }, 500);
   }
 });

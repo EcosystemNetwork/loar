@@ -32,12 +32,16 @@ import { db, firebaseAvailable } from '../lib/firebase';
 import { consumeRateLimit } from '../middleware/rate-limit';
 import { hasScope } from '../lib/apiKeys';
 import type { Chain } from '@wormhole-foundation/sdk';
+import {
+  checkSolanaRecipient,
+  InvalidSolanaRecipientError,
+  solanaRecipientError,
+} from '../lib/solana-recipient';
 
 export const bridgeRoutes = new Hono();
 
 const SUPPORTED_CHAINS = ['Solana', 'Sepolia', 'BaseSepolia', 'Base'] as const;
 const EVM_ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
-const SOLANA_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 /**
  * Per-direction recipient shape: Solana destinations need base58, EVM
@@ -45,6 +49,11 @@ const SOLANA_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
  * Solana→EVM bridge would land the source-side SPL in the vault and then
  * fail at the EVM mint with a hard-to-debug viem encoding error — funds
  * recoverable only via operator intervention.
+ *
+ * Solana recipients are decoded, not just regex-matched: they must be a
+ * canonical 32-byte, on-curve Ed25519 key (see lib/solana-recipient). An
+ * off-curve or malformed recipient used to pass, lock the EVM-side funds in
+ * the vault, then fail the ATA derivation at mint time.
  */
 const quoteBody = z
   .object({
@@ -55,15 +64,16 @@ const quoteBody = z
     idempotencyKey: z.string().min(8).max(128).optional(),
   })
   .superRefine((data, ctx) => {
-    const okEvm = EVM_ADDR_RE.test(data.recipient);
-    const okSol = SOLANA_ADDR_RE.test(data.recipient);
-    if (data.to === 'Solana' && !okSol) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['recipient'],
-        message: 'recipient must be a Solana base58 address when to=Solana',
-      });
-    } else if (data.to !== 'Solana' && !okEvm) {
+    if (data.to === 'Solana') {
+      const sol = checkSolanaRecipient(data.recipient);
+      if (!sol.ok) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['recipient'],
+          message: solanaRecipientError(sol.reason),
+        });
+      }
+    } else if (!EVM_ADDR_RE.test(data.recipient)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['recipient'],
@@ -159,7 +169,7 @@ bridgeRoutes.post('/transfer', async (c) => {
     return c.json(result);
   } catch (err) {
     // Cap violations + balance shortfalls are user-actionable → 400.
-    if (err instanceof BridgeLimitError) {
+    if (err instanceof BridgeLimitError || err instanceof InvalidSolanaRecipientError) {
       return c.json({ error: err.message, code: err.code }, 400);
     }
     const msg = err instanceof Error ? err.message : 'transfer failed';

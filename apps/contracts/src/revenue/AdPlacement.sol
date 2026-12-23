@@ -99,9 +99,29 @@ contract AdPlacement is
     error BatchImpressionCapExceeded(uint256 sponsorshipId, uint256 requested, uint256 remaining);
     error SlotAlreadySponsored();
     error NoImpressionsRemaining();
+    /// @dev W2: a bid older than BID_EXPIRY can no longer be accepted. The
+    ///      bidder may cancel it at that same instant, so the two paths
+    ///      never overlap.
+    error BidExpired();
+    /// @dev W2: the sponsorship was created before escrow existed (its
+    ///      funds were paid out at acceptance) or has already settled.
+    error NoEscrow();
+    error NothingToRelease();
+    error FulfillmentWindowOpen();
+    error SponsorshipNotActive();
+
+    event EscrowReleased(uint256 indexed sponsorshipId, address indexed creator, uint256 amount);
+    event SponsorshipRefunded(
+        uint256 indexed sponsorshipId, address indexed sponsor, uint256 refund, uint256 earned
+    );
 
     uint256 public constant BID_CANCEL_COOLDOWN = 3 days;
     uint256 public constant BID_EXPIRY = 30 days;
+
+    /// @notice W2: how long a sponsorship has to deliver its impressions.
+    ///         After this, anyone can settle it: the creator is paid for the
+    ///         impressions delivered and the sponsor gets the rest back.
+    uint256 public constant FULFILLMENT_WINDOW = 90 days;
 
     /// @notice AD-02 defensive ceiling on per-slot impression caps. Slot
     ///         creators set their own `episodes`, but the contract refuses
@@ -295,15 +315,15 @@ contract AdPlacement is
         require(slot.currentBidder != address(0), "No bids");
         if (slot.episodesRemaining == 0) revert NoImpressionsRemaining();
         if (_slotHasActiveSponsorship(slotId)) revert SlotAlreadySponsored();
+        // W2: a stale bid cannot be accepted once its bidder may cancel it.
+        if (block.timestamp >= bidPlacedAt[slotId] + BID_EXPIRY) revert BidExpired();
 
-        // Cache values before clearing state (CEI pattern)
         address bidder = slot.currentBidder;
         uint256 bidAmount = slot.currentBid;
-        address creator = liveCreator;
 
-        // Effects: reset slot state before external calls
         slot.currentBid = 0;
         slot.currentBidder = address(0);
+        bidPlacedAt[slotId] = 0;
 
         sponsorshipId = nextSponsorshipId++;
         sponsorships[sponsorshipId] = Sponsorship({
@@ -317,12 +337,70 @@ contract AdPlacement is
         });
         activeSponsorshipOfSlot[slotId] = sponsorshipId + 1;
 
-        // Interactions: external call after state is settled
-        if (bidAmount > 0 && creator != address(0)) {
-            paymentRouter.route{value: bidAmount}(creator, platformFeeBps);
-        }
+        // W2: the bid stays in escrow. The creator is paid as impressions are
+        // delivered (releaseEscrow); whatever is undelivered after
+        // FULFILLMENT_WINDOW goes back to the sponsor (settleExpired).
+        sponsorshipEscrow[sponsorshipId] = SponsorshipEscrow({
+            released: 0, episodesAtStart: uint64(slot.episodesRemaining), settled: false
+        });
 
         emit SponsorshipActivated(sponsorshipId, slotId, bidder);
+    }
+
+    /// @notice Amount of a sponsorship's escrow the creator has earned so far.
+    function earnedOf(uint256 sponsorshipId) public view returns (uint256) {
+        SponsorshipEscrow storage e = sponsorshipEscrow[sponsorshipId];
+        uint256 eps = e.episodesAtStart;
+        if (eps == 0) return 0;
+        Sponsorship storage sp = sponsorships[sponsorshipId];
+        uint256 delivered = sp.impressions < eps ? sp.impressions : eps;
+        return (sp.totalPaid * delivered) / eps;
+    }
+
+    /// @notice Pay the creator for impressions delivered so far. Anyone may
+    ///         call; funds only ever go to the universe's current owner.
+    function releaseEscrow(uint256 sponsorshipId) external nonReentrant whenNotPaused {
+        SponsorshipEscrow storage e = sponsorshipEscrow[sponsorshipId];
+        if (e.episodesAtStart == 0 || e.settled) revert NoEscrow();
+        uint256 owed = earnedOf(sponsorshipId) - e.released;
+        if (owed == 0) revert NothingToRelease();
+        e.released += uint128(owed);
+        if (e.released >= sponsorships[sponsorshipId].totalPaid) e.settled = true;
+        _payCreator(sponsorshipId, owed);
+    }
+
+    /// @notice Settle a sponsorship that did not deliver within
+    ///         FULFILLMENT_WINDOW. Deterministic: the creator is paid for
+    ///         delivered impressions, the sponsor is credited the remainder
+    ///         (withdrawRefund), and the slot is freed. Anyone may call.
+    function settleExpired(uint256 sponsorshipId) external nonReentrant {
+        Sponsorship storage sp = sponsorships[sponsorshipId];
+        SponsorshipEscrow storage e = sponsorshipEscrow[sponsorshipId];
+        if (e.episodesAtStart == 0 || e.settled) revert NoEscrow();
+        if (!sp.active) revert SponsorshipNotActive();
+        if (block.timestamp < sp.startedAt + FULFILLMENT_WINDOW) revert FulfillmentWindowOpen();
+
+        uint256 earned = earnedOf(sponsorshipId);
+        uint256 owed = earned - e.released;
+        uint256 refund = sp.totalPaid - earned;
+
+        sp.active = false;
+        e.settled = true;
+        e.released = uint128(earned);
+        uint256 slotId = sp.adSlotId;
+        if (activeSponsorshipOfSlot[slotId] == sponsorshipId + 1) {
+            activeSponsorshipOfSlot[slotId] = 0;
+        }
+        if (refund > 0) pendingWithdrawals[sp.sponsor] += refund;
+
+        emit SponsorshipRefunded(sponsorshipId, sp.sponsor, refund, earned);
+        if (owed > 0) _payCreator(sponsorshipId, owed);
+    }
+
+    function _payCreator(uint256 sponsorshipId, uint256 amount) internal {
+        address creator = _currentCreator(adSlots[sponsorships[sponsorshipId].adSlotId].universeId);
+        emit EscrowReleased(sponsorshipId, creator, amount);
+        paymentRouter.route{value: amount}(creator, platformFeeBps);
     }
 
     /// @dev The upgrade that added `activeSponsorshipOfSlot` leaves it empty
@@ -427,6 +505,17 @@ contract AdPlacement is
     ///      to buy the same episodes the first sponsor had already paid for.
     mapping(uint256 => uint256) public activeSponsorshipOfSlot;
 
-    /// @dev Reserved storage gap for future upgrades (M4). Reduced by 1.
-    uint256[49] private __gap;
+    /// @notice W2 escrow bookkeeping per sponsorship. `episodesAtStart == 0`
+    ///         marks a sponsorship from before escrow (already paid out).
+    struct SponsorshipEscrow {
+        uint128 released;
+        uint64 episodesAtStart;
+        bool settled;
+    }
+
+    /// @dev One more slot of the upgrade gap.
+    mapping(uint256 => SponsorshipEscrow) public sponsorshipEscrow;
+
+    /// @dev Reserved storage gap for future upgrades (M4). Reduced by 2.
+    uint256[48] private __gap;
 }

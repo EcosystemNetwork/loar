@@ -30,9 +30,13 @@ export const firebaseStorageRouter = router({
         filename: z.string().optional(),
       })
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       try {
-        const result = await firebaseStorageService.uploadFromUrl(input.url, input.filename);
+        const result = await firebaseStorageService.uploadFromUrl(
+          input.url,
+          input.filename,
+          ctx.user.uid
+        );
         return {
           key: result,
           url: firebaseStorageService.getPublicUrl(result),

@@ -213,6 +213,13 @@ contract ContentLicensing is
 
     // ── Deal Execution ──────────────────────────────────────────────────
 
+    /// @dev Live RightsRegistry check on every execution path. Registration-time
+    ///      checks alone let a hash frozen after registration keep selling,
+    ///      renting, licensing and collecting royalties.
+    function _requireMonetizable(bytes32 contentHash) private view {
+        if (!rightsRegistry.isMonetizable(contentHash)) revert ContentNotMonetizable();
+    }
+
     /// @notice Buy content permanently. Payment routed through SplitRouter.
     function buyContent(bytes32 contentHash)
         external
@@ -223,6 +230,7 @@ contract ContentLicensing is
     {
         ContentRegistration storage reg = registrations[contentHash];
         if (!reg.active) revert ContentNotActive();
+        _requireMonetizable(contentHash);
         uint256 buyPrice = reg.buyPrice;
         bytes32 splitEntityHash = reg.splitEntityHash;
         if (buyPrice == 0) revert NotForSale();
@@ -266,6 +274,7 @@ contract ContentLicensing is
     {
         ContentRegistration storage reg = registrations[contentHash];
         if (!reg.active) revert ContentNotActive();
+        _requireMonetizable(contentHash);
         // Exclusive BUY transfers ownership. The original creator must not
         // keep selling time-bound access after the sale.
         if (contentOwner[contentHash] != reg.creator) revert AlreadySold();
@@ -315,6 +324,7 @@ contract ContentLicensing is
     {
         ContentRegistration storage reg = registrations[contentHash];
         if (!reg.active) revert ContentNotActive();
+        _requireMonetizable(contentHash);
         if (contentOwner[contentHash] != reg.creator) revert AlreadySold();
         uint256 licenseFee = reg.licenseFee;
         bytes32 splitEntityHash = reg.splitEntityHash;
@@ -360,6 +370,7 @@ contract ContentLicensing is
             revert DealNotActive();
         }
 
+        _requireMonetizable(deal.contentHash);
         ContentRegistration storage reg = registrations[deal.contentHash];
         _routePayment(reg.splitEntityHash, msg.value, reg.creator);
 

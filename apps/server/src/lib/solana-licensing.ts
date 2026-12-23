@@ -8,6 +8,7 @@
  *
  * Required env (in addition to standard Circle Solana config):
  *   LICENSING_PROGRAM_ID  — devnet/mainnet program ID
+ *   RIGHTS_PROGRAM_ID     — rights cache used to gate frozen content
  */
 import { PublicKey, type Connection } from '@solana/web3.js';
 import {
@@ -25,12 +26,22 @@ import {
 } from './circle-solana';
 
 export function isSolanaLicensingConfigured(): boolean {
-  return !!(isCircleSolanaConfigured() && process.env.LICENSING_PROGRAM_ID);
+  return !!(
+    isCircleSolanaConfigured() &&
+    process.env.LICENSING_PROGRAM_ID &&
+    process.env.RIGHTS_PROGRAM_ID
+  );
 }
 
 function licensingProgramId(): PublicKey {
   const id = process.env.LICENSING_PROGRAM_ID;
   if (!id) throw new Error('LICENSING_PROGRAM_ID is not set');
+  return new PublicKey(id);
+}
+
+function rightsProgramId(): PublicKey {
+  const id = process.env.RIGHTS_PROGRAM_ID;
+  if (!id) throw new Error('RIGHTS_PROGRAM_ID is not set');
   return new PublicKey(id);
 }
 
@@ -84,6 +95,7 @@ export async function buyContent(args: BuyContentArgs): Promise<BuyContentResult
 
   const ix = buildBuyContentIx({
     programId,
+    rightsProgramId: rightsProgramId(),
     buyer,
     creator: reg.registration.creator,
     contentHash: args.contentHash,

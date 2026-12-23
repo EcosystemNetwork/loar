@@ -46,7 +46,7 @@ import { translateCaptions, supportedTranslationLanguages } from '../../services
 // up front and reconcile to the actual minutes derived from the
 // FAL Whisper segment timestamps.
 
-const DEFAULT_MODEL_ID = 'whisper-fal';
+const DEFAULT_MODEL_ID = 'nova-3-deepgram';
 const DEFAULT_EXPECTED_MINUTES = 1;
 const RESERVE_BUFFER = 1.2;
 const TRANSLATION_CREDITS_PER_LANGUAGE = 2;
@@ -143,14 +143,27 @@ export const captionsRouter = router({
       try {
         resolvedKey = await resolveProviderKey(ctx.user.uid, model.provider);
       } catch (err) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message:
-            err instanceof Error
-              ? err.message
-              : `No API key available for provider ${model.provider}. Add one in Settings → Providers.`,
-          cause: err,
-        });
+        if (model.provider === 'deepgram') {
+          const { platformDeepgramKey } = await import('../../services/deepgram');
+          const platform = platformDeepgramKey();
+          if (platform) {
+            resolvedKey = {
+              apiKey: platform,
+              source: 'server' as const,
+              provider: 'deepgram' as const,
+            };
+          }
+        }
+        if (!resolvedKey) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message:
+              err instanceof Error
+                ? err.message
+                : `No API key available for provider ${model.provider}. Add one in Settings → Providers.`,
+            cause: err,
+          });
+        }
       }
       const isByok = resolvedKey.source === 'byok';
 

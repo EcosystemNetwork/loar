@@ -7,17 +7,24 @@
 //! EVM time-bound deal types a misfit; a separate design pass will land
 //! those as v2.
 //!
-//! Rights gate: registration requires the `Rights` PDA from the `rights`
-//! program to be passed AND `rights.is_monetizable()` to return true. This
-//! mirrors the EVM `RightsRegistry.isMonetizable` check in
+//! Rights gate: registration, pricing updates, and purchases require the
+//! `Rights` PDA from the `rights` program AND `rights.is_monetizable()`.
+//! This mirrors the EVM `RightsRegistry.isMonetizable` check in
 //! `ContentLicensing.registerContent` (CONTENT-01 audit fix). Anchor's
 //! account-type system enforces the Rights PDA is owned by the configured
 //! rights program — a forged account from another program won't deserialize.
 //!
 //! Audit-relevant invariants (parallels EVM after CONTENT-* / LICENSE-* fixes):
-//! - `Registration.creator` is set on first call and never overwritten —
-//!   `update_pricing` requires `creator == signer`. (LICENSE-01 analog)
-//! - `register_content` checks rights gate before any state writes. (CONTENT-01)
+//! - `Registration.creator` is set on first call. `update_pricing` requires
+//!   `creator == signer` AND `rights.creator == registration.creator`, so a
+//!   later rights-cache creator change cannot keep collecting under the stale
+//!   registration. Admin recovery is `admin_reassign_creator`. (LICENSE-01 analog)
+//! - `register_content`, `update_pricing`, and `buy_content` check the rights
+//!   gate before any state writes. Frozen / taken-down content cannot be
+//!   repriced back to `active` or bought. (CONTENT-01)
+//! - `deactivate_content` stays creator-only and is allowed while frozen so a
+//!   listing can still be taken down. `admin_deactivate_content` is the
+//!   per-registration admin path.
 //! - `buy_content` transfers `buy_price` lamports atomically with deal
 //!   creation. No partial-pay state.
 //! - `content_owner` updates on BUY (last buyer is the new owner).
@@ -49,7 +56,9 @@ pub mod licensing {
         config.pending_admin = Pubkey::default();
         config.paused = false;
         config.bump = ctx.bumps.config;
-        emit!(ConfigInitialized { admin: config.admin });
+        emit!(ConfigInitialized {
+            admin: config.admin
+        });
         Ok(())
     }
 
@@ -106,10 +115,8 @@ pub mod licensing {
     }
 
     /// Update the buy price for already-registered content. Creator-only.
-    pub fn update_pricing(
-        ctx: Context<UpdatePricing>,
-        new_buy_price_lamports: u64,
-    ) -> Result<()> {
+    /// Frozen / non-monetizable rights cannot be relisted via this path.
+    pub fn update_pricing(ctx: Context<UpdatePricing>, new_buy_price_lamports: u64) -> Result<()> {
         require!(!ctx.accounts.config.paused, LicensingError::Paused);
         require!(new_buy_price_lamports > 0, LicensingError::ZeroPrice);
 
@@ -118,6 +125,7 @@ pub mod licensing {
             registration.creator == ctx.accounts.creator.key(),
             LicensingError::Unauthorized
         );
+        require_current_monetizable_creator(&ctx.accounts.rights, registration)?;
         // A permanent sale is final: relisting would sell the same content
         // again with the original creator still collecting.
         require!(!registration.sold, LicensingError::AlreadySold);
@@ -145,6 +153,7 @@ pub mod licensing {
         require!(ctx.accounts.registration.active, LicensingError::Inactive);
         require!(!ctx.accounts.registration.sold, LicensingError::AlreadySold);
         require!(price > 0, LicensingError::NotForSale);
+        require_current_monetizable_creator(&ctx.accounts.rights, &ctx.accounts.registration)?;
         // Slippage guard: the creator can raise `buy_price_lamports` via
         // `update_pricing` after the buyer has signed. Reject if the live
         // price is above the buyer's stated maximum.
@@ -193,7 +202,8 @@ pub mod licensing {
     }
 
     /// Deactivate a registration. Creator-only. Idempotent.
-    pub fn deactivate_content(ctx: Context<UpdatePricing>) -> Result<()> {
+    /// Allowed even when rights are frozen so a listing can still be taken down.
+    pub fn deactivate_content(ctx: Context<DeactivateContent>) -> Result<()> {
         require!(!ctx.accounts.config.paused, LicensingError::Paused);
         let registration = &mut ctx.accounts.registration;
         require!(
@@ -201,11 +211,50 @@ pub mod licensing {
             LicensingError::Unauthorized
         );
         registration.active = false;
-        emit!(ContentDeactivated { content_hash: registration.content_hash });
+        emit!(ContentDeactivated {
+            content_hash: registration.content_hash
+        });
         Ok(())
     }
 
     // ─── Admin ────────────────────────────────────────────────────────────
+
+    /// Per-registration deactivate. Admin only. Not pause-gated so a frozen
+    /// or disputed listing can be taken down while the program is halted.
+    pub fn admin_deactivate_content(ctx: Context<AdminRegistration>) -> Result<()> {
+        let registration = &mut ctx.accounts.registration;
+        registration.active = false;
+        emit!(ContentDeactivated {
+            content_hash: registration.content_hash
+        });
+        Ok(())
+    }
+
+    /// Move `registration.creator` to `new_creator`. Admin only.
+    ///
+    /// Mirrors `split_router::admin_reassign_split_owner`: used when the
+    /// rights cache records a new creator and the registration must follow
+    /// before `update_pricing` / `buy_content` will succeed again.
+    /// Not pause-gated, so recovery still works while the program is halted.
+    pub fn admin_reassign_creator(
+        ctx: Context<AdminRegistration>,
+        new_creator: Pubkey,
+    ) -> Result<()> {
+        require!(
+            new_creator != Pubkey::default(),
+            LicensingError::ZeroAddress
+        );
+        let registration = &mut ctx.accounts.registration;
+        let old = registration.creator;
+        registration.creator = new_creator;
+        emit!(CreatorReassigned {
+            content_hash: registration.content_hash,
+            old_creator: old,
+            new_creator,
+            admin: ctx.accounts.admin.key(),
+        });
+        Ok(())
+    }
 
     pub fn pause(ctx: Context<AdminOnly>) -> Result<()> {
         let config = &mut ctx.accounts.config;
@@ -302,6 +351,27 @@ pub struct UpdatePricing<'info> {
     pub creator: Signer<'info>,
     #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
+    /// Rights cache PDA for this registration's content_hash. Required so a
+    /// freeze cannot be bypassed by repricing (`active = true`).
+    #[account(
+        seeds = [rights::RIGHTS_SEED, registration.content_hash.as_ref()],
+        bump = rights.bump,
+        seeds::program = rights::ID,
+    )]
+    pub rights: Account<'info, Rights>,
+    #[account(
+        mut,
+        seeds = [REGISTRATION_SEED, registration.content_hash.as_ref()],
+        bump = registration.bump,
+    )]
+    pub registration: Account<'info, Registration>,
+}
+
+#[derive(Accounts)]
+pub struct DeactivateContent<'info> {
+    pub creator: Signer<'info>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
+    pub config: Account<'info, Config>,
     #[account(
         mut,
         seeds = [REGISTRATION_SEED, registration.content_hash.as_ref()],
@@ -325,6 +395,16 @@ pub struct BuyContent<'info> {
 
     #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
+
+    /// Rights cache PDA for this registration's content_hash. Frozen /
+    /// taken-down content cannot be purchased even if the listing is still
+    /// marked active.
+    #[account(
+        seeds = [rights::RIGHTS_SEED, registration.content_hash.as_ref()],
+        bump = rights.bump,
+        seeds::program = rights::ID,
+    )]
+    pub rights: Account<'info, Rights>,
 
     #[account(
         mut,
@@ -351,6 +431,29 @@ pub struct AdminOnly<'info> {
     pub admin: Signer<'info>,
     #[account(mut, seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
+}
+
+#[derive(Accounts)]
+pub struct AdminRegistration<'info> {
+    #[account(address = config.admin @ LicensingError::Unauthorized)]
+    pub admin: Signer<'info>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
+    pub config: Account<'info, Config>,
+    #[account(
+        mut,
+        seeds = [REGISTRATION_SEED, registration.content_hash.as_ref()],
+        bump = registration.bump,
+    )]
+    pub registration: Account<'info, Registration>,
+}
+
+fn require_current_monetizable_creator(rights: &Rights, registration: &Registration) -> Result<()> {
+    require!(rights.is_monetizable(), LicensingError::NotMonetizable);
+    require!(
+        rights.creator == registration.creator,
+        LicensingError::CreatorRightsMismatch
+    );
+    Ok(())
 }
 
 #[derive(Accounts)]
@@ -421,6 +524,14 @@ pub struct ContentDeactivated {
 }
 
 #[event]
+pub struct CreatorReassigned {
+    pub content_hash: [u8; 32],
+    pub old_creator: Pubkey,
+    pub new_creator: Pubkey,
+    pub admin: Pubkey,
+}
+
+#[event]
 pub struct ContentBought {
     pub content_hash: [u8; 32],
     pub buyer: Pubkey,
@@ -473,6 +584,8 @@ pub enum LicensingError {
     ZeroAddress,
     #[msg("Content was already sold permanently and cannot be relisted")]
     AlreadySold,
+    #[msg("Registration creator does not match the current rights-cache creator")]
+    CreatorRightsMismatch,
     #[msg("Live buy price exceeds the buyer's max_price")]
     PriceExceedsMax,
 }

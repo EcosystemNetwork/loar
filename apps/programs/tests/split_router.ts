@@ -35,15 +35,22 @@ describe('split_router', () => {
   let claimRightsPda: PublicKey;
 
   const RightsTypeOriginal = { original: {} };
+  const RightsTypeFrozen = { frozen: {} };
 
-  async function attestCreator(hash: Buffer, creator: PublicKey, rightsAccount: PublicKey) {
+  async function attestCreator(
+    hash: Buffer,
+    creator: PublicKey,
+    rightsAccount: PublicKey,
+    rightsType: object = RightsTypeOriginal,
+    version = 1
+  ) {
     await rightsProgram.methods
       .setRightsViaAttestation(
         [...hash],
-        RightsTypeOriginal,
+        rightsType,
         creator,
         [...Buffer.alloc(20, 0)],
-        new BN(1),
+        new BN(version),
         [...Buffer.alloc(32, 0)],
         new BN(0)
       )
@@ -187,6 +194,7 @@ describe('split_router', () => {
         payer: payer.publicKey,
         config: configPda,
         splits: splitsPda,
+        rights: rightsPda,
         treasury: treasury.publicKey,
         systemProgram: SystemProgram.programId,
       })
@@ -225,6 +233,7 @@ describe('split_router', () => {
           payer: payer.publicKey,
           config: configPda,
           splits: splitsPda,
+          rights: rightsPda,
           treasury: treasury.publicKey,
           systemProgram: SystemProgram.programId,
         })
@@ -377,5 +386,102 @@ describe('split_router', () => {
     expect(String(err)).to.match(/Unauthorized/);
     const after = await program.account.splits.fetch(claimSplitsPda);
     expect(after.owner.toBase58()).to.equal(before.owner.toBase58());
+  });
+
+  it('rejects set_splits and route_with_splits after the rights cache is frozen', async () => {
+    const frozenHash = Buffer.alloc(32, 0xf1);
+    const frozenRights = PublicKey.findProgramAddressSync(
+      [Buffer.from('rights'), frozenHash],
+      rightsProgram.programId
+    )[0];
+    const frozenSplits = PublicKey.findProgramAddressSync(
+      [Buffer.from('splits'), frozenHash],
+      program.programId
+    )[0];
+
+    await attestCreator(frozenHash, owner.publicKey, frozenRights);
+    await program.methods
+      .setSplits([...frozenHash], [{ recipient: recipientA.publicKey, bps: 10000 }])
+      .accountsPartial({
+        owner: owner.publicKey,
+        config: configPda,
+        rights: frozenRights,
+        splits: frozenSplits,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([owner])
+      .rpc();
+
+    await attestCreator(frozenHash, owner.publicKey, frozenRights, RightsTypeFrozen, 2);
+
+    let setErr: unknown;
+    try {
+      await program.methods
+        .setSplits([...frozenHash], [{ recipient: recipientB.publicKey, bps: 10000 }])
+        .accountsPartial({
+          owner: owner.publicKey,
+          config: configPda,
+          rights: frozenRights,
+          splits: frozenSplits,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([owner])
+        .rpc();
+    } catch (e) {
+      setErr = e;
+    }
+    expect(String(setErr)).to.match(/NotMonetizable/);
+
+    let routeErr: unknown;
+    try {
+      await program.methods
+        .routeWithSplits(new BN(1_000_000), 0)
+        .accountsPartial({
+          payer: payer.publicKey,
+          config: configPda,
+          splits: frozenSplits,
+          rights: frozenRights,
+          treasury: treasury.publicKey,
+          systemProgram: SystemProgram.programId,
+        })
+        .remainingAccounts([{ pubkey: recipientA.publicKey, isWritable: true, isSigner: false }])
+        .signers([payer])
+        .rpc();
+    } catch (e) {
+      routeErr = e;
+    }
+    expect(String(routeErr)).to.match(/NotMonetizable/);
+  });
+
+  it('rejects the first set_splits claim when rights are already frozen', async () => {
+    const frozenClaim = Buffer.alloc(32, 0xf2);
+    const rightsAccount = PublicKey.findProgramAddressSync(
+      [Buffer.from('rights'), frozenClaim],
+      rightsProgram.programId
+    )[0];
+    const splitsAccount = PublicKey.findProgramAddressSync(
+      [Buffer.from('splits'), frozenClaim],
+      program.programId
+    )[0];
+    await attestCreator(frozenClaim, owner.publicKey, rightsAccount, RightsTypeFrozen, 1);
+
+    let err: unknown;
+    try {
+      await program.methods
+        .setSplits([...frozenClaim], [{ recipient: owner.publicKey, bps: 10000 }])
+        .accountsPartial({
+          owner: owner.publicKey,
+          config: configPda,
+          rights: rightsAccount,
+          splits: splitsAccount,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([owner])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/NotMonetizable/);
+    expect(await provider.connection.getAccountInfo(splitsAccount)).to.equal(null);
   });
 });

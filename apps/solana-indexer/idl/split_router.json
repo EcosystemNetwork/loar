@@ -197,6 +197,33 @@
           }
         },
         {
+          "name": "rights",
+          "docs": [
+            "Rights cache PDA for this entity hash. Routing is blocked when the",
+            "content is frozen or otherwise not monetizable."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [114, 105, 103, 104, 116, 115]
+              },
+              {
+                "kind": "account",
+                "path": "splits.entity_hash",
+                "account": "Splits"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                5, 111, 177, 64, 65, 97, 187, 184, 129, 23, 169, 1, 38, 102, 240, 116, 85, 161, 132,
+                189, 22, 243, 8, 79, 121, 40, 177, 11, 101, 96, 216, 22
+              ]
+            }
+          }
+        },
+        {
           "name": "treasury",
           "docs": ["`config.treasury` in the handler — mismatch trips TreasuryMismatch."],
           "writable": true
@@ -592,6 +619,11 @@
       "code": 6018,
       "name": "NotContentCreator",
       "msg": "First split registration must be signed by the verified content creator"
+    },
+    {
+      "code": 6019,
+      "name": "NotMonetizable",
+      "msg": "Content is not monetizable per the rights cache (Unset/Fun/Frozen)"
     }
   ],
   "types": [

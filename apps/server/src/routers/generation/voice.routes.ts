@@ -33,6 +33,17 @@ import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import { elevenLabsService, type ElevenLabsVoiceModel } from '../../services/elevenlabs';
+import { DEEPGRAM_AURA_VOICES } from '../../services/deepgram';
+import {
+  quoteVoiceSttCredits,
+  quoteVoiceTtsCredits,
+  resolveVoiceRoute,
+  synthesizeWithRoute,
+  ttsCreditSavingsPer1k,
+  voiceProviderAvailability,
+  type VoiceTier,
+} from '../../services/voice-provider';
+import { transcribeWithDeepgram } from '../../services/voice-transcribe';
 import { getStorageManager } from '../../services/storage';
 import { trackQuests } from '../../services/quest-tracker';
 import { validateUploadUrl, safeFetch } from '../../lib/url-validator';
@@ -191,6 +202,8 @@ export const voiceRouter = router({
           voiceId: z.string().min(1),
           preset: z.enum(SUPER_PRESET_IDS).optional(),
           safetyProfile: z.enum(['standard', 'kids']).optional(),
+          /** Standard = Deepgram Aura (lower credits). Pro = ElevenLabs. */
+          tier: z.enum(['standard', 'pro']).default('standard'),
           modelId: voiceModelSchema.default('eleven_flash_v2_5'),
           stability: z.number().min(0).max(1).optional(),
           similarityBoost: z.number().min(0).max(1).optional(),
@@ -251,18 +264,22 @@ export const voiceRouter = router({
       // Likeness Marketplace gate — if the caller is trying to synthesize with
       // a marketplace-listed voice they don't own, they must hold an active
       // deal. Fired BEFORE any billing so the user isn't charged on denial.
-      await assertVoiceUsageAllowed({
-        elevenLabsVoiceId: input.voiceId,
-        callerUid: ctx.user.uid,
-        callerAddress: ctx.user.address ?? null,
-      });
+      const route = await resolveVoiceRoute(ctx.user.uid, input.tier as VoiceTier);
+
+      if (route.provider === 'elevenlabs') {
+        await assertVoiceUsageAllowed({
+          elevenLabsVoiceId: input.voiceId,
+          callerUid: ctx.user.uid,
+          callerAddress: ctx.user.address ?? null,
+        });
+      }
 
       const { fiatMargin, loarMargin } = await getMargins();
-      const charCost = CHAR_COST[input.modelId];
+      const charCost = route.provider === 'deepgram' ? 0.00003 : CHAR_COST[input.modelId];
       const providerCost = charCost * input.text.length;
       const fiatPrice = withFiat(providerCost, fiatMargin);
       const loarPrice = withLoar(providerCost, loarMargin);
-      const credits = toCredits(providerCost, fiatMargin);
+      const credits = quoteVoiceTtsCredits(route.tier, input.text.length);
 
       // Save initial record
       await voiceGenerationsCol()
@@ -273,7 +290,9 @@ export const voiceRouter = router({
           entityId: input.entityId || null,
           universeId: input.universeId || null,
           type: 'tts',
-          modelId: input.modelId,
+          provider: route.provider,
+          tier: route.tier,
+          modelId: route.provider === 'deepgram' ? route.modelId : input.modelId,
           voiceId: input.voiceId,
           characterCount: input.text.length,
           providerCostUsd: providerCost,
@@ -290,10 +309,10 @@ export const voiceRouter = router({
         return await withReservation(
           {
             userId: ctx.user.uid,
-            modelId: input.modelId,
-            provider: 'elevenlabs',
+            modelId: route.provider === 'deepgram' ? route.modelId : input.modelId,
+            provider: route.provider,
             estimatedCredits: credits,
-            byok: false,
+            byok: route.byok,
             meta: {
               generationId: genId,
               entityId: input.entityId ?? null,
@@ -303,16 +322,14 @@ export const voiceRouter = router({
           async () => {
             await voiceGenerationsCol().doc(genId).update({ status: 'running' });
 
-            const { resolveProviderKey } = await import('../../lib/byok');
-            const apiKey = await resolveProviderKey(ctx.user.uid, 'elevenlabs');
-            const result = await elevenLabsService.textToSpeech({
+            const result = await synthesizeWithRoute({
+              route,
               text: input.text,
               voiceId: input.voiceId,
-              modelId: input.modelId,
+              elevenModelId: input.modelId,
               stability: input.stability,
               similarityBoost: input.similarityBoost,
               style: input.style,
-              apiKey,
             });
 
             if (!result.audioBuffer || result.audioBuffer.length === 0) {
@@ -350,7 +367,7 @@ export const voiceRouter = router({
               description: input.text,
               universeId: input.universeId || null,
               generationId: genId,
-              generationModel: `elevenlabs:${input.modelId}`,
+              generationModel: `${route.provider}:${route.provider === 'deepgram' ? route.modelId : input.modelId}`,
             });
 
             fireJobWebhook({
@@ -363,7 +380,7 @@ export const voiceRouter = router({
               payload: {
                 status: 'completed',
                 audioUrl,
-                modelId: input.modelId,
+                modelId: route.provider === 'deepgram' ? route.modelId : input.modelId,
                 characterCount: input.text.length,
                 creditsCharged: credits,
               },
@@ -374,8 +391,11 @@ export const voiceRouter = router({
                 generationId: genId,
                 status: 'completed' as const,
                 audioUrl: audioUrl as string | null,
-                modelId: input.modelId as string,
+                modelId: (route.provider === 'deepgram' ? route.modelId : input.modelId) as string,
                 characterCount: input.text.length,
+                provider: route.provider,
+                tier: route.tier,
+                fallback: route.fallback,
                 creditsCharged: credits,
                 fiatPriceUsd: fiatPrice,
                 idempotentReplay: false as const,
@@ -1217,26 +1237,114 @@ export const voiceRouter = router({
 
   // ── Browse voices ─────────────────────────────────────────────────────
 
-  listVoices: publicProcedure.query(async () => {
-    if (!elevenLabsService.isConfigured()) return [];
-    // Catalog browse is best-effort: a bad/expired platform key must not 500
-    // the create page — the picker just shows no voices until it's fixed.
-    try {
-      return await elevenLabsService.listVoices();
-    } catch (err) {
-      console.warn('[voice.listVoices] ElevenLabs catalog unavailable:', err);
-      return [];
-    }
+  capabilities: publicProcedure.query(async ({ ctx }) => {
+    const availability = await voiceProviderAvailability(ctx.user?.uid);
+    return {
+      ...availability,
+      savings: ttsCreditSavingsPer1k(),
+      standardVoices: DEEPGRAM_AURA_VOICES,
+    };
   }),
+
+  listVoices: publicProcedure
+    .input(z.object({ tier: z.enum(['standard', 'pro']).optional() }).optional())
+    .query(async ({ input, ctx }) => {
+      const availability = await voiceProviderAvailability(ctx.user?.uid);
+      const tier = input?.tier ?? availability.defaultTier ?? 'standard';
+      if (tier === 'standard' && availability.deepgram) {
+        return DEEPGRAM_AURA_VOICES.map((v) => ({
+          voice_id: v.id,
+          id: v.id,
+          name: v.name,
+          gender: v.gender,
+          language: v.language,
+        }));
+      }
+      if (!elevenLabsService.isConfigured() && !availability.elevenlabs) return [];
+      // Catalog browse is best-effort: a bad/expired platform key must not 500
+      // the create page — the picker just shows no voices until it's fixed.
+      try {
+        return await elevenLabsService.listVoices();
+      } catch (err) {
+        console.warn('[voice.listVoices] ElevenLabs catalog unavailable:', err);
+        return [];
+      }
+    }),
+
+  transcribe: expensiveProcedure
+    .use(requirePermission('generation.voice'))
+    .input(
+      z
+        .object({
+          audioUrl: z.string().url().optional(),
+          audioBase64: z.string().min(1).max(35_000_000).optional(),
+          mimeType: z.string().max(80).optional(),
+          language: z.string().max(10).optional(),
+          model: z.enum(['nova-3', 'nova-2']).optional(),
+          diarize: z.boolean().optional(),
+          purpose: z.enum(['captions', 'prompt']).default('captions'),
+        })
+        .refine((v) => !!v.audioUrl || !!v.audioBase64, {
+          message: 'Provide audioUrl or audioBase64',
+        })
+    )
+    .mutation(async ({ input, ctx }) => {
+      const previewCredits = quoteVoiceSttCredits(1, false);
+      return withReservation(
+        {
+          userId: ctx.user.uid,
+          modelId: input.model === 'nova-2' ? 'nova-2-deepgram' : 'nova-3-deepgram',
+          provider: 'deepgram',
+          estimatedCredits: previewCredits,
+          byok: false,
+          meta: { purpose: input.purpose },
+        },
+        async () => {
+          const result = await transcribeWithDeepgram({
+            userId: ctx.user.uid,
+            audioUrl: input.audioUrl,
+            audioBase64: input.audioBase64,
+            mimeType: input.mimeType,
+            language: input.language,
+            model: input.model,
+            diarize: input.diarize,
+          });
+          return {
+            result: {
+              text: result.text,
+              words: result.words,
+              utterances: result.utterances,
+              segments: result.segments,
+              language: result.language ?? null,
+              durationSec: result.durationSec,
+              vtt: result.vtt,
+              srt: result.srt,
+              model: result.model,
+              credits: result.credits,
+            },
+            actualCredits: result.credits,
+          };
+        }
+      );
+    }),
 
   // ── Cost estimate ─────────────────────────────────────────────────────
 
   estimateCost: publicProcedure
     .input(
       z.object({
-        type: z.enum(['tts', 'sound_effect', 'voice_design', 'instant_clone', 'voice_modify']),
+        type: z.enum([
+          'tts',
+          'sound_effect',
+          'voice_design',
+          'instant_clone',
+          'voice_modify',
+          'transcribe',
+        ]),
         characterCount: z.number().min(1).optional(), // for TTS
         modelId: voiceModelSchema.optional(),
+        tier: z.enum(['standard', 'pro']).optional(),
+        minutes: z.number().positive().max(240).optional(),
       })
     )
     .query(async ({ input }) => {
@@ -1245,10 +1353,34 @@ export const voiceRouter = router({
 
       switch (input.type) {
         case 'tts': {
-          const model = input.modelId || 'eleven_flash_v2_5';
           const chars = input.characterCount || 100;
+          if ((input.tier ?? 'standard') === 'standard') {
+            providerCost = 0.00003 * chars;
+            const credits = quoteVoiceTtsCredits('standard', chars);
+            return {
+              providerCostUsd: providerCost,
+              fiatPriceUsd: withFiat(providerCost, fiatMargin),
+              loarPriceUsd: withLoar(providerCost, loarMargin),
+              credits,
+              tier: 'standard' as const,
+              savings: ttsCreditSavingsPer1k(),
+            };
+          }
+          const model = input.modelId || 'eleven_flash_v2_5';
           providerCost = CHAR_COST[model as ElevenLabsVoiceModel] * chars;
           break;
+        }
+        case 'transcribe': {
+          const minutes = input.minutes ?? 1;
+          const credits = quoteVoiceSttCredits(minutes, false);
+          providerCost = 0.0043 * minutes;
+          return {
+            providerCostUsd: providerCost,
+            fiatPriceUsd: withFiat(providerCost, fiatMargin),
+            loarPriceUsd: withLoar(providerCost, loarMargin),
+            credits,
+            tier: 'standard' as const,
+          };
         }
         case 'sound_effect':
           providerCost = SOUND_EFFECT_COST_USD;

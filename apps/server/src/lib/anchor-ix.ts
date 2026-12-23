@@ -511,6 +511,8 @@ export function deriveBuyerDealPda(
 
 export interface BuyContentArgs {
   programId: PublicKey;
+  /** Rights program that owns the content-hash PDA checked at purchase time. */
+  rightsProgramId: PublicKey;
   buyer: PublicKey;
   /** Creator wallet from `Registration.creator`. */
   creator: PublicKey;
@@ -523,6 +525,7 @@ export function buildBuyContentIx(args: BuyContentArgs): TransactionInstruction 
   const [configPda] = deriveLicensingConfigPda(args.programId);
   const [registrationPda] = deriveRegistrationPda(args.programId, args.contentHash);
   const [buyerDealPda] = deriveBuyerDealPda(args.programId, args.contentHash, args.buyer);
+  const [rightsPda] = deriveRightsPda(args.rightsProgramId, args.contentHash);
   const data = Buffer.concat([anchorDiscriminator('buy_content'), encodeU64Le(args.maxPrice)]);
   return new TransactionInstruction({
     programId: args.programId,
@@ -530,7 +533,8 @@ export function buildBuyContentIx(args: BuyContentArgs): TransactionInstruction 
       { pubkey: args.buyer, isSigner: true, isWritable: true },
       { pubkey: args.creator, isSigner: false, isWritable: true },
       { pubkey: configPda, isSigner: false, isWritable: false },
-      { pubkey: registrationPda, isSigner: false, isWritable: false },
+      { pubkey: rightsPda, isSigner: false, isWritable: false },
+      { pubkey: registrationPda, isSigner: false, isWritable: true },
       { pubkey: buyerDealPda, isSigner: false, isWritable: true },
       { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
     ],
@@ -618,6 +622,8 @@ export interface SubscribeArgs {
   platformTreasury: PublicKey; // from Config.platform
   tierId: number;
   months: number;
+  /** Most the subscriber agreed to pay in total; the program rejects more. */
+  maxTotalLamports: bigint;
 }
 
 export function buildSubscribeIx(args: SubscribeArgs): TransactionInstruction {
@@ -633,12 +639,13 @@ export function buildSubscribeIx(args: SubscribeArgs): TransactionInstruction {
   const [tierPda] = deriveTierPda(args.programId, args.universe, args.tierId);
   const [subscriptionPda] = deriveSubscriptionPda(args.programId, args.subscriber, args.universe);
 
-  // ix args: (universe: Pubkey, tier_id: u8, months: u8)
+  // ix args: (universe: Pubkey, tier_id: u8, months: u8, max_total_lamports: u64)
   const data = Buffer.concat([
     anchorDiscriminator('subscribe'),
     args.universe.toBuffer(),
     Buffer.from([args.tierId]),
     Buffer.from([args.months]),
+    encodeU64Le(args.maxTotalLamports),
   ]);
 
   return new TransactionInstruction({
@@ -1239,6 +1246,32 @@ export function deriveCanonVoteVaultPda(
   );
 }
 
+export interface CanonFinalizeArgs {
+  programId: PublicKey;
+  rightsProgramId: PublicKey;
+  submission: PublicKey;
+  universe: PublicKey;
+  contentHash: Buffer;
+  treasury: PublicKey;
+}
+
+export function buildCanonFinalizeIx(args: CanonFinalizeArgs): TransactionInstruction {
+  const [configPda] = deriveCanonConfigPda(args.programId);
+  const [contentPda] = deriveCanonContentPda(args.programId, args.universe, args.contentHash);
+  const [rightsPda] = deriveRightsPda(args.rightsProgramId, args.contentHash);
+  return new TransactionInstruction({
+    programId: args.programId,
+    keys: [
+      { pubkey: args.submission, isSigner: false, isWritable: true },
+      { pubkey: contentPda, isSigner: false, isWritable: true },
+      { pubkey: rightsPda, isSigner: false, isWritable: false },
+      { pubkey: args.treasury, isSigner: false, isWritable: true },
+      { pubkey: configPda, isSigner: false, isWritable: false },
+    ],
+    data: anchorDiscriminator('finalize'),
+  });
+}
+
 export interface CanonVoteArgs {
   programId: PublicKey;
   voter: PublicKey;
@@ -1372,6 +1405,7 @@ export function deriveSplitsPda(programId: PublicKey, entityHash: Buffer): [Publ
 
 export interface RouteWithSplitsArgs {
   programId: PublicKey;
+  rightsProgramId: PublicKey;
   payer: PublicKey;
   entityHash: Buffer;
   treasury: PublicKey;
@@ -1384,6 +1418,7 @@ export interface RouteWithSplitsArgs {
 export function buildRouteWithSplitsIx(args: RouteWithSplitsArgs): TransactionInstruction {
   const [configPda] = deriveSplitRouterConfigPda(args.programId);
   const [splitsPda] = deriveSplitsPda(args.programId, args.entityHash);
+  const [rightsPda] = deriveRightsPda(args.rightsProgramId, args.entityHash);
   const data = Buffer.concat([
     anchorDiscriminator('route_with_splits'),
     encodeU64Le(args.amountLamports),
@@ -1394,6 +1429,7 @@ export function buildRouteWithSplitsIx(args: RouteWithSplitsArgs): TransactionIn
     { pubkey: args.payer, isSigner: true, isWritable: true },
     { pubkey: configPda, isSigner: false, isWritable: false },
     { pubkey: splitsPda, isSigner: false, isWritable: false },
+    { pubkey: rightsPda, isSigner: false, isWritable: false },
     { pubkey: args.treasury, isSigner: false, isWritable: true },
     { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
     // remaining_accounts: recipients in the same order as Splits.recipients[0..n]
@@ -1481,6 +1517,8 @@ export interface ChargeRemixFeeArgs {
   lpAta: PublicKey;
   treasuryAta: PublicKey;
   contentHash: Buffer;
+  /** Most the remixer agreed to pay; the program rejects a higher live fee. */
+  maxFee: bigint;
 }
 
 export function buildChargeRemixFeeIx(args: ChargeRemixFeeArgs): TransactionInstruction {
@@ -1490,6 +1528,7 @@ export function buildChargeRemixFeeIx(args: ChargeRemixFeeArgs): TransactionInst
     anchorDiscriminator('charge_remix_fee'),
     args.universe.toBuffer(),
     encodeFixedBytes(args.contentHash, 32),
+    encodeU64Le(args.maxFee),
   ]);
   return new TransactionInstruction({
     programId: args.programId,

@@ -28,7 +28,12 @@ import {
 import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
 import { UniverseProfileEditor } from '@/components/UniverseProfileEditor';
 import { universeShareUrl } from '@/lib/share-url';
-import { buildWatchEpisodes, startEpisode, type WatchRailItem } from '@/lib/watch-episodes';
+import {
+  buildWatchEpisodes,
+  railOrder,
+  startEpisode,
+  type WatchRailItem,
+} from '@/lib/watch-episodes';
 import {
   Play,
   ChevronLeft,
@@ -643,12 +648,8 @@ function EpisodeRail({
 
   const scrollBy = (dx: number) => scrollRef.current?.scrollBy({ left: dx, behavior: 'smooth' });
 
-  // Show in chronological order (oldest first) — but if a universe has split
-  // its episodes by visual style, surface the animated lane up top first.
-  const stylePriority = (e: EpisodeRailItem) => (e.fsStyle === 'animated' ? 0 : 1);
-  const ordered = [...episodes].sort(
-    (a, b) => stylePriority(a) - stylePriority(b) || a.nodeId - b.nodeId
-  );
+  // Episode order (animated lane first when a universe splits by style).
+  const ordered = railOrder(episodes);
   const curatedCount = ordered.filter((e) => e.fsEpisodeId).length;
 
   return (
