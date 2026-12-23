@@ -100,6 +100,70 @@ describe('API key scope enforcement', () => {
     });
   });
 
+  it('rejects a read-only key on remaining sensitive mutations', async () => {
+    const caller = callerWithKey(['entities.read', 'credits.read']);
+    await expect(
+      caller.credits.purchaseWithBalance({ packageId: 'starter' })
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('session'),
+    });
+    await expect(
+      caller.universeTreasury.spendFromPool({
+        universeId: 'uni-1',
+        generationType: 'image',
+        cost: 1,
+      })
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('session'),
+    });
+    await expect(
+      caller.universeTreasury.allocateToMember({
+        universeId: 'uni-1',
+        memberUid: OWNER.uid,
+        credits: 1,
+      })
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('session'),
+    });
+    await expect(
+      caller.splits.setConfig({ universeId: 'uni-1', universeCreatorBps: 1000 })
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('session'),
+    });
+    await expect(
+      caller.subscriptions.configureTier({
+        universeId: 'uni-1',
+        tier: 'BASIC',
+        pricePerMonth: '0',
+      })
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('session'),
+    });
+    await expect(caller.providers.listKeys()).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('session'),
+    });
+    await expect(caller.providers.testKey({ provider: 'openai' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('session'),
+    });
+    await expect(
+      caller.royaltySplits.setPolicy({
+        universeId: 'uni-1',
+        config: {
+          byRightsClass: { fan: 'decay_7030', original: 'current_only', licensed: 'equal_share' },
+          maxDepth: 4,
+          minShareBps: 500,
+        },
+      })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
   it('still refuses privilege escalation when the key can manage keys', async () => {
     const caller = callerWithKey(['apiKeys.manage', 'entities.read']);
     await expect(

@@ -37,6 +37,8 @@ import { sanitizePrompt } from '../../lib/prompt-sanitize';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import { TRPCError } from '@trpc/server';
 import { withReservation } from '../../services/credits';
+import { assertUniverseReadable } from '../../lib/universe-access';
+import { isUniverseCollaborator } from '../../lib/safe-admin';
 
 // ── Pricing ─────────────────────────────────────────────────────────────
 
@@ -77,6 +79,40 @@ const soundNodesCol = () => {
   if (!db) throw new Error('Firebase is not configured');
   return db.collection('soundNodes');
 };
+
+type SceneAudioUser = { uid: string; address?: string | null };
+
+async function assertSceneAudioReadable(universeId: string, user: SceneAudioUser): Promise<void> {
+  // Voice profiles, job history, and timeline nodes are collaborator data,
+  // so a signed-in stranger must not list them even on a public universe.
+  await assertSceneAudioWritable(universeId, user);
+  await assertUniverseReadable(universeId, user);
+}
+
+async function assertSceneAudioWritable(universeId: string, user: SceneAudioUser): Promise<void> {
+  const caller = user.address ?? user.uid;
+  if (!(await isUniverseCollaborator(universeId, caller))) {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: 'Not authorized to modify audio for this universe',
+    });
+  }
+}
+
+async function assertOwnsSoundNode(
+  nodeId: string,
+  user: SceneAudioUser
+): Promise<Record<string, unknown>> {
+  const doc = await soundNodesCol().doc(nodeId).get();
+  if (!doc.exists) throw new Error('Sound node not found');
+  const data = doc.data()!;
+  if (data.createdBy === user.uid) return data;
+  if (typeof data.universeId === 'string' && data.universeId.length > 0) {
+    await assertSceneAudioWritable(data.universeId, user);
+    return data;
+  }
+  throw new Error('Not authorized to update this sound node');
+}
 
 // ── Credit helpers ──────────────────────────────────────────────────────
 
@@ -144,6 +180,7 @@ export const sceneAudioRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      await assertSceneAudioWritable(input.universeId, ctx.user);
       const { fiatMargin } = await getMargins();
       const credits = toCredits(VOICE_DESIGN_COST_USD, fiatMargin);
       const jobId = randomUUID();
@@ -207,7 +244,8 @@ export const sceneAudioRouter = router({
    */
   getVoiceProfiles: protectedProcedure
     .input(z.object({ universeId: z.string().min(1) }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      await assertSceneAudioReadable(input.universeId, ctx.user);
       const snap = await voiceProfilesCol()
         .where('universeId', '==', input.universeId)
         .orderBy('createdAt', 'desc')
@@ -224,8 +262,13 @@ export const sceneAudioRouter = router({
       const ref = voiceProfilesCol().doc(input.profileId);
       const doc = await ref.get();
       if (!doc.exists) throw new Error('Voice profile not found');
-      if (doc.data()?.createdBy !== ctx.user.uid) {
-        throw new Error('Not authorized to delete this voice profile');
+      const profile = doc.data()!;
+      if (profile.createdBy !== ctx.user.uid) {
+        if (typeof profile.universeId === 'string') {
+          await assertSceneAudioWritable(profile.universeId, ctx.user);
+        } else {
+          throw new Error('Not authorized to delete this voice profile');
+        }
       }
       await ref.delete();
       return { deleted: true };
@@ -246,6 +289,11 @@ export const sceneAudioRouter = router({
       const doc = await voiceProfilesCol().doc(input.profileId).get();
       if (!doc.exists) throw new Error('Voice profile not found');
       const profile = doc.data()!;
+      if (typeof profile.universeId === 'string') {
+        await assertSceneAudioReadable(profile.universeId, ctx.user);
+      } else if (profile.createdBy !== ctx.user.uid) {
+        throw new Error('Not authorized to preview this voice profile');
+      }
 
       const { resolveProviderKey } = await import('../../lib/byok');
       const apiKey = await resolveProviderKey(ctx.user.uid, 'elevenlabs');
@@ -281,6 +329,7 @@ export const sceneAudioRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      await assertSceneAudioWritable(input.universeId, ctx.user);
       // Look up voice profiles
       const profileIds = [...new Set(input.dialogue.map((d) => d.voiceProfileId))];
       const profileDocs = await Promise.all(
@@ -373,6 +422,7 @@ export const sceneAudioRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      await assertSceneAudioWritable(input.universeId, ctx.user);
       const { fiatMargin } = await getMargins();
       const credits = toCredits(SFX_COST_USD, fiatMargin);
       const jobId = randomUUID();
@@ -435,6 +485,7 @@ export const sceneAudioRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      await assertSceneAudioWritable(input.universeId, ctx.user);
       const { fiatMargin } = await getMargins();
       const credits = toCredits(MUSIC_COST_USD, fiatMargin);
       const jobId = randomUUID();
@@ -497,6 +548,7 @@ export const sceneAudioRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      await assertSceneAudioWritable(input.universeId, ctx.user);
       try {
         assertSafeExternalUrl(input.videoUrl);
         assertSafeExternalUrl(input.audioUrl);
@@ -563,6 +615,7 @@ export const sceneAudioRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       const { scene, universeId } = input;
+      await assertSceneAudioWritable(universeId, ctx.user);
       try {
         assertSafeExternalUrl(scene.videoUrl);
       } catch (err) {
@@ -781,6 +834,7 @@ export const sceneAudioRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       const { universeId, scenes } = input;
+      await assertSceneAudioWritable(universeId, ctx.user);
       for (const s of scenes) {
         try {
           assertSafeExternalUrl(s.videoUrl);
@@ -1041,7 +1095,8 @@ export const sceneAudioRouter = router({
         limit: z.number().min(1).max(100).default(20),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      await assertSceneAudioReadable(input.universeId, ctx.user);
       const snap = await sceneAudioCol()
         .where('universeId', '==', input.universeId)
         .orderBy('createdAt', 'desc')
@@ -1098,6 +1153,7 @@ export const sceneAudioRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      await assertSceneAudioWritable(input.universeId, ctx.user);
       const { fiatMargin } = await getMargins();
       const nodeId = randomUUID();
 
@@ -1249,6 +1305,7 @@ export const sceneAudioRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      await assertSceneAudioWritable(input.universeId, ctx.user);
       const { fiatMargin } = await getMargins();
       const { resolveProviderKey: resolveBatchKey } = await import('../../lib/byok');
       const [batchElevenKey, batchFalKey] = await Promise.all([
@@ -1396,13 +1453,7 @@ export const sceneAudioRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       const docRef = soundNodesCol().doc(input.nodeId);
-      const doc = await docRef.get();
-      if (!doc.exists) throw new Error('Sound node not found');
-
-      const data = doc.data()!;
-      if (data.createdBy !== ctx.user.uid) {
-        throw new Error('Not authorized to update this sound node');
-      }
+      await assertOwnsSoundNode(input.nodeId, ctx.user);
 
       const updates: Record<string, any> = { updatedAt: new Date() };
       if (input.volume !== undefined) updates.volume = input.volume;
@@ -1423,13 +1474,7 @@ export const sceneAudioRouter = router({
     .input(z.object({ nodeId: z.string().min(1) }))
     .mutation(async ({ input, ctx }) => {
       const docRef = soundNodesCol().doc(input.nodeId);
-      const doc = await docRef.get();
-      if (!doc.exists) throw new Error('Sound node not found');
-
-      const data = doc.data()!;
-      if (data.createdBy !== ctx.user.uid) {
-        throw new Error('Not authorized to delete this sound node');
-      }
+      await assertOwnsSoundNode(input.nodeId, ctx.user);
 
       await docRef.delete();
       return { deleted: true };
@@ -1447,7 +1492,8 @@ export const sceneAudioRouter = router({
         kind: z.enum(['sfx', 'music', 'dialogue', 'ambient']).optional(),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      await assertSceneAudioReadable(input.universeId, ctx.user);
       // Firestore index ceiling: no soundNodes composite exists. Bound on the
       // single universeId equality (no orderBy → no composite needed), then filter
       // the optional kind and sort by createdAt asc in memory (no limit on this
@@ -1491,6 +1537,9 @@ export const sceneAudioRouter = router({
     .mutation(async ({ input, ctx }) => {
       if (!db) throw new Error('Firebase is not configured');
 
+      for (const u of input.updates) {
+        await assertOwnsSoundNode(u.nodeId, ctx.user);
+      }
       const batch = db.batch();
       for (const u of input.updates) {
         const ref = soundNodesCol().doc(u.nodeId);

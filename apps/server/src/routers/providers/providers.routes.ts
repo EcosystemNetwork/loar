@@ -57,7 +57,7 @@ export const providersRouter = router({
 
   // ── User key management ───────────────────────────────────────────
 
-  listKeys: protectedProcedure.query(async ({ ctx }) => {
+  listKeys: sessionProcedure.query(async ({ ctx }) => {
     return listForUser(ctx.user.uid);
   }),
 
@@ -80,7 +80,7 @@ export const providersRouter = router({
       }
     }),
 
-  testKey: protectedProcedure
+  testKey: sessionProcedure
     .input(z.object({ provider: providerIdSchema }))
     .mutation(async ({ input, ctx }) => {
       if (!isKnownProvider(input.provider)) {

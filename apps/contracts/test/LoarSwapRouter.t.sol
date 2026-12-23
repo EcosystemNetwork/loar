@@ -136,4 +136,38 @@ contract LoarSwapRouterTest is Test {
         assertEq(token0.balanceOf(user), 1000 ether + AMOUNT_OUT);
         assertEq(token1.balanceOf(address(router)), 0);
     }
+
+    function test_swapExactOutput_fullFill_succeeds() public {
+        uint128 amountInMaximum = AMOUNT_IN;
+        manager.setDelta(-int128(PARTIAL_SPENT), int128(AMOUNT_OUT));
+
+        vm.prank(user);
+        uint128 spent = router.swapExactOutput(
+            key, true, AMOUNT_OUT, amountInMaximum, block.timestamp + 60, ""
+        );
+
+        assertEq(spent, PARTIAL_SPENT);
+        assertEq(token1.balanceOf(user), AMOUNT_OUT);
+        assertEq(token0.balanceOf(address(router)), 0);
+    }
+
+    function test_swapExactOutput_partialFill_revertsOnShortDelivery() public {
+        uint128 shortOut = 4 ether;
+        manager.setDelta(-int128(PARTIAL_SPENT), int128(shortOut));
+
+        uint256 userToken0Before = token0.balanceOf(user);
+        uint256 userToken1Before = token1.balanceOf(user);
+
+        vm.prank(user);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                LoarSwapRouter.InsufficientOutputAmount.selector, int128(shortOut), AMOUNT_OUT
+            )
+        );
+        router.swapExactOutput(key, true, AMOUNT_OUT, AMOUNT_IN, block.timestamp + 60, "");
+
+        // Revert rolls back the pull, the take, and any unused-input refund.
+        assertEq(token0.balanceOf(user), userToken0Before);
+        assertEq(token1.balanceOf(user), userToken1Before);
+    }
 }

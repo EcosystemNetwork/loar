@@ -1052,14 +1052,12 @@ contract ContentLicensingTest is Test {
     }
 
     function test_getContentDealsPaginated() public {
-        // Create 3 deals
+        // Create 3 deals on unsold content (rent + license + a second rent).
         vm.startPrank(buyer);
-        licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
-
         uint256 rentCost = RENT_PRICE_PER_DAY * 7;
         licensing.rentContent{value: rentCost}(CONTENT_HASH, 7);
-
         licensing.licenseContent{value: LICENSE_FEE}(CONTENT_HASH, 30);
+        licensing.rentContent{value: rentCost}(CONTENT_HASH, 7);
         vm.stopPrank();
 
         // Get page 1 (offset=0, limit=2)
@@ -1109,13 +1107,11 @@ contract ContentLicensingTest is Test {
     }
 
     function test_multipleDealsForSameContent() public {
-        // Buy, rent, license on the same content
+        // Rent twice and license once on unsold content.
         vm.startPrank(buyer);
-        uint256 d1 = licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
-
         uint256 rentCost = RENT_PRICE_PER_DAY * 7;
+        uint256 d1 = licensing.rentContent{value: rentCost}(CONTENT_HASH, 7);
         uint256 d2 = licensing.rentContent{value: rentCost}(CONTENT_HASH, 7);
-
         uint256 d3 = licensing.licenseContent{value: LICENSE_FEE}(CONTENT_HASH, 30);
         vm.stopPrank();
 
@@ -1238,5 +1234,44 @@ contract ContentLicensingTest is Test {
         vm.prank(buyer);
         vm.expectRevert(ContentLicensing.ContentNotMonetizable.selector);
         licensing.payRoyalty{value: 0.01 ether}(dealId);
+    }
+
+    function test_exclusiveBuy_blocksRentLicenseAndCreatorPricing() public {
+        vm.prank(buyer);
+        licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
+
+        uint256 rentCost = RENT_PRICE_PER_DAY * 7;
+        vm.prank(alice);
+        vm.expectRevert(ContentLicensing.AlreadySold.selector);
+        licensing.rentContent{value: rentCost}(CONTENT_HASH, 7);
+
+        vm.prank(alice);
+        vm.expectRevert(ContentLicensing.AlreadySold.selector);
+        licensing.licenseContent{value: LICENSE_FEE}(CONTENT_HASH, 30);
+
+        vm.prank(creator);
+        vm.expectRevert(ContentLicensing.NotCreator.selector);
+        licensing.updatePricing(CONTENT_HASH, 2 ether, 0.02 ether, 1 ether, 2000);
+
+        vm.prank(creator);
+        vm.expectRevert(ContentLicensing.NotCreator.selector);
+        licensing.deactivateContent(CONTENT_HASH);
+    }
+
+    function test_exclusiveBuy_transfersPricingControlToOwner() public {
+        vm.prank(buyer);
+        licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
+
+        vm.prank(buyer);
+        licensing.updatePricing(CONTENT_HASH, 0, 0, 0, 0);
+
+        ContentLicensing.ContentRegistration memory reg = licensing.getRegistration(CONTENT_HASH);
+        assertEq(reg.buyPrice, 0);
+        assertEq(licensing.contentOwner(CONTENT_HASH), buyer);
+
+        vm.prank(buyer);
+        licensing.deactivateContent(CONTENT_HASH);
+        reg = licensing.getRegistration(CONTENT_HASH);
+        assertFalse(reg.active);
     }
 }
