@@ -149,6 +149,8 @@ contract EpisodeEditionCollection is
     function mint(uint256 editionId, uint256 amount) external payable nonReentrant whenNotPaused {
         Edition storage ed = editions[editionId];
         if (!ed.active) revert EditionNotActive();
+        // Live RightsRegistry check: a freeze after listing must stop sales.
+        if (!rightsRegistry.isMonetizable(ed.contentHash)) revert ContentNotMonetizable();
         if (ed.maxSupply > 0 && ed.minted + amount > ed.maxSupply) revert MaxSupplyReached();
 
         uint256 totalPrice = ed.mintPrice * amount;

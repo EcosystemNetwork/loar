@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {ERC1967Proxy} from "@openzeppelin/proxy/ERC1967/ERC1967Proxy.sol";
 import {CanonMarketplace} from "../src/revenue/CanonMarketplace.sol";
 import {MockRightsRegistry} from "./mocks/MockRightsRegistry.sol";
+import {IRightsRegistry} from "../src/interfaces/IRightsRegistry.sol";
 import {MockPaymentRouter} from "./mocks/MockPaymentRouter.sol";
 
 /// @dev Mock governance token with ERC20Votes-like interface
@@ -419,5 +420,54 @@ contract CanonMarketplaceTest is Test {
         uint256[] memory canonIds = canon.getCanonSubmissions(UNIVERSE_ID);
         assertEq(canonIds.length, 1);
         assertEq(canonIds[0], subId);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  W2: live RightsRegistry freeze checks
+    // ═══════════════════════════════════════════════════════════════════
+
+    function _submitAndVote(bytes32 contentHash) internal returns (uint256 subId) {
+        rights.setContentCreator(contentHash, creator);
+        vm.prank(creator);
+        subId = canon.submit{value: 0.01 ether}(
+            UNIVERSE_ID,
+            address(votesToken),
+            CanonMarketplace.SubmissionType.LOCATION,
+            contentHash,
+            "ipfs://w2"
+        );
+        vm.prank(voter1);
+        canon.vote(subId, true);
+        vm.prank(voter2);
+        canon.vote(subId, false);
+        vm.warp(block.timestamp + VOTE_DURATION + 1);
+    }
+
+    function test_freeze_duringVote_finalizeRejectsAndRefunds() public {
+        bytes32 contentHash = keccak256("w2-frozen-vote");
+        uint256 subId = _submitAndVote(contentHash);
+
+        rights.setRights(contentHash, IRightsRegistry.RightsType.FROZEN);
+        canon.finalize(subId);
+
+        (,,,, CanonMarketplace.SubmissionStatus status,,,,,,,,,) = canon.submissions(subId);
+        assertTrue(status == CanonMarketplace.SubmissionStatus.REJECTED);
+        assertEq(canon.getCanonSubmissions(UNIVERSE_ID).length, 0);
+        assertGt(canon.claimableRefunds(creator), 0);
+    }
+
+    function test_freeze_afterAccept_blocksLicenseCanon() public {
+        bytes32 contentHash = keccak256("w2-frozen-license");
+        uint256 subId = _submitAndVote(contentHash);
+        canon.finalize(subId);
+        vm.prank(creator);
+        canon.setSubmissionLicenseFee(subId, 0.05 ether);
+
+        rights.setRights(contentHash, IRightsRegistry.RightsType.FROZEN);
+
+        vm.deal(voter1, 1 ether);
+        vm.prank(voter1);
+        vm.expectRevert(CanonMarketplace.ContentNotMonetizable.selector);
+        canon.licenseCanon{value: 0.05 ether}(subId);
     }
 }

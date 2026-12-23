@@ -259,6 +259,14 @@ contract AdPlacementTest is Test {
     //                              BID
     // =========================================================================
 
+    function _deliverAll(uint256 spId, uint256 n) internal {
+        vm.startPrank(platform);
+        for (uint256 i = 0; i < n; i++) {
+            ad.recordImpression(spId);
+        }
+        vm.stopPrank();
+    }
+
     function _createSlot() internal returns (uint256) {
         vm.prank(creator);
         return ad.createAdSlot(UNIVERSE_ID, AdPlacement.PlacementType.BILLBOARD, MIN_BID, 10, "");
@@ -465,9 +473,9 @@ contract AdPlacementTest is Test {
         assertEq(impressions, 0);
         assertTrue(active);
 
-        // Payment routed
-        uint256 expectedCreatorCut = 0.5 ether - (0.5 ether * uint256(FEE_BPS) / 10000);
-        assertEq(router._claimable(creator), expectedCreatorCut);
+        // W2: funds stay in escrow until impressions are delivered
+        assertEq(router._claimable(creator), 0);
+        assertEq(address(ad).balance, 0.5 ether);
     }
 
     function test_acceptBid_platformCanAccept() public {
@@ -575,7 +583,11 @@ contract AdPlacementTest is Test {
         uint256 treasuryBefore = treasury.balance;
 
         vm.prank(creator);
-        ad.acceptBid(slotId);
+        uint256 spId = ad.acceptBid(slotId);
+        assertEq(treasury.balance, treasuryBefore, "nothing paid at acceptance");
+
+        _deliverAll(spId, 10);
+        ad.releaseEscrow(spId);
 
         uint256 expectedFee = (1 ether * uint256(FEE_BPS)) / 10000; // 5% = 0.05 ether
         assertEq(treasury.balance - treasuryBefore, expectedFee);
@@ -918,5 +930,144 @@ contract AdPlacementTest is Test {
 
         (,,,,,, bool stillActive) = ad.sponsorships(first);
         assertTrue(stillActive);
+    }
+
+    // =========================================================================
+    //                 W2: BID EXPIRY + ESCROW UNTIL FULFILLMENT
+    // =========================================================================
+
+    function _acceptedSponsorship(uint256 amount) internal returns (uint256 slotId, uint256 spId) {
+        slotId = _createSlot();
+        vm.prank(bidder1);
+        ad.bid{value: amount}(slotId);
+        vm.prank(creator);
+        spId = ad.acceptBid(slotId);
+    }
+
+    function test_w2_acceptBid_revert_expiredBid() public {
+        uint256 slotId = _createSlot();
+        vm.prank(bidder1);
+        ad.bid{value: 0.5 ether}(slotId);
+
+        vm.warp(block.timestamp + ad.BID_EXPIRY());
+        vm.prank(creator);
+        vm.expectRevert(AdPlacement.BidExpired.selector);
+        ad.acceptBid(slotId);
+
+        // The bidder can take the funds back at that same moment.
+        vm.prank(bidder1);
+        ad.cancelBid(slotId);
+        assertEq(ad.pendingWithdrawals(bidder1), 0.5 ether);
+    }
+
+    function test_w2_acceptBid_justBeforeExpiry() public {
+        uint256 slotId = _createSlot();
+        vm.prank(bidder1);
+        ad.bid{value: 0.5 ether}(slotId);
+        vm.warp(block.timestamp + ad.BID_EXPIRY() - 1);
+        vm.prank(creator);
+        ad.acceptBid(slotId);
+    }
+
+    function test_w2_escrow_releasesProRata() public {
+        (, uint256 spId) = _acceptedSponsorship(1 ether);
+        assertEq(router._claimable(creator), 0);
+
+        vm.expectRevert(AdPlacement.NothingToRelease.selector);
+        ad.releaseEscrow(spId);
+
+        _deliverAll(spId, 4); // 4 of 10
+        ad.releaseEscrow(spId);
+        uint256 fee = (0.4 ether * uint256(FEE_BPS)) / 10000;
+        assertEq(router._claimable(creator), 0.4 ether - fee);
+        assertEq(address(ad).balance, 0.6 ether);
+
+        _deliverAll(spId, 6);
+        ad.releaseEscrow(spId);
+        assertEq(address(ad).balance, 0);
+        (uint128 released,, bool settled) = ad.sponsorshipEscrow(spId);
+        assertEq(released, 1 ether);
+        assertTrue(settled);
+
+        vm.expectRevert(AdPlacement.NoEscrow.selector);
+        ad.releaseEscrow(spId);
+    }
+
+    function test_w2_escrow_paysCurrentUniverseOwner() public {
+        (, uint256 spId) = _acceptedSponsorship(1 ether);
+        _deliverAll(spId, 10);
+        address newOwner = makeAddr("newOwner");
+        mockUniverse.setOwner(UNIVERSE_ID, newOwner);
+        vm.prank(stranger);
+        ad.releaseEscrow(spId);
+        assertGt(router._claimable(newOwner), 0);
+        assertEq(router._claimable(creator), 0);
+    }
+
+    function test_w2_settleExpired_refundsUndelivered() public {
+        (uint256 slotId, uint256 spId) = _acceptedSponsorship(1 ether);
+        _deliverAll(spId, 3);
+
+        vm.expectRevert(AdPlacement.FulfillmentWindowOpen.selector);
+        ad.settleExpired(spId);
+
+        vm.warp(block.timestamp + ad.FULFILLMENT_WINDOW());
+        vm.prank(stranger);
+        ad.settleExpired(spId);
+
+        assertEq(ad.pendingWithdrawals(bidder1), 0.7 ether);
+        uint256 fee = (0.3 ether * uint256(FEE_BPS)) / 10000;
+        assertEq(router._claimable(creator), 0.3 ether - fee);
+        (,,,,,, bool active) = ad.sponsorships(spId);
+        assertFalse(active);
+        assertEq(ad.activeSponsorshipOfSlot(slotId), 0);
+
+        vm.expectRevert(AdPlacement.NoEscrow.selector);
+        ad.settleExpired(spId);
+
+        uint256 before = bidder1.balance;
+        vm.prank(bidder1);
+        ad.withdrawRefund();
+        assertEq(bidder1.balance - before, 0.7 ether);
+        assertEq(address(ad).balance, 0);
+
+        // The slot's remaining impressions can be sold again.
+        vm.prank(bidder2);
+        ad.bid{value: 0.2 ether}(slotId);
+        vm.prank(creator);
+        ad.acceptBid(slotId);
+    }
+
+    function test_w2_settleExpired_afterPartialRelease() public {
+        (, uint256 spId) = _acceptedSponsorship(1 ether);
+        _deliverAll(spId, 5);
+        ad.releaseEscrow(spId);
+        vm.warp(block.timestamp + ad.FULFILLMENT_WINDOW());
+        ad.settleExpired(spId);
+        assertEq(ad.pendingWithdrawals(bidder1), 0.5 ether);
+        assertEq(address(ad).balance, 0.5 ether); // only the refund remains
+    }
+
+    function test_w2_settleExpired_revert_completedSponsorship() public {
+        (, uint256 spId) = _acceptedSponsorship(1 ether);
+        _deliverAll(spId, 10);
+        vm.warp(block.timestamp + ad.FULFILLMENT_WINDOW());
+        vm.expectRevert(AdPlacement.SponsorshipNotActive.selector);
+        ad.settleExpired(spId);
+        ad.releaseEscrow(spId);
+        assertEq(address(ad).balance, 0);
+    }
+
+    function testFuzz_w2_escrow_conservesFunds(uint96 amount, uint8 delivered) public {
+        amount = uint96(bound(amount, MIN_BID, 50 ether));
+        uint256 n = bound(delivered, 0, 9);
+        (, uint256 spId) = _acceptedSponsorship(amount);
+        _deliverAll(spId, n);
+        if (n > 0) ad.releaseEscrow(spId);
+        vm.warp(block.timestamp + ad.FULFILLMENT_WINDOW());
+        ad.settleExpired(spId);
+        (uint128 released,,) = ad.sponsorshipEscrow(spId);
+        assertEq(uint256(released) + ad.pendingWithdrawals(bidder1), amount);
+        assertEq(address(ad).balance, ad.pendingWithdrawals(bidder1));
     }
 }
