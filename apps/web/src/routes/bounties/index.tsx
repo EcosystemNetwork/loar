@@ -314,8 +314,8 @@ function BountiesPage() {
           </Card>
           <Card>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-amber-500/10">
-                <Coins className="h-5 w-5 text-amber-500" />
+              <div className="p-2 rounded-lg bg-violet-500/10">
+                <Coins className="h-5 w-5 text-violet-500" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{(stats?.totalReward ?? 0).toLocaleString()}</p>

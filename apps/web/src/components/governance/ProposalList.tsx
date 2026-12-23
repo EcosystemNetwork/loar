@@ -180,7 +180,7 @@ function ProposalCard({
 
       {alreadyVoted && <p className="text-xs text-green-400 mt-2">You already voted on-chain</p>}
       {isActive && proposalIdBig === null && (
-        <p className="text-xs text-amber-400 mt-2">
+        <p className="text-xs text-violet-400 mt-2">
           Pending — this proposal is awaiting on-chain confirmation
         </p>
       )}

@@ -151,7 +151,7 @@ export function SectionHeader({
   return (
     <div className="flex items-end justify-between gap-4 px-4 md:px-12 mb-4 md:mb-6">
       <div className="min-w-0">
-        <h2 className="font-lore text-2xl md:text-[32px] font-semibold tracking-[-0.015em] leading-tight text-foreground truncate">
+        <h2 className="font-display text-2xl md:text-[32px] font-semibold tracking-[-0.015em] leading-tight text-foreground truncate">
           {title}
         </h2>
         {subtitle && <p className="text-sm text-muted-foreground mt-1 truncate">{subtitle}</p>}
@@ -190,9 +190,9 @@ export function UniverseCard({
             actually loaded, so slow IPFS gateways or dead links still show a
             designed poster instead of a blank grey skeleton. */}
         {!artLoaded && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center bg-[radial-gradient(ellipse_at_30%_20%,color-mix(in_oklch,var(--primary)_35%,transparent),transparent_60%),linear-gradient(to_bottom_right,#2a1a10,#0c0a09)]">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center bg-[radial-gradient(ellipse_at_30%_20%,color-mix(in_oklch,var(--primary)_35%,transparent),transparent_60%),linear-gradient(to_bottom_right,#1d1846,#0b0b14)]">
             <LoarIcon name="scroll" className="h-7 w-7 text-primary/70" />
-            <span className="font-lore text-lg font-semibold leading-tight text-foreground/90 line-clamp-3 text-balance">
+            <span className="font-display text-lg font-semibold leading-tight text-foreground/90 line-clamp-3 text-balance">
               {universe.name || universe.tokenData?.name || 'Untitled universe'}
             </span>
           </div>
@@ -274,7 +274,7 @@ function WideCard({ universe }: { universe: EnrichedUniverse }) {
             className="w-full h-full"
           />
         ) : (
-          <div className="w-full h-full bg-gradient-to-br from-amber-900/80 via-stone-900 to-stone-950" />
+          <div className="w-full h-full bg-gradient-to-br from-violet-900/80 via-neutral-900 to-neutral-950" />
         )}
 
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
@@ -411,7 +411,7 @@ export function HeroBillboard({
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary mb-4">
             LOAR
           </p>
-          <h1 className="font-lore text-4xl sm:text-5xl md:text-7xl font-semibold text-foreground mb-4 tracking-tight text-balance">
+          <h1 className="font-display text-4xl sm:text-5xl md:text-7xl font-semibold text-foreground mb-4 tracking-tight text-balance">
             Your universe awaits
           </h1>
           <p className="text-base sm:text-lg md:text-xl text-muted-foreground mb-8 max-w-lg mx-auto">
@@ -479,7 +479,7 @@ export function HeroBillboard({
               }}
             />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-amber-950 via-stone-950 to-black" />
+            <div className="w-full h-full bg-gradient-to-br from-violet-950 via-neutral-950 to-black" />
           )}
         </div>
       ))}
@@ -515,7 +515,7 @@ export function HeroBillboard({
               )}
             </div>
 
-            <h1 className="font-lore text-[2.6rem] sm:text-6xl lg:text-7xl font-semibold text-white leading-[0.98] tracking-tight text-balance mb-4 drop-shadow-[0_2px_24px_rgba(0,0,0,0.5)]">
+            <h1 className="font-display text-[2.6rem] sm:text-6xl lg:text-7xl font-semibold text-white leading-[0.98] tracking-tight text-balance mb-4 drop-shadow-[0_2px_24px_rgba(0,0,0,0.5)]">
               {title}
             </h1>
 
@@ -914,7 +914,7 @@ export function RecentEpisodes() {
                     </div>
                   </>
                 ) : (
-                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-amber-950/60 to-stone-950/60">
+                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-violet-950/60 to-neutral-950/60">
                     <BookOpen className="h-8 w-8 text-white/60" />
                   </div>
                 )}
@@ -944,7 +944,7 @@ export function RecentEpisodes() {
                     className="w-8 h-8 rounded-full flex-shrink-0 mt-0.5"
                   />
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-700 to-stone-800 flex-shrink-0 mt-0.5" />
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-700 to-neutral-800 flex-shrink-0 mt-0.5" />
                 )}
                 <div className="min-w-0">
                   <h4 className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
@@ -992,7 +992,7 @@ export function Top10Strip({ universes }: { universes: EnrichedUniverse[] }) {
             {/* Rank — absolutely positioned so digit width doesn't shift the card */}
             <span
               aria-hidden
-              className="absolute left-0 bottom-9 font-lore text-[96px] md:text-[128px] font-semibold leading-[0.8] tracking-tighter select-none pointer-events-none whitespace-nowrap text-transparent"
+              className="absolute left-0 bottom-9 font-display text-[96px] md:text-[128px] font-semibold leading-[0.8] tracking-tighter select-none pointer-events-none whitespace-nowrap text-transparent"
               style={{
                 WebkitTextStroke: '2px color-mix(in oklch, var(--foreground) 38%, transparent)',
               }}
@@ -1226,8 +1226,8 @@ export function ContentCard({ item }: { item: any }) {
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center relative">
-                <div className="absolute inset-0 bg-gradient-to-br from-amber-500/15 to-rose-500/15" />
-                <Box className="relative h-10 w-10 text-amber-200/70" />
+                <div className="absolute inset-0 bg-gradient-to-br from-violet-500/15 to-rose-500/15" />
+                <Box className="relative h-10 w-10 text-violet-200/70" />
               </div>
             )
           ) : item.thumbnailUrl || item.mediaUrl ? (
@@ -1242,7 +1242,7 @@ export function ContentCard({ item }: { item: any }) {
               />
             )
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-amber-900/80 via-stone-900 to-stone-950" />
+            <div className="w-full h-full bg-gradient-to-br from-violet-900/80 via-neutral-900 to-neutral-950" />
           )}
 
           {/* Gradient overlay */}
@@ -1320,7 +1320,7 @@ export function CreateBanner({ universes = [] }: { universes?: EnrichedUniverse[
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_120%,color-mix(in_oklch,var(--primary)_22%,transparent),transparent_60%)]" />
 
       <div className="mx-auto flex max-w-3xl flex-col items-center px-4 py-20 text-center md:py-28">
-        <h2 className="font-lore text-4xl md:text-6xl font-semibold tracking-[-0.02em] text-foreground leading-[1.02] text-balance">
+        <h2 className="font-display text-4xl md:text-6xl font-semibold tracking-[-0.02em] text-foreground leading-[1.02] text-balance">
           Your universe is one prompt away.
         </h2>
         <div className="mt-10 flex w-full justify-center">
@@ -1455,7 +1455,7 @@ export function SearchOverlay({
                       }}
                       className="w-full p-3 rounded-xl hover:bg-white/5 transition-colors text-left flex items-center gap-3"
                     >
-                      <div className="w-10 h-14 rounded-lg overflow-hidden flex-shrink-0 bg-gradient-to-br from-amber-700 to-stone-800">
+                      <div className="w-10 h-14 rounded-lg overflow-hidden flex-shrink-0 bg-gradient-to-br from-violet-700 to-neutral-800">
                         {(u.portraitImageURL || u.imageURL || u.tokenData?.imageURL) && (
                           <SmartImage
                             src={u.portraitImageURL || u.imageURL || u.tokenData?.imageURL}
@@ -1513,7 +1513,7 @@ export function SearchOverlay({
                       }}
                       className="w-full p-2.5 rounded-lg hover:bg-white/5 transition-colors text-left flex items-center gap-3"
                     >
-                      <div className="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 bg-gradient-to-br from-amber-700 to-stone-800">
+                      <div className="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 bg-gradient-to-br from-violet-700 to-neutral-800">
                         {(u.imageURL || u.tokenData?.imageURL) && (
                           <SmartImage
                             src={u.imageURL || u.tokenData?.imageURL}
@@ -1582,7 +1582,7 @@ export function ContinueWatchingRow() {
                     hoverPlay={false}
                   />
                 ) : (
-                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-amber-900/40 to-rose-900/40">
+                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-violet-900/40 to-rose-900/40">
                     <Play className="h-8 w-8 text-white/60" />
                   </div>
                 )}
@@ -1601,7 +1601,7 @@ export function ContinueWatchingRow() {
                     className="w-8 h-8 rounded-full flex-shrink-0 mt-0.5"
                   />
                 ) : (
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-700 to-stone-800 flex-shrink-0 mt-0.5" />
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-700 to-neutral-800 flex-shrink-0 mt-0.5" />
                 )}
                 <div className="min-w-0">
                   <h4 className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
@@ -1661,7 +1661,7 @@ export function ForYouRow() {
                   thumbnailUrl={ep.thumbnailUrl || ep.universe.imageURL}
                 />
               ) : (
-                <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-amber-950/60 to-stone-950/60">
+                <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-violet-950/60 to-neutral-950/60">
                   <Sparkles className="h-8 w-8 text-white/60" />
                 </div>
               )}
@@ -1677,7 +1677,7 @@ export function ForYouRow() {
                   className="w-8 h-8 rounded-full flex-shrink-0 mt-0.5"
                 />
               ) : (
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-700 to-stone-800 flex-shrink-0 mt-0.5" />
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-violet-700 to-neutral-800 flex-shrink-0 mt-0.5" />
               )}
               <div className="min-w-0">
                 <h4 className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">

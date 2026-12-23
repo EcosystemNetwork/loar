@@ -475,7 +475,7 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                       jobStatus?.status === 'failed' || jobStatus?.status === 'aborted'
                         ? 'bg-red-500'
                         : awaitingIntervention
-                          ? 'bg-amber-500'
+                          ? 'bg-violet-500'
                           : 'bg-emerald-500'
                     }`}
                     style={{ width: `${progressPct}%` }}
@@ -496,7 +496,7 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                   </div>
                 ) : null}
                 {jobStatus?.creditsRefunded ? (
-                  <p className="text-xs text-amber-400">
+                  <p className="text-xs text-violet-400">
                     {jobStatus.creditsRefunded} credits refunded for failed clips
                   </p>
                 ) : null}
@@ -504,21 +504,21 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
 
               {/* Intervention banner — continuity mode hit max retries */}
               {awaitingIntervention && (
-                <div className="bg-amber-900/20 border border-amber-700/40 rounded-lg p-4 space-y-3">
+                <div className="bg-violet-900/20 border border-violet-700/40 rounded-lg p-4 space-y-3">
                   <div className="flex items-start gap-2">
-                    <PauseCircle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
+                    <PauseCircle className="h-5 w-5 text-violet-400 shrink-0 mt-0.5" />
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium text-amber-200">
+                      <div className="text-sm font-medium text-violet-200">
                         Scene {(jobStatus?.currentSceneIndex ?? 0) + 1} paused — retries exhausted
                       </div>
-                      <div className="text-xs text-amber-300/80 mt-1">
+                      <div className="text-xs text-violet-300/80 mt-1">
                         The next scene needs this one's last frame. Retry to try again, skip to
                         break the chain (next scene will start without a seed frame), or abort the
                         whole job.
                       </div>
                       {currentClip?.error ? (
                         <div
-                          className="text-[11px] text-amber-300/70 mt-2 font-mono truncate"
+                          className="text-[11px] text-violet-300/70 mt-2 font-mono truncate"
                           title={currentClip.error}
                         >
                           Last error: {currentClip.error}
@@ -529,7 +529,7 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                   <div className="flex items-center gap-2">
                     <Button
                       size="sm"
-                      className="bg-amber-600 hover:bg-amber-500 text-white gap-1.5 h-8"
+                      className="bg-violet-600 hover:bg-violet-500 text-white gap-1.5 h-8"
                       disabled={controlMutation.isPending}
                       onClick={() => controlMutation.mutate('retry')}
                     >
@@ -539,7 +539,7 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                     <Button
                       size="sm"
                       variant="outline"
-                      className="border-amber-700/50 text-amber-200 hover:bg-amber-900/30 gap-1.5 h-8"
+                      className="border-violet-700/50 text-violet-200 hover:bg-violet-900/30 gap-1.5 h-8"
                       disabled={controlMutation.isPending}
                       onClick={() => controlMutation.mutate('skip')}
                     >
@@ -576,9 +576,9 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                       key={i}
                       className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm ${
                         isAwaiting
-                          ? 'bg-amber-900/15 border border-amber-700/30'
+                          ? 'bg-violet-900/15 border border-violet-700/30'
                           : isBackingOff
-                            ? 'bg-amber-900/10 border border-amber-800/20'
+                            ? 'bg-violet-900/10 border border-violet-800/20'
                             : clip.status === 'generating'
                               ? 'bg-emerald-900/20 border border-emerald-800/30'
                               : clip.status === 'completed'
@@ -596,8 +596,8 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                         {clip.status === 'generating' && !isBackingOff && (
                           <Loader2 className="h-4 w-4 text-emerald-400 animate-spin" />
                         )}
-                        {isBackingOff && <Clock className="h-4 w-4 text-amber-400" />}
-                        {isAwaiting && <PauseCircle className="h-4 w-4 text-amber-400" />}
+                        {isBackingOff && <Clock className="h-4 w-4 text-violet-400" />}
+                        {isAwaiting && <PauseCircle className="h-4 w-4 text-violet-400" />}
                         {clip.status === 'completed' && (
                           <Check className="h-4 w-4 text-emerald-400" />
                         )}
@@ -620,7 +620,7 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                         {isBackingOff ||
                         isAwaiting ||
                         (isCurrent && (clip.retryAttempt ?? 0) > 0) ? (
-                          <div className="text-[10px] text-amber-400/80 mt-0.5">
+                          <div className="text-[10px] text-violet-400/80 mt-0.5">
                             {isAwaiting
                               ? `Paused — retries exhausted (${clip.retryAttempt}/${jobStatus?.maxRetries ?? 10})`
                               : isBackingOff
@@ -635,7 +635,7 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 border-amber-700/40 text-amber-300 hover:bg-amber-900/30 gap-1"
+                          className="h-7 border-violet-700/40 text-violet-300 hover:bg-violet-900/30 gap-1"
                           disabled={controlMutation.isPending}
                           onClick={() => controlMutation.mutate('retry')}
                         >

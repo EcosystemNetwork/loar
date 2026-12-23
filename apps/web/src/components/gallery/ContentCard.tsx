@@ -182,8 +182,8 @@ export function ContentCard({ content, onBuy, onRent, onLicense, onClick }: Cont
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
-              <div className="absolute inset-0 bg-gradient-to-br from-amber-500/15 to-rose-500/15" />
-              <Box className="relative h-10 w-10 text-amber-200/70" />
+              <div className="absolute inset-0 bg-gradient-to-br from-violet-500/15 to-rose-500/15" />
+              <Box className="relative h-10 w-10 text-violet-200/70" />
             </div>
           )
         ) : (
@@ -223,7 +223,7 @@ export function ContentCard({ content, onBuy, onRent, onLicense, onClick }: Cont
         {classification === 'fan' && (
           <Badge
             variant="secondary"
-            className="absolute top-2 left-[72px] text-xs gap-1 bg-amber-500/80 text-white border-amber-400/50"
+            className="absolute top-2 left-[72px] text-xs gap-1 bg-violet-500/80 text-white border-violet-400/50"
             title="Fan / derivative — uses third-party IP"
           >
             <Users className="h-3 w-3" />

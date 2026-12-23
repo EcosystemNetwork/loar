@@ -228,7 +228,7 @@ export function MintContentDialog({
       <div className="bg-card rounded-2xl border border-border w-full max-w-md p-6">
         <div className="flex justify-between items-center mb-6">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-amber-400" />
+            <Sparkles className="w-5 h-5 text-violet-400" />
             <h2 className="text-xl font-bold text-foreground">{v('mint-as-nft')}</h2>
           </div>
           <button
@@ -299,7 +299,7 @@ export function MintContentDialog({
         {step !== 'form' && (
           <div className="mt-4 p-3 bg-muted rounded-lg">
             <div className="flex items-center gap-2 text-sm">
-              <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+              <Loader2 className="w-4 h-4 animate-spin text-violet-400" />
               <span className="text-foreground/80">
                 {step === 'pinning' && 'Pinning to IPFS & creating listing...'}
                 {step === 'minting' && 'Confirming on-chain transaction...'}
@@ -315,7 +315,7 @@ export function MintContentDialog({
           <Button
             onClick={handleMint}
             disabled={step !== 'form'}
-            className="flex-1 bg-amber-600 hover:bg-amber-500"
+            className="flex-1 bg-violet-600 hover:bg-violet-500"
           >
             {step !== 'form' ? (
               <Loader2 className="w-4 h-4 animate-spin mr-2" />

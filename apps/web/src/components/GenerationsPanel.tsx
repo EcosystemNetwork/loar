@@ -186,7 +186,7 @@ function GenerationsPanelImpl({
             </Badge>
           )}
           {inProgressItems.length > 0 && (
-            <Badge className="text-xs bg-amber-500/90 hover:bg-amber-600 text-white border-0 flex items-center gap-1">
+            <Badge className="text-xs bg-violet-500/90 hover:bg-violet-600 text-white border-0 flex items-center gap-1">
               <Loader2 className="h-3 w-3 animate-spin" />
               {inProgressItems.length} running
             </Badge>
@@ -216,16 +216,16 @@ function GenerationsPanelImpl({
         {inProgressItems.length > 0 && (
           <div className="mb-3 pb-3 border-b border-border space-y-2">
             <div className="flex items-center gap-1.5 px-0.5">
-              <ListChecks className="h-3.5 w-3.5 text-amber-500" />
+              <ListChecks className="h-3.5 w-3.5 text-violet-500" />
               <h3 className="text-xs font-medium text-foreground">In progress</h3>
             </div>
             {inProgressItems.map((item: any) => (
               <div
                 key={item.id}
-                className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 space-y-1.5"
+                className="rounded-lg border border-violet-500/30 bg-violet-500/5 p-2.5 space-y-1.5"
               >
                 <div className="flex items-start gap-2">
-                  <Loader2 className="h-3.5 w-3.5 text-amber-500 animate-spin mt-0.5 flex-shrink-0" />
+                  <Loader2 className="h-3.5 w-3.5 text-violet-500 animate-spin mt-0.5 flex-shrink-0" />
                   <p className="text-xs text-foreground line-clamp-2 flex-1">
                     {(item.prompt || item.label || 'Generating…').slice(0, 100)}
                   </p>

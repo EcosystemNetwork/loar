@@ -23,7 +23,7 @@ export function ContentLaneBadge({
     return (
       <Badge
         variant="outline"
-        className="gap-1 border-amber-500/50 text-amber-600 dark:text-amber-400"
+        className="gap-1 border-violet-500/50 text-violet-600 dark:text-violet-400"
       >
         <Sparkles className={size === 'sm' ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
         {size === 'md' && 'Non-Commercial'}

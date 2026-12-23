@@ -53,7 +53,7 @@ type ViralPresetListItem = {
 const CATEGORY_TINT: Record<string, string> = {
   trick: 'bg-orange-500/10 text-orange-300 border-orange-500/30',
   action: 'bg-red-500/10 text-red-300 border-red-500/30',
-  cinematic: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
+  cinematic: 'bg-violet-500/10 text-violet-300 border-violet-500/30',
   social: 'bg-pink-500/10 text-pink-300 border-pink-500/30',
   noir: 'bg-muted-foreground/10 text-foreground/80 border-muted-foreground/30',
   fantasy: 'bg-violet-500/10 text-violet-300 border-violet-500/30',
@@ -186,7 +186,7 @@ export function ViralPresetsPanel({ imageUrl, onComplete }: ViralPresetsPanelPro
 
   return (
     <div className="space-y-3">
-      <Card className="p-3 border-orange-500/30 bg-gradient-to-br from-orange-500/5 to-amber-500/5">
+      <Card className="p-3 border-fuchsia-500/30 bg-gradient-to-br from-fuchsia-500/5 to-violet-500/5">
         <div className="flex items-start gap-2">
           <Sparkles className="h-4 w-4 text-orange-400 mt-0.5" />
           <div className="flex-1">

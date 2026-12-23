@@ -568,7 +568,7 @@ export function CandlestickChart({ data }: { data: TradePoint[] }) {
       {showMA && (
         <div className="flex gap-3 text-[9px] text-muted-foreground">
           <span className="flex items-center gap-1">
-            <span className="inline-block h-0.5 w-3 bg-amber-500" /> MA 7
+            <span className="inline-block h-0.5 w-3 bg-violet-500" /> MA 7
           </span>
           <span className="flex items-center gap-1">
             <span className="inline-block h-0.5 w-3 bg-sky-400" /> MA 25

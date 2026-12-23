@@ -40,7 +40,7 @@ const TYPE_META: Record<string, { label: string; icon: React.ReactNode; color: s
   grant: {
     label: 'Grant',
     icon: <Gift className="w-3.5 h-3.5" />,
-    color: 'text-amber-400',
+    color: 'text-violet-400',
   },
 };
 
@@ -113,7 +113,7 @@ function CreditsPage() {
                     {balanceLoading ? (
                       <div className="h-10 w-24 bg-muted animate-pulse rounded" />
                     ) : (
-                      <p className="font-lore text-5xl font-semibold tabular-nums text-foreground">
+                      <p className="font-display text-5xl font-semibold tabular-nums text-foreground">
                         {credits.toLocaleString()}
                       </p>
                     )}

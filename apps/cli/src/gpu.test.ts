@@ -1,7 +1,12 @@
 /** The real agent loop against fake LOAR and ComfyUI HTTP servers. */
 import { afterEach, describe, expect, it } from 'vitest';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as joinPath } from 'node:path';
+
+// Keep this machine's real voice installs (~/.loar/voice) out of the results.
+process.env.LOAR_VOICE_DIR = mkdtempSync(joinPath(tmpdir(), 'loar-voice-none-'));
 import {
   assertSecureServer,
   connectGpu,

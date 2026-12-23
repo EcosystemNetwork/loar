@@ -595,12 +595,12 @@ export function InpaintStudio({
             )}
           </Button>
           {sourceIsVideo && (
-            <p className="text-[11px] text-amber-500 text-center">
+            <p className="text-[11px] text-violet-500 text-center">
               Capture a frame above to continue
             </p>
           )}
           {!sourceIsVideo && !maskReady && (
-            <p className="text-[11px] text-amber-500 text-center">Paint a mask to continue</p>
+            <p className="text-[11px] text-violet-500 text-center">Paint a mask to continue</p>
           )}
         </Card>
 

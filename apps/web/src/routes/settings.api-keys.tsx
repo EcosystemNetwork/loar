@@ -83,10 +83,10 @@ function ApiKeysPage() {
             Provider keys
           </TabsTrigger>
           <TabsTrigger value="agents" className="gap-2">
-            <Bot className="h-4 w-4 text-amber-400" />
+            <Bot className="h-4 w-4 text-violet-400" />
             Agent keys
             {activeAgentKeys > 0 && (
-              <span className="rounded-full bg-amber-500/20 text-amber-300 px-1.5 text-xs tabular-nums">
+              <span className="rounded-full bg-violet-500/20 text-violet-300 px-1.5 text-xs tabular-nums">
                 {activeAgentKeys}
               </span>
             )}
@@ -101,7 +101,7 @@ function ApiKeysPage() {
 
         <TabsContent value="agents" className="space-y-4 mt-0">
           <p className="text-sm text-muted-foreground">
-            Hand a <code className="text-amber-300">loar_</code> key to an agent (a Hermes agent,
+            Hand a <code className="text-violet-300">loar_</code> key to an agent (a Hermes agent,
             the MCP server, a script) so it can create entities, generate media, mint and submit
             canon on your behalf. Each key is scoped to the permissions and rate limit you pick; the
             secret is shown <strong className="text-foreground">once</strong> at creation.

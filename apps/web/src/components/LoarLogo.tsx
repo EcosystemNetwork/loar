@@ -1,6 +1,6 @@
 /**
- * LOAR wordmark: the amber swoosh mark beside a serif "LOAR". Replaces the
- * old purple raster wordmark so the brand follows the amber palette.
+ * LOAR wordmark: the violet swoosh mark beside "LOAR" in the display face,
+ * in the brand purple of the original LOAR.FUN logo.
  *
  * The mark is a real <img alt="LOAR"> (e2e tests and screen readers find the
  * logo by it); the text is aria-hidden so the name isn't read twice. Pass
@@ -27,7 +27,7 @@ export function LoarLogo({
   return (
     <span className={cn('inline-flex items-center gap-2 select-none', className)}>
       <img
-        src="/loar-mark-amber.png"
+        src="/loar-mark-violet.png"
         alt={decorative ? '' : 'LOAR'}
         width={92}
         height={58}
@@ -37,7 +37,7 @@ export function LoarLogo({
       <span
         aria-hidden="true"
         className={cn(
-          'font-lore font-semibold leading-none tracking-[-0.01em] text-foreground',
+          'font-display font-semibold leading-none tracking-[-0.04em] text-foreground',
           s.text
         )}
       >

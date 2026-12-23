@@ -165,8 +165,8 @@ export function AnimateImagePanel({ imageUrl, onComplete }: AnimateImagePanelPro
   return (
     <div className="space-y-3">
       {!imageUrl && (
-        <Card className="p-3 border-amber-500/30 bg-amber-500/5">
-          <p className="text-xs text-amber-400">Load an image in the Input tab to animate it.</p>
+        <Card className="p-3 border-violet-500/30 bg-violet-500/5">
+          <p className="text-xs text-violet-400">Load an image in the Input tab to animate it.</p>
         </Card>
       )}
 
@@ -275,7 +275,7 @@ export function AnimateImagePanel({ imageUrl, onComplete }: AnimateImagePanelPro
       </div>
 
       {!generationEnabled && (
-        <p className="text-xs text-amber-400">
+        <p className="text-xs text-violet-400">
           AI generation is temporarily disabled. Check back soon.
         </p>
       )}

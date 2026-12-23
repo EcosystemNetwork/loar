@@ -225,7 +225,7 @@ export function UniverseSidebar({
               </div>
               <div className="flex flex-col items-center space-y-2">
                 <div
-                  className={`w-2 h-2 rounded-full ${isLoadingAny ? 'bg-amber-500 animate-pulse' : nodes.length > 0 ? 'bg-emerald-500' : 'bg-slate-400'}`}
+                  className={`w-2 h-2 rounded-full ${isLoadingAny ? 'bg-violet-500 animate-pulse' : nodes.length > 0 ? 'bg-emerald-500' : 'bg-slate-400'}`}
                 />
                 {isBlockchain && <Sparkles className="h-3 w-3 text-blue-500" />}
               </div>
@@ -267,7 +267,7 @@ export function UniverseSidebar({
                   <div className="flex items-start gap-3">
                     <div className="flex-shrink-0 mt-1">
                       <div
-                        className={`w-3 h-3 rounded-full ${isLoadingAny ? 'bg-amber-500 animate-pulse' : nodes.length > 0 ? 'bg-emerald-500' : 'bg-slate-400'} shadow-lg`}
+                        className={`w-3 h-3 rounded-full ${isLoadingAny ? 'bg-violet-500 animate-pulse' : nodes.length > 0 ? 'bg-emerald-500' : 'bg-slate-400'} shadow-lg`}
                       />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -325,12 +325,12 @@ export function UniverseSidebar({
 
               {/* Enhanced Contract Info */}
               {!finalUniverse?.isDefault && finalUniverse?.address && (
-                <Card className="bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-950/20 dark:to-amber-900/20 border-amber-200 dark:border-amber-800">
+                <Card className="bg-gradient-to-br from-violet-50 to-violet-100 dark:from-violet-950/20 dark:to-violet-900/20 border-violet-200 dark:border-violet-800">
                   <CardContent className="p-3">
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
-                        <Activity className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-                        <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                        <Activity className="h-3 w-3 text-violet-600 dark:text-violet-400" />
+                        <span className="text-xs font-medium text-violet-700 dark:text-violet-300">
                           Timeline Contract
                         </span>
                       </div>
@@ -339,23 +339,23 @@ export function UniverseSidebar({
                         size="sm"
                         onClick={() => copyToClipboard(finalUniverse.address!)}
                         aria-label="Copy contract address"
-                        className="h-6 w-6 p-0 hover:bg-amber-200 dark:hover:bg-amber-800"
+                        className="h-6 w-6 p-0 hover:bg-violet-200 dark:hover:bg-violet-800"
                       >
                         {copiedAddress === finalUniverse.address ? (
                           <CheckCircle className="h-3 w-3 text-emerald-500" />
                         ) : (
-                          <Copy className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                          <Copy className="h-3 w-3 text-violet-600 dark:text-violet-400" />
                         )}
                       </Button>
                     </div>
-                    <code className="block text-xs bg-amber-100 dark:bg-amber-900/50 px-2 py-1 rounded font-mono text-amber-800 dark:text-amber-200">
+                    <code className="block text-xs bg-violet-100 dark:bg-violet-900/50 px-2 py-1 rounded font-mono text-violet-800 dark:text-violet-200">
                       {finalUniverse.address.slice(0, 8)}...{finalUniverse.address.slice(-8)}
                     </code>
                     {isBlockchain && (
                       <Button
                         variant="outline"
                         size="sm"
-                        className="w-full mt-2 h-7 text-xs border-amber-200 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+                        className="w-full mt-2 h-7 text-xs border-violet-200 dark:border-violet-700 hover:bg-violet-100 dark:hover:bg-violet-900/50"
                         onClick={() =>
                           openExternal(getExplorerAddressUrl(chainId, finalUniverse.address!))
                         }
@@ -450,9 +450,9 @@ export function UniverseSidebar({
                     <Button
                       variant="outline"
                       size="sm"
-                      className="w-full bg-gradient-to-r from-amber-50 to-amber-50 dark:from-amber-950/30 dark:to-amber-950/30 hover:from-amber-100 hover:to-amber-100 dark:hover:from-amber-950/50 dark:hover:to-amber-950/50 border-amber-200 dark:border-amber-800 transition-all duration-300 group/btn h-10"
+                      className="w-full bg-gradient-to-r from-violet-50 to-violet-50 dark:from-violet-950/30 dark:to-violet-950/30 hover:from-violet-100 hover:to-violet-100 dark:hover:from-violet-950/50 dark:hover:to-violet-950/50 border-violet-200 dark:border-violet-800 transition-all duration-300 group/btn h-10"
                     >
-                      <BookPlus className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-amber-600 dark:text-amber-400" />
+                      <BookPlus className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-violet-600 dark:text-violet-400" />
                       Build World
                     </Button>
                   </Link>
@@ -490,7 +490,7 @@ export function UniverseSidebar({
                       className="w-full border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all duration-300 group/btn h-9"
                       size="sm"
                     >
-                      <Sparkles className="h-4 w-4 mr-2 text-amber-500 group-hover/btn:scale-110 transition-transform duration-300" />
+                      <Sparkles className="h-4 w-4 mr-2 text-violet-500 group-hover/btn:scale-110 transition-transform duration-300" />
                       Publish & Canon
                     </Button>
                   </>
@@ -502,7 +502,7 @@ export function UniverseSidebar({
                     variant="outline"
                     size="sm"
                     onClick={onOpenGenerations}
-                    className="w-full bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-950/30 dark:to-amber-950/30 hover:from-orange-100 hover:to-amber-100 dark:hover:from-orange-950/50 dark:hover:to-amber-950/50 border-orange-200 dark:border-orange-800 transition-all duration-300 group/btn h-10"
+                    className="w-full bg-gradient-to-r from-fuchsia-50 to-violet-50 dark:from-fuchsia-950/30 dark:to-violet-950/30 hover:from-fuchsia-100 hover:to-violet-100 dark:hover:from-fuchsia-950/50 dark:hover:to-violet-950/50 border-fuchsia-200 dark:border-fuchsia-800 transition-all duration-300 group/btn h-10"
                   >
                     <Sparkles className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-orange-600 dark:text-orange-400" />
                     Generations
@@ -515,9 +515,9 @@ export function UniverseSidebar({
                     variant="outline"
                     size="sm"
                     onClick={onOpenMusicStudio}
-                    className="w-full bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/30 hover:from-amber-100 hover:to-orange-100 dark:hover:from-amber-950/50 dark:hover:to-orange-950/50 border-amber-200 dark:border-amber-800 transition-all duration-300 group/btn h-10"
+                    className="w-full bg-gradient-to-r from-violet-50 to-fuchsia-50 dark:from-violet-950/30 dark:to-fuchsia-950/30 hover:from-violet-100 hover:to-fuchsia-100 dark:hover:from-violet-950/50 dark:hover:to-fuchsia-950/50 border-violet-200 dark:border-violet-800 transition-all duration-300 group/btn h-10"
                   >
-                    <Music className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-amber-600 dark:text-amber-400" />
+                    <Music className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-violet-600 dark:text-violet-400" />
                     Music Studio
                   </Button>
                 )}
@@ -543,9 +543,9 @@ export function UniverseSidebar({
                     size="sm"
                     onClick={() => setShow3DDialog(true)}
                     disabled={!universeIdOrAddress}
-                    className="w-full bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/30 hover:from-amber-100 hover:to-orange-100 dark:hover:from-amber-950/50 dark:hover:to-orange-950/50 border-amber-200 dark:border-amber-800 transition-all duration-300 group/btn h-10"
+                    className="w-full bg-gradient-to-r from-violet-50 to-fuchsia-50 dark:from-violet-950/30 dark:to-fuchsia-950/30 hover:from-violet-100 hover:to-fuchsia-100 dark:hover:from-violet-950/50 dark:hover:to-fuchsia-950/50 border-violet-200 dark:border-violet-800 transition-all duration-300 group/btn h-10"
                   >
-                    <Box className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-amber-600 dark:text-amber-400" />
+                    <Box className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-violet-600 dark:text-violet-400" />
                     Create 3D Model
                   </Button>
                 </div>
@@ -592,9 +592,9 @@ export function UniverseSidebar({
                       <Button
                         variant="outline"
                         size="sm"
-                        className="w-full bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/30 hover:from-amber-100 hover:to-orange-100 dark:hover:from-amber-950/50 dark:hover:to-orange-950/50 border-amber-200 dark:border-amber-800 transition-all duration-300 group/btn h-10"
+                        className="w-full bg-gradient-to-r from-violet-50 to-fuchsia-50 dark:from-violet-950/30 dark:to-fuchsia-950/30 hover:from-violet-100 hover:to-fuchsia-100 dark:hover:from-violet-950/50 dark:hover:to-fuchsia-950/50 border-violet-200 dark:border-violet-800 transition-all duration-300 group/btn h-10"
                       >
-                        <GitBranch className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-amber-600 dark:text-amber-400" />
+                        <GitBranch className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-violet-600 dark:text-violet-400" />
                         Lineage
                       </Button>
                     </Link>
@@ -626,7 +626,7 @@ export function UniverseSidebar({
                     <Button
                       variant="outline"
                       size="sm"
-                      className="w-full bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-950/30 dark:to-amber-950/30 hover:from-orange-100 hover:to-amber-100 dark:hover:from-orange-950/50 dark:hover:to-amber-950/50 border-orange-200 dark:border-orange-800 transition-all duration-300 group/btn h-10"
+                      className="w-full bg-gradient-to-r from-fuchsia-50 to-violet-50 dark:from-fuchsia-950/30 dark:to-violet-950/30 hover:from-fuchsia-100 hover:to-violet-100 dark:hover:from-fuchsia-950/50 dark:hover:to-violet-950/50 border-fuchsia-200 dark:border-fuchsia-800 transition-all duration-300 group/btn h-10"
                     >
                       <Target className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-orange-600 dark:text-orange-400" />
                       Bounties
@@ -650,19 +650,19 @@ export function UniverseSidebar({
 
               {/* Enhanced Selected Event */}
               {selectedNode && selectedNode.data.nodeType === 'scene' && (
-                <Card className="bg-gradient-to-br from-amber-50 via-orange-50 to-amber-50 dark:from-amber-950/20 dark:via-orange-950/20 dark:to-amber-950/20 border-amber-200 dark:border-amber-800 shadow-lg">
+                <Card className="bg-gradient-to-br from-violet-50 via-fuchsia-50 to-violet-50 dark:from-violet-950/20 dark:via-fuchsia-950/20 dark:to-violet-950/20 border-violet-200 dark:border-violet-800 shadow-lg">
                   <CardHeader className="pb-2 pt-3">
-                    <CardTitle className="flex items-center gap-2 text-sm text-amber-800 dark:text-amber-200">
-                      <Film className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    <CardTitle className="flex items-center gap-2 text-sm text-violet-800 dark:text-violet-200">
+                      <Film className="h-4 w-4 text-violet-600 dark:text-violet-400" />
                       Selected Event {selectedNode.data.eventId}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3 pb-3">
                     <div className="space-y-2">
-                      <div className="text-sm font-semibold text-amber-900 dark:text-amber-100 line-clamp-1">
+                      <div className="text-sm font-semibold text-violet-900 dark:text-violet-100 line-clamp-1">
                         {selectedNode.data.label}
                       </div>
-                      <div className="text-xs text-amber-700 dark:text-amber-300 leading-relaxed line-clamp-3 bg-amber-100/50 dark:bg-amber-900/20 p-2 rounded">
+                      <div className="text-xs text-violet-700 dark:text-violet-300 leading-relaxed line-clamp-3 bg-violet-100/50 dark:bg-violet-900/20 p-2 rounded">
                         {typeof selectedNode.data.description === 'object' &&
                         selectedNode.data.description !== null &&
                         'description' in selectedNode.data.description
@@ -823,7 +823,7 @@ const KIND_CONFIG: Record<string, { icon: typeof User; label: string; color: str
   person: { icon: User, label: 'Characters', color: 'text-blue-500' },
   place: { icon: MapPin, label: 'Places', color: 'text-emerald-500' },
   faction: { icon: Swords, label: 'Factions', color: 'text-red-500' },
-  lore: { icon: Scroll, label: 'Lore', color: 'text-amber-500' },
+  lore: { icon: Scroll, label: 'Lore', color: 'text-violet-500' },
   event: { icon: Calendar, label: 'Events', color: 'text-orange-500' },
   technology: { icon: Cpu, label: 'Technology', color: 'text-cyan-500' },
   species: { icon: Bug, label: 'Species', color: 'text-green-500' },

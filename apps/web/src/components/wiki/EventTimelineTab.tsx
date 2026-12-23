@@ -113,9 +113,9 @@ export function EventTimelineTab({ universeAddress }: EventTimelineTabProps) {
                 </p>
               </div>
               <div className="relative flex-shrink-0 pt-3.5">
-                <div className="h-3 w-3 rounded-full border-2 border-background bg-amber-400 group-hover:bg-amber-300 group-hover:scale-125 transition-all relative z-10" />
+                <div className="h-3 w-3 rounded-full border-2 border-background bg-violet-400 group-hover:bg-violet-300 group-hover:scale-125 transition-all relative z-10" />
               </div>
-              <div className="flex-1 rounded-lg border bg-card p-3 hover:border-amber-400/50 hover:shadow-md transition-all">
+              <div className="flex-1 rounded-lg border bg-card p-3 hover:border-violet-400/50 hover:shadow-md transition-all">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold truncate">{e.name}</p>

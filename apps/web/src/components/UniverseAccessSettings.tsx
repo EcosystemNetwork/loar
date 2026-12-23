@@ -250,13 +250,13 @@ export function UniverseAccessSettings({ universeId, onClose }: UniverseAccessSe
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <EyeOff
-                        className={`w-4 h-4 ${isPrivate ? 'text-amber-400' : 'text-muted-foreground'}`}
+                        className={`w-4 h-4 ${isPrivate ? 'text-violet-400' : 'text-muted-foreground'}`}
                       />
                       <span className="text-sm font-semibold text-foreground">
                         Private universe
                       </span>
                       {isPrivate && (
-                        <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40">
+                        <Badge className="bg-violet-500/20 text-violet-300 border-violet-500/40">
                           On
                         </Badge>
                       )}
@@ -272,7 +272,7 @@ export function UniverseAccessSettings({ universeId, onClose }: UniverseAccessSe
                     aria-checked={isPrivate}
                     onClick={() => setIsPrivate((v) => !v)}
                     className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-zinc-900 ${
-                      isPrivate ? 'bg-amber-500' : 'bg-foreground/10'
+                      isPrivate ? 'bg-violet-500' : 'bg-foreground/10'
                     }`}
                   >
                     <span
@@ -317,7 +317,7 @@ export function UniverseAccessSettings({ universeId, onClose }: UniverseAccessSe
               <Card className="mb-4 border-border bg-muted/50">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm flex items-center gap-2">
-                    <Coins className="w-4 h-4 text-amber-500" />
+                    <Coins className="w-4 h-4 text-violet-500" />
                     {v('token-gate-threshold')}
                   </CardTitle>
                 </CardHeader>

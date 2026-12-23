@@ -295,10 +295,10 @@ function TimelineEventNodeImpl({ data }: { data: TimelineNodeData }) {
         <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />
         <div
           data-testid="ghost-node"
-          className="w-80 h-72 rounded-lg border-2 border-dashed border-amber-500/70 bg-amber-500/5 flex flex-col items-center justify-center gap-2 text-center animate-pulse"
+          className="w-80 h-72 rounded-lg border-2 border-dashed border-violet-500/70 bg-violet-500/5 flex flex-col items-center justify-center gap-2 text-center animate-pulse"
         >
-          <Plus className="h-8 w-8 text-amber-500" />
-          <p className="text-sm font-medium text-amber-400">New node</p>
+          <Plus className="h-8 w-8 text-violet-500" />
+          <p className="text-sm font-medium text-violet-400">New node</p>
           <p className="text-xs text-muted-foreground px-6">
             Describe it in the panel below and generate a video to fill this in.
           </p>
@@ -529,7 +529,7 @@ function TimelineEventNodeImpl({ data }: { data: TimelineNodeData }) {
                   {data.sceneControls?.cameraPreset && (
                     <Badge
                       variant="secondary"
-                      className="bg-amber-500/90 text-white text-xs px-1 py-0.5"
+                      className="bg-violet-500/90 text-white text-xs px-1 py-0.5"
                       title={`Camera: ${data.sceneControls.cameraPreset}`}
                     >
                       <Camera className="h-3 w-3" />

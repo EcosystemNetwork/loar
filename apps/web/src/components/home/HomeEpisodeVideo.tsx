@@ -87,7 +87,7 @@ export function HomeEpisodeVideo({
         ) : (
           <div
             aria-hidden
-            className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-amber-950/70 via-stone-900 to-stone-950"
+            className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-violet-950/70 via-neutral-900 to-neutral-950"
           >
             <Film className="h-7 w-7 text-white/25 motion-safe:animate-pulse" />
           </div>

@@ -115,7 +115,7 @@ export function CastStrip({ universeId }: { universeId: string }) {
                       </span>
                     )}
                     {e.metadata?.sample && (
-                      <span className="absolute left-1 top-1 rounded bg-amber-500/90 px-1 py-0.5 text-[10px] font-semibold text-background">
+                      <span className="absolute left-1 top-1 rounded bg-violet-500/90 px-1 py-0.5 text-[10px] font-semibold text-background">
                         {String(e.metadata.bodyType ?? 'Sample')}
                       </span>
                     )}

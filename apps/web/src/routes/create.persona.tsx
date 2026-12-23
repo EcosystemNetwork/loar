@@ -338,7 +338,7 @@ function CreatePersonaPage() {
                     onClick={() => setOrigin('parody')}
                     title="Parody"
                     body="Parody of a public figure. Goes through moderation review."
-                    icon={<AlertTriangle className="h-5 w-5 text-amber-500" />}
+                    icon={<AlertTriangle className="h-5 w-5 text-yellow-500" />}
                   />
                   <OriginCard
                     selected={origin === 'fictional'}
@@ -351,7 +351,7 @@ function CreatePersonaPage() {
               </div>
 
               {origin === 'parody' && (
-                <div className="space-y-3 rounded-md border border-amber-500/30 bg-amber-500/5 p-4">
+                <div className="space-y-3 rounded-md border border-violet-500/30 bg-violet-500/5 p-4">
                   <div>
                     <Label htmlFor="parody-subject">Parody subject *</Label>
                     <Input
@@ -507,8 +507,8 @@ function CreatePersonaPage() {
               </section>
 
               {!voiceEntityId && !likenessEntityId && !threeDAssetUrl && (
-                <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
-                  <AlertTriangle className="mr-1 inline h-4 w-4 text-amber-500" />
+                <div className="rounded-md border border-violet-500/30 bg-violet-500/5 p-3 text-sm">
+                  <AlertTriangle className="mr-1 inline h-4 w-4 text-yellow-500" />
                   No components attached. The persona will be personality-only (bio + system
                   prompt). You can always add components in an edit later.
                 </div>
@@ -637,9 +637,9 @@ function CreatePersonaPage() {
                 </div>
               )}
               {origin === 'parody' && attestationTexts.data && (
-                <div className="space-y-3 rounded-md border border-amber-500/30 bg-amber-500/5 p-4">
+                <div className="space-y-3 rounded-md border border-violet-500/30 bg-violet-500/5 p-4">
                   <div className="flex items-start gap-2">
-                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-yellow-500" />
                     <div>
                       <div className="font-medium">Parody acknowledgement</div>
                       <p className="mt-1 text-sm text-muted-foreground">
@@ -711,7 +711,7 @@ function CreatePersonaPage() {
               <SummaryRow label="Exemplars" value={`${exemplars.length} entries`} />
               <SummaryRow label="Tags" value={tags.join(', ') || '—'} />
               {origin === 'parody' && (
-                <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+                <div className="rounded-md border border-violet-500/30 bg-violet-500/5 p-3 text-sm">
                   After submission, this persona will sit in admin moderation. Listings cannot go
                   live until approval.
                 </div>

@@ -151,7 +151,7 @@ function SolanaDashboard() {
             value={data.totals.episodes}
           />
           <Tile
-            icon={<Sparkles className="h-4 w-4 text-amber-400" />}
+            icon={<Sparkles className="h-4 w-4 text-violet-400" />}
             label="Canon"
             value={data.totals.canonEpisodes}
           />
@@ -236,7 +236,7 @@ function SolanaDashboard() {
                 <span className="truncate font-medium">{e.title || trunc(e.episode)}</span>
                 {e.isCanon && (
                   <Badge
-                    className="border-amber-500/40 bg-amber-500/10 text-xs text-amber-400"
+                    className="border-violet-500/40 bg-violet-500/10 text-xs text-violet-400"
                     variant="outline"
                   >
                     canon

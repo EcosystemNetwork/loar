@@ -205,7 +205,7 @@ function CharactersSection({ listedEntityIds, onListed }: NewListingTabProps) {
                     {meta.moderationStatus === 'pending_review' && (
                       <Badge
                         variant="outline"
-                        className="text-[10px] border-amber-500 text-amber-600"
+                        className="text-[10px] border-violet-500 text-violet-600"
                       >
                         <ShieldAlert className="size-2.5 mr-1" />
                         In review
