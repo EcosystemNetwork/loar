@@ -265,7 +265,15 @@ describe('licensing', () => {
     const raised = BUY_PRICE.add(new BN(1));
     await program.methods
       .updatePricing(raised)
-      .accountsPartial({ creator: creator.publicKey, config: configPda, registration: regPdaSlip })
+      .accountsPartial({
+        creator: creator.publicKey,
+        config: configPda,
+        rights: PublicKey.findProgramAddressSync(
+          [Buffer.from('rights'), hashSlip],
+          rightsProgram.programId
+        )[0],
+        registration: regPdaSlip,
+      })
       .signers([creator])
       .rpc();
     let err: unknown;
@@ -276,6 +284,10 @@ describe('licensing', () => {
           buyer: buyer.publicKey,
           creator: creator.publicKey,
           config: configPda,
+          rights: PublicKey.findProgramAddressSync(
+            [Buffer.from('rights'), hashSlip],
+            rightsProgram.programId
+          )[0],
           registration: regPdaSlip,
           buyerDeal: PublicKey.findProgramAddressSync(
             [Buffer.from('buyer_deal'), hashSlip, buyer.publicKey.toBuffer()],
@@ -499,7 +511,7 @@ describe('licensing', () => {
     let buyErr: unknown;
     try {
       await program.methods
-        .buyContent()
+        .buyContent(BUY_PRICE)
         .accountsPartial({
           buyer: freezeBuyer.publicKey,
           creator: creator.publicKey,
@@ -621,7 +633,7 @@ describe('licensing', () => {
     let staleBuy: unknown;
     try {
       await program.methods
-        .buyContent()
+        .buyContent(BUY_PRICE)
         .accountsPartial({
           buyer: staleBuyer.publicKey,
           creator: creator.publicKey,

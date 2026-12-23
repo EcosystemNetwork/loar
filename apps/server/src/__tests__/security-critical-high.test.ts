@@ -233,6 +233,7 @@ describe('9. Solana buy_content max_price encoding', () => {
     const programId = PublicKey.unique();
     const ix = buildBuyContentIx({
       programId,
+      rightsProgramId: PublicKey.unique(),
       buyer,
       creator,
       contentHash: Buffer.alloc(32, 7),
