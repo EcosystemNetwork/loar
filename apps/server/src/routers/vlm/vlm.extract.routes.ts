@@ -18,7 +18,7 @@ import {
   assertUniverseMember,
   loadReadableExtraction,
 } from '../../lib/vlm-access';
-import { deductCredits } from '../../lib/credits-ledger';
+import { deductCredits, refundCredits } from '../../lib/credits-ledger';
 
 const VLM_CREDITS: Record<'gemini-2.5-pro' | 'gemini-2.5-flash', number> = {
   'gemini-2.5-pro': 15,
@@ -66,66 +66,72 @@ export const vlmExtractRouter = router({
       await enforceRateLimit(ctx.user.uid);
 
       // VLM runs on the platform GOOGLE_API_KEY, so every extract is metered.
-      await deductCredits(ctx.user.uid, VLM_CREDITS[input.model]);
+      const credits = VLM_CREDITS[input.model];
+      await deductCredits(ctx.user.uid, credits);
 
       const jobId = `vlm_${randomUUID()}`;
-      await db
-        .collection('vlmJobs')
-        .doc(jobId)
-        .set({
-          jobId,
-          kind: 'extract',
-          status: 'pending',
-          creatorUid: ctx.user.uid.toLowerCase(),
-          input: {
-            assetType: input.assetType,
-            mediaUrl: input.mediaUrl,
-            mimeType: input.mimeType,
-            contentId: input.contentId,
-            generationId: input.generationId,
-            universeAddress: input.universeAddress ?? null,
-            options: {
-              userNotes: input.userNotes,
-              model: input.model,
-              force: input.force,
+      try {
+        await db
+          .collection('vlmJobs')
+          .doc(jobId)
+          .set({
+            jobId,
+            kind: 'extract',
+            status: 'pending',
+            creatorUid: ctx.user.uid.toLowerCase(),
+            input: {
+              assetType: input.assetType,
+              mediaUrl: input.mediaUrl,
+              mimeType: input.mimeType,
+              contentId: input.contentId,
+              generationId: input.generationId,
+              universeAddress: input.universeAddress ?? null,
+              options: {
+                userNotes: input.userNotes,
+                model: input.model,
+                force: input.force,
+              },
             },
-          },
-          createdAt: new Date(),
-          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-        });
+            createdAt: new Date(),
+            expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          });
 
-      const queue = getVlmQueue();
-      const scope = getCostScope();
-      await queue.add(
-        'extract',
-        {
-          jobId,
-          kind: 'extract',
-          creatorUid: ctx.user.uid.toLowerCase(),
-          scope: {
-            userId: scope.userId ?? ctx.user.uid.toLowerCase(),
-            apiKeyId: scope.apiKeyId ?? null,
-            aiAgentId: scope.aiAgentId ?? null,
-            universeAddress: input.universeAddress ?? null,
-            route: 'trpc:vlm.extract.start',
-            requestId: jobId,
-          },
-          input: {
-            assetType: input.assetType,
-            mediaUrl: input.mediaUrl,
-            mimeType: input.mimeType,
-            contentId: input.contentId,
-            generationId: input.generationId,
-            universeAddress: input.universeAddress ?? null,
-            options: {
-              userNotes: input.userNotes,
-              model: input.model,
-              force: input.force,
+        const queue = getVlmQueue();
+        const scope = getCostScope();
+        await queue.add(
+          'extract',
+          {
+            jobId,
+            kind: 'extract',
+            creatorUid: ctx.user.uid.toLowerCase(),
+            scope: {
+              userId: scope.userId ?? ctx.user.uid.toLowerCase(),
+              apiKeyId: scope.apiKeyId ?? null,
+              aiAgentId: scope.aiAgentId ?? null,
+              universeAddress: input.universeAddress ?? null,
+              route: 'trpc:vlm.extract.start',
+              requestId: jobId,
+            },
+            input: {
+              assetType: input.assetType,
+              mediaUrl: input.mediaUrl,
+              mimeType: input.mimeType,
+              contentId: input.contentId,
+              generationId: input.generationId,
+              universeAddress: input.universeAddress ?? null,
+              options: {
+                userNotes: input.userNotes,
+                model: input.model,
+                force: input.force,
+              },
             },
           },
-        },
-        { jobId }
-      );
+          { jobId }
+        );
+      } catch (err) {
+        await refundCredits(ctx.user.uid, credits);
+        throw err;
+      }
 
       return { jobId };
     }),

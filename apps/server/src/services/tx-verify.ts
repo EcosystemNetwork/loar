@@ -256,14 +256,19 @@ export function receiptHasMintTo(
  * 2. Transaction exists on-chain and was not reverted
  * 3. tx.from / tx.to / tx.value match the binding (when provided)
  *
- * On success, marks the txHash as used to prevent replay.
+ * Does not claim the hash — pair with `claimTxHash` or claim inside the
+ * same Firestore transaction as the business write.
  */
-export async function verifyAndClaimTx(
+export async function verifyTxPayment(
   txHash: string,
-  purpose: string,
-  callerUid: string,
   bindingOrChainId?: VerifyTxBinding | number
-): Promise<{ receipt: any; tx: any }> {
+): Promise<{
+  receipt: any;
+  tx: any;
+  claimDocId: string;
+  resolvedChainId: number;
+  normalizedHash: string;
+}> {
   if (!txHash || !txHash.startsWith('0x') || txHash.length !== 66) {
     throw new Error('Invalid transaction hash format');
   }
@@ -276,7 +281,7 @@ export async function verifyAndClaimTx(
   const resolvedChainId = Number(claimDocId.slice(0, claimDocId.indexOf(':')));
   const normalizedHash = canonicalOnchainRef(txHash);
 
-  // 1. Deduplication — cheap pre-check (the authoritative atomic claim is step 4)
+  // Cheap pre-check; the authoritative claim happens with the business write.
   const existingDoc = await usedTxCol().doc(claimDocId).get();
   if (existingDoc.exists) {
     const data = existingDoc.data()!;
@@ -365,8 +370,21 @@ export async function verifyAndClaimTx(
 
   if (binding.assertReceipt) binding.assertReceipt(receipt, tx);
 
-  // 4. Atomically claim the txHash (cross-flow dedup authority).
-  await claimTxHash({ txHash: normalizedHash, purpose, callerUid, chainId: resolvedChainId });
+  return { receipt, tx, claimDocId, resolvedChainId, normalizedHash };
+}
 
-  return { receipt, tx };
+export async function verifyAndClaimTx(
+  txHash: string,
+  purpose: string,
+  callerUid: string,
+  bindingOrChainId?: VerifyTxBinding | number
+): Promise<{ receipt: any; tx: any }> {
+  const verified = await verifyTxPayment(txHash, bindingOrChainId);
+  await claimTxHash({
+    txHash: verified.normalizedHash,
+    purpose,
+    callerUid,
+    chainId: verified.resolvedChainId,
+  });
+  return { receipt: verified.receipt, tx: verified.tx };
 }

@@ -8,6 +8,28 @@ import { assertUploadSafe, UploadBlockedError } from './upload-gate';
 
 const MAX_ATTACH_SCAN_BYTES = 25 * 1024 * 1024;
 
+async function readCapped(res: Response, maxBytes: number): Promise<Buffer> {
+  if (!res.body) {
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength > maxBytes) throw new Error('Attachment exceeds scan size limit');
+    return buf;
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new Error('Attachment exceeds scan size limit');
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
 export async function assertAttachableMediaUrl(args: {
   url: string;
   mimeType?: string;
@@ -32,11 +54,7 @@ export async function assertAttachableMediaUrl(args: {
     if (declared > MAX_ATTACH_SCAN_BYTES) {
       throw new Error('Attachment exceeds scan size limit');
     }
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.byteLength > MAX_ATTACH_SCAN_BYTES) {
-      throw new Error('Attachment exceeds scan size limit');
-    }
-    bytes = buf;
+    bytes = await readCapped(res, MAX_ATTACH_SCAN_BYTES);
   } catch (err) {
     throw new TRPCError({
       code: 'BAD_REQUEST',

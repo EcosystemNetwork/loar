@@ -7,7 +7,7 @@ import { db } from '../../lib/firebase';
 import { isUniverseAdmin } from '../../lib/safe-admin';
 import { resolveActingUid } from '../../services/agentAuth';
 import { assertContentHashOperable } from '../../lib/content-status';
-import { verifyAndClaimTx } from '../../services/tx-verify';
+import { verifyTxPayment } from '../../services/tx-verify';
 import { flushImpressionsOnce } from '../../services/impressionBatcher';
 import { z } from 'zod';
 
@@ -118,7 +118,7 @@ export const adsRouter = router({
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'Below minimum bid' });
       }
 
-      await verifyAndClaimTx(input.txHash, `ads:bid:${input.slotId}`, actingUid, {
+      const verified = await verifyTxPayment(input.txHash, {
         expectedFrom: ctx.user.address,
         expectedTo: treasury,
         minValueWei: input.amount,
@@ -147,6 +147,21 @@ export const adsRouter = router({
         if (BigInt(input.amount) < BigInt(slot.minBid)) {
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'Below minimum bid' });
         }
+
+        const claimRef = db!.collection('usedTransactionHashes').doc(verified.claimDocId);
+        const claimSnap = await tx.get(claimRef);
+        if (claimSnap.exists) {
+          throw new TRPCError({
+            code: 'CONFLICT',
+            message: 'This payment transaction has already been used',
+          });
+        }
+        tx.set(claimRef, {
+          purpose: `ads:bid:${input.slotId}`,
+          callerUid: actingUid,
+          chainId: verified.resolvedChainId,
+          claimedAt: new Date(),
+        });
 
         // Record bid
         const bidRef = adBidsCol().doc();

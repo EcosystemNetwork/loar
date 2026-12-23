@@ -55,33 +55,34 @@ const affiliateRewardsCol = () => {
 /** Count a qualified referral toward invite quests. Called only after unlock. */
 async function bumpInviteQuestProgress(referrerUid: string): Promise<void> {
   const referrerProgressRef = questProgressCol().doc(`${referrerUid}_invite_friend`);
-  const referrerProgress = await referrerProgressRef.get();
-  const currentInvites = referrerProgress.exists ? referrerProgress.data()?.currentCount || 0 : 0;
-
-  await referrerProgressRef.set(
-    {
-      userId: referrerUid,
-      questId: 'invite_friend',
-      currentCount: currentInvites + 1,
-      updatedAt: new Date(),
-    },
-    { merge: true }
-  );
-
   const referrer5Ref = questProgressCol().doc(`${referrerUid}_invite_5_friends`);
-  const referrer5Progress = await referrer5Ref.get();
-  const current5 = referrer5Progress.exists ? referrer5Progress.data()?.currentCount || 0 : 0;
-
-  await referrer5Ref.set(
-    {
-      userId: referrerUid,
-      questId: 'invite_5_friends',
-      currentCount: current5 + 1,
-      completedAt: current5 + 1 >= 5 ? new Date() : null,
-      updatedAt: new Date(),
-    },
-    { merge: true }
-  );
+  await db.runTransaction(async (t) => {
+    const referrerProgress = await t.get(referrerProgressRef);
+    const referrer5Progress = await t.get(referrer5Ref);
+    const currentInvites = referrerProgress.exists ? referrerProgress.data()?.currentCount || 0 : 0;
+    const current5 = referrer5Progress.exists ? referrer5Progress.data()?.currentCount || 0 : 0;
+    t.set(
+      referrerProgressRef,
+      {
+        userId: referrerUid,
+        questId: 'invite_friend',
+        currentCount: currentInvites + 1,
+        updatedAt: new Date(),
+      },
+      { merge: true }
+    );
+    t.set(
+      referrer5Ref,
+      {
+        userId: referrerUid,
+        questId: 'invite_5_friends',
+        currentCount: current5 + 1,
+        completedAt: current5 + 1 >= 5 ? new Date() : null,
+        updatedAt: new Date(),
+      },
+      { merge: true }
+    );
+  });
 }
 
 async function assertHumanAccount(uid: string): Promise<void> {

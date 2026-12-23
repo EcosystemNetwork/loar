@@ -254,17 +254,22 @@ export const clipLibraryRouter = router({
       await deductCredits(ctx.user.uid, credits);
 
       const jobId = randomUUID();
-      await renderJobsCol().doc(jobId).set({
-        id: jobId,
-        universeId: input.universeId,
-        userId: ctx.user.uid,
-        kind: 'merge',
-        status: 'queued',
-        progress: 0,
-        clipCount: input.clips.length,
-        credits,
-        createdAt: new Date().toISOString(),
-      });
+      try {
+        await renderJobsCol().doc(jobId).set({
+          id: jobId,
+          universeId: input.universeId,
+          userId: ctx.user.uid,
+          kind: 'merge',
+          status: 'queued',
+          progress: 0,
+          clipCount: input.clips.length,
+          credits,
+          createdAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        await refundCredits(ctx.user.uid, credits);
+        throw err;
+      }
 
       runClipRender(jobId, input.clips, {
         universeId: input.universeId,
@@ -296,17 +301,22 @@ export const clipLibraryRouter = router({
       await deductCredits(ctx.user.uid, credits);
 
       const jobId = randomUUID();
-      await renderJobsCol().doc(jobId).set({
-        id: jobId,
-        universeId: input.universeId,
-        userId: ctx.user.uid,
-        kind: 'trim',
-        status: 'queued',
-        progress: 0,
-        clipCount: 1,
-        credits,
-        createdAt: new Date().toISOString(),
-      });
+      try {
+        await renderJobsCol().doc(jobId).set({
+          id: jobId,
+          universeId: input.universeId,
+          userId: ctx.user.uid,
+          kind: 'trim',
+          status: 'queued',
+          progress: 0,
+          clipCount: 1,
+          credits,
+          createdAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        await refundCredits(ctx.user.uid, credits);
+        throw err;
+      }
 
       runClipRender(jobId, [input.clip], {
         universeId: input.universeId,
