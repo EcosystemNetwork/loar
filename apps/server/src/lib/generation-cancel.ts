@@ -16,6 +16,7 @@
  *    the cancelled record.
  */
 import type { Firestore } from 'firebase-admin/firestore';
+import { generationRefundCredits } from './generation-credits';
 
 const TERMINAL = new Set(['completed', 'failed', 'cancelled']);
 
@@ -23,7 +24,12 @@ export type CancelRecordOutcome =
   | { kind: 'not_found' }
   | { kind: 'not_owner' }
   | { kind: 'already_terminal'; status: string }
-  | { kind: 'cancelled'; creditsCharged: number; creditsRefunded: boolean };
+  | {
+      kind: 'cancelled';
+      creditsCharged: number;
+      actualDebited: number;
+      creditsRefunded: boolean;
+    };
 
 /** Atomically flips a non-terminal generation to `cancelled`. */
 export async function cancelGenerationRecord(
@@ -47,6 +53,7 @@ export async function cancelGenerationRecord(
     return {
       kind: 'cancelled',
       creditsCharged: (d.creditsCharged ?? 0) as number,
+      actualDebited: generationRefundCredits(d),
       creditsRefunded: Boolean(d.creditsRefunded),
     } as const;
   });

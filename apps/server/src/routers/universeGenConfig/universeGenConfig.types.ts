@@ -32,7 +32,7 @@ export const universeGenConfigSchema = z.object({
 
   // Credit pricing
   creditMultiplier: z.number().min(0.5).max(5.0).default(1.0),
-  minCreditsPerGen: z.number().int().min(0).default(0),
+  minCreditsPerGen: z.number().int().min(0).max(10_000).default(0),
 
   // Access control
   accessType: accessTypeEnum.default('PUBLIC'),

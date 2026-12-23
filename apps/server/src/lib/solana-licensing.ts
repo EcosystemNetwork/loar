@@ -99,6 +99,7 @@ export async function buyContent(args: BuyContentArgs): Promise<BuyContentResult
     buyer,
     creator: reg.registration.creator,
     contentHash: args.contentHash,
+    maxPrice: reg.registration.buyPriceLamports,
   });
 
   const result = await executeSolanaTransaction({

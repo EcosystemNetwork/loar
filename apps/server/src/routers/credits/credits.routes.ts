@@ -25,6 +25,7 @@ import { getPlatformConfig, getPublicFeatureFlags } from '../../services/platfor
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { verifyStripePayment } from './stripe.routes';
 import { claimTxHash } from '../../services/tx-verify';
+import { readPaymentIntentClaim, writePaymentIntentClaim } from '../../lib/stripe-payment-claim';
 import { canonicalOnchainRef, resolvePaymentChainId } from '../../lib/payment-chains';
 import { reconcileSingleOrder, reconcileOrders } from '../../services/order-reconciliation';
 import { createPublicClient, http, parseUnits, type Hash } from 'viem';
@@ -533,9 +534,18 @@ export const creditsRouter = router({
       // On-chain methods claim the hash with replay: 'reject' before this, so a
       // second ETH submit fails closed instead of minting again.
       const txDocId = `fiat-${canonicalOnchainRef(input.paymentRef)}`;
+      const isCard = input.paymentMethod === 'card';
+      const cardClaim = {
+        paymentIntentId: input.paymentRef,
+        purpose: `credits:${input.packageId}`,
+        callerUid: ctx.user.uid,
+      };
       const txResult = await db.runTransaction(async (tx) => {
         const dedupRef = creditTxCol().doc(txDocId);
+        const userRef = creditsCol().doc(ctx.user.uid);
         const dedupDoc = await tx.get(dedupRef);
+        const claimState = isCard ? await readPaymentIntentClaim(tx, cardClaim) : 'fresh';
+        const userDoc = await tx.get(userRef);
         if (dedupDoc.exists) {
           const existing = dedupDoc.data() ?? {};
           if (existing.uid !== ctx.user.uid) {
@@ -549,9 +559,16 @@ export const creditsRouter = router({
             pricePaid: (existing.pricePaidUsd as number) ?? pkg.fiatPriceUsd,
           };
         }
+        if (claimState === 'idempotent') {
+          return {
+            idempotent: true as const,
+            totalCredits,
+            baseCredits: pkg.credits,
+            bonusCredits: pkg.bonusCredits,
+            pricePaid: pkg.fiatPriceUsd,
+          };
+        }
 
-        const userRef = creditsCol().doc(ctx.user.uid);
-        const userDoc = await tx.get(userRef);
         const prev = userDoc.data() ?? {};
 
         const updated: Record<string, any> = {
@@ -566,6 +583,9 @@ export const creditsRouter = router({
           ...(!userDoc.exists && { createdAt: new Date() }),
         };
 
+        if (isCard && claimState === 'fresh') {
+          writePaymentIntentClaim(tx, cardClaim);
+        }
         tx.set(userRef, updated, { merge: true });
         tx.set(dedupRef, {
           id: txDocId,

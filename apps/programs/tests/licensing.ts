@@ -200,7 +200,7 @@ describe('licensing', () => {
       program.programId
     );
     await program.methods
-      .buyContent()
+      .buyContent(BUY_PRICE)
       .accountsPartial({
         buyer: buyer.publicKey,
         creator: creator.publicKey,
@@ -219,6 +219,88 @@ describe('licensing', () => {
     const deal = await program.account.buyerDeal.fetch(buyerDealPda);
     expect(deal.buyer.toBase58()).to.equal(buyer.publicKey.toBase58());
     expect(deal.pricePaid.toString()).to.equal(BUY_PRICE.toString());
+  });
+
+  it('rejects buy_content when live price exceeds max_price (creator front-run)', async () => {
+    const hashSlip = Buffer.alloc(32, 0xde); // 0xdd is rights.ts "fresh"
+    await rightsProgram.methods
+      .setRightsViaAttestation(
+        [...hashSlip],
+        RightsTypeEnum.Original,
+        creator.publicKey,
+        [...Buffer.alloc(20, 0)],
+        new BN(1),
+        [...Buffer.alloc(32, 0)],
+        new BN(0)
+      )
+      .accountsPartial({
+        operator: rightsOperator.publicKey,
+        config: rightsConfigPda,
+        rights: PublicKey.findProgramAddressSync(
+          [Buffer.from('rights'), hashSlip],
+          rightsProgram.programId
+        )[0],
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([rightsOperator])
+      .rpc();
+    const [regPdaSlip] = PublicKey.findProgramAddressSync(
+      [Buffer.from('registration'), hashSlip],
+      program.programId
+    );
+    await program.methods
+      .registerContent([...hashSlip], fakeUniverse, BUY_PRICE)
+      .accountsPartial({
+        creator: creator.publicKey,
+        config: configPda,
+        rights: PublicKey.findProgramAddressSync(
+          [Buffer.from('rights'), hashSlip],
+          rightsProgram.programId
+        )[0],
+        registration: regPdaSlip,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([creator])
+      .rpc();
+    const raised = BUY_PRICE.add(new BN(1));
+    await program.methods
+      .updatePricing(raised)
+      .accountsPartial({
+        creator: creator.publicKey,
+        config: configPda,
+        rights: PublicKey.findProgramAddressSync(
+          [Buffer.from('rights'), hashSlip],
+          rightsProgram.programId
+        )[0],
+        registration: regPdaSlip,
+      })
+      .signers([creator])
+      .rpc();
+    let err: unknown;
+    try {
+      await program.methods
+        .buyContent(BUY_PRICE)
+        .accountsPartial({
+          buyer: buyer.publicKey,
+          creator: creator.publicKey,
+          config: configPda,
+          rights: PublicKey.findProgramAddressSync(
+            [Buffer.from('rights'), hashSlip],
+            rightsProgram.programId
+          )[0],
+          registration: regPdaSlip,
+          buyerDeal: PublicKey.findProgramAddressSync(
+            [Buffer.from('buyer_deal'), hashSlip, buyer.publicKey.toBuffer()],
+            program.programId
+          )[0],
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([buyer])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/PriceExceedsMax/);
   });
 
   it('rejects buy with creator pubkey mismatch (rerouted payout)', async () => {
@@ -273,7 +355,7 @@ describe('licensing', () => {
     let err: unknown;
     try {
       await program.methods
-        .buyContent()
+        .buyContent(new BN(LAMPORTS_PER_SOL))
         .accountsPartial({
           buyer: buyer.publicKey,
           creator: intruder.publicKey, // forged
@@ -372,7 +454,7 @@ describe('licensing', () => {
     let buyErr: unknown;
     try {
       await program.methods
-        .buyContent()
+        .buyContent(new BN(LAMPORTS_PER_SOL))
         .accountsPartial({
           buyer: secondBuyer.publicKey,
           creator: creator.publicKey,
@@ -429,7 +511,7 @@ describe('licensing', () => {
     let buyErr: unknown;
     try {
       await program.methods
-        .buyContent()
+        .buyContent(BUY_PRICE)
         .accountsPartial({
           buyer: freezeBuyer.publicKey,
           creator: creator.publicKey,
@@ -551,7 +633,7 @@ describe('licensing', () => {
     let staleBuy: unknown;
     try {
       await program.methods
-        .buyContent()
+        .buyContent(BUY_PRICE)
         .accountsPartial({
           buyer: staleBuyer.publicKey,
           creator: creator.publicKey,

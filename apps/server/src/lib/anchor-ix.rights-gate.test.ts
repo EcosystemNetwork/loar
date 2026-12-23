@@ -30,6 +30,7 @@ describe('rights-gated instruction builders', () => {
       buyer,
       creator,
       contentHash,
+      maxPrice: 1n,
     });
 
     const [configPda] = deriveLicensingConfigPda(licensingProgram);
