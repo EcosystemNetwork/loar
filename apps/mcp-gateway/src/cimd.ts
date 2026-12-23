@@ -9,6 +9,7 @@ import https from 'node:https';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { isRegisterableRedirectUri, sameRedirectUri } from './redirect-uri.js';
+import { sanitizeConsentField } from './siwe-consent.js';
 
 const MAX_DOCUMENT_BYTES = 65_536;
 const FETCH_TIMEOUT_MS = 5_000;
@@ -107,8 +108,8 @@ export async function fetchClientMetadata(
     (item): item is string => typeof item === 'string' && isRegisterableRedirectUri(item)
   );
   if (redirectUris.length === 0) return null;
-  const clientName =
-    typeof body.client_name === 'string' ? body.client_name.slice(0, 80) : url.hostname;
+  const rawName = typeof body.client_name === 'string' ? body.client_name : url.hostname;
+  const clientName = sanitizeConsentField(rawName).slice(0, 80) || url.hostname;
   return { clientId: clientIdUrl, clientName, redirectUris };
 }
 

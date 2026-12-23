@@ -57,7 +57,7 @@ const transfer: Handler<typeof transferEvent> = {
         .doc(scopedId(ctx.envelope.chainId, `${tokenAddress}:${from}`));
       await runClaimedAggregateMutation(
         db,
-        `token-holder-balance:${tokenAddress}:${from}`,
+        `token-holder-balance:${tokenAddress}:${from}:debit`,
         ctx.envelope,
         async (tx) => {
           const snap = await tx.get(fromRef);
@@ -75,7 +75,7 @@ const transfer: Handler<typeof transferEvent> = {
         .doc(scopedId(ctx.envelope.chainId, `${tokenAddress}:${to}`));
       await runClaimedAggregateMutation(
         db,
-        `token-holder-balance:${tokenAddress}:${to}`,
+        `token-holder-balance:${tokenAddress}:${to}:credit`,
         ctx.envelope,
         async (tx) => {
           const snap = await tx.get(toRef);

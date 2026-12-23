@@ -13,6 +13,13 @@ import { isUniverseAdmin } from '../../lib/safe-admin';
 
 export type AccessLevel = 'admin' | 'team' | 'holders' | 'none';
 
+const TIER_RANKS: Record<string, number> = { FREE: 0, BASIC: 1, PREMIUM: 2, VIP: 3 };
+
+/** Paid tiers (BASIC+) grant holder-level private-section access. FREE does not. */
+export function subscriptionGrantsHolderAccess(tier: unknown): boolean {
+  return (TIER_RANKS[String(tier ?? 'FREE')] ?? 0) >= TIER_RANKS.BASIC;
+}
+
 // ── Chain clients for on-chain token balance checks ─────────────────
 const sepoliaClient = createPublicClient({
   chain: sepolia,
@@ -86,14 +93,17 @@ export async function resolveAccessLevel(
   // Open access — everyone gets holder-level access
   if (accessModel === 'open') return 'holders';
 
-  // 3. Check subscription (when model is subscription or both)
+  // 3. Check subscription (when model is subscription or both).
+  // FREE is rank 0 in subscriptions.hasAccess and must not unlock the vault.
   if (accessModel === 'subscription' || accessModel === 'both') {
     try {
       const subDoc = await db.collection('subscriptions').doc(`${uid}-${id}`).get();
       if (subDoc.exists) {
         const subData = subDoc.data()!;
         const expiresAt = subData.expiresAt?.toDate?.() || new Date(0);
-        if (expiresAt > new Date()) return 'holders';
+        if (expiresAt > new Date() && subscriptionGrantsHolderAccess(subData.tier)) {
+          return 'holders';
+        }
       }
     } catch (err) {
       console.error('[resolveAccessLevel] Subscription check failed:', err);

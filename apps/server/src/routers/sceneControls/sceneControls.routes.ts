@@ -30,13 +30,15 @@ import {
 import { validateManualSelection } from '../../services/video-models/router';
 import { getModelById } from '../../services/video-models/registry';
 import { resolveProviderKey, type SecretProvider } from '../../lib/byok';
+import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { assertUniverseReadable } from '../../lib/universe-access';
+import { TRPCError } from '@trpc/server';
 import {
   listEffects,
   getEffect,
   buildEffectPrompt,
   type EffectModelProfile,
 } from '../../services/scene-controls/effects';
-import { TRPCError } from '@trpc/server';
 
 type GenMode = 'text_to_video' | 'image_to_video';
 type PreparedRouting =
@@ -435,6 +437,14 @@ export const sceneControlsRouter = router({
     .mutation(async ({ input, ctx }) => {
       if (!db) throw new Error('Firebase is not configured');
 
+      const caller = ctx.user.address ?? ctx.user.uid;
+      if (!(await isUniverseCollaborator(input.universeId, caller))) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only universe collaborators can save scene controls',
+        });
+      }
+
       const docId = `${input.universeId}_${input.nodeId}`;
       await db
         .collection('nodeSceneControls')
@@ -463,8 +473,10 @@ export const sceneControlsRouter = router({
         nodeId: z.string(),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       if (!db) throw new Error('Firebase is not configured');
+
+      await assertUniverseReadable(input.universeId, ctx.user ?? null);
 
       const docId = `${input.universeId}_${input.nodeId}`;
       const doc = await db.collection('nodeSceneControls').doc(docId).get();

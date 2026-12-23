@@ -49,6 +49,7 @@ pub const SPLITS_SEED: &[u8] = b"splits";
 
 pub const MAX_RECIPIENTS: usize = 10;
 pub const MAX_FEE_BPS: u16 = 5_000; // 50% — matches EVM cap
+pub const MIN_FEE_BPS: u16 = 1; // callers cannot pass 0 to skip the platform cut
 pub const BPS_DENOMINATOR: u64 = 10_000;
 pub const SPLIT_CHANGE_COOLDOWN_SECS: i64 = 24 * 60 * 60; // 1 day
 
@@ -162,6 +163,10 @@ pub mod split_router {
         require!(
             platform_fee_bps <= MAX_FEE_BPS,
             SplitRouterError::FeeTooHigh
+        );
+        require!(
+            platform_fee_bps >= MIN_FEE_BPS,
+            SplitRouterError::FeeTooLow
         );
         require!(amount > 0, SplitRouterError::ZeroAmount);
 
@@ -585,6 +590,8 @@ pub enum SplitRouterError {
     ZeroAmount,
     #[msg("Platform fee exceeds the MAX_FEE_BPS cap (5000 = 50%)")]
     FeeTooHigh,
+    #[msg("Platform fee is below the minimum floor")]
+    FeeTooLow,
     #[msg("Split-change cooldown still active (must wait 1 day between reconfigurations)")]
     CooldownActive,
     #[msg("No splits configured for this entity")]

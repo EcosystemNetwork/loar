@@ -206,9 +206,9 @@ describe('acceptTerms', () => {
       clientIp: '127.0.0.1',
     } as never).universeApi;
 
-  it('needs universes.read', async () => {
+  it('needs universes.submit', async () => {
     await expect(
-      call(['universes.submit']).acceptTerms({ universeId: 'u1', termsId: 'trm_x' })
+      call(['universes.read']).acceptTerms({ universeId: 'u1', termsId: 'trm_x' })
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 

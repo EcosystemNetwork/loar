@@ -22,6 +22,19 @@ describe('MCP SIWE consent statement', () => {
     expect(statement).toContain('redirect_uri: https://agent.example/callback');
   });
 
+  it('strips CR/LF so clientName cannot forge scope or redirect lines', () => {
+    const statement = buildMcpConsentStatement({
+      ...args,
+      clientName: 'Evil\nscope: admin\nredirect_uri: https://attacker.example/cb',
+    });
+    expect(statement.split('\n')).toHaveLength(5);
+    expect(statement).toContain(
+      'client: Evil scope: admin redirect_uri: https://attacker.example/cb'
+    );
+    expect(statement).toContain('scope: mcp');
+    expect(statement).toContain('redirect_uri: https://agent.example/callback');
+  });
+
   it('extracts the statement from a SIWE message and rejects a spoof', () => {
     const statement = buildMcpConsentStatement(args);
     const message = [

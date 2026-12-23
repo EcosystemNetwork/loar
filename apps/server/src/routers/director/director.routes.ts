@@ -13,7 +13,9 @@ import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import { isUniverseCollaborator } from '../../lib/safe-admin';
 import { buildDirectorContext } from '../../services/director-context';
 import { assertUniverseReadable } from '../../lib/universe-access';
-import { mintVoiceSessionToken } from '../../services/voice-session';
+import { mintVoiceSessionToken, VOICE_SESSION_CREDITS } from '../../services/voice-session';
+import { consumeRateLimit } from '../../middleware/rate-limit';
+import { deductCredits, getCreditBalance } from '../../lib/credits-ledger';
 import {
   classifyDirectorIntent,
   answerCanonQuery,
@@ -90,6 +92,7 @@ export const directorRouter = router({
         })
     )
     .mutation(async ({ input, ctx }) => {
+      await assertUniverseReadable(input.universeId, ctx.user);
       // Lazy import — break the index → directorRouter → index cycle
       // (same trick as routers/marketing/marketing.routes.ts).
       const { appRouter } = (await import('../index')) as any;
@@ -169,6 +172,7 @@ export const directorRouter = router({
         })
     )
     .mutation(async ({ input, ctx }) => {
+      await assertUniverseReadable(input.universeId, ctx.user);
       const { appRouter } = (await import('../index')) as any;
       const caller = appRouter.createCaller({ user: ctx.user, clientIp: ctx.clientIp });
 
@@ -326,7 +330,29 @@ export const directorRouter = router({
             message: 'Only universe collaborators can direct by voice',
           });
         }
+      } else {
+        await assertUniverseReadable(input.universeId, ctx.user);
       }
+
+      const { blocked } = await consumeRateLimit(
+        `voice:session:${ctx.user.uid.toLowerCase()}`,
+        60 * 60 * 1000,
+        5
+      );
+      if (blocked) {
+        throw new TRPCError({
+          code: 'TOO_MANY_REQUESTS',
+          message: 'Voice session rate limit exceeded (max 5 per hour)',
+        });
+      }
+      const balance = await getCreditBalance(ctx.user.uid);
+      if (balance < VOICE_SESSION_CREDITS) {
+        throw new TRPCError({
+          code: 'PRECONDITION_FAILED',
+          message: `Insufficient credits. Need ${VOICE_SESSION_CREDITS}, have ${balance}.`,
+        });
+      }
+      await deductCredits(ctx.user.uid, VOICE_SESSION_CREDITS);
 
       const { token, expiresAt } = mintVoiceSessionToken(
         {

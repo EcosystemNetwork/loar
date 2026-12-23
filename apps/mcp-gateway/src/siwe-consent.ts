@@ -12,6 +12,16 @@ export function hashAuthz(authz: string): string {
   return createHash('sha256').update(authz, 'utf8').digest('hex');
 }
 
+/** Strip CR/LF and other C0 controls so a field cannot forge statement lines. */
+export function sanitizeConsentField(value: string): string {
+  let out = '';
+  for (const ch of value) {
+    const code = ch.charCodeAt(0);
+    out += code < 32 || code === 127 ? ' ' : ch;
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
 export function buildMcpConsentStatement(args: {
   authz: string;
   clientName: string;
@@ -20,10 +30,10 @@ export function buildMcpConsentStatement(args: {
 }): string {
   return [
     'Authorize MCP session',
-    `client: ${args.clientName}`,
+    `client: ${sanitizeConsentField(args.clientName)}`,
     `authz_sha256: ${hashAuthz(args.authz)}`,
-    `scope: ${args.scope}`,
-    `redirect_uri: ${args.redirectUri}`,
+    `scope: ${sanitizeConsentField(args.scope)}`,
+    `redirect_uri: ${sanitizeConsentField(args.redirectUri)}`,
   ].join('\n');
 }
 

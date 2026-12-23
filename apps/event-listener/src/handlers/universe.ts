@@ -19,6 +19,7 @@ import {
   type NodeContent,
 } from '../schema.js';
 import type { Handler } from './types.js';
+import { isAllowedCanonMediaUrl } from '../url-guard.js';
 
 const nodeCreatedEvent = parseAbiItem(
   'event NodeCreated(uint256 indexed id, uint256 indexed previous, address indexed creator, bytes32 contentHash, bytes32 plotHash, string link, string plot)'
@@ -104,6 +105,24 @@ const nodeCreated: Handler<typeof nodeCreatedEvent> = {
 
     const videoLink = ctx.args.link;
     if (!videoLink) return;
+    if (!isAllowedCanonMediaUrl(videoLink)) {
+      logger.warn(
+        { universeAddress, nodeId, videoLink },
+        'skipping fun-universe auto-canon: node link failed URL allowlist/SSRF checks'
+      );
+      return;
+    }
+
+    const universeCreator = String(cinematicSnap.data()?.creator ?? '').toLowerCase();
+    const universeCreatorUid = String(cinematicSnap.data()?.creatorUid ?? '').toLowerCase();
+    const nodeCreator = creator.toLowerCase();
+    if (nodeCreator !== universeCreator && nodeCreator !== universeCreatorUid) {
+      logger.warn(
+        { universeAddress, nodeId, creator },
+        'skipping fun-universe auto-canon: node creator is not the universe owner'
+      );
+      return;
+    }
 
     const plot = (ctx.args.plot || '').trim();
     const firstLine =

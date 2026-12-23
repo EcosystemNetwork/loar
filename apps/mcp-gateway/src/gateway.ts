@@ -35,7 +35,12 @@ import {
   type OAuthState,
 } from './oauth-state.js';
 import { sessionStore as defaultSessionStore, type PendingAuthorization } from './sessionStore.js';
-import { buildMcpConsentStatement, hashAuthz, siweStatementMatches } from './siwe-consent.js';
+import {
+  buildMcpConsentStatement,
+  hashAuthz,
+  sanitizeConsentField,
+  siweStatementMatches,
+} from './siwe-consent.js';
 
 type SessionStore = typeof defaultSessionStore;
 
@@ -568,7 +573,8 @@ async function handleRegister(
   } catch {
     return oauthError(res, 'invalid_client_metadata', 'invalid JSON');
   }
-  const name = typeof body.client_name === 'string' ? body.client_name.trim().slice(0, 80) : '';
+  const name =
+    typeof body.client_name === 'string' ? sanitizeConsentField(body.client_name).slice(0, 80) : '';
   if (!name) return oauthError(res, 'invalid_client_metadata', 'client_name is required');
   if (body.token_endpoint_auth_method && body.token_endpoint_auth_method !== 'none') {
     return oauthError(res, 'invalid_client_metadata', 'only public clients are accepted');

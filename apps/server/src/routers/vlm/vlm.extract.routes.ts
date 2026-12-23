@@ -18,6 +18,12 @@ import {
   assertUniverseMember,
   loadReadableExtraction,
 } from '../../lib/vlm-access';
+import { deductCredits } from '../../lib/credits-ledger';
+
+const VLM_CREDITS: Record<'gemini-2.5-pro' | 'gemini-2.5-flash', number> = {
+  'gemini-2.5-pro': 15,
+  'gemini-2.5-flash': 5,
+};
 
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 const RATE_LIMIT_COUNT = Math.max(
@@ -58,6 +64,9 @@ export const vlmExtractRouter = router({
       if (input.contentId) await assertContentOwner(input.contentId, ctx.user);
       if (input.universeAddress) await assertUniverseMember(input.universeAddress, ctx.user);
       await enforceRateLimit(ctx.user.uid);
+
+      // VLM runs on the platform GOOGLE_API_KEY, so every extract is metered.
+      await deductCredits(ctx.user.uid, VLM_CREDITS[input.model]);
 
       const jobId = `vlm_${randomUUID()}`;
       await db

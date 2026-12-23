@@ -67,14 +67,16 @@ const renderClipInputSchema = z.object({
 const RENDER_BASE_CREDITS = 3;
 const RENDER_PER_CLIP_CREDITS = 1;
 
-async function deductCredits(uid: string, _credits: number): Promise<void> {
-  // Credits/points retired — generation is BYOK. Kill switch only.
+async function deductCredits(uid: string, credits: number): Promise<void> {
   const { assertGenerationAllowed } = await import('../../lib/generation-guards');
-  await assertGenerationAllowed(uid, 0);
+  await assertGenerationAllowed(uid, credits);
+  const { deductCredits: debit } = await import('../../lib/credits-ledger');
+  await debit(uid, credits);
 }
 
-async function refundCredits(_uid: string, _credits: number): Promise<void> {
-  // Credits/points retired — nothing to refund.
+async function refundCredits(uid: string, credits: number): Promise<void> {
+  const { refundCredits: credit } = await import('../../lib/credits-ledger');
+  await credit(uid, credits);
 }
 
 async function requireCollaborator(

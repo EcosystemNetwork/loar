@@ -109,21 +109,21 @@ describe('webhook procedures', () => {
     } as never);
   });
 
-  it('need universes.read', async () => {
+  it('need universes.read to list and universes.submit to create', async () => {
     await expect(caller.universeApi.listWebhooks({ universeId: 'u1' })).rejects.toMatchObject({
       code: 'FORBIDDEN',
     });
-    await expect(
-      caller.universeApi.createWebhook({ universeId: 'u1', url: 'https://dev.example/hook' })
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  });
-
-  it('reject unknown events before touching the database', async () => {
     const reader = api.createCaller({
       user: { uid: DEV, address: DEV, apiKeyPermissions: ['universes.read'] },
     } as never);
     await expect(
-      reader.universeApi.createWebhook({
+      reader.universeApi.createWebhook({ universeId: 'u1', url: 'https://dev.example/hook' })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('reject unknown events before touching the database', async () => {
+    await expect(
+      caller.universeApi.createWebhook({
         universeId: 'u1',
         url: 'https://dev.example/hook',
         events: ['canon.exploded' as never],

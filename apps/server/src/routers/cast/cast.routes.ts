@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
+import { assertUniverseReadable } from '../../lib/universe-access';
 
 // ── Collection ref ───────────────────────────────────────────────────
 
@@ -49,37 +50,41 @@ export const castRouter = router({
   /**
    * List all cast members for a universe.
    */
-  list: publicProcedure.input(z.object({ universeId: z.string() })).query(async ({ input }) => {
-    const snapshot = await castCol()
-      .where('universeId', '==', input.universeId.toLowerCase())
-      .orderBy('createdAt', 'asc')
-      .get();
+  list: publicProcedure
+    .input(z.object({ universeId: z.string() }))
+    .query(async ({ input, ctx }) => {
+      await assertUniverseReadable(input.universeId, ctx.user ?? null);
+      const snapshot = await castCol()
+        .where('universeId', '==', input.universeId.toLowerCase())
+        .orderBy('createdAt', 'asc')
+        .get();
 
-    return snapshot.docs.map((doc) => {
-      const data = doc.data();
-      return {
-        id: doc.id,
-        universeId: data.universeId,
-        name: data.name,
-        description: data.description || '',
-        referenceImageHashes: data.referenceImageHashes || [],
-        referenceImageUrls: data.referenceImageUrls || [],
-        createdBy: data.createdBy,
-        createdAt: data.createdAt?.toDate?.() || new Date(data.createdAt),
-        updatedAt: data.updatedAt?.toDate?.() || new Date(data.updatedAt),
-      };
-    });
-  }),
+      return snapshot.docs.map((doc) => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          universeId: data.universeId,
+          name: data.name,
+          description: data.description || '',
+          referenceImageHashes: data.referenceImageHashes || [],
+          referenceImageUrls: data.referenceImageUrls || [],
+          createdBy: data.createdBy,
+          createdAt: data.createdAt?.toDate?.() || new Date(data.createdAt),
+          updatedAt: data.updatedAt?.toDate?.() || new Date(data.updatedAt),
+        };
+      });
+    }),
 
   /**
    * Get a single cast member by ID.
    */
-  get: publicProcedure.input(z.object({ castId: z.string() })).query(async ({ input }) => {
+  get: publicProcedure.input(z.object({ castId: z.string() })).query(async ({ input, ctx }) => {
     const doc = await castCol().doc(input.castId).get();
     if (!doc.exists) {
       throw new TRPCError({ code: 'NOT_FOUND', message: 'Cast member not found' });
     }
     const data = doc.data()!;
+    await assertUniverseReadable(String(data.universeId ?? ''), ctx.user ?? null);
     return {
       id: doc.id,
       universeId: data.universeId,
