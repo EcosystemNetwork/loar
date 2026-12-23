@@ -4,6 +4,7 @@
  * the gallery doc, and kicks off thumbnail generation and an AI content scan
  * in the background.
  */
+import { createHash } from 'node:crypto';
 import { db } from './firebase';
 import { triggerContentThumbnailAsync } from '../services/content-cover-image';
 import { triggerContentHlsAsync } from '../services/content-hls';
@@ -85,6 +86,16 @@ async function rehostIfEphemeral(
     thumbnailUrl,
     contentHash: mediaResult.contentHash,
   };
+}
+
+/**
+ * One content record per creator and file. The generation routes publish here
+ * and the Create page's draft save mirrors the same file, so both must land on
+ * the same document or the creator sees every generation twice.
+ */
+export function galleryContentIdFor(creatorUid: string, mediaUrl: string): string {
+  const hash = createHash('sha256').update(`${creatorUid}:${mediaUrl}`).digest('hex');
+  return `ai-${hash.substring(0, 20)}`;
 }
 
 export function buildGalleryDoc(
@@ -213,7 +224,21 @@ export async function publishToGallery(input: PublishGalleryInput): Promise<void
   const resolvedInput: PublishGalleryInput = { ...input, mediaUrl, thumbnailUrl, tags };
 
   try {
-    const ref = await db.collection('content').add(buildGalleryDoc(resolvedInput, { contentHash }));
+    const ref = db
+      .collection('content')
+      .doc(galleryContentIdFor(resolvedInput.creatorUid, resolvedInput.mediaUrl));
+    const doc = buildGalleryDoc(resolvedInput, { contentHash });
+    await db.runTransaction(async (tx) => {
+      const existing = await tx.get(ref);
+      if (!existing.exists) {
+        tx.set(ref, doc);
+        return;
+      }
+      // The draft save got there first: fill in the gallery fields, keep its
+      // creation time and counters.
+      const { createdAt: _c, views: _v, likes: _l, ...rest } = doc;
+      tx.set(ref, rest, { merge: true });
+    });
     if (!resolvedInput.thumbnailUrl) {
       triggerContentThumbnailAsync({
         id: ref.id,
