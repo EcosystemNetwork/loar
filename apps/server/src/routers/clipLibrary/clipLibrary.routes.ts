@@ -67,14 +67,16 @@ const renderClipInputSchema = z.object({
 const RENDER_BASE_CREDITS = 3;
 const RENDER_PER_CLIP_CREDITS = 1;
 
-async function deductCredits(uid: string, _credits: number): Promise<void> {
-  // Credits/points retired — generation is BYOK. Kill switch only.
+async function deductCredits(uid: string, credits: number): Promise<void> {
   const { assertGenerationAllowed } = await import('../../lib/generation-guards');
-  await assertGenerationAllowed(uid, 0);
+  await assertGenerationAllowed(uid, credits);
+  const { deductCredits: debit } = await import('../../lib/credits-ledger');
+  await debit(uid, credits);
 }
 
-async function refundCredits(_uid: string, _credits: number): Promise<void> {
-  // Credits/points retired — nothing to refund.
+async function refundCredits(uid: string, credits: number): Promise<void> {
+  const { refundCredits: credit } = await import('../../lib/credits-ledger');
+  await credit(uid, credits);
 }
 
 async function requireCollaborator(
@@ -252,17 +254,22 @@ export const clipLibraryRouter = router({
       await deductCredits(ctx.user.uid, credits);
 
       const jobId = randomUUID();
-      await renderJobsCol().doc(jobId).set({
-        id: jobId,
-        universeId: input.universeId,
-        userId: ctx.user.uid,
-        kind: 'merge',
-        status: 'queued',
-        progress: 0,
-        clipCount: input.clips.length,
-        credits,
-        createdAt: new Date().toISOString(),
-      });
+      try {
+        await renderJobsCol().doc(jobId).set({
+          id: jobId,
+          universeId: input.universeId,
+          userId: ctx.user.uid,
+          kind: 'merge',
+          status: 'queued',
+          progress: 0,
+          clipCount: input.clips.length,
+          credits,
+          createdAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        await refundCredits(ctx.user.uid, credits);
+        throw err;
+      }
 
       runClipRender(jobId, input.clips, {
         universeId: input.universeId,
@@ -294,17 +301,22 @@ export const clipLibraryRouter = router({
       await deductCredits(ctx.user.uid, credits);
 
       const jobId = randomUUID();
-      await renderJobsCol().doc(jobId).set({
-        id: jobId,
-        universeId: input.universeId,
-        userId: ctx.user.uid,
-        kind: 'trim',
-        status: 'queued',
-        progress: 0,
-        clipCount: 1,
-        credits,
-        createdAt: new Date().toISOString(),
-      });
+      try {
+        await renderJobsCol().doc(jobId).set({
+          id: jobId,
+          universeId: input.universeId,
+          userId: ctx.user.uid,
+          kind: 'trim',
+          status: 'queued',
+          progress: 0,
+          clipCount: 1,
+          credits,
+          createdAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        await refundCredits(ctx.user.uid, credits);
+        throw err;
+      }
 
       runClipRender(jobId, [input.clip], {
         universeId: input.universeId,

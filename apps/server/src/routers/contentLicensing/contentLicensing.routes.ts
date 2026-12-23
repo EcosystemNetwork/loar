@@ -143,9 +143,36 @@ export const contentLicensingRouter = router({
       // before a takedown lands.
       await assertContentOperable(registerInput.contentId);
 
-      // Verify content is not fan-classified (non-commercial content cannot be licensed)
       const contentDoc = await db.collection('content').doc(registerInput.contentId).get();
-      if (contentDoc.exists && contentDoc.data()?.classification === 'fan') {
+      if (!contentDoc.exists) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Content not found' });
+      }
+      const content = contentDoc.data()!;
+      const contentUniverse = String(content.universeId ?? '');
+      if (
+        !contentUniverse ||
+        contentUniverse.toLowerCase() !== registerInput.universeId.toLowerCase()
+      ) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Content does not belong to the supplied universe',
+        });
+      }
+      const ownsContent =
+        String(content.creatorUid ?? '').toLowerCase() === actingUid.toLowerCase() ||
+        String(content.creatorUid ?? '').toLowerCase() === callerAddress.toLowerCase();
+      const sourceUniverse = contentUniverse;
+      const authorizedForSource =
+        ownsContent || (await isUniverseAdmin(sourceUniverse, callerAddress));
+      if (!authorizedForSource) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Caller does not own this content and is not authorized for its universe',
+        });
+      }
+
+      // Verify content is not fan-classified (non-commercial content cannot be licensed)
+      if (content.classification === 'fan') {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message:

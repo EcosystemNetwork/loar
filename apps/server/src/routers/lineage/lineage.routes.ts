@@ -292,12 +292,17 @@ export const lineageRouter = router({
         limit: z.number().min(1).max(200).default(50),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       if (!input.universeId && !input.universeAddress) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'universeId or universeAddress is required',
         });
+      }
+      const uniCache = new Map<string, boolean>();
+      const scopedUniverse = input.universeId || input.universeAddress;
+      if (!(await universeVisibleToViewer(scopedUniverse, uniCache, ctx))) {
+        return [];
       }
       let query: FirebaseFirestore.Query = eventsCol();
       if (input.universeAddress) {

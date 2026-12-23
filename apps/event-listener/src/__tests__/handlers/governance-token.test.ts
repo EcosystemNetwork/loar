@@ -110,4 +110,37 @@ describe('GovernanceToken handlers', () => {
     );
     expect(tx.update).not.toHaveBeenCalled();
   });
+
+  it('self-transfer claims debit and credit legs separately', async () => {
+    const claimIds: string[] = [];
+    mockDb.collection.mockImplementation((name: string) => ({
+      doc: (id: string) => {
+        if (name === 'aggregateEventClaims' || id.includes('token-holder-balance')) {
+          claimIds.push(id);
+        }
+        return {
+          id,
+          get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+        };
+      },
+    }));
+    mockDb.runTransaction.mockImplementation(async (fn: any) => {
+      const tx = {
+        get: vi.fn(async (ref: any) => {
+          if (typeof ref.get === 'function') return ref.get();
+          return { exists: true, data: () => ({ balance: '500' }) };
+        }),
+        set: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
+        create: vi.fn(),
+      };
+      await fn(tx);
+      return tx;
+    });
+
+    const ctx = createCtx({ from, to: from, amount: 10n });
+    await findHandler('Transfer').run(ctx);
+    expect(mockDb.runTransaction).toHaveBeenCalledTimes(2);
+  });
 });

@@ -59,6 +59,7 @@ import {
 } from '../../services/scene-controls';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
 import { buildGenerationContext, resolveWikiReferences } from '../../services/wiki-context';
+import { canReadUniverse } from '../../lib/universe-access';
 import {
   applyPromptRules,
   assertMayGenerate,
@@ -1295,6 +1296,9 @@ export const generationRouter = router({
       // ── Wiki context injection ──────────────────────────────────────
       if (input.useWikiContext && (input.universeId || input.entityId)) {
         try {
+          if (input.universeId && !(await canReadUniverse(input.universeId, ctx.user ?? null))) {
+            throw new Error('Universe wiki is not readable');
+          }
           const wikiContext = await buildGenerationContext({
             universeId: input.universeId,
             entityId: input.entityId,

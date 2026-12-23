@@ -28,8 +28,10 @@ import {
   reorderAttachments,
   deleteAttachment,
 } from './media.handlers';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin, isUniverseCollaborator } from '../../lib/safe-admin';
 import { db } from '../../lib/firebase';
+import { assertAttachableMediaUrl } from '../../lib/attach-media-url';
+import { TRPCError } from '@trpc/server';
 
 const mediaCategoryEnum = z.enum(MEDIA_CATEGORIES);
 const targetTypeEnum = z.enum(ATTACHMENT_TARGET_TYPES);
@@ -61,6 +63,40 @@ export const mediaRouter = router({
       if (!ctx.user.address) {
         throw new Error('Wallet address is required to attach media');
       }
+      const caller = ctx.user.address.toLowerCase();
+      if (input.targetType === 'universe') {
+        if (!(await isUniverseCollaborator(input.targetId, caller))) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Not authorized to attach media to this universe',
+          });
+        }
+      } else if (input.targetType === 'entity') {
+        const entityDoc = await db.collection('entities').doc(input.targetId).get();
+        if (!entityDoc.exists) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Entity not found' });
+        }
+        const entity = entityDoc.data()!;
+        const owner = String(
+          entity.creator ?? entity.creatorUid ?? entity.owner ?? ''
+        ).toLowerCase();
+        const universeId = entity.universeAddress ?? entity.universeId;
+        const allowed =
+          owner === caller ||
+          owner === ctx.user.uid.toLowerCase() ||
+          (universeId ? await isUniverseCollaborator(String(universeId), caller) : false);
+        if (!allowed) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Not authorized to attach media to this entity',
+          });
+        }
+      }
+      await assertAttachableMediaUrl({
+        url: input.url,
+        mimeType: input.mimeType,
+        uploaderUid: ctx.user.uid,
+      });
       return createAttachment(ctx.user.address, input);
     }),
 

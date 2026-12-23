@@ -9,7 +9,8 @@
 //! - Two-step ownership transfer (propose → accept) prevents accidental key
 //!   loss to a typo'd address.
 //! - `MAX_FEE_BPS = 1_000` (10%) hard cap on `default_fee_bps`; per-call
-//!   `fee_bps_override` is also capped on every routing entrypoint.
+//!   `fee_bps_override` is also capped on every routing entrypoint and cannot
+//!   undercut `config.default_fee_bps`.
 //! - `loar_fee_discount_bps` is `saturating_sub`'d, never panics on
 //!   discount > fee.
 //! - `pause` blocks every routing path; claims remain open so creators can
@@ -38,6 +39,15 @@ declare_id!("9xWo4djcHmGFkJnLQF9phdpsUhj6BQFW6yR8sHUsKVbj");
 
 pub const BPS_DENOM: u64 = 10_000;
 pub const MAX_FEE_BPS: u16 = 1_000; // 10% — hard cap, matches EVM PaymentRouter
+
+/// Resolve the fee used by a routing call. Callers may raise the fee, never
+/// lower it below the configured platform default (so `Some(0)` cannot bypass).
+pub fn fee_bps_for_route(requested: Option<u16>, default_fee_bps: u16) -> Result<u16> {
+    let fee_bps = requested.unwrap_or(default_fee_bps);
+    require!(fee_bps <= MAX_FEE_BPS, PaymentError::FeeTooHigh);
+    require!(fee_bps >= default_fee_bps, PaymentError::FeeTooLow);
+    Ok(fee_bps)
+}
 
 pub const CONFIG_SEED: &[u8] = b"config";
 pub const SOL_VAULT_SEED: &[u8] = b"sol_vault";
@@ -95,8 +105,7 @@ pub mod payment {
         require!(!config.paused, PaymentError::Paused);
         require!(amount > 0, PaymentError::ZeroAmount);
 
-        let fee_bps = fee_bps_override.unwrap_or(config.default_fee_bps);
-        require!(fee_bps <= MAX_FEE_BPS, PaymentError::FeeTooHigh);
+        let fee_bps = fee_bps_for_route(fee_bps_override, config.default_fee_bps)?;
 
         let platform = mul_bps(amount, fee_bps as u64)?;
         let creator_amount = amount
@@ -242,8 +251,7 @@ pub mod payment {
             PaymentError::WrongLoarMint
         );
 
-        let raw_fee = fee_bps_override.unwrap_or(config.default_fee_bps);
-        require!(raw_fee <= MAX_FEE_BPS, PaymentError::FeeTooHigh);
+        let raw_fee = fee_bps_for_route(fee_bps_override, config.default_fee_bps)?;
         let effective_fee = raw_fee.saturating_sub(config.loar_fee_discount_bps);
 
         let platform = mul_bps(amount, effective_fee as u64)?;
@@ -940,6 +948,8 @@ pub enum PaymentError {
     NotPaused,
     #[msg("Fee exceeds MAX_FEE_BPS (10%)")]
     FeeTooHigh,
+    #[msg("Fee is below the configured platform default")]
+    FeeTooLow,
     #[msg("Discount exceeds MAX_FEE_BPS (10%)")]
     DiscountTooHigh,
     #[msg("$LOAR mint is not configured")]
@@ -960,4 +970,27 @@ pub enum PaymentError {
     InsufficientVault,
     #[msg("Arithmetic overflow / division error")]
     MathOverflow,
+}
+
+#[cfg(test)]
+mod fee_floor_tests {
+    use super::*;
+
+    #[test]
+    fn rejects_override_below_platform_default() {
+        assert!(fee_bps_for_route(Some(0), 250).is_err());
+        assert!(fee_bps_for_route(Some(249), 250).is_err());
+    }
+
+    #[test]
+    fn accepts_default_and_higher_override() {
+        assert_eq!(fee_bps_for_route(None, 250).unwrap(), 250);
+        assert_eq!(fee_bps_for_route(Some(250), 250).unwrap(), 250);
+        assert_eq!(fee_bps_for_route(Some(400), 250).unwrap(), 400);
+    }
+
+    #[test]
+    fn rejects_override_above_max() {
+        assert!(fee_bps_for_route(Some(MAX_FEE_BPS + 1), 250).is_err());
+    }
 }

@@ -21,9 +21,13 @@ export interface VoiceSessionClaims {
   /** Unix seconds. */
   exp: number;
   nonce: string;
+  /** Hard cap on the live WebSocket session, independent of the join TTL. */
+  maxDurationSec: number;
 }
 
 export const VOICE_SESSION_TTL_SECONDS = 300;
+export const VOICE_SESSION_MAX_DURATION_SEC = 600;
+export const VOICE_SESSION_CREDITS = 10;
 
 export function mintVoiceSessionToken(
   input: { universeId: string; mode: VoiceSessionMode; entityId?: string; uid: string },
@@ -37,6 +41,7 @@ export function mintVoiceSessionToken(
     uid: input.uid,
     exp: Math.floor(nowMs / 1000) + VOICE_SESSION_TTL_SECONDS,
     nonce: randomBytes(16).toString('hex'),
+    maxDurationSec: VOICE_SESSION_MAX_DURATION_SEC,
     ...(input.entityId ? { entityId: input.entityId } : {}),
   };
   const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');

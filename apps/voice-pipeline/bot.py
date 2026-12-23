@@ -14,6 +14,7 @@ the pipeline — "director" (tool-calling, operates the universe) and
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from loguru import logger
@@ -161,7 +162,14 @@ async def run_bot(websocket, claims: dict[str, Any], settings: Settings) -> None
             await task.cancel()
 
         logger.info(f"voice session start mode={mode} universe={universe_id}")
-        await WorkerRunner(handle_sigint=False).run(task)
+        max_duration = float(claims.get("maxDurationSec") or 600)
+        try:
+            await asyncio.wait_for(WorkerRunner(handle_sigint=False).run(task), timeout=max_duration)
+        except asyncio.TimeoutError:
+            logger.info(
+                f"voice session duration cap reached mode={mode} universe={universe_id} cap={max_duration}s"
+            )
+            await task.cancel()
     finally:
         await client.aclose()
         logger.info(f"voice session end mode={mode} universe={universe_id}")
