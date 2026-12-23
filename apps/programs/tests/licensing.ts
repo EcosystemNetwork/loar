@@ -222,7 +222,7 @@ describe('licensing', () => {
   });
 
   it('rejects buy_content when live price exceeds max_price (creator front-run)', async () => {
-    const hashSlip = Buffer.alloc(32, 0xdd);
+    const hashSlip = Buffer.alloc(32, 0xde); // 0xdd is rights.ts "fresh"
     await rightsProgram.methods
       .setRightsViaAttestation(
         [...hashSlip],
