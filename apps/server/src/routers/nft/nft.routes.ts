@@ -36,6 +36,7 @@ import {
 } from '../../lib/content-status';
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { isUniverseAdmin } from '../../lib/safe-admin';
+import { trackQuests } from '../../services/quest-tracker';
 
 // On-chain TX verification (receipt fetch + from/to/value binding + dedup) is
 // delegated to verifyAndClaimTx, which owns the {1, 11155111} chain allowlist.
@@ -200,6 +201,7 @@ export const nftRouter = router({
           updatedAt: now,
         });
 
+        trackQuests(ctx.user.uid, [{ questId: 'mint_nft' }]);
         return {
           ...nftData,
           nftListingId: nftRef.id,
@@ -418,6 +420,7 @@ export const nftRouter = router({
         updatedAt: new Date(),
       });
 
+      trackQuests(ctx.user.uid, [{ questId: 'mint_nft' }]);
       return { ok: true, mint: mintData };
     }),
 

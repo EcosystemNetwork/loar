@@ -14,6 +14,7 @@ import { db } from '../../lib/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { TRPCError } from '@trpc/server';
 import { emitActivity, sendNotification } from '../../services/activity';
+import { trackQuests } from '../../services/quest-tracker';
 
 // ── Firestore collections (lazy-init) ──────────────────────────────────
 const pollsCol = () => {
@@ -185,6 +186,7 @@ export const pollsRouter = router({
         targetType: 'poll',
         targetId: input.pollId,
       });
+      trackQuests(ctx.user.uid, [{ questId: 'vote_governance' }]);
 
       return { ok: true };
     }),

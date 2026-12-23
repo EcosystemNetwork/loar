@@ -571,6 +571,65 @@
       ]
     },
     {
+      "name": "set_generation_cost",
+      "docs": [
+        "Admin publishes (or, with `cost = 0`, withdraws) the credit cost of a",
+        "generation type. `spend_credits` may only debit exactly this amount."
+      ],
+      "discriminator": [6, 235, 45, 55, 132, 175, 185, 104],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99, 114, 101, 100, 105, 116, 95, 109, 97, 110, 97, 103, 101, 114, 95, 99, 111,
+                  110, 102, 105, 103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "generation_cost",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [103, 101, 110, 101, 114, 97, 116, 105, 111, 110, 95, 99, 111, 115, 116]
+              },
+              {
+                "kind": "arg",
+                "path": "generation_type"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "generation_type",
+          "type": "string"
+        },
+        {
+          "name": "cost",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "set_grant_limits",
       "discriminator": [128, 12, 205, 21, 138, 164, 16, 86],
       "accounts": [
@@ -655,7 +714,13 @@
     },
     {
       "name": "spend_credits",
-      "docs": ["Spend credits. Platform-only. Mirrors EVM `spendCredits`."],
+      "docs": [
+        "Spend credits. Platform-only. Mirrors EVM `spendCredits`.",
+        "",
+        "CREDIT-08 parity: the debit must equal the admin-published cost of",
+        "`generation_type`, so a compromised platform key cannot drain an",
+        "arbitrary balance in one call or invent a free-form spend amount."
+      ],
       "discriminator": [71, 37, 166, 174, 77, 85, 195, 253],
       "accounts": [
         {
@@ -672,6 +737,22 @@
                   99, 114, 101, 100, 105, 116, 95, 109, 97, 110, 97, 103, 101, 114, 95, 99, 111,
                   110, 102, 105, 103
                 ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "generation_cost",
+          "docs": ["Admin-published cost for `generation_type`. Missing PDA = unknown type."],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [103, 101, 110, 101, 114, 97, 116, 105, 111, 110, 95, 99, 111, 115, 116]
+              },
+              {
+                "kind": "arg",
+                "path": "generation_type"
               }
             ]
           }
@@ -702,6 +783,91 @@
         {
           "name": "generation_type",
           "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "sweep_loar",
+      "docs": [
+        "Admin sweep of LOAR collected by `purchase_with_loar`. The vault ATA is",
+        "owned by the `loar_vault` PDA, so only this instruction can move it."
+      ],
+      "discriminator": [152, 180, 221, 188, 122, 128, 213, 145],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99, 114, 101, 100, 105, 116, 95, 109, 97, 110, 97, 103, 101, 114, 95, 99, 111,
+                  110, 102, 105, 103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "loar_mint"
+        },
+        {
+          "name": "loar_vault",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99, 114, 101, 100, 105, 116, 95, 108, 111, 97, 114, 95, 118, 97, 117, 108, 116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "loar_vault_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "loar_vault"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "loar_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19,
+                153, 218, 255, 16, 132, 4, 142, 123, 216, 219, 233, 248, 89
+              ]
+            }
+          }
+        },
+        {
+          "name": "destination",
+          "docs": ["Treasury token account; admin picks it, the mint must match."],
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
         }
       ]
     },
@@ -855,6 +1021,10 @@
       "discriminator": [155, 12, 170, 224, 30, 250, 204, 130]
     },
     {
+      "name": "GenerationCost",
+      "discriminator": [88, 63, 79, 27, 161, 147, 251, 157]
+    },
+    {
       "name": "Package",
       "discriminator": [203, 12, 246, 255, 184, 43, 206, 39]
     },
@@ -893,12 +1063,20 @@
       "discriminator": [118, 38, 248, 135, 219, 159, 130, 226]
     },
     {
+      "name": "GenerationCostSet",
+      "discriminator": [138, 193, 232, 111, 136, 141, 50, 60]
+    },
+    {
       "name": "GrantLimitsUpdated",
       "discriminator": [92, 15, 98, 43, 233, 48, 183, 161]
     },
     {
       "name": "Initialized",
       "discriminator": [208, 213, 115, 98, 115, 82, 201, 209]
+    },
+    {
+      "name": "LoarSwept",
+      "discriminator": [106, 205, 204, 68, 83, 102, 252, 230]
     },
     {
       "name": "PackageActiveChanged",
@@ -1024,6 +1202,16 @@
       "code": 6018,
       "name": "InsufficientVault",
       "msg": "SOL vault has insufficient lamports above the rent-exempt floor"
+    },
+    {
+      "code": 6019,
+      "name": "UnknownGenerationType",
+      "msg": "Generation type has no published cost"
+    },
+    {
+      "code": 6020,
+      "name": "SpendAmountMismatch",
+      "msg": "Spend amount does not match the published generation cost"
     }
   ],
   "types": [
@@ -1232,6 +1420,38 @@
       }
     },
     {
+      "name": "GenerationCost",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "cost",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GenerationCostSet",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "generation_type",
+            "type": "string"
+          },
+          {
+            "name": "cost",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
       "name": "GrantLimitsUpdated",
       "type": {
         "kind": "struct",
@@ -1263,6 +1483,22 @@
           {
             "name": "loar_mint",
             "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LoarSwept",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "destination",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
           }
         ]
       }

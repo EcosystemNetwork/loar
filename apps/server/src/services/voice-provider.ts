@@ -1,0 +1,189 @@
+/**
+ * Standard (Deepgram) vs Pro Voice (ElevenLabs) routing.
+ *
+ * Default is Standard whenever a Deepgram key is available (user BYOK or
+ * DEEPGRAM_API_KEY). Pro Voice stays selectable. If only one provider is
+ * configured, requests fall back to that provider.
+ */
+import { TRPCError } from '@trpc/server';
+import { resolveProviderKey } from '../lib/byok';
+import { getTtsModelById, quoteTtsCredits } from './tts-models';
+import { quoteCredits } from './transcription-models';
+import {
+  auraVoiceForGender,
+  deepgramClient,
+  isDeepgramConfigured,
+  platformDeepgramKey,
+  type DeepgramTtsResult,
+} from './deepgram';
+import { elevenLabsService, type ElevenLabsVoiceModel } from './elevenlabs';
+
+export type VoiceTier = 'standard' | 'pro';
+
+export const STANDARD_TTS_MODEL_ID = 'aura-2-deepgram';
+export const PRO_TTS_MODEL_ID = 'eleven-flash-v25';
+export const STANDARD_STT_MODEL_ID = 'nova-3-deepgram';
+
+export interface ResolvedVoiceKey {
+  apiKey: string;
+  byok: boolean;
+}
+
+export interface VoiceRoute {
+  tier: VoiceTier;
+  provider: 'deepgram' | 'elevenlabs';
+  modelId: string;
+  apiKey: string;
+  byok: boolean;
+  fallback: boolean;
+}
+
+export async function resolveDeepgramKey(userId: string): Promise<ResolvedVoiceKey | null> {
+  const byok = await resolveProviderKey(userId, 'deepgram');
+  if (byok) return { apiKey: byok, byok: true };
+  const platform = platformDeepgramKey();
+  if (platform) return { apiKey: platform, byok: false };
+  return null;
+}
+
+export async function resolveElevenLabsKey(userId: string): Promise<ResolvedVoiceKey | null> {
+  const byok = await resolveProviderKey(userId, 'elevenlabs');
+  if (byok) return { apiKey: byok, byok: true };
+  return null;
+}
+
+export async function voiceProviderAvailability(userId: string | null | undefined): Promise<{
+  deepgram: boolean;
+  elevenlabs: boolean;
+  defaultTier: VoiceTier | null;
+}> {
+  const deepgram = userId ? !!(await resolveDeepgramKey(userId)) : isDeepgramConfigured();
+  const elevenlabs = userId
+    ? !!(await resolveElevenLabsKey(userId))
+    : !!process.env.ELEVENLABS_API_KEY;
+  const defaultTier: VoiceTier | null = deepgram ? 'standard' : elevenlabs ? 'pro' : null;
+  return { deepgram, elevenlabs, defaultTier };
+}
+
+export async function resolveVoiceRoute(
+  userId: string,
+  requestedTier: VoiceTier = 'standard'
+): Promise<VoiceRoute> {
+  const [deepgram, elevenlabs] = await Promise.all([
+    resolveDeepgramKey(userId),
+    resolveElevenLabsKey(userId),
+  ]);
+
+  if (requestedTier === 'pro') {
+    if (elevenlabs) {
+      return {
+        tier: 'pro',
+        provider: 'elevenlabs',
+        modelId: PRO_TTS_MODEL_ID,
+        apiKey: elevenlabs.apiKey,
+        byok: elevenlabs.byok,
+        fallback: false,
+      };
+    }
+    if (deepgram) {
+      return {
+        tier: 'standard',
+        provider: 'deepgram',
+        modelId: STANDARD_TTS_MODEL_ID,
+        apiKey: deepgram.apiKey,
+        byok: deepgram.byok,
+        fallback: true,
+      };
+    }
+  } else {
+    if (deepgram) {
+      return {
+        tier: 'standard',
+        provider: 'deepgram',
+        modelId: STANDARD_TTS_MODEL_ID,
+        apiKey: deepgram.apiKey,
+        byok: deepgram.byok,
+        fallback: false,
+      };
+    }
+    if (elevenlabs) {
+      return {
+        tier: 'pro',
+        provider: 'elevenlabs',
+        modelId: PRO_TTS_MODEL_ID,
+        apiKey: elevenlabs.apiKey,
+        byok: elevenlabs.byok,
+        fallback: true,
+      };
+    }
+  }
+
+  throw new TRPCError({
+    code: 'BAD_REQUEST',
+    message:
+      'No voice provider is configured. Set DEEPGRAM_API_KEY for Standard voice, or add an ElevenLabs key for Pro Voice.',
+  });
+}
+
+export function quoteVoiceTtsCredits(tier: VoiceTier, chars: number): number {
+  const modelId = tier === 'pro' ? PRO_TTS_MODEL_ID : STANDARD_TTS_MODEL_ID;
+  return quoteTtsCredits(modelId, chars);
+}
+
+export function quoteVoiceSttCredits(minutes: number, byok: boolean): number {
+  return quoteCredits(STANDARD_STT_MODEL_ID, minutes, byok);
+}
+
+export function ttsCreditSavingsPer1k(): { standard: number; pro: number; saved: number } {
+  const standard = getTtsModelById(STANDARD_TTS_MODEL_ID)?.creditCostPer1kChars ?? 1;
+  const pro = getTtsModelById('eleven-v3')?.creditCostPer1kChars ?? 1;
+  return { standard, pro, saved: Math.max(0, pro - standard) };
+}
+
+export async function synthesizeWithRoute(opts: {
+  route: VoiceRoute;
+  text: string;
+  voiceId?: string;
+  gender?: string | null;
+  elevenModelId?: ElevenLabsVoiceModel;
+  stability?: number;
+  similarityBoost?: number;
+  style?: number;
+}): Promise<{ audioBuffer: Buffer; contentType: string; modelId: string; provider: string }> {
+  if (opts.route.provider === 'deepgram') {
+    const model =
+      opts.voiceId && opts.voiceId.startsWith('aura')
+        ? opts.voiceId
+        : auraVoiceForGender(opts.gender);
+    const result: DeepgramTtsResult = await deepgramClient.speak({
+      text: opts.text,
+      model,
+      apiKey: opts.route.apiKey,
+    });
+    return {
+      audioBuffer: result.audioBuffer,
+      contentType: result.contentType,
+      modelId: result.model,
+      provider: 'deepgram',
+    };
+  }
+
+  if (!opts.voiceId) {
+    throw new TRPCError({ code: 'BAD_REQUEST', message: 'Pick a Pro Voice first' });
+  }
+  const result = await elevenLabsService.textToSpeech({
+    text: opts.text,
+    voiceId: opts.voiceId,
+    modelId: opts.elevenModelId ?? 'eleven_flash_v2_5',
+    stability: opts.stability,
+    similarityBoost: opts.similarityBoost,
+    style: opts.style,
+    apiKey: opts.route.apiKey,
+  });
+  return {
+    audioBuffer: result.audioBuffer,
+    contentType: result.contentType,
+    modelId: opts.elevenModelId ?? 'eleven_flash_v2_5',
+    provider: 'elevenlabs',
+  };
+}

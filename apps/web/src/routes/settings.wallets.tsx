@@ -4,7 +4,7 @@
  * Every authenticated user has a Circle DCW EVM wallet (their primary session
  * identity). No external wallet adapter or sign-link flow is required.
  */
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +13,13 @@ import { toast } from 'sonner';
 import { copyText } from '@/lib/clipboard';
 
 export const Route = createFileRoute('/settings/wallets')({
+  // Signed-out visitors go to sign-in, as /dashboard does, instead of an
+  // empty page that fires 401 queries.
+  beforeLoad: ({ context }) => {
+    if (!context.hasSession()) {
+      throw redirect({ to: '/login', search: { redirect: '/settings/wallets' } });
+    }
+  },
   component: WalletSettingsPage,
 });
 

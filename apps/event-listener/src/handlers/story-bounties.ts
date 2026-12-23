@@ -9,6 +9,7 @@
  */
 import { parseAbiItem, getAddress } from 'viem';
 import { db } from '../firestore.js';
+import { writeCreationDoc } from '../idempotency.js';
 import { COLLECTIONS, scopedId } from '../schema.js';
 import type { Handler } from './types.js';
 
@@ -29,16 +30,20 @@ const bountyCreated: Handler<typeof bountyCreatedEvent> = {
   abi: bountyCreatedEvent,
   async run(ctx) {
     const id = ctx.args.bountyId.toString();
-    ctx.batcher.set(db.collection(COLLECTIONS.bounties).doc(scopedId(ctx.envelope.chainId, id)), {
-      id,
-      poster: getAddress(ctx.args.poster).toLowerCase(),
-      universeId: Number(ctx.args.universeId),
-      reward: ctx.args.reward.toString(),
-      contentType: ctx.args.contentType,
-      status: 'OPEN',
-      createdAt: ctx.block.timestamp,
-      _event: ctx.envelope,
-    });
+    await writeCreationDoc(
+      db,
+      db.collection(COLLECTIONS.bounties).doc(scopedId(ctx.envelope.chainId, id)),
+      {
+        id,
+        poster: getAddress(ctx.args.poster).toLowerCase(),
+        universeId: Number(ctx.args.universeId),
+        reward: ctx.args.reward.toString(),
+        contentType: ctx.args.contentType,
+        status: 'OPEN',
+        createdAt: ctx.block.timestamp,
+        _event: ctx.envelope,
+      }
+    );
   },
 };
 

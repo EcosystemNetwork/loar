@@ -22,6 +22,8 @@
 //!   the same gate as `licensing::register_content`. The rights operator is
 //!   the only key that can write that creator. A later call must be the
 //!   stored owner.
+//! - `set_splits` and `route_with_splits` both require `rights.is_monetizable()`.
+//!   Frozen / taken-down content cannot reconfigure splits or keep routing SOL.
 //! - `set_splits` enforces `SPLIT_CHANGE_COOLDOWN` (1 day) since last change,
 //!   so a split-owner can't front-run a payment by reconfiguring shares
 //!   mid-flight. (SPLIT-02 analog)
@@ -87,6 +89,10 @@ pub mod split_router {
     ) -> Result<()> {
         require!(!ctx.accounts.config.paused, SplitRouterError::Paused);
         require!(entity_hash != [0u8; 32], SplitRouterError::ZeroHash);
+        require!(
+            ctx.accounts.rights.is_monetizable(),
+            SplitRouterError::NotMonetizable
+        );
         require!(
             !recipients.is_empty() && recipients.len() <= MAX_RECIPIENTS,
             SplitRouterError::TooManyRecipients
@@ -160,6 +166,10 @@ pub mod split_router {
         platform_fee_bps: u16,
     ) -> Result<()> {
         require!(!ctx.accounts.config.paused, SplitRouterError::Paused);
+        require!(
+            ctx.accounts.rights.is_monetizable(),
+            SplitRouterError::NotMonetizable
+        );
         require!(
             platform_fee_bps <= MAX_FEE_BPS,
             SplitRouterError::FeeTooHigh
@@ -424,6 +434,14 @@ pub struct RouteWithSplits<'info> {
         bump = splits.bump,
     )]
     pub splits: Account<'info, Splits>,
+    /// Rights cache PDA for this entity hash. Routing is blocked when the
+    /// content is frozen or otherwise not monetizable.
+    #[account(
+        seeds = [rights::RIGHTS_SEED, splits.entity_hash.as_ref()],
+        bump = rights.bump,
+        seeds::program = rights::ID,
+    )]
+    pub rights: Account<'info, Rights>,
     /// CHECK: Treasury receives platform fee. Validated against
     /// `config.treasury` in the handler — mismatch trips TreasuryMismatch.
     #[account(mut)]
@@ -612,4 +630,6 @@ pub enum SplitRouterError {
     NotPaused,
     #[msg("First split registration must be signed by the verified content creator")]
     NotContentCreator,
+    #[msg("Content is not monetizable per the rights cache (Unset/Fun/Frozen)")]
+    NotMonetizable,
 }

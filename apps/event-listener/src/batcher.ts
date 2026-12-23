@@ -20,7 +20,10 @@ const MAX_BATCH_OPS = 500;
 type Op =
   | { kind: 'set'; ref: DocumentReference; data: FirebaseFirestore.DocumentData; merge?: boolean }
   | { kind: 'update'; ref: DocumentReference; data: FirebaseFirestore.DocumentData }
+  | { kind: 'updateIfExists'; ref: DocumentReference; data: FirebaseFirestore.DocumentData }
   | { kind: 'delete'; ref: DocumentReference };
+
+const pathOf = (ref: DocumentReference): string => (ref as { path?: string }).path ?? ref.id;
 
 export class Batcher {
   private ops: Op[] = [];
@@ -35,6 +38,18 @@ export class Batcher {
     return this;
   }
 
+  /**
+   * Update a doc that may not exist. A plain `update` on a missing doc fails
+   * the whole Firestore batch, which rolls back every write in the block
+   * range and leaves the checkpoint stuck on the same "poison" event
+   * forever. This variant is dropped (with a warning) when the doc neither
+   * exists in Firestore nor is created earlier in this batcher.
+   */
+  updateIfExists(ref: DocumentReference, data: FirebaseFirestore.DocumentData): this {
+    this.ops.push({ kind: 'updateIfExists', ref, data });
+    return this;
+  }
+
   delete(ref: DocumentReference): this {
     this.ops.push({ kind: 'delete', ref });
     return this;
@@ -44,9 +59,47 @@ export class Batcher {
     return this.ops.length;
   }
 
+  /** Turn conditional updates into plain updates, or drop them. */
+  private async resolveConditional(ops: Op[]): Promise<Op[]> {
+    if (!ops.some((o) => o.kind === 'updateIfExists')) return ops;
+
+    // Docs whose first op here is a conditional update need a read.
+    const firstOp = new Map<string, Op>();
+    for (const op of ops) if (!firstOp.has(pathOf(op.ref))) firstOp.set(pathOf(op.ref), op);
+    const toRead = [...firstOp.values()]
+      .filter((o) => o.kind === 'updateIfExists')
+      .map((o) => o.ref);
+    const exists = new Map<string, boolean>();
+    if (toRead.length) {
+      const getAll = (db as { getAll?: (...r: DocumentReference[]) => Promise<unknown[]> }).getAll;
+      const snaps = (
+        typeof getAll === 'function'
+          ? await getAll.apply(db, toRead)
+          : await Promise.all(toRead.map((r) => r.get()))
+      ) as { exists: boolean }[];
+      toRead.forEach((r, i) => exists.set(pathOf(r), !!snaps[i]?.exists));
+    }
+
+    const out: Op[] = [];
+    for (const op of ops) {
+      const key = pathOf(op.ref);
+      if (op.kind === 'set') exists.set(key, true);
+      else if (op.kind === 'delete') exists.set(key, false);
+      if (op.kind !== 'updateIfExists') {
+        out.push(op);
+      } else if (exists.get(key)) {
+        out.push({ kind: 'update', ref: op.ref, data: op.data });
+      } else {
+        logger.warn({ path: key }, 'skipping update for missing doc (poison event)');
+      }
+    }
+    return out;
+  }
+
   async commit(): Promise<void> {
-    let pending = this.ops;
+    const staged = this.ops;
     this.ops = [];
+    let pending = await this.resolveConditional(staged);
     while (pending.length) {
       const chunk = pending.slice(0, MAX_BATCH_OPS);
       pending = pending.slice(MAX_BATCH_OPS);
@@ -54,7 +107,7 @@ export class Batcher {
       for (const op of chunk) {
         if (op.kind === 'set') batch.set(op.ref, op.data, { merge: op.merge ?? false });
         else if (op.kind === 'update') batch.update(op.ref, op.data);
-        else batch.delete(op.ref);
+        else if (op.kind === 'delete') batch.delete(op.ref);
       }
       try {
         await batch.commit();

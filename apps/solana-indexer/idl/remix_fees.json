@@ -40,7 +40,12 @@
         "- LP share      → `liquidity_pool` ATA",
         "- treasury      → `treasury` ATA",
         "",
-        "Uses `universe_fee.fee` when custom set, else `config.default_remix_fee`."
+        "Uses `universe_fee.fee` when custom set, else `config.default_remix_fee`.",
+        "",
+        "`max_fee` is the most the remixer agreed to pay. The universe creator",
+        "can change the fee at any time, so without this cap a fee raised",
+        "between signing and landing (or a front-run `set_universe_fee`) would",
+        "drain whatever the remixer's ATA holds up to the new fee."
       ],
       "discriminator": [254, 163, 18, 246, 203, 112, 121, 74],
       "accounts": [
@@ -192,6 +197,10 @@
           "type": {
             "array": ["u8", 32]
           }
+        },
+        {
+          "name": "max_fee",
+          "type": "u64"
         }
       ]
     },
@@ -696,6 +705,11 @@
       "code": 6014,
       "name": "NotPaused",
       "msg": "Cannot unpause: not paused"
+    },
+    {
+      "code": 6015,
+      "name": "FeeAboveMax",
+      "msg": "Fee exceeds the caller's max_fee"
     }
   ],
   "types": [

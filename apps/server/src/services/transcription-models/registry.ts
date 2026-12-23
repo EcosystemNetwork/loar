@@ -105,7 +105,7 @@ export const TRANSCRIPTION_MODELS: TranscriptionModelConfig[] = [
     isEnabled: true,
     isVisibleToUsers: true,
     allowedPlans: [],
-    serverPoolAvailable: false,
+    serverPoolAvailable: true,
     tags: ['transcribe', 'diarize', 'word-timings', 'fast'],
     bestFor: 'Fast multi-speaker transcription at the lowest per-minute price',
   },

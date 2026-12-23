@@ -1,7 +1,7 @@
 /**
  * Hosted MCP SIWE uses mcp.loar.fun as the domain and a schemed URI.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { verifySiweSignature } from '../lib/siwe';
 import { privateKeyToAccount } from 'viem/accounts';
 
@@ -37,5 +37,43 @@ describe('SIWE defaults for hosted MCP', () => {
     const msg = message('https://mcp.loar.fun');
     const signature = await account.signMessage({ message: msg });
     await expect(verifySiweSignature(msg, signature)).rejects.toThrow(/nonce/i);
+  });
+});
+
+describe('hosted MCP domain with an explicit SIWE_ALLOWED_DOMAINS (PR #79 follow-up)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('still allows mcp.loar.fun in production when the env list omits it', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('SIWE_ALLOWED_DOMAINS', 'loar.fun');
+    vi.resetModules();
+    const siwe = await import('../lib/siwe');
+    const msg = message('https://mcp.loar.fun');
+    const signature = await account.signMessage({ message: msg });
+    // Gets past the domain + URI host checks; fails only on the (fake) nonce.
+    await expect(siwe.verifySiweSignature(msg, signature)).rejects.toThrow(/nonce/i);
+  });
+
+  it('still rejects an unlisted domain', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('SIWE_ALLOWED_DOMAINS', 'loar.fun');
+    vi.resetModules();
+    const siwe = await import('../lib/siwe');
+    const msg = message('https://evil.example').replace(
+      'mcp.loar.fun wants you',
+      'evil.example wants you'
+    );
+    const signature = await account.signMessage({ message: msg });
+    await expect(siwe.verifySiweSignature(msg, signature)).rejects.toThrow(/domain/i);
+  });
+
+  it('a production list of only the MCP domain is still refused', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('SIWE_ALLOWED_DOMAINS', 'localhost');
+    vi.resetModules();
+    await expect(import('../lib/siwe')).rejects.toThrow(/SIWE_ALLOWED_DOMAINS/);
   });
 });

@@ -142,7 +142,11 @@ function BountiesPage() {
         throw err;
       }
 
-      return trpcClient.bounties.create.mutate({ ...data, txHash });
+      return trpcClient.bounties.create.mutate({
+        ...data,
+        txHash,
+        ...(txHash ? { chainId: bountiesWrite.chainId } : {}),
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bounties'] });

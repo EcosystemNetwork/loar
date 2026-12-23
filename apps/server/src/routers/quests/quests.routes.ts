@@ -21,6 +21,15 @@ import {
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
+import {
+  QUESTS,
+  questsById,
+  GRAND_TOUR_ID,
+  countTourStepsDone,
+  type QuestDefinition,
+} from './quest-catalog';
+
+export type { QuestDefinition };
 
 const questProgressCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -85,198 +94,6 @@ async function assertHumanAccount(uid: string): Promise<void> {
   }
 }
 
-// ── Quest Definitions ─────────────────────────────────────────────────
-
-export interface QuestDefinition {
-  id: string;
-  category: 'onboarding' | 'engagement' | 'social' | 'power_user';
-  title: string;
-  description: string;
-  loarReward: number;
-  targetCount: number;
-  icon: string;
-  repeatable: boolean;
-  repeatCooldownHours?: number;
-}
-
-const QUESTS: QuestDefinition[] = [
-  // ── Onboarding ──────────────────────────────────────────────────
-  {
-    id: 'first_connect',
-    category: 'onboarding',
-    title: 'Connect Your Wallet',
-    description: 'Connect a wallet to the platform',
-    loarReward: 50,
-    targetCount: 1,
-    icon: 'wallet',
-    repeatable: false,
-  },
-  {
-    id: 'first_generation',
-    category: 'onboarding',
-    title: 'First Creation',
-    description: 'Generate your first AI video',
-    loarReward: 100,
-    targetCount: 1,
-    icon: 'video',
-    repeatable: false,
-  },
-  {
-    id: 'first_universe',
-    category: 'onboarding',
-    title: 'World Builder',
-    description: 'Create your first cinematic universe',
-    loarReward: 200,
-    targetCount: 1,
-    icon: 'globe',
-    repeatable: false,
-  },
-  {
-    id: 'first_character',
-    category: 'onboarding',
-    title: 'Character Creator',
-    description: 'Generate your first character',
-    loarReward: 75,
-    targetCount: 1,
-    icon: 'user',
-    repeatable: false,
-  },
-  {
-    id: 'complete_profile',
-    category: 'onboarding',
-    title: 'Set Up Profile',
-    description: 'Complete your user profile',
-    loarReward: 50,
-    targetCount: 1,
-    icon: 'edit',
-    repeatable: false,
-  },
-
-  // ── Engagement ──────────────────────────────────────────────────
-  {
-    id: 'daily_generation',
-    category: 'engagement',
-    title: 'Daily Creator',
-    description: 'Generate a video today',
-    loarReward: 10,
-    targetCount: 1,
-    icon: 'calendar',
-    repeatable: true,
-    repeatCooldownHours: 24,
-  },
-  {
-    id: 'generate_5_videos',
-    category: 'engagement',
-    title: 'Video Streak',
-    description: 'Generate 5 videos',
-    loarReward: 50,
-    targetCount: 5,
-    icon: 'film',
-    repeatable: true,
-    repeatCooldownHours: 168, // weekly
-  },
-  {
-    id: 'share_content',
-    category: 'engagement',
-    title: 'Share the Story',
-    description: 'Share a creation publicly',
-    loarReward: 25,
-    targetCount: 1,
-    icon: 'share',
-    repeatable: true,
-    repeatCooldownHours: 24,
-  },
-  {
-    id: 'vote_governance',
-    category: 'engagement',
-    title: 'Voice of Canon',
-    description: 'Vote on a governance proposal',
-    loarReward: 30,
-    targetCount: 1,
-    icon: 'vote',
-    repeatable: true,
-    repeatCooldownHours: 24,
-  },
-
-  // ── Social ──────────────────────────────────────────────────────
-  {
-    id: 'invite_friend',
-    category: 'social',
-    title: 'Bring a Friend',
-    description: 'Invite a friend who connects their wallet',
-    loarReward: 100,
-    targetCount: 1,
-    icon: 'users',
-    repeatable: true,
-    repeatCooldownHours: 0, // no cooldown, per-invite
-  },
-  {
-    id: 'invite_5_friends',
-    category: 'social',
-    title: 'Squad Leader',
-    description: 'Invite 5 friends to the platform',
-    loarReward: 500,
-    targetCount: 5,
-    icon: 'crown',
-    repeatable: false,
-  },
-  {
-    id: 'collaborate',
-    category: 'social',
-    title: 'Collaborator',
-    description: "Contribute to someone else's universe",
-    loarReward: 50,
-    targetCount: 1,
-    icon: 'handshake',
-    repeatable: true,
-    repeatCooldownHours: 24,
-  },
-
-  // ── Power User ──────────────────────────────────────────────────
-  {
-    id: 'try_5_models',
-    category: 'power_user',
-    title: 'Model Explorer',
-    description: 'Generate videos with 5 different AI models',
-    loarReward: 200,
-    targetCount: 5,
-    icon: 'layers',
-    repeatable: false,
-  },
-  {
-    id: 'generate_100_videos',
-    category: 'power_user',
-    title: 'Production Studio',
-    description: 'Generate 100 videos total',
-    loarReward: 1000,
-    targetCount: 100,
-    icon: 'trophy',
-    repeatable: false,
-  },
-  {
-    id: 'smart_auto_10',
-    category: 'power_user',
-    title: 'Trust the Algorithm',
-    description: 'Use Smart Auto routing for 10 generations',
-    loarReward: 50,
-    targetCount: 10,
-    icon: 'cpu',
-    repeatable: false,
-  },
-  {
-    id: 'mint_nft',
-    category: 'power_user',
-    title: 'On-Chain Creator',
-    description: 'Mint your first content NFT',
-    loarReward: 150,
-    targetCount: 1,
-    icon: 'diamond',
-    repeatable: false,
-  },
-];
-
-const questsById = new Map(QUESTS.map((q) => [q.id, q]));
-
 // ── Router ────────────────────────────────────────────────────────────
 
 export const questsRouter = router({
@@ -300,9 +117,11 @@ export const questsRouter = router({
       });
     });
 
+    const tourStepsDone = countTourStepsDone(progressMap);
+
     return QUESTS.map((quest) => {
       const progress = progressMap.get(quest.id);
-      const currentCount = progress?.currentCount || 0;
+      const currentCount = quest.id === GRAND_TOUR_ID ? tourStepsDone : progress?.currentCount || 0;
       const isCompleted = currentCount >= quest.targetCount;
 
       // Check if repeatable quest is available again
@@ -314,7 +133,10 @@ export const questsRouter = router({
 
       return {
         ...quest,
-        currentCount,
+        // Display value: some trackers fire on every use (first_connect on
+        // each login), so the raw count can run far past the target.
+        currentCount: Math.min(currentCount, quest.targetCount),
+        claimed: !quest.repeatable && !!progress?.lastRewardAt,
         isCompleted: isCompleted && (!quest.repeatable || !availableAgain),
         isClaimable: isCompleted && (quest.repeatable ? availableAgain : !progress?.lastRewardAt),
         progressPercent: Math.min(100, Math.round((currentCount / quest.targetCount) * 100)),
@@ -374,6 +196,31 @@ export const questsRouter = router({
       if (!quest) throw new Error('Quest not found');
 
       const progressRef = questProgressCol().doc(`${ctx.user.uid}_${input.questId}`);
+
+      // The Grand Tour has no tracker: its count is the number of tour steps
+      // done. Store it so the claim transaction below reads it like any
+      // other quest. Steps never go backwards, so a stale count can't overpay.
+      if (quest.id === GRAND_TOUR_ID) {
+        const snap = await questProgressCol().where('userId', '==', ctx.user.uid).get();
+        const map = new Map<string, { currentCount: number; lastRewardAt: Date | null }>();
+        snap.docs.forEach((d) => {
+          const data = d.data();
+          map.set(data.questId, {
+            currentCount: data.currentCount || 0,
+            lastRewardAt: data.lastRewardAt?.toDate?.() || null,
+          });
+        });
+        await progressRef.set(
+          {
+            userId: ctx.user.uid,
+            questId: GRAND_TOUR_ID,
+            currentCount: countTourStepsDone(map),
+            updatedAt: new Date(),
+          },
+          { merge: true }
+        );
+      }
+
       const progressDoc = await progressRef.get();
 
       if (!progressDoc.exists) throw new Error('Quest not started');

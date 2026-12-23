@@ -8,7 +8,7 @@
  */
 import { parseAbiItem, getAddress } from 'viem';
 import { db } from '../firestore.js';
-import { runClaimedAggregateMutation } from '../idempotency.js';
+import { runClaimedAggregateMutation, writeCreationDoc } from '../idempotency.js';
 import {
   COLLECTIONS,
   scopedId,
@@ -82,7 +82,8 @@ const submissionCreated: Handler<typeof submissionCreatedEvent> = {
       finalizedAt: null,
       _event: ctx.envelope,
     };
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db.collection(COLLECTIONS.canonSubmissions).doc(scopedId(ctx.envelope.chainId, id)),
       doc
     );
@@ -143,7 +144,7 @@ const submissionAccepted: Handler<typeof submissionAcceptedEvent> = {
   event: 'SubmissionAccepted',
   abi: submissionAcceptedEvent,
   async run(ctx) {
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.canonSubmissions)
         .doc(scopedId(ctx.envelope.chainId, ctx.args.submissionId.toString())),
@@ -157,7 +158,7 @@ const submissionRejected: Handler<typeof submissionRejectedEvent> = {
   event: 'SubmissionRejected',
   abi: submissionRejectedEvent,
   async run(ctx) {
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.canonSubmissions)
         .doc(scopedId(ctx.envelope.chainId, ctx.args.submissionId.toString())),

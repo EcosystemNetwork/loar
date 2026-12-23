@@ -236,4 +236,165 @@ describe('fee_locker', () => {
     }
     expect(String(err)).to.match(/Unauthorized|ConstraintSeeds/);
   });
+
+  // ── W2: partial / per-recipient claims ────────────────────────────────
+
+  it('claim_to pays part of the balance to another recipient', async () => {
+    const recipient = Keypair.generate();
+    const recipientAta = (
+      await getOrCreateAssociatedTokenAccount(
+        provider.connection,
+        (admin as any).payer,
+        mint,
+        recipient.publicKey
+      )
+    ).address;
+    const before = await program.account.feeBalance.fetch(feeBalancePda);
+    const part = new BN((DEPOSIT_AMOUNT / 4n).toString());
+
+    await program.methods
+      .claimTo(part)
+      .accountsPartial({
+        feeOwner: feeOwner.publicKey,
+        mint,
+        vaultAuthority,
+        vaultAta,
+        destination: recipientAta,
+        feeBalance: feeBalancePda,
+        tokenProgram: TOKEN_PROGRAM_ID,
+      })
+      .signers([feeOwner])
+      .rpc();
+
+    const after = await program.account.feeBalance.fetch(feeBalancePda);
+    expect(before.amount.sub(after.amount).toString()).to.equal(part.toString());
+    const { getAccount } = await import('@solana/spl-token');
+    const got = await getAccount(provider.connection, recipientAta);
+    expect(got.amount.toString()).to.equal(part.toString());
+  });
+
+  it('claim_to rejects more than the balance', async () => {
+    const bal = await program.account.feeBalance.fetch(feeBalancePda);
+    let err: unknown;
+    try {
+      await program.methods
+        .claimTo(bal.amount.addn(1))
+        .accountsPartial({
+          feeOwner: feeOwner.publicKey,
+          mint,
+          vaultAuthority,
+          vaultAta,
+          destination: feeOwnerAta,
+          feeBalance: feeBalancePda,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .signers([feeOwner])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/InsufficientBalance/);
+  });
+
+  // ── W2: Token-2022 transfer-fee mint credits the received delta ──────
+
+  it('store_fees credits only what the vault received (Token-2022 transfer fee)', async () => {
+    const spl = await import('@solana/spl-token');
+    const { Transaction, sendAndConfirmTransaction } = await import('@solana/web3.js');
+    const payer = (admin as any).payer as Keypair;
+    const mintKp = Keypair.generate();
+    const FEE_BPS = 100; // 1%
+    const space = spl.getMintLen([spl.ExtensionType.TransferFeeConfig]);
+    const lamports = await provider.connection.getMinimumBalanceForRentExemption(space);
+    await sendAndConfirmTransaction(
+      provider.connection,
+      new Transaction().add(
+        SystemProgram.createAccount({
+          fromPubkey: payer.publicKey,
+          newAccountPubkey: mintKp.publicKey,
+          space,
+          lamports,
+          programId: spl.TOKEN_2022_PROGRAM_ID,
+        }),
+        spl.createInitializeTransferFeeConfigInstruction(
+          mintKp.publicKey,
+          payer.publicKey,
+          payer.publicKey,
+          FEE_BPS,
+          BigInt('18446744073709551615'),
+          spl.TOKEN_2022_PROGRAM_ID
+        ),
+        spl.createInitializeMintInstruction(
+          mintKp.publicKey,
+          DECIMALS,
+          payer.publicKey,
+          null,
+          spl.TOKEN_2022_PROGRAM_ID
+        )
+      ),
+      [payer, mintKp]
+    );
+    const feeMint = mintKp.publicKey;
+    const depAta = (
+      await spl.getOrCreateAssociatedTokenAccount(
+        provider.connection,
+        payer,
+        feeMint,
+        depositorKp.publicKey,
+        false,
+        undefined,
+        undefined,
+        spl.TOKEN_2022_PROGRAM_ID
+      )
+    ).address;
+    await spl.mintTo(
+      provider.connection,
+      payer,
+      feeMint,
+      depAta,
+      payer.publicKey,
+      Number(DEPOSIT_AMOUNT) * 2,
+      [],
+      undefined,
+      spl.TOKEN_2022_PROGRAM_ID
+    );
+    const [vAuth] = PublicKey.findProgramAddressSync(
+      [Buffer.from('fee_vault'), feeMint.toBuffer()],
+      program.programId
+    );
+    const vAta = spl.getAssociatedTokenAddressSync(feeMint, vAuth, true, spl.TOKEN_2022_PROGRAM_ID);
+    const [balPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from('fee_balance'), feeOwner.publicKey.toBuffer(), feeMint.toBuffer()],
+      program.programId
+    );
+
+    await program.methods
+      .storeFees(feeOwner.publicKey, new BN(DEPOSIT_AMOUNT.toString()))
+      .accountsPartial({
+        depositorSigner: depositorKp.publicKey,
+        config: configPda,
+        depositor: depositorPda,
+        mint: feeMint,
+        vaultAuthority: vAuth,
+        vaultAta: vAta,
+        depositorAta: depAta,
+        feeBalance: balPda,
+        tokenProgram: spl.TOKEN_2022_PROGRAM_ID,
+        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([depositorKp])
+      .rpc();
+
+    const vault = await spl.getAccount(
+      provider.connection,
+      vAta,
+      undefined,
+      spl.TOKEN_2022_PROGRAM_ID
+    );
+    const bal = await program.account.feeBalance.fetch(balPda);
+    const expected = DEPOSIT_AMOUNT - (DEPOSIT_AMOUNT * BigInt(FEE_BPS)) / 10_000n;
+    expect(vault.amount.toString()).to.equal(expected.toString());
+    expect(bal.amount.toString()).to.equal(vault.amount.toString());
+  });
 });

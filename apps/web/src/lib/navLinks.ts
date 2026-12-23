@@ -70,6 +70,7 @@ export const accountGroups: NavGroup[] = [
     links: [
       { to: '/dashboard', label: 'Dashboard' },
       { to: '/my-works', label: 'My Works' },
+      { to: '/quests', label: 'Quests' },
       { to: '/notifications', label: 'Notifications' },
       { to: '/dashboard/personas', label: 'My Personas' },
       { to: '/marketplace/likeness/my-listings', label: 'My Likeness Listings' },

@@ -76,10 +76,7 @@ export function createGateway(options: GatewayOptions): GatewayListener {
   const registerLimit = createRateLimiter({ windowMs: 60 * 60_000, max: 10 });
   const callbackLimit = createRateLimiter({ windowMs: 60_000, max: 30 });
 
-  const sseTransports = new Map<
-    string,
-    { transport: SSEServerTransport; walletAddress: string; close: () => Promise<void> }
-  >();
+  const sseTransports = new Map<string, SseEntry>();
 
   const streamable = createStreamableEndpoint({
     wwwAuthenticate: wwwAuthenticate(options.issuer, '/mcp'),
@@ -154,7 +151,7 @@ export function createGateway(options: GatewayOptions): GatewayListener {
         return handleSse(req, res, options, sessions, oauthState, fetchImpl, sseTransports);
       }
       if (req.method === 'POST' && url.pathname === '/messages') {
-        return handleMessages(req, res, url, sseTransports);
+        return handleMessages(req, res, url, sseTransports, options, oauthState);
       }
       if (req.method === 'GET' && url.pathname === '/health') {
         return json(res, 200, {
@@ -181,6 +178,35 @@ export function createGateway(options: GatewayOptions): GatewayListener {
 
 function wwwAuthenticate(issuer: string, resourcePath: string): string {
   return `Bearer realm="${issuer}", resource_metadata="${issuer}/.well-known/oauth-protected-resource${resourcePath}"`;
+}
+
+type SseEntry = {
+  transport: SSEServerTransport;
+  /** `${wallet}:${scope}` of the bearer that opened the stream. */
+  walletAddress: string;
+  grantId: string;
+  jti: string;
+  close: () => Promise<void>;
+};
+
+/**
+ * Live bearer check without minting a LOAR key: signature + expiry
+ * (jwtVerify), then grant and jti revocation. Used on every POST /messages so
+ * an SSE session can't outlive its token.
+ */
+async function verifyLiveBearer(req: http.IncomingMessage, oauthState: OAuthState) {
+  const header = req.headers.authorization ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!token) return null;
+  const payload = await verifyAccessToken(token);
+  if (!payload?.sub) return null;
+  if (payload.grantId && (await oauthState.isGrantRevoked(payload.grantId))) return null;
+  if (payload.jti && (await oauthState.isJtiRevoked(payload.jti))) return null;
+  return {
+    ownerKey: `${payload.sub.toLowerCase()}:${payload.scope || 'mcp'}`,
+    grantId: payload.grantId,
+    jti: payload.jti,
+  };
 }
 
 async function authenticateBearer(
@@ -687,13 +713,13 @@ async function handleSse(
   sessions: SessionStore,
   oauthState: OAuthState,
   fetchImpl: typeof fetch,
-  transports: Map<
-    string,
-    { transport: SSEServerTransport; walletAddress: string; close: () => Promise<void> }
-  >
+  transports: Map<string, SseEntry>
 ) {
-  const principal = await authenticateBearer(req, options, sessions, oauthState, fetchImpl);
-  if (!principal) {
+  const live = await verifyLiveBearer(req, oauthState);
+  const principal = live
+    ? await authenticateBearer(req, options, sessions, oauthState, fetchImpl)
+    : null;
+  if (!principal || !live) {
     res
       .writeHead(401, {
         'Content-Type': 'application/json',
@@ -714,6 +740,8 @@ async function handleSse(
   transports.set(transport.sessionId, {
     transport,
     walletAddress: principal.ownerKey,
+    grantId: live.grantId,
+    jti: live.jti,
     close,
   });
   req.on('close', () => void close());
@@ -723,14 +751,35 @@ async function handleMessages(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   url: URL,
-  transports: Map<
-    string,
-    { transport: SSEServerTransport; walletAddress: string; close: () => Promise<void> }
-  >
+  transports: Map<string, SseEntry>,
+  options: GatewayOptions,
+  oauthState: OAuthState
 ) {
+  const unauthorized = () =>
+    res
+      .writeHead(401, {
+        'Content-Type': 'application/json',
+        'WWW-Authenticate': wwwAuthenticate(options.issuer, '/sse'),
+      })
+      .end(JSON.stringify({ error: 'invalid_token' }));
+
+  // Authenticate before touching the session so an unauthenticated caller
+  // learns nothing about which session ids exist.
+  const live = await verifyLiveBearer(req, oauthState);
+  if (!live) return unauthorized();
   const sessionId = url.searchParams.get('sessionId');
   const entry = sessionId ? transports.get(sessionId) : undefined;
-  if (!entry) return json(res, 404, { error: 'unknown sessionId' });
+  if (!entry || entry.walletAddress !== live.ownerKey) {
+    return json(res, 404, { error: 'unknown sessionId' });
+  }
+  // The token that opened the stream was revoked: end the session itself.
+  if (
+    (entry.grantId && (await oauthState.isGrantRevoked(entry.grantId))) ||
+    (entry.jti && (await oauthState.isJtiRevoked(entry.jti)))
+  ) {
+    await entry.close();
+    return unauthorized();
+  }
   const body = await readBody(req);
   const { PassThrough } = await import('node:stream');
   const replay = new PassThrough();

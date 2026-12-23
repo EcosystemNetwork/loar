@@ -16,6 +16,7 @@ import {
   promoteNotebookEntry,
 } from './notebook.handlers';
 import { universeAddressSchema as universeAddress } from '../../lib/universe-address-schema';
+import { trackQuests } from '../../services/quest-tracker';
 const entityKindSchema = z.enum(ENTITY_KINDS);
 
 async function assertOwner(entryId: string, caller?: string) {
@@ -48,6 +49,7 @@ export const notebookRouter = router({
         },
         ctx.user.address
       );
+      trackQuests(ctx.user.uid, [{ questId: 'first_notebook' }]);
       return { success: true, entry };
     }),
 

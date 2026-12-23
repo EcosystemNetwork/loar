@@ -4,7 +4,7 @@
  * v1 surface: `routeWithSplits` + read Splits config. Setting splits is a
  * creator-side flow that runs through other server routes; not wrapped here.
  *
- * Required env: SPLIT_ROUTER_PROGRAM_ID + Circle Solana DCW.
+ * Required env: SPLIT_ROUTER_PROGRAM_ID + RIGHTS_PROGRAM_ID + Circle Solana DCW.
  */
 import { PublicKey, type Connection } from '@solana/web3.js';
 import {
@@ -22,12 +22,22 @@ import {
 } from './circle-solana';
 
 export function isSolanaSplitRouterConfigured(): boolean {
-  return !!(isCircleSolanaConfigured() && process.env.SPLIT_ROUTER_PROGRAM_ID);
+  return !!(
+    isCircleSolanaConfigured() &&
+    process.env.SPLIT_ROUTER_PROGRAM_ID &&
+    process.env.RIGHTS_PROGRAM_ID
+  );
 }
 
 function splitRouterProgramId(): PublicKey {
   const id = process.env.SPLIT_ROUTER_PROGRAM_ID;
   if (!id) throw new Error('SPLIT_ROUTER_PROGRAM_ID is not set');
+  return new PublicKey(id);
+}
+
+function rightsProgramId(): PublicKey {
+  const id = process.env.RIGHTS_PROGRAM_ID;
+  if (!id) throw new Error('RIGHTS_PROGRAM_ID is not set');
   return new PublicKey(id);
 }
 
@@ -86,6 +96,7 @@ export async function routeWithSplits(args: RouteWithSplitsArgs): Promise<RouteW
 
   const ix = buildRouteWithSplitsIx({
     programId,
+    rightsProgramId: rightsProgramId(),
     payer,
     entityHash: args.entityHash,
     treasury,

@@ -23,6 +23,7 @@ import {
   planStoryAction,
   resolveAndSynthesizeCharacterVoice,
 } from '../../services/loar-director';
+import { trackQuests } from '../../services/quest-tracker';
 
 const voiceInputSchema = z
   .object({
@@ -195,6 +196,7 @@ export const directorRouter = router({
         },
       });
 
+      trackQuests(ctx.user.uid, [{ questId: 'talk_to_character' }]);
       return {
         transcript,
         spokenResponse: result.answer,

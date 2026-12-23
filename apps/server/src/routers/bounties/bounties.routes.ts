@@ -9,6 +9,22 @@ import { TRPCError } from '@trpc/server';
 import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
 import { db, firebaseAvailable } from '../../lib/firebase';
 import { resolveActingUid, recordAgentCommission } from '../../services/agentAuth';
+import {
+  MAX_BOUNTY_REWARD_LOAR,
+  verifyBountyEscrow,
+  verifyBountySettlement,
+} from '../../services/bounty-settlement';
+
+/** Firestore gRPC ALREADY_EXISTS — a deterministic side-effect doc was written earlier. */
+const ALREADY_EXISTS = 6;
+async function createOnce(ref: FirebaseFirestore.DocumentReference, data: object): Promise<void> {
+  try {
+    await ref.create(data);
+  } catch (err) {
+    if ((err as { code?: number })?.code === ALREADY_EXISTS) return;
+    throw err;
+  }
+}
 
 const getBountiesCol = () => (firebaseAvailable ? db.collection('bounties') : null);
 const getBountySubmissionsCol = () =>
@@ -81,7 +97,7 @@ export const bountiesRouter = router({
     .input(
       z.object({
         universeId: z.string().optional(), // null = platform-wide
-        reward: z.number().min(10), // $LOAR amount
+        reward: z.number().min(10).max(MAX_BOUNTY_REWARD_LOAR), // $LOAR amount
         title: z.string().min(5).max(200),
         description: z.string().min(20).max(5000),
         contentType: z.enum([
@@ -96,6 +112,7 @@ export const bountiesRouter = router({
         ]),
         deadlineDays: z.number().min(1).max(365),
         txHash: z.string().optional(), // on-chain tx hash for $LOAR lock
+        chainId: z.number().int().positive().optional(),
         onBehalfOfUid: z.string().optional(),
       })
     )
@@ -105,6 +122,29 @@ export const bountiesRouter = router({
         throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Bounties not available' });
 
       const { actingUid } = await resolveActingUid(ctx.user.uid, input.onBehalfOfUid, 'bounties');
+
+      // A tx hash is only recorded once it proves the reward is escrowed in
+      // StoryBounties by the caller's wallet. Unverified bounties stay
+      // off-chain only and never trigger canon/licensing/commission writes.
+      let escrow: Awaited<ReturnType<typeof verifyBountyEscrow>> | null = null;
+      if (input.txHash) {
+        if (!ctx.user.address)
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'A wallet is required to escrow' });
+        try {
+          escrow = await verifyBountyEscrow({
+            txHash: input.txHash,
+            chainId: input.chainId,
+            callerUid: ctx.user.uid,
+            posterAddress: ctx.user.address,
+            rewardLoar: input.reward,
+          });
+        } catch (err) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: err instanceof Error ? err.message : 'Escrow verification failed',
+          });
+        }
+      }
 
       const now = new Date();
       const deadline = new Date(now.getTime() + input.deadlineDays * 86400 * 1000);
@@ -121,7 +161,11 @@ export const bountiesRouter = router({
         status: 'open',
         claimedBy: null,
         submissionCount: 0,
-        txHash: input.txHash || null,
+        txHash: escrow ? input.txHash!.toLowerCase() : null,
+        escrowVerified: !!escrow,
+        onChainBountyId: escrow?.onChainBountyId ?? null,
+        onChainRewardWei: escrow?.rewardWei ?? null,
+        chainId: escrow?.chainId ?? null,
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
       };
@@ -198,7 +242,7 @@ export const bountiesRouter = router({
       z.object({
         bountyId: z.string(),
         submissionId: z.string(),
-        txHash: z.string().optional(), // on-chain award tx
+        txHash: z.string().optional(), // on-chain awardBounty tx
         autoCanonize: z.boolean().default(true),
         onBehalfOfUid: z.string().optional(),
       })
@@ -215,137 +259,190 @@ export const bountiesRouter = router({
         'bounties'
       );
 
-      const bountyDoc = await bountiesCol.doc(input.bountyId).get();
-      if (!bountyDoc.exists)
-        throw new TRPCError({ code: 'NOT_FOUND', message: 'Bounty not found' });
-      const bounty = bountyDoc.data()!;
-      if (bounty.posterUid !== actingUid)
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only poster can award' });
-      if (bounty.status !== 'open')
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Bounty not open' });
+      const bountyRef = bountiesCol.doc(input.bountyId);
+      const subRef = subsCol.doc(input.submissionId);
 
-      const subDoc = await subsCol.doc(input.submissionId).get();
-      if (!subDoc.exists)
-        throw new TRPCError({ code: 'NOT_FOUND', message: 'Submission not found' });
-      const submission = subDoc.data()!;
+      /** Every precondition, re-run inside the transaction against fresh reads. */
+      const assertAwardable = (
+        bountySnap: FirebaseFirestore.DocumentSnapshot,
+        subSnap: FirebaseFirestore.DocumentSnapshot
+      ) => {
+        if (!bountySnap.exists)
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Bounty not found' });
+        const bounty = bountySnap.data()!;
+        if (bounty.posterUid !== actingUid)
+          throw new TRPCError({ code: 'FORBIDDEN', message: 'Only poster can award' });
+        if (bounty.status !== 'open')
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Bounty not open' });
+        if (!subSnap.exists)
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Submission not found' });
+        const submission = subSnap.data()!;
+        // bounties.submissions is public, so submission ids are known to every
+        // poster: bind the submission to THIS bounty and to a fresh state.
+        if (submission.bountyId !== input.bountyId)
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Submission does not belong to this bounty',
+          });
+        if (submission.status !== 'pending')
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Submission is not pending' });
+        return { bounty, submission };
+      };
+
+      // Cheap pre-check so an invalid request never burns the award tx hash.
+      const pre = assertAwardable(await bountyRef.get(), await subRef.get());
+
+      // Settlement: only escrow-verified bounties can produce value side
+      // effects, and only once the payout to this submitter is proven on-chain.
+      let settlement: Awaited<ReturnType<typeof verifyBountySettlement>> | null = null;
+      if (pre.bounty.escrowVerified && pre.bounty.onChainBountyId != null) {
+        if (!input.txHash)
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'This bounty is escrowed on-chain; submit the awardBounty transaction hash',
+          });
+        if (!pre.submission.submitter)
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Submitter has no wallet address' });
+        try {
+          settlement = await verifyBountySettlement({
+            txHash: input.txHash,
+            chainId: pre.bounty.chainId ?? undefined,
+            callerUid: ctx.user.uid,
+            bountyId: input.bountyId,
+            onChainBountyId: String(pre.bounty.onChainBountyId),
+            winnerAddress: pre.submission.submitter,
+          });
+        } catch (err) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: err instanceof Error ? err.message : 'Settlement verification failed',
+          });
+        }
+      }
+      const awardTxHash = settlement ? input.txHash!.toLowerCase() : null;
 
       const now = new Date();
-      await bountiesCol.doc(input.bountyId).update({
-        status: 'claimed',
-        claimedBy: submission.submitter,
-        winningSubmissionId: input.submissionId,
-        awardTxHash: input.txHash || null,
-        updatedAt: now.toISOString(),
+      const { bounty, submission } = await db.runTransaction(async (t) => {
+        const [bSnap, sSnap] = await Promise.all([t.get(bountyRef), t.get(subRef)]);
+        const fresh = assertAwardable(bSnap, sSnap);
+        t.update(bountyRef, {
+          status: 'claimed',
+          claimedBy: fresh.submission.submitter,
+          winningSubmissionId: input.submissionId,
+          awardTxHash,
+          settlementVerified: !!settlement,
+          updatedAt: now.toISOString(),
+        });
+        t.update(subRef, { status: 'accepted', acceptedAt: now.toISOString() });
+        return fresh;
       });
 
-      await subsCol.doc(input.submissionId).update({
-        status: 'accepted',
-        acceptedAt: now.toISOString(),
-      });
+      if (!settlement) {
+        // Off-chain-only award: winner recorded, no canon / licensing / revenue
+        // / commission writes without a verified on-chain payout.
+        return {
+          success: true,
+          settlementVerified: false,
+          canonSubmissionId: null,
+          contentRegistrationId: null,
+          contentDealId: null,
+        };
+      }
+
+      // Downstream writes use deterministic ids + create(), so a retry or a
+      // concurrent duplicate can never write a second canon/deal/revenue row.
+      const effectId = `bounty-${input.bountyId}`;
+      const rewardWei = settlement.grossRewardWei;
 
       // Auto-canonize: owner-paid work skips the public vote and lands in canon directly.
       let canonSubmissionId: string | null = null;
       if (input.autoCanonize && bounty.universeId) {
         try {
-          const submissionsCol = firebaseAvailable ? db.collection('canonSubmissions') : null;
-          if (submissionsCol) {
-            const canonRef = await submissionsCol.add({
-              universeId: bounty.universeId,
-              universeToken: bounty.universeToken || null,
-              submissionType: bountyContentTypeToCanonType(bounty.contentType),
-              title: bounty.title,
-              description: bounty.description,
-              contentHash: submission.contentHash || null,
-              metadataURI: submission.contentUrl,
-              mediaUrl: submission.contentUrl,
-              onChainSubmissionId: null,
-              creatorUid: submission.submitterUid,
-              creatorAddress: submission.submitter,
-              status: 'ACCEPTED',
-              votesFor: 0,
-              votesAgainst: 0,
-              voterCount: 0,
-              votingDeadline: now,
-              acceptedAt: now,
-              originatedFrom: `bounty:${input.bountyId}`,
-              createdAt: now,
-              updatedAt: now,
-            });
-            canonSubmissionId = canonRef.id;
-            await subsCol.doc(input.submissionId).update({ canonSubmissionId });
+          const canonRef = db.collection('canonSubmissions').doc(effectId);
+          await createOnce(canonRef, {
+            universeId: bounty.universeId,
+            universeToken: bounty.universeToken || null,
+            submissionType: bountyContentTypeToCanonType(bounty.contentType),
+            title: bounty.title,
+            description: bounty.description,
+            contentHash: submission.contentHash || null,
+            metadataURI: submission.contentUrl,
+            mediaUrl: submission.contentUrl,
+            onChainSubmissionId: null,
+            creatorUid: submission.submitterUid,
+            creatorAddress: submission.submitter,
+            status: 'ACCEPTED',
+            votesFor: 0,
+            votesAgainst: 0,
+            voterCount: 0,
+            votingDeadline: now,
+            acceptedAt: now,
+            originatedFrom: `bounty:${input.bountyId}`,
+            createdAt: now,
+            updatedAt: now,
+          });
+          canonSubmissionId = canonRef.id;
+          await subRef.update({ canonSubmissionId });
 
-            // Audit log entry — bounty award → auto-canonized
-            if (firebaseAvailable) {
-              await db
-                .collection('contentAuditLog')
-                .add({
-                  action: 'bounty.awarded.canonized',
-                  bountyId: input.bountyId,
-                  submissionId: input.submissionId,
-                  canonSubmissionId,
-                  universeId: bounty.universeId,
-                  posterUid: bounty.posterUid,
-                  submitterUid: submission.submitterUid,
-                  actingUid,
-                  rewardLoar: bounty.reward,
-                  txHash: input.txHash || null,
-                  createdAt: now,
-                })
-                .catch((err) => console.error('Audit log write failed:', err));
-            }
-          }
+          await createOnce(db.collection('contentAuditLog').doc(`${effectId}-canonized`), {
+            action: 'bounty.awarded.canonized',
+            bountyId: input.bountyId,
+            submissionId: input.submissionId,
+            canonSubmissionId,
+            universeId: bounty.universeId,
+            posterUid: bounty.posterUid,
+            submitterUid: submission.submitterUid,
+            actingUid,
+            rewardLoarWei: rewardWei,
+            txHash: awardTxHash,
+            createdAt: now,
+          }).catch((err) => console.error('Audit log write failed:', err));
         } catch (err) {
           // Don't fail the award just because canonization failed; log and continue.
           console.error('Auto-canonize on bounty award failed:', err);
         }
       }
 
-      // B3: ContentLicensing record for the bounty-awarded work. Awarded
-      // bounties produce derivative content that the universe owner has
-      // effectively purchased — the licensor is the creator, the licensee
-      // is the bounty poster (universe owner), royaltyBps=0 (paid in $LOAR
-      // upfront, no ongoing royalty). Best-effort; failure does not unwind
-      // the award.
+      // B3: ContentLicensing record for the bounty-awarded work. The licensor
+      // is the creator, the licensee is the bounty poster, royaltyBps=0 (paid
+      // in $LOAR upfront). Amounts come from the verified BountyClaimed event.
       let contentRegistrationId: string | null = null;
       let contentDealId: string | null = null;
-      if (firebaseAvailable && submission.contentHash) {
+      if (submission.contentHash) {
         try {
-          const rewardLoarWei = (
-            BigInt(Math.floor(Number(bounty.reward || 0))) * BigInt(1e18)
-          ).toString();
-
-          const registration = {
+          const regRef = db.collection('contentRegistrations').doc(effectId);
+          await createOnce(regRef, {
             contentHash: submission.contentHash,
             contentId: null, // bounty submissions don't have a content doc id yet
             universeId: bounty.universeId,
-            buyPrice: rewardLoarWei,
+            buyPrice: rewardWei,
             rentPricePerDay: '0',
-            licenseFee: rewardLoarWei,
+            licenseFee: rewardWei,
             licenseRoyaltyBps: 0,
             title: bounty.title,
             description: bounty.description,
             mediaType: bounty.contentType || null,
-            txHash: input.txHash || null,
+            txHash: awardTxHash,
             creatorUid: submission.submitterUid,
             creatorAddress: submission.submitter || null,
             splitEntityHash: null,
             active: true,
             totalSales: 1,
-            totalRevenue: rewardLoarWei,
+            totalRevenue: rewardWei,
             originatedFrom: `bounty:${input.bountyId}`,
             createdAt: now,
             updatedAt: now,
-          };
-          const regRef = await db.collection('contentRegistrations').add(registration);
+          });
           contentRegistrationId = regRef.id;
 
-          const deal = {
+          const dealRef = db.collection('contentDeals').doc(effectId);
+          await createOnce(dealRef, {
             contentHash: submission.contentHash,
             registrationId: regRef.id,
             dealType: 'LICENSE' as const,
-            pricePaid: rewardLoarWei,
+            pricePaid: rewardWei,
             durationDays: null,
-            txHash: input.txHash || null,
+            txHash: awardTxHash,
             buyerUid: bounty.posterUid,
             buyerAddress: bounty.poster || null,
             sellerUid: submission.submitterUid,
@@ -355,35 +452,42 @@ export const bountiesRouter = router({
             status: 'ACTIVE' as const,
             originatedFrom: `bounty:${input.bountyId}`,
             createdAt: now,
-          };
-          const dealRef = await db.collection('contentDeals').add(deal);
+          });
           contentDealId = dealRef.id;
 
-          await subsCol.doc(input.submissionId).update({ contentRegistrationId, contentDealId });
+          await subRef.update({ contentRegistrationId, contentDealId });
         } catch (err) {
           console.error('[bounties.award] ContentLicensing record failed:', err);
         }
       }
 
-      // Record talent-agent commission when an agent posted/awarded on behalf
-      // of the universe owner. Commission is taken off the bounty reward
-      // (denominated in $LOAR — convert to 18-decimal wei for the ledger).
-      if (agentContract && bounty.reward) {
-        const rewardWei = (BigInt(Math.floor(Number(bounty.reward))) * BigInt(1e18)).toString();
-        recordAgentCommission({
-          agentContractId: agentContract.id,
-          agentUid: ctx.user.uid,
-          creatorUid: actingUid,
-          sourceType: 'collab',
-          sourceId: `bounty:${input.bountyId}`,
-          grossAmountWei: rewardWei,
-          commissionBps: agentContract.commissionBps,
-          txHash: input.txHash,
-        }).catch(() => {});
+      // Talent-agent commission, once per bounty: the marker doc is created
+      // first so a retry can't append a second ledger entry.
+      if (agentContract) {
+        try {
+          await db
+            .collection('agentCommissionSources')
+            .doc(effectId)
+            .create({ agentContractId: agentContract.id, createdAt: now });
+          recordAgentCommission({
+            agentContractId: agentContract.id,
+            agentUid: ctx.user.uid,
+            creatorUid: actingUid,
+            sourceType: 'collab',
+            sourceId: `bounty:${input.bountyId}`,
+            grossAmountWei: rewardWei,
+            commissionBps: agentContract.commissionBps,
+            txHash: awardTxHash ?? undefined,
+          }).catch(() => {});
+        } catch (err) {
+          if ((err as { code?: number })?.code !== ALREADY_EXISTS)
+            console.error('[bounties.award] commission marker failed:', err);
+        }
       }
 
       return {
         success: true,
+        settlementVerified: true,
         canonSubmissionId,
         contentRegistrationId,
         contentDealId,

@@ -292,17 +292,16 @@ app.route('/api/x402', x402Routes);
 // signed gateway URL they can use directly. Public, rate-limited by shared
 // IP bucket below.
 const { ipfsRoutes } = await import('./routes/ipfs');
-app.use('/api/ipfs/*', rateLimiter({ windowMs: 60_000, max: 120, name: 'ipfs' }));
-// /gateway-config hands back the raw dedicated-gateway token in the clear
-// (by design — see the route's own doc comment) so a client can compose
-// dedicated-gateway URLs synchronously. Unlike /resolve, whose exposure is
-// capped per request (one CID per call), a single successful call here
-// yields a reusable credential good against *.mypinata.cloud directly,
-// bypassing this server (and its rate limits) entirely. Priming happens once
-// per session/app-launch and the result is cached client-side (localStorage
-// / AsyncStorage), so legitimate traffic never needs more than a handful of
-// calls per IP per window — a much tighter bucket than the shared /api/ipfs/*
-// one raises the bar on scraping the token without affecting real clients.
+// The content proxy serves every IPFS asset on a media-heavy page, so it gets
+// its own larger bucket; resolve/gateway-config keep the 120/min one.
+const ipfsLimiter = rateLimiter({ windowMs: 60_000, max: 120, name: 'ipfs' });
+const ipfsProxyLimiter = rateLimiter({ windowMs: 60_000, max: 600, name: 'ipfs-proxy' });
+app.use('/api/ipfs/*', (c, next) =>
+  c.req.path.startsWith('/api/ipfs/proxy/') ? ipfsProxyLimiter(c, next) : ipfsLimiter(c, next)
+);
+// /gateway-config no longer returns PINATA_GATEWAY_TOKEN (clients get the
+// /api/ipfs/proxy base instead); it is primed once per session, so a tight
+// bucket still costs real clients nothing.
 app.use(
   '/api/ipfs/gateway-config',
   rateLimiter({ windowMs: 60_000, max: 10, name: 'ipfs-gateway-config' })

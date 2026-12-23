@@ -137,15 +137,23 @@
       "type": "t_uint16"
     },
     {
-      "astId": 4284,
+      "astId": 4357,
+      "contract": "src/revenue/LaunchpadStaking.sol:LaunchpadStaking",
+      "label": "rewardDust",
+      "offset": 0,
+      "slot": "17",
+      "type": "t_mapping(t_uint256,t_uint256)"
+    },
+    {
+      "astId": 4362,
       "contract": "src/revenue/LaunchpadStaking.sol:LaunchpadStaking",
       "label": "__gap",
       "offset": 0,
-      "slot": "17",
-      "type": "t_array(t_uint256)45_storage"
+      "slot": "18",
+      "type": "t_array(t_uint256)44_storage"
     },
     {
-      "astId": 208,
+      "astId": 216,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initialized",
       "offset": 0,
@@ -153,7 +161,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_uint64"
     },
     {
-      "astId": 209,
+      "astId": 217,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initializing",
       "offset": 8,
@@ -161,7 +169,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_bool"
     },
     {
-      "astId": 210,
+      "astId": 218,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/access/OwnableUpgradeable.sol:OwnableUpgradeable",
       "label": "openzeppelin.storage.Ownable._owner",
       "offset": 0,
@@ -169,7 +177,7 @@
       "type": "erc7201(openzeppelin.storage.Ownable)::t_address"
     },
     {
-      "astId": 212,
+      "astId": 220,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
       "label": "openzeppelin.storage.ReentrancyGuard._status",
       "offset": 0,
@@ -177,7 +185,7 @@
       "type": "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256"
     },
     {
-      "astId": 211,
+      "astId": 219,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/PausableUpgradeable.sol:PausableUpgradeable",
       "label": "openzeppelin.storage.Pausable._paused",
       "offset": 0,
@@ -216,10 +224,10 @@
       "label": "address",
       "numberOfBytes": "20"
     },
-    "t_array(t_uint256)45_storage": {
+    "t_array(t_uint256)44_storage": {
       "encoding": "inplace",
-      "label": "uint256[45]",
-      "numberOfBytes": "1440",
+      "label": "uint256[44]",
+      "numberOfBytes": "1408",
       "base": "t_uint256"
     },
     "t_bool": {

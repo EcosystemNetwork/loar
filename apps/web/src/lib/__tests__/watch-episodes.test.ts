@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildWatchEpisodes, startEpisode } from '../watch-episodes';
+import { buildWatchEpisodes, railOrder, startEpisode } from '../watch-episodes';
 
 const universeId = '0x6c3ae0be32a7200f73ba59f1fe95ed9e06d15abe';
 
@@ -92,5 +92,41 @@ describe('buildWatchEpisodes', () => {
     });
 
     expect(rail.map((ep) => ep.id).sort()).toEqual([`${universeId}:9`, 'ep-1'].sort());
+  });
+});
+
+describe('railOrder', () => {
+  // Orange Pills: curated episodes with no source node arrive in API order.
+  const shuffled = [4, 8, undefined, 1, 3, 2].map((n) => ({
+    id: n ? `ep-${n}` : 'pilot',
+    title: n ? `Ep ${n}` : 'Pilot',
+    episodeNumber: n,
+    clips: [{ videoUrl: `ipfs://ep${n ?? 0}` }],
+  }));
+
+  it('orders curated episodes by episode number, unnumbered last', () => {
+    const rail = railOrder(buildWatchEpisodes({ universeId, fsEpisodes: shuffled }));
+    expect(rail.map((ep) => ep.fsEpisodeId)).toEqual([
+      'ep-1',
+      'ep-2',
+      'ep-3',
+      'ep-4',
+      'ep-8',
+      'pilot',
+    ]);
+    expect(startEpisode(rail)?.fsEpisodeId).toBe('ep-1');
+  });
+
+  it('keeps the animated lane ahead of realistic episodes', () => {
+    const rail = railOrder(
+      buildWatchEpisodes({
+        universeId,
+        fsEpisodes: [
+          { id: 'real-1', episodeNumber: 1, clips: [{ videoUrl: 'ipfs://r1' }] },
+          { id: 'anim-2', episodeNumber: 2, style: 'animated', clips: [{ videoUrl: 'ipfs://a2' }] },
+        ],
+      })
+    );
+    expect(rail.map((ep) => ep.fsEpisodeId)).toEqual(['anim-2', 'real-1']);
   });
 });

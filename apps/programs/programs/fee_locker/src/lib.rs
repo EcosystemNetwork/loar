@@ -8,6 +8,7 @@
 //! - `store_fees(fee_owner, amount)` — depositor transfers SPL tokens in;
 //!   `FeeBalance` PDA per (owner, mint) accumulates the amount.
 //! - `claim()` — owner pulls their entire balance for a mint from the vault
+//! - `claim_to(amount)` — owner pulls part of it to any token account of the mint
 //! - `available_fees` view is just a `FeeBalance.amount` read off-chain.
 //! - Admin: pause + two-step transfer.
 //!
@@ -111,6 +112,11 @@ pub mod fee_locker {
             FeeLockerError::NotActiveDepositor
         );
 
+        // W2: credit what the vault actually received. A Token-2022 mint with
+        // a transfer-fee extension delivers less than `amount`; crediting the
+        // gross amount made the vault insolvent and the last claimer's full
+        // claim fail forever.
+        let before = ctx.accounts.vault_ata.amount;
         token_interface::transfer_checked(
             CpiContext::new(
                 ctx.accounts.token_program.to_account_info(),
@@ -124,6 +130,15 @@ pub mod fee_locker {
             amount,
             ctx.accounts.mint.decimals,
         )?;
+        ctx.accounts.vault_ata.reload()?;
+        let received = ctx
+            .accounts
+            .vault_ata
+            .amount
+            .checked_sub(before)
+            .ok_or(FeeLockerError::MathOverflow)?;
+        require!(received > 0, FeeLockerError::ZeroAmount);
+        let amount = received;
 
         let bal = &mut ctx.accounts.fee_balance;
         if bal.fee_owner == Pubkey::default() {
@@ -152,46 +167,38 @@ pub mod fee_locker {
 
     /// Owner claims their accrued fees for `mint`. Pulls full balance.
     pub fn claim(ctx: Context<Claim>) -> Result<()> {
-        let bal = &mut ctx.accounts.fee_balance;
-        require!(
-            bal.fee_owner == ctx.accounts.fee_owner.key(),
-            FeeLockerError::Unauthorized
-        );
-        let amount = bal.amount;
-        require!(amount > 0, FeeLockerError::NothingToClaim);
-
-        let mint_key = ctx.accounts.mint.key();
-        let bump = ctx.bumps.vault_authority;
-        let seeds: &[&[u8]] = &[VAULT_SEED, mint_key.as_ref(), &[bump]];
-        let signer_seeds: &[&[&[u8]]] = &[seeds];
-
-        token_interface::transfer_checked(
-            CpiContext::new_with_signer(
-                ctx.accounts.token_program.to_account_info(),
-                TransferChecked {
-                    from: ctx.accounts.vault_ata.to_account_info(),
-                    mint: ctx.accounts.mint.to_account_info(),
-                    to: ctx.accounts.fee_owner_ata.to_account_info(),
-                    authority: ctx.accounts.vault_authority.to_account_info(),
-                },
-                signer_seeds,
-            ),
+        let amount = ctx.accounts.fee_balance.amount;
+        let mint_bump = ctx.bumps.vault_authority;
+        pay_out(
+            &mut ctx.accounts.fee_balance,
+            ctx.accounts.fee_owner.key(),
             amount,
-            ctx.accounts.mint.decimals,
-        )?;
+            &ctx.accounts.mint,
+            &ctx.accounts.vault_authority,
+            mint_bump,
+            &ctx.accounts.vault_ata,
+            ctx.accounts.fee_owner_ata.to_account_info(),
+            &ctx.accounts.token_program,
+        )
+    }
 
-        bal.amount = 0;
-        bal.total_claimed = bal
-            .total_claimed
-            .checked_add(amount)
-            .ok_or(FeeLockerError::MathOverflow)?;
-
-        emit!(FeesClaimed {
-            fee_owner: bal.fee_owner,
-            mint: bal.mint,
+    /// W2: claim part of the balance to any token account of `mint` the
+    /// owner chooses (a different wallet, a multisig vault, …). Lets an
+    /// owner drain what the vault can pay without an all-or-nothing claim,
+    /// and pay a recipient whose ATA they don't control.
+    pub fn claim_to(ctx: Context<ClaimTo>, amount: u64) -> Result<()> {
+        let mint_bump = ctx.bumps.vault_authority;
+        pay_out(
+            &mut ctx.accounts.fee_balance,
+            ctx.accounts.fee_owner.key(),
             amount,
-        });
-        Ok(())
+            &ctx.accounts.mint,
+            &ctx.accounts.vault_authority,
+            mint_bump,
+            &ctx.accounts.vault_ata,
+            ctx.accounts.destination.to_account_info(),
+            &ctx.accounts.token_program,
+        )
     }
 
     // ─── Admin ────────────────────────────────────────────────────────────
@@ -234,6 +241,57 @@ pub mod fee_locker {
         });
         Ok(())
     }
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+#[allow(clippy::too_many_arguments)]
+fn pay_out<'info>(
+    bal: &mut Account<'info, FeeBalance>,
+    owner: Pubkey,
+    amount: u64,
+    mint: &InterfaceAccount<'info, Mint>,
+    vault_authority: &UncheckedAccount<'info>,
+    vault_bump: u8,
+    vault_ata: &InterfaceAccount<'info, TokenAccount>,
+    destination: AccountInfo<'info>,
+    token_program: &Interface<'info, TokenInterface>,
+) -> Result<()> {
+    require!(bal.fee_owner == owner, FeeLockerError::Unauthorized);
+    require!(amount > 0, FeeLockerError::NothingToClaim);
+    require!(amount <= bal.amount, FeeLockerError::InsufficientBalance);
+
+    // Effects before the transfer.
+    bal.amount = bal.amount.checked_sub(amount).ok_or(FeeLockerError::MathOverflow)?;
+    bal.total_claimed = bal
+        .total_claimed
+        .checked_add(amount)
+        .ok_or(FeeLockerError::MathOverflow)?;
+
+    let mint_key = mint.key();
+    let seeds: &[&[u8]] = &[VAULT_SEED, mint_key.as_ref(), &[vault_bump]];
+    let signer_seeds: &[&[&[u8]]] = &[seeds];
+    token_interface::transfer_checked(
+        CpiContext::new_with_signer(
+            token_program.to_account_info(),
+            TransferChecked {
+                from: vault_ata.to_account_info(),
+                mint: mint.to_account_info(),
+                to: destination,
+                authority: vault_authority.to_account_info(),
+            },
+            signer_seeds,
+        ),
+        amount,
+        mint.decimals,
+    )?;
+
+    emit!(FeesClaimed {
+        fee_owner: bal.fee_owner,
+        mint: bal.mint,
+        amount,
+    });
+    Ok(())
 }
 
 // ─── Accounts ────────────────────────────────────────────────────────────────
@@ -387,6 +445,40 @@ pub struct Claim<'info> {
 }
 
 #[derive(Accounts)]
+pub struct ClaimTo<'info> {
+    pub fee_owner: Signer<'info>,
+    pub mint: InterfaceAccount<'info, Mint>,
+    /// CHECK: seed-derived
+    #[account(
+        seeds = [VAULT_SEED, mint.key().as_ref()],
+        bump,
+    )]
+    pub vault_authority: UncheckedAccount<'info>,
+    #[account(
+        mut,
+        associated_token::mint = mint,
+        associated_token::authority = vault_authority,
+        associated_token::token_program = token_program,
+    )]
+    pub vault_ata: InterfaceAccount<'info, TokenAccount>,
+    /// Any token account of `mint`, chosen by the owner.
+    #[account(
+        mut,
+        token::mint = mint,
+        token::token_program = token_program,
+        constraint = destination.key() != vault_ata.key() @ FeeLockerError::InvalidDestination,
+    )]
+    pub destination: InterfaceAccount<'info, TokenAccount>,
+    #[account(
+        mut,
+        seeds = [FEE_BALANCE_SEED, fee_owner.key().as_ref(), mint.key().as_ref()],
+        bump = fee_balance.bump,
+    )]
+    pub fee_balance: Account<'info, FeeBalance>,
+    pub token_program: Interface<'info, TokenInterface>,
+}
+
+#[derive(Accounts)]
 pub struct AdminOnly<'info> {
     #[account(address = config.admin @ FeeLockerError::Unauthorized)]
     pub admin: Signer<'info>,
@@ -512,4 +604,8 @@ pub enum FeeLockerError {
     AlreadyPaused,
     #[msg("Cannot unpause: not paused")]
     NotPaused,
+    #[msg("Claim amount exceeds the fee balance")]
+    InsufficientBalance,
+    #[msg("Destination cannot be the vault")]
+    InvalidDestination,
 }
