@@ -9,13 +9,20 @@
  * This is the OPPOSITE direction of /settings/api-keys (BYOK), where you give
  * LOAR *your* provider keys so it can call third-party models for you.
  */
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { ApiKeyManager } from '@/components/agents/ApiKeyManager';
 import { Card, CardContent } from '@/components/ui/card';
 import { Bot, KeyRound, ArrowRight } from 'lucide-react';
 
 export const Route = createFileRoute('/settings/agent-keys')({
+  // Signed-out visitors go to sign-in, as /dashboard does, instead of an
+  // empty page that fires 401 queries.
+  beforeLoad: ({ context }) => {
+    if (!context.hasSession()) {
+      throw redirect({ to: '/login', search: { redirect: '/settings/agent-keys' } });
+    }
+  },
   component: AgentKeysPage,
 });
 
