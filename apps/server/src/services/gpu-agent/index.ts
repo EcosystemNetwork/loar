@@ -198,10 +198,11 @@ export async function assertSharedGpuReady(
 export async function enqueueGpuGeneration(data: GenerationJobData): Promise<void> {
   const input = data.input as GpuVideoInput;
   const community = data.provider === COMMUNITY_PROVIDER;
+  // The route already checked a machine was online. If it has dropped off
+  // since, queue the default graph: it waits for the GPU like any other job.
   const plan = community
     ? undefined
-    : await planOwnVideo(data.userId, input, data.resolvedCastUrls);
-  if (plan === null) throw new GpuAgentError(409, GPU_OFFLINE_MESSAGE);
+    : ((await planOwnVideo(data.userId, input, data.resolvedCastUrls)) ?? undefined);
   const job = buildGpuJob(input, data.resolvedCastUrls, plan);
   if (community) {
     // Checked again here because wiki context has been added to the prompt since.
