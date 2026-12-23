@@ -120,6 +120,7 @@ contract ContentLicensing is
     error RentPriceTooHigh();
     error NotContentCreator();
     error AlreadySold();
+    error CreatorCannotBuy();
 
     uint16 public constant MAX_FEE_BPS = 5000;
 
@@ -229,14 +230,17 @@ contract ContentLicensing is
         returns (uint256 dealId)
     {
         ContentRegistration storage reg = registrations[contentHash];
+        if (reg.creator == address(0)) revert ContentNotActive();
+        // BUY is exclusive permanent ownership. A second buyer must not pay full price.
+        if (contentOwner[contentHash] != reg.creator) revert AlreadySold();
         if (!reg.active) revert ContentNotActive();
         _requireMonetizable(contentHash);
         uint256 buyPrice = reg.buyPrice;
         bytes32 splitEntityHash = reg.splitEntityHash;
         if (buyPrice == 0) revert NotForSale();
         if (msg.value < buyPrice) revert InsufficientPayment();
-        // BUY is exclusive permanent ownership. A second buyer must not pay full price.
-        if (contentOwner[contentHash] != reg.creator) revert AlreadySold();
+        // Creator self-buy would leave contentOwner == creator and reopen a second sale.
+        if (msg.sender == reg.creator) revert CreatorCannotBuy();
 
         dealId = nextDealId++;
         deals[dealId] = Deal({
@@ -254,7 +258,8 @@ contract ContentLicensing is
         _contentDeals[contentHash].push(dealId);
         _buyerLatestDeal[contentHash][msg.sender] = dealId;
 
-        // Transfer ownership
+        // Transfer ownership. rent/license revert AlreadySold from here on,
+        // and listing control passes to the buyer (see _contentManager).
         contentOwner[contentHash] = msg.sender;
 
         // Route exact price through splits; refund overpayment
@@ -372,7 +377,13 @@ contract ContentLicensing is
 
         _requireMonetizable(deal.contentHash);
         ContentRegistration storage reg = registrations[deal.contentHash];
-        _routePayment(reg.splitEntityHash, msg.value, reg.creator);
+        address owner = contentOwner[deal.contentHash];
+        // After an exclusive BUY, remaining license royalties belong to the buyer.
+        if (owner != address(0) && owner != reg.creator) {
+            _routePayment(bytes32(0), msg.value, owner);
+        } else {
+            _routePayment(reg.splitEntityHash, msg.value, reg.creator);
+        }
 
         emit RoyaltyPaid(dealId, msg.value);
     }

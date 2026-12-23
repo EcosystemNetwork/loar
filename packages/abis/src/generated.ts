@@ -3745,6 +3745,7 @@ export const contentLicensingAbi = [
   { type: 'error', inputs: [], name: 'AlreadySold' },
   { type: 'error', inputs: [], name: 'ContentNotActive' },
   { type: 'error', inputs: [], name: 'ContentNotMonetizable' },
+  { type: 'error', inputs: [], name: 'CreatorCannotBuy' },
   { type: 'error', inputs: [], name: 'DealNotActive' },
   { type: 'error', inputs: [], name: 'DurationTooLong' },
   {
@@ -13777,12 +13778,26 @@ export const slopMarketAbi = [
   },
   {
     type: 'function',
+    inputs: [],
+    name: 'MAX_ROYALTY_BPS',
+    outputs: [{ name: '', internalType: 'uint16', type: 'uint16' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     inputs: [
       { name: '', internalType: 'address', type: 'address' },
       { name: '', internalType: 'uint256', type: 'uint256' },
     ],
     name: 'activeERC721Listing',
     outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: '', internalType: 'address', type: 'address' }],
+    name: 'allowedTokenContracts',
+    outputs: [{ name: '', internalType: 'bool', type: 'bool' }],
     stateMutability: 'view',
   },
   {
@@ -13925,6 +13940,16 @@ export const slopMarketAbi = [
   },
   {
     type: 'function',
+    inputs: [
+      { name: 'tokenContract', internalType: 'address', type: 'address' },
+      { name: 'allowed', internalType: 'bool', type: 'bool' },
+    ],
+    name: 'setAllowedTokenContract',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
     inputs: [{ name: 'newFeeBps', internalType: 'uint16', type: 'uint16' }],
     name: 'setPlatformFee',
     outputs: [],
@@ -14062,6 +14087,25 @@ export const slopMarketAbi = [
     ],
     name: 'Sale',
   },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
+        name: 'tokenContract',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'allowed',
+        internalType: 'bool',
+        type: 'bool',
+        indexed: false,
+      },
+    ],
+    name: 'TokenContractAllowlistUpdated',
+  },
   { type: 'error', inputs: [], name: 'AlreadyListed' },
   { type: 'error', inputs: [], name: 'ContentHashUnbound' },
   { type: 'error', inputs: [], name: 'ContentNotMonetizable' },
@@ -14086,6 +14130,8 @@ export const slopMarketAbi = [
   { type: 'error', inputs: [], name: 'ReentrancyGuardReentrantCall' },
   { type: 'error', inputs: [], name: 'RefundFailed' },
   { type: 'error', inputs: [], name: 'RoyaltyExceedsPrice' },
+  { type: 'error', inputs: [], name: 'RoyaltyTooHigh' },
+  { type: 'error', inputs: [], name: 'TokenContractNotAllowed' },
   { type: 'error', inputs: [], name: 'UnsupportedTokenStandard' },
   { type: 'error', inputs: [], name: 'ZeroAddress' },
 ] as const;
@@ -31492,11 +31538,27 @@ export const useSlopMarket_MaxFeeBps_read = /*#__PURE__*/ createUseReadContract(
 });
 
 /**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"MAX_ROYALTY_BPS"`
+ */
+export const useSlopMarket_MaxRoyaltyBps_read = /*#__PURE__*/ createUseReadContract({
+  abi: slopMarketAbi,
+  functionName: 'MAX_ROYALTY_BPS',
+});
+
+/**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"activeERC721Listing"`
  */
 export const useSlopMarket_ActiveErc721Listing_read = /*#__PURE__*/ createUseReadContract({
   abi: slopMarketAbi,
   functionName: 'activeERC721Listing',
+});
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"allowedTokenContracts"`
+ */
+export const useSlopMarket_AllowedTokenContracts_read = /*#__PURE__*/ createUseReadContract({
+  abi: slopMarketAbi,
+  functionName: 'allowedTokenContracts',
 });
 
 /**
@@ -31619,6 +31681,14 @@ export const useSlopMarket_SetPaymentRouter_write = /*#__PURE__*/ createUseWrite
 });
 
 /**
+ * Wraps __{@link useWriteContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"setAllowedTokenContract"`
+ */
+export const useSlopMarket_SetAllowedTokenContract_write = /*#__PURE__*/ createUseWriteContract({
+  abi: slopMarketAbi,
+  functionName: 'setAllowedTokenContract',
+});
+
+/**
  * Wraps __{@link useWriteContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"setPlatformFee"`
  */
 export const useSlopMarket_SetPlatformFee_write = /*#__PURE__*/ createUseWriteContract({
@@ -31682,6 +31752,15 @@ export const useSlopMarket_SetPaymentRouter_simulate = /*#__PURE__*/ createUseSi
 });
 
 /**
+ * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"setAllowedTokenContract"`
+ */
+export const useSlopMarket_SetAllowedTokenContract_simulate =
+  /*#__PURE__*/ createUseSimulateContract({
+    abi: slopMarketAbi,
+    functionName: 'setAllowedTokenContract',
+  });
+
+/**
  * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link slopMarketAbi}__ and `functionName` set to `"setPlatformFee"`
  */
 export const useSlopMarket_SetPlatformFee_simulate = /*#__PURE__*/ createUseSimulateContract({
@@ -31743,6 +31822,15 @@ export const useSlopMarket_Sale_watch = /*#__PURE__*/ createUseWatchContractEven
   abi: slopMarketAbi,
   eventName: 'Sale',
 });
+
+/**
+ * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link slopMarketAbi}__ and `eventName` set to `"TokenContractAllowlistUpdated"`
+ */
+export const useSlopMarket_TokenContractAllowlistUpdated_watch =
+  /*#__PURE__*/ createUseWatchContractEvent({
+    abi: slopMarketAbi,
+    eventName: 'TokenContractAllowlistUpdated',
+  });
 
 /**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link splitRouterAbi}__

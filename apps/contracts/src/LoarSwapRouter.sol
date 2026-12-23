@@ -334,7 +334,7 @@ contract LoarSwapRouter is IUnlockCallback, Ownable {
         if (balance <= baseline) return;
         uint256 owed = balance - baseline;
         if (owed > maxRefund) owed = maxRefund;
-        if (owed == 0) return;
+        if (owed < 1) return;
         Address.sendValue(payable(recipient), owed);
     }
 

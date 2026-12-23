@@ -291,8 +291,9 @@ contract Universe is IUniverse, ReentrancyGuard, Pausable {
     function setMedia(uint256 id, bytes32 _contentHash, string calldata _link) public {
         require(nodes[id].id != 0, "Node does not exist");
         // Canon media is immutable, including for the original creator.
-        // The previous OR let the creator rewrite a promoted node.
-        require(!nodes[id].canon, "UNIVERSE-01: canon media is immutable");
+        // The `canon` flag only marks the current tip, so ancestors on
+        // getCanonChain() must be locked as well.
+        require(!_isCanonLocked(id), "UNIVERSE-01: canon media is immutable");
         address originalCreator = nodes[id].creator;
         require(
             msg.sender == originalCreator || msg.sender == universeAdmin,
@@ -313,7 +314,8 @@ contract Universe is IUniverse, ReentrancyGuard, Pausable {
         require(nodes[nodeA].id != 0, "Node A does not exist");
         require(nodes[nodeB].id != 0, "Node B does not exist");
         require(
-            !nodes[nodeA].canon && !nodes[nodeB].canon, "UNIVERSE-01: canon nodes are immutable"
+            !_isCanonLocked(nodeA) && !_isCanonLocked(nodeB),
+            "UNIVERSE-01: canon nodes are immutable"
         );
 
         bytes32 tempContentHash = nodes[nodeA].contentHash;
@@ -478,6 +480,25 @@ contract Universe is IUniverse, ReentrancyGuard, Pausable {
             revert CanonNotSet();
         }
         return getTimeline(currentCanonId);
+    }
+
+    /// @dev True when `id` is the current canon tip, an ancestor on the canon
+    ///      chain, or the auto-canon root before `setCanon` has been called.
+    ///      Walks at most MAX_TIMELINE_DEPTH parents and fails closed if the
+    ///      chain is deeper than that bound.
+    function _isCanonLocked(uint256 id) internal view returns (bool) {
+        if (nodes[id].canon) return true;
+
+        uint256 cursor = currentCanonId;
+        if (cursor == 0) return false;
+
+        for (uint256 depth = 0; depth < MAX_TIMELINE_DEPTH; ++depth) {
+            if (cursor == id) return true;
+            uint256 prev = nodes[cursor].previous;
+            if (prev == 0) return false;
+            cursor = prev;
+        }
+        return true;
     }
 
     function getToken() public view returns (address) {

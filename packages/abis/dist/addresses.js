@@ -48,6 +48,9 @@ export const LicensingRegistry = {
 export const LoarFeeLocker = {
     '11155111': '0x965f5C192E38b86Fa4a79A561E695C48B1DC3582',
 };
+export const LoarHookStaticFee = {
+    '11155111': '0xF5b2676E0fbc7551ae3E38f25D87C941C5a968CC',
+};
 export const LoarLpLockerMultiple = {
     '11155111': '0x7d30fd57e44aB0ca407D312976816E7052905E0A',
 };
@@ -94,4 +97,3 @@ export const UniverseTokenDeployer = {
 // Ethereum (Sepolia/mainnet) deployment yet. Exported so consumers' imports
 // resolve; callers guard on the missing address ("not deployed on chain").
 export const StoryBounties = {};
-export const LoarHookStaticFee = {};

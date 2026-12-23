@@ -407,6 +407,34 @@ contract ContentLicensingTest is Test {
         assertEq(deal1, 1);
     }
 
+    function test_buyContent_revert_creatorCannotBuy() public {
+        vm.deal(creator, BUY_PRICE);
+        vm.prank(creator);
+        vm.expectRevert(ContentLicensing.CreatorCannotBuy.selector);
+        licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
+        assertEq(licensing.contentOwner(CONTENT_HASH), creator);
+    }
+
+    function test_exclusiveBuy_payRoyaltyRoutesToBuyer() public {
+        vm.prank(alice);
+        uint256 licenseDeal = licensing.licenseContent{value: LICENSE_FEE}(CONTENT_HASH, 30);
+
+        vm.prank(buyer);
+        licensing.buyContent{value: BUY_PRICE}(CONTENT_HASH);
+
+        uint256 royaltyAmount = 0.1 ether;
+        uint256 buyerClaimableBefore = paymentRouter._claimable(buyer);
+        uint256 creatorClaimableBefore = paymentRouter._claimable(creator);
+
+        vm.prank(alice);
+        licensing.payRoyalty{value: royaltyAmount}(licenseDeal);
+
+        uint256 expectedPlatformFee = (royaltyAmount * PLATFORM_FEE_BPS) / 10000;
+        uint256 expectedBuyerShare = royaltyAmount - expectedPlatformFee;
+        assertEq(paymentRouter._claimable(buyer) - buyerClaimableBefore, expectedBuyerShare);
+        assertEq(paymentRouter._claimable(creator), creatorClaimableBefore);
+    }
+
     // ════════════════════════════════════════════════════════════════════
     // ── rentContent ────────────────────────────────────────────────────
     // ════════════════════════════════════════════════════════════════════
