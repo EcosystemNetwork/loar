@@ -56,7 +56,7 @@ function ComputePage() {
   const header = (
     <div>
       <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-        <Cpu className="h-7 w-7 text-amber-400" />
+        <Cpu className="h-7 w-7 text-violet-400" />
         Compute
       </h1>
       <p className="text-muted-foreground text-sm mt-2">
@@ -159,7 +159,7 @@ function DownloadCard() {
           <div>
             <p className="font-semibold">
               LOAR GPU for Windows{' '}
-              <span className="ml-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-400">
+              <span className="ml-1 rounded bg-violet-500/15 px-1.5 py-0.5 text-xs text-violet-400">
                 Beta
               </span>
             </p>
@@ -198,7 +198,7 @@ function UpdateNote({ version }: { version: string | null }) {
   const update = gpuAppUpdate(version);
   if (!update) return null;
   return (
-    <p className="text-sm text-amber-400">
+    <p className="text-sm text-violet-400">
       {update === 'needed'
         ? `A new LOAR GPU app (${GPU_APP_VERSION}) is out. It installs itself when you're away, or press Check for updates in the app.`
         : `If this runs the LOAR GPU app, install version ${GPU_APP_VERSION} once over the top. After that it updates itself. Your models and connection are kept.`}{' '}

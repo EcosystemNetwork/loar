@@ -198,7 +198,7 @@ function UniverseProfilePage() {
           {cover ? (
             <SmartImage src={cover} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div className="h-full w-full bg-gradient-to-br from-amber-900/60 via-stone-900 to-stone-950" />
+            <div className="h-full w-full bg-gradient-to-br from-violet-900/60 via-neutral-900 to-neutral-950" />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent" />
         </div>
@@ -206,13 +206,13 @@ function UniverseProfilePage() {
         <div className="container relative mx-auto max-w-5xl -mt-24 px-4 pb-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end">
             <div className="flex-shrink-0">
-              <div className="h-32 w-32 overflow-hidden rounded-2xl border-4 border-black bg-stone-900 shadow-2xl sm:h-40 sm:w-40">
+              <div className="h-32 w-32 overflow-hidden rounded-2xl border-4 border-black bg-neutral-900 shadow-2xl sm:h-40 sm:w-40">
                 {portrait ? (
                   <SmartImage src={portrait} alt={name} className="h-full w-full object-cover" />
                 ) : cover ? (
                   <SmartImage src={cover} alt={name} className="h-full w-full object-cover" />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-stone-500">
+                  <div className="flex h-full w-full items-center justify-center text-neutral-500">
                     <Sparkles className="h-10 w-10" />
                   </div>
                 )}
@@ -226,7 +226,7 @@ function UniverseProfilePage() {
                   className={
                     universeType === 'monetized'
                       ? 'border-primary/40 bg-primary/10 text-primary'
-                      : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                      : 'border-violet-500/40 bg-violet-500/10 text-violet-300'
                   }
                 >
                   {universeType === 'monetized' ? 'Launchpad' : 'Sandbox'}
@@ -235,7 +235,7 @@ function UniverseProfilePage() {
                   variant="outline"
                   className={
                     isPrivate
-                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                      ? 'border-violet-500/40 bg-violet-500/10 text-violet-300'
                       : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
                   }
                 >

@@ -165,7 +165,7 @@ export function DraftWorkspace({ universeId, accessLevel }: DraftWorkspaceProps)
                           ? 'bg-green-900/50 text-green-400'
                           : item.status === 'archived'
                             ? 'bg-foreground/10 text-muted-foreground'
-                            : 'bg-amber-900/50 text-amber-400'
+                            : 'bg-violet-900/50 text-violet-400'
                       }`}
                     >
                       {item.status}

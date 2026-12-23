@@ -534,7 +534,10 @@ export default function AdminToolbar() {
             expanded={expandedSection}
             onToggle={toggleSection}
             badge={
-              <Badge variant="outline" className="text-[9px] border-amber-700 text-amber-400 ml-1">
+              <Badge
+                variant="outline"
+                className="text-[9px] border-violet-700 text-violet-400 ml-1"
+              >
                 $LOAR
               </Badge>
             }

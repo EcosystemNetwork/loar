@@ -55,7 +55,7 @@ const INITIAL_BUY_PRESETS = ['0.01', '0.05', '0.1', '0.5'];
 
 const SUPPLY_SPLIT = [
   { label: 'Bonding curve', pct: 80, className: 'bg-primary' },
-  { label: 'Creator (vested)', pct: 10, className: 'bg-amber-500' },
+  { label: 'Creator (vested)', pct: 10, className: 'bg-violet-500' },
   { label: 'Treasury', pct: 5, className: 'bg-secondary' },
   { label: 'Community', pct: 5, className: 'bg-emerald-500' },
 ];
@@ -392,7 +392,7 @@ function LaunchTokenPage() {
                   className={cn(
                     'text-right text-xs tabular-nums',
                     description.length > 260
-                      ? 'text-amber-600 dark:text-amber-400'
+                      ? 'text-violet-600 dark:text-violet-400'
                       : 'text-muted-foreground'
                   )}
                 >
@@ -578,11 +578,11 @@ function LaunchTokenPage() {
 
               {/* Validation */}
               {validation.length > 0 && touched && (
-                <ul className="space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
+                <ul className="space-y-1 rounded-lg border border-violet-500/30 bg-violet-500/10 p-3">
                   {validation.map((msg) => (
                     <li
                       key={msg}
-                      className="flex items-center gap-1.5 text-xs text-amber-800 dark:text-amber-200"
+                      className="flex items-center gap-1.5 text-xs text-violet-800 dark:text-violet-200"
                     >
                       <AlertTriangle className="h-3 w-3 flex-shrink-0" aria-hidden />
                       {msg}
@@ -592,7 +592,7 @@ function LaunchTokenPage() {
               )}
 
               {!isSolana && !defaultsReady && (
-                <p className="flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
+                <p className="flex items-start gap-1.5 rounded-lg border border-violet-500/30 bg-violet-500/10 p-3 text-xs text-violet-800 dark:text-violet-200">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" aria-hidden />
                   This network isn&apos;t supported. Switch to Ethereum Sepolia or mainnet.
                 </p>

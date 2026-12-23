@@ -154,7 +154,7 @@ function PhysicsPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div className="flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-amber-400" />
+                <ShieldAlert className="w-5 h-5 text-violet-400" />
                 <CardTitle className="text-base">Invariants</CardTitle>
               </div>
               {isCreator && (
@@ -176,7 +176,7 @@ function PhysicsPage() {
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
                 Statements that must remain true across all canon content.{' '}
-                <span className="text-amber-400">must</span> blocks publishes that violate it;{' '}
+                <span className="text-violet-400">must</span> blocks publishes that violate it;{' '}
                 <span className="text-muted-foreground">should</span> only warns.
               </p>
               {invariants.length === 0 && (
@@ -387,7 +387,7 @@ function PhysicsPage() {
                 )}
                 Save Physics
               </Button>
-              {dirty && <span className="text-sm text-amber-400">Unsaved changes</span>}
+              {dirty && <span className="text-sm text-violet-400">Unsaved changes</span>}
             </div>
           )}
 
@@ -434,7 +434,7 @@ function PhysicsPage() {
                           className={
                             validateQuery.data.hasBlocking
                               ? 'bg-red-500/10 text-red-400 border-red-500/30'
-                              : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                              : 'bg-violet-500/10 text-violet-400 border-violet-500/30'
                           }
                         >
                           {validateQuery.data.hasBlocking ? 'Blocking violations' : 'Advisory only'}
@@ -450,7 +450,7 @@ function PhysicsPage() {
                           className={`rounded-lg border p-3 text-sm ${
                             v.severity === 'must'
                               ? 'border-red-500/30 bg-red-500/5'
-                              : 'border-amber-500/30 bg-amber-500/5'
+                              : 'border-violet-500/30 bg-violet-500/5'
                           }`}
                         >
                           <div className="font-medium mb-1">

@@ -166,8 +166,8 @@ function SwapPage() {
       </div>
 
       {notConfigured && (
-        <Card className="border-amber-500/40">
-          <CardContent className="py-4 text-sm text-amber-500">
+        <Card className="border-violet-500/40">
+          <CardContent className="py-4 text-sm text-violet-500">
             Swaps are not configured on this server (UNISWAP_API_KEY missing).
           </CardContent>
         </Card>
@@ -231,7 +231,7 @@ function SwapPage() {
             </div>
           )}
           {quote.data.needsApproval && (
-            <div className="flex justify-between text-amber-500">
+            <div className="flex justify-between text-violet-500">
               <span>Approval</span>
               <span>Permit2 (auto)</span>
             </div>

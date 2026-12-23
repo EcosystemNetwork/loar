@@ -330,7 +330,7 @@ function EpisodePlayer() {
                   className="h-12 w-12 rounded-lg object-cover flex-shrink-0"
                 />
               ) : (
-                <div className="h-12 w-12 rounded-lg bg-gradient-to-br from-amber-700/40 to-stone-800/40 flex-shrink-0" />
+                <div className="h-12 w-12 rounded-lg bg-gradient-to-br from-violet-700/40 to-neutral-800/40 flex-shrink-0" />
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -451,7 +451,7 @@ function EpisodePlayer() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="absolute inset-0 bg-gradient-to-br from-stone-800 to-stone-950" />
+                        <div className="absolute inset-0 bg-gradient-to-br from-neutral-800 to-neutral-950" />
                       )}
                       {isActive && (
                         <div className="absolute inset-0 flex items-center justify-center bg-black/40">

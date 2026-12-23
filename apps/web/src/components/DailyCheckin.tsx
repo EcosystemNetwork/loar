@@ -100,7 +100,7 @@ export function DailyCheckin() {
             </p>
           </div>
           <div className="text-right">
-            <div className="text-amber-400 text-lg font-black">{s.currentStreak}</div>
+            <div className="text-violet-400 text-lg font-black">{s.currentStreak}</div>
             <div className="text-[10px] text-muted-foreground uppercase tracking-wider">Streak</div>
           </div>
         </div>
@@ -126,7 +126,7 @@ export function DailyCheckin() {
                     : isCurrent
                       ? alreadyClaimed
                         ? 'bg-green-950 border border-green-600'
-                        : 'bg-amber-950 border border-amber-500 ring-1 ring-amber-400/30'
+                        : 'bg-violet-950 border border-violet-500 ring-1 ring-violet-400/30'
                       : 'bg-muted border border-border'
                 }`}
               >
@@ -142,7 +142,7 @@ export function DailyCheckin() {
                     isPast || (isCurrent && alreadyClaimed)
                       ? 'text-green-400'
                       : isCurrent
-                        ? 'text-amber-400'
+                        ? 'text-violet-400'
                         : 'text-muted-foreground'
                   }`}
                 >
@@ -173,7 +173,7 @@ export function DailyCheckin() {
           <button
             onClick={() => checkinMutation.mutate()}
             disabled={checkinMutation.isPending}
-            className="w-full py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-sm font-bold transition-all active:scale-95 disabled:opacity-50 relative overflow-hidden"
+            className="w-full py-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold transition-all active:scale-95 disabled:opacity-50 relative overflow-hidden"
           >
             <span className="relative z-10">
               {checkinMutation.isPending ? 'Claiming...' : `Claim +${s.nextReward} $LOAR`}

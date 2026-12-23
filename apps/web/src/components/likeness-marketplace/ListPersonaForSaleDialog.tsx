@@ -206,8 +206,8 @@ export function ListPersonaForSaleDialog({
           {step === 'scope' && (
             <div className="space-y-5 p-5">
               {moderationBlocked && (
-                <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-                  <AlertTriangle className="mr-1 inline h-4 w-4 text-amber-600" />
+                <div className="rounded-md border border-violet-500/40 bg-violet-500/10 p-3 text-sm">
+                  <AlertTriangle className="mr-1 inline h-4 w-4 text-yellow-600" />
                   {meta.moderationStatus === 'pending_review' ? (
                     <>
                       This parody persona is awaiting admin review. Listing is locked until it is
@@ -267,7 +267,7 @@ export function ListPersonaForSaleDialog({
               </div>
 
               {meta.origin === 'parody' && meta.parodyDisclaimer && (
-                <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+                <div className="rounded-md border border-violet-500/30 bg-violet-500/5 p-3 text-sm">
                   <div className="mb-1 font-medium">Parody disclaimer (shown on every listing)</div>
                   <p className="text-muted-foreground">{meta.parodyDisclaimer}</p>
                 </div>

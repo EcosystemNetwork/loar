@@ -570,13 +570,13 @@ function TokenDetailPage() {
         {safetyWarnings.length > 0 && (
           <div
             role="note"
-            className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3"
+            className="flex items-start gap-2.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-3"
           >
             <AlertTriangle
-              className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-600 dark:text-amber-400"
+              className="mt-0.5 h-4 w-4 flex-shrink-0 text-violet-600 dark:text-violet-400"
               aria-hidden
             />
-            <ul className="space-y-0.5 text-sm text-amber-800 dark:text-amber-200">
+            <ul className="space-y-0.5 text-sm text-violet-800 dark:text-violet-200">
               {safetyWarnings.map((w) => (
                 <li key={w}>{w}</li>
               ))}
@@ -867,7 +867,7 @@ function TokenDetailPage() {
                               <div
                                 className={cn(
                                   'h-full rounded-full',
-                                  heavy ? 'bg-amber-500' : 'bg-primary'
+                                  heavy ? 'bg-violet-500' : 'bg-primary'
                                 )}
                                 style={{ width: `${Math.min(pct, 100)}%` }}
                               />
@@ -875,7 +875,7 @@ function TokenDetailPage() {
                             <span
                               className={cn(
                                 'w-14 text-right font-mono text-xs font-medium tabular-nums',
-                                heavy && 'text-amber-600 dark:text-amber-400'
+                                heavy && 'text-violet-600 dark:text-violet-400'
                               )}
                             >
                               {pct.toFixed(1)}%
@@ -1186,7 +1186,7 @@ function SwapInterface({
       </div>
 
       {retired && (
-        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-100">
+        <p className="rounded-lg border border-violet-500/40 bg-violet-500/10 p-3 text-xs text-violet-100">
           This launch is retired. Buying and selling are disabled.
         </p>
       )}
@@ -1315,7 +1315,7 @@ function SwapInterface({
       )}
 
       {amountInWei !== null && expectedOutWei === null && (inCurve || isNativeSwapAvailable) && (
-        <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200">
+        <p className="rounded-lg border border-violet-500/30 bg-violet-500/10 p-2.5 text-xs text-violet-800 dark:text-violet-200">
           {quoteLoading
             ? 'Fetching on-chain quote…'
             : inCurve

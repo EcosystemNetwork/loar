@@ -1461,7 +1461,7 @@ function CinematicUniverseCreate() {
                           {
                             value: true,
                             Icon: Lock,
-                            iconClass: 'text-amber-400',
+                            iconClass: 'text-violet-400',
                             title: 'Private',
                             blurb:
                               'Only you and your team can see it. Launch publicly whenever you are ready.',
@@ -1924,7 +1924,7 @@ function CinematicUniverseCreate() {
                           title={`Creator: ${creatorBps / 100}%`}
                         />
                         <div
-                          className="bg-amber-500"
+                          className="bg-violet-500"
                           style={{ width: `${treasuryBps / 100}%` }}
                           title={`Treasury: ${treasuryBps / 100}%`}
                         />
@@ -1952,7 +1952,7 @@ function CinematicUniverseCreate() {
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <span className="h-2.5 w-2.5 rounded-sm bg-amber-500 flex-shrink-0" />
+                          <span className="h-2.5 w-2.5 rounded-sm bg-violet-500 flex-shrink-0" />
                           <span className="text-muted-foreground">Treasury</span>
                           <span className="ml-auto font-semibold tabular-nums">
                             {treasuryBps / 100}%
@@ -2095,13 +2095,13 @@ function CinematicUniverseCreate() {
                         and the launch button stays disabled (mintFee is never
                         read). Surface it instead of failing silently. */}
                     {!isSolana && isConnected && !isDeployableChain(chainId) && (
-                      <div className="flex items-start gap-3 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-sm">
-                        <AlertCircle className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                      <div className="flex items-start gap-3 p-3 rounded-lg bg-violet-500/10 border border-violet-500/20 text-sm">
+                        <AlertCircle className="h-4 w-4 text-yellow-500 flex-shrink-0 mt-0.5" />
                         <div className="flex-1">
-                          <p className="font-medium text-amber-500">
+                          <p className="font-medium text-violet-500">
                             Switch to {CHAIN_NAMES[DEFAULT_DEPLOYABLE_CHAIN_ID]} to create
                           </p>
-                          <p className="text-xs text-amber-400/90 mt-0.5">
+                          <p className="text-xs text-violet-400/90 mt-0.5">
                             LOAR contracts aren&apos;t deployed on{' '}
                             {CHAIN_NAMES[chainId] ?? `chain ${chainId}`}, so universe creation is
                             unavailable here.
@@ -2151,15 +2151,15 @@ function CinematicUniverseCreate() {
                       mintFee !== undefined &&
                       balance?.value !== undefined &&
                       balance.value < mintFee + estimatedGasWei && (
-                        <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-sm">
-                          <AlertCircle className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                        <div className="flex items-start gap-2 p-3 rounded-lg bg-violet-500/10 border border-violet-500/20 text-sm">
+                          <AlertCircle className="h-4 w-4 text-yellow-500 flex-shrink-0 mt-0.5" />
                           <div>
-                            <p className="font-medium text-amber-500">
+                            <p className="font-medium text-violet-500">
                               {universeMode === 'fun'
                                 ? 'No testnet ETH yet — you can still create'
                                 : 'Not enough testnet ETH for gas'}
                             </p>
-                            <p className="text-xs text-amber-400/90 mt-0.5">
+                            <p className="text-xs text-violet-400/90 mt-0.5">
                               This wallet has {formatGasEth(balance.value)}. Network gas is about{' '}
                               {formatGasEth(estimatedGasWei)}
                               {mintFee > 0n ? ` plus a ${formatGasEth(mintFee)} mint fee` : ''}.
@@ -2310,7 +2310,7 @@ function CinematicUniverseCreate() {
                   />
                 ) : null}
                 <div
-                  className="img-fallback absolute inset-0 items-center justify-center bg-gradient-to-br from-amber-500 via-orange-500 to-amber-500"
+                  className="img-fallback absolute inset-0 items-center justify-center bg-gradient-to-br from-violet-500 via-fuchsia-500 to-violet-500"
                   style={{ display: imageUrl ? 'none' : 'flex' }}
                 >
                   {imageUrl ? (

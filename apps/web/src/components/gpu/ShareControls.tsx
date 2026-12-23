@@ -60,13 +60,13 @@ export function ShareControls({ gpu, canShare }: { gpu: Gpu; canShare: boolean }
       {gpu.shared && (
         <>
           {gpu.online && !gpu.workflows.includes(SHARED_WORKFLOW) && (
-            <p className="text-amber-400">
+            <p className="text-violet-400">
               Not getting shared clips yet: this machine is missing the fast model. Run{' '}
               <code>loar gpu check</code> to see which file to add.
             </p>
           )}
           {gpu.idle && (
-            <p className={gpu.idle === 'failing' ? 'text-amber-400' : 'text-muted-foreground'}>
+            <p className={gpu.idle === 'failing' ? 'text-violet-400' : 'text-muted-foreground'}>
               {IDLE_TEXT[gpu.idle]}{' '}
               {gpu.idle === 'failing' && (
                 <>

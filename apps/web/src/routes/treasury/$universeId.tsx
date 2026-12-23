@@ -152,8 +152,8 @@ function TreasuryPage() {
                       </div>
                     </div>
                     <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
-                      <div className="w-6 h-6 rounded-full bg-amber-900/50 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <span className="text-amber-400 text-xs font-bold">3</span>
+                      <div className="w-6 h-6 rounded-full bg-violet-900/50 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <span className="text-violet-400 text-xs font-bold">3</span>
                       </div>
                       <div>
                         <p className="text-foreground/80 font-medium">Deposit Revenue</p>

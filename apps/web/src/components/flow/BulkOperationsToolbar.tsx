@@ -282,7 +282,7 @@ function BulkOperationsToolbarImpl({
         <Button
           variant="ghost"
           size="sm"
-          className="gap-1.5 text-amber-400 hover:text-amber-300 hover:bg-amber-500/10"
+          className="gap-1.5 text-violet-400 hover:text-violet-300 hover:bg-violet-500/10"
           onClick={onShowAudioToolbar}
           disabled={selectedClipsCount === 0}
           title="Add sound effects"

@@ -73,7 +73,7 @@ const CHANNEL_TINT: Record<string, string> = {
   reels: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
   shorts: 'bg-red-500/15 text-red-300 border-red-500/30',
   feed: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
-  preroll: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  preroll: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
   story: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
 };
 
@@ -89,7 +89,7 @@ const GOAL_TINT: Record<string, string> = {
 function tintForIndex(idx: number): string {
   if (idx >= 80) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
   if (idx >= 60) return 'bg-green-500/15 text-green-300 border-green-500/40';
-  if (idx >= 40) return 'bg-amber-500/15 text-amber-300 border-amber-500/40';
+  if (idx >= 40) return 'bg-violet-500/15 text-violet-300 border-violet-500/40';
   if (idx >= 20) return 'bg-orange-500/15 text-orange-300 border-orange-500/40';
   return 'bg-red-500/15 text-red-300 border-red-500/40';
 }
@@ -332,8 +332,8 @@ function MarketingPage() {
           </div>
 
           {prediction && prediction.suggestions.length > 0 && (
-            <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 space-y-1">
-              <p className="text-[10px] font-medium text-amber-300 flex items-center gap-1">
+            <div className="rounded-md border border-violet-500/30 bg-violet-500/5 p-3 space-y-1">
+              <p className="text-[10px] font-medium text-violet-300 flex items-center gap-1">
                 <Sparkles className="h-3 w-3" />
                 Improve the score before spending credits:
               </p>

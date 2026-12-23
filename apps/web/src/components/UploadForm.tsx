@@ -471,12 +471,12 @@ export function UploadForm({
               onClick={() => setClassification('fan')}
               className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
                 classification === 'fan'
-                  ? 'border-amber-500 bg-amber-500/5'
+                  ? 'border-violet-500 bg-violet-500/5'
                   : 'border-muted hover:border-muted-foreground/30'
               }`}
             >
               <div className="flex items-center gap-2 mb-2">
-                <Sparkles className="h-5 w-5 text-amber-500" />
+                <Sparkles className="h-5 w-5 text-violet-500" />
                 <h3 className="font-semibold">Non-Commercial</h3>
               </div>
               <p className="text-xs text-muted-foreground mb-3">
@@ -528,14 +528,14 @@ export function UploadForm({
               </p>
               <div className="space-y-1 text-xs">
                 <div className="text-green-500">+ Full monetization</div>
-                <div className="text-amber-500">~ Requires manual review</div>
+                <div className="text-violet-500">~ Requires manual review</div>
                 <div className="text-red-400">! Upload license agreement</div>
               </div>
             </div>
           </div>
 
           {classification === 'fan' && (
-            <div className="mt-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-400">
+            <div className="mt-4 p-3 rounded-lg bg-violet-500/10 border border-violet-500/20 text-xs text-violet-700 dark:text-violet-400">
               <Info className="h-3.5 w-3.5 inline mr-1.5" />
               Non-Commercial content cannot be minted, sold, or licensed. Fan and parody use is
               permitted as a platform policy — this is not a legal opinion. Third-party rights

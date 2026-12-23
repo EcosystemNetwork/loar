@@ -286,7 +286,7 @@ function BuildableUniverses({ list }: { list: BuildableUniverse[] }) {
                   <div className="flex items-center gap-2">
                     <p className="font-semibold truncate">{u.name || 'Untitled universe'}</p>
                     {u.isPrivate && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/30">
                         Private
                       </span>
                     )}
@@ -375,7 +375,7 @@ function StudioCard({ universe: u }: { universe: StudioUniverse }) {
               className="w-full h-full group-hover:scale-[1.02] transition-transform duration-500"
             />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-amber-900/60 via-stone-900 to-stone-950" />
+            <div className="w-full h-full bg-gradient-to-br from-violet-900/60 via-neutral-900 to-neutral-950" />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
           <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">

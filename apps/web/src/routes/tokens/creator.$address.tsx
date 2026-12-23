@@ -134,7 +134,7 @@ function CreatorProfilePage() {
                   stats.successRate >= 50
                     ? 'text-green-500'
                     : stats.successRate > 0
-                      ? 'text-amber-500'
+                      ? 'text-violet-500'
                       : ''
                 }`}
               >
@@ -272,7 +272,7 @@ function CreatorProfilePage() {
                               token.stage === 'graduated'
                                 ? 'bg-green-500/80 text-white'
                                 : token.stage === 'graduating'
-                                  ? 'bg-amber-500/80 text-white'
+                                  ? 'bg-violet-500/80 text-white'
                                   : token.stage === 'halted'
                                     ? 'bg-red-500/80 text-white'
                                     : 'bg-primary/80 text-white'

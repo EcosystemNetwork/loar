@@ -260,7 +260,7 @@ export function UniverseProfileEditor({ open, onOpenChange, universe }: Props) {
               <div className="space-y-0.5">
                 <Label className="flex items-center gap-1.5">
                   {isPrivate ? (
-                    <EyeOff className="h-4 w-4 text-amber-400" />
+                    <EyeOff className="h-4 w-4 text-violet-400" />
                   ) : (
                     <Eye className="h-4 w-4 text-emerald-400" />
                   )}
