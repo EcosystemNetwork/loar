@@ -9,6 +9,7 @@ import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { emitActivity, sendNotification } from '../../services/activity';
+import { trackQuests } from '../../services/quest-tracker';
 
 const followsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -97,6 +98,7 @@ export const socialRouter = router({
         targetType: 'user',
         targetId: followerUid,
       });
+      trackQuests(followerUid, [{ questId: 'follow_creator' }]);
 
       return { ok: true };
     }),
@@ -388,6 +390,7 @@ export const socialRouter = router({
         targetType: input.targetType,
         createdAt: new Date(),
       });
+      trackQuests(ctx.user.uid, [{ questId: 'like_content' }]);
 
       return { ok: true };
     }),

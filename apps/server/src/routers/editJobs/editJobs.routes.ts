@@ -43,6 +43,7 @@ import {
   dispatchRetexture,
   getOutpaintCreditCost,
 } from './dispatchers';
+import { trackQuests } from '../../services/quest-tracker';
 
 // ── Auth / ownership ────────────────────────────────────────────────────
 
@@ -485,6 +486,7 @@ export const editJobsRouter = router({
         userUid: ctx.user.uid,
         rightsDeclarationOverride: input.rightsDeclaration ?? null,
       });
+      trackQuests(ctx.user.uid, [{ questId: 'first_edit' }]);
 
       return {
         versionId: version.id,

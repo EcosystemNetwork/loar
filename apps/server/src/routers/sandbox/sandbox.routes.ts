@@ -10,6 +10,7 @@ import { TRPCError } from '@trpc/server';
 import { db } from '../../lib/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { resolveDraftMedia, mediaUrlSchema } from './draft-media';
+import { trackQuests } from '../../services/quest-tracker';
 
 const sandboxCol = () => {
   if (!db)
@@ -172,6 +173,7 @@ export const sandboxRouter = router({
         await draftRef.update({ galleryContentId: contentId, updatedAt: now });
       }
 
+      if (contentId) trackQuests(ctx.user.uid, [{ questId: 'share_content' }]);
       return { id: draftRef.id, contentId };
     }),
 

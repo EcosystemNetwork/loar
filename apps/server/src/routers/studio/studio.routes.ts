@@ -773,7 +773,7 @@ async function runPackJob(
   const jobStatus =
     completedCount === 0 ? 'failed' : completedCount < results.length ? 'partial' : 'completed';
 
-  trackQuests(userId, [{ questId: 'first_studio_pack' }]);
+  if (completedCount > 0) trackQuests(userId, [{ questId: 'first_studio_pack' }]);
 
   await studioJobsCol()
     .doc(jobId)
