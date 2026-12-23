@@ -11,8 +11,9 @@ import { randomUUID } from 'crypto';
 import { getSafeInfo } from '../../lib/safe-admin';
 import { TRPCError } from '@trpc/server';
 import { isEvmAddress, normalizeUniverseId } from '../../lib/universe-id';
+import { paidMintFeeWei } from './mint-fee';
 
-// ── Mint fee credit conversion (~$10 worth of generation credits) ─────────
+// ── Credits granted for a mint whose mainnet fee is verified (see mint-fee.ts) ──
 const UNIVERSE_MINT_CREDITS = parseInt(process.env.UNIVERSE_MINT_CREDITS ?? '333', 10);
 
 interface CreateUniverseInput {
@@ -104,8 +105,13 @@ export async function createUniverse(input: CreateUniverseInput) {
     // Surface errors so callers know credits/config may need manual intervention.
     const seedingErrors: string[] = [];
 
+    let mintCreditsAwarded = 0;
     try {
-      await seedUniverseCreditPool(id, input.creator, input.mintTxHash);
+      const feeWei = await paidMintFeeWei(input);
+      if (feeWei > 0n) {
+        await seedUniverseCreditPool(id, input.creator, feeWei, input.mintTxHash);
+        mintCreditsAwarded = UNIVERSE_MINT_CREDITS;
+      }
     } catch (err) {
       console.error(`[createUniverse] Credit seeding failed for ${id}:`, err);
       seedingErrors.push('credit_pool');
@@ -124,7 +130,7 @@ export async function createUniverse(input: CreateUniverseInput) {
       message: seedingErrors.length
         ? `Universe created but seeding failed for: ${seedingErrors.join(', ')}`
         : 'Universe created successfully',
-      mintCreditsAwarded: seedingErrors.includes('credit_pool') ? 0 : UNIVERSE_MINT_CREDITS,
+      mintCreditsAwarded,
       seedingErrors: seedingErrors.length ? seedingErrors : undefined,
     };
   } catch (error) {
@@ -754,6 +760,7 @@ async function seedPrivateSectionConfig(universeId: string) {
 async function seedUniverseCreditPool(
   universeId: string,
   creatorUid: string,
+  feeWei: bigint,
   mintTxHash?: string | null
 ) {
   const poolRef = db.collection('universeCredits').doc(universeId);
@@ -795,9 +802,9 @@ async function seedUniverseCreditPool(
       paymentMethod: 'eth',
       paymentRef: mintTxHash ?? 'genesis',
       credits: UNIVERSE_MINT_CREDITS,
-      ethAmountWei: '25000000000000000',
+      ethAmountWei: feeWei.toString(),
       source: 'mint_fee',
-      note: '50% of 0.05 ETH universe mint fee converted to team credits',
+      note: 'Team credits for a paid universe mint',
       createdAt: now,
     });
   });
