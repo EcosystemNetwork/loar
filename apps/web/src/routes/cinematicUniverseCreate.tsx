@@ -22,9 +22,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { trpcClient } from '@/utils/trpc';
+import { trpc, trpcClient } from '@/utils/trpc';
 import { WalletConnectButton } from '@/components/wallet-connect-button';
 import {
   Rocket,
@@ -153,6 +153,12 @@ function CinematicUniverseCreate() {
   const { address, isConnected, isAuthenticated, isAuthenticating } = useWalletAuth();
   const navigate = useNavigate();
   const { mintingEnabled } = useFeatureFlags();
+  // Free accounts are capped (server: services/universe-quota.ts). Checked
+  // here before any mint so nobody pays gas for a create the server refuses.
+  const allowanceQuery = useQuery(
+    trpc.universes.getCreationAllowance.queryOptions(undefined, { enabled: isAuthenticated })
+  );
+  const allowance = allowanceQuery.data;
 
   const chainId = useChainId();
   const { data: balance, refetch: refetchBalance } = useBalance({ address });
@@ -763,6 +769,15 @@ function CinematicUniverseCreate() {
       return;
     }
 
+    const freshAllowance = (await allowanceQuery.refetch()).data;
+    if (freshAllowance?.remaining === 0) {
+      toast.error(
+        `Free accounts can create up to ${freshAllowance.limit} universes. Subscribe to a plan to create more.`
+      );
+      navigate({ to: '/pricing' });
+      return;
+    }
+
     // ── Solana path ────────────────────────────────────────────────────
     // No wallet chain, no mint fee, no token step — the server signs the
     // Anchor ix with the caller's Circle-managed Solana wallet and writes
@@ -1299,6 +1314,35 @@ function CinematicUniverseCreate() {
   }
 
   // Main form
+  // Free universe cap reached. Only while idle, so the success screen for the
+  // universe that used the last slot still shows.
+  if (deploymentStep === DeploymentStep.IDLE && allowance?.remaining === 0) {
+    return (
+      <div className="h-full flex items-center justify-center bg-background">
+        <Card className="w-full max-w-md">
+          <CardContent className="text-center space-y-4 p-8">
+            <Sparkles className="h-16 w-16 mx-auto mb-4 text-primary" />
+            <h2 className="text-2xl font-bold">You've used your free universes</h2>
+            <p className="text-muted-foreground">
+              Free accounts can create up to {allowance.limit} universes. Subscribe to any plan to
+              create as many as you like. Every plan also includes monthly credits.
+            </p>
+            <RouterLink to="/pricing">
+              <Button size="lg" className="w-full">
+                See plans
+              </Button>
+            </RouterLink>
+            <RouterLink to="/dashboard">
+              <Button size="lg" variant="ghost" className="w-full">
+                Back to dashboard
+              </Button>
+            </RouterLink>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen md:h-full bg-background md:overflow-hidden">
       <div className="h-full max-w-6xl mx-auto px-4 py-6 md:p-8 flex flex-col">
@@ -2188,6 +2232,14 @@ function CinematicUniverseCreate() {
                         </>
                       )}
                     </Button>
+                    {allowance && allowance.limit !== null && (
+                      <p className="text-xs text-muted-foreground text-center">
+                        {allowance.remaining} of {allowance.limit} free universes left.{' '}
+                        <RouterLink to="/pricing" className="underline">
+                          Plans remove the limit
+                        </RouterLink>
+                      </p>
+                    )}
                   </>
                 )}
               </div>

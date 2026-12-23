@@ -38,6 +38,7 @@ import { awardUniverseCreationPoints } from '../../services/points';
 import { getSuccessfulTx } from '../../services/tx-verify';
 import { consumeRateLimit } from '../../middleware/rate-limit';
 import { recoverUnregisteredUniverses } from './recover-mints';
+import { assertCanCreateUniverse, getUniverseAllowance } from '../../services/universe-quota';
 import { trackQuests } from '../../services/quest-tracker';
 
 const universeCreatedAbi = parseAbi(['event UniverseCreated(address universe, address creator)']);
@@ -129,6 +130,14 @@ export const universesRouter = router({
     return { nonce };
   }),
 
+  /**
+   * How many more universes the caller can create. Free accounts are capped
+   * (see services/universe-quota.ts); a paid plan returns limit: null.
+   */
+  getCreationAllowance: protectedProcedure.query(({ ctx }) =>
+    getUniverseAllowance(ctx.user.endUserAddress ?? ctx.user.uid)
+  ),
+
   /** Create a new universe (wallet-based auth via signature + server nonce). */
   create: protectedProcedure.input(createUniverseSchema).mutation(async ({ input, ctx }) => {
     await assertFeatureEnabledOrForbidden('minting');
@@ -137,6 +146,8 @@ export const universesRouter = router({
     if (input.creator.toLowerCase() !== ctx.user.uid.toLowerCase()) {
       throw new Error('Creator must match authenticated wallet');
     }
+
+    await assertCanCreateUniverse(ctx.user.uid);
 
     await verifyMintTx(input.mintTxHash, input.chainId, input.address, ctx.user.uid);
 
@@ -204,6 +215,7 @@ export const universesRouter = router({
       if (!creator || !isEvmAddress(creator)) {
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'An EVM wallet is required' });
       }
+      await assertCanCreateUniverse(creator);
       const limit = await consumeRateLimit(`offchain-fun:${creator}`, 24 * 60 * 60_000, 5);
       if (limit.blocked) {
         throw new TRPCError({
@@ -251,11 +263,14 @@ export const universesRouter = router({
         });
       }
       const chainId = input?.chainId ?? 11155111;
+      // Importing a stray contract adds a universe, so it uses a free slot.
+      const allowance = await assertCanCreateUniverse(caller);
       try {
         const result = await recoverUnregisteredUniverses({
           caller,
           chainId,
           txHash: input?.txHash as `0x${string}` | undefined,
+          max: allowance.remaining ?? undefined,
         });
         for (const row of result.imported) {
           void awardUniverseCreationPoints(caller, row.address);

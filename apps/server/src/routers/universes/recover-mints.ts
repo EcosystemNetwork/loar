@@ -253,6 +253,8 @@ export async function recoverUnregisteredUniverses(opts: {
   caller: string;
   chainId: number;
   txHash?: Hash;
+  /** Import at most this many (the caller's free universe slots). */
+  max?: number;
 }): Promise<{
   imported: Array<{ id: string; name: string | null; address: string; txHash: string }>;
   skipped: number;
@@ -262,7 +264,10 @@ export async function recoverUnregisteredUniverses(opts: {
     ? await mintsFromTxHash(opts.txHash, opts.chainId, caller)
     : await scanRecentMints(opts.chainId);
   const existing = await alreadyRegistered(discovered.map((m) => m.universe));
-  const todo = selectUnregisteredMints(discovered, caller, existing).slice(0, 20);
+  const todo = selectUnregisteredMints(discovered, caller, existing).slice(
+    0,
+    Math.min(20, opts.max ?? 20)
+  );
   const imported = [];
   for (const mint of todo) {
     try {

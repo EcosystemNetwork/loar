@@ -303,7 +303,8 @@ function PricingPage() {
         <div className="text-center mb-12">
           <h1 className="text-3xl md:text-5xl font-bold mb-3 tracking-tight">Pick your plan</h1>
           <p className="text-muted-foreground text-sm md:text-base max-w-xl mx-auto">
-            Create AI-powered cinematic universes with monthly credits.
+            Free accounts can create 3 universes. Every plan removes the limit and adds monthly
+            credits. Need more credits? Top up with a credit pack anytime.
             <br />
             Upgrade anytime. Cancel anytime.
           </p>

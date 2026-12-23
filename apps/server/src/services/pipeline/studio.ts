@@ -11,6 +11,7 @@ import { createHash, randomUUID } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { keccak256, toBytes } from 'viem';
 import { db } from '../../lib/firebase';
+import { assertCanCreateUniverse } from '../universe-quota';
 import { isEvmAddress, normalizeUniverseId } from '../../lib/universe-id';
 import { isUniverseAdmin } from '../../lib/safe-admin';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
@@ -139,6 +140,8 @@ export interface CreateStudioUniverseInput {
 export async function createStudioUniverse(uid: string, input: CreateStudioUniverseInput) {
   const owner = pipelineOwnerId(uid);
   return withIdempotency(owner, 'createUniverse', input.clientToken, async () => {
+    // Inside the callback so a replayed clientToken still returns its result.
+    await assertCanCreateUniverse(uid);
     const id = `studio_${randomUUID()}`;
     const now = new Date().toISOString();
     const imageUrl = input.imageUrl ? assertHttpsUrl(input.imageUrl, 'imageUrl') : '';
