@@ -53,12 +53,95 @@ export function paymentIntentClaimDecision(
  * this with the other transaction reads (Firestore requires all reads before
  * writes) and then `writePaymentIntentClaim` if the decision is `fresh`.
  */
+function alreadyUsedError(paymentIntentId: string, purpose: string): Error {
+  return new Error(
+    `PaymentIntent ${paymentIntentId} has already been used for "${purpose}". Each payment can only be claimed once.`
+  );
+}
+
+/**
+ * Historical redemptions wrote product-specific docs before
+ * `claimedPaymentIntents` existed. Treat those as claims so an old personal
+ * pack cannot be replayed into a universe pool (or the reverse).
+ */
+export async function readLegacyPaymentIntentRedemption(
+  tx: Transaction,
+  paymentIntentId: string
+): Promise<{ purpose: string; callerUid: string } | null> {
+  if (!db) throw new Error('Firebase is not configured');
+  const fiatRef = db.collection('creditTransactions').doc(`fiat-${paymentIntentId}`);
+  const gpuRef = db.collection('gpuLedger').doc(`topup:${paymentIntentId}`);
+  const poolQuery = db
+    .collection('universeCreditTransactions')
+    .where('paymentRef', '==', paymentIntentId)
+    .limit(1);
+  const subQuery = db
+    .collection('creditTransactions')
+    .where('stripePaymentIntentId', '==', paymentIntentId)
+    .limit(1);
+
+  const [fiat, gpu, pool, sub] = await Promise.all([
+    tx.get(fiatRef),
+    tx.get(gpuRef),
+    tx.get(poolQuery),
+    tx.get(subQuery),
+  ]);
+
+  if (fiat?.exists) {
+    const data = fiat.data() ?? {};
+    return {
+      purpose: `credits:${String(data.packageId ?? 'legacy')}`,
+      callerUid: String(data.uid ?? ''),
+    };
+  }
+  const poolDoc = Array.isArray(pool?.docs) ? pool.docs[0] : undefined;
+  if (poolDoc) {
+    const data = poolDoc.data() ?? {};
+    return {
+      purpose: `treasury:fund:${String(data.universeId ?? 'legacy')}`,
+      callerUid: String(data.fundedByUid ?? ''),
+    };
+  }
+  if (gpu?.exists) {
+    const data = gpu.data() ?? {};
+    return { purpose: 'gpu:topup', callerUid: String(data.uid ?? '') };
+  }
+  const subDoc = Array.isArray(sub?.docs) ? sub.docs[0] : undefined;
+  if (subDoc) {
+    const data = subDoc.data() ?? {};
+    return {
+      purpose: `subscription:${String(data.stripeSessionId ?? 'legacy')}`,
+      callerUid: String(data.uid ?? ''),
+    };
+  }
+  return null;
+}
+
+/**
+ * Read the shared claim doc inside an open transaction. Callers MUST invoke
+ * this with the other transaction reads (Firestore requires all reads before
+ * writes) and then `writePaymentIntentClaim` if the decision is `fresh`.
+ */
 export async function readPaymentIntentClaim(
   tx: Transaction,
   params: PaymentIntentClaimParams
 ): Promise<'fresh' | 'idempotent'> {
   const snap = await tx.get(claimedPaymentIntentRef(params.paymentIntentId));
-  return paymentIntentClaimDecision(snap.exists ? (snap.data() ?? {}) : undefined, params);
+  if (snap.exists) {
+    return paymentIntentClaimDecision(snap.data() ?? {}, params);
+  }
+
+  const legacy = await readLegacyPaymentIntentRedemption(tx, params.paymentIntentId);
+  if (!legacy) return 'fresh';
+
+  const samePersonalRetry =
+    params.replay !== 'reject' &&
+    params.purpose.startsWith('credits:') &&
+    legacy.purpose.startsWith('credits:') &&
+    legacy.callerUid === params.callerUid;
+  if (samePersonalRetry) return 'idempotent';
+
+  throw alreadyUsedError(params.paymentIntentId, legacy.purpose);
 }
 
 export function writePaymentIntentClaim(tx: Transaction, params: PaymentIntentClaimParams): void {

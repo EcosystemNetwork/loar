@@ -16,7 +16,11 @@ import type { Address } from 'viem';
 import { CanonMarketplace } from '@loar/abis/addresses';
 import { getChainClient } from '../../lib/chain-client';
 import { verifyAndClaimTx } from '../../services/tx-verify';
-import { resolveCanonLicenseFeeWei, splitCanonLicenseFee } from '../../lib/canon-license-fee';
+import {
+  receiptHasCanonLicensed,
+  resolveCanonLicenseFeeWei,
+  splitCanonLicenseFee,
+} from '../../lib/canon-license-fee';
 
 const CANON_LICENSE_FEE_ABI = [
   {
@@ -473,23 +477,27 @@ export const marketplaceRouter = router({
       let onchainFeeWei: bigint | null = null;
       const onChainSubmissionId = sub.onChainSubmissionId;
       if (
-        onChainSubmissionId !== undefined &&
-        onChainSubmissionId !== null &&
-        onChainSubmissionId !== ''
+        onChainSubmissionId === undefined ||
+        onChainSubmissionId === null ||
+        onChainSubmissionId === ''
       ) {
-        try {
-          onchainFeeWei = (await getChainClient(chainId).readContract({
-            address: canonAddress as `0x${string}`,
-            abi: CANON_LICENSE_FEE_ABI,
-            functionName: 'requiredLicenseFee',
-            args: [BigInt(onChainSubmissionId)],
-          })) as bigint;
-        } catch (err) {
-          throw new TRPCError({
-            code: 'BAD_REQUEST',
-            message: `Could not read the on-chain canon license fee: ${err instanceof Error ? err.message : 'RPC error'}`,
-          });
-        }
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Canon license requires an on-chain submission id',
+        });
+      }
+      try {
+        onchainFeeWei = (await getChainClient(chainId).readContract({
+          address: canonAddress as `0x${string}`,
+          abi: CANON_LICENSE_FEE_ABI,
+          functionName: 'requiredLicenseFee',
+          args: [BigInt(onChainSubmissionId)],
+        })) as bigint;
+      } catch (err) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: `Could not read the on-chain canon license fee: ${err instanceof Error ? err.message : 'RPC error'}`,
+        });
       }
 
       let feeWei: bigint;
@@ -521,6 +529,19 @@ export const marketplaceRouter = router({
             expectedTo: canonAddress,
             minValueWei: feeWei.toString(),
             chainId,
+            assertReceipt: (receipt) => {
+              if (
+                !receiptHasCanonLicensed(receipt, {
+                  contract: canonAddress,
+                  submissionId: BigInt(onChainSubmissionId),
+                  licensee: ctx.user.address!,
+                })
+              ) {
+                throw new Error(
+                  'Transaction did not license this canon submission for the authenticated wallet'
+                );
+              }
+            },
           }
         );
       } catch (err) {

@@ -68,7 +68,7 @@ describe('cancelJobWithRefund', () => {
   it('refunds credits once and marks the job cancelled', async () => {
     const { db, state } = createDb({
       videoGenerations: {
-        j1: { userId: 'u1', status: 'running', creditsCharged: 7 },
+        j1: { userId: 'u1', status: 'running', creditsCharged: 7, actualDebited: 7 },
       },
       userCredits: {
         u1: { balance: 10, totalSpent: 7 },
@@ -94,7 +94,7 @@ describe('cancelJobWithRefund', () => {
   it('does not double-refund concurrent cancel requests', async () => {
     const { db, state } = createDb({
       videoGenerations: {
-        j1: { userId: 'u1', status: 'running', creditsCharged: 7 },
+        j1: { userId: 'u1', status: 'running', creditsCharged: 7, actualDebited: 7 },
       },
       userCredits: {
         u1: { balance: 10, totalSpent: 7 },
@@ -120,6 +120,27 @@ describe('cancelJobWithRefund', () => {
     expect(refunds).toEqual([0, 7]);
     expect(state.userCredits.u1.balance).toBe(17);
     expect(state.videoGenerations.j1.creditsRefunded).toBe(true);
+  });
+
+  it('does not refund the quoted amount for a legacy video job missing actualDebited', async () => {
+    const { db, state } = createDb({
+      videoGenerations: {
+        j1: { userId: 'u1', status: 'running', creditsCharged: 7 },
+      },
+      userCredits: {
+        u1: { balance: 0, totalSpent: 0 },
+      },
+    });
+
+    const out = await cancelJobWithRefund(db, {
+      collection: 'videoGenerations',
+      jobId: 'j1',
+      userId: 'u1',
+      kind: 'video',
+    });
+
+    expect(out.refunded).toBe(0);
+    expect(state.userCredits.u1.balance).toBe(0);
   });
 });
 

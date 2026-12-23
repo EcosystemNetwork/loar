@@ -23,7 +23,12 @@ import {
   redactPersonaVersion,
   versionDealAllowsPaidFields,
 } from '../lib/persona-redact';
-import { resolveCanonLicenseFeeWei, splitCanonLicenseFee } from '../lib/canon-license-fee';
+import {
+  receiptHasCanonLicensed,
+  resolveCanonLicenseFeeWei,
+  splitCanonLicenseFee,
+} from '../lib/canon-license-fee';
+import { vi } from 'vitest';
 import { safeCallerMayAdmin, safeThresholdAllowsEoaAdmin } from '../lib/safe-threshold';
 import {
   assertSplitsAuthorized,
@@ -168,6 +173,33 @@ describe('6. marketplace.licenseCanon fee and tx trust', () => {
       platformFeeWei: 1500n,
       creatorReceivesWei: 8500n,
     });
+  });
+
+  it('accepts only a CanonLicensed receipt for the requested submission and licensee', async () => {
+    const { encodeAbiParameters, encodeEventTopics, parseAbiItem } =
+      await vi.importActual<typeof import('viem')>('viem');
+    const contract = '0xDc5998C5e334345Ac3Aa9a9c6e141f471e929c81';
+    const licensee = '0x1111111111111111111111111111111111111111';
+    const event = parseAbiItem(
+      'event CanonLicensed(uint256 indexed licenseId, uint256 submissionId, address licensee, uint256 fee)'
+    );
+    const topics = encodeEventTopics({
+      abi: [event],
+      eventName: 'CanonLicensed',
+      args: { licenseId: 1n },
+    });
+    const data = encodeAbiParameters(
+      [{ type: 'uint256' }, { type: 'address' }, { type: 'uint256' }],
+      [9n, licensee as `0x${string}`, 10n ** 16n]
+    );
+    const receipt = {
+      logs: [{ address: contract, data, topics: topics as string[] }],
+    };
+    expect(receiptHasCanonLicensed(receipt, { contract, submissionId: 9n, licensee })).toBe(true);
+    expect(receiptHasCanonLicensed(receipt, { contract, submissionId: 8n, licensee })).toBe(false);
+    expect(receiptHasCanonLicensed({ logs: [] }, { contract, submissionId: 9n, licensee })).toBe(
+      false
+    );
   });
 });
 
