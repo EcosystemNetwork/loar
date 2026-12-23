@@ -1,8 +1,8 @@
 /**
  * Subscription Management Page — View and manage active subscriptions.
  */
-import { createFileRoute } from '@tanstack/react-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { useMySubscriptions } from '@/hooks/useRevenue';
 import { trpcClient } from '@/utils/trpc';
@@ -10,7 +10,16 @@ import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { CreditCard, Calendar, Shield, XCircle, Loader2, Crown } from 'lucide-react';
+import {
+  CreditCard,
+  Calendar,
+  Shield,
+  XCircle,
+  Loader2,
+  Crown,
+  Zap,
+  ArrowRight,
+} from 'lucide-react';
 import { SignInPrompt } from '@/components/SignInPrompt';
 
 export const Route = createFileRoute('/subscriptions')({
@@ -28,6 +37,140 @@ const TIER_ICONS: Record<string, React.ReactNode> = {
   PREMIUM: <Crown className="h-4 w-4" />,
   VIP: <Crown className="h-4 w-4 text-amber-400" />,
 };
+
+/**
+ * LOAR platform plan (Starter/Plus/Ultra/Business). Shows the current plan
+ * with a billing link, or the plans on offer with a path to /pricing —
+ * this page used to list only fan subscriptions to universes.
+ */
+type PlanTier = {
+  id: string;
+  name: string;
+  monthlyPriceUsd: number;
+  monthlyCredits: number;
+  popular?: boolean;
+};
+
+function LoarPlanSection() {
+  const { data: tiers } = useQuery({
+    queryKey: ['subscription-tiers'],
+    queryFn: () => trpcClient.platformSubscriptions.getTiers.query(),
+    staleTime: 60_000,
+  });
+  const { data: mySub, isLoading } = useQuery({
+    queryKey: ['my-subscription'],
+    queryFn: () => trpcClient.platformSubscriptions.getMySubscription.query(),
+  });
+  const portal = useMutation({
+    mutationFn: () =>
+      trpcClient.platformSubscriptions.createPortalSession.mutate({
+        returnUrl: `${window.location.origin}/subscriptions`,
+      }),
+    onSuccess: (data) => {
+      if (data.url) window.location.href = data.url;
+      else toast.error('Stripe did not return a billing portal URL');
+    },
+    onError: (err: Error) => toast.error(err.message || 'Could not open billing'),
+  });
+
+  const list = (tiers ?? []) as PlanTier[];
+  const sub = mySub as any;
+  const status = sub?.status as string | undefined;
+  const live =
+    status === 'active' || status === 'trialing' || status === 'past_due' || status === 'unpaid';
+  const current = live ? list.find((t) => t.id === sub?.tierId) : undefined;
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold text-foreground">Your LOAR plan</h2>
+      {isLoading ? (
+        <div className="h-24 rounded-xl bg-muted animate-pulse" />
+      ) : live ? (
+        <Card className="bg-muted border-primary/40">
+          <CardContent className="p-5 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <Crown className="h-4 w-4 text-primary" />
+                <span className="font-semibold text-foreground">
+                  {current?.name ?? sub?.tierName ?? sub?.tierId}
+                </span>
+                <Badge className="bg-emerald-600/80 text-emerald-100 border-transparent">
+                  {status === 'trialing' ? 'Trial' : status === 'active' ? 'Active' : 'Payment due'}
+                </Badge>
+              </div>
+              {current && (
+                <p className="text-sm text-muted-foreground mt-1">
+                  {current.monthlyCredits.toLocaleString()} credits/month
+                  {sub?.cancelAtPeriodEnd ? ' · ends at period end' : ''}
+                </p>
+              )}
+            </div>
+            <div className="flex gap-2">
+              {sub?.stripeSubscriptionId && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={portal.isPending}
+                  onClick={() => portal.mutate()}
+                >
+                  {portal.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  Manage billing
+                </Button>
+              )}
+              <Button size="sm" asChild>
+                <Link to="/pricing">Change plan</Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="bg-muted border-border">
+          <CardContent className="p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-semibold text-foreground">You&apos;re on the free plan</p>
+                <p className="text-sm text-muted-foreground">
+                  Plans add monthly credits and remove the universe limit. Cancel anytime.
+                </p>
+              </div>
+              <Button size="sm" asChild>
+                <Link to="/pricing">
+                  See plans
+                  <ArrowRight className="h-4 w-4 ml-1" />
+                </Link>
+              </Button>
+            </div>
+            {list.length > 0 && (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {list.map((t) => (
+                  <Link
+                    key={t.id}
+                    to="/pricing"
+                    className={`rounded-lg border p-3 transition-colors hover:border-primary/60 ${
+                      t.popular
+                        ? 'border-primary/50 bg-background'
+                        : 'border-border bg-background/60'
+                    }`}
+                  >
+                    <div className="text-sm font-semibold text-foreground">{t.name}</div>
+                    <div className="text-xl font-bold text-foreground">
+                      ${t.monthlyPriceUsd}
+                      <span className="text-xs font-normal text-muted-foreground">/mo</span>
+                    </div>
+                    <div className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Zap className="h-3 w-3" />
+                      {t.monthlyCredits.toLocaleString()} credits/mo
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </section>
+  );
+}
 
 function SubscriptionsPage() {
   const { isAuthenticated, sessionReady } = useWalletAuth();
@@ -74,6 +217,10 @@ function SubscriptionsPage() {
         <h1 className="text-2xl font-bold text-foreground">My Subscriptions</h1>
       </div>
 
+      <LoarPlanSection />
+
+      <h2 className="text-lg font-semibold text-foreground pt-2">Universe subscriptions</h2>
+
       {/* Loading skeletons */}
       {isLoading && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -94,9 +241,11 @@ function SubscriptionsPage() {
 
       {/* Empty state */}
       {!isLoading && (!subscriptions || subscriptions.length === 0) && (
-        <div className="text-center py-16">
+        <div className="text-center py-10">
           <CreditCard className="mx-auto h-12 w-12 text-muted-foreground/70 mb-4" />
-          <h2 className="text-lg font-semibold text-foreground/80 mb-1">No active subscriptions</h2>
+          <h2 className="text-lg font-semibold text-foreground/80 mb-1">
+            No universe subscriptions
+          </h2>
           <p className="text-muted-foreground text-sm">
             Browse universes and subscribe to unlock premium content.
           </p>

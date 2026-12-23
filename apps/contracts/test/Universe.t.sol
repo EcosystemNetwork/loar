@@ -283,6 +283,63 @@ contract UniverseTest is Test {
         assertTrue(childCanon);
     }
 
+    function test_setMedia_canonAncestorReverts() public {
+        uint256 root = createNode();
+        uint256 child = universe.createNode(keccak256("c"), keccak256("p"), root, "c", "p");
+        uint256 grandchild = universe.createNode(keccak256("g"), keccak256("gp"), child, "g", "gp");
+        uint256 branch = universe.createNode(keccak256("b"), keccak256("bp"), root, "b", "bp");
+
+        vm.startPrank(msg.sender); // admin is msg.sender from setUp
+        universe.setCanon(child);
+        universe.setCanon(grandchild);
+        vm.stopPrank();
+
+        (,,,,, bool childCanon,) = universe.getNode(child);
+        assertFalse(childCanon); // tip flag moved, but child remains on the canon chain
+
+        bytes32 before = universe.getMedia(child);
+        vm.expectRevert("UNIVERSE-01: canon media is immutable");
+        universe.setMedia(child, keccak256("rewrite"), "rewrite.org");
+        assertEq(universe.getMedia(child), before);
+
+        vm.expectRevert("UNIVERSE-01: canon media is immutable");
+        universe.setMedia(root, keccak256("rewrite-root"), "rewrite-root.org");
+
+        vm.expectRevert("UNIVERSE-01: canon media is immutable");
+        universe.setMedia(grandchild, keccak256("rewrite-tip"), "rewrite-tip.org");
+
+        // Off-chain branch nodes stay mutable.
+        bytes32 branchHash = keccak256("branch-new");
+        universe.setMedia(branch, branchHash, "branch.org");
+        assertEq(universe.getMedia(branch), branchHash);
+    }
+
+    function test_swapNodes_canonAncestorReverts() public {
+        uint256 root = createNode();
+        uint256 child = universe.createNode(keccak256("c"), keccak256("p"), root, "c", "p");
+        uint256 grandchild = universe.createNode(keccak256("g"), keccak256("gp"), child, "g", "gp");
+        uint256 branchA = universe.createNode(keccak256("a"), keccak256("ap"), root, "a", "ap");
+        uint256 branchB = universe.createNode(keccak256("b"), keccak256("bp"), root, "b", "bp");
+
+        vm.startPrank(msg.sender); // admin is msg.sender from setUp
+        universe.setCanon(child);
+        universe.setCanon(grandchild);
+
+        vm.expectRevert("UNIVERSE-01: canon nodes are immutable");
+        universe.swapNodes(child, branchA);
+
+        vm.expectRevert("UNIVERSE-01: canon nodes are immutable");
+        universe.swapNodes(root, branchA);
+
+        vm.expectRevert("UNIVERSE-01: canon nodes are immutable");
+        universe.swapNodes(grandchild, branchB);
+
+        universe.swapNodes(branchA, branchB);
+        vm.stopPrank();
+        assertEq(universe.getMedia(branchA), keccak256("b"));
+        assertEq(universe.getMedia(branchB), keccak256("a"));
+    }
+
     // --- Security tests ---
 
     function test_nodeIdToHex_validId() public {

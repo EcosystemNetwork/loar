@@ -22,6 +22,30 @@ function withLoarMargin(providerCost: number): number {
 }
 
 export const AUDIO_MODELS: AudioModelConfig[] = [
+  // ── My GPU — free, runs on the caller's own machine via `loar gpu start` ─
+  // Picked by hand only: routeModel skips provider 'comfyui'.
+  {
+    id: 'local-ace-step',
+    provider: 'comfyui',
+    displayName: 'ACE-Step 1.5 (My GPU)',
+    shortDescription: 'Free songs and instrumentals on your own GPU',
+    gpuModelId: 'ace-step-1.5',
+    mode: ['text_to_music'],
+    qualityTier: 'standard',
+    speedTier: 'medium',
+    priceTier: 'low',
+    maxDurationSec: 60,
+    supportedDurations: [10, 15, 30, 60],
+    creditCost: 0,
+    providerCostUsd: 0,
+    fiatPriceUsd: 0,
+    loarPriceUsd: 0,
+    isEnabled: true,
+    isVisibleToUsers: true,
+    allowedPlans: [],
+    tags: ['music', 'local', 'free', 'my-gpu', 'self-hosted'],
+    bestFor: 'Free, private music drafts rendered on your own GPU',
+  },
   // ── Music Generation ───────────────────────────────────────────────
   {
     id: 'stable-audio-2',

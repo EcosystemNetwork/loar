@@ -286,13 +286,20 @@ abstract contract LoarHook is BaseHook, Ownable, ILoarHook {
         return (BaseHook.afterSwap.selector, unspecifiedDelta);
     }
 
-    function _beforeInitialize(address, PoolKey calldata, uint160)
+    function _beforeInitialize(address sender, PoolKey calldata, uint160)
         internal
         virtual
         override
         returns (bytes4)
     {
-        revert UnsupportedInitializePath();
+        // Uniswap v4 passes the PoolManager.initialize caller as `sender`.
+        // Factory-gated initializePool() calls initialize from this hook, so
+        // sender == address(this) is the only supported path. External
+        // initializers must still revert.
+        if (sender != address(this)) {
+            revert UnsupportedInitializePath();
+        }
+        return BaseHook.beforeInitialize.selector;
     }
 
     function supportsInterface(bytes4 interfaceId) external pure returns (bool) {

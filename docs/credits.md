@@ -106,7 +106,7 @@ Those now move no balance. Refunds only ever go through a paid reservation
   no server key, so a route that was missed fails safe as BYOK-only.
 - Queued video stores `creditReservationId` on the job and the
   `videoGenerations` record. The worker re-enters the scope with
-  `resumePaidScope` (checks the reservation: same user, not refunded, under 24
+  `resumePaidScope` (checks the reservation: same user, not settled, under 24
   hours old). `finalizeGenerationFailure` and the cancel route refund it.
 - Refunds write `type: 'refund'` rows to `creditTransactions`, shown on
   `/credits`. A refund that fails is logged to `failedRefunds`.

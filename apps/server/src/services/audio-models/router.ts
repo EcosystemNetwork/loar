@@ -93,6 +93,8 @@ function filterEligibleModels(models: AudioModelConfig[], input: RoutingInput): 
   return models.filter((m) => {
     if (!m.mode.includes(input.mode)) return false;
     if (!m.isEnabled) return false;
+    // Own-GPU models are picked by hand, never routed to.
+    if (m.provider === 'comfyui') return false;
     if (input.durationSec > m.maxDurationSec) return false;
     if (!isProviderHealthy(m.provider)) return false;
     return true;
@@ -136,7 +138,7 @@ export function routeModel(input: RoutingInput): RoutingDecision {
 
   if (eligible.length === 0) {
     // Fallback to first enabled model regardless of constraints
-    const fallback = allModels.find((m) => m.isEnabled);
+    const fallback = allModels.find((m) => m.isEnabled && m.provider !== 'comfyui');
     if (!fallback) throw new Error('No audio models available');
 
     return {

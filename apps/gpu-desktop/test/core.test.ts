@@ -9,11 +9,13 @@ import { MODEL_FILES } from '../../cli/src/gpu-workflows';
 import { comfyArgs } from '../src/comfy';
 import { download } from '../src/download';
 import { estimate } from '../src/earnings';
+import { moveFile } from '../src/files';
 import { GpuGate } from '../src/gpu-gate';
 import { cudaEnv, judge, parseSmi, type Machine } from '../src/machine';
-import { downloadsFor, MODELS } from '../src/manifest';
+import { downloadsFor, MODELS, planFor } from '../src/manifest';
 import { ClipProgress, Plan, type Progress } from '../src/progress';
 import { modelPathsYaml, paths } from '../src/setup';
+import { canInstallNow } from '../src/updates';
 import { Worker, type WorkerState } from '../src/worker';
 
 const nvidia = (o: Partial<Machine> = {}): Machine => ({
@@ -54,6 +56,40 @@ test('reads nvidia-smi', () => {
   assert.equal(parseSmi(''), null);
 });
 
+test('downloads only what the card needs', () => {
+  const names = (v: Parameters<typeof downloadsFor>[0], skip: any[] = []) =>
+    downloadsFor(v, skip).map((m) => m.name);
+  const rtx30 = judge(nvidia({ memoryGb: 10 }));
+  // One image model: klein on older cards, Z-Image on RTX 50.
+  assert.ok(names(rtx30).includes('flux-2-klein-4b.safetensors'));
+  assert.ok(!names(rtx30).includes('z_image_turbo_nvfp4.safetensors'));
+  const rtx50 = judge(nvidia({ memoryGb: 16, computeCap: 12, driver: '581.2' }));
+  assert.ok(names(rtx50).includes('z_image_turbo_nvfp4.safetensors'));
+  assert.ok(!names(rtx50).includes('flux-2-klein-4b.safetensors'));
+  // Skipping a kind drops its files.
+  const noVideo = names(rtx30, ['video']);
+  assert.ok(!noVideo.includes('wan2.2_ti2v_5B_fp16.safetensors'));
+  assert.ok(noVideo.includes('acestep_v1.5_turbo.safetensors'));
+  // Plan sizes add up to the files fetched, shared files counted once.
+  const plan = planFor(rtx30, ['music']);
+  const planned = plan.filter((i) => i.chosen).reduce((n, i) => n + i.bytes, 0);
+  const fetched = downloadsFor(rtx30, ['music']).reduce((n, m) => n + m.bytes, 0);
+  assert.equal(planned, fetched);
+  assert.deepEqual(
+    plan.map((i) => [i.kind, i.chosen]),
+    [
+      ['image', true],
+      ['video', true],
+      ['music', false],
+    ]
+  );
+  // Macs get Wan only.
+  assert.deepEqual(
+    planFor(judge(mac())).map((i) => i.kind),
+    ['video']
+  );
+});
+
 test('judges computers', () => {
   assert.match(judge(nvidia()).torchIndex!, /cu126$/);
   assert.match(judge(nvidia({ computeCap: 12, driver: '581.2' })).torchIndex!, /cu130$/);
@@ -61,11 +97,13 @@ test('judges computers', () => {
   assert.equal(judge(nvidia({ memoryGb: 6 })).ok, false);
   const small = judge(nvidia({ memoryGb: 10 }));
   assert.equal(small.ok, true);
-  assert.equal(small.video, false);
-  // A 10 GB card gets the image and music files but not Wan's.
+  assert.equal(small.fullVideo, false);
+  // A 10 GB card gets images, music and Wan with the fast LoRA for its own 480p clips.
   const files = downloadsFor(small).map((m) => m.name);
   assert.ok(files.includes('acestep_v1.5_turbo.safetensors'));
-  assert.ok(!files.includes('wan2.2_ti2v_5B_fp16.safetensors'));
+  assert.ok(files.includes('wan2.2_ti2v_5B_fp16.safetensors'));
+  assert.ok(files.includes('Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors'));
+  assert.equal(judge(nvidia()).fullVideo, true);
   assert.ok(
     downloadsFor(judge(nvidia())).some((m) => m.name === 'wan2.2_ti2v_5B_fp16.safetensors')
   );
@@ -296,4 +334,50 @@ test('stops when the GPU is removed on the website', async () => {
   await f.w.setAccount(cfg);
   await tick(60);
   assert.deepEqual(f.stats(), { running: 0, most: 1, starts: 1, disconnected: 1 });
+});
+
+test('a file held by antivirus is moved once it is let go', async () => {
+  const fail = (code: string) => Object.assign(new Error(code), { code });
+  const signal = new AbortController().signal;
+  let calls = 0;
+  await moveFile(
+    'a',
+    'b',
+    signal,
+    async () => {
+      if (++calls < 4) throw fail('EPERM');
+    },
+    1
+  );
+  assert.equal(calls, 4);
+  calls = 0;
+  const never = (code: string) =>
+    moveFile('a', 'b', signal, async () => (calls++, Promise.reject(fail(code))), 1);
+  await assert.rejects(never('EPERM'), /EPERM/);
+  assert.equal(calls, 15);
+  calls = 0;
+  await assert.rejects(never('ENOENT'), /ENOENT/); // waiting won't help
+  assert.equal(calls, 1);
+});
+
+test('updates install only between clips, with nobody there, and once', () => {
+  const ok = {
+    ready: '2',
+    tried: null,
+    busy: false,
+    work: 'waiting' as WorkerState,
+    idleSeconds: 300,
+    awaySeconds: 300,
+  };
+  assert.equal(canInstallNow(ok), true);
+  assert.equal(canInstallNow({ ...ok, work: 'paused' }), true);
+  for (const no of [
+    { ready: null },
+    { tried: '2' },
+    { busy: true },
+    { work: 'rendering' as WorkerState },
+    { work: 'starting' as WorkerState },
+    { idleSeconds: 299 },
+  ])
+    assert.equal(canInstallNow({ ...ok, ...no }), false);
 });

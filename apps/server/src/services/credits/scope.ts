@@ -43,8 +43,8 @@ function millis(v: unknown): number {
 
 /**
  * Runs `fn` inside the paid scope of an earlier reservation, if that
- * reservation was paid in credits, belongs to `userId`, was not refunded and is
- * recent. Otherwise `fn` runs without a scope (BYOK keys only).
+ * reservation was paid in credits, belongs to `userId`, is not settled yet
+ * (neither charged nor refunded) and is recent. Otherwise `fn` runs without a scope (BYOK keys only).
  */
 export async function resumePaidScope<T>(
   reservationId: string | null | undefined,
@@ -58,7 +58,7 @@ export async function resumePaidScope<T>(
     res &&
     res.userId === userId &&
     !res.byok &&
-    res.status !== 'cancelled' &&
+    res.status === 'pending' &&
     Date.now() - millis(res.createdAt) < PAID_SCOPE_MAX_AGE_MS;
   return ok ? runInPaidScope({ userId, reservationId }, fn) : fn();
 }

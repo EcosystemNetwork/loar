@@ -33,9 +33,19 @@ node dist/headless.cjs check|setup|test|run [--data DIR] [--models COMFY_MODELS_
 
 ## Release
 
-Run the **GPU desktop app** workflow in GitHub Actions. It builds all three
-installers as artifacts and publishes nothing. They are unsigned, so Windows
-warns and macOS blocks them. Before giving the app to users, add a Windows
+1. Raise `version` in `package.json` and commit.
+2. Push the tag `gpu-desktop-vX.Y.Z`, with the same version.
+
+That publishes the Windows installer and updates the `gpu-desktop-latest` release,
+which installed apps check at startup and every 4 hours. They download the new
+version in the background, then install it between clips once the computer has
+been idle for 5 minutes, or when the user presses **Restart and update**. Models,
+settings and the LOAR connection are kept. If the new version needs a newer engine
+or another model, it sets that up by itself. Versions before 0.1.2 can't update
+themselves: run the new installer over the top once.
+
+To build all three installers without publishing, run the **GPU desktop app**
+workflow by hand. Installers are unsigned, so Windows warns and macOS blocks them. Before giving the app to users, add a Windows
 code-signing certificate, and an Apple Developer ID with notarization.
 
 ## How it behaves

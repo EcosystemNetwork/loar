@@ -138,6 +138,14 @@ describe('server key only inside the paid scope', () => {
     await credits.cancel(r.reservationId, 'test');
     await expect(viaResume()).rejects.toThrow(/No fal API key/);
   });
+
+  it('does not resume the scope of a reservation that was already charged', async () => {
+    const r = await credits.reserve(job());
+    await credits.reconcile({ reservationId: r.reservationId, actualCredits: 30 });
+    await expect(
+      credits.resumePaidScope(r.reservationId, uid, () => resolveProviderKey(uid, 'fal'))
+    ).rejects.toThrow(/No fal API key/);
+  });
 });
 
 describe('settling', () => {

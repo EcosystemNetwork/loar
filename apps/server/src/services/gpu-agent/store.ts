@@ -56,6 +56,14 @@ export const MAX_AGENTS = 10;
 /** Shared clips use the 3-step model: about 6x faster, so hosts earn more per hour. */
 export const SHARED_WORKFLOW = 'wan22-5b-fast-t2v';
 
+/** Cards under this much video memory get Wan 2.2 for their owner's clips only. */
+export const FULL_VIDEO_VRAM_MB = 15 * 1024;
+const WAN22 = new Set<string>(['wan22-5b-t2v', 'wan22-5b-i2v', SHARED_WORKFLOW]);
+
+/** Shared Wan 2.2 clips go only to 16 GB cards; smaller ones offload and run slowly. */
+export const mayShareOn = (vramMb: number | null | undefined, workflow: string) =>
+  !WAN22.has(workflow) || vramMb == null || vramMb >= FULL_VIDEO_VRAM_MB;
+
 /** Workflows an agent may run. The agent holds the graphs; we send only a name. */
 export const GPU_WORKFLOWS = [
   'wan22-5b-t2v',
@@ -224,6 +232,8 @@ export function createGpuStore(db: Firestore) {
         name: d.name as string,
         gpuName: (d.gpuName ?? null) as string | null,
         vramMb: (d.vramMb ?? null) as number | null,
+        /** "desktop-0.1.2" from the app; a bare number from the CLI or apps before 0.1.2. */
+        version: (d.version ?? null) as string | null,
         workflows: (d.workflows ?? []) as GpuWorkflow[],
         online: seen > Date.now() - ONLINE_WINDOW_MS,
         shared: d.shared === true,
@@ -314,14 +324,19 @@ export function createGpuStore(db: Firestore) {
     workflow: GpuWorkflow = SHARED_WORKFLOW
   ) {
     return (await onlineHosts(creatorUid)).some(
-      (d) => d.workflows?.includes(workflow) && withinLimits(limitsOf(d), workflow, size)
+      (d) =>
+        d.workflows?.includes(workflow) &&
+        mayShareOn(d.vramMb, workflow) &&
+        withinLimits(limitsOf(d), workflow, size)
     );
   }
 
   /** Models some online shared GPU can run for this creator now. */
   async function onlineWorkflows(creatorUid: string): Promise<Set<string>> {
     const hosts = await onlineHosts(creatorUid);
-    return new Set(hosts.flatMap((d) => (d.workflows ?? []) as string[]));
+    return new Set(
+      hosts.flatMap((d) => ((d.workflows ?? []) as string[]).filter((w) => mayShareOn(d.vramMb, w)))
+    );
   }
 
   async function createJob(job: {
@@ -407,7 +422,7 @@ export function createGpuStore(db: Firestore) {
   };
 
   /** Own jobs always; other people's only while sharing is on, approved and opted into. */
-  async function claimable(agent: ClaimingAgent, busy: boolean) {
+  async function claimable(agent: ClaimingAgent, busy: boolean, vramMb: number | null = null) {
     const byAge = (docs: FirebaseFirestore.QueryDocumentSnapshot[]) =>
       docs.sort((a, b) => millis(a.data().createdAt) - millis(b.data().createdAt));
     const own = await jobs.where('activeOwner', '==', agent.ownerUid).get();
@@ -416,6 +431,7 @@ export function createGpuStore(db: Firestore) {
     if ((await money.hostStatus(agent.ownerUid)) !== 'approved') return mine;
     const pool = await jobs.where('pool', '==', 'community').limit(200).get();
     const fits = (d: FirebaseFirestore.QueryDocumentSnapshot) =>
+      mayShareOn(vramMb, d.data().workflow) &&
       withinLimits(agent.limits, d.data().workflow, d.data().params);
     return [...mine, ...byAge(pool.docs.filter(fits))];
   }
@@ -430,7 +446,7 @@ export function createGpuStore(db: Firestore) {
   /** Record presence and lease the oldest runnable job, if any. */
   async function claimJob(agent: ClaimingAgent & { id: string }, info: GpuAgentInfo) {
     await agents.doc(agent.id).update({ ...info, lastSeenAt: new Date() });
-    const candidates = (await claimable(agent, info.busy === true)).filter(
+    const candidates = (await claimable(agent, info.busy === true, info.vramMb)).filter(
       (d) => info.workflows.includes(d.data().workflow) && mayRun(agent, d.data())
     );
 

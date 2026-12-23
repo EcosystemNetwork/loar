@@ -656,10 +656,20 @@ async function dispatchGenerationInner(
   }
 
   if (model.provider === 'comfyui') {
-    const { gpuStore, runGpuGenerationInline, localComfyConfigured, GPU_OFFLINE_MESSAGE } =
-      await import('../../services/gpu-agent');
+    const {
+      gpuStore,
+      runGpuGenerationInline,
+      localComfyConfigured,
+      GPU_OFFLINE_MESSAGE,
+      GpuAgentError,
+    } = await import('../../services/gpu-agent');
     if (callerUid && (await gpuStore().hasOnlineAgent(callerUid))) {
-      return runGpuGenerationInline(callerUid, input, resolvedCastUrls);
+      try {
+        return await runGpuGenerationInline(callerUid, input, resolvedCastUrls);
+      } catch (err) {
+        if (!(err instanceof GpuAgentError)) throw err;
+        return { id: '', status: 'failed', error: err.message };
+      }
     }
     if (!localComfyConfigured()) {
       return { id: '', status: 'failed', error: GPU_OFFLINE_MESSAGE };
@@ -1381,11 +1391,17 @@ export const generationRouter = router({
         providerCostUsd = terms.hostMicros / 1e6;
       }
       if (model.provider === 'comfyui') {
-        const { gpuStore, localComfyConfigured, GPU_OFFLINE_MESSAGE } =
+        const { planOwnVideo, localComfyConfigured, GPU_OFFLINE_MESSAGE, withTrpcErrors } =
           await import('../../services/gpu-agent');
-        onOwnGpu = await gpuStore().hasOnlineAgent(ctx.user.uid);
+        // Throws if a machine is online but lacks the model this clip needs.
+        const plan = await withTrpcErrors(() => planOwnVideo(ctx.user.uid, input));
+        onOwnGpu = plan !== null;
         if (!onOwnGpu && !localComfyConfigured()) {
           throw new TRPCError({ code: 'PRECONDITION_FAILED', message: GPU_OFFLINE_MESSAGE });
+        }
+        // Smaller cards render 480p; record what will actually be made.
+        if (plan && plan.resolution !== input.resolution) {
+          input.resolution = plan.resolution as typeof input.resolution;
         }
       }
 

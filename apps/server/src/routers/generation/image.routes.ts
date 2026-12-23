@@ -930,13 +930,9 @@ export const imageRouter = router({
 
       // My GPU: refuse before a record exists if the caller's machine can't run it.
       if (model.provider === 'comfyui' && model.gpuModelId) {
-        const { gpuStore, ownGpuMissing } = await import('../../services/gpu-agent');
-        if (!(await gpuStore().hasOnlineAgent(ctx.user.uid, model.gpuModelId))) {
-          throw new TRPCError({
-            code: 'PRECONDITION_FAILED',
-            message: ownGpuMissing(model.gpuModelId),
-          });
-        }
+        const { ownGpuRefusal } = await import('../../services/gpu-agent');
+        const refusal = await ownGpuRefusal(ctx.user.uid, model.gpuModelId);
+        if (refusal) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: refusal });
       }
 
       let totalCredits = creditCostPerImage * input.numImages;

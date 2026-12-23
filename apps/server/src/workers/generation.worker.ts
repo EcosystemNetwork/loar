@@ -98,18 +98,24 @@ async function processGenerationBody(
   // Update status to running
   await job.updateProgress(10);
   // Cancelled while it sat in the queue (or before this worker picked it up):
-  // don't flip it back to running or spend a provider call on it.
-  const startedRunning = await db.runTransaction(async (tx) => {
+  // don't flip it back to running or spend a provider call on it. Same for one
+  // already completed: the queue is only retrying because the last worker died
+  // before acknowledging the job.
+  const settled = await db.runTransaction(async (tx) => {
     const ref = generationsCol.doc(data.generationId);
     const snap = await tx.get(ref);
-    if (snap.exists && snap.data()?.status === 'cancelled') return false;
+    const current = snap.data();
+    if (current?.status === 'cancelled') return { status: 'cancelled' as const };
+    if (current?.status === 'completed') {
+      return { status: 'completed' as const, videoUrl: current.videoUrl as string | undefined };
+    }
     tx.update(ref, { status: 'running' });
-    return true;
+    return null;
   });
-  if (!startedRunning) {
+  if (settled) {
     return {
       generationId: data.generationId,
-      status: 'cancelled',
+      ...settled,
       wasFallback: false,
       latencyMs: Date.now() - startTime,
     };

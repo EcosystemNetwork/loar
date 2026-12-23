@@ -157,3 +157,13 @@ pre {
   border-radius: 8px;
   overflow-wrap: anywhere;
 }
+
+.plan {
+  margin: 12px 0;
+}
+.plan label {
+  margin: 6px 0;
+}
+.version {
+  margin-top: 16px;
+}

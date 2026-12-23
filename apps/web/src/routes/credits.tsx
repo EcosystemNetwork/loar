@@ -3,7 +3,7 @@
  * your own provider keys; without a key (when the server has credits on) they
  * run on LOAR's key and cost credits. Purchase shows when Stripe is live.
  */
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, Zap, TrendingUp, TrendingDown, Gift, Coins, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -75,10 +75,17 @@ function CreditsPage() {
           <Zap className="w-4 h-4 text-primary" />
           Credits
         </h1>
-        {!showStore && purchaseEnabled && (
-          <Button size="sm" className="ml-auto" onClick={() => setShowStore(true)}>
-            Buy Credits
-          </Button>
+        {!showStore && (
+          <div className="ml-auto flex items-center gap-2">
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/pricing">Plans</Link>
+            </Button>
+            {purchaseEnabled && (
+              <Button size="sm" onClick={() => setShowStore(true)}>
+                Buy Credits
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
@@ -113,7 +120,11 @@ function CreditsPage() {
                     <p className="text-xs text-muted-foreground mt-2 max-w-sm">
                       {creditsEnabled
                         ? 'Models run free on your own API keys. Without a key, they run on LOAR’s key and use credits. Failed jobs are refunded; cancelled jobs are not.'
-                        : 'Generation runs on your own provider keys. No balance required.'}
+                        : 'Generation runs on your own provider keys. No balance required.'}{' '}
+                      <Link to="/pricing" className="text-primary hover:underline">
+                        Get monthly credits with a plan
+                      </Link>
+                      .
                     </p>
                   </div>
                   <div className="text-right space-y-1 text-xs text-muted-foreground">

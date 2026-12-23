@@ -110,7 +110,7 @@ jobs:
           # Exempt: files that import Uniswap v4 PoolManager / PositionManager,
           # which are pinned to exactly `0.8.26` upstream and cannot compile
           # under 0.8.30. Production code in src/ has no exemptions.
-          EXEMPT='^(script/DeployPositionManager\.s\.sol|test/HookTest\.sol|test/interfaces/IHookEvents\.sol|test/interfaces/IPoolManagerEvents\.sol):'
+          EXEMPT='^(script/DeployPositionManager\.s\.sol|test/HookTest\.sol|test/CompilePoolManager\.sol|test/interfaces/IHookEvents\.sol|test/interfaces/IPoolManagerEvents\.sol):'
           MISMATCHES=$(grep -rn 'pragma solidity' src/ script/ test/ | grep -v '=0.8.30' | grep -Ev "$EXEMPT" || true)
           if [ -n "$MISMATCHES" ]; then
             echo "::error::Pragmas must be pinned to exactly =0.8.30. Offenders:"
