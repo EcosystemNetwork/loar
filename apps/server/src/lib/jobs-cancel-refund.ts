@@ -49,9 +49,19 @@ export async function cancelJobWithRefund(
       return { refunded: 0, alreadyTerminal: true, status };
     }
 
-    const creditsToRefund = Number(
+    const quotedCredits = Number(
       (input.kind === 'studio' ? data.totalCreditsCharged : data.creditsCharged) ?? 0
     );
+    // Video generations persist `actualDebited` so a clamped debit cannot be
+    // refunded in full. Legacy video records without that field refund 0
+    // rather than the quote, which could mint credits. Other job kinds keep
+    // the quoted charge.
+    const creditsToRefund =
+      typeof data.actualDebited === 'number' && Number.isFinite(data.actualDebited)
+        ? Math.max(0, data.actualDebited)
+        : input.kind === 'video'
+          ? 0
+          : quotedCredits;
     const alreadyRefunded = data.creditsRefunded === true;
     let refunded = 0;
 

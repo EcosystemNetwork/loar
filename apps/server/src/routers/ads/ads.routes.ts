@@ -7,6 +7,7 @@ import { db } from '../../lib/firebase';
 import { isUniverseAdmin } from '../../lib/safe-admin';
 import { resolveActingUid } from '../../services/agentAuth';
 import { assertContentHashOperable } from '../../lib/content-status';
+import { verifyTxPayment } from '../../services/tx-verify';
 import { flushImpressionsOnce } from '../../services/impressionBatcher';
 import { z } from 'zod';
 
@@ -78,6 +79,7 @@ export const adsRouter = router({
         txHash: z.string(),
         brandName: z.string(),
         creativeUrl: z.string().optional(),
+        chainId: z.number().int().positive().optional(),
         onBehalfOfUid: z.string().optional(),
       })
     )
@@ -85,6 +87,43 @@ export const adsRouter = router({
       if (!db) throw new Error('Firebase is not configured');
 
       const { actingUid } = await resolveActingUid(ctx.user.uid, input.onBehalfOfUid, 'ads');
+
+      const treasury = process.env.TREASURY_ADDRESS;
+      if (!treasury) {
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'TREASURY_ADDRESS is not configured',
+        });
+      }
+      if (!ctx.user.address) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Wallet address is required to place a paid bid',
+        });
+      }
+
+      const slotPreview = await adSlotsCol().doc(input.slotId).get();
+      if (!slotPreview.exists)
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Slot not found' });
+      const preview = slotPreview.data()!;
+      if (!preview.active)
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Slot is not active' });
+      if (preview.creatorUid === actingUid) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Cannot bid on your own slot' });
+      }
+      if (BigInt(input.amount) <= BigInt(preview.currentBid || '0')) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Bid too low' });
+      }
+      if (BigInt(input.amount) < BigInt(preview.minBid)) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Below minimum bid' });
+      }
+
+      const verified = await verifyTxPayment(input.txHash, {
+        expectedFrom: ctx.user.address,
+        expectedTo: treasury,
+        minValueWei: input.amount,
+        chainId: input.chainId,
+      });
 
       return db.runTransaction(async (tx) => {
         const slotRef = adSlotsCol().doc(input.slotId);
@@ -108,6 +147,21 @@ export const adsRouter = router({
         if (BigInt(input.amount) < BigInt(slot.minBid)) {
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'Below minimum bid' });
         }
+
+        const claimRef = db!.collection('usedTransactionHashes').doc(verified.claimDocId);
+        const claimSnap = await tx.get(claimRef);
+        if (claimSnap.exists) {
+          throw new TRPCError({
+            code: 'CONFLICT',
+            message: 'This payment transaction has already been used',
+          });
+        }
+        tx.set(claimRef, {
+          purpose: `ads:bid:${input.slotId}`,
+          callerUid: actingUid,
+          chainId: verified.resolvedChainId,
+          claimedAt: new Date(),
+        });
 
         // Record bid
         const bidRef = adBidsCol().doc();

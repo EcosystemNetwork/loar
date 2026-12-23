@@ -52,6 +52,39 @@ const affiliateRewardsCol = () => {
  *  grants must not be a way back to a balance. API keys are already rejected
  *  by sessionProcedure; this catches an agent that also has a session, and
  *  a human who tries to pay an agent-owned referral code. */
+/** Count a qualified referral toward invite quests. Called only after unlock. */
+async function bumpInviteQuestProgress(referrerUid: string): Promise<void> {
+  const referrerProgressRef = questProgressCol().doc(`${referrerUid}_invite_friend`);
+  const referrer5Ref = questProgressCol().doc(`${referrerUid}_invite_5_friends`);
+  await db.runTransaction(async (t) => {
+    const referrerProgress = await t.get(referrerProgressRef);
+    const referrer5Progress = await t.get(referrer5Ref);
+    const currentInvites = referrerProgress.exists ? referrerProgress.data()?.currentCount || 0 : 0;
+    const current5 = referrer5Progress.exists ? referrer5Progress.data()?.currentCount || 0 : 0;
+    t.set(
+      referrerProgressRef,
+      {
+        userId: referrerUid,
+        questId: 'invite_friend',
+        currentCount: currentInvites + 1,
+        updatedAt: new Date(),
+      },
+      { merge: true }
+    );
+    t.set(
+      referrer5Ref,
+      {
+        userId: referrerUid,
+        questId: 'invite_5_friends',
+        currentCount: current5 + 1,
+        completedAt: current5 + 1 >= 5 ? new Date() : null,
+        updatedAt: new Date(),
+      },
+      { merge: true }
+    );
+  });
+}
+
 async function assertHumanAccount(uid: string): Promise<void> {
   const userDoc = await db.collection('users').doc(uid).get();
   if (userDoc.exists && userDoc.data()?.kind === 'agent') {
@@ -359,17 +392,6 @@ export const questsRouter = router({
         return { ok: false, reason: 'Already referred' };
       }
 
-      // Sybil check: per-referrer daily cap (max 10 referrals per 24h)
-      const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      const recentReferrals = await affiliateRewardsCol()
-        .where('referrerUserId', '==', referrerUid)
-        .where('createdAt', '>=', oneDayAgo)
-        .get();
-
-      if (recentReferrals.size >= 10) {
-        return { ok: false, reason: 'Referrer daily limit reached (max 10/day)' };
-      }
-
       // Account age is fail-closed. A missing credits doc used to skip the
       // check and then create the doc with the reward — that is how a
       // brand-new agent or signup collected +50.
@@ -394,10 +416,20 @@ export const questsRouter = router({
       // calls both pass the query above and both credit +50.
       const rewardRef = affiliateRewardsCol().doc(ctx.user.uid);
       const now = new Date();
+      const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const recentQuery = affiliateRewardsCol()
+        .where('referrerUserId', '==', referrerUid)
+        .where('createdAt', '>=', oneDayAgo);
       try {
         await db.runTransaction(async (t) => {
           const existing = await t.get(rewardRef);
           if (existing.exists) throw new Error('Already referred');
+          // Daily cap is inside the transaction so parallel referees cannot
+          // all observe size < 10 and then all write.
+          const recentReferrals = await t.get(recentQuery);
+          if (recentReferrals.size >= 10) {
+            throw new Error('Referrer daily limit reached (max 10/day)');
+          }
           const credits = await t.get(userCreditsRef);
           const affiliate = await t.get(referrerDoc.ref);
           if (credits.exists) {
@@ -440,41 +472,14 @@ export const questsRouter = router({
         if (err instanceof Error && err.message === 'Already referred') {
           return { ok: false, reason: 'Already referred' };
         }
+        if (err instanceof Error && err.message === 'Referrer daily limit reached (max 10/day)') {
+          return { ok: false, reason: 'Referrer daily limit reached (max 10/day)' };
+        }
         throw err;
       }
 
-      // Track quest progress for referrer
-      const referrerProgressRef = questProgressCol().doc(`${referrerUid}_invite_friend`);
-      const referrerProgress = await referrerProgressRef.get();
-      const currentInvites = referrerProgress.exists
-        ? referrerProgress.data()?.currentCount || 0
-        : 0;
-
-      await referrerProgressRef.set(
-        {
-          userId: referrerUid,
-          questId: 'invite_friend',
-          currentCount: currentInvites + 1,
-          updatedAt: new Date(),
-        },
-        { merge: true }
-      );
-
-      // Also track invite_5_friends
-      const referrer5Ref = questProgressCol().doc(`${referrerUid}_invite_5_friends`);
-      const referrer5Progress = await referrer5Ref.get();
-      const current5 = referrer5Progress.exists ? referrer5Progress.data()?.currentCount || 0 : 0;
-
-      await referrer5Ref.set(
-        {
-          userId: referrerUid,
-          questId: 'invite_5_friends',
-          currentCount: current5 + 1,
-          completedAt: current5 + 1 >= 5 ? new Date() : null,
-          updatedAt: new Date(),
-        },
-        { merge: true }
-      );
+      // invite_friend / invite_5_friends stay pending until unlockReferralReward
+      // (same qualification gate as the pending referrer credit).
 
       return {
         ok: true,
@@ -577,6 +582,8 @@ export const questsRouter = router({
         }
         throw err;
       }
+
+      await bumpInviteQuestProgress(referrerUid);
 
       return { ok: true, referrerUid, rewardUnlocked: reward };
     }),

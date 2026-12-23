@@ -517,6 +517,8 @@ export interface BuyContentArgs {
   /** Creator wallet from `Registration.creator`. */
   creator: PublicKey;
   contentHash: Buffer; // 32 bytes
+  /** Buyer slippage bound. The program rejects if live price > maxPrice. */
+  maxPrice: bigint;
 }
 
 export function buildBuyContentIx(args: BuyContentArgs): TransactionInstruction {
@@ -524,7 +526,7 @@ export function buildBuyContentIx(args: BuyContentArgs): TransactionInstruction 
   const [registrationPda] = deriveRegistrationPda(args.programId, args.contentHash);
   const [buyerDealPda] = deriveBuyerDealPda(args.programId, args.contentHash, args.buyer);
   const [rightsPda] = deriveRightsPda(args.rightsProgramId, args.contentHash);
-  const data = anchorDiscriminator('buy_content'); // no args — registration carries price
+  const data = Buffer.concat([anchorDiscriminator('buy_content'), encodeU64Le(args.maxPrice)]);
   return new TransactionInstruction({
     programId: args.programId,
     keys: [

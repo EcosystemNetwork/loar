@@ -21,6 +21,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { assertUniverseReadable } from '../../lib/universe-access';
 
 const eventsCol = () => {
   if (!db)
@@ -43,7 +44,8 @@ export const universeEventsRouter = router({
   /** Fetch all scene/event data for a universe. Empty map if nothing saved yet. */
   get: publicProcedure
     .input(z.object({ universeId: z.string().min(1) }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      await assertUniverseReadable(input.universeId, ctx.user ?? null);
       const snap = await eventsCol().doc(docId(input.universeId)).get();
       if (!snap.exists) return { events: {} as Record<string, unknown> };
       const data = snap.data()!;

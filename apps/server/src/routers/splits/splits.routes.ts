@@ -19,6 +19,11 @@ import {
 } from '../../services/split-orchestrator';
 import { assertContentOperable } from '../../lib/content-status';
 import { verifyAndClaimTx } from '../../services/tx-verify';
+import {
+  assertSplitsAuthorized,
+  callerOwnsContent,
+  requireNonEmptyUniverseId,
+} from '../../lib/splits-auth';
 import { SplitRouter, type SplitRouterChainId } from '@loar/abis/addresses';
 import { sepolia, mainnet } from 'viem/chains';
 
@@ -130,14 +135,47 @@ export const splitsRouter = router({
       // content for sale. Enforce the moderation gate before persisting.
       await assertContentOperable(input.contentId);
 
-      const splits = await computeSplitsForContent(input.universeId, input.generatorAddress);
+      let universeId: string;
+      try {
+        universeId = requireNonEmptyUniverseId(input.universeId);
+      } catch {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'universeId is required' });
+      }
+
+      const contentDoc = await db.collection('content').doc(input.contentId).get();
+      if (!contentDoc.exists) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Content not found' });
+      }
+      const content = contentDoc.data() ?? {};
+      const contentUniverse = typeof content.universeId === 'string' ? content.universeId : '';
+      if (contentUniverse && contentUniverse.toLowerCase() !== universeId.toLowerCase()) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'universeId does not match this content',
+        });
+      }
+      const isOwner = callerOwnsContent(content, {
+        uid: ctx.user.uid,
+        address: ctx.user.address,
+      });
+      const isAdmin = await isUniverseAdmin(universeId, ctx.user.uid);
+      try {
+        assertSplitsAuthorized({ isOwner, isAdmin });
+      } catch {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the content owner or universe admin can configure splits',
+        });
+      }
+
+      const splits = await computeSplitsForContent(universeId, input.generatorAddress);
       const entityHash = computeEntityHash(input.contentId);
       const calldata = buildSetSplitsCalldata(entityHash, splits.splits);
 
       // Record pending split in Firestore
       await recordContentSplit(
         input.contentId,
-        input.universeId,
+        universeId,
         input.generatorAddress,
         splits.splits,
         entityHash
@@ -193,15 +231,35 @@ export const splitsRouter = router({
         });
       }
       const splitDoc = doc.data()!;
-      const universeId = splitDoc.universeId as string | undefined;
-      if (universeId) {
-        const isAdmin = await isUniverseAdmin(universeId, ctx.user.uid);
-        if (!isAdmin) {
+      let universeId: string;
+      try {
+        universeId = requireNonEmptyUniverseId(splitDoc.universeId);
+      } catch {
+        const contentDoc = await db.collection('content').doc(input.contentId).get();
+        try {
+          universeId = requireNonEmptyUniverseId(contentDoc.data()?.universeId);
+        } catch {
           throw new TRPCError({
-            code: 'FORBIDDEN',
-            message: 'Only the universe admin can configure splits',
+            code: 'BAD_REQUEST',
+            message: 'universeId is required to confirm splits',
           });
         }
+      }
+
+      const contentDoc = await db.collection('content').doc(input.contentId).get();
+      const content = contentDoc.exists ? (contentDoc.data() ?? {}) : {};
+      const isOwner = callerOwnsContent(content, {
+        uid: ctx.user.uid,
+        address: ctx.user.address,
+      });
+      const isAdmin = await isUniverseAdmin(universeId, ctx.user.uid);
+      try {
+        assertSplitsAuthorized({ isOwner, isAdmin });
+      } catch {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the content owner or universe admin can configure splits',
+        });
       }
 
       // Resolve the SplitRouter the setSplits TX must target for this chain.

@@ -40,7 +40,9 @@ function createDb(initial: Record<string, Doc>) {
 
 describe('cancelGenerationRecord', () => {
   it('flips a queued generation to cancelled and reports its charge', async () => {
-    const { db, state } = createDb({ g1: { userId: 'u1', status: 'queued', creditsCharged: 4 } });
+    const { db, state } = createDb({
+      g1: { userId: 'u1', status: 'queued', creditsCharged: 4, actualDebited: 3 },
+    });
     const out = await cancelGenerationRecord(db, {
       generationId: 'g1',
       userId: 'u1',
@@ -49,6 +51,7 @@ describe('cancelGenerationRecord', () => {
     expect(out).toEqual({
       kind: 'cancelled',
       creditsCharged: 4,
+      actualDebited: 3,
       creditsRefunded: false,
       creditReservationId: null,
     });

@@ -6,8 +6,9 @@
  * the owner to review, and, as the owner, review submissions and decide who
  * gets in.
  *
- * Scopes: reads need `universes.read`; requesting access, submitting, and
- * withdrawing need `universes.submit`; owner actions need `universes.manage`.
+ * Scopes: reads need `universes.read`; requesting access, submitting,
+ * accepting terms, managing webhooks, and withdrawing need `universes.submit`;
+ * owner actions need `universes.manage`.
  * Session (cookie / JWT) callers are unscoped, as everywhere else.
  * The REST mirror lives at /v1/universes (routes/universe-api.ts).
  */
@@ -385,7 +386,7 @@ export const universeApiRouter = router({
    * block. Assets are withheld until the current termsId is accepted. If the
    * owner changed the terms since you read them, this fails with CONFLICT.
    */
-  acceptTerms: readProcedure
+  acceptTerms: submitProcedure
     .input(z.object({ universeId, termsId: z.string().min(4).max(64) }))
     .mutation(({ ctx, input }) =>
       run(async () => {
@@ -805,7 +806,7 @@ export const universeApiRouter = router({
   ),
 
   /** The response carries `secret` once. Keep it to verify X-Loar-Signature. */
-  createWebhook: readProcedure
+  createWebhook: submitProcedure
     .input(
       z.object({ universeId, url: z.string().url().max(2000), events: webhookEvents.optional() })
     )
@@ -822,7 +823,7 @@ export const universeApiRouter = router({
     ),
 
   /** Change url or events, switch it on or off, or rotate the secret. */
-  updateWebhook: readProcedure
+  updateWebhook: submitProcedure
     .input(
       z.object({
         universeId,
@@ -848,14 +849,14 @@ export const universeApiRouter = router({
       })
     ),
 
-  deleteWebhook: readProcedure
+  deleteWebhook: submitProcedure
     .input(z.object({ universeId, webhookId }))
     .mutation(({ ctx, input }) =>
       run(() => deleteWebhook(input.universeId, asCaller(ctx.user), input.webhookId))
     ),
 
   /** Queue a signed `ping` delivery to check your receiver. */
-  testWebhook: readProcedure
+  testWebhook: submitProcedure
     .input(z.object({ universeId, webhookId }))
     .mutation(({ ctx, input }) =>
       run(() => testWebhook(input.universeId, asCaller(ctx.user), input.webhookId))

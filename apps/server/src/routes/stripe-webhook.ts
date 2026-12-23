@@ -40,6 +40,12 @@ import {
 import { readVerificationSessionMetadata } from '../services/stripe-identity';
 import { gpuStore } from '../services/gpu-agent';
 import { captureServerEvent } from '../lib/analytics';
+import { readPaymentIntentClaim, writePaymentIntentClaim } from '../lib/stripe-payment-claim';
+import {
+  clawbackDebit,
+  subscriptionGrantCredits,
+  subscriptionGrantMatchesPayment,
+} from '../lib/subscription-clawback';
 
 export const stripeWebhookRoutes = new Hono();
 
@@ -109,7 +115,16 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
     try {
       // Unpaid (delayed-method) sessions return 'pending' and are granted on
       // async_payment_succeeded instead.
-      const result = await fulfillStripeSubscriptionCheckout(event.data.object);
+      const session = event.data.object;
+      const result = await fulfillStripeSubscriptionCheckout({
+        ...session,
+        paymentIntentId:
+          typeof session.payment_intent === 'string'
+            ? session.payment_intent
+            : (session.payment_intent?.id ?? null),
+        invoiceId:
+          typeof session.invoice === 'string' ? session.invoice : (session.invoice?.id ?? null),
+      });
       const meta = event.data.object?.metadata ?? {};
       if (result === 'fulfilled' && meta.userId) {
         // Funnel step 4 (plans). Renewals come through invoice.paid, not here.
@@ -148,6 +163,13 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
           },
           periodStart: period.start,
           periodEnd: period.end,
+          paymentIntentId:
+            typeof invoice.payment_intent === 'string'
+              ? invoice.payment_intent
+              : (invoice.payment_intent?.id ?? null),
+          invoiceId: invoice.id ?? null,
+          chargeId:
+            typeof invoice.charge === 'string' ? invoice.charge : (invoice.charge?.id ?? null),
         });
       } catch (err) {
         console.error('[Stripe Webhook] Failed to fulfill subscription renewal:', err);
@@ -228,16 +250,23 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
       let alreadyProcessed = false;
       await db.runTransaction(async (tx) => {
         const dedupRef = db.collection('creditTransactions').doc(txDocId);
+        const userRef = db.collection('userCredits').doc(userId);
+        const cardClaim = {
+          paymentIntentId: intent.id as string,
+          purpose: `credits:${packageId}`,
+          callerUid: userId,
+        };
         const dedupDoc = await tx.get(dedupRef);
-        if (dedupDoc.exists) {
+        const claimState = await readPaymentIntentClaim(tx, cardClaim);
+        const userDoc = await tx.get(userRef);
+        if (dedupDoc.exists || claimState === 'idempotent') {
           alreadyProcessed = true;
           return;
         }
 
-        const userRef = db.collection('userCredits').doc(userId);
-        const userDoc = await tx.get(userRef);
         const prev = userDoc.data() ?? {};
 
+        writePaymentIntentClaim(tx, cardClaim);
         tx.set(
           userRef,
           {
@@ -303,6 +332,12 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
       typeof obj.payment_intent === 'string'
         ? obj.payment_intent
         : (obj.payment_intent?.id ?? obj.id);
+    const invoiceId: string | undefined =
+      typeof obj.invoice === 'string' ? obj.invoice : (obj.invoice?.id ?? undefined);
+    const chargeId: string | undefined =
+      typeof obj.charge === 'string'
+        ? obj.charge
+        : (obj.charge?.id ?? (event.type === 'charge.refunded' ? obj.id : undefined));
 
     if (!paymentIntentId) {
       return c.json({ received: true });
@@ -405,6 +440,90 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
             );
           }
         });
+      }
+
+      // 3. Subscription credit grants (Checkout / invoice.paid). These write
+      //    `sub-stripe-*` rows with the invoice / charge / PaymentIntent ids.
+      const subQueries = [
+        db
+          .collection('creditTransactions')
+          .where('stripePaymentIntentId', '==', paymentIntentId)
+          .limit(5)
+          .get(),
+      ];
+      if (invoiceId) {
+        subQueries.push(
+          db
+            .collection('creditTransactions')
+            .where('stripeInvoiceId', '==', invoiceId)
+            .limit(5)
+            .get()
+        );
+      }
+      if (chargeId) {
+        subQueries.push(
+          db.collection('creditTransactions').where('stripeChargeId', '==', chargeId).limit(5).get()
+        );
+      }
+      const subSnaps = await Promise.all(subQueries);
+      const seenSubDocs = new Set<string>();
+      for (const snap of subSnaps) {
+        for (const doc of snap.docs) {
+          if (seenSubDocs.has(doc.id)) continue;
+          seenSubDocs.add(doc.id);
+          const preview = doc.data() ?? {};
+          if (
+            !subscriptionGrantMatchesPayment(preview, {
+              paymentIntentId,
+              invoiceId,
+              chargeId,
+            })
+          ) {
+            continue;
+          }
+          await db.runTransaction(async (tx) => {
+            const grantDoc = await tx.get(doc.ref);
+            if (!grantDoc.exists) return;
+            const data = grantDoc.data() ?? {};
+            if (data.refunded) return;
+            if (
+              !subscriptionGrantMatchesPayment(data, {
+                paymentIntentId,
+                invoiceId,
+                chargeId,
+              })
+            ) {
+              return;
+            }
+            const credits = subscriptionGrantCredits(data);
+            const uid = data.uid as string | undefined;
+            if (!uid || credits <= 0) return;
+
+            const userRef = db.collection('userCredits').doc(uid);
+            const userDoc = await tx.get(userRef);
+            const prevBalance = (userDoc.data()?.balance as number) || 0;
+            const { newBalance, clawedBack: taken } = clawbackDebit(prevBalance, credits);
+
+            tx.set(userRef, { balance: newBalance, updatedAt: new Date() }, { merge: true });
+            tx.set(
+              doc.ref,
+              {
+                refunded: true,
+                refundedAt: new Date(),
+                refundEventType: event.type,
+                creditsClawedBack: taken,
+              },
+              { merge: true }
+            );
+            clawedBack = true;
+            if (newBalance === 0 && prevBalance < credits) {
+              console.error(
+                `[Stripe Webhook] Subscription refund clawback for ${paymentIntentId}: user ${uid} balance was insufficient ` +
+                  `to fully claw back ${credits} credits (only had ${prevBalance}). Flagged for manual review.`
+              );
+            }
+          });
+        }
       }
 
       console.log(

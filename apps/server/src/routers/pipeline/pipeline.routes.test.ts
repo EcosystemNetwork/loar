@@ -3,6 +3,18 @@ import { getStorageManager } from '../../services/storage';
 import { TRPCError } from '@trpc/server';
 import { router } from '../../lib/trpc';
 import { pipelineRouter } from './pipeline.routes';
+import { assertCanCreateUniverse } from '../../services/universe-quota';
+
+// The quota itself is tested in services/universe-quota.test.ts; the fake
+// Firestore here has no count(). Default: the caller has room.
+vi.mock('../../services/universe-quota', () => ({
+  assertCanCreateUniverse: vi.fn(async () => ({
+    hasPaidPlan: false,
+    limit: 3,
+    used: 0,
+    remaining: 3,
+  })),
+}));
 
 function caller(user: Record<string, unknown> | null) {
   return router({ pipeline: pipelineRouter }).createCaller({ user, clientIp: '127.0.0.1' } as never)
@@ -48,6 +60,16 @@ describe('pipeline router', () => {
       creator: 'test-uid',
       canonStylePackEntityId: null,
     });
+  });
+
+  it('refuses a free caller who is at the universe limit', async () => {
+    vi.mocked(assertCanCreateUniverse).mockRejectedValueOnce(
+      new TRPCError({ code: 'FORBIDDEN', message: 'Free accounts can create up to 3 universes.' })
+    );
+    await expect(
+      caller(owner).createUniverse({ name: 'One Too Many', description: 'Over the cap.' })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(assertCanCreateUniverse).toHaveBeenCalledWith('test-uid');
   });
 
   it('accepts an agent key scoped to pipeline.studio', async () => {

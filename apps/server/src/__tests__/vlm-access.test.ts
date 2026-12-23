@@ -59,6 +59,11 @@ vi.mock('../lib/queue', () => ({ getVlmQueue: () => ({ add: vi.fn() }) }));
 vi.mock('../middleware/rate-limit', () => ({
   consumeRateLimit: vi.fn(async () => ({ blocked: false })),
 }));
+vi.mock('../lib/credits-ledger', () => ({
+  deductCredits: vi.fn(async () => {}),
+  refundCredits: vi.fn(async () => {}),
+  getCreditBalance: vi.fn(async () => 100),
+}));
 
 const OWNER = '0x1111111111111111111111111111111111111111';
 const OTHER = '0x2222222222222222222222222222222222222222';

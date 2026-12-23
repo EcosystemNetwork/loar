@@ -243,7 +243,12 @@
           "address": "11111111111111111111111111111111"
         }
       ],
-      "args": []
+      "args": [
+        {
+          "name": "max_price",
+          "type": "u64"
+        }
+      ]
     },
     {
       "name": "deactivate_content",
@@ -702,6 +707,11 @@
       "code": 6012,
       "name": "CreatorRightsMismatch",
       "msg": "Registration creator does not match the current rights-cache creator"
+    },
+    {
+      "code": 6013,
+      "name": "PriceExceedsMax",
+      "msg": "Live buy price exceeds the buyer's max_price"
     }
   ],
   "types": [

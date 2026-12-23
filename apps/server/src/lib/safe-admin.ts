@@ -13,6 +13,7 @@ import { mainnet, sepolia } from 'viem/chains';
 import { db } from './firebase';
 import { isAdminAddress } from './trpc';
 import { isEvmAddress, normalizeUniverseId } from './universe-id';
+import { safeCallerMayAdmin } from './safe-threshold';
 
 // ── Chain clients (shared with privateSection.access.ts pattern) ──────
 const sepoliaClient = createPublicClient({
@@ -57,7 +58,8 @@ const universesCol = () => db.collection('cinematicUniverses');
  *
  * Fast path: direct match on Firestore `creator` field.
  * Multi-sig path: if the universe doc has `isMultiSig: true`, call the
- * Safe contract's `getOwners()` and check membership.
+ * Safe contract's `getOwners()` / `getThreshold()`. A 1-of-N Safe grants
+ * admin to any owner; an N-of-M Safe does not treat a lone signer as admin.
  */
 export async function isUniverseAdmin(
   universeId: string,
@@ -92,13 +94,29 @@ export async function isUniverseAdmin(
       const safeAddress = (data.multiSigAddress as string).toLowerCase() as `0x${string}`;
       // Use explicit chainId if provided, fall back to stored universe chainId, then Sepolia default
       const resolvedChainId = chainId ?? (data.chainId as number | undefined);
-      const owners = await getChainClient(resolvedChainId).readContract({
-        address: safeAddress,
-        abi: SAFE_OWNERS_ABI,
-        functionName: 'getOwners',
-      });
+      const client = getChainClient(resolvedChainId);
+      const [owners, threshold] = await Promise.all([
+        client.readContract({
+          address: safeAddress,
+          abi: SAFE_OWNERS_ABI,
+          functionName: 'getOwners',
+        }),
+        client.readContract({
+          address: safeAddress,
+          abi: SAFE_OWNERS_ABI,
+          functionName: 'getThreshold',
+        }),
+      ]);
 
-      return owners.some((o) => o.toLowerCase() === caller);
+      // 1-of-N: any owner may act. N-of-M (threshold > 1): a lone signer is
+      // not full admin — only the Safe address itself (contract-wallet /
+      // EIP-1271 session) is treated as the multisig.
+      return safeCallerMayAdmin({
+        caller,
+        safeAddress,
+        owners: owners.map((o) => o.toLowerCase()),
+        threshold,
+      });
     } catch (err) {
       // Log the RPC failure explicitly so it's distinguishable from a genuine
       // authorization denial. Returning false here could lock admins out if
@@ -193,8 +211,8 @@ export async function isUniverseAdminStrict(
   const contractAddress = (data.contractAddress ?? data.address) as string | undefined;
   if (!contractAddress || !contractAddress.startsWith('0x')) return baseline;
 
-  // Multi-sig path already walks the chain via `getOwners()` inside
-  // `isUniverseAdmin`; no additional read needed.
+  // Multi-sig path already walks the chain via `getOwners()` + `getThreshold()`
+  // inside `isUniverseAdmin`; no additional read needed.
   if (data.isMultiSig) return baseline;
 
   try {

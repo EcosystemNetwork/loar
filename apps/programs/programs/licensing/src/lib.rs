@@ -145,7 +145,7 @@ pub mod licensing {
     /// v1: payment goes directly to the creator's wallet. Platform-fee
     /// routing via the `payment` program CPI is a v2 follow-up — keeping
     /// the v1 surface small enough to audit independently of payment.
-    pub fn buy_content(ctx: Context<BuyContent>) -> Result<()> {
+    pub fn buy_content(ctx: Context<BuyContent>, max_price: u64) -> Result<()> {
         require!(!ctx.accounts.config.paused, LicensingError::Paused);
         let price = ctx.accounts.registration.buy_price_lamports;
         let content_hash = ctx.accounts.registration.content_hash;
@@ -154,6 +154,13 @@ pub mod licensing {
         require!(!ctx.accounts.registration.sold, LicensingError::AlreadySold);
         require!(price > 0, LicensingError::NotForSale);
         require_current_monetizable_creator(&ctx.accounts.rights, &ctx.accounts.registration)?;
+        // Slippage guard: the creator can raise `buy_price_lamports` via
+        // `update_pricing` after the buyer has signed. Reject if the live
+        // price is above the buyer's stated maximum.
+        require!(
+            price_within_max(price, max_price),
+            LicensingError::PriceExceedsMax
+        );
         // Creator must match the account passed as recipient — guards against
         // a forged `creator` pubkey rerouting the payout.
         require!(
@@ -579,4 +586,29 @@ pub enum LicensingError {
     AlreadySold,
     #[msg("Registration creator does not match the current rights-cache creator")]
     CreatorRightsMismatch,
+    #[msg("Live buy price exceeds the buyer's max_price")]
+    PriceExceedsMax,
+}
+
+/// True when the live listing price is within the buyer's slippage bound.
+pub fn price_within_max(price: u64, max_price: u64) -> bool {
+    price <= max_price
+}
+
+#[cfg(test)]
+mod tests {
+    use super::price_within_max;
+
+    #[test]
+    fn max_price_allows_equal_or_lower_live_price() {
+        assert!(price_within_max(10, 10));
+        assert!(price_within_max(9, 10));
+        assert!(price_within_max(0, 0));
+    }
+
+    #[test]
+    fn max_price_rejects_front_run_increase() {
+        assert!(!price_within_max(11, 10));
+        assert!(!price_within_max(u64::MAX, 0));
+    }
 }

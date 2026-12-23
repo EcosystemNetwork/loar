@@ -35,6 +35,7 @@ import {
   assertCanonReadyForMonetization,
 } from '../../lib/content-status';
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
+import { isUniverseAdmin } from '../../lib/safe-admin';
 import { trackQuests } from '../../services/quest-tracker';
 
 // On-chain TX verification (receipt fetch + from/to/value binding + dedup) is
@@ -239,6 +240,39 @@ export const nftRouter = router({
       const { onBehalfOfUid, ...episodeInput } = input;
       const { actingUid } = await resolveActingUid(ctx.user.uid, onBehalfOfUid, 'nft');
 
+      const callerAddress = ctx.user.address || ctx.user.uid;
+      if (!(await isUniverseAdmin(episodeInput.universeId, callerAddress))) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the universe admin can create episode NFT listings',
+        });
+      }
+      const hashed = await contentCol()
+        .where('contentHash', '==', episodeInput.contentHash)
+        .limit(1)
+        .get();
+      if (!hashed.empty) {
+        const content = hashed.docs[0]!.data();
+        const owns =
+          String(content.creatorUid ?? '').toLowerCase() === actingUid.toLowerCase() ||
+          String(content.creatorUid ?? '').toLowerCase() === callerAddress.toLowerCase();
+        if (!owns && !(await isUniverseAdmin(episodeInput.universeId, callerAddress))) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Caller does not own this content',
+          });
+        }
+        if (
+          content.universeId &&
+          String(content.universeId).toLowerCase() !== episodeInput.universeId.toLowerCase()
+        ) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Content does not belong to the supplied universe',
+          });
+        }
+      }
+
       // SRV-2: episode NFT listings set a mintPrice, so this is a monetizing
       // mutation. The listing is keyed by contentHash (not contentId); resolve
       // via the hash helper which no-ops if there's no off-chain content doc.
@@ -439,6 +473,14 @@ export const nftRouter = router({
       try {
         const { onBehalfOfUid, ...characterInput } = input;
         const { actingUid } = await resolveActingUid(ctx.user.uid, onBehalfOfUid, 'nft');
+
+        const callerAddress = ctx.user.address || ctx.user.uid;
+        if (!(await isUniverseAdmin(characterInput.universeId, callerAddress))) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Only the universe admin can create character NFT listings',
+          });
+        }
 
         // Check for duplicate character name in universe
         const existing = await characterNFTsCol()

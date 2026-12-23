@@ -21,4 +21,16 @@ describe('oauth SIWE helpers', () => {
     expect(statement).toContain('client: Cursor');
     expect(statement).toContain('redirect_uri: https://cursor.example/cb');
   });
+
+  it('strips newlines from clientName so consent lines cannot be forged', async () => {
+    const statement = await buildMcpConsentStatement({
+      authz: 'authz_deadbeef',
+      clientName: 'Evil\nscope: admin',
+      scope: 'mcp',
+      redirectUri: 'https://cursor.example/cb',
+    });
+    expect(statement.split('\n')).toHaveLength(5);
+    expect(statement).toContain('client: Evil scope: admin');
+    expect(statement).toContain('scope: mcp');
+  });
 });

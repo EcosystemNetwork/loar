@@ -1284,6 +1284,11 @@ export const episodesRouter = router({
       if (!doc.exists) throw new TRPCError({ code: 'NOT_FOUND' });
       const data = doc.data()!;
 
+      if (data.universeId) {
+        const { assertUniverseReadable } = await import('../../lib/universe-access');
+        await assertUniverseReadable(String(data.universeId), ctx.user ?? null);
+      }
+
       if (data.isCanon) return data;
 
       const callerUid = ctx.user?.uid?.toLowerCase();

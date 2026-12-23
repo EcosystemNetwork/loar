@@ -40,6 +40,7 @@ import { trackQuests, trackModelUsage } from '../../services/quest-tracker';
 import { FieldValue } from 'firebase-admin/firestore';
 import { createAttachment } from '../media/media.handlers';
 import { logFailedRefund } from '../../lib/refund-audit';
+import { clampMinCreditsPerGen } from '../../lib/generation-credits';
 import type {
   VideoGenerationRecord,
   RoutingMode,
@@ -59,6 +60,7 @@ import {
 } from '../../services/scene-controls';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
 import { buildGenerationContext, resolveWikiReferences } from '../../services/wiki-context';
+import { canReadUniverse } from '../../lib/universe-access';
 import {
   applyPromptRules,
   assertMayGenerate,
@@ -1295,6 +1297,9 @@ export const generationRouter = router({
       // ── Wiki context injection ──────────────────────────────────────
       if (input.useWikiContext && (input.universeId || input.entityId)) {
         try {
+          if (input.universeId && !(await canReadUniverse(input.universeId, ctx.user ?? null))) {
+            throw new Error('Universe wiki is not readable');
+          }
           const wikiContext = await buildGenerationContext({
             universeId: input.universeId,
             entityId: input.entityId,
@@ -1390,8 +1395,9 @@ export const generationRouter = router({
       if (genConfig?.creditMultiplier && genConfig.creditMultiplier > 1.0) {
         creditsCharged = Math.ceil(creditsCharged * genConfig.creditMultiplier);
       }
-      if (genConfig?.minCreditsPerGen && creditsCharged < genConfig.minCreditsPerGen) {
-        creditsCharged = genConfig.minCreditsPerGen;
+      const minCreditsPerGen = clampMinCreditsPerGen(genConfig?.minCreditsPerGen);
+      if (minCreditsPerGen && creditsCharged < minCreditsPerGen) {
+        creditsCharged = minCreditsPerGen;
       }
 
       // ── Build initial record ────────────────────────────────────────
@@ -2001,7 +2007,7 @@ export const generationRouter = router({
               kind: 'video' as const,
               status: 'failed',
               errorMessage,
-              creditsRefunded: creditsCharged > 0,
+              creditsRefunded: reservation.paid,
             },
           });
         }

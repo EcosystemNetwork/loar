@@ -49,6 +49,11 @@ import {
   type UpdateEntityInput,
 } from '../entities/entities.types';
 import {
+  redactPersonaProfile,
+  redactPersonaVersion,
+  versionDealAllowsPaidFields,
+} from '../../lib/persona-redact';
+import {
   createEntity,
   getEntity,
   updateEntity,
@@ -625,14 +630,7 @@ export const personaRouter = router({
       if (!isOwner) {
         const safeMeta: PersonaEntityMetadata = { ...meta };
         if (safeMeta.profile) {
-          const { systemPrompt: _omit1, redLines: _omit2, ...safeProfile } = safeMeta.profile;
-          void _omit1;
-          void _omit2;
-          safeMeta.profile = {
-            ...safeProfile,
-            systemPrompt: '',
-            redLines: undefined,
-          } as PersonaProfile;
+          safeMeta.profile = redactPersonaProfile(safeMeta.profile) as PersonaProfile;
         }
         return { ...entity, metadata: safeMeta as unknown as Record<string, unknown> } as Entity;
       }
@@ -683,11 +681,7 @@ export const personaRouter = router({
         // real profile via `getVersion` after a deal is recorded.
         const safeMeta: PersonaEntityMetadata = { ...meta };
         if (safeMeta.profile) {
-          safeMeta.profile = {
-            ...safeMeta.profile,
-            systemPrompt: '',
-            redLines: undefined,
-          };
+          safeMeta.profile = redactPersonaProfile(safeMeta.profile) as PersonaProfile;
         }
         out.push({ ...ent, metadata: safeMeta as unknown as Record<string, unknown> } as Entity);
         if (out.length >= params.limit) break;
@@ -711,8 +705,39 @@ export const personaRouter = router({
         .collection('versions')
         .orderBy('version', 'desc')
         .get();
-      const versions = snap.docs.map((d) => d.data() as PersonaVersion);
-      return isOwner ? versions : versions.filter((v) => v.active);
+      const versions = snap.docs.map((d) => {
+        const data = d.data() as PersonaVersion;
+        return { ...data, id: data.id || d.id };
+      });
+      if (isOwner) return versions;
+
+      const visible = versions.filter((v) => v.active);
+      const callerAddr = ctx.user?.address?.toLowerCase();
+      const licensedVersionIds = new Set<string>();
+      let legacyActiveDeal = false;
+      if (callerAddr && db) {
+        const dealSnap = await db
+          .collection('likenessDeals')
+          .where('entityId', '==', input.personaEntityId)
+          .where('buyerAddress', '==', callerAddr)
+          .where('status', '==', 'ACTIVE')
+          .limit(5)
+          .get();
+        for (const doc of dealSnap.docs) {
+          const d = doc.data() as { personaVersionIdAtSale?: string };
+          if (d.personaVersionIdAtSale) licensedVersionIds.add(d.personaVersionIdAtSale);
+          else legacyActiveDeal = true;
+        }
+      }
+
+      return visible.map((version) => {
+        const versionId = (version as PersonaVersion & { id?: string }).id ?? '';
+        const hasActiveDeal =
+          licensedVersionIds.has(versionId) ||
+          (legacyActiveDeal &&
+            versionDealAllowsPaidFields({ personaVersionIdAtSale: undefined }, version, versionId));
+        return hasActiveDeal ? version : redactPersonaVersion(version);
+      });
     }),
 
   /** Read a specific version (e.g. a buyer resolving the version they licensed). */
@@ -747,11 +772,7 @@ export const personaRouter = router({
         // currently-active version).
         for (const doc of dealSnap.docs) {
           const d = doc.data() as { personaVersionIdAtSale?: string };
-          if (d.personaVersionIdAtSale === input.versionId) {
-            hasActiveDeal = true;
-            break;
-          }
-          if (!d.personaVersionIdAtSale && version.active) {
+          if (versionDealAllowsPaidFields(d, version, input.versionId)) {
             hasActiveDeal = true;
             break;
           }
@@ -759,18 +780,7 @@ export const personaRouter = router({
       }
 
       if (!isOwner && !hasActiveDeal) {
-        const { profile, ...rest } = version;
-        const { systemPrompt: _omit1, redLines: _omit2, ...safeProfile } = profile;
-        void _omit1;
-        void _omit2;
-        return {
-          ...rest,
-          profile: {
-            ...safeProfile,
-            systemPrompt: '',
-            redLines: undefined,
-          },
-        } as PersonaVersion;
+        return redactPersonaVersion(version);
       }
       return version;
     }),

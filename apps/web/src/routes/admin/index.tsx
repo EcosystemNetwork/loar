@@ -238,8 +238,9 @@ function AdminHub() {
     },
     {
       to: '/admin/gpu',
-      title: 'Shared GPUs',
-      description: 'Approve hosts, settle reports, record payouts.',
+      title: 'GPUs',
+      description:
+        'Every connected GPU, jobs, balances and payouts; approve hosts and settle reports.',
       icon: Cpu,
     },
     {

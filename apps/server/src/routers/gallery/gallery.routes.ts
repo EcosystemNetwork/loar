@@ -455,7 +455,12 @@ export const galleryRouter = router({
       const contentDocs = await db!.getAll(...refs);
 
       return contentDocs
-        .filter((d) => d.exists && isVisible(d.data()?.contentStatus))
+        .filter((d) => {
+          if (!d.exists) return false;
+          const data = d.data()!;
+          const visibility = data.visibility || 'public';
+          return isVisible(data.contentStatus) && visibility === 'public';
+        })
         .map(serializeGalleryItem);
     }),
 
@@ -475,6 +480,30 @@ export const galleryRouter = router({
           code: 'FORBIDDEN',
           message: 'Only the universe admin can set featured content',
         });
+      }
+
+      if (input.contentIds.length > 0) {
+        const refs = input.contentIds.map((id) => contentCol().doc(id));
+        const docs = await db!.getAll(...refs);
+        for (let i = 0; i < docs.length; i++) {
+          const doc = docs[i]!;
+          const data = doc.exists ? doc.data()! : null;
+          const visibility = data?.visibility || 'public';
+          const sameUniverse =
+            !!data?.universeId &&
+            String(data.universeId).toLowerCase() === input.universeId.toLowerCase();
+          if (
+            !doc.exists ||
+            !sameUniverse ||
+            visibility !== 'public' ||
+            !isVisible(data?.contentStatus)
+          ) {
+            throw new TRPCError({
+              code: 'BAD_REQUEST',
+              message: `Content ${input.contentIds[i]} is not public featured-eligible content in this universe`,
+            });
+          }
+        }
       }
 
       // Clear existing featured for this universe

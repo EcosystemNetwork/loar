@@ -22,6 +22,7 @@ import { createPublicClient, http, parseUnits, type Hash } from 'viem';
 import { mainnet, sepolia } from 'viem/chains';
 import { resolvePaymentChainId } from '../../lib/payment-chains';
 import { claimTxHash } from '../../services/tx-verify';
+import { readPaymentIntentClaim, writePaymentIntentClaim } from '../../lib/stripe-payment-claim';
 
 // ── $LOAR pricing ────────────────────────────────────────────────────
 // Each $LOAR = $0.0025 (0.25 cents)
@@ -124,6 +125,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
     },
     featureList: [
       '1,500 credits/month',
+      'Unlimited universes',
       '720p video generation',
       '1 concurrent job',
       '5 GB storage',
@@ -150,6 +152,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
     },
     featureList: [
       '4,000 credits/month',
+      'Unlimited universes',
       '4K video generation',
       '3 concurrent jobs',
       '25 GB storage',
@@ -178,6 +181,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
     },
     featureList: [
       '8,000 credits/month',
+      'Unlimited universes',
       '4K video generation',
       '5 concurrent jobs',
       'Priority queue',
@@ -207,6 +211,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
     },
     featureList: [
       '15,000 credits/month',
+      'Unlimited universes',
       '4K video generation',
       '10 concurrent jobs',
       'Priority queue',
@@ -670,6 +675,9 @@ export async function fulfillStripeSubscriptionCheckout(session: {
   /** Unix seconds from the Stripe subscription, when the caller has it. */
   periodStart?: number;
   periodEnd?: number;
+  paymentIntentId?: string | null;
+  invoiceId?: string | null;
+  chargeId?: string | null;
 }): Promise<'ignored' | 'pending' | 'fulfilled' | 'duplicate'> {
   if (session.mode && session.mode !== 'subscription') return 'ignored';
   if (
@@ -710,12 +718,24 @@ export async function fulfillStripeSubscriptionCheckout(session: {
     const txRef = db.collection('creditTransactions').doc(dedupKey);
     const subRef = subscriptionsCol().doc(uid);
     const creditsRef = db.collection('userCredits').doc(uid);
+    const paymentIntentId =
+      typeof session.paymentIntentId === 'string' && session.paymentIntentId.startsWith('pi_')
+        ? session.paymentIntentId
+        : null;
+    const subClaim = paymentIntentId
+      ? {
+          paymentIntentId,
+          purpose: `subscription:${session.id}`,
+          callerUid: uid,
+        }
+      : null;
     const [existing, subDoc, creditsDoc] = await Promise.all([
       tx.get(txRef),
       tx.get(subRef),
       tx.get(creditsRef),
     ]);
-    if (existing.exists) {
+    const claimState = subClaim ? await readPaymentIntentClaim(tx, subClaim) : 'fresh';
+    if (existing.exists || claimState === 'idempotent') {
       duplicate = true;
       return;
     }
@@ -751,6 +771,9 @@ export async function fulfillStripeSubscriptionCheckout(session: {
       },
       { merge: true }
     );
+    if (subClaim && claimState === 'fresh') {
+      writePaymentIntentClaim(tx, subClaim);
+    }
     tx.set(txRef, {
       uid,
       type: 'subscription_purchase',
@@ -763,6 +786,11 @@ export async function fulfillStripeSubscriptionCheckout(session: {
       paymentMethod: 'stripe',
       pricePaidUsd: quote.priceUsd,
       stripeSessionId: session.id,
+      stripeSubscriptionId: subscriptionId,
+      stripePaymentIntentId: paymentIntentId,
+      stripeInvoiceId:
+        session.invoiceId ?? (session.id?.startsWith('inv-') ? session.id.slice(4) : null),
+      stripeChargeId: session.chargeId ?? null,
       createdAt: now,
     });
   });

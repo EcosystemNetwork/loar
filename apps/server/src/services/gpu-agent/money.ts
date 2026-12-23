@@ -125,7 +125,23 @@ export function createGpuMoney(db: Firestore) {
   async function creditTopup(paymentIntentId: string, uid: string, cents: number) {
     return db.runTransaction(async (tx) => {
       const id = `topup:${paymentIntentId}`;
-      if ((await tx.get(ledger.doc(id))).exists) return false;
+      const claimRef = db.collection('claimedPaymentIntents').doc(paymentIntentId);
+      const claimSnap = await tx.get(claimRef);
+      const ledgerSnap = await tx.get(ledger.doc(id));
+      if (claimSnap.exists) {
+        const claimed = claimSnap.data() ?? {};
+        if (claimed.purpose === 'gpu:topup' && claimed.callerUid === uid) return false;
+        throw new Error(
+          `PaymentIntent ${paymentIntentId} has already been used for "${String(claimed.purpose ?? 'unknown')}". Each payment can only be claimed once.`
+        );
+      }
+      if (ledgerSnap.exists) return false;
+      tx.set(claimRef, {
+        paymentIntentId,
+        purpose: 'gpu:topup',
+        callerUid: uid,
+        claimedAt: new Date(),
+      });
       move(tx, id, uid, 'topup', centsToMicros(cents), { clawedMicros: 0 });
       return true;
     });
