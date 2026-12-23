@@ -472,7 +472,7 @@ export const voiceRouter = router({
         const verdict = assessKidsPrompt(text);
         if (!verdict.ok) throw new TRPCError({ code: 'BAD_REQUEST', message: verdict.message });
       }
-      const { runOwnGpuJob, GpuAgentError, KOKORO_VOICES, gpuStore, ownGpuMissing } =
+      const { runOwnGpuJob, GpuAgentError, KOKORO_VOICES, ownGpuRefusal } =
         await import('../../services/gpu-agent');
       const kokoro = input.modelId === 'kokoro-82m';
       const voice = kokoro ? (input.voice ?? KOKORO_VOICES[0].id) : '';
@@ -487,9 +487,8 @@ export const voiceRouter = router({
           throw new TRPCError({ code: 'BAD_REQUEST', message: (err as Error).message });
         }
       }
-      if (!(await gpuStore().hasOnlineAgent(ctx.user.uid, input.modelId))) {
-        throw new TRPCError({ code: 'PRECONDITION_FAILED', message: ownGpuMissing(input.modelId) });
-      }
+      const refusal = await ownGpuRefusal(ctx.user.uid, input.modelId);
+      if (refusal) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: refusal });
 
       const genId = randomUUID();
       await voiceGenerationsCol()

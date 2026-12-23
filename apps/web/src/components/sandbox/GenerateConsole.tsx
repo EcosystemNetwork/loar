@@ -596,6 +596,8 @@ export function GenerateConsole({
   const [sfxDuration, setSfxDuration] = useState<number>(5);
   const [audioDuration, setAudioDuration] = useState<number>(15);
   const [audioGenre, setAudioGenre] = useState<string>('');
+  /** Make music with ACE-Step on the user's own GPU instead of a cloud model. */
+  const [audioOnMyGpu, setAudioOnMyGpu] = useState(false);
   const [threedMode, setThreedMode] = useState<'text' | 'image'>('text');
   const [threedArtStyle, setThreedArtStyle] = useState<
     'realistic' | 'cartoon' | 'low-poly' | 'sculpture' | 'pbr'
@@ -1182,7 +1184,7 @@ export function GenerateConsole({
 
   // ── Audio (text→music) ────────────────────────────────────────────────
   const runAudioGen = useCallback(
-    async (p: string, opts: { durationSec: number; genre?: string }) => {
+    async (p: string, opts: { durationSec: number; genre?: string; myGpu?: boolean }) => {
       if (!generationEnabled) {
         toast.error('AI generation is temporarily disabled. Please check back soon.');
         return;
@@ -1204,8 +1206,10 @@ export function GenerateConsole({
         const r: any = await trpcClient.audio.generate.mutate({
           prompt: p,
           mode: 'text_to_music',
-          durationSec: opts.durationSec,
+          // ACE-Step makes at least 10 seconds.
+          durationSec: opts.myGpu ? Math.max(10, opts.durationSec) : opts.durationSec,
           ...(opts.genre ? { genre: opts.genre } : {}),
+          ...(opts.myGpu ? { routingMode: 'manual', selectedModelId: 'local-ace-step' } : {}),
         });
         const url = r?.audioUrl ?? null;
         if (!url) throw new Error('Music gen returned no audio');
@@ -2069,6 +2073,7 @@ export function GenerateConsole({
       runAudioGen(prompt, {
         durationSec: audioDuration,
         genre: audioGenre.trim() || undefined,
+        myGpu: audioOnMyGpu,
       });
       setPrompt('');
     } else if (mode === '3d') {
@@ -2130,6 +2135,7 @@ export function GenerateConsole({
     runVoiceGen,
     audioDuration,
     audioGenre,
+    audioOnMyGpu,
     runAudioGen,
     threedMode,
     threedArtStyle,
@@ -3259,6 +3265,26 @@ export function GenerateConsole({
                   {/* Audio (text→music) */}
                   {!worldKind && mode === 'audio' && (
                     <div className="flex flex-col gap-4">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Segmented
+                          className="self-start"
+                          options={[
+                            { value: 'cloud' as const, label: 'Cloud' },
+                            { value: 'gpu' as const, label: 'My GPU · Free' },
+                          ]}
+                          value={audioOnMyGpu ? 'gpu' : 'cloud'}
+                          onChange={(v) => {
+                            setAudioOnMyGpu(v === 'gpu');
+                            if (v === 'gpu') setAudioDuration((d) => Math.max(10, d));
+                          }}
+                        />
+                        {audioOnMyGpu && (
+                          <span className="text-xs text-muted-foreground">
+                            ACE-Step 1.5 on your computer. Keep LOAR GPU running; the first song can
+                            take a few minutes while it loads.
+                          </span>
+                        )}
+                      </div>
                       <PromptSurface
                         onSpeakTranscript={appendSpokenPrompt}
                         toolbar={
@@ -3267,7 +3293,7 @@ export function GenerateConsole({
                               <span className="whitespace-nowrap">{audioDuration}s</span>
                               <input
                                 type="range"
-                                min={5}
+                                min={audioOnMyGpu ? 10 : 5}
                                 max={60}
                                 step={1}
                                 value={audioDuration}
@@ -3293,6 +3319,7 @@ export function GenerateConsole({
                               runAudioGen(prompt, {
                                 durationSec: audioDuration,
                                 genre: audioGenre.trim() || undefined,
+                                myGpu: audioOnMyGpu,
                               });
                               setPrompt('');
                             }}

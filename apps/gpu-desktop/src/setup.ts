@@ -4,9 +4,10 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { download, verified } from './download';
+import { removeFolder } from './files';
 import { freeBytes, type Verdict } from './machine';
 import {
   COMFY_COMMIT,
@@ -16,6 +17,7 @@ import {
   RUNTIME_BYTES,
   TORCH,
   UV_BUILDS,
+  type Kind,
   type Model,
 } from './manifest';
 import { Plan, type Progress } from './progress';
@@ -42,7 +44,11 @@ export type Paths = ReturnType<typeof paths>;
 /** Changes whenever the pinned runtime does, so an app update reinstalls it. */
 const runtimeId = (v: Verdict) => JSON.stringify([COMFY_COMMIT, PYTHON, TORCH, v.torchIndex]);
 
-export async function isInstalled(p: Paths, v: Verdict): Promise<boolean> {
+export async function isInstalled(
+  p: Paths,
+  v: Verdict,
+  skip: readonly Kind[] = []
+): Promise<boolean> {
   try {
     const s = JSON.parse(await readFile(p.stamp, 'utf8'));
     // An app update that adds a model makes the card set up again; files it has are kept.
@@ -50,7 +56,7 @@ export async function isInstalled(p: Paths, v: Verdict): Promise<boolean> {
     return (
       s.runtime === runtimeId(v) &&
       s.models.every((f: string) => existsSync(f)) &&
-      downloadsFor(v).every((m) => have.has(m.sha256))
+      downloadsFor(v, skip).every((m) => have.has(m.sha256))
     );
   } catch {
     return false;
@@ -130,6 +136,8 @@ export async function setup(opts: {
   signal: AbortSignal;
   /** Leave room at the end of the bar for a test clip. */
   withTest?: boolean;
+  /** Kinds the user chose not to download. */
+  skip?: readonly Kind[];
 }): Promise<Plan> {
   const { verdict, onProgress, signal } = opts;
   if (!verdict.ok) throw new Error(verdict.message ?? 'This computer cannot render.');
@@ -142,7 +150,7 @@ export async function setup(opts: {
     (s) => s === runtime,
     () => false
   );
-  const MODELS = downloadsFor(verdict);
+  const MODELS = downloadsFor(verdict, opts.skip);
   const dirs = [p.models, ...opts.modelDirs];
   // Size alone says what will probably be reused; the checksum decides below.
   const likely: Model[] = [];
@@ -168,7 +176,7 @@ export async function setup(opts: {
         ? []
         : [{ id: 'engine', label: 'Installing the video engine', seconds: 300 }]),
       ...(toFetch ? [{ id: 'models', label: 'Downloading models', seconds: toFetch / 20e6 }] : []),
-      ...(opts.withTest && verdict.video
+      ...(opts.withTest && verdict.fullVideo && !opts.skip?.includes('video')
         ? [{ id: 'test', label: 'Rendering a test clip', seconds: 150 }]
         : []),
     ],
@@ -211,12 +219,14 @@ export async function setup(opts: {
     if (!res.ok) throw new Error(`Could not download ComfyUI (${res.status})`);
     const tgz = join(tools, 'comfyui.tar.gz');
     await writeFile(tgz, Buffer.from(await res.arrayBuffer()));
-    const fresh = `${p.comfy}.new`;
-    await rm(fresh, { recursive: true, force: true });
-    await mkdir(fresh, { recursive: true });
-    await untar(tgz, fresh, 1, signal);
-    await rm(p.comfy, { recursive: true, force: true });
-    await rename(fresh, p.comfy);
+    // Unpacked in place: Windows refuses to rename a folder while antivirus is
+    // scanning it. The venv holds the "finished" mark, so it goes first, and an
+    // interrupted install starts again.
+    await removeFolder(p.venv);
+    await removeFolder(p.comfy);
+    await removeFolder(`${p.comfy}.new`); // left behind by 0.1.1 and older
+    await mkdir(p.comfy, { recursive: true });
+    await untar(tgz, p.comfy, 1, signal);
 
     const env = {
       UV_PYTHON_INSTALL_DIR: join(p.root, 'python'),
@@ -224,7 +234,6 @@ export async function setup(opts: {
       UV_NO_CONFIG: '1',
     };
     const uvRun = (...args: string[]) => exec(p.uv, args, env, signal);
-    await rm(p.venv, { recursive: true, force: true });
     const unwatch = watchFolder(env.UV_CACHE_DIR, CACHE_BYTES, (f) => plan.report('engine', f));
     try {
       await uvRun('venv', '--python', PYTHON, '--managed-python', p.venv);
@@ -240,7 +249,7 @@ export async function setup(opts: {
     } finally {
       unwatch();
     }
-    await rm(env.UV_CACHE_DIR, { recursive: true, force: true });
+    await removeFolder(env.UV_CACHE_DIR);
     await writeFile(join(p.venv, 'loar-runtime'), runtime);
   }
 

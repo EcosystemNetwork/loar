@@ -28,10 +28,18 @@ export interface Verdict {
   torchIndex: string | null;
   /** Video memory the model catalog is matched against. */
   memoryGb: number;
-  /** Has room for Wan 2.2 video (16 GB). Smaller cards get images and music only. */
+  /**
+   * Downloads Wan 2.2. 16 GB cards render any size and can share clips; 8–15 GB
+   * NVIDIA cards render their owner's clips at 480p with the fast graph, which
+   * offloads to system memory (7.2 GB peak on an 8 GB cap).
+   */
   video: boolean;
+  /** Room for full-size Wan (16 GB): runs the speed test and may share clips. */
+  fullVideo: boolean;
   /** NVIDIA cards also get the catalog's image and music models; Macs only Wan. */
   catalog: boolean;
+  /** NVIDIA compute capability (12 = RTX 50), which picks the image model. */
+  computeCap: number | null;
 }
 
 export function parseSmi(csv: string): Omit<Machine, 'platform' | 'arch' | 'kind'> | null {
@@ -100,7 +108,9 @@ export function judge(m: Machine): Verdict {
     torchIndex: null,
     memoryGb: m.memoryGb,
     video: false,
+    fullVideo: false,
     catalog: false,
+    computeCap: m.computeCap,
   });
   if (m.platform === 'darwin') {
     if (m.kind !== 'apple')
@@ -115,7 +125,9 @@ export function judge(m: Machine): Verdict {
       torchIndex: null,
       memoryGb: m.memoryGb,
       video: true,
+      fullVideo: true,
       catalog: false,
+      computeCap: null,
       message:
         'Mac support is experimental. Macs render much more slowly than NVIDIA cards, so run the speed test before you share.',
     };
@@ -133,7 +145,7 @@ export function judge(m: Machine): Verdict {
       `${m.gpuName} has ${Math.round(m.memoryGb)} GB of video memory. Rendering needs at least 8 GB.`
     );
   }
-  const video = m.memoryGb >= 15;
+  const fullVideo = m.memoryGb >= 15;
   const driver = parseInt(m.driver ?? '0', 10);
   const newest = (m.computeCap ?? 0) >= 12; // RTX 50 series
   const needed = newest ? 580 : 525;
@@ -142,13 +154,15 @@ export function judge(m: Machine): Verdict {
   }
   return {
     ok: true,
-    message: video
+    message: fullVideo
       ? null
-      : `${m.gpuName} has ${Math.round(m.memoryGb)} GB of video memory: enough for images and music. Video needs 16 GB.`,
+      : `${m.gpuName} has ${Math.round(m.memoryGb)} GB of video memory: enough for images, music and your own 480p clips. 720p and sharing clips need 16 GB.`,
     torchIndex: `https://download.pytorch.org/whl/${newest ? 'cu130' : 'cu126'}`,
     memoryGb: m.memoryGb,
-    video,
+    video: true,
+    fullVideo,
     catalog: true,
+    computeCap: m.computeCap,
   };
 }
 

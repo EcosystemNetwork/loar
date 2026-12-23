@@ -26,7 +26,7 @@ import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { assessKidsPrompt } from '../../lib/kids-safety';
 import { applyAudioPreset, SUPER_PRESET_IDS } from '../../lib/super-presets';
-import { randomUUID } from 'crypto';
+import { randomInt, randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import { falService } from '../../services/fal';
 import { getStorageManager } from '../../services/storage';
@@ -275,6 +275,20 @@ export const audioRouter = router({
         assertCostCeiling('audio_gen', scaledCost);
       }
 
+      // My GPU: refuse before a record exists if the caller's machine can't run it.
+      const ownGpu = model.provider === 'comfyui' && model.gpuModelId ? model.gpuModelId : null;
+      if (ownGpu) {
+        if (input.mode !== 'text_to_music') {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: `${model.displayName} makes music only.`,
+          });
+        }
+        const { ownGpuRefusal } = await import('../../services/gpu-agent');
+        const refusal = await ownGpuRefusal(ctx.user.uid, ownGpu);
+        if (refusal) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: refusal });
+      }
+
       // Save initial record
       await audioGenerationsCol()
         .doc(genId)
@@ -332,70 +346,95 @@ export const audioRouter = router({
                 : model.provider === 'elevenlabs'
                   ? 'elevenlabs'
                   : 'fal';
+            // Own GPU: no provider slot, no key. The upload route has already
+            // scanned and stored the MP3; fetch it so the rest runs unchanged.
+            const runOnOwnGpu = async (gpuModelId: string): Promise<Buffer> => {
+              const { runOwnGpuJob, withTrpcErrors } = await import('../../services/gpu-agent');
+              const bpm = Number(/(\d{2,3})\s*bpm/i.exec(fullPrompt)?.[1]);
+              const { url } = await withTrpcErrors(() =>
+                runOwnGpuJob(
+                  ctx.user.uid,
+                  gpuModelId as 'ace-step-1.5',
+                  {
+                    tags: fullPrompt.slice(0, 500),
+                    lyrics: '[instrumental]',
+                    // ACE-Step's graph takes 10–240 s.
+                    seconds: Math.min(240, Math.max(10, Math.round(input.durationSec))),
+                    bpm: bpm >= 40 && bpm <= 220 ? bpm : 100,
+                    seed: randomInt(2 ** 47),
+                  },
+                  // A cold start on an 8 GB card loads models for ~5 minutes.
+                  { timeoutMs: 15 * 60_000 }
+                )
+              );
+              const res = await fetch(url);
+              if (!res.ok) throw new Error('Could not fetch the song from your GPU');
+              return Buffer.from(await res.arrayBuffer());
+            };
+
             // Per-provider concurrency gate around the actual API call.
-            const audioBuffer: Buffer = await withProviderRateLimit(
-              audioRateProvider,
-              async (): Promise<Buffer> => {
-                if (model.provider === 'google') {
-                  const googleKey = await resolveProviderKey(ctx.user.uid, 'google');
-                  if (!googleKey) {
-                    throw new Error(
-                      'GOOGLE_API_KEY is not configured — set one in /settings/api-keys'
-                    );
+            const audioBuffer: Buffer = ownGpu
+              ? await runOnOwnGpu(ownGpu)
+              : await withProviderRateLimit(audioRateProvider, async (): Promise<Buffer> => {
+                  if (model.provider === 'google') {
+                    const googleKey = await resolveProviderKey(ctx.user.uid, 'google');
+                    if (!googleKey) {
+                      throw new Error(
+                        'GOOGLE_API_KEY is not configured — set one in /settings/api-keys'
+                      );
+                    }
+                    const { lyriaGenerate } = await import('../../services/gemini');
+                    const lyria = await lyriaGenerate({
+                      apiKey: googleKey,
+                      model: model.googleModelId ?? 'lyria-3-clip-preview',
+                      prompt: fullPrompt,
+                    });
+                    return lyria.audioBuffer;
                   }
-                  const { lyriaGenerate } = await import('../../services/gemini');
-                  const lyria = await lyriaGenerate({
-                    apiKey: googleKey,
-                    model: model.googleModelId ?? 'lyria-3-clip-preview',
-                    prompt: fullPrompt,
-                  });
-                  return lyria.audioBuffer;
-                }
-                if (model.provider === 'elevenlabs') {
-                  const elevenKey = await resolveProviderKey(ctx.user.uid, 'elevenlabs');
-                  if (!elevenKey) {
-                    throw new Error(
-                      'ELEVENLABS_API_KEY is not configured — set one in /settings/api-keys'
-                    );
-                  }
-                  const { elevenLabsService } = await import('../../services/elevenlabs');
-                  if (input.mode === 'text_to_sound') {
-                    const sfx = await elevenLabsService.soundEffect({
-                      text: fullPrompt,
-                      durationSeconds: Math.min(Math.max(input.durationSec ?? 5, 0.5), 22),
+                  if (model.provider === 'elevenlabs') {
+                    const elevenKey = await resolveProviderKey(ctx.user.uid, 'elevenlabs');
+                    if (!elevenKey) {
+                      throw new Error(
+                        'ELEVENLABS_API_KEY is not configured — set one in /settings/api-keys'
+                      );
+                    }
+                    const { elevenLabsService } = await import('../../services/elevenlabs');
+                    if (input.mode === 'text_to_sound') {
+                      const sfx = await elevenLabsService.soundEffect({
+                        text: fullPrompt,
+                        durationSeconds: Math.min(Math.max(input.durationSec ?? 5, 0.5), 22),
+                        apiKey: elevenKey,
+                      });
+                      return sfx.audioBuffer;
+                    }
+                    const music = await elevenLabsService.composeMusic({
+                      prompt: fullPrompt,
+                      musicLengthMs: Math.min(
+                        Math.max((input.durationSec ?? 30) * 1000, 3000),
+                        600_000
+                      ),
                       apiKey: elevenKey,
                     });
-                    return sfx.audioBuffer;
+                    return music.audioBuffer;
                   }
-                  const music = await elevenLabsService.composeMusic({
+                  // Default: FAL
+                  const falModelId = toFalModel(modelId);
+                  const apiKey = await resolveProviderKey(ctx.user.uid, 'fal');
+                  const result = await falService.generateAudio({
                     prompt: fullPrompt,
-                    musicLengthMs: Math.min(
-                      Math.max((input.durationSec ?? 30) * 1000, 3000),
-                      600_000
-                    ),
-                    apiKey: elevenKey,
+                    model: falModelId as any,
+                    durationSec: input.durationSec,
+                    apiKey,
                   });
-                  return music.audioBuffer;
-                }
-                // Default: FAL
-                const falModelId = toFalModel(modelId);
-                const apiKey = await resolveProviderKey(ctx.user.uid, 'fal');
-                const result = await falService.generateAudio({
-                  prompt: fullPrompt,
-                  model: falModelId as any,
-                  durationSec: input.durationSec,
-                  apiKey,
+                  if (result.status === 'failed' || !result.audioUrl) {
+                    throw new Error(result.error || 'Audio generation failed — no audio returned');
+                  }
+                  const audioRes = await fetch(result.audioUrl);
+                  if (!audioRes.ok) {
+                    throw new Error('Failed to download generated audio from provider');
+                  }
+                  return Buffer.from(await audioRes.arrayBuffer());
                 });
-                if (result.status === 'failed' || !result.audioUrl) {
-                  throw new Error(result.error || 'Audio generation failed — no audio returned');
-                }
-                const audioRes = await fetch(result.audioUrl);
-                if (!audioRes.ok) {
-                  throw new Error('Failed to download generated audio from provider');
-                }
-                return Buffer.from(await audioRes.arrayBuffer());
-              }
-            );
 
             const filename = `music-${genId}.mp3`;
             const permanentUrl = await uploadAudio(audioBuffer, filename);
@@ -422,20 +461,21 @@ export const audioRouter = router({
             const scaledCostUsd = isElevenMusic
               ? model.providerCostUsd * ((input.durationSec ?? 30) / referenceDurationSec)
               : model.providerCostUsd;
-            recordProviderCost({
-              provider: audioCostProvider,
-              model: modelId,
-              kind: 'audio_gen',
-              costUsd: scaledCostUsd,
-              extra: {
-                generationId: genId,
-                mode: input.mode,
-                durationSec: input.durationSec ?? null,
-                latencyMs,
-              },
-            }).catch((err) =>
-              console.warn('[audio] recordProviderCost failed:', (err as Error).message)
-            );
+            if (!ownGpu)
+              recordProviderCost({
+                provider: audioCostProvider,
+                model: modelId,
+                kind: 'audio_gen',
+                costUsd: scaledCostUsd,
+                extra: {
+                  generationId: genId,
+                  mode: input.mode,
+                  durationSec: input.durationSec ?? null,
+                  latencyMs,
+                },
+              }).catch((err) =>
+                console.warn('[audio] recordProviderCost failed:', (err as Error).message)
+              );
 
             await audioGenerationsCol().doc(genId).update({
               status: 'completed',
@@ -484,7 +524,8 @@ export const audioRouter = router({
           }
         );
       } catch (error) {
-        markProviderUnhealthy(model.provider);
+        // One creator's GPU going offline says nothing about anyone else's.
+        if (!ownGpu) markProviderUnhealthy(model.provider);
         await audioGenerationsCol()
           .doc(genId)
           .update({

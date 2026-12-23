@@ -299,6 +299,7 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 
 | Model ID | Provider | Quality | Tier | Provider $/gen | Fiat $/gen | LOAR $/gen | Credits/gen | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `local-ace-step` | comfyui | standard | low | **$0** | **$0** | **$0** | 0 | ✅ live |
 | `ace-step-fal` | fal | standard | low | $0.0120 | $0.0200 | $0.0200 | 2 | ✅ live |
 | `musicgen-large` | fal | standard | low | $0.0200 | $0.0300 | $0.0300 | 3 | ✅ live |
 | `cassetteai-music` | fal | standard | low | $0.0200 | $0.0300 | $0.0300 | 3 | ✅ live |
@@ -376,8 +377,8 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | TTS | 17 | 17 |
 | Transcription | 21 | 20 |
 | 3D | 21 | 21 |
-| Audio | 20 | 20 |
+| Audio | 21 | 21 |
 | Editing | 37 | 37 |
-| **TOTAL** | **267** | **248** |
+| **TOTAL** | **268** | **249** |
 
 _End of generated document._

@@ -14,7 +14,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { WalletConnectButton } from '@/components/wallet-connect-button';
 import { ShareControls } from '@/components/gpu/ShareControls';
 import { SharedGpuSection } from '@/components/gpu/SharedGpuSection';
-import { GPU_APP_VERSION, GPU_WINDOWS_URL } from '@/lib/gpu-download';
+import { GPU_APP_VERSION, GPU_WINDOWS_URL, gpuAppUpdate } from '@/lib/gpu-download';
 import { pageHead } from '@/lib/page-head';
 
 export const Route = createFileRoute('/compute')({
@@ -109,6 +109,7 @@ function ComputePage() {
                       ? ` · last: ${(gpu.lastRender.length / 24).toFixed(1)}s at ${gpu.lastRender.width}×${gpu.lastRender.height} in ${Math.round(gpu.lastRender.renderMs / 1000)}s`
                       : ''}
                   </p>
+                  <UpdateNote version={gpu.version} />
                 </div>
                 <Button
                   variant="ghost"
@@ -183,5 +184,21 @@ function DownloadCard() {
         </p>
       </CardContent>
     </Card>
+  );
+}
+
+/** Tells people on an old LOAR GPU app to install the new one, once; it updates itself after. */
+function UpdateNote({ version }: { version: string | null }) {
+  const update = gpuAppUpdate(version);
+  if (!update) return null;
+  return (
+    <p className="text-sm text-amber-400">
+      {update === 'needed'
+        ? `A new LOAR GPU app (${GPU_APP_VERSION}) is out. It installs itself when you're away, or press Check for updates in the app.`
+        : `If this runs the LOAR GPU app, install version ${GPU_APP_VERSION} once over the top. After that it updates itself. Your models and connection are kept.`}{' '}
+      <a href={GPU_WINDOWS_URL} rel="noopener" className="underline">
+        Download {GPU_APP_VERSION}
+      </a>
+    </p>
   );
 }

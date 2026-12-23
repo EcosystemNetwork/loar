@@ -583,7 +583,13 @@ export async function runJob(
 
 export async function startGpu(
   cfg: GpuConfig,
-  opts: { comfyUrl: string; log: (s: string) => void; signal: AbortSignal }
+  opts: {
+    comfyUrl: string;
+    log: (s: string) => void;
+    signal: AbortSignal;
+    /** Reported to LOAR, e.g. "desktop-0.1.2", so the site can say when to update. */
+    version?: string;
+  }
 ): Promise<void> {
   const { comfyUrl, log, signal } = opts;
   assertSecureServer(cfg.serverUrl);
@@ -610,7 +616,7 @@ export async function startGpu(
           gpuName: info.gpuName,
           vramMb: info.vramMb,
           workflows: info.workflows,
-          version: VERSION,
+          version: opts.version ?? VERSION,
           busy,
         })
       );
