@@ -107,7 +107,8 @@ Those now move no balance. Refunds only ever go through a paid reservation
 - Queued video stores `creditReservationId` on the job and the
   `videoGenerations` record. The worker re-enters the scope with
   `resumePaidScope` (checks the reservation: same user, not settled, under 24
-  hours old). `finalizeGenerationFailure` and the cancel route refund it.
+  hours old). `finalizeGenerationFailure` refunds it. A user
+  cancel does not: the cancel routes settle the reservation as charged.
 - Refunds write `type: 'refund'` rows to `creditTransactions`, shown on
   `/credits`. A refund that fails is logged to `failedRefunds`.
 

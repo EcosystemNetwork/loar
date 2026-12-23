@@ -204,7 +204,7 @@ export const jobsRouter = router({
         userId: ctx.user.uid,
         kind: job.kind,
         reason: input.reason ?? null,
-        // Hybrid credits: refund through the credit reservation below.
+        // Hybrid credits: the reservation is settled below, with no refund.
         refundBalance: false,
       });
       if (cancelResult.alreadyTerminal) {

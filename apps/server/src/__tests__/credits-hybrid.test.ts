@@ -251,7 +251,7 @@ describe('cancelling never creates credits', () => {
     expect(await balance()).toBe(100);
   });
 
-  it('refunds a credit-paid job through its reservation, once', async () => {
+  it('keeps the charge when the user cancels a credit-paid job', async () => {
     const r = await credits.reserve(job());
     const jobId = `i-${randomUUID()}`;
     await fs.collection('imageGenerations').doc(jobId).set({
@@ -263,9 +263,11 @@ describe('cancelling never creates credits', () => {
       createdAt: new Date(),
     });
     const c = await jobsCaller();
-    expect(await c.jobs.cancel({ jobId, kind: 'image' })).toMatchObject({ refunded: 30 });
-    expect(await balance()).toBe(100);
     expect(await c.jobs.cancel({ jobId, kind: 'image' })).toMatchObject({ refunded: 0 });
-    expect(await balance()).toBe(100);
+    expect(await balance()).toBe(70);
+    expect(await reservation(r.reservationId)).toMatchObject({ status: 'reconciled' });
+    // Settled, so a later failure sweep cannot hand the credits back.
+    await credits.cancel(r.reservationId, 'late failure');
+    expect(await balance()).toBe(70);
   });
 });
