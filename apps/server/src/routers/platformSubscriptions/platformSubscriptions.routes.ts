@@ -124,6 +124,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
     },
     featureList: [
       '1,500 credits/month',
+      'Unlimited universes',
       '720p video generation',
       '1 concurrent job',
       '5 GB storage',
@@ -150,6 +151,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
     },
     featureList: [
       '4,000 credits/month',
+      'Unlimited universes',
       '4K video generation',
       '3 concurrent jobs',
       '25 GB storage',
@@ -178,6 +180,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
     },
     featureList: [
       '8,000 credits/month',
+      'Unlimited universes',
       '4K video generation',
       '5 concurrent jobs',
       'Priority queue',
@@ -207,6 +210,7 @@ const PLATFORM_TIERS: SubscriptionTier[] = [
     },
     featureList: [
       '15,000 credits/month',
+      'Unlimited universes',
       '4K video generation',
       '10 concurrent jobs',
       'Priority queue',

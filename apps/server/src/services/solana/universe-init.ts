@@ -15,6 +15,7 @@ import {
 import { buildInitializeUniverseIx, deriveUniversePda, type Visibility } from '../../lib/anchor-ix';
 import { UniverseProgram, getSolanaAddress } from '@loar/abis/solana-addresses';
 import { createUniverse } from '../../routers/universes/universes.handlers';
+import { assertCanCreateUniverse } from '../universe-quota';
 
 export interface InitializeUniverseRequest {
   userId: string;
@@ -53,6 +54,8 @@ export async function initializeSolanaUniverse(
 
   const wallet = await getOrCreateSolanaWallet(req.userId, cluster);
   const creator = new PublicKey(wallet.address);
+  // Before signing: the transaction spends gas and cannot be undone.
+  await assertCanCreateUniverse(req.userId, [wallet.address]);
 
   const [universePda] = deriveUniversePda(programId, creator, req.contentHash);
 

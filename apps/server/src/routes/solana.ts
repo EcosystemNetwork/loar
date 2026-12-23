@@ -24,6 +24,8 @@ import { mintEpisodeCnft } from '../services/solana/episode-mint';
 import { canonizeEpisode, CanonizePrecheckError } from '../services/solana/canon-promote';
 import { decompressCnft, CnftDecompressError } from '../services/solana/cnft-decompress';
 import { initializeSolanaUniverse } from '../services/solana/universe-init';
+import { TRPCError } from '@trpc/server';
+import { UNIVERSE_LIMIT_REACHED } from '../services/universe-quota';
 import {
   getTrustedAttestationKeys,
   verifyAttestation,
@@ -572,6 +574,9 @@ solanaRoutes.post('/universe/initialize', async (c) => {
     });
     return c.json(result);
   } catch (err) {
+    if (err instanceof TRPCError && err.code === 'FORBIDDEN') {
+      return c.json({ error: err.message, code: UNIVERSE_LIMIT_REACHED }, 403);
+    }
     return c.json({ error: err instanceof Error ? err.message : 'Universe init failed' }, 500);
   }
 });
