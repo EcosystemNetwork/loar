@@ -28,6 +28,7 @@ import {
   type CaptionFormat,
 } from '../../lib/captions-format';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
+import { captionProjectWriteDecision } from '../../lib/caption-project-auth';
 import {
   quoteCredits,
   getModelById,
@@ -157,27 +158,47 @@ export const captionsRouter = router({
       const reserveCredits = isByok ? quoted : Math.ceil(quoted * RESERVE_BUFFER);
 
       // Create or refresh the project record up front in 'running' state.
-      await captionProjectsCol()
-        .doc(captionProjectId)
-        .set(
-          {
-            id: captionProjectId,
-            userId: ctx.user.uid,
-            episodeId: input.episodeId ?? null,
-            title: input.title ?? 'Untitled captions',
-            sourceUrl: input.sourceUrl,
-            language: input.language ?? 'en',
-            status: 'running',
-            modelId,
-            provider: model.provider,
-            byok: isByok,
-            expectedMinutes,
-            reservedCredits: reserveCredits,
-            createdAt: FieldValue.serverTimestamp(),
-            updatedAt: FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        );
+      // Client-supplied projectId must not overwrite another user's document.
+      const captionProjectRef = captionProjectsCol().doc(captionProjectId);
+      try {
+        await db.runTransaction(async (tx) => {
+          const existing = await tx.get(captionProjectRef);
+          captionProjectWriteDecision(
+            existing.exists ? (existing.data() ?? {}) : undefined,
+            ctx.user.uid
+          );
+          tx.set(
+            captionProjectRef,
+            {
+              id: captionProjectId,
+              userId: ctx.user.uid,
+              episodeId: input.episodeId ?? null,
+              title: input.title ?? 'Untitled captions',
+              sourceUrl: input.sourceUrl,
+              language: input.language ?? 'en',
+              status: 'running',
+              modelId,
+              provider: model.provider,
+              byok: isByok,
+              expectedMinutes,
+              reservedCredits: reserveCredits,
+              createdAt: existing.exists
+                ? (existing.data()?.createdAt ?? FieldValue.serverTimestamp())
+                : FieldValue.serverTimestamp(),
+              updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+          );
+        });
+      } catch (err) {
+        if ((err as { code?: string }).code === 'FORBIDDEN') {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'You do not own this caption project',
+          });
+        }
+        throw err;
+      }
 
       const { reservationId } = await reserve({
         userId: ctx.user.uid,

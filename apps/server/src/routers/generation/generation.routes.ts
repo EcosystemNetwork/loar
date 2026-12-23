@@ -40,6 +40,11 @@ import { trackQuests, trackModelUsage } from '../../services/quest-tracker';
 import { FieldValue } from 'firebase-admin/firestore';
 import { createAttachment } from '../media/media.handlers';
 import { logFailedRefund } from '../../lib/refund-audit';
+import {
+  actualDebitedAmount,
+  clampMinCreditsPerGen,
+  generationRefundCredits,
+} from '../../lib/generation-credits';
 import type {
   VideoGenerationRecord,
   RoutingMode,
@@ -1389,8 +1394,9 @@ export const generationRouter = router({
       if (genConfig?.creditMultiplier && genConfig.creditMultiplier !== 1.0) {
         creditsCharged = Math.ceil(creditsCharged * genConfig.creditMultiplier);
       }
-      if (genConfig?.minCreditsPerGen && creditsCharged < genConfig.minCreditsPerGen) {
-        creditsCharged = genConfig.minCreditsPerGen;
+      const minCreditsPerGen = clampMinCreditsPerGen(genConfig?.minCreditsPerGen);
+      if (minCreditsPerGen && creditsCharged < minCreditsPerGen) {
+        creditsCharged = minCreditsPerGen;
       }
 
       // ── Build initial record ────────────────────────────────────────
@@ -1433,6 +1439,10 @@ export const generationRouter = router({
 
       // ── Deduct credits (transactional) ─────────────────────────────
       const userCreditsRef = db.collection('userCredits').doc(ctx.user.uid);
+      // Amount actually removed from the balance. Failure/cancel paths MUST
+      // refund this, never the quoted `creditsCharged` (which can exceed the
+      // pre-debit balance and mint credits).
+      let actualDebited = 0;
       if (creditsCharged > 0) {
         // Enforce kill switch + rolling spend cap *before* the transaction so a
         // capped user fails fast and never debits even on a race. The legacy
@@ -1445,13 +1455,14 @@ export const generationRouter = router({
           await db.runTransaction(async (tx) => {
             const userCreditsDoc = await tx.get(userCreditsRef);
             const currentBalance = userCreditsDoc.exists ? userCreditsDoc.data()?.balance || 0 : 0;
+            actualDebited = actualDebitedAmount(currentBalance, creditsCharged);
 
             // Points no longer gate generation (BYOK) — record spend, clamp at 0.
             tx.set(
               userCreditsRef,
               {
-                balance: Math.max(0, currentBalance - creditsCharged),
-                totalSpent: (userCreditsDoc.data()?.totalSpent || 0) + creditsCharged,
+                balance: Math.max(0, currentBalance - actualDebited),
+                totalSpent: (userCreditsDoc.data()?.totalSpent || 0) + actualDebited,
                 updatedAt: new Date(),
               },
               { merge: true }
@@ -1465,11 +1476,19 @@ export const generationRouter = router({
               uid: ctx.user.uid,
               type: 'spend',
               generationType: input.mode,
-              credits: -creditsCharged,
+              credits: -actualDebited,
+              creditsCharged,
+              actualDebited,
               source: 'generation',
               jobId: generationId,
               createdAt: new Date(),
             });
+
+            tx.set(
+              generationsCol().doc(generationId),
+              { actualDebited, creditsCharged },
+              { merge: true }
+            );
           });
           invalidateSpendCache(ctx.user.uid);
         } catch (creditErr) {
@@ -1483,7 +1502,18 @@ export const generationRouter = router({
             });
           throw creditErr;
         }
+      } else {
+        await generationsCol().doc(generationId).set({ actualDebited: 0 }, { merge: true });
       }
+
+      const refundDebitedCredits = async () => {
+        if (actualDebited <= 0) return;
+        await userCreditsRef.update({
+          balance: FieldValue.increment(actualDebited),
+          totalSpent: FieldValue.increment(-actualDebited),
+          updatedAt: new Date(),
+        });
+      };
 
       // ── Resolve cast member reference images (Feature 3) ──────────
       let resolvedCastUrls: string[] | undefined;
@@ -1641,13 +1671,9 @@ export const generationRouter = router({
           const { checkAdmission, acquireInlineSlot } = await import('../../lib/queue');
           const admission = await checkAdmission();
           if (!admission.allowed) {
-            // Refund credits before rejecting
-            if (creditsCharged > 0) {
-              await userCreditsRef.update({
-                balance: FieldValue.increment(creditsCharged),
-                totalSpent: FieldValue.increment(-creditsCharged),
-                updatedAt: new Date(),
-              });
+            // Refund only what was actually debited
+            if (actualDebited > 0) {
+              await refundDebitedCredits();
             }
             await generationsCol().doc(generationId).update({
               status: 'failed',
@@ -1665,12 +1691,8 @@ export const generationRouter = router({
           // rather than overloading this replica.
           if (admission.degraded) {
             if (!acquireInlineSlot()) {
-              if (creditsCharged > 0) {
-                await userCreditsRef.update({
-                  balance: FieldValue.increment(creditsCharged),
-                  totalSpent: FieldValue.increment(-creditsCharged),
-                  updatedAt: new Date(),
-                });
+              if (actualDebited > 0) {
+                await refundDebitedCredits();
               }
               await generationsCol().doc(generationId).update({
                 status: 'failed',
@@ -1691,12 +1713,8 @@ export const generationRouter = router({
           // Queue check failed entirely — fall back to bounded inline processing.
           const { acquireInlineSlot } = await import('../../lib/queue');
           if (!acquireInlineSlot()) {
-            if (creditsCharged > 0) {
-              await userCreditsRef.update({
-                balance: FieldValue.increment(creditsCharged),
-                totalSpent: FieldValue.increment(-creditsCharged),
-                updatedAt: new Date(),
-              });
+            if (actualDebited > 0) {
+              await refundDebitedCredits();
             }
             await generationsCol().doc(generationId).update({
               status: 'failed',
@@ -1725,12 +1743,8 @@ export const generationRouter = router({
           provider: videoCostProviderFor(model.provider),
           providerCostUsd,
           onDenied: async (budgetErr) => {
-            if (creditsCharged > 0) {
-              await userCreditsRef.update({
-                balance: FieldValue.increment(creditsCharged),
-                totalSpent: FieldValue.increment(-creditsCharged),
-                updatedAt: new Date(),
-              });
+            if (actualDebited > 0) {
+              await refundDebitedCredits();
             }
             await generationsCol().doc(generationId).update({
               status: 'failed',
@@ -2009,21 +2023,17 @@ export const generationRouter = router({
         const latencyMs = Date.now() - startTime;
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
 
-        if (creditsCharged > 0) {
+        if (actualDebited > 0) {
           try {
-            await userCreditsRef.update({
-              balance: FieldValue.increment(creditsCharged),
-              totalSpent: FieldValue.increment(-creditsCharged),
-              updatedAt: new Date(),
-            });
+            await refundDebitedCredits();
           } catch (refundErr) {
             console.error(
-              `CRITICAL: Credit refund failed for user ${ctx.user.uid}, ${creditsCharged} credits:`,
+              `CRITICAL: Credit refund failed for user ${ctx.user.uid}, ${actualDebited} credits:`,
               refundErr
             );
             logFailedRefund({
               userId: ctx.user.uid,
-              credits: creditsCharged,
+              credits: actualDebited,
               source: 'generation.generate',
               generationId,
               error: refundErr instanceof Error ? refundErr.message : 'Unknown',
@@ -2049,7 +2059,7 @@ export const generationRouter = router({
               kind: 'video' as const,
               status: 'failed',
               errorMessage,
-              creditsRefunded: creditsCharged > 0,
+              creditsRefunded: actualDebited > 0,
             },
           });
         }
@@ -2164,7 +2174,7 @@ export const generationRouter = router({
       const { cancelGpuJob } = await import('../../services/gpu-agent');
       await cancelGpuJob(input.jobId);
 
-      const creditsToRefund = outcome.creditsCharged;
+      const creditsToRefund = outcome.actualDebited;
       let refunded = 0;
       if (creditsToRefund > 0 && !outcome.creditsRefunded) {
         try {

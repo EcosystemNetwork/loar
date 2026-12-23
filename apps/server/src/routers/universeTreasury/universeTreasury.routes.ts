@@ -33,6 +33,7 @@ import {
 } from '../credits/credits.routes';
 import { verifyStripePayment } from '../credits/stripe.routes';
 import { claimTxHash } from '../../services/tx-verify';
+import { readPaymentIntentClaim, writePaymentIntentClaim } from '../../lib/stripe-payment-claim';
 import { canonicalOnchainRef, resolvePaymentChainId } from '../../lib/payment-chains';
 import { getMembership } from '../universeTeam/universeTeam.routes';
 import { isUniverseAdmin, isUniverseAdminStrict } from '../../lib/safe-admin';
@@ -410,9 +411,21 @@ export const universeTreasuryRouter = router({
       // Atomic: dedup + pool credit + tx record
       const paymentRef = canonicalOnchainRef(input.paymentRef);
       const txDocId = `fund-${universeId}-${paymentRef}`;
+      const isCard = input.paymentMethod === 'card';
+      const cardClaim = {
+        paymentIntentId: input.paymentRef,
+        purpose: `treasury:fund:${universeId}`,
+        callerUid: ctx.user.uid,
+        replay: 'reject' as const,
+      };
       const newBalance = await db.runTransaction(async (tx) => {
         const dedupRef = universeCreditTxCol().doc(txDocId);
+        const poolRef = universeCreditCol().doc(universeId);
         const dedupDoc = await tx.get(dedupRef);
+        if (isCard) {
+          await readPaymentIntentClaim(tx, cardClaim);
+        }
+        const poolDoc = await tx.get(poolRef);
         if (dedupDoc.exists) {
           throw new TRPCError({
             code: 'CONFLICT',
@@ -420,10 +433,12 @@ export const universeTreasuryRouter = router({
           });
         }
 
-        const poolRef = universeCreditCol().doc(universeId);
-        const poolDoc = await tx.get(poolRef);
         const poolBalance = (poolDoc.data()?.balance as number) || 0;
         const poolPurchased = (poolDoc.data()?.totalPurchased as number) || 0;
+
+        if (isCard) {
+          writePaymentIntentClaim(tx, cardClaim);
+        }
 
         tx.set(
           poolRef,

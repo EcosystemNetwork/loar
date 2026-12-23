@@ -42,9 +42,15 @@ export async function cancelJobWithRefund(
       return { refunded: 0, alreadyTerminal: true, status };
     }
 
-    const creditsToRefund = Number(
+    const quotedCredits = Number(
       (input.kind === 'studio' ? data.totalCreditsCharged : data.creditsCharged) ?? 0
     );
+    // Generation jobs persist `actualDebited` so a clamped debit cannot be
+    // refunded in full. Other job kinds keep the quoted charge.
+    const creditsToRefund =
+      typeof data.actualDebited === 'number' && Number.isFinite(data.actualDebited)
+        ? Math.max(0, data.actualDebited)
+        : quotedCredits;
     const alreadyRefunded = data.creditsRefunded === true;
     let refunded = 0;
 

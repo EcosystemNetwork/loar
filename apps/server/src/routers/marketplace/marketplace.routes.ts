@@ -14,6 +14,19 @@ import { assertContentOperable, assertCanonReadyForMonetization } from '../../li
 import { getChainVotingPower } from '../../lib/chain-verify';
 import type { Address } from 'viem';
 import { CanonMarketplace } from '@loar/abis/addresses';
+import { getChainClient } from '../../lib/chain-client';
+import { verifyAndClaimTx } from '../../services/tx-verify';
+import { resolveCanonLicenseFeeWei, splitCanonLicenseFee } from '../../lib/canon-license-fee';
+
+const CANON_LICENSE_FEE_ABI = [
+  {
+    name: 'requiredLicenseFee',
+    type: 'function',
+    stateMutability: 'view',
+    inputs: [{ name: 'submissionId', type: 'uint256' }],
+    outputs: [{ name: 'fee', type: 'uint256' }],
+  },
+] as const;
 
 const submissionsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -405,8 +418,9 @@ export const marketplaceRouter = router({
     .input(
       z.object({
         submissionId: z.string(),
-        fee: z.string(), // wei
+        fee: z.string(), // wei — accepted for client compatibility; ignored as the charged amount
         txHash: z.string(),
+        chainId: z.number().optional(),
         onBehalfOfUid: z.string().optional(),
       })
     )
@@ -414,7 +428,22 @@ export const marketplaceRouter = router({
       const { onBehalfOfUid, ...licenseInput } = input;
       const { actingUid } = await resolveActingUid(ctx.user.uid, onBehalfOfUid, 'marketplace');
 
-      if (BigInt(licenseInput.fee) <= 0n) {
+      if (!ctx.user.address) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Connected wallet required to license canon',
+        });
+      }
+
+      try {
+        if (BigInt(licenseInput.fee) <= 0n) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: 'Canon license fee must be greater than zero',
+          });
+        }
+      } catch (err) {
+        if (err instanceof TRPCError) throw err;
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'Canon license fee must be greater than zero',
@@ -432,11 +461,79 @@ export const marketplaceRouter = router({
         await assertCanonReadyForMonetization(sub.contentId);
       }
 
+      const chainId = licenseInput.chainId ?? 11155111;
+      const canonAddress = CanonMarketplace[String(chainId) as keyof typeof CanonMarketplace];
+      if (!canonAddress) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: `CanonMarketplace is not deployed on chain ${chainId}`,
+        });
+      }
+
+      let onchainFeeWei: bigint | null = null;
+      const onChainSubmissionId = sub.onChainSubmissionId;
+      if (
+        onChainSubmissionId !== undefined &&
+        onChainSubmissionId !== null &&
+        onChainSubmissionId !== ''
+      ) {
+        try {
+          onchainFeeWei = (await getChainClient(chainId).readContract({
+            address: canonAddress as `0x${string}`,
+            abi: CANON_LICENSE_FEE_ABI,
+            functionName: 'requiredLicenseFee',
+            args: [BigInt(onChainSubmissionId)],
+          })) as bigint;
+        } catch (err) {
+          throw new TRPCError({
+            code: 'BAD_REQUEST',
+            message: `Could not read the on-chain canon license fee: ${err instanceof Error ? err.message : 'RPC error'}`,
+          });
+        }
+      }
+
+      let feeWei: bigint;
+      try {
+        feeWei = resolveCanonLicenseFeeWei({
+          onchainFeeWei,
+          submissionFeeWei: sub.licenseFeeWei ?? sub.licenseFee,
+        });
+      } catch (err) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: err instanceof Error ? err.message : 'Canon license fee is not configured',
+        });
+      }
+      if (feeWei <= 0n) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Canon license fee is not configured',
+        });
+      }
+
+      try {
+        await verifyAndClaimTx(
+          licenseInput.txHash,
+          `canon-license:${licenseInput.submissionId}`,
+          actingUid,
+          {
+            expectedFrom: ctx.user.address,
+            expectedTo: canonAddress,
+            minValueWei: feeWei.toString(),
+            chainId,
+          }
+        );
+      } catch (err) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: err instanceof Error ? err.message : 'Payment verification failed',
+        });
+      }
+
       const config = await getPlatformConfig();
       const feeBps = config.marketplacePlatformFeeBps;
-      const feeWei = BigInt(licenseInput.fee);
-      const platformFeeWei = (feeWei * BigInt(feeBps)) / BigInt(10_000);
-      const creatorReceivesWei = feeWei - platformFeeWei;
+      const { platformFeeWei, creatorReceivesWei } = splitCanonLicenseFee(feeWei, feeBps);
+      const fee = feeWei.toString();
 
       const license = {
         submissionId: licenseInput.submissionId,
@@ -444,7 +541,7 @@ export const marketplaceRouter = router({
         licenseeAddress: ctx.user.address || null,
         creatorUid: sub.creatorUid || null,
         creatorAddress: sub.creatorAddress || null,
-        fee: licenseInput.fee,
+        fee,
         txHash: licenseInput.txHash,
         platformFeeBps: feeBps,
         platformFeeWei: platformFeeWei.toString(),
@@ -462,7 +559,7 @@ export const marketplaceRouter = router({
           buyerUid: ctx.user.uid,
           sellerUid: sub.creatorUid || null,
           universeId: sub.universeId || null,
-          grossWei: input.fee,
+          grossWei: fee,
           platformFeeBps: feeBps,
           platformFeeWei: platformFeeWei.toString(),
           sellerReceivesWei: creatorReceivesWei.toString(),

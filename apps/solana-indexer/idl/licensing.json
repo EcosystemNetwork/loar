@@ -115,7 +115,12 @@
           "address": "11111111111111111111111111111111"
         }
       ],
-      "args": []
+      "args": [
+        {
+          "name": "max_price",
+          "type": "u64"
+        }
+      ]
     },
     {
       "name": "deactivate_content",
@@ -527,6 +532,16 @@
       "code": 6010,
       "name": "ZeroAddress",
       "msg": "Address cannot be the zero pubkey"
+    },
+    {
+      "code": 6011,
+      "name": "AlreadySold",
+      "msg": "Content was already sold permanently and cannot be relisted"
+    },
+    {
+      "code": 6012,
+      "name": "PriceExceedsMax",
+      "msg": "Live buy price exceeds the buyer's max_price"
     }
   ],
   "types": [
