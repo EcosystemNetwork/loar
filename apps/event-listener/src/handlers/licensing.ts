@@ -75,7 +75,7 @@ const licenseActivated: Handler<typeof licenseActivatedEvent> = {
   event: 'LicenseActivated',
   abi: licenseActivatedEvent,
   async run(ctx) {
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.licenses)
         .doc(scopedId(ctx.envelope.chainId, ctx.args.licenseId.toString())),
@@ -92,7 +92,7 @@ const licenseRevoked: Handler<typeof licenseRevokedEvent> = {
   event: 'LicenseRevoked',
   abi: licenseRevokedEvent,
   async run(ctx) {
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.licenses)
         .doc(scopedId(ctx.envelope.chainId, ctx.args.licenseId.toString())),

@@ -203,7 +203,7 @@ const tokenCreated: Handler<typeof tokenCreatedEvent> = {
     }
 
     if (resolvedUniverseAddress !== '0x0000000000000000000000000000000000000000') {
-      ctx.batcher.update(
+      ctx.batcher.updateIfExists(
         db
           .collection(COLLECTIONS.universes)
           .doc(scopedId(ctx.envelope.chainId, resolvedUniverseAddress)),
@@ -352,7 +352,7 @@ const tokenGraduated: Handler<typeof tokenGraduatedEvent> = {
       return;
     }
     const curveRef = snap.docs[0]!.ref;
-    ctx.batcher.update(curveRef, {
+    ctx.batcher.updateIfExists(curveRef, {
       graduated: true,
       graduatedAt: ctx.block.timestamp,
     });

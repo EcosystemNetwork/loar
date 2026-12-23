@@ -40,6 +40,11 @@ import { homedir } from 'node:os';
 import dotenv from 'dotenv';
 import { Connection, PublicKey } from '@solana/web3.js';
 import { getMint, TOKEN_2022_PROGRAM_ID } from '@solana/spl-token';
+import {
+  evaluateAuthorities,
+  readMintAuthorities,
+  remediation,
+} from '../../server/src/lib/solana-mint-authorities';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: resolve(__dirname, '../../../.env') });
@@ -249,6 +254,39 @@ async function step3() {
     }
   } else {
     log('3', 'mint authority off deployer EOA', 'SKIP', 'devnet');
+  }
+
+  // W2: Token-2022 extension authorities (PausableConfig, MetadataPointer,
+  // TokenMetadata update authority) are separate from mint/freeze and were
+  // never checked. Each must be revoked or held by the multisig, never the
+  // deployer EOA.
+  let deployerAddr = process.env.LOAR_DEPLOYER_PUBKEY ?? '';
+  if (!deployerAddr) {
+    try {
+      deployerAddr = execSync('solana address', { encoding: 'utf-8' }).trim();
+    } catch {}
+  }
+  const squads = isMainnet ? process.env.SQUADS_VAULT_MAINNET : process.env.SQUADS_VAULT_DEVNET;
+  try {
+    const conn = new Connection(rpcUrl, 'confirmed');
+    const { entries } = await readMintAuthorities(conn, new PublicKey(mintAddr), mint);
+    const findings = evaluateAuthorities(
+      entries.filter((e) => e.name !== 'mintAuthority' && e.name !== 'freezeAuthority'),
+      { deployer: deployerAddr || undefined, expected: squads, strict: isMainnet }
+    );
+    for (const f of findings) {
+      const status = f.verdict === 'ok' ? 'PASS' : f.verdict === 'warn' ? 'WARN' : 'FAIL';
+      const fix =
+        f.verdict === 'ok' ? '' : ` — ${remediation(f.name, mintAddr, squads ?? '<squads-vault>')}`;
+      log('3', f.name, status, `${f.authority ?? 'null'} (${f.reason})${fix}`);
+    }
+  } catch (err) {
+    log(
+      '3',
+      'extension authorities readable',
+      'FAIL',
+      err instanceof Error ? err.message : 'unknown'
+    );
   }
 }
 

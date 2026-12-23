@@ -209,14 +209,14 @@ const mediaUpdated: Handler<typeof mediaUpdatedEvent> = {
     const nodeId = Number(ctx.args.nodeId);
     const compositeId = `${universeAddress}:${nodeId}`;
 
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db.collection(COLLECTIONS.nodeContents).doc(scopedId(ctx.envelope.chainId, compositeId)),
       {
         contentHash: ctx.args.contentHash,
         videoLink: ctx.args.link,
       }
     );
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db.collection(COLLECTIONS.nodes).doc(scopedId(ctx.envelope.chainId, compositeId)),
       {
         contentHash: ctx.args.contentHash,
@@ -231,7 +231,7 @@ const tokenUpdated: Handler<typeof tokenUpdatedEvent> = {
   abi: tokenUpdatedEvent,
   async run(ctx) {
     const universeAddress = ctx.address;
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db.collection(COLLECTIONS.universes).doc(scopedId(ctx.envelope.chainId, universeAddress)),
       {
         tokenAddress: getAddress(ctx.args.token).toLowerCase() as Hex,
