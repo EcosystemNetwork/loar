@@ -168,7 +168,7 @@ export async function setup(opts: {
         ? []
         : [{ id: 'engine', label: 'Installing the video engine', seconds: 300 }]),
       ...(toFetch ? [{ id: 'models', label: 'Downloading models', seconds: toFetch / 20e6 }] : []),
-      ...(opts.withTest && verdict.video
+      ...(opts.withTest && verdict.fullVideo
         ? [{ id: 'test', label: 'Rendering a test clip', seconds: 150 }]
         : []),
     ],

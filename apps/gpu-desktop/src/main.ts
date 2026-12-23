@@ -219,8 +219,8 @@ const actions: Record<string, (value: unknown) => unknown> = {
       });
       installed = true;
       try {
-        // The test renders a Wan clip; cards without room for video skip it.
-        if (verdict!.video) await runTest(signal, plan);
+        // The test renders a 720p-class Wan clip; smaller cards skip it.
+        if (verdict!.fullVideo) await runTest(signal, plan);
       } finally {
         // An app update can reinstall the engine under a connected GPU.
         if (account && !quitting) await worker.setAccount(account);
@@ -229,7 +229,9 @@ const actions: Record<string, (value: unknown) => unknown> = {
   // The worker must let go of the GPU first, or both would run out of memory.
   test: () =>
     task('test', async (signal) => {
-      if (!verdict?.video) throw new Error('The speed test renders video, which needs 16 GB.');
+      if (!verdict?.fullVideo) {
+        throw new Error('The speed test is for sharing clips, which needs 16 GB.');
+      }
       const was = account;
       await worker.setAccount(null);
       try {

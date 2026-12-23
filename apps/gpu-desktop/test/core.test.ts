@@ -61,11 +61,13 @@ test('judges computers', () => {
   assert.equal(judge(nvidia({ memoryGb: 6 })).ok, false);
   const small = judge(nvidia({ memoryGb: 10 }));
   assert.equal(small.ok, true);
-  assert.equal(small.video, false);
-  // A 10 GB card gets the image and music files but not Wan's.
+  assert.equal(small.fullVideo, false);
+  // A 10 GB card gets images, music and Wan with the fast LoRA for its own 480p clips.
   const files = downloadsFor(small).map((m) => m.name);
   assert.ok(files.includes('acestep_v1.5_turbo.safetensors'));
-  assert.ok(!files.includes('wan2.2_ti2v_5B_fp16.safetensors'));
+  assert.ok(files.includes('wan2.2_ti2v_5B_fp16.safetensors'));
+  assert.ok(files.includes('Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors'));
+  assert.equal(judge(nvidia()).fullVideo, true);
   assert.ok(
     downloadsFor(judge(nvidia())).some((m) => m.name === 'wan2.2_ti2v_5B_fp16.safetensors')
   );

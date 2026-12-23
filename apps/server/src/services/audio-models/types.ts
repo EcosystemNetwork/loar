@@ -11,7 +11,7 @@ export type PriceTier = 'low' | 'medium' | 'high';
 
 export interface AudioModelConfig {
   id: string;
-  provider: string; // 'fal' | 'elevenlabs' | 'google' | 'bytedance' | 'zai'
+  provider: string; // 'fal' | 'elevenlabs' | 'google' | 'bytedance' | 'zai' | 'comfyui'
   displayName: string;
   shortDescription: string;
   falModelId?: string;
@@ -21,6 +21,8 @@ export interface AudioModelConfig {
   googleModelId?: string;
   /** ByteDance ModelArk model param. */
   bytedanceModelId?: string;
+  /** Own-GPU workflow id (provider 'comfyui'), run by the caller's `loar gpu start`. */
+  gpuModelId?: 'ace-step-1.5';
   mode: AudioGenerationMode[];
   qualityTier: QualityTier;
   speedTier: SpeedTier;

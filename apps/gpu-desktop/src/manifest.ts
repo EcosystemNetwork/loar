@@ -51,7 +51,7 @@ export const MODELS: Model[] = [
 ];
 
 /**
- * Every file this card should have: Wan when it has room for video, plus each
+ * Every file this card should have: Wan when it can render video, plus each
  * tested catalog model that fits. A file two models share is listed once.
  */
 export function downloadsFor(v: { memoryGb: number; video: boolean; catalog: boolean }): Model[] {

@@ -26,6 +26,7 @@ import {
 import {
   createGpuStore,
   GpuAgentError,
+  FULL_VIDEO_VRAM_MB,
   SHARED_WORKFLOW,
   type AnyJobParams,
   type GpuJobParams,
@@ -54,7 +55,7 @@ export function localComfyConfigured(): boolean {
 }
 
 export const GPU_OFFLINE_MESSAGE =
-  'Your GPU is not connected. Run `loar gpu start` on that machine.';
+  'Your GPU is not connected. Open LOAR GPU (or run `loar gpu start`) on that computer and keep it running.';
 
 interface GpuVideoInput {
   prompt: string;
@@ -78,15 +79,82 @@ export function comfyDimensions(resolution?: string, aspectRatio?: string): [num
   }
 }
 
+export interface OwnVideoPlan {
+  workflow: GpuWorkflow;
+  /** Use the start image; false when only a cast reference was dropped. */
+  useImage: boolean;
+  /** What the clip will be rendered at, which may be lower than asked. */
+  resolution: string;
+}
+
+type PlanAgent = { online: boolean; vramMb: number | null; workflows: readonly string[] };
+
+/**
+ * Which Wan graph the caller's own machines can run for this clip. Big cards
+ * keep the 20-step graphs; 8–15 GB cards get text-to-video only, with the
+ * 3-step fast graph at 480p (7.2 GB peak on an 8 GB cap, ~2 minutes warm).
+ * Returns null when no machine is online, and throws when one is but can't
+ * make this clip.
+ */
+export function pickOwnVideo(
+  agents: readonly PlanAgent[],
+  want: { explicitImage: boolean; castImage: boolean; resolution?: string }
+): OwnVideoPlan | null {
+  const online = agents.filter((a) => a.online);
+  if (!online.length) return null;
+  const big = (a: PlanAgent) => a.vramMb == null || a.vramMb >= FULL_VIDEO_VRAM_MB;
+  const has = (w: GpuWorkflow) => online.filter((a) => a.workflows.includes(w));
+  const resolution = want.resolution ?? '480p';
+  const fit = (w: GpuWorkflow, useImage: boolean): OwnVideoPlan | null => {
+    const able = has(w);
+    if (!able.length) return null;
+    return { workflow: w, useImage, resolution: able.some(big) ? resolution : '480p' };
+  };
+
+  if (want.explicitImage || want.castImage) {
+    // The start-image graph takes 20 steps, far too slow once a card offloads.
+    if (has('wan22-5b-i2v').some(big)) return fit('wan22-5b-i2v', true);
+    if (want.explicitImage) {
+      throw new GpuAgentError(
+        409,
+        online.some((a) => a.workflows.includes(SHARED_WORKFLOW))
+          ? 'Animating a start image needs a 16 GB graphics card. Remove the start image to make the clip from text on your GPU.'
+          : "Your GPU can't animate a start image yet. Open LOAR GPU and let it finish downloading Wan 2.2, or remove the start image."
+      );
+    }
+  }
+  const full = has('wan22-5b-t2v').some(big) ? fit('wan22-5b-t2v', false) : null;
+  const plan = full ?? fit(SHARED_WORKFLOW, false) ?? fit('wan22-5b-t2v', false);
+  if (plan) return plan;
+  throw new GpuAgentError(
+    409,
+    "Video isn't ready on your GPU yet. Open LOAR GPU on that computer and let it finish downloading the video model, then try again."
+  );
+}
+
+/** pickOwnVideo for the caller's machines, as stored. */
+export async function planOwnVideo(
+  ownerUid: string,
+  input: Pick<GpuVideoInput, 'imageUrl' | 'resolution'>,
+  castUrls?: string[]
+): Promise<OwnVideoPlan | null> {
+  return pickOwnVideo(await gpuStore().listAgents(ownerUid), {
+    explicitImage: Boolean(input.imageUrl),
+    castImage: Boolean(castUrls?.length),
+    resolution: input.resolution,
+  });
+}
+
 export function buildGpuJob(
   input: GpuVideoInput,
-  castUrls?: string[]
+  castUrls?: string[],
+  plan?: OwnVideoPlan
 ): { workflow: GpuWorkflow; params: GpuJobParams; imageUrl?: string } {
-  const imageUrl = input.imageUrl ?? castUrls?.[0];
-  const [width, height] = comfyDimensions(input.resolution, input.aspectRatio);
+  const imageUrl = plan && !plan.useImage ? undefined : (input.imageUrl ?? castUrls?.[0]);
+  const [width, height] = comfyDimensions(plan?.resolution ?? input.resolution, input.aspectRatio);
   const seconds = Math.min(5, Math.max(1, input.durationSec ?? 5));
   return {
-    workflow: imageUrl ? 'wan22-5b-i2v' : 'wan22-5b-t2v',
+    workflow: plan?.workflow ?? (imageUrl ? 'wan22-5b-i2v' : 'wan22-5b-t2v'),
     imageUrl,
     params: {
       prompt: input.prompt,
@@ -129,8 +197,12 @@ export async function assertSharedGpuReady(
  */
 export async function enqueueGpuGeneration(data: GenerationJobData): Promise<void> {
   const input = data.input as GpuVideoInput;
-  const job = buildGpuJob(input, data.resolvedCastUrls);
   const community = data.provider === COMMUNITY_PROVIDER;
+  const plan = community
+    ? undefined
+    : await planOwnVideo(data.userId, input, data.resolvedCastUrls);
+  if (plan === null) throw new GpuAgentError(409, GPU_OFFLINE_MESSAGE);
+  const job = buildGpuJob(input, data.resolvedCastUrls, plan);
   if (community) {
     // Checked again here because wiki context has been added to the prompt since.
     assertPromptShareable(job.params.prompt);
@@ -227,7 +299,13 @@ export async function runGpuGenerationInline(
 ): Promise<{ id: string; status: string; videoUrl?: string; error?: string }> {
   const { randomUUID } = await import('node:crypto');
   const id = `inline_${randomUUID()}`;
-  await gpuStore().createJob({ generationId: id, ownerUid, ...buildGpuJob(input, castUrls) });
+  const plan = await planOwnVideo(ownerUid, input, castUrls);
+  if (!plan) return { id, status: 'failed', error: GPU_OFFLINE_MESSAGE };
+  await gpuStore().createJob({
+    generationId: id,
+    ownerUid,
+    ...buildGpuJob(input, castUrls, plan),
+  });
   const giveUpAt = Date.now() + 30 * 60_000;
   while (Date.now() < giveUpAt) {
     await new Promise((r) => setTimeout(r, 3_000));
@@ -253,9 +331,8 @@ export async function runOwnGpuJob(
   params: AnyJobParams,
   opts: { imageUrl?: string; timeoutMs?: number } = {}
 ): Promise<{ id: string; url: string }> {
-  if (!(await gpuStore().hasOnlineAgent(ownerUid, workflow))) {
-    throw new GpuAgentError(409, ownGpuMissing(workflow));
-  }
+  const refusal = await ownGpuRefusal(ownerUid, workflow);
+  if (refusal) throw new GpuAgentError(409, refusal);
   const { randomUUID } = await import('node:crypto');
   const id = `own_${randomUUID()}`;
   await gpuStore().createJob({
@@ -276,6 +353,19 @@ export async function runOwnGpuJob(
   }
   await gpuStore().abandonJob(id, 'Your GPU did not finish this in time.');
   throw new GpuAgentError(409, 'Your GPU did not finish this in time.');
+}
+
+/**
+ * Null when one of the caller's machines is online and ready for `workflow`;
+ * otherwise what to do about it: start the GPU, or finish installing the model.
+ */
+export async function ownGpuRefusal(
+  ownerUid: string,
+  workflow: GpuWorkflow
+): Promise<string | null> {
+  const online = (await gpuStore().listAgents(ownerUid)).filter((a) => a.online);
+  if (!online.length) return GPU_OFFLINE_MESSAGE;
+  return online.some((a) => a.workflows.includes(workflow)) ? null : ownGpuMissing(workflow);
 }
 
 /** Why an own-GPU job can't start, in words the creator can act on. */
