@@ -2,6 +2,7 @@
  * CreditStore — Purchase generation credits with credit card.
  */
 import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { StripeCardForm, stripePromise } from '@/components/StripeCardForm';
 import { trpcClient } from '@/utils/trpc';
@@ -89,6 +90,69 @@ function CardPaymentSection({
 }
 
 /* ------------------------------------------------------------------ */
+/*  Monthly plans — subscriptions live on /pricing; surface them here  */
+/*  so the signed-in buy path (header balance → /credits) offers them. */
+/* ------------------------------------------------------------------ */
+type PlanTier = {
+  id: string;
+  name: string;
+  monthlyPriceUsd: number;
+  monthlyCredits: number;
+  popular?: boolean;
+};
+
+function MonthlyPlans({ onNavigate }: { onNavigate?: () => void }) {
+  const { data: tiers } = useQuery({
+    queryKey: ['subscription-tiers'],
+    queryFn: () => trpcClient.platformSubscriptions.getTiers.query(),
+    staleTime: 60_000,
+  });
+  const list = (tiers ?? []) as PlanTier[];
+  if (list.length === 0) return null;
+
+  return (
+    <div className="rounded-lg border border-primary/30 bg-primary/5 p-4">
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div>
+          <div className="text-sm font-bold text-foreground">Monthly plans</div>
+          <div className="text-xs text-muted-foreground">
+            Credits every month, no universe limit. Cancel anytime.
+          </div>
+        </div>
+        <Link
+          to="/pricing"
+          onClick={onNavigate}
+          className="shrink-0 text-xs font-semibold px-3 py-1.5 rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
+        >
+          See plans
+        </Link>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        {list.map((t) => (
+          <Link
+            key={t.id}
+            to="/pricing"
+            onClick={onNavigate}
+            className={`rounded-md border p-2.5 text-left transition-colors hover:border-primary/60 ${
+              t.popular ? 'border-primary/50 bg-background' : 'border-border bg-background/60'
+            }`}
+          >
+            <div className="text-xs font-semibold text-foreground">{t.name}</div>
+            <div className="text-base font-bold text-foreground">
+              ${t.monthlyPriceUsd}
+              <span className="text-[10px] font-normal text-muted-foreground">/mo</span>
+            </div>
+            <div className="text-[10px] text-muted-foreground">
+              {t.monthlyCredits.toLocaleString()} credits/mo
+            </div>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /*  Main CreditStore component                                        */
 /* ------------------------------------------------------------------ */
 export function CreditStore({ onClose }: { onClose?: () => void }) {
@@ -162,6 +226,12 @@ export function CreditStore({ onClose }: { onClose?: () => void }) {
             Close
           </button>
         )}
+      </div>
+
+      <MonthlyPlans onNavigate={onClose} />
+
+      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        One-time credit packs
       </div>
 
       {/* Purchasing disabled by admin (/admin/ops "Credit purchase" kill switch) */}
