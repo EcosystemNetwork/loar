@@ -33,6 +33,7 @@ import { reserveClientToken } from '../../lib/jobIdempotency';
 import { fireJobWebhook, validateWebhookUrl, webhookUrlSchema } from '../../lib/webhooks';
 import { assertEditSourceAuthorized } from '../../lib/edit-source-authz';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
+import { downloadMediaForFfmpeg, FFMPEG_LOCAL_INPUT_ARGS } from '../../lib/ffmpeg-input';
 import { withReservation } from '../../services/credits';
 import { getByokProviderSet, computeModelUsability } from '../../services/provider-keys';
 
@@ -1022,18 +1023,6 @@ export const editingRouter = router({
           // Extract last frame from the video using ffmpeg, then use image-to-video
           let lastFrameUrl = input.videoUrl;
           try {
-            // Only accept HTTPS — ffmpeg's default protocol set can read local
-            // files via `file:`, `concat:`, `subfile:`, etc.
-            let parsedVideoUrl: URL;
-            try {
-              parsedVideoUrl = new URL(input.videoUrl);
-            } catch {
-              throw new Error('videoUrl is not a valid URL');
-            }
-            if (parsedVideoUrl.protocol !== 'https:') {
-              throw new Error('videoUrl must be an https: URL');
-            }
-
             const { execFile } = await import('child_process');
             const { promisify } = await import('util');
             const { tmpdir } = await import('os');
@@ -1043,25 +1032,33 @@ export const editingRouter = router({
 
             const outPath = join(tmpdir(), `lastframe-${jobId}.jpg`);
 
-            // Extract the last frame using ffmpeg (seek to near-end)
-            await execFileAsync(
-              'ffmpeg',
-              [
-                '-y',
-                '-protocol_whitelist',
-                'https,tls,tcp',
-                '-sseof',
-                '-0.5',
-                '-i',
-                input.videoUrl,
-                '-frames:v',
-                '1',
-                '-q:v',
-                '2',
-                outPath,
-              ],
-              { timeout: 15000 }
-            );
+            // ffmpeg never fetches the caller's URL itself: the server
+            // downloads it through the SSRF-safe fetcher (allowlisted https
+            // media host, public pinned IP, no redirects, size cap) and
+            // ffmpeg reads only that local file. Throws for any other URL,
+            // which falls through to the video-URL path below.
+            const source = await downloadMediaForFfmpeg(input.videoUrl, { ext: '.mp4' });
+            try {
+              await execFileAsync(
+                'ffmpeg',
+                [
+                  '-y',
+                  ...FFMPEG_LOCAL_INPUT_ARGS,
+                  '-sseof',
+                  '-0.5',
+                  '-i',
+                  source.path,
+                  '-frames:v',
+                  '1',
+                  '-q:v',
+                  '2',
+                  outPath,
+                ],
+                { timeout: 15000 }
+              );
+            } finally {
+              await source.cleanup();
+            }
 
             // Upload to FAL as data URL for the image-to-video call
             const frameBuffer = await readFile(outPath);

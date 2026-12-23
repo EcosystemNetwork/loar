@@ -154,7 +154,15 @@ class StorageService {
     return key;
   }
 
-  async uploadFromUrl(url: string, filename?: string): Promise<string> {
+  /**
+   * @param uploaderUid the authenticated caller — recorded on any CSAM hold so
+   *   a blocked upload is attributed to the real account, not a placeholder.
+   */
+  async uploadFromUrl(
+    url: string,
+    filename: string | undefined,
+    uploaderUid: string
+  ): Promise<string> {
     const { safeFetch } = await import('../lib/url-validator');
 
     const controller = new AbortController();
@@ -178,12 +186,16 @@ class StorageService {
     const buffer = await readResponseCapped(response, 100 * 1024 * 1024);
     const urlFilename =
       filename || url.split('/').pop()?.split('?')[0] || `video-${Date.now()}.mp4`;
+    const declaredMime = response.headers.get('content-type') ?? undefined;
+    const { assertUploadSafe } = await import('../lib/upload-gate');
+    await assertUploadSafe({
+      bytes: buffer,
+      declaredMime,
+      uploaderUid,
+      source: 'firebase.uploadFromUrl',
+    });
 
-    return await this.upload(
-      buffer,
-      urlFilename,
-      response.headers.get('content-type') ?? undefined
-    );
+    return await this.upload(buffer, urlFilename, declaredMime);
   }
 
   async download(key: string): Promise<Uint8Array> {

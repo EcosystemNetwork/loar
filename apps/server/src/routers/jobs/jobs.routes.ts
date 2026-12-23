@@ -11,11 +11,10 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { FieldValue } from 'firebase-admin/firestore';
-import { protectedProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, requirePermission, router } from '../../lib/trpc';
 import { db, firebaseAvailable } from '../../lib/firebase';
-import { logFailedRefund } from '../../lib/refund-audit';
 import { enqueueWebhook } from '../../lib/webhooks';
+import { cancelJobWithRefund, JOB_CANCEL_TERMINAL } from '../../lib/jobs-cancel-refund';
 
 export const JOB_KINDS = ['video', 'image', 'voice', '3d', 'studio'] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
@@ -28,7 +27,7 @@ const JOB_COLLECTIONS: Record<JobKind, string> = {
   studio: 'studioJobs',
 };
 
-const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled']);
+const TERMINAL_STATUSES = JOB_CANCEL_TERMINAL;
 
 type NormalizedStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 
@@ -145,6 +144,7 @@ export const jobsRouter = router({
    * 5 generation collections by default; pass `kind` to skip probes.
    */
   status: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         jobId: z.string().min(1),
@@ -169,6 +169,7 @@ export const jobsRouter = router({
    * `status` field at safe points and skip remaining work.
    */
   cancel: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         jobId: z.string().min(1),
@@ -197,12 +198,32 @@ export const jobsRouter = router({
       }
 
       const ref = db!.collection(JOB_COLLECTIONS[job.kind]).doc(job.jobId);
+      const cancelResult = await cancelJobWithRefund(db!, {
+        collection: JOB_COLLECTIONS[job.kind],
+        jobId: job.jobId,
+        userId: ctx.user.uid,
+        kind: job.kind,
+        reason: input.reason ?? null,
+        // Hybrid credits: refund through the credit reservation below.
+        refundBalance: false,
+      });
+      if (cancelResult.alreadyTerminal) {
+        return {
+          ok: true,
+          refunded: 0,
+          alreadyTerminal: true as const,
+          status: cancelResult.status,
+          kind: job.kind,
+        };
+      }
       const snap = await ref.get();
       const d = (snap.data() ?? {}) as any;
 
       // Refund only what was really charged: a credit-paid reservation
       // (services/credits). BYOK jobs record a `creditsCharged` estimate but
       // were never charged, so refunding that would create free credits.
+      // The status flip above is transactional, so only one cancel gets here;
+      // `cancel` is itself idempotent per reservation.
       let refunded = 0;
       const reservationId = d.creditReservationId as string | undefined;
       if (d.creditsPaid === true && reservationId && !d.creditsRefunded) {
@@ -210,16 +231,9 @@ export const jobsRouter = router({
         if (isPaidReservationId(reservationId)) {
           await cancel(reservationId, input.reason ?? `jobs.cancel:${job.kind}`); // never throws
           refunded = (d.creditsCharged as number) ?? 0;
+          if (refunded > 0) await ref.update({ creditsRefunded: true });
         }
       }
-
-      await ref.update({
-        status: 'cancelled',
-        cancelledAt: new Date(),
-        cancelReason: input.reason ?? null,
-        creditsRefunded: refunded > 0 ? true : (d.creditsRefunded ?? false),
-        completedAt: new Date(),
-      });
       if (job.kind === 'video') {
         const { cancelGpuJob } = await import('../../services/gpu-agent');
         await cancelGpuJob(job.jobId);

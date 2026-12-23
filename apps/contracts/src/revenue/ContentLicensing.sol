@@ -213,6 +213,13 @@ contract ContentLicensing is
 
     // ── Deal Execution ──────────────────────────────────────────────────
 
+    /// @dev Live RightsRegistry check on every execution path. Registration-time
+    ///      checks alone let a hash frozen after registration keep selling,
+    ///      renting, licensing and collecting royalties.
+    function _requireMonetizable(bytes32 contentHash) private view {
+        if (!rightsRegistry.isMonetizable(contentHash)) revert ContentNotMonetizable();
+    }
+
     /// @notice Buy content permanently. Payment routed through SplitRouter.
     function buyContent(bytes32 contentHash)
         external
@@ -223,6 +230,7 @@ contract ContentLicensing is
     {
         ContentRegistration storage reg = registrations[contentHash];
         if (!reg.active) revert ContentNotActive();
+        _requireMonetizable(contentHash);
         uint256 buyPrice = reg.buyPrice;
         bytes32 splitEntityHash = reg.splitEntityHash;
         if (buyPrice == 0) revert NotForSale();
@@ -266,6 +274,10 @@ contract ContentLicensing is
     {
         ContentRegistration storage reg = registrations[contentHash];
         if (!reg.active) revert ContentNotActive();
+        _requireMonetizable(contentHash);
+        // Exclusive BUY transfers ownership. The original creator must not
+        // keep selling time-bound access after the sale.
+        if (contentOwner[contentHash] != reg.creator) revert AlreadySold();
         uint256 rentPricePerDay = reg.rentPricePerDay;
         bytes32 splitEntityHash = reg.splitEntityHash;
         if (rentPricePerDay == 0) revert NotForRent();
@@ -312,6 +324,8 @@ contract ContentLicensing is
     {
         ContentRegistration storage reg = registrations[contentHash];
         if (!reg.active) revert ContentNotActive();
+        _requireMonetizable(contentHash);
+        if (contentOwner[contentHash] != reg.creator) revert AlreadySold();
         uint256 licenseFee = reg.licenseFee;
         bytes32 splitEntityHash = reg.splitEntityHash;
         if (licenseFee == 0) revert NotLicensable();
@@ -356,6 +370,7 @@ contract ContentLicensing is
             revert DealNotActive();
         }
 
+        _requireMonetizable(deal.contentHash);
         ContentRegistration storage reg = registrations[deal.contentHash];
         _routePayment(reg.splitEntityHash, msg.value, reg.creator);
 
@@ -449,7 +464,8 @@ contract ContentLicensing is
 
     // ── Management ──────────────────────────────────────────────────────
 
-    /// @notice Update pricing (content creator only)
+    /// @notice Update pricing. Before an exclusive BUY this is the registering
+    ///         creator; after the sale it is the current `contentOwner`.
     function updatePricing(
         bytes32 contentHash,
         uint256 buyPrice,
@@ -458,7 +474,7 @@ contract ContentLicensing is
         uint16 licenseRoyaltyBps
     ) external whenNotPaused {
         ContentRegistration storage reg = registrations[contentHash];
-        if (reg.creator != msg.sender) revert NotCreator();
+        if (msg.sender != _contentManager(contentHash, reg)) revert NotCreator();
         if (licenseRoyaltyBps > MAX_FEE_BPS) revert FeeTooHigh();
 
         reg.buyPrice = buyPrice;
@@ -472,9 +488,22 @@ contract ContentLicensing is
     /// @notice Deactivate content from marketplace
     function deactivateContent(bytes32 contentHash) external whenNotPaused {
         ContentRegistration storage reg = registrations[contentHash];
-        if (reg.creator != msg.sender && msg.sender != platform) revert NotCreator();
+        if (msg.sender != _contentManager(contentHash, reg) && msg.sender != platform) {
+            revert NotCreator();
+        }
         reg.active = false;
         emit ContentDeactivated(contentHash);
+    }
+
+    /// @dev Before an exclusive BUY, `contentOwner` is the registering creator.
+    ///      After the sale it is the buyer, who then controls pricing and deactivation.
+    function _contentManager(bytes32 contentHash, ContentRegistration storage reg)
+        internal
+        view
+        returns (address)
+    {
+        address owner_ = contentOwner[contentHash];
+        return owner_ == address(0) ? reg.creator : owner_;
     }
 
     // ── Views ───────────────────────────────────────────────────────────

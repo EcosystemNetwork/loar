@@ -97,7 +97,7 @@
       "type": "t_mapping(t_bytes32,t_bytes32)"
     },
     {
-      "astId": 3531,
+      "astId": 3618,
       "contract": "src/revenue/ContentLicensing.sol:ContentLicensing",
       "label": "__gap",
       "offset": 0,
@@ -105,7 +105,7 @@
       "type": "t_array(t_uint256)38_storage"
     },
     {
-      "astId": 200,
+      "astId": 202,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initialized",
       "offset": 0,
@@ -113,7 +113,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_uint64"
     },
     {
-      "astId": 201,
+      "astId": 203,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initializing",
       "offset": 8,
@@ -121,7 +121,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_bool"
     },
     {
-      "astId": 202,
+      "astId": 204,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/access/OwnableUpgradeable.sol:OwnableUpgradeable",
       "label": "openzeppelin.storage.Ownable._owner",
       "offset": 0,
@@ -129,7 +129,7 @@
       "type": "erc7201(openzeppelin.storage.Ownable)::t_address"
     },
     {
-      "astId": 204,
+      "astId": 206,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
       "label": "openzeppelin.storage.ReentrancyGuard._status",
       "offset": 0,
@@ -137,7 +137,7 @@
       "type": "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256"
     },
     {
-      "astId": 203,
+      "astId": 205,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/PausableUpgradeable.sol:PausableUpgradeable",
       "label": "openzeppelin.storage.Pausable._paused",
       "offset": 0,

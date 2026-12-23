@@ -144,7 +144,7 @@ describe('subscription', () => {
     const platformBefore = await provider.connection.getBalance(platform.publicKey);
 
     await program.methods
-      .subscribe(universePda, 1, months)
+      .subscribe(universePda, 1, months, total)
       .accountsPartial({
         subscriber: subscriber.publicKey,
         config: subConfigPda,
@@ -168,10 +168,33 @@ describe('subscription', () => {
     expect(s.user.toBase58()).to.equal(subscriber.publicKey.toBase58());
   });
 
+  it('rejects subscribe when the live price exceeds max_total_lamports (W2)', async () => {
+    let err: unknown;
+    try {
+      await program.methods
+        .subscribe(universePda, 1, 1, PRICE_PER_MONTH.subn(1))
+        .accountsPartial({
+          subscriber: subscriber.publicKey,
+          config: subConfigPda,
+          universeAccount: universePda,
+          tier: tier1Pda,
+          subscription: subscriptionPda,
+          creator: creator.publicKey,
+          platformTreasury: platform.publicKey,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([subscriber])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/PriceAboveMax/);
+  });
+
   it('extends existing subscription on same tier', async () => {
     const before = await program.account.subscription.fetch(subscriptionPda);
     await program.methods
-      .subscribe(universePda, 1, 1)
+      .subscribe(universePda, 1, 1, PRICE_PER_MONTH)
       .accountsPartial({
         subscriber: subscriber.publicKey,
         config: subConfigPda,
@@ -209,7 +232,7 @@ describe('subscription', () => {
     let err: unknown;
     try {
       await program.methods
-        .subscribe(universePda, 2, 1)
+        .subscribe(universePda, 2, 1, PRICE_PER_MONTH.mul(new BN(5)))
         .accountsPartial({
           subscriber: subscriber.publicKey,
           config: subConfigPda,

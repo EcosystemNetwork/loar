@@ -197,7 +197,7 @@ describe('staking', () => {
     expect(String(err)).to.match(/InsufficientStake/);
   });
 
-  it('weighted-average staked_at on incremental stake (STAKE-01 analog)', async () => {
+  it('restarts staked_at on incremental stake (STAKE-02 analog)', async () => {
     const before = await program.account.stakeInfo.fetch(stakeInfoPda);
     const stakedAtBefore = before.stakedAt.toNumber();
 
@@ -221,8 +221,8 @@ describe('staking', () => {
       .rpc();
 
     const after = await program.account.stakeInfo.fetch(stakeInfoPda);
-    // staked_at should have moved forward (weighted toward the larger,
-    // later stake) but not jumped to exactly "now" — it's a weighted avg.
+    // Every deposit restarts the lock clock so a fresh top-up cannot inherit
+    // an aged timestamp and unstake penalty-free.
     expect(after.stakedAt.toNumber()).to.be.greaterThan(stakedAtBefore);
   });
 });

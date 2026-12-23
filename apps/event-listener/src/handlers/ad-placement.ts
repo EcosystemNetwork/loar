@@ -8,6 +8,7 @@
  */
 import { parseAbiItem, getAddress } from 'viem';
 import { db } from '../firestore.js';
+import { writeCreationDoc } from '../idempotency.js';
 import { COLLECTIONS, scopedId, type Hex, type AdSlot, type Sponsorship } from '../schema.js';
 import type { Handler } from './types.js';
 
@@ -55,7 +56,8 @@ const adSlotCreated: Handler<typeof adSlotCreatedEvent> = {
       createdAt: ctx.block.timestamp,
       _event: ctx.envelope,
     };
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db.collection(COLLECTIONS.adSlots).doc(scopedId(ctx.envelope.chainId, id)),
       doc
     );
@@ -85,7 +87,8 @@ const sponsorshipActivated: Handler<typeof sponsorshipActivatedEvent> = {
       startedAt: ctx.block.timestamp,
       _event: ctx.envelope,
     };
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db.collection(COLLECTIONS.sponsorships).doc(scopedId(ctx.envelope.chainId, id)),
       doc
     );

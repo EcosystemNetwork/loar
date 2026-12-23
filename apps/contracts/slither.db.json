@@ -24,12 +24,6 @@
     "triage": "ETH goes to fixed, trusted recipients (immutable manager/payment router/treasury) or escrowed parties recorded at deposit time."
   },
   {
-    "id": "5f5b14c455644f543d2804754fa7950cc448e924d7e923caed87d35a9dbcefb4",
-    "check": "arbitrary-send-eth",
-    "description": "SlopMarket.buy(uint256,uint256) (src/revenue/SlopMarket.sol#176-239) sends eth to arbitrary user",
-    "triage": "ETH goes to fixed, trusted recipients (immutable manager/payment router/treasury) or escrowed parties recorded at deposit time."
-  },
-  {
     "id": "308c69b00f9b6b3cb3762c3505cbc181d52d405455bd633dd0615732ba661a4a",
     "check": "arbitrary-send-eth",
     "description": "TalentAgentRegistry._sendETH(address,uint256) (src/revenue/TalentAgentRegistry.sol#350-362) sends eth to arbitrary user",
@@ -48,9 +42,9 @@
     "triage": "Intentional: caps derived from a bps share, rounding loss is negligible and safe."
   },
   {
-    "id": "d765154b56cf125cb499b1035dad84d101f57e7e9abdd682d9d25f43205359ad",
+    "id": "a04da6e6b05d22a782a5bb3b886ad7de511247dd9c9f3846c50dfa85ec9b539b",
     "check": "incorrect-equality",
-    "description": "LoarSwapRouter._refundETH(address,uint256,uint256) (src/LoarSwapRouter.sol#323-330) uses a dangerous strict equality:",
+    "description": "LoarSwapRouter._refundETH(address,uint256,uint256) (src/LoarSwapRouter.sol#332-339) uses a dangerous strict equality:",
     "triage": "Equality against 0 or an enum value, not a balance an attacker can steer."
   },
   {
@@ -150,12 +144,6 @@
     "triage": "Return values not needed: callee reverts on failure, or values are unused by design."
   },
   {
-    "id": "1fbe93e48413828c7629cf34a1828916ad31d8d8f5de202d98af6acf50ed47d2",
-    "check": "arbitrary-send-eth",
-    "description": "CanonMarketplace.licenseCanon(uint256) (src/revenue/CanonMarketplace.sol#420-448) sends eth to arbitrary user",
-    "triage": "ETH goes to the owner-configured PaymentRouter; the caller cannot choose the destination, and the entry point is nonReentrant."
-  },
-  {
     "id": "366b0e3b8820c569bcbe0382ac127b7af5ea3671ff3f1b648825ab4a08b6b4a6",
     "check": "reentrancy-eth",
     "description": "Reentrancy in TalentAgentRegistry.routeCommissionETH(bytes32,uint256,string,bytes32) (src/revenue/TalentAgentRegistry.sol#224-255):",
@@ -178,5 +166,29 @@
     "check": "unused-return",
     "description": "CreditManager.setHolderDiscount(address,uint16) (src/revenue/CreditManager.sol#410-427) ignores return value by totalSupply = IVotes(token).getPastTotalSupply(timepoint) (src/revenue/CreditManager.sol#419-424)",
     "triage": "The call only checks that the token supports votes; the supply value itself is not needed."
+  },
+  {
+    "id": "2fb4b6f291f8475fabbfd6065b34cbbff6f14e1967add5d03c4407e66f2d49ff",
+    "check": "arbitrary-send-eth",
+    "description": "SlopMarket.buy(uint256,uint256) (src/revenue/SlopMarket.sol#176-245) sends eth to arbitrary user\n\tDangerous calls:\n\t- paymentRouter.route{value: sellerAmount}(l.seller,platformFeeBps) (src/revenue/SlopMarket.sol#229)\n\t- paymentRouter.route{value: royaltyAmount}(royaltyReceiver,0) (src/revenue/SlopMarket.sol#232)\n\t- paymentRouter.route{value: totalPrice}(l.seller,platformFeeBps) (src/revenue/SlopMarket.sol#234)",
+    "triage": "ETH goes to fixed, trusted recipients (immutable manager/payment router/treasury) or escrowed parties recorded at deposit time."
+  },
+  {
+    "id": "40e33379771862008f16e333f3aa69e047264e1632a7ad21a7804c2446d7dac1",
+    "check": "arbitrary-send-eth",
+    "description": "CanonMarketplace.licenseCanon(uint256) (src/revenue/CanonMarketplace.sol#425-455) sends eth to arbitrary user\n\tDangerous calls:\n\t- paymentRouter.route{value: fee}(sub.creator,canonLicenseFeeBps) (src/revenue/CanonMarketplace.sol#446)",
+    "triage": "ETH goes to the owner-configured PaymentRouter; the caller cannot choose the destination, and the entry point is nonReentrant."
+  },
+  {
+    "id": "80f1bd2cd81f9e9634a6aae280c2311ce4985e52f2790a1765208c6f0f03eab8",
+    "check": "arbitrary-send-eth",
+    "description": "AdPlacement._payCreator(uint256,uint256) (src/revenue/AdPlacement.sol#400-404) sends eth to arbitrary user\n\tDangerous calls:\n\t- paymentRouter.route{value: amount}(creator,platformFeeBps) (src/revenue/AdPlacement.sol#403)",
+    "triage": "W2 escrow release: ETH goes to the owner-configured PaymentRouter, credited to the live UniverseManager owner of the slot's universe; the caller cannot choose the recipient, and both entry points are nonReentrant."
+  },
+  {
+    "id": "01f449dde185d6303db267f4c3a6e2db2c0b93b5cf4354f44e7ac7dd725d6626",
+    "check": "divide-before-multiply",
+    "description": "LaunchpadStaking.distributeUniverseReward(uint256,uint256) (src/revenue/LaunchpadStaking.sol#410-468) performs a multiplication on the result of a division:\n\t- increment = (credit * 1e18) / pool.totalStaked (src/revenue/LaunchpadStaking.sol#458)\n\t- booked = (increment * pool.totalStaked + 1e18 - 1) / 1e18 (src/revenue/LaunchpadStaking.sol#459)",
+    "triage": "Intentional: booked = ceil(floor(credit*1e18/total)*total/1e18) is the amount actually reflected in accRewardPerShare; the remainder is carried in rewardDust, rounded so entitlement never exceeds funds (fuzz-tested)."
   }
 ]

@@ -51,6 +51,56 @@ describe('Batcher', () => {
   });
 });
 
+describe('Batcher.updateIfExists (poison-event safety)', () => {
+  const ref = (path: string, exists: boolean) =>
+    ({
+      id: path.split('/').pop(),
+      path,
+      get: vi.fn().mockResolvedValue({ exists, data: () => (exists ? {} : null) }),
+    }) as any;
+
+  const lastBatch = () => mockDb.batch.mock.results.at(-1)!.value;
+
+  it('drops an update for a missing doc instead of failing the batch', async () => {
+    const batcher = new Batcher();
+    const created = ref('universes/a', false);
+    batcher.set(created, { x: 1 });
+    batcher.updateIfExists(ref('proposals/missing', false), { status: 'executed' });
+    await expect(batcher.commit()).resolves.toBeUndefined();
+    const b = lastBatch();
+    expect(b._ops.set).toHaveLength(1);
+    expect(b._ops.update).toHaveLength(0);
+  });
+
+  it('keeps an update for a doc that exists in Firestore', async () => {
+    const batcher = new Batcher();
+    batcher.updateIfExists(ref('proposals/p1', true), { status: 'queued' });
+    await batcher.commit();
+    expect(lastBatch()._ops.update).toHaveLength(1);
+  });
+
+  it('keeps an update for a doc created earlier in the same batch', async () => {
+    const batcher = new Batcher();
+    const r = ref('proposals/p2', false);
+    batcher.set(r, { status: 'active' });
+    batcher.updateIfExists(r, { status: 'executed' });
+    await batcher.commit();
+    expect(lastBatch()._ops.update).toHaveLength(1);
+    expect(r.get).not.toHaveBeenCalled();
+  });
+
+  it('drops an update for a doc deleted earlier in the same batch', async () => {
+    const batcher = new Batcher();
+    const r = ref('proposals/p3', true);
+    batcher.delete(r);
+    batcher.updateIfExists(r, { status: 'executed' });
+    await batcher.commit();
+    const b = lastBatch();
+    expect(b._ops.delete).toHaveLength(1);
+    expect(b._ops.update).toHaveLength(0);
+  });
+});
+
 describe('buildEnvelope', () => {
   it('lowercases block and transaction hashes and carries the chain id', () => {
     const envelope = buildEnvelope({

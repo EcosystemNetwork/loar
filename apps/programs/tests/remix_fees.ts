@@ -182,7 +182,7 @@ describe('remix_fees', () => {
     );
 
     await program.methods
-      .chargeRemixFee(universePda, [...remixContentHash])
+      .chargeRemixFee(universePda, [...remixContentHash], DEFAULT_FEE)
       .accountsPartial({
         remixer: remixer.publicKey,
         config: configPda,
@@ -223,6 +223,34 @@ describe('remix_fees', () => {
     expect((treasuryAfter - treasuryBefore).toString()).to.equal(treasuryCut.toString());
   });
 
+  it('rejects charge when the live fee exceeds the caller max_fee (W2)', async () => {
+    let err: unknown;
+    try {
+      await program.methods
+        .chargeRemixFee(universePda, [...Buffer.alloc(32, 0x67)], DEFAULT_FEE.subn(1))
+        .accountsPartial({
+          remixer: remixer.publicKey,
+          config: configPda,
+          loarMint,
+          universeAccount: universePda,
+          universeFee: universeFeePda,
+          remixerAta,
+          originalCreator: creator.publicKey,
+          creatorAta,
+          lpAta,
+          treasuryAta,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([remixer])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/FeeAboveMax/);
+  });
+
   it('rejects charge with wrong original_creator (rerouted payout guard)', async () => {
     const wrongCreator = Keypair.generate();
     const wrongAta = (
@@ -236,7 +264,7 @@ describe('remix_fees', () => {
     let err: unknown;
     try {
       await program.methods
-        .chargeRemixFee(universePda, [...Buffer.alloc(32, 0x66)])
+        .chargeRemixFee(universePda, [...Buffer.alloc(32, 0x66)], DEFAULT_FEE)
         .accountsPartial({
           remixer: remixer.publicKey,
           config: configPda,

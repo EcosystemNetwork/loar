@@ -89,7 +89,7 @@
       "type": "t_mapping(t_address,t_uint256)"
     },
     {
-      "astId": 2049,
+      "astId": 2083,
       "contract": "src/revenue/AdPlacement.sol:AdPlacement",
       "label": "bidPlacedAt",
       "offset": 0,
@@ -97,7 +97,7 @@
       "type": "t_mapping(t_uint256,t_uint256)"
     },
     {
-      "astId": 3132,
+      "astId": 3475,
       "contract": "src/revenue/AdPlacement.sol:AdPlacement",
       "label": "activeSponsorshipOfSlot",
       "offset": 0,
@@ -105,15 +105,23 @@
       "type": "t_mapping(t_uint256,t_uint256)"
     },
     {
-      "astId": 3137,
+      "astId": 3489,
+      "contract": "src/revenue/AdPlacement.sol:AdPlacement",
+      "label": "sponsorshipEscrow",
+      "offset": 0,
+      "slot": "12",
+      "type": "t_mapping(t_uint256,t_struct(SponsorshipEscrow)3483_storage)"
+    },
+    {
+      "astId": 3494,
       "contract": "src/revenue/AdPlacement.sol:AdPlacement",
       "label": "__gap",
       "offset": 0,
-      "slot": "12",
-      "type": "t_array(t_uint256)49_storage"
+      "slot": "13",
+      "type": "t_array(t_uint256)48_storage"
     },
     {
-      "astId": 188,
+      "astId": 196,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initialized",
       "offset": 0,
@@ -121,7 +129,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_uint64"
     },
     {
-      "astId": 189,
+      "astId": 197,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/proxy/utils/Initializable.sol:Initializable",
       "label": "openzeppelin.storage.Initializable._initializing",
       "offset": 8,
@@ -129,7 +137,7 @@
       "type": "erc7201(openzeppelin.storage.Initializable)::t_bool"
     },
     {
-      "astId": 190,
+      "astId": 198,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/access/OwnableUpgradeable.sol:OwnableUpgradeable",
       "label": "openzeppelin.storage.Ownable._owner",
       "offset": 0,
@@ -137,7 +145,7 @@
       "type": "erc7201(openzeppelin.storage.Ownable)::t_address"
     },
     {
-      "astId": 192,
+      "astId": 200,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/ReentrancyGuardUpgradeable.sol:ReentrancyGuardUpgradeable",
       "label": "openzeppelin.storage.ReentrancyGuard._status",
       "offset": 0,
@@ -145,7 +153,7 @@
       "type": "erc7201(openzeppelin.storage.ReentrancyGuard)::t_uint256"
     },
     {
-      "astId": 191,
+      "astId": 199,
       "contract": "dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts/utils/PausableUpgradeable.sol:PausableUpgradeable",
       "label": "openzeppelin.storage.Pausable._paused",
       "offset": 0,
@@ -184,10 +192,10 @@
       "label": "address",
       "numberOfBytes": "20"
     },
-    "t_array(t_uint256)49_storage": {
+    "t_array(t_uint256)48_storage": {
       "encoding": "inplace",
-      "label": "uint256[49]",
-      "numberOfBytes": "1568",
+      "label": "uint256[48]",
+      "numberOfBytes": "1536",
       "base": "t_uint256"
     },
     "t_array(t_uint256)dyn_storage": {
@@ -245,6 +253,13 @@
       "label": "mapping(uint256 => struct AdPlacement.Sponsorship)",
       "numberOfBytes": "32",
       "value": "t_struct(Sponsorship)1914_storage"
+    },
+    "t_mapping(t_uint256,t_struct(SponsorshipEscrow)3483_storage)": {
+      "encoding": "mapping",
+      "key": "t_uint256",
+      "label": "mapping(uint256 => struct AdPlacement.SponsorshipEscrow)",
+      "numberOfBytes": "32",
+      "value": "t_struct(SponsorshipEscrow)3483_storage"
     },
     "t_mapping(t_uint256,t_uint256)": {
       "encoding": "mapping",
@@ -400,6 +415,42 @@
         }
       ]
     },
+    "t_struct(SponsorshipEscrow)3483_storage": {
+      "encoding": "inplace",
+      "label": "struct AdPlacement.SponsorshipEscrow",
+      "numberOfBytes": "32",
+      "members": [
+        {
+          "astId": 3478,
+          "contract": "src/revenue/AdPlacement.sol:AdPlacement",
+          "label": "released",
+          "offset": 0,
+          "slot": "0",
+          "type": "t_uint128"
+        },
+        {
+          "astId": 3480,
+          "contract": "src/revenue/AdPlacement.sol:AdPlacement",
+          "label": "episodesAtStart",
+          "offset": 16,
+          "slot": "0",
+          "type": "t_uint64"
+        },
+        {
+          "astId": 3482,
+          "contract": "src/revenue/AdPlacement.sol:AdPlacement",
+          "label": "settled",
+          "offset": 24,
+          "slot": "0",
+          "type": "t_bool"
+        }
+      ]
+    },
+    "t_uint128": {
+      "encoding": "inplace",
+      "label": "uint128",
+      "numberOfBytes": "16"
+    },
     "t_uint16": {
       "encoding": "inplace",
       "label": "uint16",
@@ -409,6 +460,11 @@
       "encoding": "inplace",
       "label": "uint256",
       "numberOfBytes": "32"
+    },
+    "t_uint64": {
+      "encoding": "inplace",
+      "label": "uint64",
+      "numberOfBytes": "8"
     }
   }
 }

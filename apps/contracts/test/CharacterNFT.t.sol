@@ -711,4 +711,37 @@ contract CharacterNFTTest is Test {
         nft.mintCharacter{value: 0.1 ether}(1, "ipfs://e1");
         assertEq(nft.totalSupply(), 2);
     }
+
+    // ── W2: live RightsRegistry freeze checks ──
+
+    function test_freeze_afterCreate_blocksEditionMint() public {
+        vm.prank(creator);
+        uint256 charId =
+            nft.createCharacter(1, "Alice", keccak256("paid-char"), "ipfs://alice", 0.1 ether, 10);
+
+        vm.prank(deployer);
+        registry.emergencyFreeze(keccak256("paid-char"), "dmca");
+
+        vm.prank(buyer);
+        vm.expectRevert(CharacterNFT.ContentNotMonetizable.selector);
+        nft.mintCharacter{value: 0.1 ether}(charId, "ipfs://edition1");
+    }
+
+    function test_freeze_blocksPaidAppearance() public {
+        vm.prank(creator);
+        uint256 charId =
+            nft.createCharacter(1, "Alice", keccak256("paid-char"), "ipfs://alice", 0.1 ether, 10);
+
+        vm.prank(deployer);
+        registry.emergencyFreeze(keccak256("paid-char"), "dmca");
+
+        vm.deal(platform, 1 ether);
+        vm.prank(platform);
+        vm.expectRevert(CharacterNFT.ContentNotMonetizable.selector);
+        nft.recordAppearance{value: 0.01 ether}(charId, 7);
+
+        // Unpaid appearance bookkeeping still works.
+        vm.prank(platform);
+        nft.recordAppearance(charId, 7);
+    }
 }

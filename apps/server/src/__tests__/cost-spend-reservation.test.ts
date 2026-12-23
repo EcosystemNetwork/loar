@@ -91,6 +91,41 @@ describe.skipIf(!haveRedis)('redis spend reservation (real Redis)', () => {
 
   const user = (name: string, capUsd: number) => ({ scope: 'user', key: uid(name), capUsd });
 
+  it('a cold-key increment seeds from the Firestore total instead of resetting it', async () => {
+    const id = uid('cold-incr');
+    // Firestore already holds the day's $0.50, including this $0.10 call.
+    ledger[`${day}__user__${id}`] = 0.5;
+    await spend.incrementRedisSpend('user', id, 0.1);
+    expect(await spend.readRedisSpend('user', id)).toBeCloseTo(0.5, 6);
+    await spend.incrementRedisSpend('user', id, 0.1);
+    expect(await spend.readRedisSpend('user', id)).toBeCloseTo(0.6, 6);
+  });
+
+  it('concurrent cold reads all see the hydrated total, never 0', async () => {
+    const id = uid('cold-read');
+    ledger[`${day}__user__${id}`] = 0.7;
+    const reads = await Promise.all(
+      Array.from({ length: 10 }, () => spend.readRedisSpend('user', id))
+    );
+    for (const r of reads) expect(r).toBeCloseTo(0.7, 6);
+    // ...and a cap check right after cannot bypass the hydrated spend.
+    const r = await spend.reserveRedisSpend([{ scope: 'user', key: id, capUsd: 1 }], 0.5);
+    expect(r.status).toBe('denied');
+  });
+
+  it('an increment racing a cold read is never lost', async () => {
+    const id = uid('race');
+    ledger[`${day}__user__${id}`] = 0.3;
+    await Promise.all([
+      spend.readRedisSpend('user', id),
+      spend.incrementRedisSpend('user', id, 0.2),
+      spend.readRedisSpend('user', id),
+    ]);
+    // Seeded from Firestore ($0.30) and never below it; the increment may be
+    // counted on top (safe over-count) but the day's total is never dropped.
+    expect(await spend.readRedisSpend('user', id)).toBeGreaterThanOrEqual(0.3 - 1e-9);
+  });
+
   it('counts sub-cent spend instead of dropping it', async () => {
     const id = uid('subcent');
     for (let i = 0; i < 3; i++) await spend.incrementRedisSpend('user', id, 0.004);

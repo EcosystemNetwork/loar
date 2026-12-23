@@ -150,15 +150,28 @@ export function buildWatchEpisodes(args: {
   );
 }
 
+/** Episode number first, then chain order; unnumbered episodes go last. */
+function byEpisodeNumber(a: WatchRailItem, b: WatchRailItem): number {
+  const an = a.episodeNumber ?? Number.MAX_SAFE_INTEGER;
+  const bn = b.episodeNumber ?? Number.MAX_SAFE_INTEGER;
+  if (an !== bn) return an - bn;
+  return a.nodeId - b.nodeId;
+}
+
+/**
+ * Viewing order for the Episodes rail: the animated lane first (when a
+ * universe splits by style), then by episode number. Curated episodes often
+ * have no source node, so nodeId alone is just their position in the API
+ * response and put "Ep 8" under the EP 01 label.
+ */
+export function railOrder(episodes: WatchRailItem[]): WatchRailItem[] {
+  return [...episodes].sort((a, b) => stylePriority(a) - stylePriority(b) || byEpisodeNumber(a, b));
+}
+
 /** Oldest curated episode, used by "Start watching". */
 export function startEpisode(episodes: WatchRailItem[]): WatchRailItem | undefined {
   const curated = episodes.filter((ep) => ep.fsEpisodeId);
   const pool = curated.length > 0 ? curated : episodes;
   if (pool.length === 0) return undefined;
-  return [...pool].sort((a, b) => {
-    const an = a.episodeNumber ?? Number.MAX_SAFE_INTEGER;
-    const bn = b.episodeNumber ?? Number.MAX_SAFE_INTEGER;
-    if (an !== bn) return an - bn;
-    return a.nodeId - b.nodeId;
-  })[0];
+  return [...pool].sort(byEpisodeNumber)[0];
 }

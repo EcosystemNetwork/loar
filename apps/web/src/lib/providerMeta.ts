@@ -142,10 +142,11 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
   deepgram: {
     category: 'transcription',
     label: 'Deepgram',
-    blurb: 'Powers Nova-3 (plus medical/multilingual variants), Nova-2, and Whisper Cloud.',
+    blurb:
+      'Powers Standard TTS (Aura-2 / Aura) plus Nova-3 / Nova-2 transcription and auto-captions. Lower credit cost than ElevenLabs Pro Voice.',
     docsUrl: 'https://console.deepgram.com/project',
     placeholder: 'Paste your Deepgram API key…',
-    lockedNote: 'Add a key to unlock Deepgram transcription models.',
+    lockedNote: 'Add a key to unlock Deepgram Standard voice and transcription.',
   },
   groq: {
     category: 'transcription',

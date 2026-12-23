@@ -14,7 +14,13 @@
  *   universeCreditTransactions/{autoId}   — full audit trail
  */
 import { TRPCError } from '@trpc/server';
-import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import {
+  protectedProcedure,
+  publicProcedure,
+  requirePermission,
+  sessionProcedure,
+  router,
+} from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
@@ -315,7 +321,7 @@ export const universeTreasuryRouter = router({
   // payment ref for fiat). The server records the credits in the
   // universe's shared pool — not in any individual user balance.
 
-  fundPool: protectedProcedure
+  fundPool: sessionProcedure
     .input(
       z.object({
         universeId: z.string(),
@@ -462,7 +468,7 @@ export const universeTreasuryRouter = router({
   // Called server-side by credits.spend when useUniversePool=true.
   // Exposed here so it can also be called directly by generation routes.
 
-  spendFromPool: protectedProcedure
+  spendFromPool: sessionProcedure
     .input(
       z.object({
         universeId: z.string().max(200),
@@ -591,7 +597,7 @@ export const universeTreasuryRouter = router({
   // Alternative to pool-spending: admin can "pay out" credits to individual
   // team member accounts so they show up in the member's personal credit balance.
 
-  allocateToMember: protectedProcedure
+  allocateToMember: sessionProcedure
     .input(
       z.object({
         universeId: z.string(),
@@ -703,7 +709,7 @@ export const universeTreasuryRouter = router({
   //
   // Also triggers reward distribution to universe stakers.
 
-  depositRevenue: protectedProcedure
+  depositRevenue: sessionProcedure
     .input(
       z.object({
         universeId: z.string(),
@@ -902,6 +908,7 @@ export const universeTreasuryRouter = router({
   // ── Transaction history for the universe pool ────────────────────
 
   getPoolHistory: protectedProcedure
+    .use(requirePermission('universes.read'))
     .input(
       z.object({
         universeId: z.string(),

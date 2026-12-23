@@ -9,7 +9,7 @@
 import { parseAbiItem, getAddress } from 'viem';
 import { db } from '../firestore.js';
 import { logger } from '../logger.js';
-import { runClaimedAggregateMutation } from '../idempotency.js';
+import { runClaimedAggregateMutation, writeCreationDoc } from '../idempotency.js';
 import {
   COLLECTIONS,
   scopedId,
@@ -56,7 +56,8 @@ const nodeCreated: Handler<typeof nodeCreatedEvent> = {
       plotHash: (ctx.args.plotHash as Hex) ?? null,
       _event: ctx.envelope,
     };
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db.collection(COLLECTIONS.nodes).doc(scopedId(ctx.envelope.chainId, compositeId)),
       nodeDoc
     );
@@ -69,7 +70,8 @@ const nodeCreated: Handler<typeof nodeCreatedEvent> = {
       plot: ctx.args.plot,
       _event: ctx.envelope,
     };
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db.collection(COLLECTIONS.nodeContents).doc(scopedId(ctx.envelope.chainId, compositeId)),
       contentDoc
     );
@@ -115,7 +117,7 @@ const nodeCreated: Handler<typeof nodeCreatedEvent> = {
     const createdAtIso = new Date(Number(ctx.block.timestamp) * 1000).toISOString();
     const episodeId = `auto-${ctx.envelope.chainId}-${universeAddress}-${nodeId}`;
 
-    ctx.batcher.set(db.collection('episodes').doc(episodeId), {
+    await writeCreationDoc(db, db.collection('episodes').doc(episodeId), {
       id: episodeId,
       universeId: universeAddress,
       title,
@@ -207,14 +209,14 @@ const mediaUpdated: Handler<typeof mediaUpdatedEvent> = {
     const nodeId = Number(ctx.args.nodeId);
     const compositeId = `${universeAddress}:${nodeId}`;
 
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db.collection(COLLECTIONS.nodeContents).doc(scopedId(ctx.envelope.chainId, compositeId)),
       {
         contentHash: ctx.args.contentHash,
         videoLink: ctx.args.link,
       }
     );
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db.collection(COLLECTIONS.nodes).doc(scopedId(ctx.envelope.chainId, compositeId)),
       {
         contentHash: ctx.args.contentHash,
@@ -229,7 +231,7 @@ const tokenUpdated: Handler<typeof tokenUpdatedEvent> = {
   abi: tokenUpdatedEvent,
   async run(ctx) {
     const universeAddress = ctx.address;
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db.collection(COLLECTIONS.universes).doc(scopedId(ctx.envelope.chainId, universeAddress)),
       {
         tokenAddress: getAddress(ctx.args.token).toLowerCase() as Hex,

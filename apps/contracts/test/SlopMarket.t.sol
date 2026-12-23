@@ -734,4 +734,18 @@ contract SlopMarketTest is Test {
         // This is a sanity check — the guard is tested by OZ itself.
         assertTrue(address(market) != address(0));
     }
+
+    // ── W2: live RightsRegistry freeze check on buy ──
+
+    function test_freeze_afterListing_blocksBuy() public {
+        uint256 tokenId = _mintAndApprove721(seller);
+        uint256 listingId = _list721(seller, tokenId, 2 ether);
+
+        registry.setRights(CONTENT_HASH, IRightsRegistry.RightsType.FROZEN);
+
+        vm.prank(buyer);
+        vm.expectRevert(SlopMarket.ContentNotMonetizable.selector);
+        market.buy{value: 2 ether}(listingId, 1);
+        assertEq(nft721.ownerOf(tokenId), seller);
+    }
 }

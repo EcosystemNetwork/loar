@@ -23,11 +23,13 @@
 //!   the source exists would be cargo-culted code.
 //!
 //! Audit-relevant invariants (parallels EVM after STAKE-* fixes):
-//! - Weighted-average `staked_at` on every incremental stake (STAKE-01 analog):
-//!   `new_staked_at = (prev_amount * prev_staked_at + add_amount * now) / new_total`.
-//!   Prevents 1-wei seed bypassing the lock period.
+//! - Every deposit restarts `staked_at` (STAKE-02 analog, matching
+//!   `LaunchpadStaking.sol`). A weighted-average clock lets an aged stake
+//!   absorb a large fresh top-up and unstake immediately penalty-free, or a
+//!   1-wei seed inherit an aged timestamp. Restarting the lock on every
+//!   deposit closes both patterns.
 //! - Global + per-universe accounting tracked separately. Both vault PDAs are
-//!   distinct so global and universe deposits never commingle. (STAKE-02 analog)
+//!   distinct so global and universe deposits never commingle.
 //! - All u64 math uses `checked_*`; integer overflow is a hard revert.
 //! - `Config.paused` blocks all writes; unstaking remains the exit hatch
 //!   if the program is frozen (matches EVM Pausable convention here —
@@ -137,9 +139,8 @@ pub mod staking {
 
     /// Stake $LOAR globally for tier benefits.
     ///
-    /// On every incremental stake, recomputes weighted-average `staked_at`
-    /// so a 1-wei seed late in the lock period can't fast-track a large
-    /// principal out of the lock (STAKE-01 analog).
+    /// Every deposit restarts `staked_at` so a fresh top-up cannot inherit
+    /// an aged lock clock (STAKE-02 analog, matching EVM LaunchpadStaking).
     pub fn stake(ctx: Context<Stake>, amount: u64) -> Result<()> {
         require!(!ctx.accounts.config.paused, StakingError::Paused);
         require!(amount > 0, StakingError::ZeroAmount);
@@ -165,18 +166,11 @@ pub mod staking {
 
         if stake_info.amount == 0 {
             stake_info.user = ctx.accounts.user.key();
-            stake_info.staked_at = now;
             stake_info.last_claim_at = now;
             stake_info.bump = ctx.bumps.stake_info;
-        } else {
-            // Weighted-average staked_at to defeat the 1-wei seed bypass.
-            stake_info.staked_at = weighted_avg_timestamp(
-                stake_info.amount,
-                stake_info.staked_at,
-                amount,
-                now,
-            )?;
         }
+        // STAKE-02: every deposit restarts min_lock_period for the whole balance.
+        stake_info.staked_at = restart_lock_clock(now);
         stake_info.amount = stake_info
             .amount
             .checked_add(amount)
@@ -207,9 +201,8 @@ pub mod staking {
     }
 
     /// Unstake $LOAR globally. Applies early-unstake penalty if within
-    /// `min_lock_period_secs` of the (weighted-average) `staked_at`. The
-    /// penalty is sent to the configured liquidity_pool ATA (or treasury
-    /// fallback).
+    /// `min_lock_period_secs` of `staked_at`. The penalty is sent to the
+    /// configured liquidity_pool ATA (or treasury fallback).
     pub fn unstake(ctx: Context<Unstake>, amount: u64) -> Result<()> {
         require!(amount > 0, StakingError::ZeroAmount);
         let stake_info = &mut ctx.accounts.stake_info;
@@ -332,11 +325,10 @@ pub mod staking {
         if stake.amount == 0 {
             stake.user = ctx.accounts.user.key();
             stake.universe = universe;
-            stake.staked_at = now;
             stake.bump = ctx.bumps.universe_stake;
-        } else {
-            stake.staked_at = weighted_avg_timestamp(stake.amount, stake.staked_at, amount, now)?;
         }
+        // STAKE-02: every deposit restarts min_lock_period for the whole balance.
+        stake.staked_at = restart_lock_clock(now);
         stake.amount = stake
             .amount
             .checked_add(amount)
@@ -532,29 +524,34 @@ fn mul_bps(amount: u64, bps: u64) -> Result<u64> {
     Ok(r as u64)
 }
 
-/// Weighted-average timestamp: (prev_amt * prev_ts + add_amt * now) / (prev_amt + add_amt).
-fn weighted_avg_timestamp(prev_amt: u64, prev_ts: i64, add_amt: u64, now: i64) -> Result<i64> {
-    let prev_amt = prev_amt as i128;
-    let add_amt = add_amt as i128;
-    let new_total = prev_amt
-        .checked_add(add_amt)
-        .ok_or(StakingError::MathOverflow)?;
-    if new_total == 0 {
-        return Ok(now);
+/// STAKE-02: every deposit restarts the lock clock. Fresh tokens must serve
+/// the full `min_lock_period_secs`; they cannot inherit an aged `staked_at`.
+fn restart_lock_clock(now: i64) -> i64 {
+    now
+}
+
+#[cfg(test)]
+mod lock_clock_tests {
+    use super::restart_lock_clock;
+
+    #[test]
+    fn aged_stake_cannot_unlock_fresh_top_up() {
+        let min_lock_period_secs: i64 = 7 * 24 * 60 * 60;
+        let aged_staked_at: i64 = 1_700_000_000;
+        let now = aged_staked_at + min_lock_period_secs + 1;
+        // Pre-fix weighted average would leave elapsed near the aged clock.
+        assert!(now.saturating_sub(aged_staked_at) >= min_lock_period_secs);
+
+        let restarted = restart_lock_clock(now);
+        assert_eq!(restarted, now);
+        assert!(now.saturating_sub(restarted) < min_lock_period_secs);
     }
-    let num = prev_amt
-        .checked_mul(prev_ts as i128)
-        .ok_or(StakingError::MathOverflow)?
-        .checked_add(
-            add_amt
-                .checked_mul(now as i128)
-                .ok_or(StakingError::MathOverflow)?,
-        )
-        .ok_or(StakingError::MathOverflow)?;
-    let r = num
-        .checked_div(new_total)
-        .ok_or(StakingError::MathOverflow)?;
-    Ok(r as i64)
+
+    #[test]
+    fn first_deposit_and_top_up_share_the_same_restart_rule() {
+        let now = 1_800_000_000;
+        assert_eq!(restart_lock_clock(now), now);
+    }
 }
 
 fn compute_tier(amount: u64, tiers: &[TierConfig; TIER_COUNT]) -> u8 {
@@ -687,18 +684,18 @@ pub struct Stake<'info> {
 pub struct Unstake<'info> {
     pub user: Signer<'info>,
     #[account(mut, seeds = [CONFIG_SEED], bump = config.bump)]
-    pub config: Account<'info, Config>,
+    pub config: Box<Account<'info, Config>>,
     #[account(
         address = config.loar_mint @ StakingError::MintMismatch,
     )]
-    pub loar_mint: InterfaceAccount<'info, Mint>,
+    pub loar_mint: Box<InterfaceAccount<'info, Mint>>,
     #[account(
         mut,
         seeds = [STAKE_INFO_SEED, user.key().as_ref()],
         bump = stake_info.bump,
         constraint = stake_info.user == user.key() @ StakingError::Unauthorized,
     )]
-    pub stake_info: Account<'info, StakeInfo>,
+    pub stake_info: Box<Account<'info, StakeInfo>>,
     /// CHECK: seed-derived
     #[account(seeds = [GLOBAL_VAULT_SEED], bump = config.global_vault_bump)]
     pub global_vault: UncheckedAccount<'info>,
@@ -708,14 +705,14 @@ pub struct Unstake<'info> {
         associated_token::authority = global_vault,
         associated_token::token_program = token_program,
     )]
-    pub global_vault_ata: InterfaceAccount<'info, TokenAccount>,
+    pub global_vault_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = user,
         associated_token::token_program = token_program,
     )]
-    pub user_loar_ata: InterfaceAccount<'info, TokenAccount>,
+    pub user_loar_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     /// Penalty destination ATA — must be owned by `config.liquidity_pool`
     /// (or `config.treasury` if LP is unset). Without this constraint a
     /// caller could direct the penalty to their own ATA, nullifying the
@@ -731,7 +728,7 @@ pub struct Unstake<'info> {
                 && penalty_destination_ata.owner == config.treasury)
         ) @ StakingError::WrongPenaltyDestination,
     )]
-    pub penalty_destination_ata: InterfaceAccount<'info, TokenAccount>,
+    pub penalty_destination_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     pub token_program: Interface<'info, TokenInterface>,
 }
 
@@ -793,15 +790,15 @@ pub struct StakeInUniverse<'info> {
 pub struct UnstakeFromUniverse<'info> {
     pub user: Signer<'info>,
     #[account(mut, seeds = [CONFIG_SEED], bump = config.bump)]
-    pub config: Account<'info, Config>,
+    pub config: Box<Account<'info, Config>>,
     #[account(address = config.loar_mint @ StakingError::MintMismatch)]
-    pub loar_mint: InterfaceAccount<'info, Mint>,
+    pub loar_mint: Box<InterfaceAccount<'info, Mint>>,
     #[account(
         mut,
         seeds = [UNIVERSE_POOL_SEED, universe.as_ref()],
         bump = universe_pool.bump,
     )]
-    pub universe_pool: Account<'info, UniversePool>,
+    pub universe_pool: Box<Account<'info, UniversePool>>,
     /// CHECK: seed-derived
     #[account(seeds = [UNIVERSE_VAULT_SEED, universe.as_ref()], bump = universe_pool.vault_bump)]
     pub universe_vault: UncheckedAccount<'info>,
@@ -811,7 +808,7 @@ pub struct UnstakeFromUniverse<'info> {
         associated_token::authority = universe_vault,
         associated_token::token_program = token_program,
     )]
-    pub universe_vault_ata: InterfaceAccount<'info, TokenAccount>,
+    pub universe_vault_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(
         mut,
         seeds = [UNIVERSE_STAKE_SEED, user.key().as_ref(), universe.as_ref()],
@@ -819,14 +816,14 @@ pub struct UnstakeFromUniverse<'info> {
         constraint = universe_stake.user == user.key() @ StakingError::Unauthorized,
         constraint = universe_stake.universe == universe @ StakingError::UniverseMismatch,
     )]
-    pub universe_stake: Account<'info, UniverseStake>,
+    pub universe_stake: Box<Account<'info, UniverseStake>>,
     #[account(
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = user,
         associated_token::token_program = token_program,
     )]
-    pub user_loar_ata: InterfaceAccount<'info, TokenAccount>,
+    pub user_loar_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     /// Penalty destination ATA — see `Unstake.penalty_destination_ata` for the
     /// rationale. Same constraint enforced here.
     #[account(
@@ -839,7 +836,7 @@ pub struct UnstakeFromUniverse<'info> {
                 && penalty_destination_ata.owner == config.treasury)
         ) @ StakingError::WrongPenaltyDestination,
     )]
-    pub penalty_destination_ata: InterfaceAccount<'info, TokenAccount>,
+    pub penalty_destination_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     pub token_program: Interface<'info, TokenInterface>,
 }
 

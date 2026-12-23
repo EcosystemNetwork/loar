@@ -60,6 +60,11 @@
                 "kind": "account",
                 "path": "submission.content_hash",
                 "account": "Submission"
+              },
+              {
+                "kind": "account",
+                "path": "submission.attempt",
+                "account": "Submission"
               }
             ]
           }
@@ -99,6 +104,11 @@
                 "kind": "account",
                 "path": "submission.content_hash",
                 "account": "Submission"
+              },
+              {
+                "kind": "account",
+                "path": "submission.attempt",
+                "account": "Submission"
               }
             ]
           }
@@ -131,11 +141,8 @@
                 "path": "vote_vault_authority"
               },
               {
-                "kind": "const",
-                "value": [
-                  6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28,
-                  180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169
-                ]
+                "kind": "account",
+                "path": "token_program"
               },
               {
                 "kind": "account",
@@ -161,11 +168,8 @@
                 "path": "voter"
               },
               {
-                "kind": "const",
-                "value": [
-                  6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28,
-                  180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169
-                ]
+                "kind": "account",
+                "path": "token_program"
               },
               {
                 "kind": "account",
@@ -235,8 +239,63 @@
                 "kind": "account",
                 "path": "submission.content_hash",
                 "account": "Submission"
+              },
+              {
+                "kind": "account",
+                "path": "submission.attempt",
+                "account": "Submission"
               }
             ]
+          }
+        },
+        {
+          "name": "content",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [99, 97, 110, 111, 110, 95, 99, 111, 110, 116, 101, 110, 116]
+              },
+              {
+                "kind": "account",
+                "path": "submission.universe",
+                "account": "Submission"
+              },
+              {
+                "kind": "account",
+                "path": "submission.content_hash",
+                "account": "Submission"
+              }
+            ]
+          }
+        },
+        {
+          "name": "rights",
+          "docs": [
+            "Rights cache PDA for this submission's content_hash. Finalize does",
+            "not revert when the content is frozen; it records Rejected/Expired",
+            "so locked vote tokens remain claimable."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [114, 105, 103, 104, 116, 115]
+              },
+              {
+                "kind": "account",
+                "path": "submission.content_hash",
+                "account": "Submission"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                5, 111, 177, 64, 65, 97, 187, 184, 129, 23, 169, 1, 38, 102, 240, 116, 85, 161, 132,
+                189, 22, 243, 8, 79, 121, 40, 177, 11, 101, 96, 216, 22
+              ]
+            }
           }
         },
         {
@@ -398,6 +457,52 @@
           ]
         },
         {
+          "name": "rights",
+          "docs": [
+            "Rights cache PDA for this content_hash. `Account<Rights>` checks the",
+            "owner is the rights program; the seeds tie it to this hash."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [114, 105, 103, 104, 116, 115]
+              },
+              {
+                "kind": "arg",
+                "path": "content_hash"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                5, 111, 177, 64, 65, 97, 187, 184, 129, 23, 169, 1, 38, 102, 240, 116, 85, 161, 132,
+                189, 22, 243, 8, 79, 121, 40, 177, 11, 101, 96, 216, 22
+              ]
+            }
+          }
+        },
+        {
+          "name": "content",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [99, 97, 110, 111, 110, 95, 99, 111, 110, 116, 101, 110, 116]
+              },
+              {
+                "kind": "account",
+                "path": "universe_account"
+              },
+              {
+                "kind": "arg",
+                "path": "content_hash"
+              }
+            ]
+          }
+        },
+        {
           "name": "submission",
           "writable": true,
           "pda": {
@@ -415,6 +520,11 @@
               {
                 "kind": "arg",
                 "path": "content_hash"
+              },
+              {
+                "kind": "account",
+                "path": "content.attempts",
+                "account": "ContentCanon"
               }
             ]
           }
@@ -553,6 +663,11 @@
                 "kind": "account",
                 "path": "submission.content_hash",
                 "account": "Submission"
+              },
+              {
+                "kind": "account",
+                "path": "submission.attempt",
+                "account": "Submission"
               }
             ]
           }
@@ -589,11 +704,8 @@
                 "path": "vote_vault_authority"
               },
               {
-                "kind": "const",
-                "value": [
-                  6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28,
-                  180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169
-                ]
+                "kind": "account",
+                "path": "token_program"
               },
               {
                 "kind": "account",
@@ -619,11 +731,8 @@
                 "path": "voter"
               },
               {
-                "kind": "const",
-                "value": [
-                  6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28,
-                  180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169
-                ]
+                "kind": "account",
+                "path": "token_program"
               },
               {
                 "kind": "account",
@@ -689,8 +798,16 @@
       "discriminator": [155, 12, 170, 224, 30, 250, 204, 130]
     },
     {
+      "name": "ContentCanon",
+      "discriminator": [153, 0, 117, 251, 204, 57, 121, 194]
+    },
+    {
       "name": "Curve",
       "discriminator": [191, 180, 249, 66, 180, 71, 51, 182]
+    },
+    {
+      "name": "Rights",
+      "discriminator": [79, 187, 86, 85, 243, 213, 103, 234]
     },
     {
       "name": "Submission",
@@ -866,6 +983,26 @@
       "code": 6022,
       "name": "NotPaused",
       "msg": "Cannot unpause: not paused"
+    },
+    {
+      "code": 6023,
+      "name": "NotMonetizable",
+      "msg": "Content is not monetizable per the rights cache"
+    },
+    {
+      "code": 6024,
+      "name": "NotContentCreator",
+      "msg": "Only the rights-attested creator of this content may submit it"
+    },
+    {
+      "code": 6025,
+      "name": "SubmissionActive",
+      "msg": "A submission for this content is still active"
+    },
+    {
+      "code": 6026,
+      "name": "AlreadyCanon",
+      "msg": "This content is already canon"
     }
   ],
   "types": [
@@ -970,6 +1107,33 @@
       }
     },
     {
+      "name": "ContentCanon",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "attempts",
+            "docs": ["Number of submissions ever opened for this (universe, content_hash)."],
+            "type": "u32"
+          },
+          {
+            "name": "active",
+            "docs": ["A submission is Active."],
+            "type": "bool"
+          },
+          {
+            "name": "accepted",
+            "docs": ["A submission was Accepted; the content is canon."],
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
       "name": "Curve",
       "type": {
         "kind": "struct",
@@ -1065,6 +1229,99 @@
       }
     },
     {
+      "name": "Rights",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "content_hash",
+            "type": {
+              "array": ["u8", 32]
+            }
+          },
+          {
+            "name": "rights_type",
+            "type": {
+              "defined": {
+                "name": "RightsType"
+              }
+            }
+          },
+          {
+            "name": "creator",
+            "docs": [
+              "Solana creator pubkey if the content originates on Solana, else",
+              "Pubkey::default(). Used by Solana-native monetization programs to",
+              "route payouts when the creator's primary wallet is Solana."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "evm_creator",
+            "docs": [
+              "20-byte EVM address from the canonical RightsRegistry.contentCreator",
+              "mapping. Always populated — this is the cross-chain provenance link."
+            ],
+            "type": {
+              "array": ["u8", 20]
+            }
+          },
+          {
+            "name": "version",
+            "docs": ["Strictly monotonic per content_hash. Older attestations are rejected."],
+            "type": "u64"
+          },
+          {
+            "name": "evm_tx_hash",
+            "docs": ["EVM tx hash that emitted the canonical RightsSet event for forensics."],
+            "type": {
+              "array": ["u8", 32]
+            }
+          },
+          {
+            "name": "evm_block_number",
+            "docs": ["EVM block number for forensics."],
+            "type": "u64"
+          },
+          {
+            "name": "last_attested_slot",
+            "docs": ["Solana slot when this attestation landed."],
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RightsType",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Unset"
+          },
+          {
+            "name": "Fun"
+          },
+          {
+            "name": "Original"
+          },
+          {
+            "name": "Licensed"
+          },
+          {
+            "name": "PublicDomain"
+          },
+          {
+            "name": "Frozen"
+          }
+        ]
+      }
+    },
+    {
       "name": "Submission",
       "type": {
         "kind": "struct",
@@ -1138,6 +1395,11 @@
           {
             "name": "vote_vault_bump",
             "type": "u8"
+          },
+          {
+            "name": "attempt",
+            "docs": ["Index of this attempt for (universe, content_hash); part of the seeds."],
+            "type": "u32"
           }
         ]
       }

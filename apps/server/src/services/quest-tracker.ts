@@ -4,6 +4,7 @@
  * Fires quest progress updates after server-side actions.
  * Non-blocking — failures are logged but don't affect the main operation.
  */
+import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../lib/firebase';
 
 const questProgressCol = () => {
@@ -13,35 +14,35 @@ const questProgressCol = () => {
 
 /**
  * Increment quest progress for a user. Fire-and-forget.
+ *
+ * Uses an atomic increment: the old read-then-write lost counts when two
+ * generations finished at the same moment.
  */
 function trackQuest(userId: string, questId: string, increment = 1): void {
-  const docId = `${userId}_${questId}`;
-  const ref = questProgressCol().doc(docId);
-
-  ref
-    .get()
-    .then((doc) => {
-      const currentCount = doc.exists ? doc.data()?.currentCount || 0 : 0;
-      const newCount = currentCount + increment;
-
-      return ref.set(
+  if (!userId || !db) return;
+  try {
+    questProgressCol()
+      .doc(`${userId}_${questId}`)
+      .set(
         {
           userId,
           questId,
-          currentCount: newCount,
+          currentCount: FieldValue.increment(increment),
           updatedAt: new Date(),
-          ...(doc.exists ? {} : { createdAt: new Date() }),
         },
         { merge: true }
-      );
-    })
-    .catch((err) => {
-      console.error(`Quest tracking failed for ${questId}:`, err);
-    });
+      )
+      .catch((err) => {
+        console.error(`Quest tracking failed for ${questId}:`, err);
+      });
+  } catch (err) {
+    console.error(`Quest tracking failed for ${questId}:`, err);
+  }
 }
 
 /**
- * Track multiple quests at once.
+ * Track multiple quests at once. Never throws, so callers can put it on
+ * any success path without a try/catch.
  */
 export function trackQuests(
   userId: string,

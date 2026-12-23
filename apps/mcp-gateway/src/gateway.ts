@@ -35,6 +35,7 @@ import {
   type OAuthState,
 } from './oauth-state.js';
 import { sessionStore as defaultSessionStore, type PendingAuthorization } from './sessionStore.js';
+import { buildMcpConsentStatement, hashAuthz, siweStatementMatches } from './siwe-consent.js';
 
 type SessionStore = typeof defaultSessionStore;
 
@@ -70,10 +71,7 @@ export function createGateway(options: GatewayOptions): GatewayListener {
   const registerLimit = createRateLimiter({ windowMs: 60 * 60_000, max: 10 });
   const callbackLimit = createRateLimiter({ windowMs: 60_000, max: 30 });
 
-  const sseTransports = new Map<
-    string,
-    { transport: SSEServerTransport; walletAddress: string; close: () => Promise<void> }
-  >();
+  const sseTransports = new Map<string, SseEntry>();
 
   const streamable = createStreamableEndpoint({
     wwwAuthenticate: wwwAuthenticate(options.issuer, '/mcp'),
@@ -114,6 +112,13 @@ export function createGateway(options: GatewayOptions): GatewayListener {
         if (!authorizeLimit.allow(ip)) return rateLimited(res);
         return handleAuthorize(req, res, url, options, sessions, oauthState, allowlist);
       }
+      if (
+        (req.method === 'GET' || req.method === 'OPTIONS') &&
+        url.pathname === '/pending-authorization'
+      ) {
+        if (req.method === 'GET' && !authorizeLimit.allow(ip)) return rateLimited(res);
+        return handlePendingAuthorization(req, res, url, options, sessions);
+      }
       if ((req.method === 'GET' || req.method === 'POST') && url.pathname === '/callback') {
         if (!callbackLimit.allow(ip)) return rateLimited(res);
         return handleCallback(req, res, url, options, sessions, fetchImpl);
@@ -141,7 +146,7 @@ export function createGateway(options: GatewayOptions): GatewayListener {
         return handleSse(req, res, options, sessions, oauthState, fetchImpl, sseTransports);
       }
       if (req.method === 'POST' && url.pathname === '/messages') {
-        return handleMessages(req, res, url, sseTransports);
+        return handleMessages(req, res, url, sseTransports, options, oauthState);
       }
       if (req.method === 'GET' && url.pathname === '/health') {
         return json(res, 200, {
@@ -168,6 +173,35 @@ export function createGateway(options: GatewayOptions): GatewayListener {
 
 function wwwAuthenticate(issuer: string, resourcePath: string): string {
   return `Bearer realm="${issuer}", resource_metadata="${issuer}/.well-known/oauth-protected-resource${resourcePath}"`;
+}
+
+type SseEntry = {
+  transport: SSEServerTransport;
+  /** `${wallet}:${scope}` of the bearer that opened the stream. */
+  walletAddress: string;
+  grantId: string;
+  jti: string;
+  close: () => Promise<void>;
+};
+
+/**
+ * Live bearer check without minting a LOAR key: signature + expiry
+ * (jwtVerify), then grant and jti revocation. Used on every POST /messages so
+ * an SSE session can't outlive its token.
+ */
+async function verifyLiveBearer(req: http.IncomingMessage, oauthState: OAuthState) {
+  const header = req.headers.authorization ?? '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!token) return null;
+  const payload = await verifyAccessToken(token);
+  if (!payload?.sub) return null;
+  if (payload.grantId && (await oauthState.isGrantRevoked(payload.grantId))) return null;
+  if (payload.jti && (await oauthState.isJtiRevoked(payload.jti))) return null;
+  return {
+    ownerKey: `${payload.sub.toLowerCase()}:${payload.scope || 'mcp'}`,
+    grantId: payload.grantId,
+    jti: payload.jti,
+  };
 }
 
 async function authenticateBearer(
@@ -311,11 +345,69 @@ async function handleAuthorize(
   const siweUrl = new URL(`${options.loarWebUrl}/oauth/siwe`);
   siweUrl.searchParams.set('authz', authzCode);
   siweUrl.searchParams.set('return_to', `${options.issuer}/callback`);
-  siweUrl.searchParams.set('client_name', client.clientName.slice(0, 80));
-  siweUrl.searchParams.set('redirect_uri', redirectUri);
-  siweUrl.searchParams.set('scope', scope.scope);
   res.writeHead(302, { Location: siweUrl.toString() }).end();
   void req;
+}
+
+function corsHeaders(req: http.IncomingMessage, webUrl: string): Record<string, string> {
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
+  const allowed = new Set<string>([webUrl.replace(/\/$/, '')]);
+  try {
+    allowed.add(new URL(webUrl).origin);
+  } catch {
+    /* ignore malformed web URL */
+  }
+  allowed.add('https://loar.fun');
+  if (process.env.NODE_ENV !== 'production') {
+    allowed.add('http://localhost:3001');
+    allowed.add('http://localhost:5173');
+    allowed.add('http://127.0.0.1:3001');
+  }
+  if (!origin || !allowed.has(origin)) return {};
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    Vary: 'Origin',
+  };
+}
+
+async function handlePendingAuthorization(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: URL,
+  options: GatewayOptions,
+  sessions: SessionStore
+) {
+  const cors = corsHeaders(req, options.loarWebUrl);
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, cors).end();
+    return;
+  }
+  const authz = url.searchParams.get('authz') ?? '';
+  if (!authz) {
+    return json(res, 400, { error: 'invalid_request', error_description: 'missing authz' }, cors);
+  }
+  const pending = await sessions.peekPendingAuthorization(authz);
+  if (!pending) {
+    return json(
+      res,
+      404,
+      { error: 'invalid_grant', error_description: 'authz code expired or unknown' },
+      cors
+    );
+  }
+  return json(
+    res,
+    200,
+    {
+      clientName: pending.clientName || pending.clientId,
+      redirectUri: pending.redirectUri,
+      scope: pending.scope,
+      authzSha256: hashAuthz(authz),
+    },
+    { ...cors, 'Cache-Control': 'no-store' }
+  );
 }
 
 async function handleCallback(
@@ -349,8 +441,22 @@ async function handleCallback(
   if (!authzCode || !address || !signature || !message) {
     return oauthError(res, 'invalid_request', 'missing authz/address/signature/message');
   }
-  const pending = await sessions.consumePendingAuthorization(authzCode);
+  const pending = await sessions.peekPendingAuthorization(authzCode);
   if (!pending) return oauthError(res, 'invalid_grant', 'authz code expired or unknown');
+
+  const expectedStatement = buildMcpConsentStatement({
+    authz: authzCode,
+    clientName: pending.clientName || pending.clientId,
+    scope: pending.scope,
+    redirectUri: pending.redirectUri,
+  });
+  if (!siweStatementMatches(message, expectedStatement)) {
+    return oauthError(
+      res,
+      'access_denied',
+      'SIWE statement does not match the pending authorization'
+    );
+  }
 
   let verifiedAddress = address.toLowerCase();
   const verifyHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -363,6 +469,9 @@ async function handleCallback(
   if (!verifyRes.ok) return oauthError(res, 'access_denied', 'SIWE verification failed');
   const data = (await verifyRes.json()) as { address?: string };
   if (data.address) verifiedAddress = data.address.toLowerCase();
+
+  const consumed = await sessions.consumePendingAuthorization(authzCode);
+  if (!consumed) return oauthError(res, 'invalid_grant', 'authz code expired or unknown');
 
   await sessions.bindAuthorizationToWallet(authzCode, verifiedAddress, {
     clientId: pending.clientId,
@@ -598,13 +707,13 @@ async function handleSse(
   sessions: SessionStore,
   oauthState: OAuthState,
   fetchImpl: typeof fetch,
-  transports: Map<
-    string,
-    { transport: SSEServerTransport; walletAddress: string; close: () => Promise<void> }
-  >
+  transports: Map<string, SseEntry>
 ) {
-  const principal = await authenticateBearer(req, options, sessions, oauthState, fetchImpl);
-  if (!principal) {
+  const live = await verifyLiveBearer(req, oauthState);
+  const principal = live
+    ? await authenticateBearer(req, options, sessions, oauthState, fetchImpl)
+    : null;
+  if (!principal || !live) {
     res
       .writeHead(401, {
         'Content-Type': 'application/json',
@@ -625,6 +734,8 @@ async function handleSse(
   transports.set(transport.sessionId, {
     transport,
     walletAddress: principal.ownerKey,
+    grantId: live.grantId,
+    jti: live.jti,
     close,
   });
   req.on('close', () => void close());
@@ -634,14 +745,35 @@ async function handleMessages(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   url: URL,
-  transports: Map<
-    string,
-    { transport: SSEServerTransport; walletAddress: string; close: () => Promise<void> }
-  >
+  transports: Map<string, SseEntry>,
+  options: GatewayOptions,
+  oauthState: OAuthState
 ) {
+  const unauthorized = () =>
+    res
+      .writeHead(401, {
+        'Content-Type': 'application/json',
+        'WWW-Authenticate': wwwAuthenticate(options.issuer, '/sse'),
+      })
+      .end(JSON.stringify({ error: 'invalid_token' }));
+
+  // Authenticate before touching the session so an unauthenticated caller
+  // learns nothing about which session ids exist.
+  const live = await verifyLiveBearer(req, oauthState);
+  if (!live) return unauthorized();
   const sessionId = url.searchParams.get('sessionId');
   const entry = sessionId ? transports.get(sessionId) : undefined;
-  if (!entry) return json(res, 404, { error: 'unknown sessionId' });
+  if (!entry || entry.walletAddress !== live.ownerKey) {
+    return json(res, 404, { error: 'unknown sessionId' });
+  }
+  // The token that opened the stream was revoked: end the session itself.
+  if (
+    (entry.grantId && (await oauthState.isGrantRevoked(entry.grantId))) ||
+    (entry.jti && (await oauthState.isJtiRevoked(entry.jti)))
+  ) {
+    await entry.close();
+    return unauthorized();
+  }
   const body = await readBody(req);
   const { PassThrough } = await import('node:stream');
   const replay = new PassThrough();

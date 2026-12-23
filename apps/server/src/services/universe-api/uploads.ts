@@ -9,6 +9,7 @@
  * all universes, so this is not free general-purpose hosting.
  */
 import { db } from '../../lib/firebase';
+import { assertUploadSafe } from '../../lib/upload-gate';
 import { getStorageManager } from '../storage/manager';
 import { callerId, type Caller } from './access';
 import { UniverseApiError } from './errors';
@@ -139,6 +140,14 @@ export async function storeUpload(
   input: { buffer: Buffer; filename: string; mimeType: string }
 ): Promise<{ url: string; bytes: number; contentHash: string; mimeType: string }> {
   const wallet = callerId(user);
+  // Scan before reserving quota or pinning bytes. Magic-byte detection means
+  // image/video payloads cannot skip the gate by using a model/audio extension.
+  await assertUploadSafe({
+    bytes: input.buffer,
+    declaredMime: input.mimeType,
+    uploaderUid: wallet,
+    source: 'universe-api-upload',
+  });
   const release = await reserveQuota(wallet, input.buffer.length);
   try {
     const manifest = await getStorageManager().upload(

@@ -144,11 +144,16 @@ pub mod subscription {
     /// Subscribe (or extend) to a tier. Pays `months × price_per_month`
     /// lamports; platform fee goes to `platform` wallet, remainder to
     /// the universe creator.
+    ///
+    /// `max_total_lamports` is the most the subscriber agreed to pay. The
+    /// creator can reprice a tier at any time (up to 100 SOL/month), so a
+    /// `configure_tier` landing first must not charge more than was signed.
     pub fn subscribe(
         ctx: Context<Subscribe>,
         _universe: Pubkey,
         tier_id: u8,
         months: u8,
+        max_total_lamports: u64,
     ) -> Result<()> {
         require!(!ctx.accounts.config.paused, SubError::Paused);
         require!(tier_id < TIER_COUNT, SubError::InvalidTier);
@@ -167,6 +172,7 @@ pub mod subscription {
         let total = (tier.price_per_month_lamports as u128)
             .checked_mul(months as u128)
             .ok_or(SubError::MathOverflow)? as u64;
+        require!(total <= max_total_lamports, SubError::PriceAboveMax);
 
         // Subscription account write — disallow downgrade on active sub
         // (SUB-01 analog). Same tier extends; different tier requires sub to
@@ -590,4 +596,6 @@ pub enum SubError {
     AlreadyPaused,
     #[msg("Cannot unpause: not paused")]
     NotPaused,
+    #[msg("Total price exceeds the caller's max_total_lamports")]
+    PriceAboveMax,
 }

@@ -2,7 +2,13 @@
  * AI Agents Router — Autonomous AI agents that create content,
  * manage universes, and execute multi-step pipelines
  */
-import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import {
+  protectedProcedure,
+  publicProcedure,
+  requirePermission,
+  sessionProcedure,
+  router,
+} from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
@@ -32,7 +38,7 @@ const universeAgentAssignmentsCol = () => {
 export const aiAgentsRouter = router({
   // ── CRUD ─────────────────────────────────────────────────────────────
 
-  create: protectedProcedure.input(createAIAgentSchema).mutation(async ({ input, ctx }) => {
+  create: sessionProcedure.input(createAIAgentSchema).mutation(async ({ input, ctx }) => {
     const uid = ctx.user.uid;
 
     // If scoped to a universe, verify caller is universe admin
@@ -110,7 +116,7 @@ export const aiAgentsRouter = router({
     return agent;
   }),
 
-  update: protectedProcedure.input(updateAIAgentSchema).mutation(async ({ input, ctx }) => {
+  update: sessionProcedure.input(updateAIAgentSchema).mutation(async ({ input, ctx }) => {
     const ref = aiAgentsCol().doc(input.agentId);
     const doc = await ref.get();
     if (!doc.exists) throw new TRPCError({ code: 'NOT_FOUND', message: 'AI agent not found' });
@@ -125,7 +131,7 @@ export const aiAgentsRouter = router({
     return { ok: true };
   }),
 
-  pause: protectedProcedure
+  pause: sessionProcedure
     .input(z.object({ agentId: z.string() }))
     .mutation(async ({ input, ctx }) => {
       const ref = aiAgentsCol().doc(input.agentId);
@@ -139,7 +145,7 @@ export const aiAgentsRouter = router({
       return { ok: true };
     }),
 
-  resume: protectedProcedure
+  resume: sessionProcedure
     .input(z.object({ agentId: z.string() }))
     .mutation(async ({ input, ctx }) => {
       const ref = aiAgentsCol().doc(input.agentId);
@@ -153,7 +159,7 @@ export const aiAgentsRouter = router({
       return { ok: true };
     }),
 
-  delete: protectedProcedure
+  delete: sessionProcedure
     .input(z.object({ agentId: z.string() }))
     .mutation(async ({ input, ctx }) => {
       const ref = aiAgentsCol().doc(input.agentId);
@@ -201,7 +207,7 @@ export const aiAgentsRouter = router({
       return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
     }),
 
-  listByOwner: protectedProcedure.query(async ({ ctx }) => {
+  listByOwner: protectedProcedure.use(requirePermission('entities.read')).query(async ({ ctx }) => {
     const snapshot = await aiAgentsCol()
       .where('createdByUid', '==', ctx.user.uid)
       .where('status', 'in', ['active', 'paused'])
@@ -213,7 +219,7 @@ export const aiAgentsRouter = router({
 
   // ── Credit Budget ────────────────────────────────────────────────────
 
-  allocateBudget: protectedProcedure
+  allocateBudget: sessionProcedure
     .input(
       z.object({
         agentId: z.string(),
@@ -242,6 +248,7 @@ export const aiAgentsRouter = router({
     }),
 
   getUsage: protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(z.object({ agentId: z.string() }))
     .query(async ({ input, ctx }) => {
       const agentDoc = await aiAgentsCol().doc(input.agentId).get();
@@ -275,7 +282,7 @@ export const aiAgentsRouter = router({
       return { id: doc.id, ...doc.data() };
     }),
 
-  assignTalentAgent: protectedProcedure
+  assignTalentAgent: sessionProcedure
     .input(
       z.object({
         universeId: z.string(),

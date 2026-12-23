@@ -136,6 +136,78 @@ describe('credit_manager', () => {
     expect(u.totalBonusReceived.toString()).to.equal(BONUS.toString());
   });
 
+  const genCostPda = (t: string) =>
+    PublicKey.findProgramAddressSync(
+      [Buffer.from('generation_cost'), Buffer.from(t)],
+      program.programId
+    )[0];
+
+  it('rejects spend for a generation type with no published cost (W2)', async () => {
+    let err: unknown;
+    try {
+      await program.methods
+        .spendCredits(new BN(50), 'image-gen')
+        .accountsPartial({
+          platform: platform.publicKey,
+          config: configPda,
+          generationCost: genCostPda('image-gen'),
+          userCredits: userCreditsPda,
+        })
+        .signers([platform])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/AccountNotInitialized|UnknownGenerationType/);
+  });
+
+  it('admin publishes a generation cost; non-admin cannot', async () => {
+    await program.methods
+      .setGenerationCost('image-gen', new BN(50))
+      .accountsPartial({
+        admin: admin.publicKey,
+        config: configPda,
+        generationCost: genCostPda('image-gen'),
+        systemProgram: SystemProgram.programId,
+      })
+      .rpc();
+    let err: unknown;
+    try {
+      await program.methods
+        .setGenerationCost('image-gen', new BN(1))
+        .accountsPartial({
+          admin: buyer.publicKey,
+          config: configPda,
+          generationCost: genCostPda('image-gen'),
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([buyer])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/Unauthorized/);
+  });
+
+  it('rejects a spend amount that differs from the published cost (W2)', async () => {
+    let err: unknown;
+    try {
+      await program.methods
+        .spendCredits(new BN(51), 'image-gen')
+        .accountsPartial({
+          platform: platform.publicKey,
+          config: configPda,
+          generationCost: genCostPda('image-gen'),
+          userCredits: userCreditsPda,
+        })
+        .signers([platform])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/SpendAmountMismatch/);
+  });
+
   it('platform spends credits, balance decrements', async () => {
     const spendAmount = new BN(50);
     await program.methods
@@ -143,6 +215,7 @@ describe('credit_manager', () => {
       .accountsPartial({
         platform: platform.publicKey,
         config: configPda,
+        generationCost: genCostPda('image-gen'),
         userCredits: userCreditsPda,
       })
       .signers([platform])
@@ -211,10 +284,11 @@ describe('credit_manager', () => {
     let err: unknown;
     try {
       await program.methods
-        .spendCredits(new BN(10), 'x')
+        .spendCredits(new BN(50), 'image-gen')
         .accountsPartial({
           platform: buyer.publicKey, // not platform
           config: configPda,
+          generationCost: genCostPda('image-gen'),
           userCredits: userCreditsPda,
         })
         .signers([buyer])

@@ -22,6 +22,7 @@ import {
   type StylePresetId,
   type ShotPresetId,
 } from '../../services/scene-controls/types';
+import { trackQuests } from '../../services/quest-tracker';
 
 // ── Collections ───────────────────────────────────────────────────────
 
@@ -180,6 +181,7 @@ export const canvasRouter = router({
     };
     const clean = Object.fromEntries(Object.entries(doc).filter(([, v]) => v !== undefined));
     await canvasesCol().doc(id).set(clean);
+    trackQuests(ctx.user.uid, [{ questId: 'first_canvas' }]);
     return doc;
   }),
 

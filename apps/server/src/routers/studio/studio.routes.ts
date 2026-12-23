@@ -39,7 +39,7 @@
  *   studio.listJobs           — List jobs for an entity
  *   studio.estimatePackCost   — Pre-flight cost for a capability set
  */
-import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
+import { router, protectedProcedure, publicProcedure, requirePermission } from '../../lib/trpc';
 import { PLATFORM_MARKUP } from '../../services/credits/pricing';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
@@ -61,6 +61,7 @@ import { reserveClientToken } from '../../lib/jobIdempotency';
 import { fireJobWebhook, validateWebhookUrl, webhookUrlSchema } from '../../lib/webhooks';
 import { TRPCError } from '@trpc/server';
 import { createAttachment } from '../media/media.handlers';
+import { canManageEntity } from '../entities/entities.handlers';
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -447,6 +448,7 @@ export const studioRouter = router({
    * mediaAttachments, and returns a job ID for status polling.
    */
   createEntityPack: protectedProcedure
+    .use(requirePermission('entities.update'))
     .input(
       z.object({
         entityId: z.string().min(1),
@@ -478,9 +480,18 @@ export const studioRouter = router({
       // Verify entity exists before charging
       const entityDoc = await db.collection('entities').doc(input.entityId).get();
       if (!entityDoc.exists) {
-        throw new Error(
-          `Entity "${input.entityId}" not found. Cannot create asset pack for a non-existent entity.`
-        );
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: `Entity "${input.entityId}" not found. Cannot create asset pack for a non-existent entity.`,
+        });
+      }
+      // The pack attaches media to this entity and overwrites its loreCard:
+      // only the entity's creator or an admin of its universe may run it.
+      if (!(await canManageEntity(entityDoc.data() ?? {}, ctx.user.address))) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'You can only create asset packs for entities you manage.',
+        });
       }
 
       // Validate webhookUrl early.
@@ -774,7 +785,7 @@ async function runPackJob(
   const jobStatus =
     completedCount === 0 ? 'failed' : completedCount < results.length ? 'partial' : 'completed';
 
-  trackQuests(userId, [{ questId: 'first_studio_pack' }]);
+  if (completedCount > 0) trackQuests(userId, [{ questId: 'first_studio_pack' }]);
 
   await studioJobsCol()
     .doc(jobId)
