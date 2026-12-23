@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { Cpu } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { useWalletAuth } from '@/lib/wallet-auth';
+import { GPU_WINDOWS_URL, gpuAppUpdate } from '@/lib/gpu-download';
 import { trpcClient } from '@/utils/trpc';
 
 type Gpu = Awaited<ReturnType<typeof trpcClient.gpu.list.query>>[number];
@@ -51,6 +52,15 @@ export function GpuStatus() {
                   <p className="text-sm font-medium truncate">{gpu.name}</p>
                   {gpu.gpuName && (
                     <p className="text-xs text-muted-foreground truncate">{gpu.gpuName}</p>
+                  )}
+                  {gpuAppUpdate(gpu.version) === 'needed' && (
+                    <a
+                      href={GPU_WINDOWS_URL}
+                      rel="noopener"
+                      className="text-xs text-amber-400 underline"
+                    >
+                      Update the LOAR GPU app
+                    </a>
                   )}
                 </div>
                 <p className="flex items-center gap-2 text-sm text-right">

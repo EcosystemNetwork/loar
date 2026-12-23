@@ -232,6 +232,8 @@ export function createGpuStore(db: Firestore) {
         name: d.name as string,
         gpuName: (d.gpuName ?? null) as string | null,
         vramMb: (d.vramMb ?? null) as number | null,
+        /** "desktop-0.1.2" from the app; a bare number from the CLI or apps before 0.1.2. */
+        version: (d.version ?? null) as string | null,
         workflows: (d.workflows ?? []) as GpuWorkflow[],
         online: seen > Date.now() - ONLINE_WINDOW_MS,
         shared: d.shared === true,

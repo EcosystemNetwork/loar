@@ -165,7 +165,8 @@ const worker = new Worker({
       if (clip) clip.percent = Math.round(f * 100);
       push();
     }),
-  runAgent: startGpu,
+  // The site compares this with the newest release to say when to update.
+  runAgent: (cfg, o) => startGpu(cfg, { ...o, version: `desktop-${app.getVersion()}` }),
   onChange: (w) => {
     if (w.state !== 'rendering') clip = null;
     else if (work.state !== 'rendering') clip = { percent: 0, startedAt: Date.now() };
