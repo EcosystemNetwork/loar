@@ -37,7 +37,6 @@ import {
   markProviderHealthy,
 } from '../../services/video-models';
 import { trackQuests, trackModelUsage } from '../../services/quest-tracker';
-import { FieldValue } from 'firebase-admin/firestore';
 import { createAttachment } from '../media/media.handlers';
 import { logFailedRefund } from '../../lib/refund-audit';
 import { clampMinCreditsPerGen } from '../../lib/generation-credits';
