@@ -159,6 +159,8 @@ import {
 } from 'lucide-react';
 import { ModelSelector } from '@/components/ModelSelector';
 import { VoiceModifyPanel } from '@/components/editing/VoiceModifyPanel';
+import { SpeakPromptButton } from '@/components/voice/SpeakPromptButton';
+import { VoiceTierSelector, type VoiceTier } from '@/components/voice/VoiceTierSelector';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { resolveIpfsUrl } from '@/utils/ipfs-url';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
@@ -281,11 +283,13 @@ function PromptSurface({
   toolbar,
   action,
   onDrop,
+  onSpeakTranscript,
 }: {
   children: React.ReactNode;
   toolbar?: React.ReactNode;
   action?: React.ReactNode;
   onDrop?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onSpeakTranscript?: (text: string) => void;
 }) {
   return (
     <div
@@ -294,9 +298,12 @@ function PromptSurface({
       className="rounded-2xl border border-border bg-background/70 transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/15"
     >
       {children}
-      {(toolbar || action) && (
+      {(toolbar || action || onSpeakTranscript) && (
         <div className="flex flex-wrap items-center gap-2 px-3 pb-3 pt-1">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">{toolbar}</div>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            {onSpeakTranscript && <SpeakPromptButton onTranscript={onSpeakTranscript} />}
+            {toolbar}
+          </div>
           {action}
         </div>
       )}
@@ -584,6 +591,7 @@ export function GenerateConsole({
 
   // Voice / audio / talking-scene state
   const [voiceMode, setVoiceMode] = useState<'tts' | 'sfx'>('tts');
+  const [voiceTier, setVoiceTier] = useState<VoiceTier>('standard');
   const [voiceId, setVoiceId] = useState<string>('');
   const [sfxDuration, setSfxDuration] = useState<number>(5);
   const [audioDuration, setAudioDuration] = useState<number>(15);
@@ -597,16 +605,32 @@ export function GenerateConsole({
   const [talkingMotion, setTalkingMotion] = useState<string>('');
   const [talkingDuration, setTalkingDuration] = useState<number>(6);
 
+  const { data: voiceCaps } = useQuery({
+    queryKey: ['voice-capabilities'],
+    queryFn: () => trpcClient.voice.capabilities.query(),
+    enabled: isAuthenticated,
+    staleTime: 60 * 1000,
+  });
   const { data: voicesList } = useQuery({
-    queryKey: ['sandbox-voices'],
-    queryFn: () => trpcClient.voice.listVoices.query(),
+    queryKey: ['sandbox-voices', voiceTier],
+    queryFn: () => trpcClient.voice.listVoices.query({ tier: voiceTier }),
     enabled: isAuthenticated && (mode === 'voice' || mode === 'talking'),
     staleTime: 5 * 60 * 1000,
   });
+  const voiceTierInitRef = useRef(false);
+  React.useEffect(() => {
+    if (!voiceTierInitRef.current && voiceCaps?.defaultTier) {
+      setVoiceTier(voiceCaps.defaultTier);
+      voiceTierInitRef.current = true;
+    }
+  }, [voiceCaps?.defaultTier]);
   // Pick a sane default voice once the list loads.
   React.useEffect(() => {
-    if (!voiceId && Array.isArray(voicesList) && voicesList.length > 0) {
-      setVoiceId((voicesList[0] as any).voice_id || (voicesList[0] as any).id || '');
+    if (Array.isArray(voicesList) && voicesList.length > 0) {
+      const ids = voicesList.map((v: any) => v.voice_id || v.id);
+      if (!voiceId || !ids.includes(voiceId)) {
+        setVoiceId(ids[0] || '');
+      }
     }
   }, [voicesList, voiceId]);
 
@@ -638,6 +662,32 @@ export function GenerateConsole({
     (v: string | ((cur: string) => string)) => setPromptFor(promptKeyRef.current, v),
     [setPromptFor]
   );
+  const appendSpokenPrompt = useCallback(
+    (text: string) => {
+      setPrompt((cur) => (cur.trim() ? `${cur.trim()} ${text}` : text));
+    },
+    [setPrompt]
+  );
+  const { data: standardCost } = useQuery({
+    queryKey: ['voice-cost', 'standard', prompt.length],
+    queryFn: () =>
+      trpcClient.voice.estimateCost.query({
+        type: 'tts',
+        tier: 'standard',
+        characterCount: Math.max(1, prompt.length),
+      }),
+    enabled: mode === 'voice' && voiceMode === 'tts',
+  });
+  const { data: proCost } = useQuery({
+    queryKey: ['voice-cost', 'pro', prompt.length],
+    queryFn: () =>
+      trpcClient.voice.estimateCost.query({
+        type: 'tts',
+        tier: 'pro',
+        characterCount: Math.max(1, prompt.length),
+      }),
+    enabled: mode === 'voice' && voiceMode === 'tts',
+  });
   type EntityResult = {
     id: string;
     kind: WorldKind;
@@ -1078,7 +1128,7 @@ export function GenerateConsole({
   const runVoiceGen = useCallback(
     async (
       text: string,
-      opts: { voiceId: string; flavor: 'tts' | 'sfx'; sfxDurationSec?: number }
+      opts: { voiceId: string; flavor: 'tts' | 'sfx'; sfxDurationSec?: number; tier?: VoiceTier }
     ) => {
       if (!generationEnabled) {
         toast.error('AI generation is temporarily disabled. Please check back soon.');
@@ -1105,6 +1155,7 @@ export function GenerateConsole({
           const r: any = await trpcClient.voice.synthesize.mutate({
             text,
             voiceId: opts.voiceId,
+            tier: opts.tier ?? 'standard',
           });
           outUrl = r?.audioUrl ?? null;
           if (!outUrl) throw new Error('TTS returned no audio (try again)');
@@ -2610,6 +2661,7 @@ export function GenerateConsole({
                         className="h-10 rounded-xl text-sm"
                       />
                       <PromptSurface
+                        onSpeakTranscript={appendSpokenPrompt}
                         toolbar={
                           <div className="min-w-[180px] max-w-[260px] flex-1">
                             <ModelSelector
@@ -2717,6 +2769,7 @@ export function GenerateConsole({
                     <>
                       <PromptSurface
                         onDrop={onRefDrop}
+                        onSpeakTranscript={appendSpokenPrompt}
                         toolbar={
                           <>
                             {referenceImage
@@ -3113,13 +3166,24 @@ export function GenerateConsole({
                         value={voiceMode}
                         onChange={setVoiceMode}
                       />
+                      {voiceMode === 'tts' && (
+                        <VoiceTierSelector
+                          value={voiceTier}
+                          onChange={setVoiceTier}
+                          standardCredits={standardCost?.credits}
+                          proCredits={proCost?.credits}
+                          deepgramAvailable={voiceCaps?.deepgram}
+                          elevenLabsAvailable={voiceCaps?.elevenlabs}
+                        />
+                      )}
                       <PromptSurface
+                        onSpeakTranscript={appendSpokenPrompt}
                         toolbar={
                           voiceMode === 'tts' ? (
                             Array.isArray(voicesList) && voicesList.length === 0 ? (
                               <p className="text-[11px] text-destructive">
-                                No voices available — ElevenLabs is not configured on the server.
-                                Set ELEVENLABS_API_KEY to enable TTS.
+                                No voices available — set DEEPGRAM_API_KEY for Standard voice or add
+                                an ElevenLabs key for Pro Voice.
                               </p>
                             ) : (
                               <Select value={voiceId} onValueChange={setVoiceId}>
@@ -3168,6 +3232,7 @@ export function GenerateConsole({
                                 voiceId,
                                 flavor: voiceMode,
                                 sfxDurationSec: voiceMode === 'sfx' ? sfxDuration : undefined,
+                                tier: voiceTier,
                               });
                               setPrompt('');
                             }}
@@ -3195,6 +3260,7 @@ export function GenerateConsole({
                   {!worldKind && mode === 'audio' && (
                     <div className="flex flex-col gap-4">
                       <PromptSurface
+                        onSpeakTranscript={appendSpokenPrompt}
                         toolbar={
                           <>
                             <label className="flex min-w-[180px] flex-1 items-center gap-2 text-xs text-muted-foreground">
@@ -3260,6 +3326,7 @@ export function GenerateConsole({
                       />
                       <PromptSurface
                         onDrop={threedMode === 'image' ? onRefDrop : undefined}
+                        onSpeakTranscript={appendSpokenPrompt}
                         toolbar={
                           <>
                             {threedMode === 'image' &&
@@ -3408,6 +3475,11 @@ export function GenerateConsole({
                       )}
                       <div className="flex min-w-0 flex-col gap-3">
                         <PromptSurface
+                          onSpeakTranscript={(text) =>
+                            setTalkingDialogue((cur) =>
+                              cur.trim() ? `${cur.trim()} ${text}` : text
+                            )
+                          }
                           toolbar={
                             Array.isArray(voicesList) && voicesList.length === 0 ? (
                               <p className="text-[11px] text-destructive">

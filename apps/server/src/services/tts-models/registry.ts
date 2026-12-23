@@ -395,7 +395,7 @@ export const TTS_MODELS: TtsModelConfig[] = [
     isEnabled: true,
     isVisibleToUsers: true,
     allowedPlans: [],
-    serverPoolAvailable: false,
+    serverPoolAvailable: true,
     tags: ['tts', 'deepgram', 'aura', 'realtime', 'voice-agent'],
     bestFor: 'Voice-agent + realtime use cases with deep voice library',
   },

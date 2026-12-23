@@ -254,4 +254,40 @@ contract StructuralDeedTest is Test {
         assertEq(children[0], 2);
         assertEq(children[1], 3);
     }
+
+    // ---- W2: parent must exist and belong to (or approve) the caller ----
+
+    function test_mintDeed_revert_nonexistentParent() public {
+        // An unminted id reads as a zeroed Deed (universe 0, layer DOMAIN),
+        // which used to pass the parent checks for universe 0.
+        universeManager.setOwner(0, alice);
+        vm.prank(alice);
+        vm.expectRevert(StructuralDeed.InvalidParent.selector);
+        deed.mintDeed{value: 0.005 ether}(0, StructuralDeed.Layer.REALM, "R", CONTENT, 999, URI);
+    }
+
+    function test_mintDeed_revert_parentOwnedBySomeoneElse() public {
+        address bob = makeAddr("bob");
+        vm.prank(alice);
+        uint256 domainId = deed.mintDeed{value: 0.001 ether}(
+            UNIVERSE_ID, StructuralDeed.Layer.DOMAIN, "D1", keccak256("d1"), 0, URI
+        );
+        vm.prank(alice);
+        deed.transferFrom(alice, bob, domainId);
+
+        // Alice still owns the universe but no longer owns the domain.
+        vm.prank(alice);
+        vm.expectRevert(StructuralDeed.NotParentOwner.selector);
+        deed.mintDeed{value: 0.005 ether}(
+            UNIVERSE_ID, StructuralDeed.Layer.REALM, "R1", keccak256("r1"), domainId, URI
+        );
+
+        // With the parent owner's approval the mint goes through.
+        vm.prank(bob);
+        deed.approve(alice, domainId);
+        vm.prank(alice);
+        deed.mintDeed{value: 0.005 ether}(
+            UNIVERSE_ID, StructuralDeed.Layer.REALM, "R1", keccak256("r1"), domainId, URI
+        );
+    }
 }

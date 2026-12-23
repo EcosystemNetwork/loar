@@ -53,5 +53,11 @@ export async function resolveProviderKey(userId: string, provider: string): Prom
 export function serverPoolAvailable(provider: ProviderId): boolean {
   const envVar = PROVIDER_REGISTRY[provider].serverPoolEnvVar;
   const v = process.env[envVar];
-  return !!(v && v.length > 0);
+  if (v && v.length > 0) return true;
+  // Deepgram historically used DEEPGRAM_SERVER_API_KEY; keep that alias.
+  if (provider === 'deepgram') {
+    const legacy = process.env.DEEPGRAM_SERVER_API_KEY;
+    return !!(legacy && legacy.length > 0);
+  }
+  return false;
 }

@@ -16,8 +16,10 @@
  *   2. Then increments the Redis counter (fast read path for caps).
  *
  * The Firestore aggregate remains the source of truth. Redis is a
- * fast-read cache that's hydrated lazily on first cap-check via SETNX
- * from the canonical Firestore total.
+ * fast-read cache hydrated from the canonical Firestore total by Lua
+ * scripts: a cold key is seeded (SET NX) before any increment can land, so
+ * an increment never creates a counter from 0 and concurrent hydrators all
+ * read back the same stored value.
  *
  * Storage is in **micro-dollars** (integers, 1e-6 USD) to avoid float drift
  * across many small INCRBY's. Whole cents would silently drop every
@@ -64,11 +66,6 @@ export function usdToMicros(usd: number): number {
   return Number.isFinite(usd) && usd > 0 ? Math.floor(usd * MICROS_PER_USD) : 0;
 }
 
-// Per-process memo of which keys have been hydrated from Firestore in
-// this runtime. Once hydrated, subsequent reads stay on the Redis hot
-// path. Reset on process restart — that's the intended scope.
-const hydrated = new Set<string>();
-
 async function readFirestoreAggregateMicros(scope: string, key: string): Promise<number> {
   if (!firebaseAvailable) return 0;
   let totalUsd = 0;
@@ -94,10 +91,39 @@ async function readFirestoreAggregateMicros(scope: string, key: string): Promise
   return Math.max(0, Math.round(totalUsd * MICROS_PER_USD));
 }
 
-const INCR_SCRIPT = `
+/**
+ * Increment only an already-hydrated counter. Returns nil when the key is
+ * missing: a bare INCRBY would create it from 0, after which the SET-NX
+ * hydration could never land and the day's Firestore total would be lost —
+ * the cap would silently reset to "this call only".
+ */
+const INCR_IF_EXISTS_SCRIPT = `
+  if redis.call('EXISTS', KEYS[1]) == 0 then return false end
   local v = redis.call('INCRBY', KEYS[1], ARGV[1])
   redis.call('EXPIRE', KEYS[1], ARGV[2])
   return v
+`;
+
+/**
+ * Cold-key increment. ARGV[1] is the Firestore total, which already includes
+ * this call (recordProviderCost commits Firestore before Redis), so a missing
+ * key is seeded with it; if another caller hydrated first, just add the cost.
+ * Concurrent cold writers can over-count one call — the safe direction.
+ */
+const SEED_OR_INCR_SCRIPT = `
+  if redis.call('EXISTS', KEYS[1]) == 0 then
+    redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[3])
+    return tonumber(ARGV[1])
+  end
+  local v = redis.call('INCRBY', KEYS[1], ARGV[2])
+  redis.call('EXPIRE', KEYS[1], ARGV[3])
+  return v
+`;
+
+/** Seed a missing counter, then return whatever value the key holds. */
+const HYDRATE_SCRIPT = `
+  redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2], 'NX')
+  return redis.call('GET', KEYS[1])
 `;
 
 /**
@@ -115,7 +141,17 @@ export async function incrementRedisSpend(
   if (micros <= 0) return;
   const k = spendKey(scope, key);
   try {
-    await client.eval(INCR_SCRIPT, 1, k, String(micros), String(KEY_TTL_SEC));
+    const v = await client.eval(INCR_IF_EXISTS_SCRIPT, 1, k, String(micros), String(KEY_TTL_SEC));
+    if (v !== null && v !== undefined) return;
+    const base = await readFirestoreAggregateMicros(scope, key);
+    await client.eval(
+      SEED_OR_INCR_SCRIPT,
+      1,
+      k,
+      String(Math.max(base, micros)),
+      String(micros),
+      String(KEY_TTL_SEC)
+    );
   } catch (err) {
     // Best-effort — the Firestore aggregate write is authoritative.
     console.warn('[redis-spend] increment failed:', (err as Error).message);
@@ -125,7 +161,8 @@ export async function incrementRedisSpend(
 /**
  * Read the daily spend in USD for (scope, key). Returns:
  *   - the Redis counter's value (in USD) when Redis is available
- *   - hydrates from Firestore on first cache miss per (key, runtime)
+ *   - on a cold key, hydrates from Firestore atomically and returns the
+ *     value Redis actually holds (never a per-process "assume 0")
  *   - `null` when Redis is unavailable (caller falls back to Firestore)
  */
 export async function readRedisSpend(scope: string, key: string): Promise<number | null> {
@@ -135,20 +172,13 @@ export async function readRedisSpend(scope: string, key: string): Promise<number
   try {
     const raw = await client.get(k);
     if (raw !== null) return Number(raw) / MICROS_PER_USD;
-    // Cold counter — hydrate atomically. SETNX guarantees only one
-    // hydration write wins; concurrent callers all converge to the same
-    // value because they all read the same Firestore total.
-    if (hydrated.has(k)) return 0; // already hydrated to zero in this runtime
-    hydrated.add(k);
+    // Cold counter. Every concurrent reader hydrates through the same
+    // SET-NX-then-GET script, so they all return the stored value — the
+    // winner's seed plus any increments that landed meanwhile.
     const micros = await readFirestoreAggregateMicros(scope, key);
-    try {
-      // ioredis: set(key, value, 'EX', seconds, 'NX')
-      await client.set(k, String(micros), 'EX', KEY_TTL_SEC, 'NX');
-    } catch {
-      // Race or transient — treat as zero this read; next read will see
-      // the value some other instance wrote.
-    }
-    return micros / MICROS_PER_USD;
+    const stored = await client.eval(HYDRATE_SCRIPT, 1, k, String(micros), String(KEY_TTL_SEC));
+    const value = stored === null || stored === undefined ? micros : Number(stored);
+    return (Number.isFinite(value) ? value : micros) / MICROS_PER_USD;
   } catch (err) {
     console.warn('[redis-spend] read failed, returning null for fallback:', (err as Error).message);
     return null;

@@ -16,6 +16,7 @@
 import { db, firebaseAvailable } from './firebase';
 import { captureServerEvent } from './analytics';
 import { grantCreditsInTxn } from '../routers/credits/credits.routes';
+import { trackQuests } from '../services/quest-tracker';
 
 /**
  * One-time signup bonus granted on first login.
@@ -107,6 +108,10 @@ export async function recordLogin(input: RecordLoginInput): Promise<RecordLoginR
     });
     return true;
   });
+
+  // Every login, not only the first: wallets that signed up before the
+  // quest existed still get it. Never throws.
+  trackQuests(address, [{ questId: 'first_connect' }]);
 
   if (!isNewUser) return { ok: true, newUser: false, creditsGranted: 0 };
 

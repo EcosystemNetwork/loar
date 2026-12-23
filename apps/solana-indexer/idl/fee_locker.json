@@ -212,6 +212,101 @@
       "args": []
     },
     {
+      "name": "claim_to",
+      "docs": [
+        "W2: claim part of the balance to any token account of `mint` the",
+        "owner chooses (a different wallet, a multisig vault, …). Lets an",
+        "owner drain what the vault can pay without an all-or-nothing claim,",
+        "and pay a recipient whose ATA they don't control."
+      ],
+      "discriminator": [111, 34, 225, 195, 66, 4, 242, 165],
+      "accounts": [
+        {
+          "name": "fee_owner",
+          "signer": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault_authority",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [102, 101, 101, 95, 118, 97, 117, 108, 116]
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_ata",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "vault_authority"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140, 151, 37, 143, 78, 36, 137, 241, 187, 61, 16, 41, 20, 142, 13, 131, 11, 90, 19,
+                153, 218, 255, 16, 132, 4, 142, 123, 216, 219, 233, 248, 89
+              ]
+            }
+          }
+        },
+        {
+          "name": "destination",
+          "docs": ["Any token account of `mint`, chosen by the owner."],
+          "writable": true
+        },
+        {
+          "name": "fee_balance",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [102, 101, 101, 95, 98, 97, 108, 97, 110, 99, 101]
+              },
+              {
+                "kind": "account",
+                "path": "fee_owner"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "close_depositor",
       "docs": [
         "Admin closes an *already-inactive* Depositor PDA and reclaims the",
@@ -703,6 +798,16 @@
       "code": 6010,
       "name": "NotPaused",
       "msg": "Cannot unpause: not paused"
+    },
+    {
+      "code": 6011,
+      "name": "InsufficientBalance",
+      "msg": "Claim amount exceeds the fee balance"
+    },
+    {
+      "code": 6012,
+      "name": "InvalidDestination",
+      "msg": "Destination cannot be the vault"
     }
   ],
   "types": [

@@ -12,7 +12,7 @@
  *
  * The active tab lives in `?tab=` so links (and the gate modal) can deep-link.
  */
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useNavigate, redirect } from '@tanstack/react-router';
 import { z } from 'zod';
 import { Bot, KeyRound, ShieldCheck } from 'lucide-react';
 import { useWalletAuth } from '@/lib/wallet-auth';
@@ -23,6 +23,13 @@ import { ApiKeyManager } from '@/components/agents/ApiKeyManager';
 import { ProviderKeysPanel } from '@/components/settings/ProviderKeysPanel';
 
 export const Route = createFileRoute('/settings/api-keys')({
+  // Signed-out visitors go to sign-in, as /dashboard does, instead of an
+  // empty page that fires 401 queries.
+  beforeLoad: ({ context }) => {
+    if (!context.hasSession()) {
+      throw redirect({ to: '/login', search: { redirect: '/settings/api-keys' } });
+    }
+  },
   validateSearch: z.object({
     tab: z.enum(['providers', 'agents']).optional().catch(undefined),
   }),

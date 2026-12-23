@@ -316,7 +316,11 @@
       "docs": [
         "Subscribe (or extend) to a tier. Pays `months × price_per_month`",
         "lamports; platform fee goes to `platform` wallet, remainder to",
-        "the universe creator."
+        "the universe creator.",
+        "",
+        "`max_total_lamports` is the most the subscriber agreed to pay. The",
+        "creator can reprice a tier at any time (up to 100 SOL/month), so a",
+        "`configure_tier` landing first must not charge more than was signed."
       ],
       "discriminator": [254, 28, 191, 138, 156, 179, 183, 53],
       "accounts": [
@@ -392,6 +396,10 @@
         {
           "name": "months",
           "type": "u8"
+        },
+        {
+          "name": "max_total_lamports",
+          "type": "u64"
         }
       ]
     },
@@ -642,6 +650,11 @@
       "code": 6017,
       "name": "NotPaused",
       "msg": "Cannot unpause: not paused"
+    },
+    {
+      "code": 6018,
+      "name": "PriceAboveMax",
+      "msg": "Total price exceeds the caller's max_total_lamports"
     }
   ],
   "types": [

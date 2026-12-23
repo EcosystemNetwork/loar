@@ -115,4 +115,128 @@ contract LaunchpadStakingSecurityTest is Test {
         assertEq(staking.maxRewardBpsPerDistribution(), 500);
         vm.stopPrank();
     }
+
+    // ── W2: guard seeded at deploy; dust and small-pool math ──
+
+    address bob = makeAddr("bob");
+
+    function _fundDistributor() internal {
+        loar.mint(owner, 1_000_000e18);
+        vm.prank(owner);
+        loar.approve(address(staking), type(uint256).max);
+    }
+
+    function test_w2_distributionGuardSeededOnDeploy() public view {
+        assertEq(staking.minDistributionInterval(), staking.DEFAULT_DISTRIBUTION_INTERVAL());
+        assertEq(staking.maxRewardBpsPerDistribution(), staking.DEFAULT_MAX_REWARD_BPS());
+    }
+
+    function test_w2_initializeGuardV2_noopAfterSeed() public {
+        vm.prank(owner);
+        staking.setDistributionGuard(500, 200);
+        vm.prank(owner);
+        staking.initializeDistributionGuardV2();
+        assertEq(staking.minDistributionInterval(), 500);
+        assertEq(staking.maxRewardBpsPerDistribution(), 200);
+    }
+
+    function test_w2_cooldownAppliesFromDeploy() public {
+        _fundDistributor();
+        vm.prank(alice);
+        staking.stakeInUniverse(1, 1_000e18);
+        vm.prank(owner);
+        staking.distributeUniverseReward(1, 1e18);
+        vm.roll(block.number + 1);
+        vm.prank(owner);
+        vm.expectRevert(LaunchpadStaking.DistributionTooSoon.selector);
+        staking.distributeUniverseReward(1, 1e18);
+    }
+
+    function test_w2_oneWeiPoolRoutesToTreasury() public {
+        _fundDistributor();
+        vm.prank(alice);
+        staking.stakeInUniverse(1, 1);
+
+        uint256 tBefore = loar.balanceOf(owner); // treasury == owner in setUp
+        vm.prank(owner);
+        staking.distributeUniverseReward(1, 1e18);
+        // Sent to treasury (owner), not booked against a 1 wei denominator.
+        assertEq(loar.balanceOf(owner), tBefore);
+        (, uint256 acc,) = staking.universePools(1);
+        assertEq(acc, 0);
+    }
+
+    function test_w2_zeroAmountDistributionReverts() public {
+        vm.prank(owner);
+        vm.expectRevert(LaunchpadStaking.ZeroAmount.selector);
+        staking.distributeUniverseReward(1, 0);
+    }
+
+    function test_w2_oneWeiRewardIsCarriedNotLost() public {
+        _fundDistributor();
+        // 3e18 staked: 1 wei * 1e18 / 3e18 rounds to 0 per share.
+        vm.prank(alice);
+        staking.stakeInUniverse(1, 3e18);
+
+        vm.prank(owner);
+        staking.distributeUniverseReward(1, 1);
+        assertEq(staking.rewardDust(1), 1);
+        (, uint256 acc,) = staking.universePools(1);
+        assertEq(acc, 0);
+
+        vm.roll(block.number + staking.minDistributionInterval());
+        vm.prank(owner);
+        staking.distributeUniverseReward(1, 2);
+        assertEq(staking.rewardDust(1), 0);
+        assertEq(staking.pendingUniverseReward(alice, 1), 3);
+    }
+
+    /// Rewards booked to stakers plus carried dust always equal what was
+    /// distributed, and claims never exceed it.
+    function testFuzz_w2_distributionConservesValue(
+        uint96 stakeA,
+        uint96 stakeB,
+        uint64 r1,
+        uint64 r2
+    ) public {
+        _fundDistributor();
+        loar.mint(bob, 2_000_000e18);
+        vm.prank(bob);
+        loar.approve(address(staking), type(uint256).max);
+
+        uint256 a = bound(stakeA, 1, 1_000_000e18);
+        uint256 b = bound(stakeB, 1, 1_000_000e18);
+        vm.prank(alice);
+        staking.stakeInUniverse(1, a);
+        vm.prank(bob);
+        staking.stakeInUniverse(1, b);
+
+        uint256 total = a + b;
+        uint256 cap = (total * staking.maxRewardBpsPerDistribution()) / 10_000;
+        uint256 x1 = bound(r1, 1, cap > 1 ? cap : 1);
+        uint256 x2 = bound(r2, 1, cap > 1 ? cap : 1);
+
+        uint256 distributed;
+        vm.prank(owner);
+        staking.distributeUniverseReward(1, x1);
+        if (total >= staking.MIN_REWARD_POOL_STAKE()) distributed += x1;
+        vm.roll(block.number + staking.minDistributionInterval());
+        vm.prank(owner);
+        staking.distributeUniverseReward(1, x2);
+        if (total >= staking.MIN_REWARD_POOL_STAKE()) distributed += x2;
+
+        uint256 owed =
+            staking.pendingUniverseReward(alice, 1) + staking.pendingUniverseReward(bob, 1);
+        // Entitlement plus carried dust never exceeds what was funded, and
+        // the rounding loss is at most 1 wei per distribution.
+        assertLe(owed + staking.rewardDust(1), distributed);
+        if (total >= staking.MIN_REWARD_POOL_STAKE()) {
+            (, uint256 acc,) = staking.universePools(1);
+            uint256 booked = (acc * total) / 1e18;
+            assertLe(booked + staking.rewardDust(1), distributed);
+            assertGe(booked + staking.rewardDust(1) + 2, distributed);
+        }
+        // Everything staked or owed is held by the contract.
+        assertGe(loar.balanceOf(address(staking)), total + owed);
+    }
 }

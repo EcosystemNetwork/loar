@@ -191,6 +191,10 @@ contract CharacterNFT is
         returns (uint256 tokenId)
     {
         if (!characterActive[characterId]) revert CharacterNotActive();
+        // Live RightsRegistry check: a freeze after listing must stop sales.
+        if (!rightsRegistry.isMonetizable(characters[characterId].visualHash)) {
+            revert ContentNotMonetizable();
+        }
         uint256 maxSup = characterMaxSupply[characterId];
         // maxSupply 0 is documented as 1-of-1. The creator mint already took that edition.
         if (maxSup == 0 || characterMinted[characterId] >= maxSup) revert CharacterExists();
@@ -235,6 +239,10 @@ contract CharacterNFT is
     {
         require(msg.sender == platform, "Only platform");
         Character storage c = characters[characterId];
+        // A frozen character earns no appearance royalties.
+        if (msg.value > 0 && !rightsRegistry.isMonetizable(c.visualHash)) {
+            revert ContentNotMonetizable();
+        }
         c.appearanceCount++;
         c.accumulatedRoyalties += msg.value;
 

@@ -11,3 +11,8 @@ ce76696655aeec708b555c85b4e3d4fdfd27deb7:apps/mcp/test/sse-auth.test.ts:generic-
 # with the test-only platform key "vector-platform-secret". Not a credential.
 8268084f03f45480ff4ba08d421fa0ad52a99dff:packages/universe-sdk-python/tests/test_client.py:generic-api-key:29
 8268084f03f45480ff4ba08d421fa0ad52a99dff:packages/universe-sdk-csharp/Loar.Universe.Tests/Program.cs:generic-api-key:77
+
+# Placeholder idempotency token in the MCP asset-pack allowlist test
+# (tok_1234567890abcdef). Test fixture, not a credential.
+740f1ae92f3c688f3a2ef0ad1af492726a55f6ce:apps/mcp/test/tools.test.ts:generic-api-key:193
+740f1ae92f3c688f3a2ef0ad1af492726a55f6ce:apps/mcp/test/tools.test.ts:generic-api-key:204

@@ -66,6 +66,7 @@ const mockDb = {
       set: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
+      create: vi.fn(),
     })
   ),
 };

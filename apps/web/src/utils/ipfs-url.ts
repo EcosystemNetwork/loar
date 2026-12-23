@@ -215,19 +215,27 @@ const PUBLIC_FALLBACK_GATEWAYS = [
 // hang 20s+ before failing. `raceIpfsGateways` only upgrades away from that
 // after a 2.5s timeout, and on timeout falls right back to `ipfs.io`.
 //
-// Instead: fetch the gateway base + token once per session from
+// Instead: fetch the gateway base once per session from
 // `/api/ipfs/gateway-config` (primeIpfsGatewayConfig, called at app boot),
 // cache it in localStorage for an instant warm start on repeat visits, and
-// use it as the *primary* synchronous candidate. The token is no more
-// exposed than `/api/ipfs/resolve` already makes it (that endpoint bakes it
-// into every media URL it returns).
-type DedicatedGatewayConfig = { base: string; host: string; token: string };
-const DEDICATED_CFG_LS_KEY = 'loar:ipfs-gateway-config:v1';
+// use it as the *primary* synchronous candidate. For a dedicated gateway the
+// base is the server's `/api/ipfs/proxy`, which adds the gateway token
+// server-side: the token is never returned to, composed by, or stored in the
+// browser.
+type DedicatedGatewayConfig = { base: string; host: string };
+const DEDICATED_CFG_LS_KEY = 'loar:ipfs-gateway-config:v2';
+// v1 cached the raw PINATA_GATEWAY_TOKEN in plaintext localStorage — purge it.
+try {
+  localStorage.removeItem('loar:ipfs-gateway-config:v1');
+} catch {
+  /* no storage (SSR / private mode) */
+}
 
 function normalizeDedicatedConfig(input: unknown): DedicatedGatewayConfig | null {
   if (!input || typeof input !== 'object') return null;
-  const { base, host, token } = input as Record<string, unknown>;
+  const { base, host, isDedicated } = input as Record<string, unknown>;
   if (typeof base !== 'string' || typeof host !== 'string' || !host) return null;
+  if (isDedicated === false) return null;
   // Accept the literal `.mypinata.cloud` subdomain OR any other host the
   // server reports (a custom domain fronting the dedicated gateway, e.g.
   // `media.loar.fun` — see ipfs.ts's PINATA_GATEWAY_URL). The server only
@@ -242,7 +250,7 @@ function normalizeDedicatedConfig(input: unknown): DedicatedGatewayConfig | null
   } catch {
     return null;
   }
-  return { base: trimmedBase, host, token: typeof token === 'string' ? token : '' };
+  return { base: trimmedBase, host };
 }
 
 function readCachedDedicatedConfig(): DedicatedGatewayConfig | null {
@@ -298,7 +306,6 @@ function composeDedicatedUrl(cidPath: string): string | null {
   const [path, query] = cidPath.split('?');
   const params = new URLSearchParams(query || '');
   params.delete('pinataGatewayToken');
-  if (cfg.token) params.set('pinataGatewayToken', cfg.token);
   const qs = params.toString();
   return `${cfg.base}/ipfs/${path}${qs ? `?${qs}` : ''}`;
 }
@@ -734,6 +741,5 @@ export function getIpfsGatewayDebugInfo() {
     preferPublic: PREFER_PUBLIC,
     dedicatedConfigured: Boolean(dedicatedConfig),
     dedicatedHost: dedicatedConfig?.host ?? null,
-    dedicatedHasToken: Boolean(dedicatedConfig?.token),
   };
 }

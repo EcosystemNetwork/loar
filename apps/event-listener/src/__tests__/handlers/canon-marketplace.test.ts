@@ -3,6 +3,7 @@ import { Batcher, buildEnvelope } from '../../batcher';
 import { db } from '../../firestore';
 import { canonMarketplaceHandlers } from '../../handlers/canon-marketplace';
 import { chainId } from '../../rpc';
+import { mockDoc } from '../setup';
 
 const mockDb = db as any;
 
@@ -95,12 +96,23 @@ describe('CanonMarketplace handlers', () => {
       readContract
     );
 
-    await findHandler('SubmissionCreated').run(ctx);
-    await ctx.batcher.commit();
+    mockDb.runTransaction.mockImplementationOnce(async (fn: any) => {
+      const tx = {
+        get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+        set: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
+        create: vi.fn(),
+      };
+      await fn(tx);
+      return tx;
+    });
 
-    const batch = mockDb.batch.mock.results[0]!.value;
-    const write = batch._ops.set[0];
-    expect(write.data).toMatchObject({
+    await findHandler('SubmissionCreated').run(ctx);
+
+    const tx = await mockDb.runTransaction.mock.results.at(-1)!.value;
+    const write = tx.set.mock.calls[0];
+    expect(write[1]).toMatchObject({
       id: '1',
       universeId: 42,
       universeToken: universeToken.toLowerCase(),
@@ -141,6 +153,14 @@ describe('CanonMarketplace handlers', () => {
 
   it('SubmissionAccepted marks the submission as accepted', async () => {
     const ctx = createCtx({ submissionId: 1n });
+    mockDoc.mockImplementationOnce(
+      (id: string) =>
+        ({
+          id,
+          path: `canonSubmissions/${id}`,
+          get: vi.fn().mockResolvedValue({ exists: true, data: () => ({}) }),
+        }) as any
+    );
 
     await findHandler('SubmissionAccepted').run(ctx);
     await ctx.batcher.commit();
@@ -148,5 +168,13 @@ describe('CanonMarketplace handlers', () => {
     const batch = mockDb.batch.mock.results[0]!.value;
     const update = batch._ops.update[0];
     expect(update.data).toMatchObject({ status: 2, finalizedAt: ctx.block.timestamp });
+  });
+
+  it('SubmissionAccepted for a submission never indexed does not fail the batch', async () => {
+    const ctx = createCtx({ submissionId: 999n });
+    await findHandler('SubmissionAccepted').run(ctx);
+    await expect(ctx.batcher.commit()).resolves.toBeUndefined();
+    const updates = mockDb.batch.mock.results.flatMap((r: any) => r.value._ops.update);
+    expect(updates).toHaveLength(0);
   });
 });

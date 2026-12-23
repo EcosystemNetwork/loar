@@ -64,9 +64,10 @@ import { geminiService } from '../../services/gemini';
 import { triggerCoverImageGenerationAsync } from '../../services/entity-cover-image';
 import { db } from '../../lib/firebase';
 import { getExcludedUniverseIds } from '../universes/universes.handlers';
-import { isUniverseExcluded } from '../../lib/universe-id';
+import { isUniverseExcluded, normalizeUniverseId } from '../../lib/universe-id';
 import { universeAddressSchema as universeAddress } from '../../lib/universe-address-schema';
 import { isUniverseAdmin } from '../../lib/safe-admin';
+import { trackQuests } from '../../services/quest-tracker';
 
 const entityKindSchema = z.enum(ENTITY_KINDS);
 
@@ -235,6 +236,25 @@ export const entitiesRouter = router({
           },
           ctx.user.uid
         );
+      }
+
+      trackQuests(ctx.user.uid, [
+        { questId: input.kind === 'person' ? 'first_character' : 'add_lore' },
+      ]);
+      if (input.universeAddress) {
+        // Collaborator: an entry in a universe the caller did not create
+        // (team member or multi-sig signer). Best-effort, off the hot path.
+        const caller = ctx.user.address.toLowerCase();
+        db.collection('cinematicUniverses')
+          .doc(normalizeUniverseId(input.universeAddress))
+          .get()
+          .then((u) => {
+            const owner = (u.data()?.creator as string | undefined)?.toLowerCase();
+            if (owner && owner !== caller) {
+              trackQuests(ctx.user.uid, [{ questId: 'collaborate' }]);
+            }
+          })
+          .catch(() => {});
       }
 
       return { success: true, ...result };

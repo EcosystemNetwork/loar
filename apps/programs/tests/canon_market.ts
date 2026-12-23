@@ -422,4 +422,95 @@ describe('canon_market', () => {
     expect(content.active).to.equal(true);
     expect(content.accepted).to.equal(false);
   });
+
+  async function attestContent(
+    content: Buffer,
+    creatorKey: PublicKey,
+    rightsType: object,
+    version: number
+  ) {
+    const rightsConfigPda = PublicKey.findProgramAddressSync(
+      [Buffer.from('rights_config')],
+      rightsProgram.programId
+    )[0];
+    await rightsProgram.methods
+      .setRightsViaAttestation(
+        [...content],
+        rightsType,
+        creatorKey,
+        [...Buffer.alloc(20, 0)],
+        new BN(version),
+        [...Buffer.alloc(32, 0)],
+        new BN(0)
+      )
+      .accountsPartial({
+        operator: rightsOperator.publicKey,
+        config: rightsConfigPda,
+        rights: rightsPdaFor(content),
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([rightsOperator])
+      .rpc();
+  }
+
+  async function submitContent(content: Buffer) {
+    const contentRecord = await program.account.contentCanon
+      .fetchNullable(contentPdaFor(content))
+      .catch(() => null);
+    const attempt = contentRecord?.attempts ?? 0;
+    const submissionPda = submissionPdaFor(content, attempt);
+    await program.methods
+      .submit([...content], Keypair.generate().publicKey)
+      .accountsPartial({
+        submitter: submitter.publicKey,
+        config: canonConfigPda,
+        universeAccount: universePda,
+        curve: curvePda,
+        rights: rightsPdaFor(content),
+        content: contentPdaFor(content),
+        submission: submissionPda,
+        voteVault: PublicKey.findProgramAddressSync(
+          [Buffer.from('canon_vote_vault'), submissionPda.toBuffer()],
+          program.programId
+        )[0],
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([submitter])
+      .rpc();
+    return submissionPda;
+  }
+
+  async function finalizeAccounts(content: Buffer, submissionPda: PublicKey) {
+    return {
+      submission: submissionPda,
+      content: contentPdaFor(content),
+      rights: rightsPdaFor(content),
+      treasury: treasury.publicKey,
+      config: canonConfigPda,
+    };
+  }
+
+  it('finalize still refuses to settle before the deadline after a freeze', async () => {
+    const frozenDuringVote = Buffer.alloc(32, 0xa1);
+    await attestContent(frozenDuringVote, submitter.publicKey, { original: {} }, 1);
+    const submissionPda = await submitContent(frozenDuringVote);
+
+    await attestContent(frozenDuringVote, submitter.publicKey, { frozen: {} }, 2);
+
+    // Anchor 0.31 resolves the rights PDA from IDL seeds when it is omitted,
+    // so the load-bearing assertion is that a freeze does not skip the
+    // deadline check or revert the still-active submission.
+    let beforeDeadline: unknown;
+    try {
+      await program.methods
+        .finalize()
+        .accountsPartial(await finalizeAccounts(frozenDuringVote, submissionPda))
+        .rpc();
+    } catch (e) {
+      beforeDeadline = e;
+    }
+    expect(String(beforeDeadline)).to.match(/VotingNotEnded/);
+    const sub = await program.account.submission.fetch(submissionPda);
+    expect(JSON.stringify(sub.state)).to.match(/active/i);
+  });
 });

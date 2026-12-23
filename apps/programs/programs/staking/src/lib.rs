@@ -684,18 +684,18 @@ pub struct Stake<'info> {
 pub struct Unstake<'info> {
     pub user: Signer<'info>,
     #[account(mut, seeds = [CONFIG_SEED], bump = config.bump)]
-    pub config: Account<'info, Config>,
+    pub config: Box<Account<'info, Config>>,
     #[account(
         address = config.loar_mint @ StakingError::MintMismatch,
     )]
-    pub loar_mint: InterfaceAccount<'info, Mint>,
+    pub loar_mint: Box<InterfaceAccount<'info, Mint>>,
     #[account(
         mut,
         seeds = [STAKE_INFO_SEED, user.key().as_ref()],
         bump = stake_info.bump,
         constraint = stake_info.user == user.key() @ StakingError::Unauthorized,
     )]
-    pub stake_info: Account<'info, StakeInfo>,
+    pub stake_info: Box<Account<'info, StakeInfo>>,
     /// CHECK: seed-derived
     #[account(seeds = [GLOBAL_VAULT_SEED], bump = config.global_vault_bump)]
     pub global_vault: UncheckedAccount<'info>,
@@ -705,14 +705,14 @@ pub struct Unstake<'info> {
         associated_token::authority = global_vault,
         associated_token::token_program = token_program,
     )]
-    pub global_vault_ata: InterfaceAccount<'info, TokenAccount>,
+    pub global_vault_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = user,
         associated_token::token_program = token_program,
     )]
-    pub user_loar_ata: InterfaceAccount<'info, TokenAccount>,
+    pub user_loar_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     /// Penalty destination ATA — must be owned by `config.liquidity_pool`
     /// (or `config.treasury` if LP is unset). Without this constraint a
     /// caller could direct the penalty to their own ATA, nullifying the
@@ -728,7 +728,7 @@ pub struct Unstake<'info> {
                 && penalty_destination_ata.owner == config.treasury)
         ) @ StakingError::WrongPenaltyDestination,
     )]
-    pub penalty_destination_ata: InterfaceAccount<'info, TokenAccount>,
+    pub penalty_destination_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     pub token_program: Interface<'info, TokenInterface>,
 }
 
@@ -790,15 +790,15 @@ pub struct StakeInUniverse<'info> {
 pub struct UnstakeFromUniverse<'info> {
     pub user: Signer<'info>,
     #[account(mut, seeds = [CONFIG_SEED], bump = config.bump)]
-    pub config: Account<'info, Config>,
+    pub config: Box<Account<'info, Config>>,
     #[account(address = config.loar_mint @ StakingError::MintMismatch)]
-    pub loar_mint: InterfaceAccount<'info, Mint>,
+    pub loar_mint: Box<InterfaceAccount<'info, Mint>>,
     #[account(
         mut,
         seeds = [UNIVERSE_POOL_SEED, universe.as_ref()],
         bump = universe_pool.bump,
     )]
-    pub universe_pool: Account<'info, UniversePool>,
+    pub universe_pool: Box<Account<'info, UniversePool>>,
     /// CHECK: seed-derived
     #[account(seeds = [UNIVERSE_VAULT_SEED, universe.as_ref()], bump = universe_pool.vault_bump)]
     pub universe_vault: UncheckedAccount<'info>,
@@ -808,7 +808,7 @@ pub struct UnstakeFromUniverse<'info> {
         associated_token::authority = universe_vault,
         associated_token::token_program = token_program,
     )]
-    pub universe_vault_ata: InterfaceAccount<'info, TokenAccount>,
+    pub universe_vault_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     #[account(
         mut,
         seeds = [UNIVERSE_STAKE_SEED, user.key().as_ref(), universe.as_ref()],
@@ -816,14 +816,14 @@ pub struct UnstakeFromUniverse<'info> {
         constraint = universe_stake.user == user.key() @ StakingError::Unauthorized,
         constraint = universe_stake.universe == universe @ StakingError::UniverseMismatch,
     )]
-    pub universe_stake: Account<'info, UniverseStake>,
+    pub universe_stake: Box<Account<'info, UniverseStake>>,
     #[account(
         mut,
         associated_token::mint = loar_mint,
         associated_token::authority = user,
         associated_token::token_program = token_program,
     )]
-    pub user_loar_ata: InterfaceAccount<'info, TokenAccount>,
+    pub user_loar_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     /// Penalty destination ATA — see `Unstake.penalty_destination_ata` for the
     /// rationale. Same constraint enforced here.
     #[account(
@@ -836,7 +836,7 @@ pub struct UnstakeFromUniverse<'info> {
                 && penalty_destination_ata.owner == config.treasury)
         ) @ StakingError::WrongPenaltyDestination,
     )]
-    pub penalty_destination_ata: InterfaceAccount<'info, TokenAccount>,
+    pub penalty_destination_ata: Box<InterfaceAccount<'info, TokenAccount>>,
     pub token_program: Interface<'info, TokenInterface>,
 }
 

@@ -1,7 +1,9 @@
 /**
- * /docs page: the in-app developer documentation. A single long page of
- * collapsible sections (overview, architecture, frontend, backend, contracts, ...)
- * built from the small Section / Code / CodeBlock / Table helpers below.
+ * /docs page: step-by-step user tutorials (from lib/tutorials.ts, with
+ * screenshots in public/docs/tutorials/) followed by the developer
+ * documentation. A single long page of collapsible sections (overview,
+ * architecture, frontend, backend, contracts, ...) built from the small
+ * Section / Code / CodeBlock / Table helpers below.
  */
 import { createFileRoute, Link } from '@tanstack/react-router';
 
@@ -25,8 +27,20 @@ import {
   Upload,
   Key,
   Network,
+  LogIn,
+  CirclePlay,
+  BookOpen,
+  KeyRound,
+  Sparkles,
+  UserPlus,
+  Coins,
+  Rocket,
+  Store,
+  Activity,
+  ArrowUpRight,
 } from 'lucide-react';
 import { BRAND } from '@/lib/brand';
+import { TUTORIALS, tutorialShotUrl, type Tutorial } from '@/lib/tutorials';
 
 export const Route = createFileRoute('/docs')({
   component: DocsPage,
@@ -143,6 +157,88 @@ function Table({ headers, rows }: { headers: string[]; rows: string[][] }) {
   );
 }
 
+const TUTORIAL_ICONS: Record<string, React.ElementType> = {
+  'tutorial-sign-in': LogIn,
+  'tutorial-watch': CirclePlay,
+  'tutorial-wiki': BookOpen,
+  'tutorial-provider-keys': KeyRound,
+  'tutorial-create-media': Sparkles,
+  'tutorial-create-world': UserPlus,
+  'tutorial-create-universe': Globe,
+  'tutorial-upload': Upload,
+  'tutorial-credits': Coins,
+  'tutorial-token': Rocket,
+  'tutorial-market': Store,
+  'tutorial-status': Activity,
+};
+
+function TutorialBody({ tutorial }: { tutorial: Tutorial }) {
+  return (
+    <>
+      <p className="text-foreground/90">{tutorial.summary}</p>
+      <ol className="space-y-6">
+        {tutorial.steps.map((step, i) => (
+          <li key={i} className="flex gap-4">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
+              {i + 1}
+            </span>
+            <div className="min-w-0 flex-1 space-y-3">
+              <p>{step.text}</p>
+              {step.shot && (
+                <a
+                  href={tutorialShotUrl(step.shot)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block overflow-hidden rounded-md border border-border hover:border-primary/50 transition-colors"
+                >
+                  <img
+                    src={tutorialShotUrl(step.shot)}
+                    alt={step.alt ?? ''}
+                    width={1280}
+                    height={800}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-auto w-full"
+                  />
+                </a>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+      {tutorial.tip && (
+        <p className="rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-foreground/90">
+          <strong className="text-primary">Tip:</strong> {tutorial.tip}
+        </p>
+      )}
+      <Link
+        to={tutorial.start}
+        className="inline-flex items-center gap-1 text-primary hover:underline"
+      >
+        Try it now <ArrowUpRight className="h-3.5 w-3.5" />
+      </Link>
+    </>
+  );
+}
+
+function NavAnchor({ id, label }: { id: string; label: string }) {
+  return (
+    <a
+      href={`#${id}`}
+      onClick={() => {
+        // Re-clicking the current hash fires no hashchange; re-dispatch so
+        // the section still opens and scrolls into view.
+        if (window.location.hash === `#${id}`) {
+          window.dispatchEvent(new HashChangeEvent('hashchange'));
+        }
+      }}
+      className="block px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-md transition-colors"
+    >
+      {label}
+    </a>
+  );
+}
+
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview' },
   { id: 'architecture', label: 'Architecture' },
@@ -172,23 +268,16 @@ function DocsPage() {
         <aside className="hidden lg:block w-56 shrink-0">
           <nav className="sticky top-24 space-y-1">
             <p className="text-xs font-semibold uppercase text-muted-foreground mb-3 tracking-wider">
+              Tutorials
+            </p>
+            {TUTORIALS.map((t) => (
+              <NavAnchor key={t.id} id={t.id} label={t.title} />
+            ))}
+            <p className="text-xs font-semibold uppercase text-muted-foreground mt-6 mb-3 tracking-wider">
               Documentation
             </p>
             {NAV_ITEMS.map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                onClick={() => {
-                  // Re-clicking the current hash fires no hashchange; re-dispatch so
-                  // the section still opens and scrolls into view.
-                  if (window.location.hash === `#${item.id}`) {
-                    window.dispatchEvent(new HashChangeEvent('hashchange'));
-                  }
-                }}
-                className="block px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 rounded-md transition-colors"
-              >
-                {item.label}
-              </a>
+              <NavAnchor key={item.id} id={item.id} label={item.label} />
             ))}
           </nav>
         </aside>
@@ -198,9 +287,45 @@ function DocsPage() {
           <div className="mb-8">
             <h1 className="text-3xl font-bold mb-2">LOAR Documentation</h1>
             <p className="text-muted-foreground">
-              Complete technical documentation for LOAR, the AI cinematic universe studio.
+              Step-by-step tutorials for using LOAR, the AI cinematic universe studio, followed by
+              the complete technical documentation.
             </p>
           </div>
+
+          {/* Tutorials */}
+          <h2 id="tutorials" className="text-xl font-semibold scroll-mt-20">
+            Tutorials
+          </h2>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {TUTORIALS.map((t) => {
+              const Icon = TUTORIAL_ICONS[t.id] ?? BookOpen;
+              return (
+                <a
+                  key={t.id}
+                  href={`#${t.id}`}
+                  onClick={() => {
+                    if (window.location.hash === `#${t.id}`) {
+                      window.dispatchEvent(new HashChangeEvent('hashchange'));
+                    }
+                  }}
+                  className="flex gap-3 rounded-md border border-border bg-card/50 p-3 hover:border-primary/50 transition-colors"
+                >
+                  <Icon className="h-5 w-5 shrink-0 text-primary mt-0.5" />
+                  <span>
+                    <span className="block text-sm font-medium text-foreground">{t.title}</span>
+                    <span className="block text-xs text-muted-foreground mt-0.5">{t.summary}</span>
+                  </span>
+                </a>
+              );
+            })}
+          </div>
+          {TUTORIALS.map((t) => (
+            <Section key={t.id} id={t.id} title={t.title} icon={TUTORIAL_ICONS[t.id] ?? BookOpen}>
+              <TutorialBody tutorial={t} />
+            </Section>
+          ))}
+
+          <h2 className="text-xl font-semibold pt-8">Technical documentation</h2>
 
           {/* Overview */}
           <Section id="overview" title="Overview" icon={Globe} defaultOpen>

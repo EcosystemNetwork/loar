@@ -5,7 +5,8 @@
  *   1. episode::mint_episode      — Anchor record of (universe, content_hash, title, uri)
  *   2. bubblegum::mint_v1         — actual cNFT mint into the merkle tree
  *
- * Both share the same fee payer (Circle DCW wallet) and same signer (creator).
+ * Both share the same fee payer (Circle DCW wallet) and creator signer. The
+ * server's Bubblegum tree delegate co-signs the mint (the tree is private).
  * One tx = atomic: if the cNFT mint fails (e.g. tree full), the EpisodeRecord
  * PDA write is rolled back too.
  *
@@ -26,7 +27,9 @@ import {
   activeCluster,
   executeSolanaTransaction,
   getOrCreateSolanaWallet,
+  getSolanaConnection,
 } from '../../lib/circle-solana';
+import { assertCanMint, loadTreeDelegate } from '../../lib/bubblegum-delegate';
 import { buildMintEpisodeIx } from '../../lib/anchor-ix';
 import { buildMintCnftIx, episodeMetadata } from '../../lib/bubblegum';
 import { EpisodeProgram, BubblegumTree, getSolanaAddress } from '@loar/abis/solana-addresses';
@@ -89,6 +92,12 @@ export async function mintEpisodeCnft(req: MintEpisodeRequest): Promise<MintEpis
   const creator = new PublicKey(wallet.address);
   const universe = new PublicKey(req.universeAddress);
 
+  // The tree is private (`public: false`): only its creator or delegate may
+  // mint. The user's wallet is neither, which failed every mint with
+  // TreeAuthorityIncorrect (6016). The server's delegate key co-signs.
+  const treeDelegate = loadTreeDelegate();
+  await assertCanMint(getSolanaConnection(), merkleTree, treeDelegate.publicKey);
+
   // 1. Anchor record ix — also derives the EpisodeRecord PDA.
   const episodeIx = buildMintEpisodeIx({
     programId: episodeProgramId,
@@ -107,7 +116,7 @@ export async function mintEpisodeCnft(req: MintEpisodeRequest): Promise<MintEpis
     merkleTree,
     payer: creator,
     leafOwner: creator,
-    treeCreatorOrDelegate: creator,
+    treeCreatorOrDelegate: treeDelegate.publicKey,
     metadata: episodeMetadata({
       name: req.title,
       uri: req.metadataUri,
@@ -120,6 +129,7 @@ export async function mintEpisodeCnft(req: MintEpisodeRequest): Promise<MintEpis
     walletId: wallet.walletId,
     cluster,
     instructions: [episodeIx, bubblegumIx],
+    additionalSigners: [treeDelegate],
     // Bubblegum mint ~300k CU; Anchor record ~30k. Headroom for ComputeBudget
     // pre-ixs (added by executeSolanaTransaction) + future creator-attribution
     // ixs gives 500k.

@@ -119,10 +119,16 @@ pub mod remix_fees {
     ///   - treasury      → `treasury` ATA
     ///
     /// Uses `universe_fee.fee` when custom set, else `config.default_remix_fee`.
+    ///
+    /// `max_fee` is the most the remixer agreed to pay. The universe creator
+    /// can change the fee at any time, so without this cap a fee raised
+    /// between signing and landing (or a front-run `set_universe_fee`) would
+    /// drain whatever the remixer's ATA holds up to the new fee.
     pub fn charge_remix_fee(
         ctx: Context<ChargeRemixFee>,
         _universe: Pubkey,
         content_hash: [u8; 32],
+        max_fee: u64,
     ) -> Result<()> {
         require!(!ctx.accounts.config.paused, RemixError::Paused);
         require!(content_hash != [0u8; 32], RemixError::ZeroHash);
@@ -148,6 +154,7 @@ pub mod remix_fees {
             ctx.accounts.config.default_remix_fee
         };
         require!(fee >= ctx.accounts.config.min_remix_fee, RemixError::FeeBelowMin);
+        require!(fee <= max_fee, RemixError::FeeAboveMax);
 
         let creator_cut = mul_bps(fee, ctx.accounts.config.creator_share_bps as u32)?;
         let lp_cut = mul_bps(fee, ctx.accounts.config.lp_share_bps as u32)?;
@@ -393,13 +400,13 @@ pub struct ChargeRemixFee<'info> {
     #[account(mut)]
     pub remixer: Signer<'info>,
     #[account(mut, seeds = [CONFIG_SEED], bump = config.bump)]
-    pub config: Account<'info, Config>,
+    pub config: Box<Account<'info, Config>>,
     #[account(address = config.loar_mint @ RemixError::MintMismatch)]
-    pub loar_mint: InterfaceAccount<'info, Mint>,
+    pub loar_mint: Box<InterfaceAccount<'info, Mint>>,
     #[account(
         constraint = universe_account.key() == universe @ RemixError::UniverseMismatch,
     )]
-    pub universe_account: Account<'info, Universe>,
+    pub universe_account: Box<Account<'info, Universe>>,
     /// Optional per-universe fee override. Default-state account works fine
     /// when the universe hasn't set a custom fee (custom_fee = false).
     #[account(
@@ -409,7 +416,7 @@ pub struct ChargeRemixFee<'info> {
         seeds = [UNIVERSE_FEE_SEED, universe.as_ref()],
         bump,
     )]
-    pub universe_fee: Account<'info, UniverseFee>,
+    pub universe_fee: Box<Account<'info, UniverseFee>>,
 
     /// Remixer's $LOAR ATA (source).
     #[account(
@@ -418,7 +425,7 @@ pub struct ChargeRemixFee<'info> {
         associated_token::authority = remixer,
         associated_token::token_program = token_program,
     )]
-    pub remixer_ata: InterfaceAccount<'info, TokenAccount>,
+    pub remixer_ata: Box<InterfaceAccount<'info, TokenAccount>>,
 
     /// CHECK: Original creator's wallet pubkey. Validated to match
     /// `universe_account.creator` in handler.
@@ -429,17 +436,17 @@ pub struct ChargeRemixFee<'info> {
         associated_token::authority = original_creator,
         associated_token::token_program = token_program,
     )]
-    pub creator_ata: InterfaceAccount<'info, TokenAccount>,
+    pub creator_ata: Box<InterfaceAccount<'info, TokenAccount>>,
 
     /// LP ATA receives lp_cut. `lp_ata.owner` is validated to match
     /// `config.liquidity_pool` in handler.
     #[account(mut, token::mint = loar_mint)]
-    pub lp_ata: InterfaceAccount<'info, TokenAccount>,
+    pub lp_ata: Box<InterfaceAccount<'info, TokenAccount>>,
 
     /// Treasury ATA receives treasury_cut. `treasury_ata.owner` is validated
     /// to match `config.treasury` in handler.
     #[account(mut, token::mint = loar_mint)]
-    pub treasury_ata: InterfaceAccount<'info, TokenAccount>,
+    pub treasury_ata: Box<InterfaceAccount<'info, TokenAccount>>,
 
     pub token_program: Interface<'info, TokenInterface>,
     pub associated_token_program: Program<'info, AssociatedToken>,
@@ -604,4 +611,6 @@ pub enum RemixError {
     AlreadyPaused,
     #[msg("Cannot unpause: not paused")]
     NotPaused,
+    #[msg("Fee exceeds the caller's max_fee")]
+    FeeAboveMax,
 }

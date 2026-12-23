@@ -9,12 +9,9 @@
  * lives on the Studio tab.
  */
 import { createFileRoute, useSearch } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { trpcClient } from '@/utils/trpc';
 import { GenerateConsole } from '@/components/sandbox/GenerateConsole';
 import { useWalletAuth } from '@/lib/wallet-auth';
-import { RandomUniverseBuilder } from '@/components/RandomUniverseBuilder';
 import { pageHead } from '@/lib/page-head';
 
 function CreateHub() {
@@ -28,36 +25,19 @@ function CreateHub() {
   } = useSearch({ from: '/create/' });
   const { address } = useWalletAuth();
 
-  const { data: universeResult } = useQuery({
-    queryKey: ['universe', universeAddress],
-    queryFn: () => trpcClient.universes.get.query({ id: universeAddress! }),
-    enabled: !!universeAddress,
-  });
-  const universeInfo = universeResult?.data as { id: string; name?: string } | undefined;
-
   return (
-    <>
-      {/* keyed by wallet so per-user persisted queue state re-initialises on account switch */}
-      <GenerateConsole
-        key={address ?? 'anon'}
-        variant="console"
-        enableWorldKinds
-        initialUniverse={universeAddress}
-        initialMode={initialMode}
-        initialImageUrl={initialImageUrl}
-        initialPrompt={initialPrompt}
-        initialModelId={initialModelId}
-        initialRemixOf={initialRemixOf}
-      />
-      {universeAddress && (
-        <div className="container mx-auto px-4 pb-bottom-nav md:pb-12 max-w-6xl">
-          <RandomUniverseBuilder
-            universeAddress={universeAddress}
-            universeName={universeInfo?.name}
-          />
-        </div>
-      )}
-    </>
+    // keyed by wallet so per-user persisted queue state re-initialises on account switch
+    <GenerateConsole
+      key={address ?? 'anon'}
+      variant="console"
+      enableWorldKinds
+      initialUniverse={universeAddress}
+      initialMode={initialMode}
+      initialImageUrl={initialImageUrl}
+      initialPrompt={initialPrompt}
+      initialModelId={initialModelId}
+      initialRemixOf={initialRemixOf}
+    />
   );
 }
 

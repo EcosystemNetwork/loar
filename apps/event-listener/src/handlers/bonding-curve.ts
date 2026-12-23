@@ -349,7 +349,7 @@ const graduated: Handler<typeof graduatedEvent> = {
   abi: graduatedEvent,
   async run(ctx) {
     const curveAddr = ctx.address;
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db.collection(COLLECTIONS.bondingCurves).doc(scopedId(ctx.envelope.chainId, curveAddr)),
       {
         graduated: true,

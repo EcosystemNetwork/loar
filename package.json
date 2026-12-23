@@ -35,7 +35,9 @@
     "smoke:matrix": "SMOKE_LAYER=model-matrix tsx scripts/smoke/index.ts",
     "smoke:ci": "tsx scripts/smoke/index.ts --json",
     "qa:visual": "tsx scripts/qa-visual/index.ts",
-    "qa:visual:shots": "tsx scripts/qa-visual/index.ts --no-review"
+    "qa:visual:shots": "tsx scripts/qa-visual/index.ts --no-review",
+    "docs:screenshots": "tsx scripts/docs-screenshots/capture.ts",
+    "docs:tutorials": "tsx scripts/docs-screenshots/write-markdown.ts"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
