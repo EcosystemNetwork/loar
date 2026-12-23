@@ -73,7 +73,11 @@ export class SynapseService {
     console.log(`PieceCID as string:`, pieceCidString);
     return pieceCidString;
   }
-  async uploadFromUrl(input: string): Promise<string> {
+  /**
+   * @param uploaderUid the authenticated caller — recorded on any CSAM hold so
+   *   a blocked upload is attributed to the real account, not a placeholder.
+   */
+  async uploadFromUrl(input: string, uploaderUid: string): Promise<string> {
     // safeFetch validates + pins the resolved IP through the TCP connect, so
     // DNS cannot rebind to an internal address between the check and the fetch.
     const { safeFetch } = await import('../lib/url-validator');
@@ -108,7 +112,7 @@ export class SynapseService {
       await assertUploadSafe({
         bytes: buffer,
         declaredMime: response.headers.get('content-type') ?? undefined,
-        uploaderUid: 'synapse-upload-from-url',
+        uploaderUid,
         source: 'synapse.uploadFromUrl',
       });
 

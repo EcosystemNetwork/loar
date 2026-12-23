@@ -88,3 +88,25 @@ function parseAuthBody(body: unknown): CircleAuthResult {
     expiresAt: b.expiresAt,
   };
 }
+
+/**
+ * Revoke the session JWT server-side (blacklists its jti). Best-effort with a
+ * short timeout: sign-out must still clear the device when offline, but a
+ * token lifted from the device stops working once this lands.
+ */
+export async function revokeSession(token: string): Promise<void> {
+  // AbortSignal.timeout isn't available on every RN/Hermes version.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    await fetch(`${SERVER_URL}/auth/revoke`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    });
+  } catch {
+    /* offline / server down — local session is still cleared */
+  } finally {
+    clearTimeout(timer);
+  }
+}

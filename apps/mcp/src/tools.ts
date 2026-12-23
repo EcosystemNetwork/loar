@@ -430,7 +430,7 @@ const generateImage: ToolDefinition = {
 const createAssetPack: ToolDefinition = {
   name: 'loar_create_asset_pack',
   description:
-    'Generate a complete asset pack for an entity (portrait, voice, 3D model, lore card, etc.). Spends credits; returns a jobId.',
+    'Generate a complete asset pack for an entity (portrait, voice, 3D model, lore card, etc.). Spends credits; returns a jobId. Pass clientToken so a retry does not double-charge.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -439,29 +439,31 @@ const createAssetPack: ToolDefinition = {
         'What to generate (default portrait + lore_card)',
         PACK_CAPABILITIES
       ),
+      clientToken: {
+        type: 'string',
+        description:
+          'Idempotency token, [A-Za-z0-9_-]{16,128}. Reuse on retry, never across different requests.',
+      },
     },
     required: ['entityId'],
   },
   handler: async (client, args) => {
     const capabilities = toStringArray(args.capabilities) ?? ['portrait', 'lore_card'];
-    // studio.createEntityPack needs the entity's kind, name and description;
-    // look them up so the agent only has to name the entity.
-    let { entityKind, entityName, entityDescription } = args;
-    if (!entityKind || !entityName || !entityDescription) {
-      const entity = await client.query<{ kind?: string; name?: string; description?: string }>(
-        'entities.get',
-        { entityId: args.entityId }
-      );
-      entityKind ??= entity?.kind;
-      entityName ??= entity?.name;
-      entityDescription ??= entity?.description || entity?.name;
-    }
+    // studio.createEntityPack needs the entity's kind, name and description.
+    // Always read them from the entity rather than from the tool call, and
+    // forward only the advertised fields: never spread `args`, which would
+    // pass unadvertised webhookUrl / prompt overrides straight to the server.
+    const entity = await client.query<{ kind?: string; name?: string; description?: string }>(
+      'entities.get',
+      { entityId: args.entityId }
+    );
     return client.mutate('studio.createEntityPack', {
-      ...args,
-      entityKind,
-      entityName,
-      entityDescription,
+      entityId: args.entityId,
+      entityKind: entity?.kind,
+      entityName: entity?.name,
+      entityDescription: entity?.description || entity?.name,
       capabilities,
+      ...(typeof args.clientToken === 'string' ? { clientToken: args.clientToken } : {}),
     });
   },
 };

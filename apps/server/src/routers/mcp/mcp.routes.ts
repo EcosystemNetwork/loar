@@ -22,6 +22,7 @@ import { isAdminAddress, protectedProcedure, requirePermission, router } from '.
 import { getUniverse, getUniversesByCreator } from '../universes/universes.handlers';
 import { getEntity, getEntitiesByCreator } from '../entities/entities.handlers';
 import { db, firebaseAvailable } from '../../lib/firebase';
+import { canReadUniverse } from '../../lib/universe-access';
 
 // ── URI helpers ────────────────────────────────────────────────────────
 
@@ -191,7 +192,11 @@ export const mcpRouter = router({
         });
       }
 
-      const callerAddress = (ctx.user.address ?? '').toLowerCase();
+      // Same identity resources.list scopes to: the MCP session's validated
+      // end-user, else the caller's own wallet.
+      const callerAddress = (ctx.user.endUserAddress ?? ctx.user.address ?? '').toLowerCase();
+      const viewer = { uid: ctx.user.uid, address: callerAddress || null };
+      const isAdmin = !!callerAddress && isAdminAddress(callerAddress);
 
       let payload: unknown;
 
@@ -199,18 +204,12 @@ export const mcpRouter = router({
         case 'universe': {
           const u = await getUniverse(parsed.id);
           if (!u) throw new TRPCError({ code: 'NOT_FOUND', message: 'Universe not found' });
-          // SEC-5: getUniverse() itself applies no visibility filtering —
-          // mirror universes.get's owner-or-not-hidden/private check here,
-          // otherwise any authenticated caller who knows a universe's
-          // address could read a private/hidden universe's full data.
+          // getUniverse() applies no visibility filtering: run the same
+          // privacy / soft-delete / collaborator gate as the universe read
+          // surfaces, so a private universe's id doesn't unlock its data.
           const uData = (u as any)?.data ?? {};
-          const uCreator = (uData.creator as string | undefined)?.toLowerCase();
-          const isUniverseOwner = !!callerAddress && !!uCreator && callerAddress === uCreator;
-          if (
-            !isUniverseOwner &&
-            !isAdminAddress(callerAddress) &&
-            (uData.isHidden || uData.isPrivate)
-          ) {
+          const uId = String(uData.address ?? uData.id ?? parsed.id);
+          if (!isAdmin && !(await canReadUniverse(uId, viewer))) {
             throw new TRPCError({ code: 'NOT_FOUND', message: 'Universe not found' });
           }
           payload = u;
@@ -219,6 +218,18 @@ export const mcpRouter = router({
         case 'entity': {
           const e = await getEntity(parsed.id);
           if (!e) throw new TRPCError({ code: 'NOT_FOUND', message: 'Entity not found' });
+          // An entity is as private as its universe (entities.get applies the
+          // same exclusion); its own creator always keeps access.
+          const isEntityCreator =
+            !!callerAddress && (e as any).creator?.toLowerCase() === callerAddress;
+          if (
+            e.universeAddress &&
+            !isAdmin &&
+            !isEntityCreator &&
+            !(await canReadUniverse(e.universeAddress, viewer))
+          ) {
+            throw new TRPCError({ code: 'NOT_FOUND', message: 'Entity not found' });
+          }
           payload = e;
           break;
         }
@@ -234,9 +245,11 @@ export const mcpRouter = router({
             throw new TRPCError({ code: 'NOT_FOUND', message: 'Creation not found' });
           }
           const d = doc.data() ?? {};
-          // Ownership: only the creator sees their own generation detail
-          if ((d as any).userId && (d as any).userId.toLowerCase() !== ctx.user.uid.toLowerCase()) {
-            throw new TRPCError({ code: 'FORBIDDEN', message: 'Not the creation owner' });
+          // Ownership: only the creator sees their own generation detail. A
+          // creation with no owner is not public — it is nobody's to read.
+          const ownerUid = typeof (d as any).userId === 'string' ? (d as any).userId : '';
+          if (!ownerUid || ownerUid.toLowerCase() !== ctx.user.uid.toLowerCase()) {
+            throw new TRPCError({ code: 'NOT_FOUND', message: 'Creation not found' });
           }
           payload = { id: doc.id, ...d };
           break;
