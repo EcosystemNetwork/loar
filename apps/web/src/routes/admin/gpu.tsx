@@ -1,11 +1,13 @@
 /**
- * /admin/gpu — run the shared-GPU trial: approve hosts, settle bad-clip
- * reports, add balance, and record payouts sent by hand. See docs/shared-gpu.md.
+ * /admin/gpu — see every GPU (machines, jobs, balances, payouts) and run the
+ * shared-GPU trial: approve hosts, settle bad-clip reports, add balance, and
+ * record payouts sent by hand. See docs/shared-gpu.md.
  */
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { AdminFleet } from '@/components/gpu/AdminFleet';
 import { usd } from '@/components/gpu/usd';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -47,8 +49,10 @@ function AdminGpuPage() {
   });
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-10 space-y-8">
-      <h1 className="text-3xl font-bold tracking-tight">Shared GPUs</h1>
+    <div className="container mx-auto max-w-6xl px-4 py-10 space-y-8">
+      <h1 className="text-3xl font-bold tracking-tight">GPUs</h1>
+      <AdminFleet enabled={isAuthenticated} />
+      <h2 className="text-2xl font-semibold tracking-tight pt-4">Shared GPU trial</h2>
       {overview.isError && <p className="text-destructive">{overview.error.message}</p>}
       {overview.data && (
         <>
