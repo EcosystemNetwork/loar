@@ -20,6 +20,7 @@ import {
   assertUsdPurchaseVerifiable,
   parseCreditsListingCost,
 } from '../../lib/listings-purchase-payment';
+import { trackQuests } from '../../services/quest-tracker';
 
 const ALLOWED_CHAIN_IDS: Set<number> = new Set([sepolia.id, mainnet.id]);
 
@@ -175,6 +176,7 @@ export const listingsRouter = router({
       };
 
       const ref = await listingsCol().add(listing);
+      trackQuests(ctx.user.uid, [{ questId: 'first_listing' }]);
       return { id: ref.id, ...listing };
     }),
 

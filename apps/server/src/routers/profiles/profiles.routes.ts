@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
+import { trackQuests } from '../../services/quest-tracker';
 
 const profilesCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -199,6 +200,7 @@ export const profilesRouter = router({
       return { id: ctx.user.uid, ...profileData };
     });
 
+    trackQuests(ctx.user.uid, [{ questId: 'complete_profile' }]);
     return result;
   }),
 

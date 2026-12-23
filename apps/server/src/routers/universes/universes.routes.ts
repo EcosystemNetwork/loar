@@ -38,6 +38,7 @@ import { awardUniverseCreationPoints } from '../../services/points';
 import { getSuccessfulTx } from '../../services/tx-verify';
 import { consumeRateLimit } from '../../middleware/rate-limit';
 import { recoverUnregisteredUniverses } from './recover-mints';
+import { trackQuests } from '../../services/quest-tracker';
 
 const universeCreatedAbi = parseAbi(['event UniverseCreated(address universe, address creator)']);
 
@@ -174,6 +175,7 @@ export const universesRouter = router({
     // Points bonus for creating a universe. Idempotent per address,
     // never throws — a points failure must not fail universe creation.
     void awardUniverseCreationPoints(ctx.user.uid, input.address);
+    trackQuests(ctx.user.uid, [{ questId: 'first_universe' }]);
 
     return result;
   }),
@@ -214,6 +216,7 @@ export const universesRouter = router({
       const isPrivate = input.isPrivate ?? (ctx.user?.apiKeyId ? false : undefined);
       const result = await createOffchainFunUniverse({ ...input, isPrivate, creator });
       void awardUniverseCreationPoints(creator, result.data.id);
+      trackQuests(ctx.user.uid, [{ questId: 'first_universe' }]);
       return result;
     }),
 

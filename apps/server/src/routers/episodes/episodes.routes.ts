@@ -65,6 +65,7 @@ import {
   type SceneModelLimits,
   type SceneModelOptions,
 } from './script-scenes';
+import { trackQuests } from '../../services/quest-tracker';
 
 /**
  * Minimal ABI for the EpisodeCanonized event so we can decode receipts
@@ -387,6 +388,7 @@ async function runExport(
       warnings,
       completedAt: new Date().toISOString(),
     });
+    trackQuests(userId, [{ questId: 'export_episode' }]);
 
     // Funnel step 3: a finished, downloadable episode.
     void captureServerEvent('episode:exported', {
@@ -1006,6 +1008,7 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
         completedAt: now,
         updatedAt: now,
       });
+      trackQuests(userId, [{ questId: 'script_to_episode' }, { questId: 'first_episode' }]);
 
       void captureServerEvent('episode:generated', {
         distinctId: userId,
@@ -1152,6 +1155,7 @@ export const episodesRouter = router({
         canonizedAt: null,
         canonTxHash: null,
       });
+      trackQuests(ctx.user.uid, [{ questId: 'first_episode' }]);
 
       return { id: episodeId };
     }),
