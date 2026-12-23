@@ -5,6 +5,7 @@
  */
 import { parseAbiItem, getAddress } from 'viem';
 import { db } from '../firestore.js';
+import { writeCreationDoc } from '../idempotency.js';
 import { COLLECTIONS, scopedId, type Hex, type License } from '../schema.js';
 import type { Handler } from './types.js';
 
@@ -61,7 +62,8 @@ const licenseCreated: Handler<typeof licenseCreatedEvent> = {
       createdAt: ctx.block.timestamp,
       _event: ctx.envelope,
     };
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db.collection(COLLECTIONS.licenses).doc(scopedId(ctx.envelope.chainId, id)),
       doc
     );

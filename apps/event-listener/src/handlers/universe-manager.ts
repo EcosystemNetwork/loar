@@ -22,6 +22,7 @@ import {
   type HookEvent,
 } from '../schema.js';
 import { recordFactoryChild } from '../factory.js';
+import { writeCreationDoc } from '../idempotency.js';
 import type { Handler, HandlerCtx } from './types.js';
 
 // ── ABI items mirroring apps/indexer/ponder.config.ts ────────────────────
@@ -97,9 +98,15 @@ const universeCreated: Handler<typeof universeCreatedEvent> = {
       _event: ctx.envelope,
     };
 
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db.collection(COLLECTIONS.universes).doc(scopedId(ctx.envelope.chainId, universeAddress)),
-      doc
+      doc,
+      {
+        name: universeName,
+        description: universeDescription,
+        imageURL,
+      }
     );
 
     await recordFactoryChild(
@@ -226,7 +233,8 @@ const tokenCreated: Handler<typeof tokenCreatedEvent> = {
       _event: ctx.envelope,
     };
 
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db.collection(COLLECTIONS.tokens).doc(scopedId(ctx.envelope.chainId, tokenAddress)),
       tokenDoc
     );
@@ -301,9 +309,17 @@ const bondingCurveCreated: Handler<typeof bondingCurveCreatedEvent> = {
       _event: ctx.envelope,
     };
 
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db.collection(COLLECTIONS.bondingCurves).doc(scopedId(ctx.envelope.chainId, curveAddress)),
-      doc
+      doc,
+      {
+        tokenAddress: doc.tokenAddress,
+        universeId: doc.universeId,
+        graduationEth: doc.graduationEth,
+        curveSupply: doc.curveSupply,
+        createdAt: doc.createdAt,
+      }
     );
 
     await recordFactoryChild(

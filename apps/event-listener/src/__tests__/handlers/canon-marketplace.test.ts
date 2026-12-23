@@ -95,12 +95,23 @@ describe('CanonMarketplace handlers', () => {
       readContract
     );
 
-    await findHandler('SubmissionCreated').run(ctx);
-    await ctx.batcher.commit();
+    mockDb.runTransaction.mockImplementationOnce(async (fn: any) => {
+      const tx = {
+        get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+        set: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
+        create: vi.fn(),
+      };
+      await fn(tx);
+      return tx;
+    });
 
-    const batch = mockDb.batch.mock.results[0]!.value;
-    const write = batch._ops.set[0];
-    expect(write.data).toMatchObject({
+    await findHandler('SubmissionCreated').run(ctx);
+
+    const tx = await mockDb.runTransaction.mock.results.at(-1)!.value;
+    const write = tx.set.mock.calls[0];
+    expect(write[1]).toMatchObject({
       id: '1',
       universeId: 42,
       universeToken: universeToken.toLowerCase(),

@@ -5,6 +5,7 @@
  */
 import { parseAbiItem, getAddress } from 'viem';
 import { db } from '../firestore.js';
+import { writeCreationDoc } from '../idempotency.js';
 import { COLLECTIONS, scopedId, type Hex, type Collab } from '../schema.js';
 import type { Handler } from './types.js';
 
@@ -66,7 +67,8 @@ const collabProposed: Handler<typeof collabProposedEvent> = {
       createdAt: ctx.block.timestamp,
       _event: ctx.envelope,
     };
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db.collection(COLLECTIONS.collabs).doc(scopedId(ctx.envelope.chainId, id)),
       doc
     );

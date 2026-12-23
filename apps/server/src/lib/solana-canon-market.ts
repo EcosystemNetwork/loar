@@ -1,11 +1,11 @@
 /**
  * Solana canon_market SDK — wraps the `canon_market` program.
  *
- * v1 surface: vote on submissions + read submission state. Submit /
- * finalize / claim flows are caller-driven and will be added when the
+ * v1 surface: vote + finalize submissions and read submission state.
+ * Submit / claim flows are caller-driven and will be added when the
  * server-side voting UI lands.
  *
- * Required env: CANON_MARKET_PROGRAM_ID + Circle Solana DCW.
+ * Required env: CANON_MARKET_PROGRAM_ID + RIGHTS_PROGRAM_ID + Circle Solana DCW.
  */
 import { PublicKey, type Connection } from '@solana/web3.js';
 import {
@@ -15,6 +15,7 @@ import {
 } from '@solana/spl-token';
 import {
   buildCanonVoteIx,
+  buildCanonFinalizeIx,
   decodeCanonSubmissionAccount,
   deriveCanonConfigPda,
   decodeCanonContentAccount,
@@ -33,12 +34,22 @@ import {
 } from './circle-solana';
 
 export function isSolanaCanonMarketConfigured(): boolean {
-  return !!(isCircleSolanaConfigured() && process.env.CANON_MARKET_PROGRAM_ID);
+  return !!(
+    isCircleSolanaConfigured() &&
+    process.env.CANON_MARKET_PROGRAM_ID &&
+    process.env.RIGHTS_PROGRAM_ID
+  );
 }
 
 function canonProgramId(): PublicKey {
   const id = process.env.CANON_MARKET_PROGRAM_ID;
   if (!id) throw new Error('CANON_MARKET_PROGRAM_ID is not set');
+  return new PublicKey(id);
+}
+
+function rightsProgramId(): PublicKey {
+  const id = process.env.RIGHTS_PROGRAM_ID;
+  if (!id) throw new Error('RIGHTS_PROGRAM_ID is not set');
   return new PublicKey(id);
 }
 
@@ -117,6 +128,74 @@ export async function vote(args: VoteArgs): Promise<VoteResult> {
     signature: result.signature,
     submission: submissionPda.toBase58(),
     voteLock: voteLockPda.toBase58(),
+    state: result.state,
+  };
+}
+
+export interface FinalizeArgs {
+  /** LOAR user id of the fee payer. Finalize itself is permissionless. */
+  payerUserId: string;
+  universe: PublicKey;
+  contentHash: Buffer;
+}
+
+export interface FinalizeResult {
+  txId: string;
+  signature?: string;
+  submission: string;
+  state: string;
+}
+
+/**
+ * Finalize a submission after its deadline. Passes the rights PDA so a
+ * freeze during voting records Rejected/Expired instead of Accepted, while
+ * still leaving Active so voters can claim locked tokens.
+ */
+export async function finalize(args: FinalizeArgs): Promise<FinalizeResult> {
+  if (!isSolanaCanonMarketConfigured()) throw new Error('canon_market not configured');
+  if (args.contentHash.length !== 32) throw new Error('contentHash must be 32 bytes');
+  const programId = canonProgramId();
+
+  const { getUserSolanaWallet } = await import('./circle-solana');
+  const wallet = await getUserSolanaWallet(args.payerUserId);
+  if (!wallet?.address) throw new Error(`wallet ${args.payerUserId} not found`);
+
+  const conn = getSolanaConnection();
+  const submissionPda = await latestSubmissionPda(conn, programId, args.universe, args.contentHash);
+  const subAcct = await conn.getAccountInfo(submissionPda, 'confirmed');
+  if (!subAcct) throw new Error('submission not found for (universe, contentHash)');
+  const submission = decodeCanonSubmissionAccount(Buffer.from(subAcct.data.subarray(8)));
+  if (!submission) throw new Error('submission decode failed');
+  if (submission.state !== 'Active') {
+    throw new Error(`submission is in terminal state: ${submission.state}`);
+  }
+
+  const [configPda] = deriveCanonConfigPda(programId);
+  const configAcct = await conn.getAccountInfo(configPda, 'confirmed');
+  if (!configAcct) throw new Error('canon_market not initialized');
+  // Config: admin(32) pending_admin(32) treasury(32) ...
+  const treasury = new PublicKey(configAcct.data.subarray(8 + 64, 8 + 96));
+
+  const ix = buildCanonFinalizeIx({
+    programId,
+    rightsProgramId: rightsProgramId(),
+    submission: submissionPda,
+    universe: args.universe,
+    contentHash: args.contentHash,
+    treasury,
+  });
+
+  const result = await executeSolanaTransaction({
+    walletId: wallet.walletId,
+    cluster: activeCluster(),
+    instructions: [ix],
+    computeUnitLimit: 120_000,
+  });
+
+  return {
+    txId: result.txId,
+    signature: result.signature,
+    submission: submissionPda.toBase58(),
     state: result.state,
   };
 }
