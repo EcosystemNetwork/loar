@@ -16,12 +16,13 @@ must be resolved **before** flipping any production switch.
 
 ### 🚫 Hard blockers (do not deploy until cleared)
 
-| Item                                                                           | Status                                                | What it takes                                                                                                                                                                                                                           |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| External audit of the three Anchor programs (`universe`, `episode`, `payment`) | not started                                           | Engage a Solana-native firm (OtterSec, Neodyme, Sec3, Halborn). 2-4 week lead time + report. The contracts have an audit tracker with 111 findings; the Solana programs have had zero external eyes.                                    |
-| Move program upgrade authority off deployer EOA → Squads multisig              | devnet still on `7pawxCZ8...`                         | Create Squads v4 multisig on mainnet, derive vault PDA, run `apps/programs/scripts/transfer-upgrade-authority.ts <vault>` then `--verify`. Also covered in step 6.                                                                      |
-| $LOAR mint authority off deployer EOA → Squads                                 | devnet still on `7pawxCZ8...` (freeze already nulled) | `spl-token --program-id <Token2022> authorize $LOAR_MINT mint <squads-vault>`. Verify with `apps/server/scripts/solana/check-loar-mint.ts`.                                                                                             |
-| Custodial bridge → Wormhole NTT migration                                      | code path exists, contracts not deployed              | Deploy NTT manager + transceiver on Solana and Sepolia/Base. ~3-5 days of on-chain setup + integration. Bridge `wormhole-bridge.ts` auto-picks the new backend when manager addresses land. Custodial v1 stays available as a fallback. |
+| Item                                                                              | Status                                                                                                                                        | What it takes                                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| External audit of the three Anchor programs (`universe`, `episode`, `payment`)    | not started                                                                                                                                   | Engage a Solana-native firm (OtterSec, Neodyme, Sec3, Halborn). 2-4 week lead time + report. The contracts have an audit tracker with 111 findings; the Solana programs have had zero external eyes.                                    |
+| Move program upgrade authority off deployer EOA → Squads multisig                 | devnet still on `7pawxCZ8...`                                                                                                                 | Create Squads v4 multisig on mainnet, derive vault PDA, run `apps/programs/scripts/transfer-upgrade-authority.ts <vault>` then `--verify`. Also covered in step 6.                                                                      |
+| $LOAR mint authority off deployer EOA → Squads                                    | devnet still on `7pawxCZ8...` (freeze already nulled)                                                                                         | `spl-token --program-id <Token2022> authorize $LOAR_MINT mint <squads-vault>`. Verify with `apps/server/scripts/solana/check-loar-mint.ts`.                                                                                             |
+| $LOAR Token-2022 **extension** authorities off deployer EOA → Squads (or revoked) | devnet mint `482ScJ9E…1tez`: `pausableConfig.authority`, `metadataPointer.authority`, `tokenMetadata.updateAuthority` all still `7pawxCZ8...` | `pnpm tsx apps/server/scripts/solana/transfer-loar-mint-authorities.ts $LOAR_MINT <squads-vault> --execute`, then `check-loar-mint.ts --expect <squads-vault>` must exit 0. See step 6.                                                 |
+| Custodial bridge → Wormhole NTT migration                                         | code path exists, contracts not deployed                                                                                                      | Deploy NTT manager + transceiver on Solana and Sepolia/Base. ~3-5 days of on-chain setup + integration. Bridge `wormhole-bridge.ts` auto-picks the new backend when manager addresses land. Custodial v1 stays available as a fallback. |
 
 ### ⚠️ Soft blockers (deploy without, but expect operational pain)
 
@@ -68,7 +69,7 @@ What it checks (PASS / WARN / FAIL / SKIP per item):
 
 - **Step 1**: `solana` CLI installed, cluster matches `SOLANA_CLUSTER`, deployer balance ≥ 12 SOL on mainnet, `solana address` readable.
 - **Step 2**: `target/deploy/{universe,episode,payment}.so` + matching `*-keypair.json` exist; mainnet also requires an offline backup at `~/loar-mainnet-program-keypairs*` (run `apps/programs/scripts/backup-keypairs.sh` first).
-- **Step 3**: `LOAR_MINT_{cluster}` set, mint exists on-chain (Token-2022 program), `freezeAuthority == null`, mainnet `mintAuthority` is NOT the deployer EOA.
+- **Step 3**: `LOAR_MINT_{cluster}` set, mint exists on-chain (Token-2022 program), `freezeAuthority == null`, mainnet `mintAuthority` is NOT the deployer EOA, and the extension authorities (`pausableConfig`, `metadataPointer`, `tokenMetadata.updateAuthority`) are revoked or equal `SQUADS_VAULT_{cluster}` — never the deployer (FAIL on mainnet, WARN on devnet).
 - **Step 4**: `BUBBLEGUM_TREE_{cluster}` set + the tree account exists.
 - **Step 5**: `PAYMENT_PROGRAM_ID` set + the `Config` PDA is initialized (`init-payment.ts` ran).
 - **Step 6**: program upgrade authorities readable; mainnet must not be the deployer EOA. If you set `SQUADS_VAULT_MAINNET`, the script asserts each program's authority equals the Squads vault.
@@ -250,9 +251,24 @@ solana program set-upgrade-authority \
 solana program set-upgrade-authority \
   $PAYMENT_PROGRAM_ID --new-upgrade-authority $SQUADS_VAULT_PDA
 
-# Transfer LOAR mint authority + freeze authority:
-spl-token authorize $LOAR_MINT_MAINNET mint $SQUADS_VAULT_PDA
-spl-token authorize $LOAR_MINT_MAINNET freeze $SQUADS_VAULT_PDA
+# Transfer LOAR mint authority; revoke freeze (LOAR never freezes balances):
+spl-token --program-id TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb \
+  authorize $LOAR_MINT_MAINNET mint $SQUADS_VAULT_PDA
+spl-token --program-id TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb \
+  authorize $LOAR_MINT_MAINNET freeze --disable
+
+# Token-2022 extension authorities are separate and are NOT moved by the
+# commands above. PausableConfig.authority can halt every transfer,
+# MetadataPointer.authority can repoint metadata, TokenMetadata.updateAuthority
+# can rewrite name/symbol/uri. Dry-run first, then execute:
+pnpm tsx apps/server/scripts/solana/transfer-loar-mint-authorities.ts \
+  $LOAR_MINT_MAINNET $SQUADS_VAULT_PDA
+pnpm tsx apps/server/scripts/solana/transfer-loar-mint-authorities.ts \
+  $LOAR_MINT_MAINNET $SQUADS_VAULT_PDA --execute
+
+# Verify every authority (exits non-zero on any deployer-held or unexpected one):
+SOLANA_CLUSTER=mainnet pnpm tsx apps/server/scripts/solana/check-loar-mint.ts \
+  $LOAR_MINT_MAINNET --expect $SQUADS_VAULT_PDA
 
 # Payment program ownership transfer (two-step propose/accept already in program):
 pnpm tsx apps/programs/scripts/transfer-payment-ownership.ts $SQUADS_VAULT_PDA
@@ -318,7 +334,7 @@ SOLANA_CLUSTER=mainnet-beta \
 ## Step 9 — Verify
 
 - `solana program show <PROGRAM_ID>` for each program → upgrade authority is the Squads vault PDA.
-- `spl-token display $LOAR_MINT_MAINNET` → mint + freeze authority both = Squads vault.
+- `check-loar-mint.ts $LOAR_MINT_MAINNET --expect $SQUADS_VAULT_PDA` exits 0: mint authority = Squads vault, freeze = null, and `pausableConfig.authority`, `metadataPointer.authority`, `tokenMetadata.updateAuthority` each = Squads vault or null.
 - Fetch `config` PDA from payment program → owner = Squads vault, treasury = production treasury, `loar_mint` = mainnet mint, `loar_locked = true`.
 - Helius webhook delivers test event to indexer `/healthz` returns 200.
 - Mint one production episode via `apps/programs/scripts/demo-mint.ts` (with mainnet env vars) to confirm full path.

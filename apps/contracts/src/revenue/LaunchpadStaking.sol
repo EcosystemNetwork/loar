@@ -189,6 +189,12 @@ contract LaunchpadStaking is
         liquidityPool = _liquidityPool;
         minLockPeriod = 7 days;
         earlyUnstakePenaltyBps = 500; // 5%
+        // W2: seed the sandwich guard at deploy. Left at zero, a fresh proxy
+        // only had the 1-block / 1% floors until the owner remembered to
+        // call initializeDistributionGuardV2.
+        minDistributionInterval = DEFAULT_DISTRIBUTION_INTERVAL;
+        maxRewardBpsPerDistribution = DEFAULT_MAX_REWARD_BPS;
+        emit DistributionGuardChanged(DEFAULT_DISTRIBUTION_INTERVAL, DEFAULT_MAX_REWARD_BPS);
 
         // Default tier configs
         tierConfigs[Tier.BRONZE] = TierConfig({
@@ -409,11 +415,14 @@ contract LaunchpadStaking is
         if (msg.sender != owner() && !distributors[msg.sender]) {
             revert NotDistributor();
         }
+        if (amount == 0) revert ZeroAmount();
 
         UniversePool storage pool = universePools[universeId];
-        if (pool.totalStaked == 0) {
-            // No stakers — send to treasury rather than incrementing
-            // accRewardPerShare against a zero denominator.
+        if (pool.totalStaked < MIN_REWARD_POOL_STAKE) {
+            // No (or only dust) stakers — send to treasury. W2: a dust pool
+            // used to round the per-distribution cap to 0, so a 1 wei stake
+            // blocked every distribution to that universe; and a 1 wei
+            // denominator inflates accRewardPerShare toward overflow.
             loarToken.safeTransferFrom(msg.sender, treasury, amount);
             return;
         }
@@ -424,6 +433,8 @@ contract LaunchpadStaking is
         // surface is closed by default even without owner action.
         uint256 lastBlock = lastDistributionBlock[universeId];
         uint256 interval = minDistributionInterval;
+        // W2: an unseeded legacy proxy gets the deploy default, not the floor.
+        if (interval == 0) interval = DEFAULT_DISTRIBUTION_INTERVAL;
         if (interval < MIN_DISTRIBUTION_INTERVAL_FLOOR) interval = MIN_DISTRIBUTION_INTERVAL_FLOOR;
         if (lastBlock != 0 && block.number < lastBlock + interval) {
             revert DistributionTooSoon();
@@ -438,7 +449,16 @@ contract LaunchpadStaking is
         uint256 cap = (pool.totalStaked * maxBps) / 10_000;
         if (amount > cap) revert DistributionExceedsCap();
 
-        pool.accRewardPerShare += (amount * 1e18) / pool.totalStaked;
+        // W2: carry the rounding remainder to the next distribution instead
+        // of stranding it. Before, a reward smaller than totalStaked / 1e18
+        // added 0 to accRewardPerShare and the tokens were locked forever.
+        // The booked share is rounded up so the carried dust can never let
+        // stakers' entitlement exceed the tokens actually distributed.
+        uint256 credit = amount + rewardDust[universeId];
+        uint256 increment = (credit * 1e18) / pool.totalStaked;
+        uint256 booked = (increment * pool.totalStaked + 1e18 - 1) / 1e18;
+        rewardDust[universeId] = credit - booked;
+        pool.accRewardPerShare += increment;
         pool.totalDistributed += amount;
         lastDistributionBlock[universeId] = block.number;
 
@@ -631,6 +651,14 @@ contract LaunchpadStaking is
     ///      which previously collided in the wagmi React hook generator.
     uint256 public constant MIN_DISTRIBUTION_INTERVAL_FLOOR = 1;
 
+    /// @notice W2: guard values seeded at deploy (and used when storage is 0).
+    uint256 public constant DEFAULT_DISTRIBUTION_INTERVAL = 100;
+    uint16 public constant DEFAULT_MAX_REWARD_BPS = 500;
+
+    /// @notice W2: pools with less than this staked do not take rewards; they
+    ///         go to treasury, as for an empty pool. 1 $LOAR.
+    uint256 public constant MIN_REWARD_POOL_STAKE = 1e18;
+
     /// @notice Configure the sandwich-mitigation guards for distributions.
     /// @param newMinInterval Min blocks between distributions to a single pool.
     /// @param newMaxRewardBps Max distribution size as fraction of pool (bps).
@@ -659,9 +687,9 @@ contract LaunchpadStaking is
     ///      values that owner has set since.
     function initializeDistributionGuardV2() external onlyOwner {
         if (minDistributionInterval == 0 && maxRewardBpsPerDistribution == 0) {
-            minDistributionInterval = 100; // ~20min Eth, ~3min Base
-            maxRewardBpsPerDistribution = 500; // 5% of pool per distribution
-            emit DistributionGuardChanged(100, 500);
+            minDistributionInterval = DEFAULT_DISTRIBUTION_INTERVAL; // ~20min Eth, ~3min Base
+            maxRewardBpsPerDistribution = DEFAULT_MAX_REWARD_BPS; // 5% of pool per distribution
+            emit DistributionGuardChanged(DEFAULT_DISTRIBUTION_INTERVAL, DEFAULT_MAX_REWARD_BPS);
         }
     }
 
@@ -670,5 +698,10 @@ contract LaunchpadStaking is
     ///      mapping (1), `minDistributionInterval` (1), and
     ///      `maxRewardBpsPerDistribution` which sits alone in its own slot (1)
     ///      because the trailing field is the gap array.
-    uint256[45] private __gap;
+    /// @notice W2: per-pool reward remainder not yet reflected in
+    ///         accRewardPerShare, rolled into the next distribution.
+    mapping(uint256 => uint256) public rewardDust;
+
+    /// @dev Reduced 45 → 44 for `rewardDust`.
+    uint256[44] private __gap;
 }

@@ -53,6 +53,31 @@ export interface SubscribeArgs {
   /** 0 = FREE, 1 = BASIC, 2 = PREMIUM, 3 = VIP. */
   tierId: number;
   months: number;
+  /** Most the user agreed to pay in total (from their quote). Defaults to
+   *  the price read just before sending. */
+  maxTotalLamports?: bigint;
+}
+
+export class PriceAboveMaxError extends Error {
+  readonly code = 'PRICE_ABOVE_MAX';
+  constructor(
+    readonly currentTotal: bigint,
+    readonly maxTotal: bigint
+  ) {
+    super(`current total ${currentTotal} exceeds max ${maxTotal}`);
+  }
+}
+
+/** Tier body after the 8-byte discriminator: universe(32) tier_id(1) price u64(8) … */
+export async function readTierPrice(
+  universe: PublicKey,
+  tierId: number,
+  connection?: Connection
+): Promise<bigint | null> {
+  const [pda] = deriveTierPda(subscriptionProgramId(), universe, tierId);
+  const acct = await (connection ?? getSolanaConnection()).getAccountInfo(pda, 'confirmed');
+  if (!acct || acct.data.length < 8 + 41) return null;
+  return Buffer.from(acct.data).readBigUInt64LE(8 + 33);
 }
 
 export interface SubscribeResult {
@@ -77,6 +102,13 @@ export async function subscribe(args: SubscribeArgs): Promise<SubscribeResult> {
   }
   const subscriber = new PublicKey(wallet.address);
 
+  const price = await readTierPrice(args.universe, args.tierId);
+  if (price === null) throw new Error('subscription tier not configured');
+  const currentTotal = price * BigInt(args.months);
+  if (args.maxTotalLamports !== undefined && currentTotal > args.maxTotalLamports) {
+    throw new PriceAboveMaxError(currentTotal, args.maxTotalLamports);
+  }
+
   const ix = buildSubscribeIx({
     programId,
     subscriber,
@@ -86,6 +118,7 @@ export async function subscribe(args: SubscribeArgs): Promise<SubscribeResult> {
     platformTreasury: args.platformTreasury,
     tierId: args.tierId,
     months: args.months,
+    maxTotalLamports: args.maxTotalLamports ?? currentTotal,
   });
 
   const result = await executeSolanaTransaction({

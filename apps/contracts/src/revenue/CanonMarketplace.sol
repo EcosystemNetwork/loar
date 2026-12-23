@@ -353,7 +353,12 @@ contract CanonMarketplace is
         uint256 held = creatorHeldAmount[submissionId];
         creatorHeldAmount[submissionId] = 0;
 
-        if (votesFor > votesAgainst) {
+        // Content frozen during the vote is never accepted or paid out. Record
+        // a rejection (held fee refundable) instead of reverting, so the
+        // submission can't be stuck in VOTING forever.
+        bool monetizable = rightsRegistry.isMonetizable(sub.contentHash);
+
+        if (votesFor > votesAgainst && monetizable) {
             sub.status = SubmissionStatus.ACCEPTED;
             canonSubmissions[sub.universeId].push(submissionId);
 
@@ -426,6 +431,8 @@ contract CanonMarketplace is
     {
         Submission storage sub = submissions[submissionId];
         if (sub.status != SubmissionStatus.ACCEPTED) revert InvalidStatus();
+        // Live RightsRegistry check: accepted canon frozen later can't be licensed.
+        if (!rightsRegistry.isMonetizable(sub.contentHash)) revert ContentNotMonetizable();
 
         uint256 fee = requiredLicenseFee(submissionId);
         if (fee == 0) revert LicenseFeeNotConfigured();

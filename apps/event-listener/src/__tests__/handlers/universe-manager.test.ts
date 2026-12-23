@@ -10,6 +10,8 @@ const addresses = {
   universeManager: '0x1111111111111111111111111111111111111111',
   universe: '0x2222222222222222222222222222222222222222',
   creator: '0x3333333333333333333333333333333333333333',
+  token: '0x4444444444444444444444444444444444444444',
+  curve: '0x5555555555555555555555555555555555555555',
 };
 
 function findHandler(event: string) {
@@ -42,8 +44,29 @@ function createCtx(args: Record<string, any>) {
   };
 }
 
+function captureCreationWrites() {
+  const writes: Array<{ kind: 'set' | 'update'; data: any }> = [];
+  mockDb.runTransaction.mockImplementation(async (fn: any) => {
+    const tx = {
+      get: vi.fn().mockResolvedValue({ exists: false, data: () => null }),
+      set: vi.fn((_ref: any, data: any) => {
+        writes.push({ kind: 'set', data });
+      }),
+      update: vi.fn((_ref: any, data: any) => {
+        writes.push({ kind: 'update', data });
+      }),
+      delete: vi.fn(),
+      create: vi.fn(),
+    };
+    await fn(tx);
+    return tx;
+  });
+  return writes;
+}
+
 describe('UniverseManager handlers', () => {
   it('UniverseCreated writes a universe doc and registers a factory child', async () => {
+    const writes = captureCreationWrites();
     const ctx = createCtx({ universe: addresses.universe, creator: addresses.creator });
     ctx.client.readContract
       .mockResolvedValueOnce('The Expanse')
@@ -51,16 +74,11 @@ describe('UniverseManager handlers', () => {
       .mockResolvedValueOnce('ipfs://cover');
 
     await findHandler('UniverseCreated').run(ctx as any);
-    await ctx.batcher.commit();
 
     expect(ctx.client.readContract).toHaveBeenCalledTimes(3);
-    expect(mockDb.batch).toHaveBeenCalledOnce();
-
-    const batch = mockDb.batch.mock.results[0]!.value;
-    expect(batch._ops.set.length).toBe(1);
-
-    const universeWrite = batch._ops.set[0];
-    expect(universeWrite.data).toMatchObject({
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.kind).toBe('set');
+    expect(writes[0]!.data).toMatchObject({
       id: addresses.universe,
       creator: addresses.creator,
       name: 'The Expanse',
@@ -89,18 +107,40 @@ describe('UniverseManager handlers', () => {
   });
 
   it('UniverseCreated falls back to safe defaults when contract reads fail', async () => {
+    const writes = captureCreationWrites();
     const ctx = createCtx({ universe: addresses.universe, creator: addresses.creator });
     ctx.client.readContract.mockRejectedValue(new Error('rpc unavailable'));
 
     await findHandler('UniverseCreated').run(ctx as any);
-    await ctx.batcher.commit();
 
-    const batch = mockDb.batch.mock.results[0]!.value;
-    const universeWrite = batch._ops.set[0];
-    expect(universeWrite.data).toMatchObject({
+    expect(writes[0]!.data).toMatchObject({
       name: 'Untitled Universe',
       description: 'A narrative universe',
       imageURL: '',
+    });
+  });
+
+  it('BondingCurveCreated writes a zeroed curve document on first ingest', async () => {
+    const writes = captureCreationWrites();
+    const ctx = createCtx({
+      universeId: 7n,
+      token: addresses.token,
+      bondingCurve: addresses.curve,
+      graduationEth: 10n,
+      curveSupply: 1000n,
+    });
+
+    await findHandler('BondingCurveCreated').run(ctx as any);
+
+    expect(writes[0]!.data).toMatchObject({
+      id: addresses.curve,
+      tokenAddress: addresses.token,
+      universeId: 7,
+      graduated: false,
+      tradingStatus: 'active',
+      tokensSold: '0',
+      ethRaised: '0',
+      tradeCount: 0,
     });
   });
 });

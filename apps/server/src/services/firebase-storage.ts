@@ -154,7 +154,15 @@ class StorageService {
     return key;
   }
 
-  async uploadFromUrl(url: string, filename?: string): Promise<string> {
+  /**
+   * @param uploaderUid the authenticated caller — recorded on any CSAM hold so
+   *   a blocked upload is attributed to the real account, not a placeholder.
+   */
+  async uploadFromUrl(
+    url: string,
+    filename: string | undefined,
+    uploaderUid: string
+  ): Promise<string> {
     const { safeFetch } = await import('../lib/url-validator');
 
     const controller = new AbortController();
@@ -183,7 +191,7 @@ class StorageService {
     await assertUploadSafe({
       bytes: buffer,
       declaredMime,
-      uploaderUid: 'firebase-upload-from-url',
+      uploaderUid,
       source: 'firebase.uploadFromUrl',
     });
 

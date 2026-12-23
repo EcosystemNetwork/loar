@@ -5,6 +5,7 @@
  */
 import { parseAbiItem, getAddress } from 'viem';
 import { db } from '../firestore.js';
+import { writeCreationDoc } from '../idempotency.js';
 import { COLLECTIONS, scopedId, type Hex, type Collab } from '../schema.js';
 import type { Handler } from './types.js';
 
@@ -66,7 +67,8 @@ const collabProposed: Handler<typeof collabProposedEvent> = {
       createdAt: ctx.block.timestamp,
       _event: ctx.envelope,
     };
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db.collection(COLLECTIONS.collabs).doc(scopedId(ctx.envelope.chainId, id)),
       doc
     );
@@ -78,7 +80,7 @@ const collabAccepted: Handler<typeof collabAcceptedEvent> = {
   event: 'CollabAccepted',
   abi: collabAcceptedEvent,
   async run(ctx) {
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.collabs)
         .doc(scopedId(ctx.envelope.chainId, ctx.args.collabId.toString())),
@@ -95,7 +97,7 @@ const collabCompleted: Handler<typeof collabCompletedEvent> = {
   event: 'CollabCompleted',
   abi: collabCompletedEvent,
   async run(ctx) {
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.collabs)
         .doc(scopedId(ctx.envelope.chainId, ctx.args.collabId.toString())),
@@ -113,7 +115,7 @@ const collabCancelled: Handler<typeof collabCancelledEvent> = {
   event: 'CollabCancelled',
   abi: collabCancelledEvent,
   async run(ctx) {
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.collabs)
         .doc(scopedId(ctx.envelope.chainId, ctx.args.collabId.toString())),

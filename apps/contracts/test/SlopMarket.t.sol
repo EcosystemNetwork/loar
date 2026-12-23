@@ -839,6 +839,20 @@ contract SlopMarketTest is Test {
         vm.expectRevert(SlopMarket.RoyaltyTooHigh.selector);
         market.buy{value: price}(listingId, 1);
     }
+
+    // ── W2: live RightsRegistry freeze check on buy ──
+
+    function test_freeze_afterListing_blocksBuy() public {
+        uint256 tokenId = _mintAndApprove721(seller);
+        uint256 listingId = _list721(seller, tokenId, 2 ether);
+
+        registry.setRights(CONTENT_HASH, IRightsRegistry.RightsType.FROZEN);
+
+        vm.prank(buyer);
+        vm.expectRevert(SlopMarket.ContentNotMonetizable.selector);
+        market.buy{value: 2 ether}(listingId, 1);
+        assertEq(nft721.ownerOf(tokenId), seller);
+    }
 }
 
 /// @dev ERC-721 that reports a caller-controlled ERC-2981 royalty and content hash.

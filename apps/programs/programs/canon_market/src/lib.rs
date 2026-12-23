@@ -28,6 +28,10 @@
 //! - All vote tallies use checked u128 math; SPL transfers use
 //!   `transfer_checked` (mint+decimals integrity).
 //! - Finalize transitions are one-way; can't re-finalize.
+//! - Finalize reads the rights cache. If content was frozen during the
+//!   voting window, a would-be Accept becomes Rejected (or Expired when
+//!   quorum was missed) so the submission still leaves Active and voters
+//!   can `claim_vote_lock`. Finalize does not revert on a freeze.
 //! - Fee refund only on Expired — Accepted/Rejected both keep fee
 //!   (anti-spam, CANON-06 analog).
 //! - Only the rights-attested creator of a monetizable content_hash may
@@ -40,9 +44,7 @@
 use anchor_lang::prelude::*;
 use anchor_lang::system_program;
 use anchor_spl::associated_token::AssociatedToken;
-use anchor_spl::token_interface::{
-    self, Mint, TokenAccount, TokenInterface, TransferChecked,
-};
+use anchor_spl::token_interface::{self, Mint, TokenAccount, TokenInterface, TransferChecked};
 use bonding_curve::Curve;
 use rights::{Rights, RightsType};
 use universe::Universe;
@@ -79,7 +81,10 @@ pub mod canon_market {
                 && voting_period_secs <= MAX_VOTING_PERIOD_SECS,
             CanonError::InvalidVotingPeriod
         );
-        require!(quorum_bps > 0 && quorum_bps <= MAX_QUORUM_BPS, CanonError::InvalidQuorum);
+        require!(
+            quorum_bps > 0 && quorum_bps <= MAX_QUORUM_BPS,
+            CanonError::InvalidQuorum
+        );
 
         let config = &mut ctx.accounts.config;
         config.admin = ctx.accounts.admin.key();
@@ -209,16 +214,15 @@ pub mod canon_market {
     /// per-voter VoteLock PDA + the per-submission token vault. Votes can
     /// be added (same direction) but NOT switched — calling vote() again
     /// with opposite direction reverts.
-    pub fn vote(
-        ctx: Context<Vote>,
-        support: bool,
-        amount: u64,
-    ) -> Result<()> {
+    pub fn vote(ctx: Context<Vote>, support: bool, amount: u64) -> Result<()> {
         require!(!ctx.accounts.config.paused, CanonError::Paused);
         require!(amount > 0, CanonError::ZeroAmount);
         let now = Clock::get()?.unix_timestamp;
         let submission = &ctx.accounts.submission;
-        require!(submission.state == SubmissionState::Active, CanonError::NotActive);
+        require!(
+            submission.state == SubmissionState::Active,
+            CanonError::NotActive
+        );
         require!(now < submission.deadline, CanonError::VotingEnded);
 
         // Lock tokens: voter ATA → submission vote vault. Voter signs.
@@ -281,15 +285,23 @@ pub mod canon_market {
     pub fn finalize(ctx: Context<Finalize>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         let submission = &mut ctx.accounts.submission;
-        require!(submission.state == SubmissionState::Active, CanonError::NotActive);
+        require!(
+            submission.state == SubmissionState::Active,
+            CanonError::NotActive
+        );
         require!(now >= submission.deadline, CanonError::VotingNotEnded);
 
         let total = submission
             .votes_for
             .checked_add(submission.votes_against)
             .ok_or(CanonError::MathOverflow)?;
+        // A freeze during the voting window must not strand locked voter
+        // tokens: still leave Active, but never Accept non-monetizable
+        // content. Missed quorum stays Expired so the submitter can refund.
         let new_state = if total < submission.quorum_threshold {
             SubmissionState::Expired
+        } else if !ctx.accounts.rights.is_monetizable() {
+            SubmissionState::Rejected
         } else if submission.votes_for > submission.votes_against {
             SubmissionState::Accepted
         } else {
@@ -364,8 +376,7 @@ pub mod canon_market {
 
             if actual_fee < fee_to_forward {
                 // Re-borrow the submission to record the clamped remainder.
-                ctx.accounts.submission.submission_fee =
-                    fee_to_forward.saturating_sub(actual_fee);
+                ctx.accounts.submission.submission_fee = fee_to_forward.saturating_sub(actual_fee);
                 msg!(
                     "canon_market: fee clamp engaged; intended={} actual={} stranded={}",
                     fee_to_forward,
@@ -490,7 +501,10 @@ pub mod canon_market {
                 && voting_period_secs <= MAX_VOTING_PERIOD_SECS,
             CanonError::InvalidVotingPeriod
         );
-        require!(quorum_bps > 0 && quorum_bps <= MAX_QUORUM_BPS, CanonError::InvalidQuorum);
+        require!(
+            quorum_bps > 0 && quorum_bps <= MAX_QUORUM_BPS,
+            CanonError::InvalidQuorum
+        );
         let config = &mut ctx.accounts.config;
         config.submission_fee_lamports = submission_fee_lamports;
         config.voting_period_secs = voting_period_secs;
@@ -688,6 +702,15 @@ pub struct Finalize<'info> {
         bump = content.bump,
     )]
     pub content: Account<'info, ContentCanon>,
+    /// Rights cache PDA for this submission's content_hash. Finalize does
+    /// not revert when the content is frozen; it records Rejected/Expired
+    /// so locked vote tokens remain claimable.
+    #[account(
+        seeds = [rights::RIGHTS_SEED, submission.content_hash.as_ref()],
+        bump = rights.bump,
+        seeds::program = rights::ID,
+    )]
+    pub rights: Account<'info, Rights>,
     /// CHECK: Treasury — receives the fee on Accepted/Rejected. Validated
     /// against `config.treasury` via the address constraint.
     #[account(mut, address = config.treasury @ CanonError::TreasuryMismatch)]

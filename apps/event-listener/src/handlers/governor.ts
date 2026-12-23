@@ -8,6 +8,7 @@
  */
 import { parseAbiItem, getAddress } from 'viem';
 import { db } from '../firestore.js';
+import { writeCreationDoc } from '../idempotency.js';
 import {
   COLLECTIONS,
   scopedId,
@@ -51,7 +52,8 @@ const proposalCreated: Handler<typeof proposalCreatedEvent> = {
       cancelled: false,
       _event: ctx.envelope,
     };
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db
         .collection(COLLECTIONS.proposals)
         .doc(scopedId(ctx.envelope.chainId, `${ctx.address}:${proposalId}`)),
@@ -66,7 +68,7 @@ const proposalExecuted: Handler<typeof proposalExecutedEvent> = {
   abi: proposalExecutedEvent,
   async run(ctx) {
     const proposalId = ctx.args.proposalId.toString();
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.proposals)
         .doc(scopedId(ctx.envelope.chainId, `${ctx.address}:${proposalId}`)),
@@ -94,7 +96,7 @@ const proposalCanceled: Handler<typeof proposalCanceledEvent> = {
   abi: proposalCanceledEvent,
   async run(ctx) {
     const proposalId = ctx.args.proposalId.toString();
-    ctx.batcher.update(
+    ctx.batcher.updateIfExists(
       db
         .collection(COLLECTIONS.proposals)
         .doc(scopedId(ctx.envelope.chainId, `${ctx.address}:${proposalId}`)),

@@ -28,6 +28,13 @@ export const adPlacementAbi = [
   {
     type: 'function',
     inputs: [],
+    name: 'FULFILLMENT_WINDOW',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
     name: 'MAX_EPISODES_PER_SLOT',
     outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
     stateMutability: 'view',
@@ -52,6 +59,13 @@ export const adPlacementAbi = [
     name: 'acceptBid',
     outputs: [{ name: 'sponsorshipId', internalType: 'uint256', type: 'uint256' }],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    name: 'activeSponsorshipOfSlot',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -111,6 +125,13 @@ export const adPlacementAbi = [
     name: 'createAdSlot',
     outputs: [{ name: 'slotId', internalType: 'uint256', type: 'uint256' }],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'sponsorshipId', internalType: 'uint256', type: 'uint256' }],
+    name: 'earnedOf',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -247,6 +268,13 @@ export const adPlacementAbi = [
   },
   {
     type: 'function',
+    inputs: [{ name: 'sponsorshipId', internalType: 'uint256', type: 'uint256' }],
+    name: 'releaseEscrow',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
     inputs: [],
     name: 'renounceOwnership',
     outputs: [],
@@ -258,6 +286,24 @@ export const adPlacementAbi = [
     name: 'setUniverseManager',
     outputs: [],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'sponsorshipId', internalType: 'uint256', type: 'uint256' }],
+    name: 'settleExpired',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    name: 'sponsorshipEscrow',
+    outputs: [
+      { name: 'released', internalType: 'uint128', type: 'uint128' },
+      { name: 'episodesAtStart', internalType: 'uint64', type: 'uint64' },
+      { name: 'settled', internalType: 'bool', type: 'bool' },
+    ],
+    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -421,6 +467,31 @@ export const adPlacementAbi = [
         indexed: true,
       },
       {
+        name: 'creator',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'amount',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+    ],
+    name: 'EscrowReleased',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
+        name: 'sponsorshipId',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: true,
+      },
+      {
         name: 'totalImpressions',
         internalType: 'uint256',
         type: 'uint256',
@@ -523,6 +594,37 @@ export const adPlacementAbi = [
     anonymous: false,
     inputs: [
       {
+        name: 'sponsorshipId',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: true,
+      },
+      {
+        name: 'sponsor',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'refund',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+      {
+        name: 'earned',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+    ],
+    name: 'SponsorshipRefunded',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
         name: 'universeId',
         internalType: 'uint256',
         type: 'uint256',
@@ -577,6 +679,7 @@ export const adPlacementAbi = [
     ],
     name: 'BatchImpressionCapExceeded',
   },
+  { type: 'error', inputs: [], name: 'BidExpired' },
   { type: 'error', inputs: [], name: 'BidTooLow' },
   {
     type: 'error',
@@ -590,12 +693,16 @@ export const adPlacementAbi = [
   { type: 'error', inputs: [], name: 'ExpectedPause' },
   { type: 'error', inputs: [], name: 'FailedInnerCall' },
   { type: 'error', inputs: [], name: 'FeeTooHigh' },
+  { type: 'error', inputs: [], name: 'FulfillmentWindowOpen' },
   { type: 'error', inputs: [], name: 'InvalidInitialization' },
+  { type: 'error', inputs: [], name: 'NoEscrow' },
+  { type: 'error', inputs: [], name: 'NoImpressionsRemaining' },
   { type: 'error', inputs: [], name: 'NoPendingWithdrawal' },
   { type: 'error', inputs: [], name: 'NoRevenue' },
   { type: 'error', inputs: [], name: 'NotCreator' },
   { type: 'error', inputs: [], name: 'NotInitializing' },
   { type: 'error', inputs: [], name: 'NotPlatform' },
+  { type: 'error', inputs: [], name: 'NothingToRelease' },
   {
     type: 'error',
     inputs: [{ name: 'owner', internalType: 'address', type: 'address' }],
@@ -607,7 +714,9 @@ export const adPlacementAbi = [
     name: 'OwnableUnauthorizedAccount',
   },
   { type: 'error', inputs: [], name: 'ReentrancyGuardReentrantCall' },
+  { type: 'error', inputs: [], name: 'SlotAlreadySponsored' },
   { type: 'error', inputs: [], name: 'SlotNotActive' },
+  { type: 'error', inputs: [], name: 'SponsorshipNotActive' },
   { type: 'error', inputs: [], name: 'TransferFailed' },
   { type: 'error', inputs: [], name: 'UUPSUnauthorizedCallContext' },
   {
@@ -623,6 +732,7 @@ export const adPlacementAbi = [
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 export const adSeedEscrowAbi = [
+  { type: 'constructor', inputs: [], stateMutability: 'nonpayable' },
   {
     type: 'function',
     inputs: [],
@@ -655,12 +765,12 @@ export const adSeedEscrowAbi = [
   {
     type: 'function',
     inputs: [
-      { name: 'seedId', internalType: 'bytes32', type: 'bytes32' },
+      { name: 'salt', internalType: 'bytes32', type: 'bytes32' },
       { name: 'amount', internalType: 'uint256', type: 'uint256' },
       { name: 'expiresAt', internalType: 'uint64', type: 'uint64' },
     ],
     name: 'fundSeed',
-    outputs: [],
+    outputs: [{ name: 'seedId', internalType: 'bytes32', type: 'bytes32' }],
     stateMutability: 'nonpayable',
   },
   {
@@ -755,6 +865,16 @@ export const adSeedEscrowAbi = [
     name: 'renounceOwnership',
     outputs: [],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'sponsor', internalType: 'address', type: 'address' },
+      { name: 'salt', internalType: 'bytes32', type: 'bytes32' },
+    ],
+    name: 'seedIdFor',
+    outputs: [{ name: '', internalType: 'bytes32', type: 'bytes32' }],
+    stateMutability: 'pure',
   },
   {
     type: 'function',
@@ -1186,6 +1306,13 @@ export const canonMarketplaceAbi = [
   {
     type: 'function',
     inputs: [],
+    name: 'minLicenseFee',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
     name: 'minSubmissionFee',
     outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
     stateMutability: 'view',
@@ -1269,10 +1396,24 @@ export const canonMarketplaceAbi = [
   },
   {
     type: 'function',
+    inputs: [{ name: 'submissionId', internalType: 'uint256', type: 'uint256' }],
+    name: 'requiredLicenseFee',
+    outputs: [{ name: 'fee', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
     inputs: [],
     name: 'rightsRegistry',
     outputs: [{ name: '', internalType: 'contract IRightsRegistry', type: 'address' }],
     stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'fee', internalType: 'uint256', type: 'uint256' }],
+    name: 'setMinLicenseFee',
+    outputs: [],
+    stateMutability: 'nonpayable',
   },
   {
     type: 'function',
@@ -1283,10 +1424,27 @@ export const canonMarketplaceAbi = [
   },
   {
     type: 'function',
+    inputs: [
+      { name: 'submissionId', internalType: 'uint256', type: 'uint256' },
+      { name: 'fee', internalType: 'uint256', type: 'uint256' },
+    ],
+    name: 'setSubmissionLicenseFee',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
     inputs: [{ name: '_universeManager', internalType: 'address', type: 'address' }],
     name: 'setUniverseManager',
     outputs: [],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    name: 'submissionLicenseFee',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -1466,6 +1624,12 @@ export const canonMarketplaceAbi = [
   {
     type: 'event',
     anonymous: false,
+    inputs: [{ name: 'fee', internalType: 'uint256', type: 'uint256', indexed: false }],
+    name: 'MinLicenseFeeUpdated',
+  },
+  {
+    type: 'event',
+    anonymous: false,
     inputs: [
       {
         name: 'previousOwner',
@@ -1575,6 +1739,20 @@ export const canonMarketplaceAbi = [
         type: 'uint256',
         indexed: true,
       },
+      { name: 'fee', internalType: 'uint256', type: 'uint256', indexed: false },
+    ],
+    name: 'SubmissionLicenseFeeSet',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
+        name: 'submissionId',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: true,
+      },
     ],
     name: 'SubmissionRejected',
   },
@@ -1651,6 +1829,7 @@ export const canonMarketplaceAbi = [
   { type: 'error', inputs: [], name: 'InvalidInitialization' },
   { type: 'error', inputs: [], name: 'InvalidStatus' },
   { type: 'error', inputs: [], name: 'InvalidToken' },
+  { type: 'error', inputs: [], name: 'LicenseFeeNotConfigured' },
   { type: 'error', inputs: [], name: 'NoBalance' },
   { type: 'error', inputs: [], name: 'NoVotingPower' },
   { type: 'error', inputs: [], name: 'NotCreator' },
@@ -1668,6 +1847,7 @@ export const canonMarketplaceAbi = [
   },
   { type: 'error', inputs: [], name: 'QuorumNotReached' },
   { type: 'error', inputs: [], name: 'ReentrancyGuardReentrantCall' },
+  { type: 'error', inputs: [], name: 'RefundFailed' },
   { type: 'error', inputs: [], name: 'TokenMismatch' },
   { type: 'error', inputs: [], name: 'TransferFailed' },
   { type: 'error', inputs: [], name: 'UUPSUnauthorizedCallContext' },
@@ -1786,6 +1966,13 @@ export const characterNftAbi = [
     inputs: [{ name: '', internalType: 'address', type: 'address' }],
     name: 'claimableRoyalties',
     outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'tokenId', internalType: 'uint256', type: 'uint256' }],
+    name: 'contentHashOf',
+    outputs: [{ name: '', internalType: 'bytes32', type: 'bytes32' }],
     stateMutability: 'view',
   },
   {
@@ -2388,6 +2575,7 @@ export const characterNftAbi = [
   { type: 'error', inputs: [], name: 'FeeTooHigh' },
   { type: 'error', inputs: [], name: 'InsufficientPayment' },
   { type: 'error', inputs: [], name: 'InvalidInitialization' },
+  { type: 'error', inputs: [], name: 'NotContentCreator' },
   { type: 'error', inputs: [], name: 'NotInitializing' },
   { type: 'error', inputs: [], name: 'NotOwner' },
   { type: 'error', inputs: [], name: 'NothingToClaim' },
@@ -3574,6 +3762,7 @@ export const contentLicensingAbi = [
   { type: 'error', inputs: [], name: 'InvalidDuration' },
   { type: 'error', inputs: [], name: 'InvalidInitialization' },
   { type: 'error', inputs: [], name: 'MaxDealsReached' },
+  { type: 'error', inputs: [], name: 'NotContentCreator' },
   { type: 'error', inputs: [], name: 'NotCreator' },
   { type: 'error', inputs: [], name: 'NotForRent' },
   { type: 'error', inputs: [], name: 'NotForSale' },
@@ -4101,6 +4290,25 @@ export const creditManagerAbi = [
     anonymous: false,
     inputs: [
       {
+        name: 'oldToken',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'newToken',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+    ],
+    name: 'LoarTokenUpdated',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
         name: 'previousOwner',
         internalType: 'address',
         type: 'address',
@@ -4220,6 +4428,7 @@ export const creditManagerAbi = [
     inputs: [{ name: 'account', internalType: 'address', type: 'address' }],
     name: 'AddressInsufficientBalance',
   },
+  { type: 'error', inputs: [], name: 'BonusTooHigh' },
   { type: 'error', inputs: [], name: 'DailyGrantLimitExceeded' },
   { type: 'error', inputs: [], name: 'DiscountTooHigh' },
   {
@@ -4236,6 +4445,7 @@ export const creditManagerAbi = [
   { type: 'error', inputs: [], name: 'InsufficientLoarAllowance' },
   { type: 'error', inputs: [], name: 'InsufficientLoarBalance' },
   { type: 'error', inputs: [], name: 'InsufficientPayment' },
+  { type: 'error', inputs: [], name: 'InvalidDiscountToken' },
   { type: 'error', inputs: [], name: 'InvalidInitialization' },
   { type: 'error', inputs: [], name: 'MaxGrantPerUserExceeded' },
   { type: 'error', inputs: [], name: 'NotInitializing' },
@@ -4258,6 +4468,14 @@ export const creditManagerAbi = [
     inputs: [{ name: 'token', internalType: 'address', type: 'address' }],
     name: 'SafeERC20FailedOperation',
   },
+  {
+    type: 'error',
+    inputs: [
+      { name: 'amount', internalType: 'uint256', type: 'uint256' },
+      { name: 'cost', internalType: 'uint256', type: 'uint256' },
+    ],
+    name: 'SpendAmountMismatch',
+  },
   { type: 'error', inputs: [], name: 'TransferFailed' },
   { type: 'error', inputs: [], name: 'UUPSUnauthorizedCallContext' },
   {
@@ -4265,7 +4483,10 @@ export const creditManagerAbi = [
     inputs: [{ name: 'slot', internalType: 'bytes32', type: 'bytes32' }],
     name: 'UUPSUnsupportedProxiableUUID',
   },
+  { type: 'error', inputs: [], name: 'UnknownGenerationType' },
   { type: 'error', inputs: [], name: 'ZeroAddress' },
+  { type: 'error', inputs: [], name: 'ZeroAmount' },
+  { type: 'error', inputs: [], name: 'ZeroPrice' },
 ] as const;
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -4827,6 +5048,7 @@ export const entityEditionNftAbi = [
   { type: 'error', inputs: [], name: 'InsufficientPayment' },
   { type: 'error', inputs: [], name: 'InvalidInitialization' },
   { type: 'error', inputs: [], name: 'MaxSupplyReached' },
+  { type: 'error', inputs: [], name: 'NotContentCreator' },
   { type: 'error', inputs: [], name: 'NotCreatorOrPlatform' },
   { type: 'error', inputs: [], name: 'NotInitializing' },
   { type: 'error', inputs: [], name: 'NotPlatform' },
@@ -4863,6 +5085,13 @@ export const entityNftAbi = [
     inputs: [{ name: 'owner', internalType: 'address', type: 'address' }],
     name: 'balanceOf',
     outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'tokenId', internalType: 'uint256', type: 'uint256' }],
+    name: 'contentHashOf',
+    outputs: [{ name: '', internalType: 'bytes32', type: 'bytes32' }],
     stateMutability: 'view',
   },
   {
@@ -5416,6 +5645,7 @@ export const entityNftAbi = [
   { type: 'error', inputs: [], name: 'FeeTooHigh' },
   { type: 'error', inputs: [], name: 'InsufficientPayment' },
   { type: 'error', inputs: [], name: 'InvalidInitialization' },
+  { type: 'error', inputs: [], name: 'NotContentCreator' },
   { type: 'error', inputs: [], name: 'NotInitializing' },
   { type: 'error', inputs: [], name: 'NotPlatform' },
   { type: 'error', inputs: [], name: 'ReentrancyGuardReentrantCall' },
@@ -5952,6 +6182,7 @@ export const episodeEditionCollectionAbi = [
   { type: 'error', inputs: [], name: 'InsufficientPayment' },
   { type: 'error', inputs: [], name: 'InvalidInitialization' },
   { type: 'error', inputs: [], name: 'MaxSupplyReached' },
+  { type: 'error', inputs: [], name: 'NotContentCreator' },
   { type: 'error', inputs: [], name: 'NotCreator' },
   { type: 'error', inputs: [], name: 'NotInitializing' },
   { type: 'error', inputs: [], name: 'NotPlatform' },
@@ -6585,6 +6816,7 @@ export const episodeNftAbi = [
   { type: 'error', inputs: [], name: 'InsufficientPayment' },
   { type: 'error', inputs: [], name: 'InvalidInitialization' },
   { type: 'error', inputs: [], name: 'MaxSupplyReached' },
+  { type: 'error', inputs: [], name: 'NotContentCreator' },
   { type: 'error', inputs: [], name: 'NotCreator' },
   { type: 'error', inputs: [], name: 'NotInitializing' },
   { type: 'error', inputs: [], name: 'ReentrancyGuardReentrantCall' },
@@ -7462,6 +7694,27 @@ export const launchpadStakingAbi = [
   {
     type: 'function',
     inputs: [],
+    name: 'DEFAULT_DISTRIBUTION_INTERVAL',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'DEFAULT_MAX_REWARD_BPS',
+    outputs: [{ name: '', internalType: 'uint16', type: 'uint16' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'MAX_MAX_REWARD_BPS',
+    outputs: [{ name: '', internalType: 'uint16', type: 'uint16' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
     name: 'MIN_DISTRIBUTION_INTERVAL_FLOOR',
     outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
     stateMutability: 'view',
@@ -7471,6 +7724,13 @@ export const launchpadStakingAbi = [
     inputs: [],
     name: 'MIN_MAX_REWARD_BPS',
     outputs: [{ name: '', internalType: 'uint16', type: 'uint16' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'MIN_REWARD_POOL_STAKE',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
     stateMutability: 'view',
   },
   {
@@ -7650,6 +7910,13 @@ export const launchpadStakingAbi = [
     name: 'renounceOwnership',
     outputs: [],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    name: 'rewardDust',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -10271,8 +10538,10 @@ export const loarHookStaticFeeAbi = [
     name: 'PoolInitialized',
   },
   { type: 'error', inputs: [], name: 'ETHPoolNotAllowed' },
+  { type: 'error', inputs: [], name: 'FeeOverflow' },
   { type: 'error', inputs: [], name: 'HookNotImplemented' },
   { type: 'error', inputs: [], name: 'LoarFeeTooHigh' },
+  { type: 'error', inputs: [], name: 'NegativeFee' },
   { type: 'error', inputs: [], name: 'NotPoolManager' },
   { type: 'error', inputs: [], name: 'OnlyFactory' },
   {
@@ -10943,6 +11212,7 @@ export const loarLpLockerMultipleAbi = [
     name: 'SafeERC20FailedOperation',
   },
   { type: 'error', inputs: [], name: 'TickRangeLowerThanStartingTick' },
+  { type: 'error', inputs: [], name: 'TickRangeMustStraddlePrice' },
   { type: 'error', inputs: [], name: 'TicksBackwards' },
   { type: 'error', inputs: [], name: 'TicksNotMultipleOfTickSpacing' },
   { type: 'error', inputs: [], name: 'TicksOutOfTickBounds' },
@@ -13837,6 +14107,7 @@ export const slopMarketAbi = [
     name: 'TokenContractAllowlistUpdated',
   },
   { type: 'error', inputs: [], name: 'AlreadyListed' },
+  { type: 'error', inputs: [], name: 'ContentHashUnbound' },
   { type: 'error', inputs: [], name: 'ContentNotMonetizable' },
   { type: 'error', inputs: [], name: 'FeeTooHigh' },
   { type: 'error', inputs: [], name: 'InsufficientPayment' },
@@ -15111,6 +15382,7 @@ export const subscriptionManagerAbi = [
       { name: 'startedAt', internalType: 'uint256', type: 'uint256' },
       { name: 'expiresAt', internalType: 'uint256', type: 'uint256' },
       { name: 'autoRenew', internalType: 'bool', type: 'bool' },
+      { name: 'paidPricePerMonth', internalType: 'uint256', type: 'uint256' },
     ],
     stateMutability: 'view',
   },
@@ -15391,6 +15663,7 @@ export const subscriptionManagerAbi = [
   { type: 'error', inputs: [], name: 'MonthsTooHigh' },
   { type: 'error', inputs: [], name: 'NoActiveSubscription' },
   { type: 'error', inputs: [], name: 'NoRevenue' },
+  { type: 'error', inputs: [], name: 'NonMonotonicTierPrice' },
   { type: 'error', inputs: [], name: 'NotAuthorized' },
   { type: 'error', inputs: [], name: 'NotCreator' },
   { type: 'error', inputs: [], name: 'NotInitializing' },
@@ -15416,6 +15689,7 @@ export const subscriptionManagerAbi = [
     inputs: [{ name: 'slot', internalType: 'bytes32', type: 'bytes32' }],
     name: 'UUPSUnsupportedProxiableUUID',
   },
+  { type: 'error', inputs: [], name: 'UpgradePriceNotHigher' },
   { type: 'error', inputs: [], name: 'ZeroAddress' },
 ] as const;
 
@@ -15424,6 +15698,7 @@ export const subscriptionManagerAbi = [
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 export const talentAgentRegistryAbi = [
+  { type: 'constructor', inputs: [], stateMutability: 'nonpayable' },
   {
     type: 'function',
     inputs: [],
@@ -15451,6 +15726,20 @@ export const talentAgentRegistryAbi = [
       { name: 'totalAgentEarned', internalType: 'uint256', type: 'uint256' },
     ],
     stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'claimPendingETH',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'to', internalType: 'address', type: 'address' }],
+    name: 'claimPendingETHTo',
+    outputs: [],
+    stateMutability: 'nonpayable',
   },
   {
     type: 'function',
@@ -15539,6 +15828,13 @@ export const talentAgentRegistryAbi = [
     inputs: [],
     name: 'paused',
     outputs: [{ name: '', internalType: 'bool', type: 'bool' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: '', internalType: 'address', type: 'address' }],
+    name: 'pendingETH',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
     stateMutability: 'view',
   },
   {
@@ -15761,6 +16057,34 @@ export const talentAgentRegistryAbi = [
     type: 'event',
     anonymous: false,
     inputs: [
+      { name: 'to', internalType: 'address', type: 'address', indexed: true },
+      {
+        name: 'amount',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+    ],
+    name: 'ETHClaimed',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      { name: 'to', internalType: 'address', type: 'address', indexed: true },
+      {
+        name: 'amount',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+    ],
+    name: 'ETHPaymentDeferred',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
       {
         name: 'version',
         internalType: 'uint64',
@@ -15917,6 +16241,7 @@ export const talentAgentRegistryAbi = [
   { type: 'error', inputs: [], name: 'InvalidInitialization' },
   { type: 'error', inputs: [], name: 'NotInitializing' },
   { type: 'error', inputs: [], name: 'NotPlatform' },
+  { type: 'error', inputs: [], name: 'NothingToClaim' },
   {
     type: 'error',
     inputs: [{ name: 'owner', internalType: 'address', type: 'address' }],
@@ -19131,6 +19456,7 @@ export const universeManagerAbi = [
   { type: 'error', inputs: [], name: 'InsufficientMintFee' },
   { type: 'error', inputs: [], name: 'InvalidHook' },
   { type: 'error', inputs: [], name: 'InvalidLocker' },
+  { type: 'error', inputs: [], name: 'InvalidTickSpacing' },
   { type: 'error', inputs: [], name: 'LockerNotEnabled' },
   {
     type: 'error',
@@ -19170,6 +19496,20 @@ export const universeTokenDeployerAbi = [
       },
     ],
     stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'CURVE_SALE_DENOMINATOR',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'CURVE_SALE_NUMERATOR',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -19358,6 +19698,13 @@ export const universeTokenDeployerAbi = [
   {
     type: 'function',
     inputs: [],
+    name: 'graduationEth',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
     name: 'owner',
     outputs: [{ name: '', internalType: 'address', type: 'address' }],
     stateMutability: 'view',
@@ -19387,6 +19734,13 @@ export const universeTokenDeployerAbi = [
     type: 'function',
     inputs: [{ name: '_factory', internalType: 'address', type: 'address' }],
     name: 'setGovernorFactory',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: '_graduationEth', internalType: 'uint256', type: 'uint256' }],
+    name: 'setGraduationEth',
     outputs: [],
     stateMutability: 'nonpayable',
   },
@@ -19527,6 +19881,19 @@ export const universeTokenDeployerAbi = [
     anonymous: false,
     inputs: [
       {
+        name: 'graduationEth',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+    ],
+    name: 'GraduationEthUpdated',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
         name: 'universeId',
         internalType: 'uint256',
         type: 'uint256',
@@ -19623,6 +19990,7 @@ export const universeTokenDeployerAbi = [
   { type: 'error', inputs: [], name: 'GovernorTokenMismatch' },
   { type: 'error', inputs: [], name: 'InvalidAllocation' },
   { type: 'error', inputs: [], name: 'InvalidCommunityRecipient' },
+  { type: 'error', inputs: [], name: 'InvalidGraduationEth' },
   { type: 'error', inputs: [], name: 'OnlyOwner' },
   { type: 'error', inputs: [], name: 'OnlyUniverseManager' },
   { type: 'error', inputs: [], name: 'Reentrancy' },
@@ -19661,6 +20029,14 @@ export const useAdPlacement_BidExpiry_read = /*#__PURE__*/ createUseReadContract
 });
 
 /**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link adPlacementAbi}__ and `functionName` set to `"FULFILLMENT_WINDOW"`
+ */
+export const useAdPlacement_FulfillmentWindow_read = /*#__PURE__*/ createUseReadContract({
+  abi: adPlacementAbi,
+  functionName: 'FULFILLMENT_WINDOW',
+});
+
+/**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link adPlacementAbi}__ and `functionName` set to `"MAX_EPISODES_PER_SLOT"`
  */
 export const useAdPlacement_MaxEpisodesPerSlot_read = /*#__PURE__*/ createUseReadContract({
@@ -19685,6 +20061,14 @@ export const useAdPlacement_UpgradeInterfaceVersion_read = /*#__PURE__*/ createU
 });
 
 /**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link adPlacementAbi}__ and `functionName` set to `"activeSponsorshipOfSlot"`
+ */
+export const useAdPlacement_ActiveSponsorshipOfSlot_read = /*#__PURE__*/ createUseReadContract({
+  abi: adPlacementAbi,
+  functionName: 'activeSponsorshipOfSlot',
+});
+
+/**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link adPlacementAbi}__ and `functionName` set to `"adSlots"`
  */
 export const useAdPlacement_AdSlots_read = /*#__PURE__*/ createUseReadContract({
@@ -19698,6 +20082,14 @@ export const useAdPlacement_AdSlots_read = /*#__PURE__*/ createUseReadContract({
 export const useAdPlacement_BidPlacedAt_read = /*#__PURE__*/ createUseReadContract({
   abi: adPlacementAbi,
   functionName: 'bidPlacedAt',
+});
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link adPlacementAbi}__ and `functionName` set to `"earnedOf"`
+ */
+export const useAdPlacement_EarnedOf_read = /*#__PURE__*/ createUseReadContract({
+  abi: adPlacementAbi,
+  functionName: 'earnedOf',
 });
 
 /**
@@ -19794,6 +20186,14 @@ export const useAdPlacement_PlatformFeeBps_read = /*#__PURE__*/ createUseReadCon
 export const useAdPlacement_ProxiableUuid_read = /*#__PURE__*/ createUseReadContract({
   abi: adPlacementAbi,
   functionName: 'proxiableUUID',
+});
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link adPlacementAbi}__ and `functionName` set to `"sponsorshipEscrow"`
+ */
+export const useAdPlacement_SponsorshipEscrow_read = /*#__PURE__*/ createUseReadContract({
+  abi: adPlacementAbi,
+  functionName: 'sponsorshipEscrow',
 });
 
 /**
@@ -19908,6 +20308,14 @@ export const useAdPlacement_RegisterUniverse_write = /*#__PURE__*/ createUseWrit
 });
 
 /**
+ * Wraps __{@link useWriteContract}__ with `abi` set to __{@link adPlacementAbi}__ and `functionName` set to `"releaseEscrow"`
+ */
+export const useAdPlacement_ReleaseEscrow_write = /*#__PURE__*/ createUseWriteContract({
+  abi: adPlacementAbi,
+  functionName: 'releaseEscrow',
+});
+
+/**
  * Wraps __{@link useWriteContract}__ with `abi` set to __{@link adPlacementAbi}__ and `functionName` set to `"renounceOwnership"`
  */
 export const useAdPlacement_RenounceOwnership_write = /*#__PURE__*/ createUseWriteContract({
@@ -19921,6 +20329,14 @@ export const useAdPlacement_RenounceOwnership_write = /*#__PURE__*/ createUseWri
 export const useAdPlacement_SetUniverseManager_write = /*#__PURE__*/ createUseWriteContract({
   abi: adPlacementAbi,
   functionName: 'setUniverseManager',
+});
+
+/**
+ * Wraps __{@link useWriteContract}__ with `abi` set to __{@link adPlacementAbi}__ and `functionName` set to `"settleExpired"`
+ */
+export const useAdPlacement_SettleExpired_write = /*#__PURE__*/ createUseWriteContract({
+  abi: adPlacementAbi,
+  functionName: 'settleExpired',
 });
 
 /**
@@ -20036,6 +20452,14 @@ export const useAdPlacement_RegisterUniverse_simulate = /*#__PURE__*/ createUseS
 });
 
 /**
+ * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link adPlacementAbi}__ and `functionName` set to `"releaseEscrow"`
+ */
+export const useAdPlacement_ReleaseEscrow_simulate = /*#__PURE__*/ createUseSimulateContract({
+  abi: adPlacementAbi,
+  functionName: 'releaseEscrow',
+});
+
+/**
  * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link adPlacementAbi}__ and `functionName` set to `"renounceOwnership"`
  */
 export const useAdPlacement_RenounceOwnership_simulate = /*#__PURE__*/ createUseSimulateContract({
@@ -20049,6 +20473,14 @@ export const useAdPlacement_RenounceOwnership_simulate = /*#__PURE__*/ createUse
 export const useAdPlacement_SetUniverseManager_simulate = /*#__PURE__*/ createUseSimulateContract({
   abi: adPlacementAbi,
   functionName: 'setUniverseManager',
+});
+
+/**
+ * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link adPlacementAbi}__ and `functionName` set to `"settleExpired"`
+ */
+export const useAdPlacement_SettleExpired_simulate = /*#__PURE__*/ createUseSimulateContract({
+  abi: adPlacementAbi,
+  functionName: 'settleExpired',
 });
 
 /**
@@ -20115,6 +20547,14 @@ export const useAdPlacement_BidPlaced_watch = /*#__PURE__*/ createUseWatchContra
 });
 
 /**
+ * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link adPlacementAbi}__ and `eventName` set to `"EscrowReleased"`
+ */
+export const useAdPlacement_EscrowReleased_watch = /*#__PURE__*/ createUseWatchContractEvent({
+  abi: adPlacementAbi,
+  eventName: 'EscrowReleased',
+});
+
+/**
  * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link adPlacementAbi}__ and `eventName` set to `"ImpressionRecorded"`
  */
 export const useAdPlacement_ImpressionRecorded_watch = /*#__PURE__*/ createUseWatchContractEvent({
@@ -20160,6 +20600,14 @@ export const useAdPlacement_RefundWithdrawn_watch = /*#__PURE__*/ createUseWatch
 export const useAdPlacement_SponsorshipActivated_watch = /*#__PURE__*/ createUseWatchContractEvent({
   abi: adPlacementAbi,
   eventName: 'SponsorshipActivated',
+});
+
+/**
+ * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link adPlacementAbi}__ and `eventName` set to `"SponsorshipRefunded"`
+ */
+export const useAdPlacement_SponsorshipRefunded_watch = /*#__PURE__*/ createUseWatchContractEvent({
+  abi: adPlacementAbi,
+  eventName: 'SponsorshipRefunded',
 });
 
 /**
@@ -20255,6 +20703,14 @@ export const useAdSeedEscrow_ProxiableUuid_read = /*#__PURE__*/ createUseReadCon
 export const useAdSeedEscrow_Remaining_read = /*#__PURE__*/ createUseReadContract({
   abi: adSeedEscrowAbi,
   functionName: 'remaining',
+});
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link adSeedEscrowAbi}__ and `functionName` set to `"seedIdFor"`
+ */
+export const useAdSeedEscrow_SeedIdFor_read = /*#__PURE__*/ createUseReadContract({
+  abi: adSeedEscrowAbi,
+  functionName: 'seedIdFor',
 });
 
 /**
@@ -20643,6 +21099,14 @@ export const useCanonMarketplace_Licenses_read = /*#__PURE__*/ createUseReadCont
 });
 
 /**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"minLicenseFee"`
+ */
+export const useCanonMarketplace_MinLicenseFee_read = /*#__PURE__*/ createUseReadContract({
+  abi: canonMarketplaceAbi,
+  functionName: 'minLicenseFee',
+});
+
+/**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"minSubmissionFee"`
  */
 export const useCanonMarketplace_MinSubmissionFee_read = /*#__PURE__*/ createUseReadContract({
@@ -20723,11 +21187,27 @@ export const useCanonMarketplace_QuorumBps_read = /*#__PURE__*/ createUseReadCon
 });
 
 /**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"requiredLicenseFee"`
+ */
+export const useCanonMarketplace_RequiredLicenseFee_read = /*#__PURE__*/ createUseReadContract({
+  abi: canonMarketplaceAbi,
+  functionName: 'requiredLicenseFee',
+});
+
+/**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"rightsRegistry"`
  */
 export const useCanonMarketplace_RightsRegistry_read = /*#__PURE__*/ createUseReadContract({
   abi: canonMarketplaceAbi,
   functionName: 'rightsRegistry',
+});
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"submissionLicenseFee"`
+ */
+export const useCanonMarketplace_SubmissionLicenseFee_read = /*#__PURE__*/ createUseReadContract({
+  abi: canonMarketplaceAbi,
+  functionName: 'submissionLicenseFee',
 });
 
 /**
@@ -20818,12 +21298,29 @@ export const useCanonMarketplace_RenounceOwnership_write = /*#__PURE__*/ createU
 });
 
 /**
+ * Wraps __{@link useWriteContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"setMinLicenseFee"`
+ */
+export const useCanonMarketplace_SetMinLicenseFee_write = /*#__PURE__*/ createUseWriteContract({
+  abi: canonMarketplaceAbi,
+  functionName: 'setMinLicenseFee',
+});
+
+/**
  * Wraps __{@link useWriteContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"setQuorumBps"`
  */
 export const useCanonMarketplace_SetQuorumBps_write = /*#__PURE__*/ createUseWriteContract({
   abi: canonMarketplaceAbi,
   functionName: 'setQuorumBps',
 });
+
+/**
+ * Wraps __{@link useWriteContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"setSubmissionLicenseFee"`
+ */
+export const useCanonMarketplace_SetSubmissionLicenseFee_write =
+  /*#__PURE__*/ createUseWriteContract({
+    abi: canonMarketplaceAbi,
+    functionName: 'setSubmissionLicenseFee',
+  });
 
 /**
  * Wraps __{@link useWriteContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"setUniverseManager"`
@@ -20930,12 +21427,30 @@ export const useCanonMarketplace_RenounceOwnership_simulate =
   });
 
 /**
+ * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"setMinLicenseFee"`
+ */
+export const useCanonMarketplace_SetMinLicenseFee_simulate =
+  /*#__PURE__*/ createUseSimulateContract({
+    abi: canonMarketplaceAbi,
+    functionName: 'setMinLicenseFee',
+  });
+
+/**
  * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"setQuorumBps"`
  */
 export const useCanonMarketplace_SetQuorumBps_simulate = /*#__PURE__*/ createUseSimulateContract({
   abi: canonMarketplaceAbi,
   functionName: 'setQuorumBps',
 });
+
+/**
+ * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"setSubmissionLicenseFee"`
+ */
+export const useCanonMarketplace_SetSubmissionLicenseFee_simulate =
+  /*#__PURE__*/ createUseSimulateContract({
+    abi: canonMarketplaceAbi,
+    functionName: 'setSubmissionLicenseFee',
+  });
 
 /**
  * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `functionName` set to `"setUniverseManager"`
@@ -21021,6 +21536,15 @@ export const useCanonMarketplace_Initialized_watch = /*#__PURE__*/ createUseWatc
 });
 
 /**
+ * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `eventName` set to `"MinLicenseFeeUpdated"`
+ */
+export const useCanonMarketplace_MinLicenseFeeUpdated_watch =
+  /*#__PURE__*/ createUseWatchContractEvent({
+    abi: canonMarketplaceAbi,
+    eventName: 'MinLicenseFeeUpdated',
+  });
+
+/**
  * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `eventName` set to `"OwnershipTransferred"`
  */
 export const useCanonMarketplace_OwnershipTransferred_watch =
@@ -21061,6 +21585,15 @@ export const useCanonMarketplace_SubmissionCreated_watch =
   /*#__PURE__*/ createUseWatchContractEvent({
     abi: canonMarketplaceAbi,
     eventName: 'SubmissionCreated',
+  });
+
+/**
+ * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link canonMarketplaceAbi}__ and `eventName` set to `"SubmissionLicenseFeeSet"`
+ */
+export const useCanonMarketplace_SubmissionLicenseFeeSet_watch =
+  /*#__PURE__*/ createUseWatchContractEvent({
+    abi: canonMarketplaceAbi,
+    eventName: 'SubmissionLicenseFeeSet',
   });
 
 /**
@@ -21189,6 +21722,14 @@ export const useCharacterNft_Characters_read = /*#__PURE__*/ createUseReadContra
 export const useCharacterNft_ClaimableRoyalties_read = /*#__PURE__*/ createUseReadContract({
   abi: characterNftAbi,
   functionName: 'claimableRoyalties',
+});
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link characterNftAbi}__ and `functionName` set to `"contentHashOf"`
+ */
+export const useCharacterNft_ContentHashOf_read = /*#__PURE__*/ createUseReadContract({
+  abi: characterNftAbi,
+  functionName: 'contentHashOf',
 });
 
 /**
@@ -23250,6 +23791,14 @@ export const useCreditManager_Initialized_watch = /*#__PURE__*/ createUseWatchCo
 });
 
 /**
+ * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link creditManagerAbi}__ and `eventName` set to `"LoarTokenUpdated"`
+ */
+export const useCreditManager_LoarTokenUpdated_watch = /*#__PURE__*/ createUseWatchContractEvent({
+  abi: creditManagerAbi,
+  eventName: 'LoarTokenUpdated',
+});
+
+/**
  * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link creditManagerAbi}__ and `eventName` set to `"OwnershipTransferred"`
  */
 export const useCreditManager_OwnershipTransferred_watch =
@@ -23729,6 +24278,14 @@ export const useEntityNft_MaxFeeBps_read = /*#__PURE__*/ createUseReadContract({
 export const useEntityNft_BalanceOf_read = /*#__PURE__*/ createUseReadContract({
   abi: entityNftAbi,
   functionName: 'balanceOf',
+});
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link entityNftAbi}__ and `functionName` set to `"contentHashOf"`
+ */
+export const useEntityNft_ContentHashOf_read = /*#__PURE__*/ createUseReadContract({
+  abi: entityNftAbi,
+  functionName: 'contentHashOf',
 });
 
 /**
@@ -25701,6 +26258,31 @@ export const useLaunchpadStaking_undefined_read = /*#__PURE__*/ createUseReadCon
 });
 
 /**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link launchpadStakingAbi}__ and `functionName` set to `"DEFAULT_DISTRIBUTION_INTERVAL"`
+ */
+export const useLaunchpadStaking_DefaultDistributionInterval_read =
+  /*#__PURE__*/ createUseReadContract({
+    abi: launchpadStakingAbi,
+    functionName: 'DEFAULT_DISTRIBUTION_INTERVAL',
+  });
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link launchpadStakingAbi}__ and `functionName` set to `"DEFAULT_MAX_REWARD_BPS"`
+ */
+export const useLaunchpadStaking_DefaultMaxRewardBps_read = /*#__PURE__*/ createUseReadContract({
+  abi: launchpadStakingAbi,
+  functionName: 'DEFAULT_MAX_REWARD_BPS',
+});
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link launchpadStakingAbi}__ and `functionName` set to `"MAX_MAX_REWARD_BPS"`
+ */
+export const useLaunchpadStaking_MaxMaxRewardBps_read = /*#__PURE__*/ createUseReadContract({
+  abi: launchpadStakingAbi,
+  functionName: 'MAX_MAX_REWARD_BPS',
+});
+
+/**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link launchpadStakingAbi}__ and `functionName` set to `"MIN_DISTRIBUTION_INTERVAL_FLOOR"`
  */
 export const useLaunchpadStaking_MinDistributionIntervalFloor_read =
@@ -25715,6 +26297,14 @@ export const useLaunchpadStaking_MinDistributionIntervalFloor_read =
 export const useLaunchpadStaking_MinMaxRewardBps_read = /*#__PURE__*/ createUseReadContract({
   abi: launchpadStakingAbi,
   functionName: 'MIN_MAX_REWARD_BPS',
+});
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link launchpadStakingAbi}__ and `functionName` set to `"MIN_REWARD_POOL_STAKE"`
+ */
+export const useLaunchpadStaking_MinRewardPoolStake_read = /*#__PURE__*/ createUseReadContract({
+  abi: launchpadStakingAbi,
+  functionName: 'MIN_REWARD_POOL_STAKE',
 });
 
 /**
@@ -25864,6 +26454,14 @@ export const useLaunchpadStaking_PendingUniverseReward_read = /*#__PURE__*/ crea
 export const useLaunchpadStaking_ProxiableUuid_read = /*#__PURE__*/ createUseReadContract({
   abi: launchpadStakingAbi,
   functionName: 'proxiableUUID',
+});
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link launchpadStakingAbi}__ and `functionName` set to `"rewardDust"`
+ */
+export const useLaunchpadStaking_RewardDust_read = /*#__PURE__*/ createUseReadContract({
+  abi: launchpadStakingAbi,
+  functionName: 'rewardDust',
 });
 
 /**
@@ -32659,6 +33257,14 @@ export const useTalentAgentRegistry_Paused_read = /*#__PURE__*/ createUseReadCon
 });
 
 /**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link talentAgentRegistryAbi}__ and `functionName` set to `"pendingETH"`
+ */
+export const useTalentAgentRegistry_PendingEth_read = /*#__PURE__*/ createUseReadContract({
+  abi: talentAgentRegistryAbi,
+  functionName: 'pendingETH',
+});
+
+/**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link talentAgentRegistryAbi}__ and `functionName` set to `"platform"`
  */
 export const useTalentAgentRegistry_Platform_read = /*#__PURE__*/ createUseReadContract({
@@ -32695,6 +33301,22 @@ export const useTalentAgentRegistry_Treasury_read = /*#__PURE__*/ createUseReadC
  */
 export const useTalentAgentRegistry_undefined_write = /*#__PURE__*/ createUseWriteContract({
   abi: talentAgentRegistryAbi,
+});
+
+/**
+ * Wraps __{@link useWriteContract}__ with `abi` set to __{@link talentAgentRegistryAbi}__ and `functionName` set to `"claimPendingETH"`
+ */
+export const useTalentAgentRegistry_ClaimPendingEth_write = /*#__PURE__*/ createUseWriteContract({
+  abi: talentAgentRegistryAbi,
+  functionName: 'claimPendingETH',
+});
+
+/**
+ * Wraps __{@link useWriteContract}__ with `abi` set to __{@link talentAgentRegistryAbi}__ and `functionName` set to `"claimPendingETHTo"`
+ */
+export const useTalentAgentRegistry_ClaimPendingEthTo_write = /*#__PURE__*/ createUseWriteContract({
+  abi: talentAgentRegistryAbi,
+  functionName: 'claimPendingETHTo',
 });
 
 /**
@@ -32811,6 +33433,24 @@ export const useTalentAgentRegistry_UpgradeToAndCall_write = /*#__PURE__*/ creat
 export const useTalentAgentRegistry_undefined_simulate = /*#__PURE__*/ createUseSimulateContract({
   abi: talentAgentRegistryAbi,
 });
+
+/**
+ * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link talentAgentRegistryAbi}__ and `functionName` set to `"claimPendingETH"`
+ */
+export const useTalentAgentRegistry_ClaimPendingEth_simulate =
+  /*#__PURE__*/ createUseSimulateContract({
+    abi: talentAgentRegistryAbi,
+    functionName: 'claimPendingETH',
+  });
+
+/**
+ * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link talentAgentRegistryAbi}__ and `functionName` set to `"claimPendingETHTo"`
+ */
+export const useTalentAgentRegistry_ClaimPendingEthTo_simulate =
+  /*#__PURE__*/ createUseSimulateContract({
+    abi: talentAgentRegistryAbi,
+    functionName: 'claimPendingETHTo',
+  });
 
 /**
  * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link talentAgentRegistryAbi}__ and `functionName` set to `"deactivateAgreement"`
@@ -32956,6 +33596,23 @@ export const useTalentAgentRegistry_CommissionRouted_watch =
   /*#__PURE__*/ createUseWatchContractEvent({
     abi: talentAgentRegistryAbi,
     eventName: 'CommissionRouted',
+  });
+
+/**
+ * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link talentAgentRegistryAbi}__ and `eventName` set to `"ETHClaimed"`
+ */
+export const useTalentAgentRegistry_EthClaimed_watch = /*#__PURE__*/ createUseWatchContractEvent({
+  abi: talentAgentRegistryAbi,
+  eventName: 'ETHClaimed',
+});
+
+/**
+ * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link talentAgentRegistryAbi}__ and `eventName` set to `"ETHPaymentDeferred"`
+ */
+export const useTalentAgentRegistry_EthPaymentDeferred_watch =
+  /*#__PURE__*/ createUseWatchContractEvent({
+    abi: talentAgentRegistryAbi,
+    eventName: 'ETHPaymentDeferred',
   });
 
 /**
@@ -35533,6 +36190,25 @@ export const useUniverseTokenDeployer_undefined_read = /*#__PURE__*/ createUseRe
 });
 
 /**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link universeTokenDeployerAbi}__ and `functionName` set to `"CURVE_SALE_DENOMINATOR"`
+ */
+export const useUniverseTokenDeployer_CurveSaleDenominator_read =
+  /*#__PURE__*/ createUseReadContract({
+    abi: universeTokenDeployerAbi,
+    functionName: 'CURVE_SALE_DENOMINATOR',
+  });
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link universeTokenDeployerAbi}__ and `functionName` set to `"CURVE_SALE_NUMERATOR"`
+ */
+export const useUniverseTokenDeployer_CurveSaleNumerator_read = /*#__PURE__*/ createUseReadContract(
+  {
+    abi: universeTokenDeployerAbi,
+    functionName: 'CURVE_SALE_NUMERATOR',
+  }
+);
+
+/**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link universeTokenDeployerAbi}__ and `functionName` set to `"DEFAULT_COMMUNITY_BPS"`
  */
 export const useUniverseTokenDeployer_DefaultCommunityBps_read =
@@ -35641,6 +36317,14 @@ export const useUniverseTokenDeployer_CommunityRecipient_read = /*#__PURE__*/ cr
 export const useUniverseTokenDeployer_GovernorFactory_read = /*#__PURE__*/ createUseReadContract({
   abi: universeTokenDeployerAbi,
   functionName: 'governorFactory',
+});
+
+/**
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link universeTokenDeployerAbi}__ and `functionName` set to `"graduationEth"`
+ */
+export const useUniverseTokenDeployer_GraduationEth_read = /*#__PURE__*/ createUseReadContract({
+  abi: universeTokenDeployerAbi,
+  functionName: 'graduationEth',
 });
 
 /**
@@ -35760,6 +36444,16 @@ export const useUniverseTokenDeployer_SetGovernorFactory_write =
   });
 
 /**
+ * Wraps __{@link useWriteContract}__ with `abi` set to __{@link universeTokenDeployerAbi}__ and `functionName` set to `"setGraduationEth"`
+ */
+export const useUniverseTokenDeployer_SetGraduationEth_write = /*#__PURE__*/ createUseWriteContract(
+  {
+    abi: universeTokenDeployerAbi,
+    functionName: 'setGraduationEth',
+  }
+);
+
+/**
  * Wraps __{@link useWriteContract}__ with `abi` set to __{@link universeTokenDeployerAbi}__ and `functionName` set to `"setPerUniverseTimelockDelay"`
  */
 export const useUniverseTokenDeployer_SetPerUniverseTimelockDelay_write =
@@ -35856,6 +36550,15 @@ export const useUniverseTokenDeployer_SetGovernorFactory_simulate =
   });
 
 /**
+ * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link universeTokenDeployerAbi}__ and `functionName` set to `"setGraduationEth"`
+ */
+export const useUniverseTokenDeployer_SetGraduationEth_simulate =
+  /*#__PURE__*/ createUseSimulateContract({
+    abi: universeTokenDeployerAbi,
+    functionName: 'setGraduationEth',
+  });
+
+/**
  * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link universeTokenDeployerAbi}__ and `functionName` set to `"setPerUniverseTimelockDelay"`
  */
 export const useUniverseTokenDeployer_SetPerUniverseTimelockDelay_simulate =
@@ -35923,6 +36626,15 @@ export const useUniverseTokenDeployer_CreatorVestingCreated_watch =
   /*#__PURE__*/ createUseWatchContractEvent({
     abi: universeTokenDeployerAbi,
     eventName: 'CreatorVestingCreated',
+  });
+
+/**
+ * Wraps __{@link useWatchContractEvent}__ with `abi` set to __{@link universeTokenDeployerAbi}__ and `eventName` set to `"GraduationEthUpdated"`
+ */
+export const useUniverseTokenDeployer_GraduationEthUpdated_watch =
+  /*#__PURE__*/ createUseWatchContractEvent({
+    abi: universeTokenDeployerAbi,
+    eventName: 'GraduationEthUpdated',
   });
 
 /**

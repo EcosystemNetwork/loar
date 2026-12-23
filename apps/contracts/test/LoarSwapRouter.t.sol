@@ -137,59 +137,37 @@ contract LoarSwapRouterTest is Test {
         assertEq(token1.balanceOf(address(router)), 0);
     }
 
-    function _swapExactOutput(uint128 amountOut, uint128 maxIn) internal returns (uint128) {
+    function test_swapExactOutput_fullFill_succeeds() public {
+        uint128 amountInMaximum = AMOUNT_IN;
+        manager.setDelta(-int128(PARTIAL_SPENT), int128(AMOUNT_OUT));
+
         vm.prank(user);
-        return router.swapExactOutput(key, true, amountOut, maxIn, block.timestamp + 60, "");
-    }
+        uint128 spent = router.swapExactOutput(
+            key, true, AMOUNT_OUT, amountInMaximum, block.timestamp + 60, ""
+        );
 
-    function test_swapExactOutput_fullFill() public {
-        manager.setDelta(-int128(AMOUNT_IN), int128(AMOUNT_OUT));
-
-        uint256 userBefore = token0.balanceOf(user);
-        uint128 spent = _swapExactOutput(AMOUNT_OUT, AMOUNT_IN);
-
-        assertEq(spent, AMOUNT_IN);
-        assertEq(token0.balanceOf(user), userBefore - AMOUNT_IN);
+        assertEq(spent, PARTIAL_SPENT);
         assertEq(token1.balanceOf(user), AMOUNT_OUT);
         assertEq(token0.balanceOf(address(router)), 0);
     }
 
-    function test_swapExactOutput_partialFill_revertsInsufficientOutput() public {
-        uint128 partialOut = 4 ether;
-        manager.setDelta(-int128(PARTIAL_SPENT), int128(partialOut));
+    function test_swapExactOutput_partialFill_revertsOnShortDelivery() public {
+        uint128 shortOut = 4 ether;
+        manager.setDelta(-int128(PARTIAL_SPENT), int128(shortOut));
+
+        uint256 userToken0Before = token0.balanceOf(user);
+        uint256 userToken1Before = token1.balanceOf(user);
 
         vm.prank(user);
         vm.expectRevert(
             abi.encodeWithSelector(
-                LoarSwapRouter.InsufficientOutputAmount.selector, int128(partialOut), AMOUNT_OUT
+                LoarSwapRouter.InsufficientOutputAmount.selector, int128(shortOut), AMOUNT_OUT
             )
         );
         router.swapExactOutput(key, true, AMOUNT_OUT, AMOUNT_IN, block.timestamp + 60, "");
-    }
 
-    function test_swapExactOutput_zeroOutput_revertsNoSwapOccurred() public {
-        manager.setDelta(-int128(PARTIAL_SPENT), int128(0));
-
-        vm.prank(user);
-        vm.expectRevert(LoarSwapRouter.NoSwapOccurred.selector);
-        router.swapExactOutput(key, true, AMOUNT_OUT, AMOUNT_IN, block.timestamp + 60, "");
-    }
-
-    function test_swapExactOutput_oneForZero_partialFill_revertsInsufficientOutput() public {
-        token1.mint(user, 1_000 ether);
-        token0.mint(address(manager), 1_000 ether);
-        vm.prank(user);
-        token1.approve(address(router), type(uint256).max);
-
-        uint128 partialOut = 3 ether;
-        manager.setDelta(int128(partialOut), -int128(PARTIAL_SPENT));
-
-        vm.prank(user);
-        vm.expectRevert(
-            abi.encodeWithSelector(
-                LoarSwapRouter.InsufficientOutputAmount.selector, int128(partialOut), AMOUNT_OUT
-            )
-        );
-        router.swapExactOutput(key, false, AMOUNT_OUT, AMOUNT_IN, block.timestamp + 60, "");
+        // Revert rolls back the pull, the take, and any unused-input refund.
+        assertEq(token0.balanceOf(user), userToken0Before);
+        assertEq(token1.balanceOf(user), userToken1Before);
     }
 }

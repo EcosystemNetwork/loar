@@ -15,16 +15,7 @@ import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
 import { db, firebaseAvailable } from '../../lib/firebase';
-import { keccak256, toBytes } from 'viem';
-
-/** Deterministic seedId hash that mirrors the AdSeedEscrow.sol seedId.
- *  Server uses this to coordinate with the on-chain escrow when the
- *  AdSeedEscrow contract is deployed and wired. */
-function computeSeedIdHash(advertiserUid: string, advertiserAddress: string, salt: string): string {
-  return keccak256(
-    toBytes(`${advertiserUid.toLowerCase()}:${advertiserAddress.toLowerCase()}:${salt}`)
-  );
-}
+import { computeSeedIdHash, computeSeedSalt } from '../../lib/ad-seed-id';
 
 const getSeedsCol = () => (firebaseAvailable ? db.collection('adSeeds') : null);
 const getPlacementsCol = () => (firebaseAvailable ? db.collection('adSeedPlacements') : null);
@@ -60,11 +51,12 @@ export const adSeedsRouter = router({
       // sponsor's wallet escrows $LOAR against this hash; the platform's
       // approvePlacement on-chain releases portions of it. Stored on the
       // off-chain seed so the indexer + future flows can correlate.
-      const seedIdHash = computeSeedIdHash(
+      const seedSalt = computeSeedSalt(
         ctx.user.uid,
         ctx.user.address || ctx.user.uid,
         `${now.getTime()}:${input.brandName}`
       );
+      const seedIdHash = ctx.user.address ? computeSeedIdHash(ctx.user.address, seedSalt) : null;
 
       const seed = {
         advertiser: ctx.user.address,
@@ -84,6 +76,7 @@ export const adSeedsRouter = router({
         targetGenres: input.targetGenres || [],
         status: 'open' as const, // open | paused | exhausted | expired
         txHash: input.txHash || null,
+        seedSalt,
         seedIdHash,
         escrowReleased: 0,
         createdAt: now.toISOString(),

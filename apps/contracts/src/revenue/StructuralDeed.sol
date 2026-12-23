@@ -87,6 +87,7 @@ contract StructuralDeed is ERC721Enumerable, ERC721URIStorage, ERC2981, Reentran
     error NotUniverseAdmin();
     error RefundFailed();
     error NotUniverseOwner();
+    error NotParentOwner();
 
     uint16 public constant MAX_FEE_BPS = 5000;
 
@@ -147,6 +148,14 @@ contract StructuralDeed is ERC721Enumerable, ERC721URIStorage, ERC2981, Reentran
         } else {
             // All other layers require a parent that is exactly one layer above
             if (parentTokenId == 0) revert ParentRequired();
+            // The parent must exist: an unminted id reads as a zeroed Deed
+            // (universeId 0, layer DOMAIN), which used to satisfy the checks
+            // below for universe 0 / layer REALM.
+            address parentOwner = _ownerOf(parentTokenId);
+            if (parentOwner == address(0)) revert InvalidParent();
+            // ...and the caller must own it or be approved for it, so nobody
+            // can hang their deed under someone else's territory.
+            if (!_isAuthorized(parentOwner, msg.sender, parentTokenId)) revert NotParentOwner();
             Deed storage parent = deeds[parentTokenId];
             if (parent.universeId != universeId) revert InvalidParent();
             if (uint8(parent.layer) + 1 != l) revert InvalidParent();

@@ -216,12 +216,12 @@ contract LoarSwapRouter is IUnlockCallback, Ownable {
             revert ExcessiveInputAmount(inputDelta, amountInMaximum);
         }
 
-        // Exact-output swaps can fill partially (price limit, thin liquidity,
-        // or a hook that returns a smaller delta). Require the requested
-        // output actually arrived, matching swapExactInput's min-out check.
+        // Exact-output swaps can fill partially when the pool hits the price
+        // limit or runs out of liquidity. The caller asked for `amountOut`,
+        // so a short delivery must revert rather than settle for less.
         int128 outputDelta = zeroForOne ? delta.amount1() : delta.amount0();
         if (outputDelta <= 0) revert NoSwapOccurred();
-        if (uint128(outputDelta) < amountOut) {
+        if (uint128(uint256(uint128(outputDelta))) < amountOut) {
             revert InsufficientOutputAmount(outputDelta, amountOut);
         }
 

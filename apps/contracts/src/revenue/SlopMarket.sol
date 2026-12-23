@@ -190,6 +190,12 @@ contract SlopMarket is ReentrancyGuard, Ownable {
         Listing storage l = listings[listingId];
         if (!l.active) revert ListingNotActive();
         if (amount == 0 || amount > l.amount) revert NotEnoughStock();
+        // Live RightsRegistry check: a token frozen after it was listed must not sell.
+        if (l.pricePerUnit > 0) {
+            if (!rightsRegistry.isMonetizable(_contentHashOf(l.tokenContract, l.tokenId))) {
+                revert ContentNotMonetizable();
+            }
+        }
 
         uint256 totalPrice = l.pricePerUnit * amount;
         if (msg.value < totalPrice) revert InsufficientPayment();

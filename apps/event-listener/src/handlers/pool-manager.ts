@@ -4,6 +4,7 @@
  */
 import { parseAbiItem, getAddress } from 'viem';
 import { db } from '../firestore.js';
+import { writeCreationDoc } from '../idempotency.js';
 import { COLLECTIONS, scopedId, type Hex, type Pool, type Swap } from '../schema.js';
 import type { Handler } from './types.js';
 
@@ -31,7 +32,8 @@ const initialize: Handler<typeof initializeEvent> = {
       creationBlock: ctx.block.number,
       _event: ctx.envelope,
     };
-    ctx.batcher.set(
+    await writeCreationDoc(
+      db,
       db.collection(COLLECTIONS.pools).doc(scopedId(ctx.envelope.chainId, ctx.args.id as string)),
       doc
     );

@@ -15,6 +15,12 @@ import { resolveActingUid } from '../../services/agentAuth';
 import { assertContentOperable, assertCanonReadyForMonetization } from '../../lib/content-status';
 import { verifyAndClaimTx } from '../../services/tx-verify';
 import { canManageEntity } from '../entities/entities.handlers';
+import {
+  assertSufficientCredits,
+  assertUsdPurchaseVerifiable,
+  parseCreditsListingCost,
+} from '../../lib/listings-purchase-payment';
+import { trackQuests } from '../../services/quest-tracker';
 
 const ALLOWED_CHAIN_IDS: Set<number> = new Set([sepolia.id, mainnet.id]);
 
@@ -170,6 +176,7 @@ export const listingsRouter = router({
       };
 
       const ref = await listingsCol().add(listing);
+      trackQuests(ctx.user.uid, [{ questId: 'first_listing' }]);
       return { id: ref.id, ...listing };
     }),
 
@@ -285,6 +292,14 @@ export const listingsRouter = router({
         );
       }
 
+      // USD has no verified checkout on this mutation. Completing a paid USD
+      // order here would grant the asset without collecting payment.
+      try {
+        assertUsdPurchaseVerifiable(listing.currency, listing.price);
+      } catch (err) {
+        throwApiError('BAD_REQUEST', err instanceof Error ? err.message : 'USD payment required');
+      }
+
       // Verify on-chain payment for ETH-denominated listings
       if (listing.currency === 'ETH') {
         if (!input.txHash) {
@@ -343,49 +358,85 @@ export const listingsRouter = router({
       // Atomic: re-validate listing state + create order + update sold counter
       // in a single transaction to prevent price manipulation and quantity oversell.
       const now = new Date();
-      const result = await db.runTransaction(async (tx) => {
-        const freshListingDoc = await tx.get(listingRef);
-        if (!freshListingDoc.exists) throw new Error('Listing not found');
-        const freshListing = freshListingDoc.data()!;
+      const result = await db
+        .runTransaction(async (tx) => {
+          const freshListingDoc = await tx.get(listingRef);
+          if (!freshListingDoc.exists) throw new Error('Listing not found');
+          const freshListing = freshListingDoc.data()!;
 
-        // Re-validate inside transaction (listing may have changed since initial read)
-        if (freshListing.status !== 'ACTIVE') throw new Error('Listing is no longer active');
-        if (
-          freshListing.supply > 0 &&
-          (freshListing.sold ?? 0) + input.quantity > freshListing.supply
-        ) {
-          throw new Error('Insufficient supply');
-        }
+          // Re-validate inside transaction (listing may have changed since initial read)
+          if (freshListing.status !== 'ACTIVE') throw new Error('Listing is no longer active');
+          if (
+            freshListing.supply > 0 &&
+            (freshListing.sold ?? 0) + input.quantity > freshListing.supply
+          ) {
+            throw new Error('Insufficient supply');
+          }
 
-        const order = {
-          listingId: input.listingId,
-          buyerUid: ctx.user.uid,
-          buyerAddress: ctx.user.address ?? null,
-          sellerUid: freshListing.sellerUid,
-          productType: freshListing.productType,
-          universeId: freshListing.universeId,
-          title: freshListing.title,
-          thumbnailUrl: freshListing.thumbnailUrl ?? null,
-          price: freshListing.price,
-          currency: freshListing.currency,
-          quantity: input.quantity,
-          txHash: input.txHash ?? null,
-          status: 'COMPLETED',
-          createdAt: now,
-        };
+          assertUsdPurchaseVerifiable(freshListing.currency, freshListing.price);
 
-        const orderRef = ordersCol().doc();
-        tx.set(orderRef, order);
+          if (freshListing.currency === 'CREDITS') {
+            const creditsCost = parseCreditsListingCost(freshListing.price, input.quantity);
+            if (creditsCost > 0) {
+              const creditsRef = db.collection('userCredits').doc(ctx.user.uid);
+              const creditsDoc = await tx.get(creditsRef);
+              const balance = creditsDoc.exists ? Number(creditsDoc.data()?.balance ?? 0) : 0;
+              assertSufficientCredits(balance, creditsCost);
+              tx.set(
+                creditsRef,
+                {
+                  uid: ctx.user.uid,
+                  balance: balance - creditsCost,
+                  totalSpent: Number(creditsDoc.data()?.totalSpent ?? 0) + creditsCost,
+                  updatedAt: now,
+                },
+                { merge: true }
+              );
+            }
+          }
 
-        const newSold = (freshListing.sold ?? 0) + input.quantity;
-        const newStatus =
-          freshListing.supply > 0 && newSold >= freshListing.supply
-            ? 'SOLD_OUT'
-            : freshListing.status;
-        tx.update(listingRef, { sold: newSold, status: newStatus, updatedAt: now });
+          const order = {
+            listingId: input.listingId,
+            buyerUid: ctx.user.uid,
+            buyerAddress: ctx.user.address ?? null,
+            sellerUid: freshListing.sellerUid,
+            productType: freshListing.productType,
+            universeId: freshListing.universeId,
+            title: freshListing.title,
+            thumbnailUrl: freshListing.thumbnailUrl ?? null,
+            price: freshListing.price,
+            currency: freshListing.currency,
+            quantity: input.quantity,
+            txHash: input.txHash ?? null,
+            status: 'COMPLETED',
+            createdAt: now,
+          };
 
-        return { orderId: orderRef.id, ...order };
-      });
+          const orderRef = ordersCol().doc();
+          tx.set(orderRef, order);
+
+          const newSold = (freshListing.sold ?? 0) + input.quantity;
+          const newStatus =
+            freshListing.supply > 0 && newSold >= freshListing.supply
+              ? 'SOLD_OUT'
+              : freshListing.status;
+          tx.update(listingRef, { sold: newSold, status: newStatus, updatedAt: now });
+
+          return { orderId: orderRef.id, ...order };
+        })
+        .catch((err: unknown) => {
+          const message = err instanceof Error ? err.message : 'Purchase failed';
+          if (
+            message.includes('Insufficient credits') ||
+            message.includes('CREDITS listing price') ||
+            message.includes('USD purchases require') ||
+            message.includes('Insufficient supply') ||
+            message.includes('no longer active')
+          ) {
+            throwApiError('BAD_REQUEST', message);
+          }
+          throw err;
+        });
 
       // Auto-record revenue for the seller
       const revenueSource =

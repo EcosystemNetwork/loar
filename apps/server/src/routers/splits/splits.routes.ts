@@ -6,7 +6,7 @@
  * Uses existing SplitRouter.sol on-chain for actual payment routing.
  * This router manages the Firestore config that feeds into it.
  */
-import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import { publicProcedure, router, sessionProcedure } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
@@ -53,7 +53,7 @@ export const splitsRouter = router({
       return { id: doc.id, ...doc.data(), isDefault: false };
     }),
 
-  setConfig: protectedProcedure
+  setConfig: sessionProcedure
     .input(
       z.object({
         universeId: z.string(),
@@ -116,7 +116,7 @@ export const splitsRouter = router({
    * Returns the ABI-encoded calldata for the client to sign via SplitRouter.
    * After the TX is confirmed, call `confirmSplits` with the txHash.
    */
-  prepareSplits: protectedProcedure
+  prepareSplits: sessionProcedure
     .input(
       z.object({
         contentId: z.string(),
@@ -158,7 +158,7 @@ export const splitsRouter = router({
    * Confirm that a setSplits TX was executed on-chain.
    * Verifies the TX receipt and marks the split as configured.
    */
-  confirmSplits: protectedProcedure
+  confirmSplits: sessionProcedure
     .input(
       z.object({
         contentId: z.string(),

@@ -92,9 +92,7 @@ export async function runIpfsNodeDiagnostics(
   );
   console.log(
     `  env: serverUrl=${env.serverUrl ?? 'NONE'} dedicated=${
-      env.dedicatedConfigured
-        ? `${env.dedicatedHost} (token=${env.dedicatedHasToken})`
-        : 'NOT PRIMED'
+      env.dedicatedConfigured ? `${env.dedicatedHost}` : 'NOT PRIMED'
     } activeGateway=${env.activeGateway} preferPublic=${env.preferPublic}`
   );
   if (!env.serverUrl) {

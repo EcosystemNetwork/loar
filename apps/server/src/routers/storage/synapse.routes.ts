@@ -23,10 +23,10 @@ export const synapseRouter = router({
   uploadFromUrl: protectedProcedure
     .use(requirePermission('generation.create'))
     .input(z.object({ url: z.string().min(1, 'URL is required') }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       try {
         const service = await getSynapseService();
-        return await service.uploadFromUrl(input.url);
+        return await service.uploadFromUrl(input.url, ctx.user.uid);
       } catch (error) {
         throw wrapError(error, 'Synapse upload failed');
       }

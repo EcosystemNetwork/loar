@@ -140,5 +140,5 @@ export function useStoryBountiesWrite() {
     return hash as Hex;
   }
 
-  return { createBounty, awardBounty, cancelBounty, isPending };
+  return { createBounty, awardBounty, cancelBounty, isPending, chainId };
 }

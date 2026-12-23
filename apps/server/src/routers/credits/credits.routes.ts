@@ -14,8 +14,8 @@ import {
   protectedProcedure,
   publicProcedure,
   requirePermission,
-  sessionProcedure,
   router,
+  sessionProcedure,
 } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
