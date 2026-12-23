@@ -219,19 +219,20 @@ export const jobsRouter = router({
       const snap = await ref.get();
       const d = (snap.data() ?? {}) as any;
 
-      // Refund only what was really charged: a credit-paid reservation
-      // (services/credits). BYOK jobs record a `creditsCharged` estimate but
-      // were never charged, so refunding that would create free credits.
-      // The status flip above is transactional, so only one cancel gets here;
-      // `cancel` is itself idempotent per reservation.
-      let refunded = 0;
+      // User cancels are not refunded. A credit-paid reservation is settled as
+      // charged so no later sweep hands the credits back. (Jobs LOAR fails
+      // still refund through `cancel()` on their failure paths.)
+      const refunded = 0;
       const reservationId = d.creditReservationId as string | undefined;
-      if (d.creditsPaid === true && reservationId && !d.creditsRefunded) {
-        const { cancel, isPaidReservationId } = await import('../../services/credits');
+      if (d.creditsPaid === true && reservationId) {
+        const { reconcile, isPaidReservationId } = await import('../../services/credits');
         if (isPaidReservationId(reservationId)) {
-          await cancel(reservationId, input.reason ?? `jobs.cancel:${job.kind}`); // never throws
-          refunded = (d.creditsCharged as number) ?? 0;
-          if (refunded > 0) await ref.update({ creditsRefunded: true });
+          await reconcile({
+            reservationId,
+            actualCredits: (d.creditsCharged as number) ?? 0,
+          }).catch((err: Error) =>
+            console.error(`[jobs.cancel] reconcile failed for ${job.jobId}:`, err.message)
+          );
         }
       }
       if (job.kind === 'video') {

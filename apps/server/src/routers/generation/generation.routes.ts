@@ -2121,18 +2121,21 @@ export const generationRouter = router({
       const { cancelGpuJob } = await import('../../services/gpu-agent');
       await cancelGpuJob(input.jobId);
 
-      const creditsToRefund = outcome.creditsCharged;
-      let refunded = 0;
+      // User cancels are not refunded: settle a credit-paid reservation as
+      // charged so no later sweep hands the credits back. Jobs LOAR fails
+      // still refund through `cancel()` on their failure paths.
+      const refunded = 0;
       if (outcome.creditReservationId) {
-        // Credit-paid job: the reservation refunds (idempotent, never throws).
-        const { cancel, isPaidReservationId } = await import('../../services/credits');
-        if (isPaidReservationId(outcome.creditReservationId) && !outcome.creditsRefunded) {
-          await cancel(outcome.creditReservationId, input.reason ?? 'cancelled_by_user');
-          await generationsCol().doc(input.jobId).update({ creditsRefunded: true });
-          refunded = creditsToRefund;
+        const { reconcile, isPaidReservationId } = await import('../../services/credits');
+        if (isPaidReservationId(outcome.creditReservationId)) {
+          await reconcile({
+            reservationId: outcome.creditReservationId,
+            actualCredits: outcome.creditsCharged,
+          }).catch((err: Error) =>
+            console.error(`[generation.cancel] reconcile failed for ${input.jobId}:`, err.message)
+          );
         }
       }
-      // Records without a reservation were BYOK: nothing was charged, nothing to refund.
 
       return {
         ok: true,

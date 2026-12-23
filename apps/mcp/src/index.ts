@@ -76,7 +76,7 @@ export const SERVER_INSTRUCTIONS = `LOAR: a cinematic universe studio. Tokenized
 
 - Generation and edits spend the user's credits. Before any paid call, run loar_estimate_cost and loar_get_credits, show the credit cost, and wait for the user to approve. Pass a new clientToken on every paid call so a retry does not charge twice. INSUFFICIENT_CREDITS means they need to buy credits, not that you should retry.
 - Genre presets (ugc, kids-stories, anime, sci-fi) set models, framing and style; explicit arguments override a preset. Pass castMemberIds and referenceBundleEntityId to keep characters consistent. The kids-stories preset refuses realistic violence.
-- Generation tools return a jobId (or generationId). Ask the client for progress, or call loar_get_job_status once when the user asks; do not poll in a loop. loar_cancel_generation stops a job and refunds unused credits.
+- Generation tools return a jobId (or generationId). Ask the client for progress, or call loar_get_job_status once when the user asks; do not poll in a loop. loar_cancel_generation stops a job; credits are not refunded on cancel.
 - Universes and entities are also readable as resources (loar://universe/<id>, loar://entity/<id>) without spending anything.
 - For characters in 3D: loar_entity_to_3d (model), loar_rig_character or loar_make_character_puppet (rig), loar_animation_catalog then loar_animate_character (clips).
 - Game devs and artists working with someone else's universe: start with loar_universe_access, then loar_universe_manifest.

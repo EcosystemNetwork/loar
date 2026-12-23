@@ -112,7 +112,7 @@ function CreditsPage() {
                     )}
                     <p className="text-xs text-muted-foreground mt-2 max-w-sm">
                       {creditsEnabled
-                        ? 'Models run free on your own API keys. Without a key, they run on LOAR’s key and use credits. Failed jobs are refunded.'
+                        ? 'Models run free on your own API keys. Without a key, they run on LOAR’s key and use credits. Failed jobs are refunded; cancelled jobs are not.'
                         : 'Generation runs on your own provider keys. No balance required.'}
                     </p>
                   </div>
