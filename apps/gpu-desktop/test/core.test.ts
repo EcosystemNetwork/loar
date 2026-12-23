@@ -11,7 +11,7 @@ import { download } from '../src/download';
 import { estimate } from '../src/earnings';
 import { GpuGate } from '../src/gpu-gate';
 import { cudaEnv, judge, parseSmi, type Machine } from '../src/machine';
-import { downloadsFor, MODELS } from '../src/manifest';
+import { downloadsFor, MODELS, planFor } from '../src/manifest';
 import { ClipProgress, Plan, type Progress } from '../src/progress';
 import { modelPathsYaml, paths } from '../src/setup';
 import { Worker, type WorkerState } from '../src/worker';
@@ -52,6 +52,40 @@ test('reads nvidia-smi', () => {
   assert.deepEqual(cudaEnv(1), { CUDA_DEVICE_ORDER: 'PCI_BUS_ID', CUDA_VISIBLE_DEVICES: '1' });
   assert.deepEqual(cudaEnv(null), {});
   assert.equal(parseSmi(''), null);
+});
+
+test('downloads only what the card needs', () => {
+  const names = (v: Parameters<typeof downloadsFor>[0], skip: any[] = []) =>
+    downloadsFor(v, skip).map((m) => m.name);
+  const rtx30 = judge(nvidia({ memoryGb: 10 }));
+  // One image model: klein on older cards, Z-Image on RTX 50.
+  assert.ok(names(rtx30).includes('flux-2-klein-4b.safetensors'));
+  assert.ok(!names(rtx30).includes('z_image_turbo_nvfp4.safetensors'));
+  const rtx50 = judge(nvidia({ memoryGb: 16, computeCap: 12, driver: '581.2' }));
+  assert.ok(names(rtx50).includes('z_image_turbo_nvfp4.safetensors'));
+  assert.ok(!names(rtx50).includes('flux-2-klein-4b.safetensors'));
+  // Skipping a kind drops its files.
+  const noVideo = names(rtx30, ['video']);
+  assert.ok(!noVideo.includes('wan2.2_ti2v_5B_fp16.safetensors'));
+  assert.ok(noVideo.includes('acestep_v1.5_turbo.safetensors'));
+  // Plan sizes add up to the files fetched, shared files counted once.
+  const plan = planFor(rtx30, ['music']);
+  const planned = plan.filter((i) => i.chosen).reduce((n, i) => n + i.bytes, 0);
+  const fetched = downloadsFor(rtx30, ['music']).reduce((n, m) => n + m.bytes, 0);
+  assert.equal(planned, fetched);
+  assert.deepEqual(
+    plan.map((i) => [i.kind, i.chosen]),
+    [
+      ['image', true],
+      ['video', true],
+      ['music', false],
+    ]
+  );
+  // Macs get Wan only.
+  assert.deepEqual(
+    planFor(judge(mac())).map((i) => i.kind),
+    ['video']
+  );
 });
 
 test('judges computers', () => {

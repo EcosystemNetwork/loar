@@ -38,6 +38,8 @@ export interface Verdict {
   fullVideo: boolean;
   /** NVIDIA cards also get the catalog's image and music models; Macs only Wan. */
   catalog: boolean;
+  /** NVIDIA compute capability (12 = RTX 50), which picks the image model. */
+  computeCap: number | null;
 }
 
 export function parseSmi(csv: string): Omit<Machine, 'platform' | 'arch' | 'kind'> | null {
@@ -108,6 +110,7 @@ export function judge(m: Machine): Verdict {
     video: false,
     fullVideo: false,
     catalog: false,
+    computeCap: m.computeCap,
   });
   if (m.platform === 'darwin') {
     if (m.kind !== 'apple')
@@ -124,6 +127,7 @@ export function judge(m: Machine): Verdict {
       video: true,
       fullVideo: true,
       catalog: false,
+      computeCap: null,
       message:
         'Mac support is experimental. Macs render much more slowly than NVIDIA cards, so run the speed test before you share.',
     };
@@ -158,6 +162,7 @@ export function judge(m: Machine): Verdict {
     video: true,
     fullVideo,
     catalog: true,
+    computeCap: m.computeCap,
   };
 }
 

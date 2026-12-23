@@ -50,17 +50,97 @@ export const MODELS: Model[] = [
   },
 ];
 
+export type Kind = 'image' | 'video' | 'music';
+export const KINDS: readonly Kind[] = ['image', 'video', 'music'];
+
+export interface PlanItem {
+  kind: Kind;
+  /** What this card will make, in words. */
+  label: string;
+  /** Catalog ids (or the Wan workflows) behind it. */
+  models: string[];
+  /** Bytes this item adds on top of the ones listed before it. */
+  bytes: number;
+  /** False when the user chose to skip it. */
+  chosen: boolean;
+}
+
+/** Enough of a Verdict to plan downloads. */
+type PlanVerdict = {
+  memoryGb: number;
+  video: boolean;
+  fullVideo?: boolean;
+  catalog: boolean;
+  computeCap?: number | null;
+};
+
 /**
- * Every file this card should have: Wan when it can render video, plus each
- * tested catalog model that fits. A file two models share is listed once.
+ * What this card gets, by kind. One image model, not every one that fits:
+ * FLUX.2 klein (fastest on most cards), or Z-Image Turbo on RTX 50 cards,
+ * where its NVFP4 weights run natively. Wan only where video fits; music on
+ * NVIDIA only. Kinds in `skip` are listed but not downloaded.
  */
-export function downloadsFor(v: { memoryGb: number; video: boolean; catalog: boolean }): Model[] {
+export function planFor(v: PlanVerdict, skip: readonly Kind[] = []): PlanItem[] {
+  const fits = v.catalog ? modelsFor(v.memoryGb) : [];
+  const pick = (id: string) => fits.find((m) => m.id === id);
+  const blackwell = (v.computeCap ?? 0) >= 12;
+  const image =
+    (blackwell && pick('z-image-turbo')) || pick('flux2-klein-4b') || pick('z-image-turbo');
+  const music = pick('ace-step-1.5');
+
+  const raw: Array<{ kind: Kind; label: string; models: string[]; files: Model[] }> = [];
+  if (image) {
+    raw.push({
+      kind: 'image',
+      label: `Images with ${image.label}`,
+      models: [image.id],
+      files: image.files.map((f) => ({ ...f })),
+    });
+  }
+  if (v.video) {
+    raw.push({
+      kind: 'video',
+      label: v.fullVideo === false ? 'Video clips, 480p (Wan 2.2 fast)' : 'Video clips (Wan 2.2)',
+      models: [...WORKFLOWS],
+      files: MODELS,
+    });
+  }
+  if (music) {
+    raw.push({
+      kind: 'music',
+      label: `Music with ${music.label}`,
+      models: [music.id],
+      files: music.files.map((f) => ({ ...f })),
+    });
+  }
+
+  // A file two kinds share is counted, and fetched, with the first chosen one.
+  const counted = new Set<string>();
+  return raw.map((r) => {
+    const chosen = !skip.includes(r.kind);
+    let bytes = 0;
+    for (const f of r.files) {
+      if (chosen && counted.has(f.sha256)) continue;
+      if (chosen) counted.add(f.sha256);
+      bytes += f.bytes;
+    }
+    return { kind: r.kind, label: r.label, models: r.models, bytes, chosen };
+  });
+}
+
+/** Every file this card should have, given what the user skipped. Listed once each. */
+export function downloadsFor(v: PlanVerdict, skip: readonly Kind[] = []): Model[] {
   const out = new Map<string, Model>();
-  if (v.video) for (const m of MODELS) out.set(m.sha256, m);
-  if (v.catalog) {
-    for (const m of modelsFor(v.memoryGb)) {
-      if ((WORKFLOWS as readonly string[]).includes(m.id)) continue; // Wan, handled above
-      for (const f of m.files) if (!out.has(f.sha256)) out.set(f.sha256, { ...f });
+  const fits = v.catalog ? modelsFor(v.memoryGb) : [];
+  for (const item of planFor(v, skip)) {
+    if (!item.chosen) continue;
+    if (item.kind === 'video') {
+      for (const m of MODELS) out.set(m.sha256, m);
+      continue;
+    }
+    for (const id of item.models) {
+      const m = fits.find((x) => x.id === id);
+      for (const f of m?.files ?? []) if (!out.has(f.sha256)) out.set(f.sha256, { ...f });
     }
   }
   return [...out.values()];

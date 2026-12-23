@@ -139,6 +139,39 @@ function earnings(s) {
   );
 }
 
+const gbText = (bytes) => `${Math.max(1, Math.round(bytes / 1e9))} GB`;
+
+/** What this card downloads, one checkbox per kind, with sizes. */
+function planList(s, intro) {
+  const plan = s.plan ?? [];
+  const chosen = plan.filter((i) => i.chosen);
+  const total = chosen.reduce((n, i) => n + i.bytes, 0) + (s.installed ? 0 : (s.runtimeBytes ?? 0));
+  return el(
+    'div',
+    { className: 'plan' },
+    el('p', { textContent: intro }),
+    ...plan.map((i) =>
+      el(
+        'label',
+        {},
+        el('input', {
+          type: 'checkbox',
+          id: `c-want-${i.kind}`,
+          checked: i.chosen,
+          disabled: i.chosen && chosen.length === 1,
+          onchange: (e) => act('want', { kind: i.kind, on: e.target.checked }),
+        }),
+        `${i.label} · ${gbText(i.bytes)}`
+      )
+    ),
+    !s.installed &&
+      el('p', {
+        className: 'soft',
+        textContent: `About ${gbText(total)} in all, including ${gbText(s.runtimeBytes ?? 0)} for the engine. Files you already have are reused.`,
+      })
+  );
+}
+
 function check(text, name, on) {
   return el(
     'label',
@@ -185,11 +218,14 @@ function render(s) {
         'section',
         {},
         el('h2', { textContent: 'Set up this computer' }),
-        el('p', {
-          textContent:
-            'This downloads about 25 GB, then renders a test clip so you can see what your GPU could earn.',
-        }),
         s.verdict.message && el('p', { textContent: s.verdict.message }),
+        planList(s, 'Picked for your graphics card. Untick anything you don\u2019t need:'),
+        s.verdict.fullVideo &&
+          !(s.settings.skip ?? []).includes('video') &&
+          el('p', {
+            className: 'soft',
+            textContent: 'Then it renders a test clip so you can see what your GPU could earn.',
+          }),
         el('div', { className: 'row' }, button('Set up', 'setup', 'main')),
         el(
           'p',
@@ -244,6 +280,7 @@ function render(s) {
           el('h2', { textContent: 'Settings' }),
           check("Only work when I'm away", 'onlyWhenAway', s.settings.onlyWhenAway),
           check('Start with this computer', 'startWithComputer', s.settings.startWithComputer),
+          planList(s, 'What this computer makes (turning one off keeps its files):'),
           el('div', { className: 'row' }, button('Disconnect', 'disconnect'))
         )
       );

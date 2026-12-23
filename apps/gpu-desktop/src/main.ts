@@ -20,6 +20,7 @@ import { clearOutput, speedTest, startComfy, type SpeedTest } from './comfy';
 import { estimate } from './earnings';
 import { GpuGate } from './gpu-gate';
 import { detectMachine, gpuLoad, judge, type Machine, type Verdict } from './machine';
+import { KINDS, planFor, RUNTIME_BYTES, type Kind } from './manifest';
 import { Plan, type Progress } from './progress';
 import { isInstalled, paths, setup } from './setup';
 import { Worker, type PauseReason, type WorkerState } from './worker';
@@ -34,6 +35,8 @@ interface Settings {
   usdPerKwh: number;
   modelDirs: string[];
   speed: SpeedTest | null;
+  /** Kinds of model the user chose not to download. */
+  skip: Kind[];
 }
 
 if (!app.requestSingleInstanceLock()) app.exit(0);
@@ -50,6 +53,7 @@ let settings: Settings = {
   usdPerKwh: 0.17,
   modelDirs: [],
   speed: null,
+  skip: [],
 };
 try {
   settings = { ...settings, ...JSON.parse(readFileSync(settingsFile, 'utf8')) };
@@ -119,6 +123,8 @@ const view = () => ({
       : null,
   log: log.slice(-40),
   settings,
+  plan: verdict?.ok ? planFor(verdict, settings.skip) : [],
+  runtimeBytes: RUNTIME_BYTES,
   estimate: settings.speed
     ? estimate(settings.speed.seconds, settings.speed.watts, settings.usdPerKwh)
     : null,
@@ -214,13 +220,14 @@ const actions: Record<string, (value: unknown) => unknown> = {
         root: p.root,
         verdict: verdict!,
         modelDirs: settings.modelDirs,
+        skip: settings.skip,
         signal,
         onProgress: show,
       });
       installed = true;
       try {
         // The test renders a 720p-class Wan clip; smaller cards skip it.
-        if (verdict!.fullVideo) await runTest(signal, plan);
+        if (verdict!.fullVideo && !settings.skip.includes('video')) await runTest(signal, plan);
       } finally {
         // An app update can reinstall the engine under a connected GPU.
         if (account && !quitting) await worker.setAccount(account);
@@ -287,6 +294,18 @@ const actions: Record<string, (value: unknown) => unknown> = {
     push();
   },
   website: () => openSafe(SITE),
+  /** Turn one kind of model on or off; adding one means setting up again. */
+  want: async (value) => {
+    const { kind, on } = (value ?? {}) as { kind?: Kind; on?: boolean };
+    if (!kind || !KINDS.includes(kind) || busy) return;
+    const skip = settings.skip.filter((k) => k !== kind);
+    if (!on) skip.push(kind);
+    // At least one kind, or there is nothing to set up.
+    if (verdict?.ok && planFor(verdict, skip).every((i) => !i.chosen)) return push();
+    save({ skip });
+    if (verdict?.ok) installed = await isInstalled(p, verdict, skip);
+    push();
+  },
 };
 
 async function openSafe(url: string) {
@@ -426,7 +445,7 @@ void app.whenReady().then(async () => {
   if (!process.argv.includes('--hidden') || !tray) showWindow();
   machine = await detectMachine();
   verdict = judge(machine);
-  installed = await isInstalled(p, verdict);
+  installed = await isInstalled(p, verdict, settings.skip);
   account = loadAccount();
   checkUse();
   await checkGpu();

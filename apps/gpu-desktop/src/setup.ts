@@ -16,6 +16,7 @@ import {
   RUNTIME_BYTES,
   TORCH,
   UV_BUILDS,
+  type Kind,
   type Model,
 } from './manifest';
 import { Plan, type Progress } from './progress';
@@ -42,7 +43,11 @@ export type Paths = ReturnType<typeof paths>;
 /** Changes whenever the pinned runtime does, so an app update reinstalls it. */
 const runtimeId = (v: Verdict) => JSON.stringify([COMFY_COMMIT, PYTHON, TORCH, v.torchIndex]);
 
-export async function isInstalled(p: Paths, v: Verdict): Promise<boolean> {
+export async function isInstalled(
+  p: Paths,
+  v: Verdict,
+  skip: readonly Kind[] = []
+): Promise<boolean> {
   try {
     const s = JSON.parse(await readFile(p.stamp, 'utf8'));
     // An app update that adds a model makes the card set up again; files it has are kept.
@@ -50,7 +55,7 @@ export async function isInstalled(p: Paths, v: Verdict): Promise<boolean> {
     return (
       s.runtime === runtimeId(v) &&
       s.models.every((f: string) => existsSync(f)) &&
-      downloadsFor(v).every((m) => have.has(m.sha256))
+      downloadsFor(v, skip).every((m) => have.has(m.sha256))
     );
   } catch {
     return false;
@@ -130,6 +135,8 @@ export async function setup(opts: {
   signal: AbortSignal;
   /** Leave room at the end of the bar for a test clip. */
   withTest?: boolean;
+  /** Kinds the user chose not to download. */
+  skip?: readonly Kind[];
 }): Promise<Plan> {
   const { verdict, onProgress, signal } = opts;
   if (!verdict.ok) throw new Error(verdict.message ?? 'This computer cannot render.');
@@ -142,7 +149,7 @@ export async function setup(opts: {
     (s) => s === runtime,
     () => false
   );
-  const MODELS = downloadsFor(verdict);
+  const MODELS = downloadsFor(verdict, opts.skip);
   const dirs = [p.models, ...opts.modelDirs];
   // Size alone says what will probably be reused; the checksum decides below.
   const likely: Model[] = [];
@@ -168,7 +175,7 @@ export async function setup(opts: {
         ? []
         : [{ id: 'engine', label: 'Installing the video engine', seconds: 300 }]),
       ...(toFetch ? [{ id: 'models', label: 'Downloading models', seconds: toFetch / 20e6 }] : []),
-      ...(opts.withTest && verdict.fullVideo
+      ...(opts.withTest && verdict.fullVideo && !opts.skip?.includes('video')
         ? [{ id: 'test', label: 'Rendering a test clip', seconds: 150 }]
         : []),
     ],
