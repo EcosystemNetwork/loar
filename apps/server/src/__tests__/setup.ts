@@ -128,6 +128,7 @@ vi.mock('../lib/safe-admin', () => ({
   isUniverseAdmin: vi.fn().mockResolvedValue(false),
   isUniverseAdminStrict: vi.fn().mockResolvedValue(false),
   isUniverseCollaborator: vi.fn().mockResolvedValue(false),
+  canPublishCanon: vi.fn().mockResolvedValue(false),
   getSafeInfo: vi.fn().mockResolvedValue(null),
   getUniverseAdminAddress: vi.fn().mockResolvedValue(null),
   getChainClient: vi.fn(),

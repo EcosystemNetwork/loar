@@ -25,16 +25,12 @@ import {
   Users,
   ChevronLeft,
   ChevronRight,
-  Flame,
-  Sparkles,
   Clock,
   Star,
   X,
   Tv,
   BookOpen,
   Zap,
-  Eye,
-  Box,
 } from 'lucide-react';
 import { LoarIcon } from '@/components/loar-icons';
 import { GettingStartedPopup } from '@/components/GettingStartedBanner';
@@ -54,7 +50,6 @@ import type { FirestoreUniverse } from '@/types/firestore';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { RemixAssetButton } from '@/components/RemixButton';
 
 /* ──────────────────────────────────────────
  * Utility: horizontal scroll row with arrows
@@ -359,47 +354,16 @@ export function usePrefersReducedMotion() {
  * ────────────────────────────────────────── */
 export function HeroBillboard({
   universes,
-  featuredUniverseIds,
 }: {
+  /** Admin-curated universes, in display order. */
   universes: EnrichedUniverse[];
-  /** Admin-curated universe addresses, in order — see `admin/ops` "Featured universes". */
-  featuredUniverseIds?: string[];
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
   const { mintingEnabled } = useFeatureFlags();
 
-  const featured = useMemo(() => {
-    const eligible = universes.filter((u) => u.tokenData || u.nodeCount > 0);
-
-    // Admin curation takes priority: pin the picked universes, in order,
-    // then fill remaining slots from the automatic pool.
-    if (featuredUniverseIds && featuredUniverseIds.length > 0) {
-      const byId = new Map(universes.map((u) => [u.id?.toLowerCase(), u]));
-      const pinned = featuredUniverseIds
-        .map((id) => byId.get(id.toLowerCase()))
-        .filter((u): u is EnrichedUniverse => !!u);
-      if (pinned.length > 0) {
-        const pinnedIds = new Set(pinned.map((u) => u.id.toLowerCase()));
-        const rest = (eligible.length > 0 ? eligible : universes).filter(
-          (u) => !pinnedIds.has(u.id.toLowerCase())
-        );
-        return [...pinned, ...rest].slice(0, 5);
-      }
-    }
-
-    // No admin curation (or none of the pinned universes still exist) —
-    // fall back to the automatic heuristic.
-    const FEATURED_FIRST = 'space fleet';
-    const pool = eligible.length > 0 ? eligible : universes;
-    const sorted = [...pool].sort((a, b) => {
-      const aHit = a.name?.toLowerCase().trim() === FEATURED_FIRST ? -1 : 0;
-      const bHit = b.name?.toLowerCase().trim() === FEATURED_FIRST ? -1 : 0;
-      return aHit - bHit;
-    });
-    return sorted.slice(0, 5);
-  }, [universes, featuredUniverseIds]);
+  const featured = universes.slice(0, 5);
 
   const autoplay = featured.length > 1 && !reducedMotion;
   const advance = () => setCurrentIndex((i) => (i + 1) % featured.length);
@@ -699,40 +663,23 @@ export function ActivityTicker({
       return [];
     }
 
-    // Only list universes the app can open, under the app's name for them.
+    // Only list featured universes the app can open, under the app's name for them.
+    const pinnedOrder = new Map((featuredUniverseIds ?? []).map((id, i) => [id.toLowerCase(), i]));
     const appUniverseById = new Map<string, FirestoreUniverse>();
     for (const u of appUniverses) {
       const access = (u as { accessModel?: string }).accessModel;
       if (access === 'private' || access === 'token_gate') continue;
+      if (!pinnedOrder.has(u.id.toLowerCase())) continue;
       appUniverseById.set(u.id.toLowerCase(), u);
     }
 
     const contentMap = new Map<string, NodeContent>();
     nodeContentData.forEach((c) => contentMap.set(c.id, c));
 
-    // Rank all universes (pin admin-curated featured universes first, in
-    // order — falling back to the "space fleet" heuristic when none are
-    // configured — then score the rest by nodeCount + token presence) and
-    // feed the entire ranked list to the marquee. The ticker needs as much
-    // content as possible so a single "copy" reliably spans the viewport —
-    // otherwise the -50% loop shows a gap.
-    const pinnedOrder = new Map((featuredUniverseIds ?? []).map((id, i) => [id.toLowerCase(), i]));
-    const isPinned = (u: Universe) =>
-      pinnedOrder.size > 0
-        ? pinnedOrder.has(u.id.toLowerCase())
-        : u.name?.trim().toLowerCase() === 'space fleet';
-    const score = (u: Universe) =>
-      (u.nodeCount || 0) * 100 +
-      (u.tokenAddress && u.tokenAddress !== '0x0000000000000000000000000000000000000000' ? 50 : 0);
-    const pinned = universesData.filter(isPinned);
-    if (pinnedOrder.size > 0) {
-      pinned.sort(
-        (a, b) =>
-          (pinnedOrder.get(a.id.toLowerCase()) ?? 0) - (pinnedOrder.get(b.id.toLowerCase()) ?? 0)
-      );
-    }
-    const rest = universesData.filter((u) => !isPinned(u)).sort((a, b) => score(b) - score(a));
-    const ranked = [...pinned, ...rest].filter((u) => appUniverseById.has(u.id.toLowerCase()));
+    const orderOf = (id: string) => pinnedOrder.get(id.toLowerCase()) ?? Infinity;
+    const ranked = universesData
+      .filter((u) => appUniverseById.has(u.id.toLowerCase()))
+      .sort((a, b) => orderOf(a.id) - orderOf(b.id));
 
     // Latest node per universe — drives the action label so each entry reads
     // with its most recent activity instead of a generic "trending".
@@ -767,15 +714,11 @@ export function ActivityTicker({
     });
 
     // App universes the indexer doesn't know (off-chain, Solana, or indexed
-    // under an older address) still belong in the ticker; featured ones first.
+    // under an older address) still belong in the ticker.
     const listed = new Set(fromIndexer.map((a) => a.universeId.toLowerCase()));
     const unlisted = [...appUniverseById.values()]
       .filter((u) => !listed.has(u.id.toLowerCase()))
-      .sort(
-        (a, b) =>
-          (pinnedOrder.get(a.id.toLowerCase()) ?? Infinity) -
-          (pinnedOrder.get(b.id.toLowerCase()) ?? Infinity)
-      )
+      .sort((a, b) => orderOf(a.id) - orderOf(b.id))
       .map((u) => ({
         id: u.id,
         universeName: u.name || `Universe ${u.id.slice(0, 8)}`,
@@ -873,8 +816,9 @@ export function diversifyByUniverse<T extends { universeId: string }>(items: T[]
 
 export function RecentEpisodes() {
   const { data: episodes } = useQuery<FeedEpisode[]>({
-    queryKey: ['episodes', 'feed', 20],
-    queryFn: () => trpcClient.episodes.feed.query({ limit: 20 }) as Promise<FeedEpisode[]>,
+    queryKey: ['episodes', 'feed', 'curated', 20],
+    queryFn: () =>
+      trpcClient.episodes.feed.query({ limit: 20, curatedOnly: true }) as Promise<FeedEpisode[]>,
     staleTime: 60_000,
     retry: false,
     meta: { silent: true },
@@ -889,7 +833,7 @@ export function RecentEpisodes() {
       <SectionHeader
         icon={Clock}
         title="New Episodes"
-        subtitle="Latest canon from across the multiverse"
+        subtitle="Latest from our featured universes"
       />
       <ScrollRow>
         {ordered.map((ep) => {
@@ -964,73 +908,6 @@ export function RecentEpisodes() {
 }
 
 /* ──────────────────────────────────────────
- * Top 10 — ranked posters with outlined serif numerals (Netflix Top 10)
- * ────────────────────────────────────────── */
-export function Top10Strip({ universes }: { universes: EnrichedUniverse[] }) {
-  const sorted = useMemo(() => {
-    const isPinned = (u: EnrichedUniverse) => u.name?.trim().toLowerCase() === 'space fleet';
-    const score = (u: EnrichedUniverse) =>
-      (u.nodeCount || 0) * 100 + (u.tokenData ? 50 : 0) + (u.swapVolume || 0) / 1e18;
-
-    const pinned = universes.filter(isPinned);
-    const rest = universes.filter((u) => !isPinned(u)).sort((a, b) => score(b) - score(a));
-
-    return [...pinned, ...rest].slice(0, 10);
-  }, [universes]);
-
-  if (sorted.length === 0) return null;
-
-  return (
-    <section className="py-6">
-      <SectionHeader icon={Flame} title="Top 10 Universes" subtitle="Most active this week" />
-      <ScrollRow>
-        {sorted.map((u, i) => (
-          <div
-            key={u.id}
-            className="relative flex shrink-0 snap-start items-end pl-[52px] md:pl-[68px]"
-          >
-            {/* Rank — absolutely positioned so digit width doesn't shift the card */}
-            <span
-              aria-hidden
-              className="absolute left-0 bottom-9 font-lore text-[96px] md:text-[128px] font-semibold leading-[0.8] tracking-tighter select-none pointer-events-none whitespace-nowrap text-transparent"
-              style={{
-                WebkitTextStroke: '2px color-mix(in oklch, var(--foreground) 38%, transparent)',
-              }}
-            >
-              {i + 1}
-            </span>
-            <UniverseCard universe={u} className="relative w-[140px] sm:w-[160px] md:w-[180px]" />
-          </div>
-        ))}
-      </ScrollRow>
-    </section>
-  );
-}
-
-/* ──────────────────────────────────────────
- * Token-Powered Universes Row
- * ────────────────────────────────────────── */
-export function TokenPoweredRow({ universes }: { universes: EnrichedUniverse[] }) {
-  const withTokens = universes.filter((u) => u.tokenData);
-  if (withTokens.length === 0) return null;
-
-  return (
-    <section className="py-6">
-      <SectionHeader
-        icon={Zap}
-        title="Token-Powered"
-        subtitle="Universes with tradable governance tokens"
-      />
-      <ScrollRow>
-        {withTokens.map((u) => (
-          <UniverseCard key={u.id} universe={u} />
-        ))}
-      </ScrollRow>
-    </section>
-  );
-}
-
-/* ──────────────────────────────────────────
  * Trending Now — wide landscape cards
  * ────────────────────────────────────────── */
 export function TrendingRow({ universes }: { universes: EnrichedUniverse[] }) {
@@ -1060,239 +937,28 @@ export function TrendingRow({ universes }: { universes: EnrichedUniverse[] }) {
 }
 
 /* ──────────────────────────────────────────
- * New Arrivals Row
+ * Featured grid — admin-curated universes, in order
  * ────────────────────────────────────────── */
-export function NewArrivalsRow({ universes }: { universes: EnrichedUniverse[] }) {
-  const newest = universes.slice(0, 10); // already sorted by createdAt desc
-  if (newest.length === 0) return null;
-
-  return (
-    <section className="py-6">
-      <SectionHeader
-        icon={Sparkles}
-        title="New Arrivals"
-        subtitle="Fresh universes just launched"
-      />
-      <ScrollRow>
-        {newest.map((u) => (
-          <UniverseCard key={u.id} universe={u} />
-        ))}
-      </ScrollRow>
-    </section>
-  );
-}
-
-/* ──────────────────────────────────────────
- * Most Episodes Row
- * ────────────────────────────────────────── */
-export function MostEpisodesRow({ universes }: { universes: EnrichedUniverse[] }) {
-  // Rank by real canon-episode count so multi-clip episodes count once each.
-  // Falls back gracefully to nodeCount if the server query is unavailable.
-  const { data: topData } = useQuery<Array<{ universeId: string; count: number }>>({
-    queryKey: ['episodes', 'top-universes', 15],
-    queryFn: () =>
-      trpcClient.episodes.topUniverses.query({ limit: 15 }) as Promise<
-        Array<{ universeId: string; count: number }>
-      >,
-    staleTime: 60_000,
-    retry: false,
-    meta: { silent: true },
-  });
-
-  const byEpisodes = useMemo(() => {
-    if (topData && topData.length > 0) {
-      const uniMap = new Map<string, EnrichedUniverse>();
-      universes.forEach((u) => uniMap.set(u.id.toLowerCase(), u));
-      const ordered = topData
-        .map((t) => uniMap.get(t.universeId.toLowerCase()))
-        .filter((u): u is EnrichedUniverse => !!u);
-      if (ordered.length > 0) return ordered.slice(0, 10);
-    }
-    // Fallback: nodeCount-based rank when no canon episodes exist yet.
-    return [...universes]
-      .filter((u) => u.nodeCount > 0)
-      .sort((a, b) => (b.nodeCount || 0) - (a.nodeCount || 0))
-      .slice(0, 10);
-  }, [universes, topData]);
-
-  if (byEpisodes.length === 0) return null;
-
-  return (
-    <section className="py-6">
-      <SectionHeader icon={Tv} title="Binge-Worthy" subtitle="Universes with the most episodes" />
-      <ScrollRow>
-        {byEpisodes.map((u) => (
-          <UniverseCard key={u.id} universe={u} />
-        ))}
-      </ScrollRow>
-    </section>
-  );
-}
-
-/* ──────────────────────────────────────────
- * Browse grid — every universe, newest first
- * ────────────────────────────────────────── */
-export function AllUniversesRow({ universes }: { universes: EnrichedUniverse[] }) {
-  const sorted = useMemo(() => {
-    // Universes with real art lead; the typographic fallbacks go last.
-    const hasArt = (u: EnrichedUniverse) =>
-      u.portraitImageURL || u.imageURL || u.tokenData?.imageURL ? 1 : 0;
-    return [...universes].sort(
-      (a, b) => hasArt(b) - hasArt(a) || (b.createdAt || 0) - (a.createdAt || 0)
-    );
-  }, [universes]);
-
-  if (sorted.length === 0) return null;
+export function FeaturedUniversesRow({ universes }: { universes: EnrichedUniverse[] }) {
+  if (universes.length === 0) return null;
 
   return (
     <section id="browse" className="py-8 scroll-mt-20">
       <SectionHeader
         icon={BookOpen}
-        title="Browse every universe"
-        subtitle={`${sorted.length} ${sorted.length === 1 ? 'world' : 'worlds'} and counting`}
+        title="Featured universes"
+        action={
+          <Link to="/discover" className="text-sm font-medium text-primary hover:underline">
+            Browse all
+          </Link>
+        }
       />
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-3 gap-y-6 px-4 md:px-12">
-        {sorted.map((u) => (
+        {universes.map((u) => (
           <UniverseCard key={u.id} universe={u} className="w-full" />
         ))}
       </div>
     </section>
-  );
-}
-
-/* ──────────────────────────────────────────
- * Community Creations — published off-chain content
- * ────────────────────────────────────────── */
-export function CommunityCreations() {
-  const { data } = useQuery({
-    queryKey: ['content', 'feed', 'landing'],
-    queryFn: () => trpcClient.content.feed.query({ limit: 20 }),
-    staleTime: 60_000,
-    retry: false,
-    meta: { silent: true },
-  });
-
-  const items = data?.items;
-  if (!items?.length) return null;
-
-  return (
-    <section className="py-6">
-      <SectionHeader
-        icon={Sparkles}
-        title="Remix the community"
-        subtitle="Tap Remix on anything to make your own version"
-        action={
-          <Link to="/discover">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-xs text-muted-foreground hover:text-white"
-            >
-              See All
-            </Button>
-          </Link>
-        }
-      />
-      <ScrollRow>
-        {items.map((item: any) => (
-          <ContentCard key={item.id} item={item} />
-        ))}
-      </ScrollRow>
-    </section>
-  );
-}
-
-export function ContentCard({ item }: { item: any }) {
-  const isVideo = item.mediaType === 'ai-video' || item.mediaType === 'video';
-  // 3D content has no image-decodable `mediaUrl` (it's a .glb/.fbx binary) —
-  // only ever render `thumbnailUrl` (Meshy's rendered preview) as an <img>.
-  // See components/gallery/ContentCard.tsx's `is3D` branch for the pattern
-  // this mirrors; falling back to `mediaUrl` here fed a GLB URL straight into
-  // SmartImage, which always failed to load and showed "Couldn't load image"
-  // for every 3D item that had no thumbnail.
-  const is3D = item.mediaType === '3d';
-
-  return (
-    <div className="group relative flex-shrink-0 w-[180px] md:w-[200px]">
-      <Link to="/lineage/$assetId" params={{ assetId: item.id }} className="block">
-        <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-muted mb-2 ring-1 ring-white/5 group-hover:ring-primary/60 transition-all duration-300 group-hover:scale-[1.03] group-hover:shadow-xl group-hover:shadow-primary/20">
-          {is3D ? (
-            item.thumbnailUrl ? (
-              <SmartImage
-                src={item.thumbnailUrl}
-                alt=""
-                sizes="(max-width: 768px) 50vw, 320px"
-                className="w-full h-full"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center relative">
-                <div className="absolute inset-0 bg-gradient-to-br from-amber-500/15 to-rose-500/15" />
-                <Box className="relative h-10 w-10 text-amber-200/70" />
-              </div>
-            )
-          ) : item.thumbnailUrl || item.mediaUrl ? (
-            isVideo && item.mediaUrl ? (
-              <HomeEpisodeVideo videoUrl={item.mediaUrl} thumbnailUrl={item.thumbnailUrl} />
-            ) : (
-              <SmartImage
-                src={item.thumbnailUrl || item.mediaUrl}
-                alt=""
-                sizes="(max-width: 768px) 50vw, 320px"
-                className="w-full h-full"
-              />
-            )
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-amber-900/80 via-stone-900 to-stone-950" />
-          )}
-
-          {/* Gradient overlay */}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-80 group-hover:opacity-90 transition-opacity" />
-
-          {/* Hover play for videos */}
-          {isVideo && (
-            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300">
-              <div className="w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center border border-white/30">
-                <Play className="h-5 w-5 text-white fill-white ml-0.5" />
-              </div>
-            </div>
-          )}
-
-          {/* Bottom badges */}
-          <div className="absolute bottom-0 left-0 right-0 p-3">
-            <div className="flex gap-1.5 mb-1 flex-wrap">
-              <span className="text-[10px] font-semibold bg-primary/90 text-white px-1.5 py-0.5 rounded capitalize">
-                {item.mediaType?.replace('-', ' ') || 'Content'}
-              </span>
-              {item.classification === 'original' && (
-                <span className="text-[10px] font-semibold bg-green-500/90 text-white px-1.5 py-0.5 rounded">
-                  Original
-                </span>
-              )}
-              {(item.views ?? 0) > 0 && (
-                <span className="text-[10px] font-semibold bg-white/20 text-white px-1.5 py-0.5 rounded">
-                  <Eye className="inline h-2.5 w-2.5 mr-0.5" />
-                  {item.views}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <h3 className="font-semibold text-sm text-foreground truncate group-hover:text-primary transition-colors px-0.5">
-          {item.title}
-        </h3>
-        <p className="text-xs text-muted-foreground truncate px-0.5">
-          {item.description || 'Community creation'}
-        </p>
-      </Link>
-      <div className="absolute right-2 top-2 z-10 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">
-        <RemixAssetButton
-          assetId={item.id}
-          mediaType={item.mediaType}
-          fallbackPrompt={item.description}
-        />
-      </div>
-    </div>
   );
 }
 
@@ -1615,81 +1281,6 @@ export function ContinueWatchingRow() {
             </Link>
           );
         })}
-      </ScrollRow>
-    </section>
-  );
-}
-
-/* ──────────────────────────────────────────
- * For You — personalized with cold-start fallback to recent canon.
- * Signed-in users only: for anon users it would duplicate New Episodes.
- * ────────────────────────────────────────── */
-export function ForYouRow() {
-  const { isAuthenticated, sessionReady } = useWalletAuth();
-  const { data: episodes } = useQuery<FeedEpisode[]>({
-    queryKey: ['recommendations', 'forMe'],
-    queryFn: () => trpcClient.recommendations.forMe.query({ limit: 15 }) as Promise<FeedEpisode[]>,
-    // Signed-out visitors only ever get the cold-start fallback, which is the
-    // same recent-canon list New Episodes already shows right above this row.
-    enabled: sessionReady && isAuthenticated,
-    staleTime: 5 * 60_000,
-    retry: false,
-    meta: { silent: true },
-  });
-
-  if (!episodes || episodes.length === 0) return null;
-
-  return (
-    <section className="py-6">
-      <SectionHeader
-        icon={Sparkles}
-        title="For You"
-        subtitle="Picked from universes you've watched"
-      />
-      <ScrollRow>
-        {episodes.map((ep) => (
-          <Link
-            key={ep.id}
-            to="/episode/$id"
-            params={{ id: ep.id }}
-            className="group flex-shrink-0 w-[260px] md:w-[300px]"
-          >
-            <div className="relative aspect-video rounded-xl overflow-hidden bg-muted mb-2 ring-1 ring-white/5 group-hover:ring-primary/60 transition-all">
-              {ep.videoUrl ? (
-                <HomeEpisodeVideo
-                  videoUrl={ep.videoUrl}
-                  thumbnailUrl={ep.thumbnailUrl || ep.universe.imageURL}
-                />
-              ) : (
-                <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-amber-950/60 to-stone-950/60">
-                  <Sparkles className="h-8 w-8 text-white/60" />
-                </div>
-              )}
-              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/30 pointer-events-none">
-                <Play className="h-8 w-8 text-white fill-white" />
-              </div>
-            </div>
-            <div className="flex gap-2 items-start px-0.5">
-              {ep.universe.imageURL ? (
-                <SmartImage
-                  src={ep.universe.imageURL}
-                  alt=""
-                  className="w-8 h-8 rounded-full flex-shrink-0 mt-0.5"
-                />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-700 to-stone-800 flex-shrink-0 mt-0.5" />
-              )}
-              <div className="min-w-0">
-                <h4 className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
-                  {ep.title}
-                </h4>
-                <p className="text-xs text-muted-foreground line-clamp-1 leading-relaxed">
-                  {ep.universe.name || 'Untitled universe'}
-                </p>
-              </div>
-            </div>
-          </Link>
-        ))}
       </ScrollRow>
     </section>
   );

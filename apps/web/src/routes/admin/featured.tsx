@@ -4,13 +4,14 @@
  * Each slot is a field on `platformConfig` (written via `admin.updateConfig`,
  * audited server-side, read publicly through `universes.getFeatured`):
  *
- *   Home      hero billboard + activity ticker  → featuredUniverseIds
+ *   Home      every universe and episode shown  → featuredUniverseIds
  *   Discover  front of the trending row         → featuredDiscoverContentIds
  *   Videos    "Featured" row atop the page      → featuredVideoContentIds
  *   Wiki      front page featured entry         → featuredWikiEntityId
  *   Tokens    hero (replaces King of the Hill)  → featuredTokenAddress
  *
- * Empty slot = that page keeps its automatic pick. Public pages cache the
+ * Empty slot = that page keeps its automatic pick, except Home, which shows
+ * curated universes only and nothing when the list is empty. Public pages cache the
  * config for up to ~60s server-side, so a save can take a minute to show.
  */
 import { createFileRoute, redirect, Link } from '@tanstack/react-router';
@@ -230,10 +231,10 @@ function HomeUniversesSlot({ cfg }: { cfg: AdminConfig }) {
     <PinnedPicker
       {...slot}
       icon={<Home className="h-5 w-5" />}
-      title="Homepage: hero & activity ticker"
+      title="Homepage universes"
       page="/"
-      description="These universes lead the homepage hero billboard and the scrolling activity ticker, in this order."
-      emptyText="Nothing pinned. Ranked automatically by node count and token presence."
+      description="The homepage shows only these universes and their owners' episodes, in this order."
+      emptyText="Nothing pinned. The homepage shows no universes or episodes until you add some."
       max={10}
       resolve={(id) => {
         const u = byId.get(id.toLowerCase());

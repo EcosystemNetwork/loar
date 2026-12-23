@@ -58,28 +58,12 @@ import {
   TrendingRow,
   SearchOverlay,
   ContinueWatchingRow,
-  ForYouRow,
-  Top10Strip,
-  TokenPoweredRow,
-  NewArrivalsRow,
-  MostEpisodesRow,
-  AllUniversesRow,
+  FeaturedUniversesRow,
   RecentEpisodes,
-  CommunityCreations,
   CreateBanner,
 } from '../components/home/HomeSections';
 import { VisitorLanding } from '../components/home/VisitorLanding';
 import { useWalletAuth } from '@/lib/wallet-auth';
-
-/**
- * Below this catalog size the secondary universe rails (New Arrivals,
- * Token-Powered, Binge-Worthy) would just re-list the same handful of
- * posters already shown in Top 10 and the browse grid.
- */
-const SECONDARY_RAILS_MIN_UNIVERSES = 20;
-
-/** Below this, the Top 10 rail would mostly re-list the browse grid below it. */
-const TOP10_MIN_UNIVERSES = 20;
 
 /* ──────────────────────────────────────────
  * Main Home Component
@@ -155,8 +139,8 @@ function HomeComponent() {
 
   const ponderOnline = !!ponderUniverses;
 
-  // ─── Admin-curated featured universes (hero billboard + activity ticker) ───
-  const { featuredUniverseIds } = useFeaturedConfig();
+  // ─── Admin-curated universes: the only ones this page shows ───
+  const { featuredUniverseIds, isLoading: featuredLoading } = useFeaturedConfig();
 
   // ─── Merge: Firestore base + optional Ponder enrichment ───
   const universes = useMemo(() => {
@@ -246,6 +230,15 @@ function HomeComponent() {
     return enriched;
   }, [firestoreUniverses, ponderUniverses, tokensData, swapsData, holdersData]);
 
+  // The page shows curated universes only (search still covers the whole
+  // catalog). Never fall back to `universes`: an empty list shows none.
+  const curated = useMemo(() => {
+    const byId = new Map(universes.map((u) => [u.id.toLowerCase(), u]));
+    return (featuredUniverseIds ?? [])
+      .map((id) => byId.get(id.toLowerCase()))
+      .filter((u): u is NonNullable<typeof u> => !!u);
+  }, [universes, featuredUniverseIds]);
+
   return (
     <div className="min-h-[calc(100svh-3.5rem)] flex flex-col bg-background">
       {ponderOnline && isAuthenticated && (
@@ -281,42 +274,31 @@ function HomeComponent() {
         billboard. Skeleton until both the catalog and the session are known.
       */}
       <div className="shrink-0">
-        {universesLoading || !sessionReady ? (
+        {universesLoading || featuredLoading || !sessionReady ? (
           <HeroSkeleton />
         ) : isVisitor ? (
-          <VisitorLanding universes={universes} featuredUniverseIds={featuredUniverseIds} />
+          <VisitorLanding universes={curated} />
         ) : (
-          <HeroBillboard universes={universes} featuredUniverseIds={featuredUniverseIds} />
+          <HeroBillboard universes={curated} />
         )}
       </div>
 
       {/*
-        Content rows for members — full Netflix-style category set. Each row
+        Content rows for members: curated universes plus their own watch history. Each row
         self-hides when it has no items (see HomeSections), so the layout stays
         gap-free. Visitors get the curated VisitorLanding sections instead.
       */}
-      {!universesLoading && sessionReady && (
+      {!universesLoading && !featuredLoading && sessionReady && (
         <div className="flex flex-col">
           {!isVisitor && (
             <>
-              <CommunityCreations />
               <ContinueWatchingRow />
-              {/* A "Top 10" of three is a stub that repeats the browse grid. */}
-              {universes.length >= TOP10_MIN_UNIVERSES && <Top10Strip universes={universes} />}
               <RecentEpisodes />
-              <TrendingRow universes={universes} />
-              <ForYouRow />
-              {universes.length >= SECONDARY_RAILS_MIN_UNIVERSES && (
-                <>
-                  <NewArrivalsRow universes={universes} />
-                  <TokenPoweredRow universes={universes} />
-                  <MostEpisodesRow universes={universes} />
-                </>
-              )}
-              <AllUniversesRow universes={universes} />
+              <TrendingRow universes={curated} />
+              <FeaturedUniversesRow universes={curated} />
             </>
           )}
-          <CreateBanner universes={universes} />
+          <CreateBanner universes={curated} />
         </div>
       )}
     </div>

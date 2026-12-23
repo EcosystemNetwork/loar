@@ -257,3 +257,19 @@ export async function isUniverseCollaborator(
   if (!teamDoc.exists) return false;
   return teamDoc.data()?.status === 'active';
 }
+
+/** Team roles the owner can grant that include publishing canon. */
+const CANON_TEAM_ROLES = ['admin', 'moderator'];
+
+/**
+ * Who may decide what is canon: the universe admin, or an active team member
+ * (person or agent wallet) the owner gave an `admin` or `moderator` role.
+ * Contributors draft; they don't publish.
+ */
+export async function canPublishCanon(universeId: string, callerUid: string): Promise<boolean> {
+  if (await isUniverseAdmin(universeId, callerUid)) return true;
+  // universeTeam.addMember lowercases both halves of the doc id, Solana included.
+  const docId = `${universeId.toLowerCase()}-${callerUid.toLowerCase()}`;
+  const member = (await db.collection('universeTeamMembers').doc(docId).get()).data();
+  return member?.status === 'active' && CANON_TEAM_ROLES.includes(member.role);
+}
