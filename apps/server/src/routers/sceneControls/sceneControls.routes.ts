@@ -509,8 +509,10 @@ export const sceneControlsRouter = router({
    */
   getUniverseNodeControls: publicProcedure
     .input(z.object({ universeId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       if (!db) throw new Error('Firebase is not configured');
+
+      await assertUniverseReadable(input.universeId, ctx.user ?? null);
 
       const snapshot = await db
         .collection('nodeSceneControls')
