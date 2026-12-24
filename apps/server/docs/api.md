@@ -68,7 +68,7 @@ Create a new universe with on-chain verification.
   success: true,
   data: { id, address, creator, ... },
   message: "Universe created successfully",
-  mintCreditsAwarded: 5000
+  mintCreditsAwarded: 0 // non-zero only when a mainnet mint fee is verified
 }
 ```
 
