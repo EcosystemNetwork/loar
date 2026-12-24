@@ -32,8 +32,6 @@ const trainingJobsCol = () => {
   return db.collection('loraTrainingJobs');
 };
 
-const TRAINING_COST_CREDITS = 75;
-
 /** BYOK-only: LoRA training/inference run on the caller's own fal.ai account. */
 async function requireFalKey(uid: string): Promise<string> {
   const key = await resolveProviderKey(uid, 'fal');
@@ -132,22 +130,7 @@ export const loraRouter = router({
       // BYOK: resolve before any credit movement so a missing key fails cleanly.
       const FAL_KEY = await requireFalKey(ctx.user.uid);
 
-      // Deduct credits transactionally BEFORE calling FAL
-      const userCreditsRef = db!.collection('userCredits').doc(ctx.user.uid);
-      await db!.runTransaction(async (tx) => {
-        const doc = await tx.get(userCreditsRef);
-        const balance = doc.exists ? doc.data()?.balance || 0 : 0;
-        // Points no longer gate generation (BYOK) — record spend, clamp at 0.
-        tx.set(
-          userCreditsRef,
-          {
-            balance: Math.max(0, balance - TRAINING_COST_CREDITS),
-            totalSpent: (doc.data()?.totalSpent || 0) + TRAINING_COST_CREDITS,
-            updatedAt: new Date(),
-          },
-          { merge: true }
-        );
-      });
+      // BYOK: runs on the user's own fal key, so nothing is charged.
 
       // Create model record
       const modelRef = await loraModelsCol().add({
@@ -204,12 +187,6 @@ export const loraRouter = router({
           idempotentReplay: false as const,
         };
       } catch (err) {
-        // Refund credits atomically on failure
-        await userCreditsRef.update({
-          balance: FieldValue.increment(TRAINING_COST_CREDITS),
-          totalSpent: FieldValue.increment(-TRAINING_COST_CREDITS),
-          updatedAt: new Date(),
-        });
         // Mark as failed
         await modelRef.update({ status: 'failed', error: (err as Error).message });
         fireJobWebhook({
@@ -290,32 +267,6 @@ export const loraRouter = router({
                   modelUrl: result.diffusers_lora_file?.url,
                 };
               } else if (status.status === 'FAILED') {
-                // Refund training credits on FAL failure
-                const alreadyRefunded = model.creditsRefunded === true;
-                if (!alreadyRefunded) {
-                  try {
-                    await db!
-                      .collection('userCredits')
-                      .doc(ctx.user.uid)
-                      .update({
-                        balance: FieldValue.increment(TRAINING_COST_CREDITS),
-                        totalSpent: FieldValue.increment(-TRAINING_COST_CREDITS),
-                        updatedAt: new Date(),
-                      });
-                  } catch (refundErr) {
-                    console.error(
-                      `CRITICAL: LoRA training refund failed for ${ctx.user.uid}:`,
-                      refundErr
-                    );
-                    await logFailedRefund({
-                      userId: ctx.user.uid,
-                      credits: TRAINING_COST_CREDITS,
-                      source: 'lora.getTrainingStatus',
-                      generationId: input.modelId,
-                      error: refundErr instanceof Error ? refundErr.message : 'Unknown',
-                    });
-                  }
-                }
                 await loraModelsCol()
                   .doc(input.modelId)
                   .update({
@@ -349,8 +300,6 @@ export const loraRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const LORA_GEN_CREDITS = 3;
-
       // Get the model
       const modelDoc = await loraModelsCol().doc(input.modelId).get();
       if (!modelDoc.exists) {
@@ -370,22 +319,7 @@ export const loraRouter = router({
 
       const FAL_KEY = await requireFalKey(ctx.user.uid);
 
-      // Deduct credits transactionally BEFORE generation
-      const userCreditsRef = db!.collection('userCredits').doc(ctx.user.uid);
-      await db!.runTransaction(async (tx) => {
-        const doc = await tx.get(userCreditsRef);
-        const balance = doc.exists ? doc.data()?.balance || 0 : 0;
-        // Points no longer gate generation (BYOK) — record spend, clamp at 0.
-        tx.set(
-          userCreditsRef,
-          {
-            balance: Math.max(0, balance - LORA_GEN_CREDITS),
-            totalSpent: (doc.data()?.totalSpent || 0) + LORA_GEN_CREDITS,
-            updatedAt: new Date(),
-          },
-          { merge: true }
-        );
-      });
+      // BYOK: runs on the user's own fal key, so nothing is charged.
 
       try {
         // Generate with LoRA
@@ -418,12 +352,6 @@ export const loraRouter = router({
           seed: result.seed,
         };
       } catch (err) {
-        // Refund credits atomically on failure
-        await userCreditsRef.update({
-          balance: FieldValue.increment(LORA_GEN_CREDITS),
-          totalSpent: FieldValue.increment(-LORA_GEN_CREDITS),
-          updatedAt: new Date(),
-        });
         throw new TRPCError({
           code: 'INTERNAL_SERVER_ERROR',
           message: `LoRA generation failed: ${(err as Error).message}`,

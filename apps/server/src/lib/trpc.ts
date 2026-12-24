@@ -15,6 +15,7 @@ import {
   releaseKeyConcurrencySlot,
 } from './apiKeys';
 import { NoKeyAvailableError } from '../services/provider-keys';
+import { InsufficientCreditsError } from '../services/credits/types';
 
 export const t = initTRPC.context<Context>().create({
   /**
@@ -31,6 +32,19 @@ export const t = initTRPC.context<Context>().create({
     // in a TRPCError (`{ cause: err }`) would otherwise hide it from the client.
     let cause: unknown = error.cause;
     for (let depth = 0; cause && depth < 5; depth++) {
+      if (cause instanceof InsufficientCreditsError) {
+        // Hybrid credits: no own key and not enough credits for a server-key
+        // run. The client offers "buy credits" or "add your key".
+        return {
+          ...shape,
+          data: {
+            ...shape.data,
+            insufficientCredits: true,
+            creditsRequired: cause.requested,
+            creditsAvailable: cause.available,
+          },
+        };
+      }
       if (cause instanceof NoKeyAvailableError) {
         return {
           ...shape,

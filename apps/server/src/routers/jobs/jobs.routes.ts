@@ -204,6 +204,8 @@ export const jobsRouter = router({
         userId: ctx.user.uid,
         kind: job.kind,
         reason: input.reason ?? null,
+        // Hybrid credits: the reservation is settled below, with no refund.
+        refundBalance: false,
       });
       if (cancelResult.alreadyTerminal) {
         return {
@@ -214,9 +216,25 @@ export const jobsRouter = router({
           kind: job.kind,
         };
       }
-      const refunded = cancelResult.refunded;
       const snap = await ref.get();
       const d = (snap.data() ?? {}) as any;
+
+      // User cancels are not refunded. A credit-paid reservation is settled as
+      // charged so no later sweep hands the credits back. (Jobs LOAR fails
+      // still refund through `cancel()` on their failure paths.)
+      const refunded = 0;
+      const reservationId = d.creditReservationId as string | undefined;
+      if (d.creditsPaid === true && reservationId) {
+        const { reconcile, isPaidReservationId } = await import('../../services/credits');
+        if (isPaidReservationId(reservationId)) {
+          await reconcile({
+            reservationId,
+            actualCredits: (d.creditsCharged as number) ?? 0,
+          }).catch((err: Error) =>
+            console.error(`[jobs.cancel] reconcile failed for ${job.jobId}:`, err.message)
+          );
+        }
+      }
       if (job.kind === 'video') {
         const { cancelGpuJob } = await import('../../services/gpu-agent');
         await cancelGpuJob(job.jobId);

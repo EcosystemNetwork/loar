@@ -29,6 +29,8 @@ export type CancelRecordOutcome =
       creditsCharged: number;
       actualDebited: number;
       creditsRefunded: boolean;
+      /** Set on records charged through services/credits; refund with `cancel()`. */
+      creditReservationId: string | null;
     };
 
 /** Atomically flips a non-terminal generation to `cancelled`. */
@@ -55,6 +57,7 @@ export async function cancelGenerationRecord(
       creditsCharged: (d.creditsCharged ?? 0) as number,
       actualDebited: generationRefundCredits(d),
       creditsRefunded: Boolean(d.creditsRefunded),
+      creditReservationId: (d.creditReservationId as string | undefined) ?? null,
     } as const;
   });
 }

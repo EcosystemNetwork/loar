@@ -16,6 +16,13 @@ export interface CancelJobRefundInput {
   userId: string;
   kind: string;
   reason?: string | null;
+  /**
+   * Refund `creditsCharged` from the job doc to the user's balance. Default
+   * true. Pass false when credits are refunded elsewhere (hybrid credits
+   * refunds through the credit reservation, and BYOK jobs record a
+   * `creditsCharged` estimate they never paid).
+   */
+  refundBalance?: boolean;
 }
 
 export interface CancelJobRefundResult {
@@ -58,7 +65,7 @@ export async function cancelJobWithRefund(
     const alreadyRefunded = data.creditsRefunded === true;
     let refunded = 0;
 
-    if (creditsToRefund > 0 && !alreadyRefunded) {
+    if (input.refundBalance !== false && creditsToRefund > 0 && !alreadyRefunded) {
       const creditsSnap = await tx.get(creditsRef);
       if (creditsSnap.exists) {
         tx.update(creditsRef, {

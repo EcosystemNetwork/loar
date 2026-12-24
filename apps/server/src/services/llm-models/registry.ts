@@ -10,6 +10,7 @@ import type { LlmModelConfig } from './types';
 
 export { FIAT_MARGIN, LOAR_MARGIN, LOAR_TO_USD } from '../video-models/registry';
 import { FIAT_MARGIN, LOAR_MARGIN, LOAR_TO_USD } from '../video-models/registry';
+import { creditsForProviderCost } from '../credits/pricing';
 
 function withFiatMargin(c: number): number {
   return Math.round(c * FIAT_MARGIN * 100) / 100;
@@ -18,8 +19,8 @@ function withLoarMargin(c: number): number {
   return Math.round(c * LOAR_MARGIN * 100) / 100;
 }
 function usdToCreditsPer1kTok(perMtok: number): number {
-  const perThousandUsd = perMtok / 1000;
-  return Math.max(1, Math.ceil(perThousandUsd / LOAR_TO_USD));
+  // Provider USD per 1M tokens → credits per 1k tokens, with LOAR's 20% take.
+  return Math.max(1, creditsForProviderCost(perMtok / 1000));
 }
 
 interface InitArgs {

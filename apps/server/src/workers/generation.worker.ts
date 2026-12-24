@@ -98,18 +98,24 @@ async function processGenerationBody(
   // Update status to running
   await job.updateProgress(10);
   // Cancelled while it sat in the queue (or before this worker picked it up):
-  // don't flip it back to running or spend a provider call on it.
-  const startedRunning = await db.runTransaction(async (tx) => {
+  // don't flip it back to running or spend a provider call on it. Same for one
+  // already completed: the queue is only retrying because the last worker died
+  // before acknowledging the job.
+  const settled = await db.runTransaction(async (tx) => {
     const ref = generationsCol.doc(data.generationId);
     const snap = await tx.get(ref);
-    if (snap.exists && snap.data()?.status === 'cancelled') return false;
+    const current = snap.data();
+    if (current?.status === 'cancelled') return { status: 'cancelled' as const };
+    if (current?.status === 'completed') {
+      return { status: 'completed' as const, videoUrl: current.videoUrl as string | undefined };
+    }
     tx.update(ref, { status: 'running' });
-    return true;
+    return null;
   });
-  if (!startedRunning) {
+  if (settled) {
     return {
       generationId: data.generationId,
-      status: 'cancelled',
+      ...settled,
       wasFallback: false,
       latencyMs: Date.now() - startTime,
     };
@@ -687,6 +693,27 @@ let uploadWorker: Worker<UploadJobData> | null = null;
  * Start the generation worker. Can be called from the main server process
  * or run as a standalone process.
  */
+/**
+ * Runs the job inside its credit-paid scope (so it may use LOAR's server key
+ * when the user paid in credits), then settles the reservation on success.
+ * Failures are refunded by `finalizeGenerationFailure`.
+ */
+async function processPaidGeneration(
+  job: Job<GenerationJobData, GenerationJobResult>
+): Promise<GenerationJobResult> {
+  const { resumePaidScope, reconcile } = await import('../services/credits');
+  const { creditReservationId, userId, creditsCharged } = job.data;
+  const result = await resumePaidScope(creditReservationId, userId, () =>
+    processGenerationBody(job)
+  );
+  if (creditReservationId && result.status === 'completed') {
+    await reconcile({ reservationId: creditReservationId, actualCredits: creditsCharged }).catch(
+      (err: Error) => console.error(`[worker] credit reconcile failed for ${job.id}:`, err.message)
+    );
+  }
+  return result;
+}
+
 export function startGenerationWorker(
   concurrency = 5
 ): Worker<GenerationJobData, GenerationJobResult> {
@@ -706,7 +733,7 @@ export function startGenerationWorker(
       requestId: job.data.generationId,
     };
     return Promise.resolve(
-      withCostScope(rootScope, () => runReleasingSpendHold(job, () => processGenerationBody(job)))
+      withCostScope(rootScope, () => runReleasingSpendHold(job, () => processPaidGeneration(job)))
     );
   };
 

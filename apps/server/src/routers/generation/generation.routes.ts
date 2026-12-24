@@ -37,14 +37,9 @@ import {
   markProviderHealthy,
 } from '../../services/video-models';
 import { trackQuests, trackModelUsage } from '../../services/quest-tracker';
-import { FieldValue } from 'firebase-admin/firestore';
 import { createAttachment } from '../media/media.handlers';
 import { logFailedRefund } from '../../lib/refund-audit';
-import {
-  actualDebitedAmount,
-  clampMinCreditsPerGen,
-  generationRefundCredits,
-} from '../../lib/generation-credits';
+import { clampMinCreditsPerGen } from '../../lib/generation-credits';
 import type {
   VideoGenerationRecord,
   RoutingMode,
@@ -1144,7 +1139,7 @@ export const generationRouter = router({
         loarPriceUsd: m.loarPriceUsd,
         tags: m.tags,
         bestFor: m.bestFor,
-        ...computeModelUsability(m.provider, byokProviders),
+        ...computeModelUsability(m.provider, byokProviders, true, true),
       }));
     }),
 
@@ -1411,7 +1406,8 @@ export const generationRouter = router({
       }
 
       // ── Apply universe credit multiplier ───────────────────────────
-      if (genConfig?.creditMultiplier && genConfig.creditMultiplier !== 1.0) {
+      // Raise-only: a multiplier below 1 would discount away LOAR's 20% take.
+      if (genConfig?.creditMultiplier && genConfig.creditMultiplier > 1.0) {
         creditsCharged = Math.ceil(creditsCharged * genConfig.creditMultiplier);
       }
       const minCreditsPerGen = clampMinCreditsPerGen(genConfig?.minCreditsPerGen);
@@ -1457,83 +1453,45 @@ export const generationRouter = router({
       // Save initial record
       await saveGenerationRecord(record);
 
-      // ── Deduct credits (transactional) ─────────────────────────────
-      const userCreditsRef = db.collection('userCredits').doc(ctx.user.uid);
-      // Amount actually removed from the balance. Failure/cancel paths MUST
-      // refund this, never the quoted `creditsCharged` (which can exceed the
-      // pre-debit balance and mint credits).
-      let actualDebited = 0;
-      if (creditsCharged > 0) {
-        // Enforce kill switch + rolling spend cap *before* the transaction so a
-        // capped user fails fast and never debits even on a race. The legacy
-        // `deductCredits` helper did this; the inline transaction must too.
-        const { assertGenerationAllowed } = await import('../../lib/generation-guards');
-        const { invalidateSpendCache } = await import('../../services/spend-cap');
-        await assertGenerationAllowed(ctx.user.uid, creditsCharged);
-
-        try {
-          await db.runTransaction(async (tx) => {
-            const userCreditsDoc = await tx.get(userCreditsRef);
-            const currentBalance = userCreditsDoc.exists ? userCreditsDoc.data()?.balance || 0 : 0;
-            actualDebited = actualDebitedAmount(currentBalance, creditsCharged);
-
-            // Points no longer gate generation (BYOK) — record spend, clamp at 0.
-            tx.set(
-              userCreditsRef,
-              {
-                balance: Math.max(0, currentBalance - actualDebited),
-                totalSpent: (userCreditsDoc.data()?.totalSpent || 0) + actualDebited,
-                updatedAt: new Date(),
-              },
-              { merge: true }
-            );
-
-            // Mirror what `deductCredits` does — write the spend row that
-            // spend-cap.ts sums for monthly/daily ceilings. Without this row
-            // the entire `generate` path is invisible to the spend cap.
-            const txRef = db.collection('creditTransactions').doc();
-            tx.set(txRef, {
-              uid: ctx.user.uid,
-              type: 'spend',
-              generationType: input.mode,
-              credits: -actualDebited,
-              creditsCharged,
-              actualDebited,
-              source: 'generation',
-              jobId: generationId,
-              createdAt: new Date(),
-            });
-
-            tx.set(
-              generationsCol().doc(generationId),
-              { actualDebited, creditsCharged },
-              { merge: true }
-            );
-          });
-          invalidateSpendCache(ctx.user.uid);
-        } catch (creditErr) {
-          await generationsCol()
-            .doc(generationId)
-            .update({
-              status: 'failed',
-              failureReason:
-                creditErr instanceof Error ? creditErr.message : 'Credit deduction failed',
-              completedAt: new Date(),
-            });
-          throw creditErr;
-        }
-      } else {
-        await generationsCol().doc(generationId).set({ actualDebited: 0 }, { merge: true });
-      }
-
-      const refundDebitedCredits = async () => {
-        if (actualDebited <= 0) return;
-        await userCreditsRef.update({
-          balance: FieldValue.increment(actualDebited),
-          totalSpent: FieldValue.increment(-actualDebited),
-          updatedAt: new Date(),
+      // ── Charge credits (hybrid) ─────────────────────────────────────
+      // Users with their own key for this provider (and own/shared-GPU runs)
+      // are not charged. Users without one pay in credits and the job runs on
+      // LOAR's server key inside the paid scope (services/credits).
+      const { reserve, reconcile, cancel, runInPaidScope } = await import('../../services/credits');
+      let reservation: Awaited<ReturnType<typeof reserve>>;
+      try {
+        reservation = await reserve({
+          userId: ctx.user.uid,
+          modelId: finalModelId,
+          provider: model.provider,
+          estimatedCredits: onSharedGpu || onOwnGpu ? 0 : creditsCharged,
+          creditsPayable: true,
+          meta: { generationId, kind: 'video' },
         });
-      };
+      } catch (creditErr) {
+        await generationsCol()
+          .doc(generationId)
+          .update({
+            status: 'failed',
+            failureReason:
+              creditErr instanceof Error ? creditErr.message : 'Credit deduction failed',
+            creditsCharged: 0,
+            completedAt: new Date(),
+          });
+        throw creditErr;
+      }
+      const creditReservationId = reservation.reservationId;
+      creditsCharged = reservation.charged;
+      record.creditsCharged = creditsCharged;
+      await generationsCol()
+        .doc(generationId)
+        .update({ creditsCharged, creditReservationId, creditsPaid: reservation.paid });
+      /** Runs provider work on LOAR's server key when this job was paid in credits. */
+      const inPaidScope = <T>(fn: () => Promise<T>): Promise<T> =>
+        reservation.paid
+          ? runInPaidScope({ userId: ctx.user.uid, reservationId: creditReservationId }, fn)
+          : fn();
+      const refundCredits = (reason: string) => cancel(creditReservationId, reason);
 
       // ── Resolve cast member reference images (Feature 3) ──────────
       let resolvedCastUrls: string[] | undefined;
@@ -1691,10 +1649,7 @@ export const generationRouter = router({
           const { checkAdmission, acquireInlineSlot } = await import('../../lib/queue');
           const admission = await checkAdmission();
           if (!admission.allowed) {
-            // Refund only what was actually debited
-            if (actualDebited > 0) {
-              await refundDebitedCredits();
-            }
+            await refundCredits(admission.reason || 'admission_denied');
             await generationsCol().doc(generationId).update({
               status: 'failed',
               failureReason: admission.reason,
@@ -1711,9 +1666,7 @@ export const generationRouter = router({
           // rather than overloading this replica.
           if (admission.degraded) {
             if (!acquireInlineSlot()) {
-              if (actualDebited > 0) {
-                await refundDebitedCredits();
-              }
+              await refundCredits('backend_degraded');
               await generationsCol().doc(generationId).update({
                 status: 'failed',
                 failureReason: 'Generation backend degraded and at capacity',
@@ -1733,9 +1686,7 @@ export const generationRouter = router({
           // Queue check failed entirely — fall back to bounded inline processing.
           const { acquireInlineSlot } = await import('../../lib/queue');
           if (!acquireInlineSlot()) {
-            if (actualDebited > 0) {
-              await refundDebitedCredits();
-            }
+            await refundCredits('backend_unavailable');
             await generationsCol().doc(generationId).update({
               status: 'failed',
               failureReason: 'Generation backend unavailable and at capacity',
@@ -1763,9 +1714,7 @@ export const generationRouter = router({
           provider: videoCostProviderFor(model.provider),
           providerCostUsd,
           onDenied: async (budgetErr) => {
-            if (actualDebited > 0) {
-              await refundDebitedCredits();
-            }
+            await refundCredits(budgetErr.message);
             await generationsCol().doc(generationId).update({
               status: 'failed',
               failureReason: budgetErr.message,
@@ -1788,6 +1737,7 @@ export const generationRouter = router({
               finalModelId,
               provider: model.provider,
               creditsCharged,
+              creditReservationId,
               fiatPriceUsd,
               loarPriceUsd,
               providerCostUsd,
@@ -1828,7 +1778,9 @@ export const generationRouter = router({
         record.status = 'running';
         await generationsCol().doc(generationId).update({ status: 'running' });
 
-        const result = await dispatchGeneration(model, input, resolvedCastUrls, ctx.user.uid);
+        const result = await inPaidScope(() =>
+          dispatchGeneration(model, input, resolvedCastUrls, ctx.user.uid)
+        );
 
         const latencyMs = Date.now() - startTime;
 
@@ -1836,13 +1788,16 @@ export const generationRouter = router({
           markProviderUnhealthy(model.provider);
 
           if (input.routingMode === 'auto' && input.allowFallback) {
-            const fallbackResult = await attemptFallback(
-              input,
-              model.id,
-              generationId,
-              ctx.user.uid
+            const fallbackResult = await inPaidScope(() =>
+              attemptFallback(input, model.id, generationId, ctx.user.uid)
             );
             if (fallbackResult) {
+              void reconcile({
+                reservationId: creditReservationId,
+                actualCredits: creditsCharged,
+              }).catch((err: Error) =>
+                console.error('[video] credit reconcile failed:', err.message)
+              );
               // Gemini Files URLs (Google-direct Veo fallback tier) 403 for a
               // bare browser request — mirror to permanent storage before this
               // reaches Firestore/the response. No-op latency for every other
@@ -1934,6 +1889,9 @@ export const generationRouter = router({
         }
 
         markProviderHealthy(model.provider);
+        void reconcile({ reservationId: creditReservationId, actualCredits: creditsCharged }).catch(
+          (err: Error) => console.error('[video] credit reconcile failed:', err.message)
+        );
 
         trackQuests(ctx.user.uid, [
           { questId: 'first_generation' },
@@ -2043,23 +2001,8 @@ export const generationRouter = router({
         const latencyMs = Date.now() - startTime;
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
 
-        if (actualDebited > 0) {
-          try {
-            await refundDebitedCredits();
-          } catch (refundErr) {
-            console.error(
-              `CRITICAL: Credit refund failed for user ${ctx.user.uid}, ${actualDebited} credits:`,
-              refundErr
-            );
-            logFailedRefund({
-              userId: ctx.user.uid,
-              credits: actualDebited,
-              source: 'generation.generate',
-              generationId,
-              error: refundErr instanceof Error ? refundErr.message : 'Unknown',
-            });
-          }
-        }
+        // Never throws; a failed refund is logged to failedRefunds.
+        await refundCredits(errorMessage);
 
         await generationsCol().doc(generationId).update({
           status: 'failed',
@@ -2079,7 +2022,7 @@ export const generationRouter = router({
               kind: 'video' as const,
               status: 'failed',
               errorMessage,
-              creditsRefunded: actualDebited > 0,
+              creditsRefunded: reservation.paid,
             },
           });
         }
@@ -2194,26 +2137,19 @@ export const generationRouter = router({
       const { cancelGpuJob } = await import('../../services/gpu-agent');
       await cancelGpuJob(input.jobId);
 
-      const creditsToRefund = outcome.actualDebited;
-      let refunded = 0;
-      if (creditsToRefund > 0 && !outcome.creditsRefunded) {
-        try {
-          const userCreditsRef = db!.collection('userCredits').doc(ctx.user.uid);
-          await userCreditsRef.update({
-            balance: FieldValue.increment(creditsToRefund),
-            totalSpent: FieldValue.increment(-creditsToRefund),
-            updatedAt: new Date(),
-          });
-          refunded = creditsToRefund;
-          await generationsCol().doc(input.jobId).update({ creditsRefunded: true });
-        } catch (refundErr) {
-          logFailedRefund({
-            userId: ctx.user.uid,
-            credits: creditsToRefund,
-            source: 'generation.cancel',
-            generationId: input.jobId,
-            error: refundErr instanceof Error ? refundErr.message : 'Unknown',
-          });
+      // User cancels are not refunded: settle a credit-paid reservation as
+      // charged so no later sweep hands the credits back. Jobs LOAR fails
+      // still refund through `cancel()` on their failure paths.
+      const refunded = 0;
+      if (outcome.creditReservationId) {
+        const { reconcile, isPaidReservationId } = await import('../../services/credits');
+        if (isPaidReservationId(outcome.creditReservationId)) {
+          await reconcile({
+            reservationId: outcome.creditReservationId,
+            actualCredits: outcome.creditsCharged,
+          }).catch((err: Error) =>
+            console.error(`[generation.cancel] reconcile failed for ${input.jobId}:`, err.message)
+          );
         }
       }
 

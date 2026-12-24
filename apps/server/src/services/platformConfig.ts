@@ -12,15 +12,16 @@
  */
 
 import { db } from '../lib/firebase';
+import { PLATFORM_MARKUP } from './credits/pricing';
 import { resolvePurchaseEnabled } from '../lib/purchase-flag';
 
 // ── Default values ────────────────────────────────────────────────────────
 
 export interface PlatformConfig {
   // ── Credit pricing ────────────────────────────────────────────────
-  /** Margin multiplier for card / ETH / crypto credit purchases (e.g. 1.35 = 35%) */
+  /** Price multiplier on provider cost for card / ETH / crypto (1.35 = LOAR's 35% take) */
   fiatMargin: number;
-  /** Margin multiplier for $LOAR credit purchases (e.g. 1.25 = 25%) */
+  /** Price multiplier on provider cost for $LOAR payments (1.35 = 35%) */
   loarMargin: number;
   /** Bonus credits awarded on $LOAR purchases as a fraction of base (e.g. 0.1 = 10%) */
   loarCreditBonusFraction: number;
@@ -112,8 +113,10 @@ export interface PlatformConfig {
 }
 
 export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
-  fiatMargin: 1.35,
-  loarMargin: 1.25,
+  // LOAR's 35% take (services/credits/pricing.ts). A value stored in
+  // platformConfig/fees overrides these.
+  fiatMargin: PLATFORM_MARKUP,
+  loarMargin: PLATFORM_MARKUP,
   loarCreditBonusFraction: 0.1,
   baseCreditCostUsd: 0.008,
 
@@ -250,10 +253,14 @@ export async function getPublicFeatureFlags(): Promise<
   Pick<
     PlatformConfig,
     'generationEnabled' | 'mintingEnabled' | 'purchaseEnabled' | 'registrationEnabled'
-  >
+  > & {
+    /** Hybrid credits on (`CREDITS_ENABLED`): users without a key can pay in credits. */
+    creditsEnabled: boolean;
+  }
 > {
   const cfg = await getPlatformConfig();
   return {
+    creditsEnabled: (process.env.CREDITS_ENABLED ?? '').toLowerCase() === 'true',
     generationEnabled: cfg.generationEnabled,
     mintingEnabled: cfg.mintingEnabled,
     // Stored default is false (BYOK-era). A configured Stripe account turns

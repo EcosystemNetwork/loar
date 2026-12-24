@@ -1,14 +1,16 @@
 /**
  * Credits Router — generation credit system
  *
- * Pricing: credit card / ETH / other crypto → 35% margin. The $LOAR token
- * discount path is disabled for the alpha launch (purchaseWithLoar returns
- * a disabled error; package pricing reports fiat-equivalent LOAR fields).
+ * Pricing (services/credits/pricing.ts): one credit sells for $0.01 in every
+ * package; LOAR's 35% take is built into each model's credit price. The $LOAR
+ * token discount path is disabled for the alpha launch (purchaseWithLoar
+ * returns a disabled error; package pricing reports fiat-equivalent fields).
  *
  * Credits are the internal unit consumed by all generation actions.
  * Users buy credit packages, then spend credits on generations.
  */
 import type { Transaction } from 'firebase-admin/firestore';
+import { packagePriceUsd } from '../../services/credits/pricing';
 import {
   adminProcedure,
   protectedProcedure,
@@ -252,7 +254,8 @@ function getMarginForMethod(method: PaymentMethod): number {
 }
 
 function getMarginLabel(method: PaymentMethod): string {
-  return method === 'loar' ? '25%' : '35%';
+  void method;
+  return '35%';
 }
 
 // ── Credit Packages (hardcoded defaults, overridable via Firestore) ───
@@ -262,9 +265,9 @@ export interface CreditPackage {
   name: string;
   credits: number;
   bonusCredits: number;
-  /** USD price at 35% margin (card/ETH/crypto) */
+  /** USD price: credits × $0.01 (card/ETH/crypto) */
   fiatPriceUsd: number;
-  /** USD price at 25% margin ($LOAR) */
+  /** USD price paid in $LOAR (same as fiat during alpha) */
   loarPriceUsd: number;
   /** $LOAR token amount needed */
   loarTokenAmount: number;
@@ -282,13 +285,16 @@ const BASE_CREDIT_COST_USD = 0.008;
 // Static package *definitions* — credits and bonuses never change.
 // Prices (fiatPriceUsd, loarPriceUsd, etc.) are computed dynamically
 // from platformConfig so the admin can adjust margins without redeployment.
+// One credit = $0.01 in every package (services/credits/pricing.ts). LOAR's 35%
+// is already in each model's credit price, so packages add no margin and carry
+// no bonus credits: a bonus is a discount that would eat into the 35%.
 const PACKAGE_DEFINITIONS = [
-  // 400, not 100: a $1.08 card charge lost about 30% to the fixed card fee.
+  // 400, not 100: a $1 card charge lost about 30% to the fixed card fee.
   { id: 'starter', name: 'Starter', credits: 400, bonusCredits: 0, popular: false },
-  { id: 'creator', name: 'Creator', credits: 500, bonusCredits: 50, popular: true },
-  { id: 'pro', name: 'Pro', credits: 1500, bonusCredits: 200, popular: false },
-  { id: 'studio', name: 'Studio', credits: 5000, bonusCredits: 1000, popular: false },
-  { id: 'enterprise', name: 'Enterprise', credits: 20000, bonusCredits: 5000, popular: false },
+  { id: 'creator', name: 'Creator', credits: 500, bonusCredits: 0, popular: true },
+  { id: 'pro', name: 'Pro', credits: 1500, bonusCredits: 0, popular: false },
+  { id: 'studio', name: 'Studio', credits: 5000, bonusCredits: 0, popular: false },
+  { id: 'enterprise', name: 'Enterprise', credits: 20000, bonusCredits: 0, popular: false },
 ] as const;
 
 function buildPackage(
@@ -303,8 +309,10 @@ function buildPackage(
   baseCreditCostUsd = BASE_CREDIT_COST_USD,
   ethPriceUsd = 3000
 ): CreditPackage {
-  const baseCostUsd = credits * baseCreditCostUsd;
-  const fiatPriceUsd = Math.round(baseCostUsd * fiatMargin * 100) / 100;
+  // Margin and base cost are deliberately unused: the 35% is in model prices.
+  void fiatMargin;
+  void baseCreditCostUsd;
+  const fiatPriceUsd = packagePriceUsd(credits);
   // Alpha launch: no LOAR discount — LOAR fields mirror fiat pricing with no bonus
   const loarPriceUsd = fiatPriceUsd;
   const loarTokenAmount = Math.ceil(loarPriceUsd / LOAR_TO_USD);
@@ -471,7 +479,7 @@ export const creditsRouter = router({
     return (await buildPackagesFromConfig()).filter((p) => p.active);
   }),
 
-  // ── Purchase with Fiat / ETH / Crypto (35% margin) ─────────────
+  // ── Purchase with Fiat / ETH / Crypto ($0.01 a credit) ─────────
 
   purchaseWithFiat: sessionProcedure
     .input(

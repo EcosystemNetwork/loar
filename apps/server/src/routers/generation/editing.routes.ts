@@ -225,7 +225,7 @@ export const editingRouter = router({
           supportsImage: m.supportsImage,
           tags: m.tags,
           bestFor: m.bestFor,
-          ...computeModelUsability(m.provider, byokProviders),
+          ...computeModelUsability(m.provider, byokProviders, true, true),
         }));
       }
       return getEnabledEditingModels().map((m) => ({
@@ -242,7 +242,7 @@ export const editingRouter = router({
         supportsImage: m.supportsImage,
         tags: m.tags,
         bestFor: m.bestFor,
-        ...computeModelUsability(m.provider, byokProviders),
+        ...computeModelUsability(m.provider, byokProviders, true, true),
       }));
     }),
 
@@ -313,6 +313,7 @@ export const editingRouter = router({
             modelId: model.id,
             provider: 'fal',
             estimatedCredits: model.creditCost,
+            creditsPayable: true,
             byok: false,
             meta: { generationId: jobId, operation: 'upscale' },
           },
@@ -419,6 +420,7 @@ export const editingRouter = router({
             modelId: model.id,
             provider: 'fal',
             estimatedCredits: model.creditCost,
+            creditsPayable: true,
             byok: false,
             meta: { generationId: jobId, operation: 'interpolate' },
           },
@@ -557,6 +559,7 @@ export const editingRouter = router({
             modelId: model.id,
             provider: 'fal',
             estimatedCredits: model.creditCost,
+            creditsPayable: true,
             byok: false,
             meta: { generationId: jobId, operation: 'restyle' },
           },
@@ -761,6 +764,7 @@ export const editingRouter = router({
             modelId: model.id,
             provider: 'fal',
             estimatedCredits: model.creditCost,
+            creditsPayable: true,
             byok: false,
             meta: { generationId: jobId, operation: 'inpaint' },
           },
@@ -927,6 +931,7 @@ export const editingRouter = router({
           modelId: model.id,
           provider: 'fal',
           estimatedCredits: model.creditCost,
+          creditsPayable: true,
           byok: false,
           meta: { generationId: jobId, operation: 'remove_bg' },
         },
@@ -1010,6 +1015,7 @@ export const editingRouter = router({
           modelId: model.id,
           provider: 'fal',
           estimatedCredits: model.creditCost,
+          creditsPayable: true,
           byok: false,
           meta: { generationId: jobId, operation: 'extend' },
         },
@@ -1213,6 +1219,7 @@ export const editingRouter = router({
             modelId: model.id,
             provider: 'fal',
             estimatedCredits: totalCost,
+            creditsPayable: true,
             byok: false,
             meta: { generationId: jobId, operation: 'relight' },
           },
