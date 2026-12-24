@@ -88,7 +88,7 @@ function ContentPreviewCard({ preview }: { preview: ContentPreview | null }) {
         ) : is3D ? (
           // 3D with no rendered thumbnail: `mediaUrl` is a .glb/.fbx binary,
           // not a decodable image — a cube glyph beats a failed SmartImage.
-          <Box className="h-6 w-6 text-amber-200/70" />
+          <Box className="h-6 w-6 text-violet-200/70" />
         ) : (
           <span className="text-xs text-muted-foreground px-2 text-center">no preview</span>
         )}
@@ -591,7 +591,7 @@ function AllContentTab() {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <Box className="h-6 w-6 text-amber-200/70" />
+                        <Box className="h-6 w-6 text-violet-200/70" />
                       )
                     ) : c.thumbnailUrl || c.mediaUrl ? (
                       <SmartImage

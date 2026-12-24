@@ -1,26 +1,24 @@
 /**
  * Video Model Registry — Central source of truth for all supported video generation models.
  *
- * Dual-margin pricing model:
- * - providerCostUsd = what we pay the AI provider (FAL) per generation
- * - userPriceUsd = providerCostUsd * 1.35 (35% margin for card/crypto)
- * - loarPriceUsd = providerCostUsd * 1.25 (25% margin for $LOAR payments)
- * - creditCost = internal credits (1 credit ≈ provider cost, margin on purchase)
+ * Pricing (services/credits/pricing.ts — LOAR takes 20%):
+ * - providerCostUsd = what we pay the AI provider per generation
+ * - fiatPriceUsd / loarPriceUsd = providerCostUsd × 1.20
+ * - creditCost = ceil(providerCostUsd × 1.20 / $0.01); one credit sells for $0.01
  *
- * Users buy credits with either:
- *   Card / ETH / other crypto → 35% margin
- *   $LOAR token → 25% margin (+ 10% bonus credits)
+ * Users with their own provider key aren't charged (services/credits).
  */
 import type { VideoModelConfig, VideoGenerationMode, QualityTier, SpeedTier } from './types';
+import { CREDIT_USD, PLATFORM_MARKUP, creditsForProviderCost } from '../credits/pricing';
 
-/** Margin for credit card / ETH / other crypto purchases */
-export const FIAT_MARGIN = 1.35;
+/** Price multiplier on provider cost for card / ETH / crypto (LOAR's 20% take). */
+export const FIAT_MARGIN = PLATFORM_MARKUP;
 
-/** Margin for $LOAR token purchases (incentivized) */
-export const LOAR_MARGIN = 1.25;
+/** Same 20% for $LOAR payments. */
+export const LOAR_MARGIN = PLATFORM_MARKUP;
 
-/** $LOAR token to USD conversion rate (1 $LOAR = $0.01) */
-export const LOAR_TO_USD = 0.01;
+/** $LOAR token to USD conversion rate (1 $LOAR = $0.01 = one credit) */
+export const LOAR_TO_USD = CREDIT_USD;
 
 /** Calculate user price from provider cost at fiat margin */
 function withFiatMargin(providerCost: number): number {
@@ -30,11 +28,6 @@ function withFiatMargin(providerCost: number): number {
 /** Calculate user price from provider cost at $LOAR margin */
 function withLoarMargin(providerCost: number): number {
   return Math.round(providerCost * LOAR_MARGIN * 100) / 100;
-}
-
-/** Calculate $LOAR tokens from USD price */
-function usdToLoar(usd: number): number {
-  return Math.ceil(usd / LOAR_TO_USD);
 }
 
 export const VIDEO_MODELS: VideoModelConfig[] = [
@@ -149,7 +142,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5],
     supportedAspectRatios: ['16:9'],
     supportedResolutions: ['512p'],
-    creditCost: usdToLoar(withFiatMargin(0.02)),
+    creditCost: creditsForProviderCost(0.02),
     providerCostUsd: 0.02,
     fiatPriceUsd: withFiatMargin(0.02),
     loarPriceUsd: withLoarMargin(0.02), // $0.03
@@ -176,7 +169,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5],
     supportedAspectRatios: ['16:9'],
     supportedResolutions: ['512p'],
-    creditCost: usdToLoar(withFiatMargin(0.04)),
+    creditCost: creditsForProviderCost(0.04),
     providerCostUsd: 0.04,
     fiatPriceUsd: withFiatMargin(0.04),
     loarPriceUsd: withLoarMargin(0.04),
@@ -205,7 +198,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.08)),
+    creditCost: creditsForProviderCost(0.08),
     providerCostUsd: 0.08,
     fiatPriceUsd: withFiatMargin(0.08),
     loarPriceUsd: withLoarMargin(0.08),
@@ -232,7 +225,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.08)),
+    creditCost: creditsForProviderCost(0.08),
     providerCostUsd: 0.08,
     fiatPriceUsd: withFiatMargin(0.08),
     loarPriceUsd: withLoarMargin(0.08),
@@ -259,7 +252,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.1)),
+    creditCost: creditsForProviderCost(0.1),
     providerCostUsd: 0.1,
     fiatPriceUsd: withFiatMargin(0.1),
     loarPriceUsd: withLoarMargin(0.1),
@@ -286,7 +279,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.1)),
+    creditCost: creditsForProviderCost(0.1),
     providerCostUsd: 0.1,
     fiatPriceUsd: withFiatMargin(0.1),
     loarPriceUsd: withLoarMargin(0.1),
@@ -313,7 +306,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5],
     supportedAspectRatios: ['16:9'],
     supportedResolutions: ['512p'],
-    creditCost: usdToLoar(withFiatMargin(0.05)),
+    creditCost: creditsForProviderCost(0.05),
     providerCostUsd: 0.05,
     fiatPriceUsd: withFiatMargin(0.05),
     loarPriceUsd: withLoarMargin(0.05),
@@ -342,7 +335,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [8],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.25)),
+    creditCost: creditsForProviderCost(0.25),
     providerCostUsd: 0.25,
     fiatPriceUsd: withFiatMargin(0.25),
     loarPriceUsd: withLoarMargin(0.25),
@@ -369,7 +362,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [8],
     supportedAspectRatios: ['16:9', '9:16', '1:1', 'auto'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.25)),
+    creditCost: creditsForProviderCost(0.25),
     providerCostUsd: 0.25,
     fiatPriceUsd: withFiatMargin(0.25),
     loarPriceUsd: withLoarMargin(0.25),
@@ -396,7 +389,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 8, 12],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p'],
-    creditCost: usdToLoar(withFiatMargin(0.3)),
+    creditCost: creditsForProviderCost(0.3),
     providerCostUsd: 0.3,
     fiatPriceUsd: withFiatMargin(0.3),
     loarPriceUsd: withLoarMargin(0.3),
@@ -423,7 +416,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 8, 12],
     supportedAspectRatios: ['16:9', '9:16', 'auto'],
     supportedResolutions: ['720p', 'auto'],
-    creditCost: usdToLoar(withFiatMargin(0.3)),
+    creditCost: creditsForProviderCost(0.3),
     providerCostUsd: 0.3,
     fiatPriceUsd: withFiatMargin(0.3),
     loarPriceUsd: withLoarMargin(0.3),
@@ -456,7 +449,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     supportedAspectRatios: ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
     supportedResolutions: ['480p', '720p'],
-    creditCost: usdToLoar(withFiatMargin(0.7)),
+    creditCost: creditsForProviderCost(0.7),
     providerCostUsd: 0.7,
     fiatPriceUsd: withFiatMargin(0.7),
     loarPriceUsd: withLoarMargin(0.7),
@@ -485,7 +478,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     supportedAspectRatios: ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
     supportedResolutions: ['480p', '720p'],
-    creditCost: usdToLoar(withFiatMargin(0.7)),
+    creditCost: creditsForProviderCost(0.7),
     providerCostUsd: 0.7,
     fiatPriceUsd: withFiatMargin(0.7),
     loarPriceUsd: withLoarMargin(0.7),
@@ -514,7 +507,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     supportedAspectRatios: ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
     supportedResolutions: ['480p', '720p'],
-    creditCost: usdToLoar(withFiatMargin(0.3)),
+    creditCost: creditsForProviderCost(0.3),
     providerCostUsd: 0.3,
     fiatPriceUsd: withFiatMargin(0.3),
     loarPriceUsd: withLoarMargin(0.3),
@@ -543,7 +536,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     supportedAspectRatios: ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
     supportedResolutions: ['480p', '720p'],
-    creditCost: usdToLoar(withFiatMargin(0.3)),
+    creditCost: creditsForProviderCost(0.3),
     providerCostUsd: 0.3,
     fiatPriceUsd: withFiatMargin(0.3),
     loarPriceUsd: withLoarMargin(0.3),
@@ -574,7 +567,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     supportedAspectRatios: ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
     supportedResolutions: ['480p', '720p'],
-    creditCost: usdToLoar(withFiatMargin(0.7)),
+    creditCost: creditsForProviderCost(0.7),
     providerCostUsd: 0.7,
     fiatPriceUsd: withFiatMargin(0.7),
     loarPriceUsd: withLoarMargin(0.7),
@@ -611,7 +604,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     supportedAspectRatios: ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
     supportedResolutions: ['480p', '720p'],
-    creditCost: usdToLoar(withFiatMargin(0.3)),
+    creditCost: creditsForProviderCost(0.3),
     providerCostUsd: 0.3,
     fiatPriceUsd: withFiatMargin(0.3),
     loarPriceUsd: withLoarMargin(0.3),
@@ -641,7 +634,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [8],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.4 * 8)),
+    creditCost: creditsForProviderCost(0.4 * 8),
     providerCostUsd: 0.4 * 8,
     fiatPriceUsd: withFiatMargin(0.4 * 8),
     loarPriceUsd: withLoarMargin(0.4 * 8),
@@ -668,7 +661,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [8],
     supportedAspectRatios: ['16:9', '9:16', '1:1', 'auto'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.4 * 8)),
+    creditCost: creditsForProviderCost(0.4 * 8),
     providerCostUsd: 0.4 * 8,
     fiatPriceUsd: withFiatMargin(0.4 * 8),
     loarPriceUsd: withLoarMargin(0.4 * 8),
@@ -695,7 +688,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 6, 8],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.05 * 8)),
+    creditCost: creditsForProviderCost(0.05 * 8),
     providerCostUsd: 0.05 * 8,
     fiatPriceUsd: withFiatMargin(0.05 * 8),
     loarPriceUsd: withLoarMargin(0.05 * 8),
@@ -722,7 +715,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 6, 8],
     supportedAspectRatios: ['16:9', '9:16', 'auto'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.05 * 8)),
+    creditCost: creditsForProviderCost(0.05 * 8),
     providerCostUsd: 0.05 * 8,
     fiatPriceUsd: withFiatMargin(0.05 * 8),
     loarPriceUsd: withLoarMargin(0.05 * 8),
@@ -751,7 +744,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 8, 12, 16, 20],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.3 * 8)),
+    creditCost: creditsForProviderCost(0.3 * 8),
     providerCostUsd: 0.3 * 8,
     fiatPriceUsd: withFiatMargin(0.3 * 8),
     loarPriceUsd: withLoarMargin(0.3 * 8),
@@ -778,7 +771,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 8, 12, 16, 20],
     supportedAspectRatios: ['16:9', '9:16', 'auto'],
     supportedResolutions: ['720p', '1080p', 'auto'],
-    creditCost: usdToLoar(withFiatMargin(0.3 * 8)),
+    creditCost: creditsForProviderCost(0.3 * 8),
     providerCostUsd: 0.3 * 8,
     fiatPriceUsd: withFiatMargin(0.3 * 8),
     loarPriceUsd: withLoarMargin(0.3 * 8),
@@ -807,7 +800,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.15)),
+    creditCost: creditsForProviderCost(0.15),
     providerCostUsd: 0.15,
     fiatPriceUsd: withFiatMargin(0.15),
     loarPriceUsd: withLoarMargin(0.15),
@@ -836,7 +829,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 8],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.08)),
+    creditCost: creditsForProviderCost(0.08),
     providerCostUsd: 0.08,
     fiatPriceUsd: withFiatMargin(0.08),
     loarPriceUsd: withLoarMargin(0.08),
@@ -863,7 +856,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 8],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.08)),
+    creditCost: creditsForProviderCost(0.08),
     providerCostUsd: 0.08,
     fiatPriceUsd: withFiatMargin(0.08),
     loarPriceUsd: withLoarMargin(0.08),
@@ -892,7 +885,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['480p', '720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.1 * 5)),
+    creditCost: creditsForProviderCost(0.1 * 5),
     providerCostUsd: 0.1 * 5,
     fiatPriceUsd: withFiatMargin(0.1 * 5),
     loarPriceUsd: withLoarMargin(0.1 * 5),
@@ -919,7 +912,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.1 * 5)),
+    creditCost: creditsForProviderCost(0.1 * 5),
     providerCostUsd: 0.1 * 5,
     fiatPriceUsd: withFiatMargin(0.1 * 5),
     loarPriceUsd: withLoarMargin(0.1 * 5),
@@ -948,7 +941,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.25)),
+    creditCost: creditsForProviderCost(0.25),
     providerCostUsd: 0.25,
     fiatPriceUsd: withFiatMargin(0.25),
     loarPriceUsd: withLoarMargin(0.25),
@@ -985,7 +978,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 8],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p'],
-    creditCost: usdToLoar(withFiatMargin(0.16)),
+    creditCost: creditsForProviderCost(0.16),
     providerCostUsd: 0.16,
     fiatPriceUsd: withFiatMargin(0.16),
     loarPriceUsd: withLoarMargin(0.16),
@@ -1016,7 +1009,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 8],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p'],
-    creditCost: usdToLoar(withFiatMargin(0.18)),
+    creditCost: creditsForProviderCost(0.18),
     providerCostUsd: 0.18,
     fiatPriceUsd: withFiatMargin(0.18),
     loarPriceUsd: withLoarMargin(0.18),
@@ -1047,7 +1040,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p', '4k'],
-    creditCost: usdToLoar(withFiatMargin(0.22)),
+    creditCost: creditsForProviderCost(0.22),
     providerCostUsd: 0.22,
     fiatPriceUsd: withFiatMargin(0.22),
     loarPriceUsd: withLoarMargin(0.22),
@@ -1108,7 +1101,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 8, 10, 15],
     supportedAspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.7)), // ~$0.14/s × 5s
+    creditCost: creditsForProviderCost(0.7), // ~$0.14/s × 5s
     providerCostUsd: 0.7,
     fiatPriceUsd: withFiatMargin(0.7),
     loarPriceUsd: withLoarMargin(0.7),
@@ -1137,7 +1130,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 8, 10, 15],
     supportedAspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.7)),
+    creditCost: creditsForProviderCost(0.7),
     providerCostUsd: 0.7,
     fiatPriceUsd: withFiatMargin(0.7),
     loarPriceUsd: withLoarMargin(0.7),
@@ -1166,7 +1159,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 8, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p'],
-    creditCost: usdToLoar(withFiatMargin(0.3)),
+    creditCost: creditsForProviderCost(0.3),
     providerCostUsd: 0.3,
     fiatPriceUsd: withFiatMargin(0.3),
     loarPriceUsd: withLoarMargin(0.3),
@@ -1195,7 +1188,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 8, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p'],
-    creditCost: usdToLoar(withFiatMargin(0.3)),
+    creditCost: creditsForProviderCost(0.3),
     providerCostUsd: 0.3,
     fiatPriceUsd: withFiatMargin(0.3),
     loarPriceUsd: withLoarMargin(0.3),
@@ -1225,7 +1218,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 8, 10, 15],
     supportedAspectRatios: ['16:9', '9:16', '1:1', '4:3'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(1.05)),
+    creditCost: creditsForProviderCost(1.05),
     providerCostUsd: 1.05,
     fiatPriceUsd: withFiatMargin(1.05),
     loarPriceUsd: withLoarMargin(1.05),
@@ -1253,7 +1246,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 8, 10, 15],
     supportedAspectRatios: ['16:9', '9:16', '1:1', '4:3'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(1.05)),
+    creditCost: creditsForProviderCost(1.05),
     providerCostUsd: 1.05,
     fiatPriceUsd: withFiatMargin(1.05),
     loarPriceUsd: withLoarMargin(1.05),
@@ -1287,7 +1280,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 6, 8],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p', '1080p', '4k'],
-    creditCost: usdToLoar(withFiatMargin(2.4)), // $0.40/s avg × 6s
+    creditCost: creditsForProviderCost(2.4), // $0.40/s avg × 6s
     providerCostUsd: 2.4,
     fiatPriceUsd: withFiatMargin(2.4),
     loarPriceUsd: withLoarMargin(2.4),
@@ -1315,7 +1308,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 6, 8],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p', '1080p', '4k'],
-    creditCost: usdToLoar(withFiatMargin(0.9)), // ~$0.15/s × 6s
+    creditCost: creditsForProviderCost(0.9), // ~$0.15/s × 6s
     providerCostUsd: 0.9,
     fiatPriceUsd: withFiatMargin(0.9),
     loarPriceUsd: withLoarMargin(0.9),
@@ -1343,7 +1336,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 6, 8],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.6)),
+    creditCost: creditsForProviderCost(0.6),
     providerCostUsd: 0.6,
     fiatPriceUsd: withFiatMargin(0.6),
     loarPriceUsd: withLoarMargin(0.6),
@@ -1378,7 +1371,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 6, 8],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(2.4)),
+    creditCost: creditsForProviderCost(2.4),
     providerCostUsd: 2.4,
     fiatPriceUsd: withFiatMargin(2.4),
     loarPriceUsd: withLoarMargin(2.4),
@@ -1413,7 +1406,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 6, 8],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(1.2)),
+    creditCost: creditsForProviderCost(1.2),
     providerCostUsd: 1.2,
     fiatPriceUsd: withFiatMargin(1.2),
     loarPriceUsd: withLoarMargin(1.2),
@@ -1441,7 +1434,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 6, 8],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p'],
-    creditCost: usdToLoar(withFiatMargin(2.1)),
+    creditCost: creditsForProviderCost(2.1),
     providerCostUsd: 2.1,
     fiatPriceUsd: withFiatMargin(2.1),
     loarPriceUsd: withLoarMargin(2.1),
@@ -1468,7 +1461,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 6, 8],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p', '1080p', '4k'],
-    creditCost: usdToLoar(withFiatMargin(2.4)),
+    creditCost: creditsForProviderCost(2.4),
     providerCostUsd: 2.4,
     fiatPriceUsd: withFiatMargin(2.4),
     loarPriceUsd: withLoarMargin(2.4),
@@ -1497,7 +1490,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['1080p'],
-    creditCost: usdToLoar(withFiatMargin(1.6)),
+    creditCost: creditsForProviderCost(1.6),
     providerCostUsd: 1.6,
     fiatPriceUsd: withFiatMargin(1.6),
     loarPriceUsd: withLoarMargin(1.6),
@@ -1524,7 +1517,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['1080p'],
-    creditCost: usdToLoar(withFiatMargin(1.6)),
+    creditCost: creditsForProviderCost(1.6),
     providerCostUsd: 1.6,
     fiatPriceUsd: withFiatMargin(1.6),
     loarPriceUsd: withLoarMargin(1.6),
@@ -1551,7 +1544,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9'],
     supportedResolutions: ['4k'],
-    creditCost: usdToLoar(withFiatMargin(3.0)),
+    creditCost: creditsForProviderCost(3.0),
     providerCostUsd: 3.0,
     fiatPriceUsd: withFiatMargin(3.0),
     loarPriceUsd: withLoarMargin(3.0),
@@ -1578,7 +1571,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9'],
     supportedResolutions: ['4k'],
-    creditCost: usdToLoar(withFiatMargin(3.0)),
+    creditCost: creditsForProviderCost(3.0),
     providerCostUsd: 3.0,
     fiatPriceUsd: withFiatMargin(3.0),
     loarPriceUsd: withLoarMargin(3.0),
@@ -1608,7 +1601,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 8, 12],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p'],
-    creditCost: usdToLoar(withFiatMargin(0.8)), // $0.10/s × 8s
+    creditCost: creditsForProviderCost(0.8), // $0.10/s × 8s
     providerCostUsd: 0.8,
     fiatPriceUsd: withFiatMargin(0.8),
     loarPriceUsd: withLoarMargin(0.8),
@@ -1636,7 +1629,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [4, 8, 12, 16, 20, 25],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(4.0)), // $0.50/s × 8s 1024p
+    creditCost: creditsForProviderCost(4.0), // $0.50/s × 8s 1024p
     providerCostUsd: 4.0,
     fiatPriceUsd: withFiatMargin(4.0),
     loarPriceUsd: withLoarMargin(4.0),
@@ -1665,7 +1658,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.08)),
+    creditCost: creditsForProviderCost(0.08),
     providerCostUsd: 0.08,
     fiatPriceUsd: withFiatMargin(0.08),
     loarPriceUsd: withLoarMargin(0.08),
@@ -1692,7 +1685,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.12)),
+    creditCost: creditsForProviderCost(0.12),
     providerCostUsd: 0.12,
     fiatPriceUsd: withFiatMargin(0.12),
     loarPriceUsd: withLoarMargin(0.12),
@@ -1721,7 +1714,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.8)),
+    creditCost: creditsForProviderCost(0.8),
     providerCostUsd: 0.8,
     fiatPriceUsd: withFiatMargin(0.8),
     loarPriceUsd: withLoarMargin(0.8),
@@ -1748,7 +1741,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 10],
     supportedAspectRatios: ['16:9', '9:16'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.8)),
+    creditCost: creditsForProviderCost(0.8),
     providerCostUsd: 0.8,
     fiatPriceUsd: withFiatMargin(0.8),
     loarPriceUsd: withLoarMargin(0.8),
@@ -1777,7 +1770,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [5, 8],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['720p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.4)),
+    creditCost: creditsForProviderCost(0.4),
     providerCostUsd: 0.4,
     fiatPriceUsd: withFiatMargin(0.4),
     loarPriceUsd: withLoarMargin(0.4),
@@ -1810,7 +1803,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [6, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['768p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.28)),
+    creditCost: creditsForProviderCost(0.28),
     providerCostUsd: 0.28,
     fiatPriceUsd: withFiatMargin(0.28),
     loarPriceUsd: withLoarMargin(0.28),
@@ -1838,7 +1831,7 @@ export const VIDEO_MODELS: VideoModelConfig[] = [
     supportedDurations: [6, 10],
     supportedAspectRatios: ['16:9', '9:16', '1:1'],
     supportedResolutions: ['768p', '1080p'],
-    creditCost: usdToLoar(withFiatMargin(0.28)),
+    creditCost: creditsForProviderCost(0.28),
     providerCostUsd: 0.28,
     fiatPriceUsd: withFiatMargin(0.28),
     loarPriceUsd: withLoarMargin(0.28),
@@ -2116,7 +2109,7 @@ function polloModel(m: {
     supportedDurations: m.durations,
     supportedAspectRatios: m.aspectRatios,
     supportedResolutions: m.resolutions,
-    creditCost: usdToLoar(withFiatMargin(m.costUsd)),
+    creditCost: creditsForProviderCost(m.costUsd),
     providerCostUsd: m.costUsd,
     fiatPriceUsd: withFiatMargin(m.costUsd),
     loarPriceUsd: withLoarMargin(m.costUsd),

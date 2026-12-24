@@ -409,19 +409,19 @@ function DeployTokenPage() {
                 </div>
 
                 {/* LP Lock Permanence Warning */}
-                <div className="border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 rounded-lg p-4 space-y-2">
+                <div className="border border-violet-300 dark:border-violet-700 bg-violet-50 dark:bg-violet-950/30 rounded-lg p-4 space-y-2">
                   <div className="flex items-start gap-2">
-                    <Lock className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                    <Lock className="h-4 w-4 text-violet-600 dark:text-violet-400 mt-0.5 shrink-0" />
                     <div className="space-y-1.5">
-                      <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">
+                      <p className="text-sm font-semibold text-violet-800 dark:text-violet-200">
                         Liquidity is permanently locked
                       </p>
-                      <p className="text-xs text-amber-700 dark:text-amber-300">
+                      <p className="text-xs text-violet-700 dark:text-violet-300">
                         Once deployed, 80% of the token supply is paired with ETH in a Uniswap v4
                         pool whose LP tokens are locked forever at the protocol level.{' '}
                         <strong>This cannot be reversed.</strong>
                       </p>
-                      <ul className="text-xs text-amber-700 dark:text-amber-300 space-y-1 list-disc ml-4">
+                      <ul className="text-xs text-violet-700 dark:text-violet-300 space-y-1 list-disc ml-4">
                         <li>Liquidity cannot be withdrawn by anyone, ever</li>
                         <li>No rug pulls are possible — this is enforced on-chain</li>
                         <li>
@@ -438,7 +438,7 @@ function DeployTokenPage() {
                   <p>Cost: ~0.01 ETH for the deployment transaction.</p>
                   <p>Allocation: 80% LP, 10% Creator, 5% Treasury, 5% Community</p>
                   {showAdvanced && feeSplit < 100 && feeRecipient2 && (
-                    <p className="text-amber-500">
+                    <p className="text-violet-500">
                       LP Fee Split: {feeSplit}% to you, {100 - feeSplit}% to{' '}
                       {feeRecipient2.slice(0, 8)}...
                     </p>

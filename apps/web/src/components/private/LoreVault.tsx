@@ -29,7 +29,7 @@ const TIER_LABELS: Record<string, string> = {
 const TIER_COLORS: Record<string, string> = {
   admin: 'bg-red-900/50 text-red-400',
   team: 'bg-blue-900/50 text-blue-400',
-  holders: 'bg-amber-900/50 text-amber-400',
+  holders: 'bg-violet-900/50 text-violet-400',
 };
 
 export function LoreVault({ universeId, accessLevel }: LoreVaultProps) {

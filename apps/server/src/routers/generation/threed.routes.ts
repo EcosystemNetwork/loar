@@ -25,6 +25,7 @@ import {
   requirePermission,
   expensiveProcedure,
 } from '../../lib/trpc';
+import { PLATFORM_MARKUP, creditsAtMarkup } from '../../services/credits/pricing';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
@@ -73,8 +74,6 @@ const clientTokenSchema = z
   .regex(/^[A-Za-z0-9_-]+$/, 'clientToken must match [A-Za-z0-9_-]{16,128}')
   .optional();
 
-const LOAR_TO_USD = 0.01;
-
 /** Remesh output formats we re-host to permanent storage (see threed.remesh). */
 const REMESH_OUTPUT_FORMATS = ['glb', 'fbx', 'obj', 'usdz'] as const;
 
@@ -96,14 +95,15 @@ async function getMargins() {
   const cfg = await getPlatformConfig();
   return { fiatMargin: cfg.fiatMargin, loarMargin: cfg.loarMargin };
 }
-function withFiat(usd: number, fiatMargin = 1.35) {
+function withFiat(usd: number, fiatMargin = PLATFORM_MARKUP) {
   return Math.round(usd * fiatMargin * 100) / 100;
 }
-function withLoar(usd: number, loarMargin = 1.25) {
+function withLoar(usd: number, loarMargin = PLATFORM_MARKUP) {
   return Math.round(usd * loarMargin * 100) / 100;
 }
-function toCredits(usd: number, fiatMargin = 1.35) {
-  return Math.ceil(withFiat(usd, fiatMargin) / LOAR_TO_USD);
+function toCredits(usd: number, fiatMargin = PLATFORM_MARKUP) {
+  // Rounds up from the exact price: rounding to cents first could drop the margin.
+  return creditsAtMarkup(usd, fiatMargin);
 }
 
 // ── Collections ───────────────────────────────────────────────────────
@@ -128,32 +128,19 @@ const userCreditsCol = () => {
   return db.collection('userCredits');
 };
 
+/**
+ * Was a post-reconcile refund. This route is BYOK-only: it never charges
+ * credits (its reservation is not `creditsPayable`), so there is nothing to
+ * refund, and refunding anyway created free credits on every failure. If the
+ * route ever opts in to credits, refund through its reservation instead
+ * (services/credits `cancel`).
+ */
 async function refundCreditsAfterReconcile(
-  userId: string,
-  credits: number,
-  genId?: string
+  _userId: string,
+  _credits: number,
+  _genId?: string
 ): Promise<void> {
-  const ref = userCreditsCol().doc(userId);
-  const { recordCreditsTx, recordAiGeneration } = await import('../../lib/metrics');
-  try {
-    await ref.update({
-      balance: FieldValue.increment(credits),
-      totalSpent: FieldValue.increment(-credits),
-      updatedAt: new Date(),
-    });
-    recordCreditsTx('refund', 'success');
-  } catch (err) {
-    recordCreditsTx('refund', 'failure');
-    console.error(`CRITICAL: 3D credit refund failed for ${userId}:`, err);
-    logFailedRefund({
-      userId,
-      credits,
-      source: 'threed',
-      generationId: genId ?? 'unknown',
-      error: err instanceof Error ? err.message : 'Unknown',
-    });
-  }
-  recordAiGeneration('meshy', 'threed', 'failure');
+  // no-op: see above
 }
 
 // ── Auto-attach helper ───────────────────────────────────────────────

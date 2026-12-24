@@ -37,9 +37,9 @@ function nameFor(row: { displayName: string | null; username: string | null; use
 }
 
 function medal(rank: number) {
-  if (rank === 1) return 'text-amber-400';
+  if (rank === 1) return 'text-violet-400';
   if (rank === 2) return 'text-slate-300';
-  if (rank === 3) return 'text-amber-700';
+  if (rank === 3) return 'text-violet-700';
   return 'text-muted-foreground';
 }
 
@@ -73,7 +73,7 @@ function PointsLeaderboard() {
     <div className="container mx-auto px-4 py-10 max-w-4xl">
       <div className="mb-8">
         <div className="flex items-center gap-2 mb-2">
-          <Trophy className="w-6 h-6 text-amber-400" />
+          <Trophy className="w-6 h-6 text-violet-400" />
           <h1 className="text-3xl font-bold tracking-tight">Points Leaderboard</h1>
         </div>
         <p className="text-muted-foreground max-w-2xl">
@@ -84,7 +84,7 @@ function PointsLeaderboard() {
       </div>
 
       {isAuthenticated && me && (
-        <Card className="mb-6 border-amber-500/30 bg-amber-500/5">
+        <Card className="mb-6 border-violet-500/30 bg-violet-500/5">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Your standing</CardTitle>
           </CardHeader>
@@ -94,7 +94,7 @@ function PointsLeaderboard() {
               <div className="text-xs text-muted-foreground">rank</div>
             </div>
             <div>
-              <div className="text-2xl font-bold inline-flex items-center gap-1 text-amber-300">
+              <div className="text-2xl font-bold inline-flex items-center gap-1 text-violet-300">
                 <Sparkles className="w-4 h-4" />
                 {me.points.toLocaleString()}
               </div>
@@ -131,7 +131,7 @@ function PointsLeaderboard() {
               <div
                 key={row.userId}
                 className={`flex items-center gap-4 rounded-lg border p-4 ${
-                  isMe ? 'border-amber-500/40 bg-amber-500/5' : ''
+                  isMe ? 'border-violet-500/40 bg-violet-500/5' : ''
                 }`}
               >
                 <div className={`w-8 text-center text-xl font-bold ${medal(row.rank)}`}>
@@ -160,7 +160,7 @@ function PointsLeaderboard() {
                     {row.generationCount} generation{row.generationCount === 1 ? '' : 's'}
                   </div>
                 </div>
-                <div className="inline-flex items-center gap-1 text-amber-300 shrink-0">
+                <div className="inline-flex items-center gap-1 text-violet-300 shrink-0">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span className="font-semibold">{row.points.toLocaleString()}</span>
                 </div>

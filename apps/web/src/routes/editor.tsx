@@ -259,7 +259,7 @@ function EditorPage() {
             size="sm"
             onClick={() => setShowPublishDialog(true)}
             disabled={!videoUrl}
-            className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white"
+            className="bg-gradient-to-r from-fuchsia-500 to-violet-500 hover:from-fuchsia-600 hover:to-violet-600 text-white"
           >
             <Rocket className="w-3 h-3 mr-1.5" />
             Publish as Episode

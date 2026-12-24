@@ -42,7 +42,7 @@ const TIER_CONFIG: Record<string, { icon: typeof Star; color: string; gradient: 
     color: 'text-purple-500',
     gradient: 'from-orange-500/10 to-orange-600/5',
   },
-  VIP: { icon: Sparkles, color: 'text-amber-500', gradient: 'from-amber-500/10 to-amber-600/5' },
+  VIP: { icon: Sparkles, color: 'text-violet-500', gradient: 'from-violet-500/10 to-violet-600/5' },
 };
 
 const BENEFIT_ICONS: Record<string, typeof Eye> = {

@@ -3,14 +3,15 @@
  *
  * Dual-margin pricing model (matches video):
  * - providerCostUsd = what we pay the AI provider per generation
- * - fiatPriceUsd = providerCostUsd * 1.35 (35% margin for card/crypto)
- * - loarPriceUsd = providerCostUsd * 1.25 (25% margin for $LOAR payments)
+ * - fiatPriceUsd = loarPriceUsd = providerCostUsd × 1.20 (LOAR's 20% take)
+ * - credits = ceil(providerCostUsd × 1.20 / $0.01) (services/credits/pricing.ts)
  */
 import type { AudioModelConfig, AudioGenerationMode } from './types';
+import { CREDIT_USD, PLATFORM_MARKUP, creditsForProviderCost } from '../credits/pricing';
 
-export const FIAT_MARGIN = 1.35;
-export const LOAR_MARGIN = 1.25;
-export const LOAR_TO_USD = 0.01;
+export const FIAT_MARGIN = PLATFORM_MARKUP;
+export const LOAR_MARGIN = PLATFORM_MARKUP;
+export const LOAR_TO_USD = CREDIT_USD;
 
 function withFiatMargin(providerCost: number): number {
   return Math.round(providerCost * FIAT_MARGIN * 100) / 100;
@@ -18,10 +19,6 @@ function withFiatMargin(providerCost: number): number {
 
 function withLoarMargin(providerCost: number): number {
   return Math.round(providerCost * LOAR_MARGIN * 100) / 100;
-}
-
-function usdToLoar(usd: number): number {
-  return Math.ceil(usd / LOAR_TO_USD);
 }
 
 export const AUDIO_MODELS: AudioModelConfig[] = [
@@ -62,7 +59,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'medium',
     maxDurationSec: 47,
     supportedDurations: [5, 10, 15, 30, 47],
-    creditCost: usdToLoar(withFiatMargin(0.04)),
+    creditCost: creditsForProviderCost(0.04),
     providerCostUsd: 0.04,
     fiatPriceUsd: withFiatMargin(0.04),
     loarPriceUsd: withLoarMargin(0.04),
@@ -84,7 +81,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'low',
     maxDurationSec: 30,
     supportedDurations: [5, 10, 15, 30],
-    creditCost: usdToLoar(withFiatMargin(0.02)),
+    creditCost: creditsForProviderCost(0.02),
     providerCostUsd: 0.02,
     fiatPriceUsd: withFiatMargin(0.02),
     loarPriceUsd: withLoarMargin(0.02),
@@ -106,7 +103,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'low',
     maxDurationSec: 30,
     supportedDurations: [5, 10, 15, 30],
-    creditCost: usdToLoar(withFiatMargin(0.03)),
+    creditCost: creditsForProviderCost(0.03),
     providerCostUsd: 0.03,
     fiatPriceUsd: withFiatMargin(0.03),
     loarPriceUsd: withLoarMargin(0.03),
@@ -130,7 +127,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'medium',
     maxDurationSec: 190,
     supportedDurations: [5, 10, 30, 60, 90, 120, 190],
-    creditCost: usdToLoar(withFiatMargin(0.2)),
+    creditCost: creditsForProviderCost(0.2),
     providerCostUsd: 0.2,
     fiatPriceUsd: withFiatMargin(0.2),
     loarPriceUsd: withLoarMargin(0.2),
@@ -152,7 +149,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'medium',
     maxDurationSec: 190,
     supportedDurations: [30, 60, 120, 190],
-    creditCost: usdToLoar(withFiatMargin(0.2)),
+    creditCost: creditsForProviderCost(0.2),
     providerCostUsd: 0.2,
     fiatPriceUsd: withFiatMargin(0.2),
     loarPriceUsd: withLoarMargin(0.2),
@@ -176,7 +173,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'low',
     maxDurationSec: 120,
     supportedDurations: [30, 60, 90, 120],
-    creditCost: usdToLoar(withFiatMargin(0.03)),
+    creditCost: creditsForProviderCost(0.03),
     providerCostUsd: 0.03,
     fiatPriceUsd: withFiatMargin(0.03),
     loarPriceUsd: withLoarMargin(0.03),
@@ -198,7 +195,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'low',
     maxDurationSec: 120,
     supportedDurations: [30, 60, 90, 120],
-    creditCost: usdToLoar(withFiatMargin(0.04)),
+    creditCost: creditsForProviderCost(0.04),
     providerCostUsd: 0.04,
     fiatPriceUsd: withFiatMargin(0.04),
     loarPriceUsd: withLoarMargin(0.04),
@@ -220,7 +217,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'medium',
     maxDurationSec: 120,
     supportedDurations: [30, 60, 90, 120],
-    creditCost: usdToLoar(withFiatMargin(0.05)),
+    creditCost: creditsForProviderCost(0.05),
     providerCostUsd: 0.05,
     fiatPriceUsd: withFiatMargin(0.05),
     loarPriceUsd: withLoarMargin(0.05),
@@ -244,7 +241,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'medium',
     maxDurationSec: 180,
     supportedDurations: [60, 120, 180],
-    creditCost: usdToLoar(withFiatMargin(0.075)),
+    creditCost: creditsForProviderCost(0.075),
     providerCostUsd: 0.075,
     fiatPriceUsd: withFiatMargin(0.075),
     loarPriceUsd: withLoarMargin(0.075),
@@ -268,7 +265,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'high',
     maxDurationSec: 600,
     supportedDurations: [30, 60, 120, 180, 300, 600],
-    creditCost: usdToLoar(withFiatMargin(0.8)), // $0.80/min — assume 1-min default
+    creditCost: creditsForProviderCost(0.8), // $0.80/min — assume 1-min default
     providerCostUsd: 0.8,
     fiatPriceUsd: withFiatMargin(0.8),
     loarPriceUsd: withLoarMargin(0.8),
@@ -290,7 +287,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'high',
     maxDurationSec: 600,
     supportedDurations: [3, 10, 30, 60, 120, 180, 300, 600],
-    creditCost: usdToLoar(withFiatMargin(0.4)), // direct is roughly half of FAL passthrough
+    creditCost: creditsForProviderCost(0.4), // direct is roughly half of FAL passthrough
     providerCostUsd: 0.4,
     fiatPriceUsd: withFiatMargin(0.4),
     loarPriceUsd: withLoarMargin(0.4),
@@ -315,7 +312,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'medium',
     maxDurationSec: 30,
     supportedDurations: [10, 20, 30],
-    creditCost: usdToLoar(withFiatMargin(0.1)),
+    creditCost: creditsForProviderCost(0.1),
     providerCostUsd: 0.1,
     fiatPriceUsd: withFiatMargin(0.1),
     loarPriceUsd: withLoarMargin(0.1),
@@ -337,7 +334,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'low',
     maxDurationSec: 30,
     supportedDurations: [30],
-    creditCost: usdToLoar(withFiatMargin(0.04)),
+    creditCost: creditsForProviderCost(0.04),
     providerCostUsd: 0.04,
     fiatPriceUsd: withFiatMargin(0.04),
     loarPriceUsd: withLoarMargin(0.04),
@@ -359,7 +356,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'low',
     maxDurationSec: 120,
     supportedDurations: [60, 90, 120],
-    creditCost: usdToLoar(withFiatMargin(0.08)),
+    creditCost: creditsForProviderCost(0.08),
     providerCostUsd: 0.08,
     fiatPriceUsd: withFiatMargin(0.08),
     loarPriceUsd: withLoarMargin(0.08),
@@ -383,7 +380,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'low',
     maxDurationSec: 240,
     supportedDurations: [30, 60, 120, 180, 240],
-    creditCost: usdToLoar(withFiatMargin(0.012)), // $0.0002/s × 60s default
+    creditCost: creditsForProviderCost(0.012), // $0.0002/s × 60s default
     providerCostUsd: 0.012,
     fiatPriceUsd: withFiatMargin(0.012),
     loarPriceUsd: withLoarMargin(0.012),
@@ -407,7 +404,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'low',
     maxDurationSec: 180,
     supportedDurations: [30, 60, 120, 180],
-    creditCost: usdToLoar(withFiatMargin(0.02)),
+    creditCost: creditsForProviderCost(0.02),
     providerCostUsd: 0.02,
     fiatPriceUsd: withFiatMargin(0.02),
     loarPriceUsd: withLoarMargin(0.02),
@@ -429,7 +426,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'low',
     maxDurationSec: 240,
     supportedDurations: [30, 60, 120, 180, 240],
-    creditCost: usdToLoar(withFiatMargin(0.1)),
+    creditCost: creditsForProviderCost(0.1),
     providerCostUsd: 0.1,
     fiatPriceUsd: withFiatMargin(0.1),
     loarPriceUsd: withLoarMargin(0.1),
@@ -453,7 +450,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'medium',
     maxDurationSec: 22,
     supportedDurations: [1, 3, 5, 10, 15, 22],
-    creditCost: usdToLoar(withFiatMargin(0.08)),
+    creditCost: creditsForProviderCost(0.08),
     providerCostUsd: 0.08,
     fiatPriceUsd: withFiatMargin(0.08),
     loarPriceUsd: withLoarMargin(0.08),
@@ -475,7 +472,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'medium',
     maxDurationSec: 30,
     supportedDurations: [5, 10, 15, 20, 30],
-    creditCost: usdToLoar(withFiatMargin(0.12)),
+    creditCost: creditsForProviderCost(0.12),
     providerCostUsd: 0.12,
     fiatPriceUsd: withFiatMargin(0.12),
     loarPriceUsd: withLoarMargin(0.12),
@@ -497,7 +494,7 @@ export const AUDIO_MODELS: AudioModelConfig[] = [
     priceTier: 'low',
     maxDurationSec: 30,
     supportedDurations: [5, 10, 15, 20, 30],
-    creditCost: usdToLoar(withFiatMargin(0.05)),
+    creditCost: creditsForProviderCost(0.05),
     providerCostUsd: 0.05,
     fiatPriceUsd: withFiatMargin(0.05),
     loarPriceUsd: withLoarMargin(0.05),

@@ -296,7 +296,7 @@ function CheckoutPage() {
                 </div>
                 <Badge
                   variant="outline"
-                  className={`ml-auto text-xs ${displayCurrency === 'LOAR' ? 'text-amber-500 border-amber-500/40' : 'text-green-600'}`}
+                  className={`ml-auto text-xs ${displayCurrency === 'LOAR' ? 'text-violet-500 border-violet-500/40' : 'text-green-600'}`}
                 >
                   {displayCurrency === 'LOAR' ? '$LOAR' : 'Connected'}
                 </Badge>

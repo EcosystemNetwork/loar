@@ -61,12 +61,13 @@ describe('catalog', () => {
 
   test('untested models are not offered', () => {
     expect(modelsFor(16).every((m) => m.tested)).toBe(true);
-    // 8-10 GB cards get the image and music models (capped 8 GB runs, checked by eye).
+    // 8-10 GB cards get the image and music models (capped 8 GB runs, checked by eye),
+    // plus the voice engines, which the CLI installs rather than downloading files.
     expect(
       modelsFor(10)
         .map((m) => m.id)
         .sort()
-    ).toEqual(['ace-step-1.5', 'flux2-klein-4b', 'z-image-turbo']);
+    ).toEqual(['ace-step-1.5', 'chatterbox', 'flux2-klein-4b', 'kokoro-82m', 'z-image-turbo']);
     expect(modelsFor(8, { includeUntested: true }).map((m) => m.id)).toContain('flux2-klein-4b');
     expect(modelsFor(8, { includeUntested: true }).map((m) => m.id)).not.toContain(
       'wan22-5b-fast-t2v'

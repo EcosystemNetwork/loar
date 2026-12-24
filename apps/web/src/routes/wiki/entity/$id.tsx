@@ -982,7 +982,7 @@ function EntityPage() {
     infoboxRows.push({
       label: 'Rights',
       value: (
-        <Badge variant="outline" className="text-amber-500 border-amber-500/30">
+        <Badge variant="outline" className="text-violet-500 border-violet-500/30">
           {entity.rightsDeclaration === 'original' ? 'Original' : 'Licensed'}
         </Badge>
       ),
@@ -1019,7 +1019,7 @@ function EntityPage() {
                 size="sm"
                 onClick={handleMintEntity}
                 disabled={findingContent}
-                className="bg-amber-600 hover:bg-amber-500"
+                className="bg-violet-600 hover:bg-violet-500"
               >
                 {findingContent ? (
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />

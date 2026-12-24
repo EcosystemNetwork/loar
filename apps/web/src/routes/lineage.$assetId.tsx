@@ -81,7 +81,7 @@ function kindBadgeColor(kind: AssetEvent['kind']) {
     case 'publish':
       return 'bg-emerald-600';
     case 'variation':
-      return 'bg-amber-600';
+      return 'bg-violet-600';
     case 'animation':
       return 'bg-pink-600';
     default:
@@ -91,7 +91,7 @@ function kindBadgeColor(kind: AssetEvent['kind']) {
 
 function rightsColor(rc: AssetEvent['rightsClass']) {
   if (rc === 'original') return 'bg-emerald-600';
-  if (rc === 'licensed') return 'bg-amber-600';
+  if (rc === 'licensed') return 'bg-violet-600';
   if (rc === 'fan') return 'bg-sky-600';
   return 'bg-foreground/20';
 }

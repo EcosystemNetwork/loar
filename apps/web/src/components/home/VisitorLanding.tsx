@@ -93,7 +93,7 @@ function LandingHero({ heroes }: { heroes: EnrichedUniverse[] }) {
 
       <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-4 pb-8 pt-28 md:px-12 md:pb-14 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
         <div className="min-w-0 max-w-3xl">
-          <h1 className="font-lore text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.025em] text-balance sm:text-6xl lg:text-7xl">
+          <h1 className="font-display text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.025em] text-balance sm:text-6xl lg:text-7xl">
             Build a story world once.{' '}
             <span className="block text-primary">Make every episode with the same cast.</span>
           </h1>
@@ -261,7 +261,7 @@ function Step({
     <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-16">
       {visual && <div className={`lg:col-span-8 ${flip ? 'lg:order-2' : ''}`}>{visual}</div>}
       <div className={visual ? 'lg:col-span-4' : 'lg:col-span-12'}>
-        <h3 className="font-lore text-3xl font-semibold leading-tight tracking-[-0.02em] md:text-[2.75rem]">
+        <h3 className="font-display text-3xl font-semibold leading-tight tracking-[-0.02em] md:text-[2.75rem]">
           {title}
         </h3>
         <p className="mt-4 max-w-md text-base leading-relaxed text-foreground/75 text-pretty">
@@ -299,7 +299,9 @@ function WikiVisual({ entries }: { entries: Still[] }) {
             className="transition-transform duration-500 motion-safe:group-hover:scale-[1.03]"
           />
         </div>
-        <p className={`mt-2.5 truncate font-lore font-semibold ${large ? 'text-xl' : 'text-base'}`}>
+        <p
+          className={`mt-2.5 truncate font-display font-semibold ${large ? 'text-xl' : 'text-base'}`}
+        >
           {e.name}
         </p>
         {e.kind && <p className="text-[13px] text-muted-foreground">{kindLabel(e.kind)}</p>}
@@ -377,7 +379,7 @@ function CastVisual({ still, universe }: { still: Still; universe: string }) {
       <div className="absolute inset-x-5 bottom-5 flex flex-col gap-4 text-white sm:flex-row sm:items-end sm:justify-between md:inset-x-8 md:bottom-8">
         <div className="min-w-0">
           <p className="text-[13px] text-white/75">Recurring cast{universe && `, ${universe}`}</p>
-          <p className="mt-1 font-lore text-xl font-semibold leading-tight text-balance md:text-3xl">
+          <p className="mt-1 font-display text-xl font-semibold leading-tight text-balance md:text-3xl">
             {still.name}
           </p>
         </div>
@@ -424,7 +426,7 @@ function NowShowing({ heroes }: { heroes: EnrichedUniverse[] }) {
 
   return (
     <section className="mx-auto w-full max-w-[1440px] px-4 pb-20 md:px-12 md:pb-32">
-      <h2 className="mb-6 font-lore text-3xl font-semibold tracking-[-0.02em] md:mb-8 md:text-[2.75rem]">
+      <h2 className="mb-6 font-display text-3xl font-semibold tracking-[-0.02em] md:mb-8 md:text-[2.75rem]">
         Now showing
       </h2>
       <div className="grid gap-6 lg:grid-cols-12 lg:gap-10">
@@ -441,7 +443,7 @@ function NowShowing({ heroes }: { heroes: EnrichedUniverse[] }) {
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
           <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4 text-white md:inset-x-8 md:bottom-7">
-            <h3 className="min-w-0 font-lore text-xl font-semibold leading-tight md:text-3xl">
+            <h3 className="min-w-0 font-display text-xl font-semibold leading-tight md:text-3xl">
               {lead.title}
             </h3>
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary text-black">
@@ -518,7 +520,7 @@ function UniverseMosaic({
   return (
     <section id="browse" className="mx-auto w-full max-w-[1440px] scroll-mt-20 px-4 md:px-12">
       <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 md:mb-8">
-        <h2 className="font-lore text-3xl font-semibold tracking-[-0.02em] md:text-[2.75rem]">
+        <h2 className="font-display text-3xl font-semibold tracking-[-0.02em] md:text-[2.75rem]">
           Step into a universe
         </h2>
         <Link
@@ -545,7 +547,7 @@ function UniverseMosaic({
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
             <div className="absolute inset-x-4 bottom-4 text-white md:inset-x-6 md:bottom-5">
-              <h3 className="font-lore text-xl font-semibold leading-tight text-balance md:text-2xl">
+              <h3 className="font-display text-xl font-semibold leading-tight text-balance md:text-2xl">
                 {nameOf(u)}
               </h3>
               {u.description && (

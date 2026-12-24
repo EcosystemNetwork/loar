@@ -17,6 +17,7 @@
  *   Total pipeline      ~$0.34
  */
 import { router, protectedProcedure, expensiveProcedure } from '../../lib/trpc';
+import { PLATFORM_MARKUP, creditsAtMarkup } from '../../services/credits/pricing';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
@@ -52,7 +53,7 @@ const userCreditsCol = () => {
 // ── Pricing ──────────────────────────────────────────────────────────
 
 const LOAR_TO_USD = 0.01;
-const FIAT_MARGIN = 1.35;
+const FIAT_MARGIN = PLATFORM_MARKUP; // LOAR's 20% take (services/credits/pricing.ts)
 
 const COSTS = {
   imagen_2d: 0.04,
@@ -62,7 +63,7 @@ const COSTS = {
 const TOTAL_PIPELINE_COST = COSTS.imagen_2d + COSTS.meshy_image_to_3d + COSTS.meshy_texture;
 
 function toCredits(usd: number) {
-  return Math.ceil((usd * FIAT_MARGIN) / LOAR_TO_USD);
+  return creditsAtMarkup(usd, FIAT_MARGIN);
 }
 
 // ── Credit helpers ───────────────────────────────────────────────────
@@ -73,32 +74,19 @@ function toCredits(usd: number) {
 // when a step fails downstream — implemented below with a raw
 // `FieldValue.increment`.
 
+/**
+ * Was a post-reconcile refund. This route is BYOK-only: it never charges
+ * credits (its reservation is not `creditsPayable`), so there is nothing to
+ * refund, and refunding anyway created free credits on every failure. If the
+ * route ever opts in to credits, refund through its reservation instead
+ * (services/credits `cancel`).
+ */
 async function refundCreditsAfterReconcile(
-  userId: string,
-  credits: number,
-  pipelineId: string
+  _userId: string,
+  _credits: number,
+  _pipelineId: string
 ): Promise<void> {
-  const ref = userCreditsCol().doc(userId);
-  const { recordCreditsTx, recordAiGeneration } = await import('../../lib/metrics');
-  try {
-    await ref.update({
-      balance: FieldValue.increment(credits),
-      totalSpent: FieldValue.increment(-credits),
-      updatedAt: new Date(),
-    });
-    recordCreditsTx('refund', 'success');
-  } catch (err) {
-    recordCreditsTx('refund', 'failure');
-    console.error(`CRITICAL: Pipeline credit refund failed for ${userId}:`, err);
-    logFailedRefund({
-      userId,
-      credits,
-      source: 'characterPipeline',
-      generationId: pipelineId,
-      error: err instanceof Error ? err.message : 'Unknown',
-    });
-  }
-  recordAiGeneration('multi', 'characterPipeline', 'failure');
+  // no-op: see above
 }
 
 // ── Upload base64 image to storage and get a URL ─────────────────────

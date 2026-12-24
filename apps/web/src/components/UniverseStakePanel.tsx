@@ -136,7 +136,7 @@ export function UniverseStakePanel({ universeId, universeName }: UniverseStakePa
       <CardContent className="p-4 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Coins className="h-4 w-4 text-amber-500" />
+            <Coins className="h-4 w-4 text-violet-500" />
             <h3 className="font-semibold text-sm">Stake & Earn</h3>
           </div>
           <Badge variant="outline" className="text-xs">
@@ -192,7 +192,7 @@ export function UniverseStakePanel({ universeId, universeName }: UniverseStakePa
               </span>
             </div>
             {isLocked && (
-              <div className="flex items-center gap-1 text-xs text-amber-500">
+              <div className="flex items-center gap-1 text-xs text-violet-500">
                 <Lock className="h-3 w-3" />
                 Locked until{' '}
                 {new Date((stake.stakedAt + minLockDays * 86400) * 1000).toLocaleDateString()}
@@ -263,9 +263,9 @@ export function UniverseStakePanel({ universeId, universeName }: UniverseStakePa
 
         {/* Early Unstake Warning */}
         {mode === 'unstake' && isLocked && (
-          <div className="flex items-start gap-2 p-2 rounded-md bg-amber-500/10 border border-amber-500/20">
-            <AlertTriangle className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-amber-600 dark:text-amber-400">
+          <div className="flex items-start gap-2 p-2 rounded-md bg-violet-500/10 border border-violet-500/20">
+            <AlertTriangle className="h-4 w-4 text-yellow-500 flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-violet-600 dark:text-violet-400">
               Early unstake penalty: {penaltyPercent}% of unstaked amount goes to LP pool. Wait
               until lock expires to avoid penalty.
             </p>

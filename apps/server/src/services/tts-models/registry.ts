@@ -15,6 +15,7 @@ import type { TtsModelConfig, TtsVoicePreset } from './types';
 
 export { FIAT_MARGIN, LOAR_MARGIN, LOAR_TO_USD } from '../video-models/registry';
 import { FIAT_MARGIN, LOAR_MARGIN, LOAR_TO_USD } from '../video-models/registry';
+import { creditsForProviderCost } from '../credits/pricing';
 
 function withFiatMargin(c: number): number {
   return Math.round(c * FIAT_MARGIN * 100) / 100;
@@ -23,9 +24,8 @@ function withLoarMargin(c: number): number {
   return Math.round(c * LOAR_MARGIN * 100) / 100;
 }
 function usdToCreditsPer1k(perMillion: number): number {
-  // perMillion USD / 1000 = USD/1k chars; convert to credits at LOAR_TO_USD
-  const perThousandUsd = perMillion / 1000;
-  return Math.max(1, Math.ceil(perThousandUsd / LOAR_TO_USD));
+  // Provider USD per 1M chars → credits per 1k chars, with LOAR's 20% take.
+  return Math.max(1, creditsForProviderCost(perMillion / 1000));
 }
 
 // ── Voice preset shortcuts ──────────────────────────────────────────────

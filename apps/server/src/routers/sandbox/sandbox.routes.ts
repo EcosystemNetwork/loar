@@ -11,6 +11,7 @@ import { db } from '../../lib/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { resolveDraftMedia, mediaUrlSchema } from './draft-media';
 import { trackQuests } from '../../services/quest-tracker';
+import { galleryContentIdFor } from '../../lib/gallery-publish';
 
 const sandboxCol = () => {
   if (!db)
@@ -108,15 +109,9 @@ export const sandboxRouter = router({
       if (hasMedia) {
         const mediaUrl = primaryMediaUrl;
 
-        // Use a deterministic document ID based on the user and media URL to prevent
-        // phantom reads where concurrent transactions both find 0 results and create dupes.
-        const crypto = await import('crypto');
-        const hashId = crypto
-          .createHash('sha256')
-          .update(`${ctx.user.uid}:${mediaUrl}`)
-          .digest('hex')
-          .substring(0, 20);
-        const contentRef = contentCol().doc(`ai-${hashId}`);
+        // Same deterministic ID the generation routes publish under, so this
+        // and the gallery publish share one record instead of making two.
+        const contentRef = contentCol().doc(galleryContentIdFor(ctx.user.uid, mediaUrl));
 
         const result = await db!.runTransaction(async (tx) => {
           const existingDoc = await tx.get(contentRef);

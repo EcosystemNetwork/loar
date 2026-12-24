@@ -407,7 +407,7 @@ export function AudioToolbar({
             <>
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium flex items-center gap-2">
-                  <Waves className="w-4 h-4 text-amber-500" />
+                  <Waves className="w-4 h-4 text-violet-500" />
                   Sound Effects
                 </span>
                 <Button
@@ -630,7 +630,7 @@ export function AudioToolbar({
                       {/* Kind icon */}
                       <div className="shrink-0">
                         {node.kind === 'music' && <Music className="w-3.5 h-3.5 text-purple-400" />}
-                        {node.kind === 'sfx' && <Waves className="w-3.5 h-3.5 text-amber-400" />}
+                        {node.kind === 'sfx' && <Waves className="w-3.5 h-3.5 text-violet-400" />}
                         {node.kind === 'dialogue' && (
                           <Megaphone className="w-3.5 h-3.5 text-cyan-400" />
                         )}

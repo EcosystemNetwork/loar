@@ -30,27 +30,39 @@ export async function finalizeGenerationFailure(
 ): Promise<GenerationFailureResult> {
   const generationRef = firestore.collection('videoGenerations').doc(input.generationId);
 
-  return firestore.runTransaction(async (tx: Transaction) => {
+  let refundReservation: string | null = null;
+  const outcome = await firestore.runTransaction(async (tx: Transaction) => {
+    refundReservation = null; // transactions may retry
     const generationDoc = await tx.get(generationRef);
     if (!generationDoc.exists) throw new Error(`Generation ${input.generationId} not found`);
 
     const generation = generationDoc.data() ?? {};
-    if (generation.creditsRefundedAt) return 'already_refunded';
-    if (generation.status === 'completed') return 'already_completed';
+    if (generation.creditsRefundedAt) return 'already_refunded' as const;
+    if (generation.status === 'completed') return 'already_completed' as const;
     // A user cancel already settled this record — don't relabel it as a failure.
-    if (generation.status === 'cancelled') return 'already_cancelled';
+    if (generation.status === 'cancelled') return 'already_cancelled' as const;
 
     const completedAt = new Date();
-    // Credits/points retired — generation is BYOK, nothing was charged, so
-    // there is nothing to refund. Just mark the generation failed.
+    // Hybrid credits: only a job paid through services/credits has anything
+    // to refund (its reservation). BYOK jobs were never charged.
+    const reservationId = generation.creditReservationId as string | undefined;
+    const paid = !!reservationId && generation.creditsPaid === true;
     tx.update(generationRef, {
       status: 'failed',
       failureReason: input.failureReason,
       latencyMs: input.latencyMs,
       completedAt,
+      ...(paid ? { creditsRefundedAt: completedAt, creditsRefunded: true } : {}),
     });
-    return 'not_charged';
+    if (paid) refundReservation = reservationId;
+    return paid ? ('refunded' as const) : ('not_charged' as const);
   });
+  if (refundReservation) {
+    // Idempotent and never throws; a failed refund lands in failedRefunds.
+    const { cancel } = await import('../services/credits');
+    await cancel(refundReservation, input.failureReason || 'generation_failed');
+  }
+  return outcome;
 }
 
 export interface FailedRefundEntry {

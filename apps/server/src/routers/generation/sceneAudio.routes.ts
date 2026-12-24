@@ -25,6 +25,7 @@
  *   Full pipeline:   sum of above per scene
  */
 import { router, protectedProcedure, expensiveProcedure, requirePermission } from '../../lib/trpc';
+import { PLATFORM_MARKUP, creditsAtMarkup } from '../../services/credits/pricing';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
@@ -51,7 +52,6 @@ import { isUniverseCollaborator } from '../../lib/safe-admin';
 
 import { getPlatformConfig } from '../../services/platformConfig';
 
-const LOAR_TO_USD = 0.01;
 const SFX_COST_USD = 0.08;
 const MUSIC_COST_USD = 0.04;
 const VOICE_DESIGN_COST_USD = 0.08;
@@ -64,11 +64,12 @@ async function getMargins() {
   const cfg = await getPlatformConfig();
   return { fiatMargin: cfg.fiatMargin, loarMargin: cfg.loarMargin };
 }
-function withFiat(usd: number, fiatMargin = 1.35) {
+function withFiat(usd: number, fiatMargin = PLATFORM_MARKUP) {
   return Math.round(usd * fiatMargin * 100) / 100;
 }
-function toCredits(usd: number, fiatMargin = 1.35) {
-  return Math.ceil(withFiat(usd, fiatMargin) / LOAR_TO_USD);
+function toCredits(usd: number, fiatMargin = PLATFORM_MARKUP) {
+  // Rounds up from the exact price: rounding to cents first could drop the margin.
+  return creditsAtMarkup(usd, fiatMargin);
 }
 
 // ── Collections ─────────────────────────────────────────────────────────
@@ -236,6 +237,7 @@ export const sceneAudioRouter = router({
           modelId: 'elevenlabs-voice-design',
           provider: 'elevenlabs',
           estimatedCredits: credits,
+          creditsPayable: true,
           byok: false,
           meta: { generationId: jobId, universeId: input.universeId },
         },
@@ -400,6 +402,7 @@ export const sceneAudioRouter = router({
           modelId: routePreview.provider === 'deepgram' ? 'aura-2-deepgram' : 'elevenlabs-dialogue',
           provider: routePreview.provider,
           estimatedCredits: credits,
+          creditsPayable: true,
           byok: routePreview.byok,
           meta: { generationId: jobId, universeId: input.universeId, sceneId: input.sceneId },
         },
@@ -474,6 +477,7 @@ export const sceneAudioRouter = router({
           modelId: 'elevenlabs-sfx',
           provider: 'elevenlabs',
           estimatedCredits: credits,
+          creditsPayable: true,
           byok: false,
           meta: { generationId: jobId, universeId: input.universeId, sceneId: input.sceneId },
         },
@@ -537,6 +541,7 @@ export const sceneAudioRouter = router({
           modelId: input.model,
           provider: 'fal',
           estimatedCredits: credits,
+          creditsPayable: true,
           byok: false,
           meta: { generationId: jobId, universeId: input.universeId, sceneId: input.sceneId },
         },
@@ -1231,6 +1236,7 @@ export const sceneAudioRouter = router({
           modelId: input.kind === 'music' ? input.musicModel : `sound-node-${input.kind}`,
           provider: input.kind === 'music' ? 'fal' : 'elevenlabs',
           estimatedCredits: credits,
+          creditsPayable: true,
           byok: false,
           meta: { generationId: nodeId, universeId: input.universeId, kind: input.kind },
         },

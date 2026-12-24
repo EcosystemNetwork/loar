@@ -29,7 +29,7 @@ interface ProposalRow {
 }
 
 const STATE_STYLE: Record<string, string> = {
-  Pending: 'bg-amber-900/30 text-amber-400',
+  Pending: 'bg-yellow-900/30 text-yellow-400',
   Active: 'bg-blue-900/30 text-blue-400',
   Succeeded: 'bg-green-900/30 text-green-400',
   Defeated: 'bg-red-900/30 text-red-400',

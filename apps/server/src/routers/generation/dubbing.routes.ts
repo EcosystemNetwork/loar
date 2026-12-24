@@ -315,6 +315,7 @@ async function generateLineInternal(args: GenerateLineArgs) {
         modelId: model,
         provider: 'elevenlabs',
         estimatedCredits: credits,
+        creditsPayable: true,
         byok: false,
         meta: { generationId: args.jobId, lineId: args.lineId },
       },

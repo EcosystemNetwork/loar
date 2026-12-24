@@ -360,30 +360,7 @@ export const outpaintRouter = router({
           ...(input.clientToken ? { clientToken: input.clientToken } : {}),
         });
 
-      // ── Deduct credits (atomic) ───────────────────────────────────────
-      const userCreditsRef = db.collection('userCredits').doc(ctx.user.uid);
-      try {
-        await db.runTransaction(async (tx) => {
-          const doc = await tx.get(userCreditsRef);
-          const balance = doc.exists ? doc.data()?.balance || 0 : 0;
-          // Points no longer gate generation (BYOK) — record spend, clamp at 0.
-          tx.set(
-            userCreditsRef,
-            {
-              balance: Math.max(0, balance - cost),
-              totalSpent: (doc.data()?.totalSpent || 0) + cost,
-              updatedAt: new Date(),
-            },
-            { merge: true }
-          );
-        });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Points ledger update failed';
-        await outpaintJobsCol()
-          .doc(jobId)
-          .update({ status: 'failed', failureReason: message, completedAt: new Date() });
-        throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message });
-      }
+      // BYOK: runs on the user's own key, so nothing is charged.
 
       // ── Generate ──────────────────────────────────────────────────────
       try {
@@ -402,22 +379,6 @@ export const outpaintRouter = router({
         });
 
         if (result.status !== 'ok') {
-          // Refund on failure
-          try {
-            await userCreditsRef.update({
-              balance: FieldValue.increment(cost),
-              totalSpent: FieldValue.increment(-cost),
-              updatedAt: new Date(),
-            });
-          } catch (refundErr) {
-            logFailedRefund({
-              userId: ctx.user.uid,
-              credits: cost,
-              source: 'outpaint.expand',
-              generationId: jobId,
-              error: refundErr instanceof Error ? refundErr.message : 'Unknown',
-            });
-          }
           await outpaintJobsCol()
             .doc(jobId)
             .update({
@@ -497,21 +458,6 @@ export const outpaintRouter = router({
         const doc = await outpaintJobsCol().doc(jobId).get();
         const alreadyRefunded = doc.exists && doc.data()?.creditsRefunded === true;
         if (!alreadyRefunded) {
-          try {
-            await userCreditsRef.update({
-              balance: FieldValue.increment(cost),
-              totalSpent: FieldValue.increment(-cost),
-              updatedAt: new Date(),
-            });
-          } catch (refundErr) {
-            logFailedRefund({
-              userId: ctx.user.uid,
-              credits: cost,
-              source: 'outpaint.expand',
-              generationId: jobId,
-              error: refundErr instanceof Error ? refundErr.message : 'Unknown',
-            });
-          }
           await outpaintJobsCol().doc(jobId).update({
             status: 'failed',
             creditsRefunded: true,

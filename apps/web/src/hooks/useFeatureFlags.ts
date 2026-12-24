@@ -15,6 +15,8 @@ export interface FeatureFlags {
   mintingEnabled: boolean;
   purchaseEnabled: boolean;
   registrationEnabled: boolean;
+  /** Hybrid credits: models without your own key can be paid for in credits. */
+  creditsEnabled: boolean;
 }
 
 const ALL_ENABLED: FeatureFlags = {
@@ -22,6 +24,7 @@ const ALL_ENABLED: FeatureFlags = {
   mintingEnabled: true,
   purchaseEnabled: true,
   registrationEnabled: true,
+  creditsEnabled: false,
 };
 
 export function useFeatureFlags(): FeatureFlags & { isLoading: boolean } {
@@ -39,6 +42,8 @@ export function useFeatureFlags(): FeatureFlags & { isLoading: boolean } {
     // Do not hardcode it off here — that hides checkout even after Stripe is live.
     purchaseEnabled: data?.purchaseEnabled ?? false,
     registrationEnabled: data?.registrationEnabled ?? ALL_ENABLED.registrationEnabled,
+    // Fails closed: never promise credit payment until the server says it's on.
+    creditsEnabled: data?.creditsEnabled ?? false,
     isLoading,
   };
 }

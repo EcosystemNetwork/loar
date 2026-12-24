@@ -22,6 +22,7 @@ import {
   requirePermission,
   expensiveProcedure,
 } from '../../lib/trpc';
+import { PLATFORM_MARKUP, creditsAtMarkup } from '../../services/credits/pricing';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { assessKidsPrompt } from '../../lib/kids-safety';
@@ -50,20 +51,19 @@ import { getByokProviderSet, computeModelUsability } from '../../services/provid
 
 // ── Pricing helpers ──────────────────────────────────────────────────
 
-const LOAR_TO_USD = 0.01;
-
 async function getMargins() {
   const cfg = await getPlatformConfig();
   return { fiatMargin: cfg.fiatMargin, loarMargin: cfg.loarMargin };
 }
-function withFiat(usd: number, fiatMargin = 1.35) {
+function withFiat(usd: number, fiatMargin = PLATFORM_MARKUP) {
   return Math.round(usd * fiatMargin * 100) / 100;
 }
-function withLoar(usd: number, loarMargin = 1.25) {
+function withLoar(usd: number, loarMargin = PLATFORM_MARKUP) {
   return Math.round(usd * loarMargin * 100) / 100;
 }
-function toCredits(usd: number, fiatMargin = 1.35) {
-  return Math.ceil(withFiat(usd, fiatMargin) / LOAR_TO_USD);
+function toCredits(usd: number, fiatMargin = PLATFORM_MARKUP) {
+  // Rounds up from the exact price: rounding to cents first could drop the margin.
+  return creditsAtMarkup(usd, fiatMargin);
 }
 
 // ── Collections ──────────────────────────────────────────────────────

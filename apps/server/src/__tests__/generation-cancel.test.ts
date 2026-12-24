@@ -53,6 +53,7 @@ describe('cancelGenerationRecord', () => {
       creditsCharged: 4,
       actualDebited: 3,
       creditsRefunded: false,
+      creditReservationId: null,
     });
     expect(state.g1).toMatchObject({ status: 'cancelled', cancelReason: 'changed my mind' });
   });

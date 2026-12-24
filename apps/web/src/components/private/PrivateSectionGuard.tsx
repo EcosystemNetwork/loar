@@ -46,9 +46,9 @@ export function PrivateSectionGuard({ universeId, children }: PrivateSectionGuar
       {/* Lock overlay */}
       <div className="absolute inset-0 flex items-center justify-center bg-background/70 backdrop-blur-sm rounded-xl">
         <div className="text-center max-w-md px-6 py-10">
-          <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-amber-600/20 flex items-center justify-center">
+          <div className="w-16 h-16 mx-auto mb-5 rounded-full bg-violet-600/20 flex items-center justify-center">
             <svg
-              className="w-8 h-8 text-amber-400"
+              className="w-8 h-8 text-violet-400"
               fill="none"
               viewBox="0 0 24 24"
               strokeWidth={1.5}

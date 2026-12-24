@@ -56,7 +56,7 @@ interface Snapshot {
 const CATEGORY_ICON: Record<BlockerCategory, React.ReactNode> = {
   operational: <Wrench className="h-4 w-4 text-blue-400" />,
   external: <Shield className="h-4 w-4 text-purple-400" />,
-  code: <AlertCircle className="h-4 w-4 text-amber-400" />,
+  code: <AlertCircle className="h-4 w-4 text-yellow-400" />,
   legal: <Gavel className="h-4 w-4 text-pink-400" />,
 };
 

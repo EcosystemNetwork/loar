@@ -106,28 +106,19 @@ type SupportedLang = (typeof SUPPORTED_LANGS)[number];
 // below with a raw `FieldValue.increment`. This is the same async-failure
 // pattern flagged in `feedback_no_cutting_corners.md`.
 
+/**
+ * Was a post-reconcile refund. This route is BYOK-only: it never charges
+ * credits (its reservation is not `creditsPayable`), so there is nothing to
+ * refund, and refunding anyway created free credits on every failure. If the
+ * route ever opts in to credits, refund through its reservation instead
+ * (services/credits `cancel`).
+ */
 async function refundCreditsAfterReconcile(
-  userId: string,
-  credits: number,
-  jobId?: string
+  _userId: string,
+  _credits: number,
+  _jobId?: string
 ): Promise<void> {
-  const ref = userCreditsCol().doc(userId);
-  try {
-    await ref.update({
-      balance: FieldValue.increment(credits),
-      totalSpent: FieldValue.increment(-credits),
-      updatedAt: new Date(),
-    });
-  } catch (err) {
-    console.error(`multilingualDub refund failed for ${userId}:`, err);
-    logFailedRefund({
-      userId,
-      credits,
-      source: 'multilingualDub',
-      generationId: jobId ?? 'unknown',
-      error: err instanceof Error ? err.message : 'Unknown',
-    });
-  }
+  // no-op: see above
 }
 
 // ── Router ───────────────────────────────────────────────────────────

@@ -11,7 +11,7 @@ export const STYLE_PRESETS = [
     image: '/create/styles/cinematic.webp',
     label: 'Cinematic',
     suffix: 'cinematic lighting, 35mm film, shallow depth of field, color graded',
-    swatch: 'from-slate-700 via-amber-600 to-slate-900',
+    swatch: 'from-slate-700 via-violet-600 to-slate-900',
   },
   {
     id: 'photoreal',
@@ -61,7 +61,7 @@ export const STYLE_PRESETS = [
     image: '/create/styles/oil.webp',
     label: 'Oil Painting',
     suffix: 'classical oil painting, visible brushstrokes, rich impasto, chiaroscuro lighting',
-    swatch: 'from-amber-700 via-red-800 to-neutral-900',
+    swatch: 'from-violet-700 via-red-800 to-neutral-900',
   },
   {
     id: 'pixel',
@@ -89,7 +89,7 @@ export const STYLE_PRESETS = [
     image: '/create/styles/fantasy.webp',
     label: 'High Fantasy',
     suffix: 'epic fantasy concept art, painterly style, golden hour, mythic scale',
-    swatch: 'from-amber-300 via-orange-500 to-purple-700',
+    swatch: 'from-violet-300 via-fuchsia-500 to-purple-700',
   },
   {
     id: 'studio',

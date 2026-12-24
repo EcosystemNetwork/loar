@@ -1,9 +1,10 @@
 /**
- * Credits — full-page credit balance and history. Generation is BYOK, so
- * credits are informational only; purchasing is disabled (see purchaseEnabled).
+ * Credits: balance, history and purchase. Hybrid billing: models run free on
+ * your own provider keys; without a key (when the server has credits on) they
+ * run on LOAR's key and cost credits. Purchase shows when Stripe is live.
  */
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, Zap, TrendingUp, TrendingDown, Gift, Coins } from 'lucide-react';
+import { ArrowLeft, Zap, TrendingUp, TrendingDown, Gift, Coins, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -31,10 +32,15 @@ const TYPE_META: Record<string, { label: string; icon: React.ReactNode; color: s
     icon: <TrendingDown className="w-3.5 h-3.5" />,
     color: 'text-red-400',
   },
+  refund: {
+    label: 'Refund',
+    icon: <Undo2 className="w-3.5 h-3.5" />,
+    color: 'text-green-400',
+  },
   grant: {
     label: 'Grant',
     icon: <Gift className="w-3.5 h-3.5" />,
-    color: 'text-amber-400',
+    color: 'text-violet-400',
   },
 };
 
@@ -42,7 +48,7 @@ function CreditsPage() {
   const navigate = useNavigate();
   const { isAuthenticated } = useWalletAuth();
   const [showStore, setShowStore] = useState(false);
-  const { purchaseEnabled } = useFeatureFlags();
+  const { purchaseEnabled, creditsEnabled } = useFeatureFlags();
 
   const { data: balance, isLoading: balanceLoading } = useCreditBalance();
   const { data: txHistory, isLoading: historyLoading } = useCreditHistory(30);
@@ -107,13 +113,14 @@ function CreditsPage() {
                     {balanceLoading ? (
                       <div className="h-10 w-24 bg-muted animate-pulse rounded" />
                     ) : (
-                      <p className="font-lore text-5xl font-semibold tabular-nums text-foreground">
+                      <p className="font-display text-5xl font-semibold tabular-nums text-foreground">
                         {credits.toLocaleString()}
                       </p>
                     )}
                     <p className="text-xs text-muted-foreground mt-2 max-w-sm">
-                      Credits track usage. Generation runs on your own provider keys — no balance
-                      required.{' '}
+                      {creditsEnabled
+                        ? 'Models run free on your own API keys. Without a key, they run on LOAR’s key and use credits. Failed jobs are refunded; cancelled jobs are not.'
+                        : 'Generation runs on your own provider keys. No balance required.'}{' '}
                       <Link to="/pricing" className="text-primary hover:underline">
                         Get monthly credits with a plan
                       </Link>

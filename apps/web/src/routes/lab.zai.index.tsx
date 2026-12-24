@@ -310,7 +310,7 @@ function WorldbuildCard() {
             {mut.data.reasoning ? (
               <ReasoningStream text={mut.data.reasoning} model={model} />
             ) : (
-              <div className="rounded border border-amber-500/30 bg-amber-500/5 p-2 text-xs text-amber-200">
+              <div className="rounded border border-violet-500/30 bg-violet-500/5 p-2 text-xs text-violet-200">
                 {model} did not surface chain-of-thought. Try Gemini 2.5 Pro or Gemini 3.1 Pro to
                 see live model reasoning.
               </div>
@@ -568,7 +568,7 @@ function VideoCard() {
                           ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
                           : status === 'failed'
                             ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
-                            : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                            : 'bg-violet-500/20 text-violet-300 border-violet-500/30'
                       }
                     >
                       {status}
@@ -634,7 +634,7 @@ function CanonCard() {
                   mut.data.verdict === 'canonical'
                     ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
                     : mut.data.verdict === 'borderline'
-                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                      ? 'bg-violet-500/20 text-violet-300 border-violet-500/30'
                       : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
                 }
               >

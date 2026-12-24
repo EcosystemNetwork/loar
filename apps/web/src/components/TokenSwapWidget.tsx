@@ -217,7 +217,7 @@ export function TokenSwapWidget({
           <Button
             variant="outline"
             size="sm"
-            className="w-full h-8 text-xs gap-1.5 border-amber-200 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300"
+            className="w-full h-8 text-xs gap-1.5 border-violet-200 dark:border-violet-700 hover:bg-violet-100 dark:hover:bg-violet-900/50 text-violet-700 dark:text-violet-300"
           >
             <TrendingUp className="h-3 w-3" />${pool.tokenSymbol}
             {isInBondingPhase && (
@@ -251,15 +251,15 @@ export function TokenSwapWidget({
   // ─── Card mode ───────────────────────────────────────────────────────
   if (mode === 'card') {
     return (
-      <div className="bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-950/20 dark:to-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4 space-y-3">
+      <div className="bg-gradient-to-br from-violet-50 to-violet-100 dark:from-violet-950/20 dark:to-violet-900/20 border border-violet-200 dark:border-violet-800 rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             {isInBondingPhase ? (
               <Flame className="h-4 w-4 text-orange-500" />
             ) : (
-              <ArrowUpDown className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+              <ArrowUpDown className="h-4 w-4 text-violet-600 dark:text-violet-400" />
             )}
-            <span className="text-sm font-medium text-amber-700 dark:text-amber-300">
+            <span className="text-sm font-medium text-violet-700 dark:text-violet-300">
               ${pool.tokenSymbol}
             </span>
             {isInBondingPhase && (
@@ -272,7 +272,7 @@ export function TokenSwapWidget({
             )}
           </div>
           {currentPrice && (
-            <span className="font-mono text-xs text-amber-800 dark:text-amber-200">
+            <span className="font-mono text-xs text-violet-800 dark:text-violet-200">
               {currentPrice < 0.001 ? currentPrice.toExponential(3) : currentPrice.toFixed(6)} ETH
             </span>
           )}
@@ -306,7 +306,7 @@ export function TokenSwapWidget({
               key={val}
               variant="outline"
               size="sm"
-              className="text-[10px] h-7 border-amber-200 dark:border-amber-700"
+              className="text-[10px] h-7 border-violet-200 dark:border-violet-700"
               disabled={isInBondingPhase ? curveBusy : lpBusy}
               onClick={() => {
                 if (isInBondingPhase) {
@@ -350,7 +350,7 @@ export function TokenSwapWidget({
             </Button>
           </Link>
           <Button
-            className="flex-1 bg-amber-600 hover:bg-amber-500 text-white text-xs"
+            className="flex-1 bg-violet-600 hover:bg-violet-500 text-white text-xs"
             size="sm"
             disabled={isInBondingPhase ? curveBusy : lpBusy}
             onClick={() => (isInBondingPhase ? buy('0.05') : void lpBuy('0.05'))}
@@ -368,7 +368,7 @@ export function TokenSwapWidget({
           <button
             type="button"
             onClick={() => !isInBondingPhase && setShowLpInfo(!showLpInfo)}
-            className="inline-flex items-center justify-center gap-1.5 text-[10px] text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 text-[10px] text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 transition-colors"
           >
             {isInBondingPhase ? (
               <>
@@ -384,7 +384,7 @@ export function TokenSwapWidget({
             )}
           </button>
           {showLpInfo && !isInBondingPhase && (
-            <div className="mt-2 p-2.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-[10px] text-left text-amber-700 dark:text-amber-300 space-y-1">
+            <div className="mt-2 p-2.5 bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 rounded-lg text-[10px] text-left text-violet-700 dark:text-violet-300 space-y-1">
               <p className="font-medium">What does "LP locked forever" mean?</p>
               <p>
                 Liquidity pool tokens are permanently locked at the protocol level. The creator
@@ -400,15 +400,15 @@ export function TokenSwapWidget({
 
   // ─── Full mode ───────────────────────────────────────────────────────
   return (
-    <div className="bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-950/20 dark:to-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-5 space-y-4">
+    <div className="bg-gradient-to-br from-violet-50 to-violet-100 dark:from-violet-950/20 dark:to-violet-900/20 border border-violet-200 dark:border-violet-800 rounded-xl p-5 space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           {isInBondingPhase ? (
             <Flame className="h-5 w-5 text-orange-500" />
           ) : (
-            <ArrowUpDown className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+            <ArrowUpDown className="h-5 w-5 text-violet-600 dark:text-violet-400" />
           )}
-          <span className="font-semibold text-amber-700 dark:text-amber-300">
+          <span className="font-semibold text-violet-700 dark:text-violet-300">
             Buy ${pool.tokenSymbol}
           </span>
           {isInBondingPhase && (
@@ -418,7 +418,7 @@ export function TokenSwapWidget({
           )}
         </div>
         <Link to="/tokens/$address" params={{ address: pool.tokenAddress }}>
-          <Badge variant="outline" className="text-[10px] cursor-pointer hover:bg-amber-200/50">
+          <Badge variant="outline" className="text-[10px] cursor-pointer hover:bg-violet-200/50">
             Full Chart
           </Badge>
         </Link>
@@ -577,7 +577,7 @@ export function TokenSwapWidget({
           )}
         </button>
         {showLpInfo && !isInBondingPhase && (
-          <div className="mt-2 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-xs text-left text-amber-700 dark:text-amber-300 space-y-1.5">
+          <div className="mt-2 p-3 bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 rounded-lg text-xs text-left text-violet-700 dark:text-violet-300 space-y-1.5">
             <p className="font-semibold flex items-center gap-1.5">
               <Lock className="h-3 w-3" />
               Permanent LP Lock

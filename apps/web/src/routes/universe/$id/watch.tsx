@@ -273,7 +273,7 @@ function WatchPage() {
         {cover ? (
           <SmartImage src={cover} alt="" className="absolute inset-0 w-full h-full object-cover" />
         ) : (
-          <div className="absolute inset-0 bg-gradient-to-br from-amber-950 via-stone-950 to-stone-950" />
+          <div className="absolute inset-0 bg-gradient-to-br from-violet-950 via-neutral-950 to-neutral-950" />
         )}
         {/* Vignettes */}
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
@@ -535,7 +535,7 @@ function EpisodeCard({
           />
         ) : (
           !episode.thumbnailUrl && (
-            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-amber-950/60 to-stone-950/60">
+            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-violet-950/60 to-neutral-950/60">
               <BookOpen className="h-8 w-8 text-white/60" />
             </div>
           )
@@ -543,7 +543,7 @@ function EpisodeCard({
 
         {/* Shimmer while the first frame is still loading */}
         {videoSrc && !posterReady && !episode.thumbnailUrl && (
-          <div className="absolute inset-0 bg-gradient-to-br from-stone-900 to-stone-950 animate-pulse" />
+          <div className="absolute inset-0 bg-gradient-to-br from-neutral-900 to-neutral-950 animate-pulse" />
         )}
 
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
@@ -584,7 +584,7 @@ function EpisodeCard({
             className={`absolute bottom-2 left-2 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded backdrop-blur-sm ${
               episode.fsStyle === 'animated'
                 ? 'bg-orange-500/90 text-white'
-                : 'bg-amber-500/90 text-black'
+                : 'bg-violet-500/90 text-black'
             }`}
           >
             {episode.fsStyle === 'animated' ? 'Animated' : 'Realistic'}

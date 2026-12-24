@@ -131,7 +131,7 @@ function ConnectGpuPage() {
 
 function Shell({
   title,
-  icon = <Cpu className="h-5 w-5 text-amber-400" />,
+  icon = <Cpu className="h-5 w-5 text-violet-400" />,
   children,
 }: {
   title: string;

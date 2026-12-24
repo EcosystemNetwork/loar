@@ -1082,7 +1082,7 @@ const getJobStatus: ToolDefinition = {
 const cancelGeneration: ToolDefinition = {
   name: 'loar_cancel_generation',
   description:
-    'Cancel an in-flight generation job (any kind: video, image, voice, 3D, studio pack) and refund unconsumed credits. Terminal jobs return an idempotent no-op. Use when the user says "cancel that".',
+    'Cancel an in-flight generation job (any kind: video, image, voice, 3D, studio pack). Cancelled jobs are not refunded. Terminal jobs return an idempotent no-op. Use when the user says "cancel that".',
   inputSchema: {
     type: 'object',
     properties: {

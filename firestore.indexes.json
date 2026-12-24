@@ -3033,6 +3033,30 @@
         { "fieldPath": "universeId", "order": "ASCENDING" },
         { "fieldPath": "createdAt", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "apiKeyUsage",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "keyType", "order": "ASCENDING" },
+        { "fieldPath": "timestamp", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "apiKeyUsage",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "apiKeyId", "order": "ASCENDING" },
+        { "fieldPath": "timestamp", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "apiKeyUsage",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "endUserAddress", "order": "ASCENDING" },
+        { "fieldPath": "timestamp", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

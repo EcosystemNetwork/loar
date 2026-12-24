@@ -218,7 +218,7 @@ export function CreditStore({ onClose }: { onClose?: () => void }) {
         <div>
           <h2 className="text-lg font-bold text-foreground">Buy Credits</h2>
           <div className="text-xs text-muted-foreground mt-0.5">
-            <span className="text-amber-400 font-bold">{balance?.balance || 0}</span> credits
+            <span className="text-violet-400 font-bold">{balance?.balance || 0}</span> credits
           </div>
         </div>
         {onClose && (
@@ -256,12 +256,12 @@ export function CreditStore({ onClose }: { onClose?: () => void }) {
                 onClick={() => setSelectedPkg(pkg.id)}
                 className={`text-left p-4 rounded-lg border transition-all relative ${
                   isSelected
-                    ? 'border-amber-500 bg-amber-500/10 ring-1 ring-amber-500/30'
+                    ? 'border-violet-500 bg-violet-500/10 ring-1 ring-violet-500/30'
                     : 'border-border bg-muted/50 hover:border-muted-foreground/40'
                 }`}
               >
                 {pkg.popular && (
-                  <span className="absolute -top-2 right-3 text-[9px] bg-amber-600 text-white px-2 py-0.5 rounded-full font-bold">
+                  <span className="absolute -top-2 right-3 text-[9px] bg-violet-600 text-white px-2 py-0.5 rounded-full font-bold">
                     POPULAR
                   </span>
                 )}

@@ -44,14 +44,14 @@ function AgentKeysPage() {
     <div className="container mx-auto max-w-2xl px-4 py-10 space-y-8">
       <div>
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-          <Bot className="h-7 w-7 text-amber-400" />
+          <Bot className="h-7 w-7 text-violet-400" />
           Agent API Keys
         </h1>
         <p className="text-muted-foreground text-sm mt-2">
-          Issue a <code className="text-amber-300">loar_</code> key and hand it to an external agent
-          — a Hermes agent, the MCP server, or any script — so it can control LOAR on your behalf.
-          Each key is scoped to the permissions and rate limit you choose. The secret is shown once
-          at creation, so copy it immediately.
+          Issue a <code className="text-violet-300">loar_</code> key and hand it to an external
+          agent — a Hermes agent, the MCP server, or any script — so it can control LOAR on your
+          behalf. Each key is scoped to the permissions and rate limit you choose. The secret is
+          shown once at creation, so copy it immediately.
         </p>
       </div>
 

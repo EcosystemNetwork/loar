@@ -75,7 +75,7 @@ const STATUS_BADGE: Record<ArcStatus, { label: string; tint: string }> = {
     label: 'Completed',
     tint: 'bg-green-500/15 text-green-300 border-green-500/30',
   },
-  partial: { label: 'Partial', tint: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+  partial: { label: 'Partial', tint: 'bg-violet-500/15 text-violet-300 border-violet-500/30' },
   failed: { label: 'Failed', tint: 'bg-red-500/15 text-red-300 border-red-500/30' },
 };
 

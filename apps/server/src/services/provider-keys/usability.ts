@@ -2,11 +2,11 @@
  * Model usability — answers "can *this* user actually dispatch to this
  * model right now?" for a model catalog entry.
  *
- * BYOK-only: a model is usable only when the caller has their own (enabled)
- * key for the model's provider on file. The platform server-pool key is no
- * longer a usability path — `resolveProviderKey` (dispatcher.ts) never
- * falls back to it either, so this flag matches what dispatch will actually
- * allow.
+ * Usable when the caller has their own (enabled) key for the model's
+ * provider, or (hybrid credits) when the catalog's route charges credits for
+ * a server-key run (`payableWithCredits`), credits are on and LOAR holds a key
+ * for the provider. That matches what dispatch will allow: the server key is
+ * only handed out inside a credit-paid scope.
  *
  * Centralized here so every model catalog endpoint (image, video, tts,
  * audio, editing, transcription, …) reports the same `usableByMe` /
@@ -14,6 +14,7 @@
  * "connect your key" prompt.
  */
 import { isKnownProvider } from './registry';
+import { creditsOn, serverPoolAvailable } from './dispatcher';
 import { listForUser } from './store';
 import { PROVIDER_REGISTRY } from './registry';
 
@@ -83,11 +84,12 @@ export function computeModelUsability(
   provider: string,
   byokProviders: Set<string>,
   /**
-   * Kept for call-site compatibility (every catalog endpoint still passes
-   * the model's `serverPoolAvailable` flag) but no longer consulted — the
-   * server pool never grants usability now that dispatch is BYOK-only.
+   * Kept for call-site compatibility (catalogs pass the model's
+   * `serverPoolAvailable` flag); the live env check below is used instead.
    */
-  _modelServerPoolAvailable = true
+  _modelServerPoolAvailable = true,
+  /** True only for catalogs whose generate route reserves credits (services/credits). */
+  payableWithCredits = false
 ): ModelUsability {
   if (GPU_REASONS[provider]) {
     return byokProviders.has(provider)
@@ -102,6 +104,9 @@ export function computeModelUsability(
     return { usableByMe: false, unusableReason: 'Unknown provider', sourceOnDispatch: null };
   }
   const hasByok = byokProviders.has(provider);
+  if (!hasByok && payableWithCredits && creditsOn() && serverPoolAvailable(provider)) {
+    return { usableByMe: true, unusableReason: null, sourceOnDispatch: 'server' };
+  }
   return {
     usableByMe: hasByok,
     unusableReason: hasByok
