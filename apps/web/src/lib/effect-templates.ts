@@ -63,7 +63,7 @@ export const EFFECT_TEMPLATES: EffectTemplate[] = [
     prompt:
       'Turn the person in the reference image into the hero of an epic fantasy film poster: dramatic rim lighting, heroic low angle, wind-swept cloak, glowing embers, painterly cinematic key art, keep their face recognizable',
     image: '/create/effects/hero-portrait.webp',
-    gradient: 'from-amber-500/40 to-rose-600/40',
+    gradient: 'from-violet-500/40 to-rose-600/40',
   },
   {
     id: 'villain-turn',
@@ -187,7 +187,7 @@ export const EFFECT_TEMPLATES: EffectTemplate[] = [
     prompt:
       'Place the subject of the reference image in a high-fantasy realm: towering castle, dragons circling distant peaks, magical light, rich painterly detail, epic wide shot',
     image: '/create/effects/high-fantasy.webp',
-    gradient: 'from-violet-600/40 to-amber-500/30',
+    gradient: 'from-violet-600/40 to-violet-500/30',
   },
   {
     id: 'space-opera',
@@ -223,7 +223,7 @@ export const EFFECT_TEMPLATES: EffectTemplate[] = [
     prompt:
       'Reimagine the subject of the reference image as a survivor in a post-apocalyptic wasteland: scavenged gear, dust storm, ruined highway, bleached orange sky, gritty cinematic still',
     image: '/create/effects/post-apocalypse.webp',
-    gradient: 'from-orange-700/40 to-stone-600/40',
+    gradient: 'from-orange-700/40 to-neutral-600/40',
   },
 
   // ── Fun ──────────────────────────────────────────────────────────

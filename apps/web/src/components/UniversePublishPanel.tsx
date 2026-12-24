@@ -245,7 +245,7 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
       <div className="bg-zinc-900 rounded-2xl border border-zinc-800 w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-amber-400" /> Publish & Canon
+            <Sparkles className="w-5 h-5 text-violet-400" /> Publish & Canon
           </h2>
           <button onClick={onClose} className="text-zinc-400 hover:text-white">
             <X className="w-4 h-4" />
@@ -269,7 +269,7 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         {isPrivate ? (
-                          <Lock className="w-4 h-4 text-amber-400" />
+                          <Lock className="w-4 h-4 text-violet-400" />
                         ) : (
                           <Globe className="w-4 h-4 text-emerald-400" />
                         )}
@@ -279,7 +279,7 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
                         <Badge
                           className={
                             isPrivate
-                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                              ? 'bg-violet-500/20 text-violet-300 border-violet-500/40'
                               : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                           }
                         >
@@ -410,16 +410,16 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
           <div className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-4">
             <div className="bg-zinc-900 rounded-xl border border-zinc-700 max-w-md w-full p-6">
               <h3 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
-                <Check className="w-5 h-5 text-amber-400" /> Publish as canon?
+                <Check className="w-5 h-5 text-violet-400" /> Publish as canon?
               </h3>
               <p className="text-sm text-zinc-400 mb-2">
                 This episode will become part of your universe's official story. Once canon, it
                 cannot be demoted back to draft — canon is permanent.
               </p>
               {universeType === 'monetized' && (
-                <p className="text-xs text-amber-400/80 mb-4">
+                <p className="text-xs text-violet-400/80 mb-4">
                   Monetized universes write canon on-chain. You'll sign a
-                  <code className="mx-1 text-amber-300">setCanonForEpisode</code>
+                  <code className="mx-1 text-violet-300">setCanonForEpisode</code>
                   transaction. Gas is paid by your wallet.
                 </p>
               )}
@@ -467,7 +467,7 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
                           advisory.verdict === 'canonical'
                             ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
                             : advisory.verdict === 'borderline'
-                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                              ? 'bg-violet-500/20 text-violet-300 border-violet-500/30'
                               : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
                         }
                       >
@@ -494,7 +494,7 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
                                 c.severity === 'high'
                                   ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
                                   : c.severity === 'med'
-                                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                                    ? 'bg-violet-500/20 text-violet-300 border-violet-500/30'
                                     : 'bg-zinc-700/40 text-zinc-300'
                               }`}
                             >
@@ -533,7 +533,7 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
                   Cancel
                 </Button>
                 <Button
-                  className="bg-amber-600 hover:bg-amber-700"
+                  className="bg-violet-600 hover:bg-violet-700"
                   onClick={() => publishMutation.mutate(confirmingEpisodeId)}
                   disabled={publishMutation.isPending || (advisoryBlocks && !bypassCanon)}
                 >
@@ -578,7 +578,7 @@ function EpisodeRowView({
               Canon
             </Badge>
           ) : (
-            <Badge className="text-[10px] bg-amber-500/20 text-amber-300 border-amber-500/40">
+            <Badge className="text-[10px] bg-violet-500/20 text-violet-300 border-violet-500/40">
               Draft
             </Badge>
           )}

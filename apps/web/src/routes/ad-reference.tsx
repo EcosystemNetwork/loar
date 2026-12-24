@@ -229,8 +229,8 @@ function AdReferencePage() {
           )}
 
           {recipe.mood && (
-            <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2.5">
-              <p className="text-[11px] text-amber-300 italic">{recipe.mood}</p>
+            <div className="rounded-md border border-violet-500/30 bg-violet-500/5 p-2.5">
+              <p className="text-[11px] text-violet-300 italic">{recipe.mood}</p>
             </div>
           )}
         </Card>
@@ -294,7 +294,7 @@ function AdReferencePage() {
               className="rounded-md border border-border/40 mx-auto max-h-[500px]"
             />
           ) : (
-            <p className="text-xs text-amber-400">No video returned by the generator.</p>
+            <p className="text-xs text-violet-400">No video returned by the generator.</p>
           )}
           <details className="text-[10px] text-muted-foreground">
             <summary className="cursor-pointer hover:text-foreground">

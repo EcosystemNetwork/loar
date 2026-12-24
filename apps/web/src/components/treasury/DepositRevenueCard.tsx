@@ -54,7 +54,7 @@ export function DepositRevenueCard({ universeId, creditSharePct = 70 }: DepositR
     <Card className="bg-card/50 border-border">
       <CardHeader className="pb-3">
         <CardTitle className="text-sm flex items-center gap-2 text-foreground/80">
-          <Banknote className="h-4 w-4 text-amber-400" />
+          <Banknote className="h-4 w-4 text-violet-400" />
           Deposit On-Chain Revenue
         </CardTitle>
       </CardHeader>
@@ -98,7 +98,7 @@ export function DepositRevenueCard({ universeId, creditSharePct = 70 }: DepositR
                   onClick={() => setSource(s)}
                   className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
                     source === s
-                      ? 'bg-amber-600 text-white'
+                      ? 'bg-violet-600 text-white'
                       : 'bg-muted text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -134,7 +134,7 @@ export function DepositRevenueCard({ universeId, creditSharePct = 70 }: DepositR
           <Button
             type="submit"
             disabled={deposit.isPending || !amountEth || !txHash.trim()}
-            className="w-full bg-amber-600 hover:bg-amber-700"
+            className="w-full bg-violet-600 hover:bg-violet-700"
           >
             {deposit.isPending ? (
               <>

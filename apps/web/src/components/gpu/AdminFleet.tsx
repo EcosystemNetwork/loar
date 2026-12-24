@@ -28,7 +28,7 @@ const secs = (ms: number | null | undefined) => (ms == null ? '—' : `${(ms / 1
 const gb = (mb: number | null) => (mb == null ? '—' : `${Math.round(mb / 1024)} GB`);
 
 const STATUS_STYLE: Record<Job['status'], string> = {
-  queued: 'text-amber-500',
+  queued: 'text-violet-500',
   leased: 'text-sky-500',
   completed: 'text-emerald-500',
   failed: 'text-destructive',

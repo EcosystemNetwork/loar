@@ -117,7 +117,7 @@ function HolderLeaderboardPage() {
                 <div key={r.address} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                   <span
                     className={`w-6 text-right font-mono text-xs tabular-nums ${
-                      i === 0 ? 'text-amber-500' : 'text-muted-foreground'
+                      i === 0 ? 'text-violet-500' : 'text-muted-foreground'
                     }`}
                   >
                     {i === 0 ? <Crown className="ml-auto h-3.5 w-3.5" /> : i + 1}

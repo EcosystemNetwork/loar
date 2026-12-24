@@ -137,7 +137,7 @@ export function ExportPanel({
       )}
 
       {warnings.length > 0 && (
-        <ul className="space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs">
+        <ul className="space-y-1 rounded-md border border-violet-500/40 bg-violet-500/10 p-2 text-xs">
           {warnings.map((w) => (
             <li key={w}>{w}</li>
           ))}

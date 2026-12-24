@@ -87,7 +87,7 @@ function VideoJobPage() {
                   ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
                   : status === 'failed'
                     ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
-                    : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                    : 'bg-violet-500/20 text-violet-300 border-violet-500/30'
               }
             >
               {status}

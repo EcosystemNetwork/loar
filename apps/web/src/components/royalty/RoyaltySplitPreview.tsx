@@ -35,7 +35,7 @@ const ROLE_TINT: Record<string, string> = {
   current: 'bg-pink-500/15 text-pink-300 border-pink-500/30',
   parent: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
   ancestor: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
-  root: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  root: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
 };
 
 function bpsLabel(bps: number): string {
@@ -126,7 +126,7 @@ export function RoyaltySplitPreview({
                 </Badge>
                 <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-amber-500 to-orange-500"
+                    className="h-full bg-gradient-to-r from-violet-500 to-fuchsia-500"
                     style={{ width: `${bps / 100}%` }}
                   />
                 </div>
@@ -178,7 +178,7 @@ export function RoyaltySplitPreview({
             </span>
             <div className="w-24 h-1.5 rounded-full bg-muted overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-amber-500 to-orange-500"
+                className="h-full bg-gradient-to-r from-violet-500 to-fuchsia-500"
                 style={{ width: `${r.bps / 100}%` }}
               />
             </div>
@@ -188,7 +188,7 @@ export function RoyaltySplitPreview({
       </div>
 
       {resolved.truncated && (
-        <div className="flex items-start gap-1.5 text-[10px] text-amber-400 italic">
+        <div className="flex items-start gap-1.5 text-[10px] text-violet-400 italic">
           <Info className="h-3 w-3 mt-0.5 shrink-0" />
           Lineage chain truncated by policy maxDepth — earliest ancestors merged into root.
         </div>

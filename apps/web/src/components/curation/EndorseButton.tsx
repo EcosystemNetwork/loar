@@ -112,7 +112,7 @@ export function EndorseButton({
           }}
           className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors ${
             mine
-              ? 'border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+              ? 'border-violet-500/40 bg-violet-500/10 text-violet-300 hover:bg-violet-500/20'
               : 'border-muted-foreground/30 bg-muted/40 text-muted-foreground hover:bg-muted'
           } ${className ?? ''}`}
           title={mine ? `Your endorsement: ${mine.weight}/5` : 'Endorse this'}
@@ -214,7 +214,7 @@ function EndorseDialog(props: {
                   onClick={() => setWeight(w)}
                   className={`flex-1 rounded-md border py-2 text-sm transition-colors ${
                     weight === w
-                      ? 'border-amber-500/50 bg-amber-500/20 text-amber-300'
+                      ? 'border-violet-500/50 bg-violet-500/20 text-violet-300'
                       : 'border-muted hover:border-muted-foreground/40'
                   }`}
                 >

@@ -256,7 +256,8 @@ export const MODELS = [
     blurb: 'Fast, natural speech in preset voices. Runs on any card.',
     licence: 'apache-2.0',
     minVramGb: 2,
-    tested: false,
+    // 2026-12-21, RTX 3080 Ti laptop: ~5s per line cold, Whisper read it back exactly.
+    tested: true,
     engine: 'kokoro',
     nodes: [],
     files: [],
@@ -268,7 +269,9 @@ export const MODELS = [
     blurb: 'Speaks in any voice from a short sample. Watermarked.',
     licence: 'mit',
     minVramGb: 6,
-    tested: false,
+    // 2026-12-21, RTX 3080 Ti laptop: ~4 GB peak, Whisper read it back exactly,
+    // and the copy matched its sample (speaker similarity 0.97, default voice 0.57).
+    tested: true,
     engine: 'chatterbox',
     nodes: [],
     files: [],

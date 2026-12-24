@@ -95,7 +95,7 @@ function MarketPage() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-primary mb-2">
               Marketplace
             </p>
-            <h1 className="font-lore text-3xl sm:text-5xl font-semibold tracking-[-0.02em] leading-[1.05]">
+            <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-[-0.02em] leading-[1.05]">
               Market
             </h1>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -187,7 +187,7 @@ function MarketPage() {
         {/* Trending universes */}
         {!search && productType === 'ALL' && ((trending as any)?.universes?.length ?? 0) > 0 && (
           <section className="mb-10">
-            <h2 className="font-lore text-xl sm:text-2xl font-semibold tracking-tight mb-4">
+            <h2 className="font-display text-xl sm:text-2xl font-semibold tracking-tight mb-4">
               Trending storefronts
             </h2>
             <div className="flex gap-4 overflow-x-auto scrollbar-none -mx-4 sm:-mx-6 px-4 sm:px-6">
@@ -223,7 +223,7 @@ function MarketPage() {
         {/* Listings grid */}
         <section>
           <div className="flex items-baseline justify-between mb-4">
-            <h2 className="font-lore text-xl sm:text-2xl font-semibold tracking-tight">
+            <h2 className="font-display text-xl sm:text-2xl font-semibold tracking-tight">
               {productType === 'ALL' ? 'All listings' : PRODUCT_TYPE_LABELS[productType]?.label}
             </h2>
             <span className="text-xs text-muted-foreground tabular-nums">
@@ -238,7 +238,7 @@ function MarketPage() {
               <span className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-primary/20">
                 <Package className="w-6 h-6 text-primary" />
               </span>
-              <h3 className="font-lore text-2xl font-semibold">Nothing here yet</h3>
+              <h3 className="font-display text-2xl font-semibold">Nothing here yet</h3>
               <p className="mt-2 max-w-sm text-sm text-muted-foreground">
                 {search || productType !== 'ALL' || rightsLane !== 'all'
                   ? 'No listings match these filters. Try a different category or clear your search.'

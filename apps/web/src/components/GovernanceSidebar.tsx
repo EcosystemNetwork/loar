@@ -611,8 +611,8 @@ export function GovernanceSidebar({
             {/* Header */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-900/30">
-                  <Vote className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                <div className="p-2 rounded-lg bg-violet-100 dark:bg-violet-900/30">
+                  <Vote className="h-5 w-5 text-violet-600 dark:text-violet-400" />
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -635,7 +635,7 @@ export function GovernanceSidebar({
             </div>
 
             {/* Connection & Balance Status */}
-            <Card className="bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-950/20 dark:to-amber-900/20 border-amber-200 dark:border-amber-800">
+            <Card className="bg-gradient-to-br from-violet-50 to-violet-100 dark:from-violet-950/20 dark:to-violet-900/20 border-violet-200 dark:border-violet-800">
               <CardContent className="p-4">
                 <div className="space-y-3">
                   {!isGovernanceConfigured ? (
@@ -650,7 +650,7 @@ export function GovernanceSidebar({
                     <>
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-amber-700 dark:text-amber-300">
+                          <span className="text-sm font-medium text-violet-700 dark:text-violet-300">
                             Token Balance
                           </span>
                           <Badge
@@ -664,7 +664,7 @@ export function GovernanceSidebar({
                         </div>
 
                         <div className="flex items-center justify-between">
-                          <span className="text-sm font-medium text-amber-700 dark:text-amber-300">
+                          <span className="text-sm font-medium text-violet-700 dark:text-violet-300">
                             Voting Power
                           </span>
                           <Badge
@@ -698,9 +698,9 @@ export function GovernanceSidebar({
                       )}
 
                       {votingPower !== undefined && votingPower === 0n && !needsDelegation && (
-                        <div className="flex items-start gap-2 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
-                          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
-                          <div className="text-xs text-amber-700 dark:text-amber-300">
+                        <div className="flex items-start gap-2 p-3 bg-violet-50 dark:bg-violet-900/20 rounded-lg border border-violet-200 dark:border-violet-800">
+                          <AlertTriangle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
+                          <div className="text-xs text-violet-700 dark:text-violet-300">
                             You need governance tokens to create proposals and vote. Tokens are
                             usually distributed to early contributors or can be purchased.
                           </div>
@@ -920,7 +920,7 @@ export function GovernanceSidebar({
                                         </span>
                                       </div>
                                       {votingEnded ? (
-                                        <div className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 p-2 rounded">
+                                        <div className="text-xs text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-900/20 p-2 rounded">
                                           Voting period ended. Refresh to see if proposal succeeded
                                           and execute it.
                                         </div>
@@ -1026,7 +1026,7 @@ export function GovernanceSidebar({
         {/* Multi-Sig Section (shown only for Safe-admin universes) */}
         {isSafe && safeAddress && (
           <div className="px-4 pb-4 space-y-4">
-            <Card className="border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20">
+            <Card className="border-violet-200 dark:border-violet-800 bg-violet-50/50 dark:bg-violet-950/20">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm">Multi-Sig Admin</CardTitle>
               </CardHeader>

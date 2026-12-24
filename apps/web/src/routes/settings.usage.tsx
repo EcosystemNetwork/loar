@@ -67,7 +67,7 @@ function UsagePage() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-sm font-medium">
-              <Coins className="size-4 text-amber-400" /> Total spent
+              <Coins className="size-4 text-violet-400" /> Total spent
             </CardTitle>
           </CardHeader>
           <CardContent>

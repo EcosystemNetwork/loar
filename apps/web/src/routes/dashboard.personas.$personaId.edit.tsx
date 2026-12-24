@@ -189,8 +189,8 @@ function EditPersonaPage() {
       </div>
 
       {locked && (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
-          <AlertTriangle className="mr-1 inline h-4 w-4 text-amber-500" />
+        <div className="rounded-md border border-violet-500/30 bg-violet-500/5 p-3 text-sm">
+          <AlertTriangle className="mr-1 inline h-4 w-4 text-yellow-500" />
           This persona is awaiting moderation review — edits are locked until approval.
         </div>
       )}

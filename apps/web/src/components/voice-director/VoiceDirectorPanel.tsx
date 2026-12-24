@@ -170,7 +170,7 @@ export function VoiceDirectorPanel({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg border-border bg-background text-foreground">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-amber-400">
+          <DialogTitle className="flex items-center gap-2 text-violet-400">
             <Mic className="size-4" /> LOAR Voice Director
           </DialogTitle>
           <DialogDescription className="text-muted-foreground">
@@ -335,7 +335,7 @@ function DirectorPushToTalk({ universeId }: { universeId: string }) {
           log.map((entry) => (
             <p
               key={entry.id}
-              className={entry.role === 'user' ? 'text-foreground/80' : 'text-amber-300'}
+              className={entry.role === 'user' ? 'text-foreground/80' : 'text-violet-300'}
             >
               <span className="font-medium">{entry.role === 'user' ? 'You: ' : 'Director: '}</span>
               {entry.text}
@@ -360,9 +360,9 @@ function DirectorPushToTalk({ universeId }: { universeId: string }) {
       )}
 
       {pendingAction && (
-        <div className="flex flex-col gap-2 rounded border border-amber-900/50 bg-amber-950/20 p-3">
-          <p className="text-xs text-amber-300">
-            <Badge variant="outline" className="mr-1.5 border-amber-700 text-amber-400">
+        <div className="flex flex-col gap-2 rounded border border-violet-900/50 bg-violet-950/20 p-3">
+          <p className="text-xs text-violet-300">
+            <Badge variant="outline" className="mr-1.5 border-violet-700 text-violet-400">
               {pendingAction.kind.replace('_', ' ')}
             </Badge>
             {pendingAction.summary}
@@ -386,7 +386,7 @@ function DirectorPushToTalk({ universeId }: { universeId: string }) {
       <div className="flex items-center justify-center gap-3 pt-1">
         <Button
           size="icon"
-          className={`size-12 rounded-full ${isRecording ? 'animate-pulse bg-red-600 hover:bg-red-700' : 'bg-amber-500 hover:bg-amber-600'}`}
+          className={`size-12 rounded-full ${isRecording ? 'animate-pulse bg-red-600 hover:bg-red-700' : 'bg-violet-500 hover:bg-violet-600'}`}
           onClick={handleRecord}
           disabled={busy}
         >
@@ -478,7 +478,7 @@ function CharacterPushToTalk({
           log.map((entry) => (
             <p
               key={entry.id}
-              className={entry.role === 'user' ? 'text-foreground/80' : 'text-amber-300'}
+              className={entry.role === 'user' ? 'text-foreground/80' : 'text-violet-300'}
             >
               <span className="font-medium">{entry.role === 'user' ? 'You: ' : ''}</span>
               {entry.text}
@@ -490,7 +490,7 @@ function CharacterPushToTalk({
       <div className="flex items-center justify-center gap-3 pt-1">
         <Button
           size="icon"
-          className={`size-12 rounded-full ${isRecording ? 'animate-pulse bg-red-600 hover:bg-red-700' : 'bg-amber-500 hover:bg-amber-600'}`}
+          className={`size-12 rounded-full ${isRecording ? 'animate-pulse bg-red-600 hover:bg-red-700' : 'bg-violet-500 hover:bg-violet-600'}`}
           onClick={handleRecord}
           disabled={busy || !characterId}
         >

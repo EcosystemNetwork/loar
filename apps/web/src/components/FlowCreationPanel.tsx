@@ -584,7 +584,7 @@ export function FlowCreationPanel({
                     disabled={
                       !quickCharName.trim() || !quickCharDescription.trim() || isCreatingQuickChar
                     }
-                    className="bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700"
+                    className="bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:from-fuchsia-700 hover:to-violet-700"
                   >
                     {isCreatingQuickChar ? (
                       <>
@@ -1368,7 +1368,7 @@ export function FlowCreationPanel({
                           selectedImageCharacters.length === 0
                         }
                         size="sm"
-                        className="h-10 w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white text-sm font-medium"
+                        className="h-10 w-full bg-gradient-to-r from-fuchsia-600 to-violet-600 hover:from-fuchsia-700 hover:to-violet-700 text-white text-sm font-medium"
                       >
                         {isGeneratingImage ? (
                           <>

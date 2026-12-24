@@ -223,7 +223,7 @@ function RouteComponent() {
           {!isNewUser && (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <StatCard
-                icon={<Coins className="h-4 w-4 text-amber-500" />}
+                icon={<Coins className="h-4 w-4 text-violet-500" />}
                 label="Credits"
                 value={creditBalance.toLocaleString()}
                 sub={totalSpent > 0 ? `${totalSpent.toLocaleString()} spent` : undefined}
@@ -369,7 +369,7 @@ function RouteComponent() {
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
-                      <Coins className="h-4 w-4 text-amber-500" />
+                      <Coins className="h-4 w-4 text-violet-500" />
                       <span className="text-sm font-semibold">Credits</span>
                     </div>
                     <span className="text-lg font-bold tabular-nums">
@@ -402,7 +402,7 @@ function RouteComponent() {
 // Static map — Tailwind JIT purges dynamic class strings, so background tints
 // for StatCard icons must be statically discoverable.
 const STAT_ACCENT_BG: Record<string, string> = {
-  amber: 'bg-amber-500/10',
+  amber: 'bg-violet-500/10',
   green: 'bg-green-500/10',
   blue: 'bg-blue-500/10',
   purple: 'bg-purple-500/10',
@@ -594,7 +594,7 @@ function UniverseCard({
       onClick={() => onSelect(universe.id)}
     >
       <CardContent className="p-0">
-        <div className="h-32 bg-gradient-to-br from-amber-500/80 to-orange-600/80 relative">
+        <div className="h-32 bg-gradient-to-br from-violet-500/80 to-fuchsia-600/80 relative">
           {(universe.image_url || universe.imageUrl) && (
             <SmartImage
               src={universe.image_url || universe.imageUrl}

@@ -76,8 +76,8 @@ export function FeaturedCard({ item }: FeaturedCardProps) {
         // instead of proxying the model URL through the image resize proxy,
         // which can only ever fail.
         <div className="w-full h-full flex items-center justify-center relative">
-          <div className="absolute inset-0 bg-gradient-to-br from-amber-500/15 to-rose-500/15" />
-          <Box className="relative h-8 w-8 text-amber-200/70" />
+          <div className="absolute inset-0 bg-gradient-to-br from-violet-500/15 to-rose-500/15" />
+          <Box className="relative h-8 w-8 text-violet-200/70" />
         </div>
       ) : (
         <img

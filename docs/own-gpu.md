@@ -25,6 +25,30 @@ lists missing model files, and `loar gpu connect` switches accounts.
 Use `--comfy-url` if ComfyUI is not on `http://127.0.0.1:8188`. Clips also stay
 in ComfyUI's `output/loar` folder; delete them there if you don't want copies.
 
+## Images and voice
+
+**Images.** Pick **FLUX.2 klein (My GPU)** or **Z-Image Turbo (My GPU)** as the
+image model. Both are free, run only when you pick them, and never fall back to
+a paid cloud model if your GPU fails. LOAR GPU downloads their files; with
+plain ComfyUI, `loar gpu check` lists what's missing.
+
+**Voice.** ComfyUI has no text-to-speech, so voice engines install separately,
+each into its own Python under `~/.loar/voice` (set `LOAR_VOICE_DIR` to move
+it). You need [uv](https://docs.astral.sh/uv/) (or `LOAR_UV` pointing at one).
+
+| Engine     | Install                             | Disk  | Card  | What it does                                  |
+| ---------- | ----------------------------------- | ----- | ----- | --------------------------------------------- |
+| Kokoro     | `loar gpu voice install kokoro`     | ~8 GB | 2 GB+ | 11 preset US/UK voices, fast                  |
+| Chatterbox | `loar gpu voice install chatterbox` | ~9 GB | 6 GB+ | Copies a voice from a 10–30s clip; watermarks |
+
+Then restart `loar gpu start`, open the Voice tab, and pick the engine.
+`loar gpu voice status` shows what's installed. Install downloads the weights
+and says a test line; after that, jobs run offline. Chatterbox asks you to
+confirm you have the right to use a voice sample.
+
+Voice only ever runs on your own GPU, never on a shared one: a voice sample is
+too personal to send to a stranger's machine.
+
 ## How it works
 
 ```

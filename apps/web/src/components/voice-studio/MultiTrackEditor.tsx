@@ -53,7 +53,7 @@ const LANE_COLORS = [
   'bg-sky-500/30',
   'bg-violet-500/30',
   'bg-emerald-500/30',
-  'bg-amber-500/30',
+  'bg-violet-500/30',
   'bg-rose-500/30',
   'bg-cyan-500/30',
   'bg-fuchsia-500/30',

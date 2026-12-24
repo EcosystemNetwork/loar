@@ -601,7 +601,7 @@ function LicenseCanonDialog({
             </p>
           </div>
           {!onChainSubmissionId && (
-            <p className="text-xs text-amber-600 dark:text-amber-400">
+            <p className="text-xs text-violet-600 dark:text-violet-400">
               This legacy entry has no on-chain submission id. On-chain licensing is disabled.
             </p>
           )}

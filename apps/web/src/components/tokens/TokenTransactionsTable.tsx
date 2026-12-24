@@ -178,7 +178,7 @@ export function TokenTransactionsTable({
                   {r.kind === 'curve' && (
                     <Badge
                       variant="outline"
-                      className="h-3.5 border-amber-500/40 px-1 py-0 text-[8px] text-amber-500"
+                      className="h-3.5 border-violet-500/40 px-1 py-0 text-[8px] text-violet-500"
                     >
                       curve
                     </Badge>

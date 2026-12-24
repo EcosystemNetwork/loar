@@ -591,7 +591,7 @@ export function CaptionsPanel({ episodeId }: CaptionsPanelProps) {
               </div>
               <p className="text-muted-foreground">{selectedModel.shortDescription}</p>
               {!selectedModel.usableByMe && (
-                <p className="flex items-center gap-1 text-amber-500">
+                <p className="flex items-center gap-1 text-violet-500">
                   {selectedModel.unusableReason}
                   <button
                     type="button"

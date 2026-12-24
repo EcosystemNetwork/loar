@@ -319,7 +319,7 @@ function TrendingTile({ item, onOpen }: { item: any; onOpen: (item: any) => void
       ) : (
         <div className="w-full h-full flex items-center justify-center">
           {is3D ? (
-            <Box className="h-8 w-8 text-amber-200/70" />
+            <Box className="h-8 w-8 text-violet-200/70" />
           ) : (
             <Music className="h-8 w-8 text-emerald-200/70" />
           )}

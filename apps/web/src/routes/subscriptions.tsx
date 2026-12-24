@@ -29,13 +29,13 @@ export const Route = createFileRoute('/subscriptions')({
 const TIER_COLORS: Record<string, string> = {
   BASIC: 'bg-foreground/20 text-foreground',
   PREMIUM: 'bg-violet-600 text-violet-100',
-  VIP: 'bg-amber-500 text-amber-950',
+  VIP: 'bg-violet-500 text-violet-950',
 };
 
 const TIER_ICONS: Record<string, React.ReactNode> = {
   BASIC: <Shield className="h-4 w-4" />,
   PREMIUM: <Crown className="h-4 w-4" />,
-  VIP: <Crown className="h-4 w-4 text-amber-400" />,
+  VIP: <Crown className="h-4 w-4 text-violet-400" />,
 };
 
 /**

@@ -114,7 +114,7 @@ export function NodeCountChip({
             justDropped
               ? 'border-red-500/50 text-red-300 animate-pulse'
               : catchingUp
-                ? 'border-amber-500/40 text-amber-300'
+                ? 'border-violet-500/40 text-violet-300'
                 : 'border-zinc-700 text-zinc-300 hover:border-zinc-500 hover:text-foreground'
           )}
           title="Node count — click for a breakdown and recent history"
@@ -145,7 +145,7 @@ export function NodeCountChip({
         </dl>
 
         {catchingUp && (
-          <p className="text-xs text-amber-400 mb-2">
+          <p className="text-xs text-violet-400 mb-2">
             Canvas ({liveCount}) hasn't caught up to the data layer ({graphDataCount}) yet.
           </p>
         )}
