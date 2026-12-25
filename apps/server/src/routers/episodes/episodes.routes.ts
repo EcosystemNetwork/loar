@@ -1154,6 +1154,10 @@ async function assertCanPublishCanon(
  * is not proof of approval: whoever published it (`canonizedBy`, or the author
  * on older docs) must hold canon rights. Episodes with neither come from our
  * own backfill scripts (`episodes.create` always stamps a creator).
+ *
+ * `autoCanon` is no proof either: that backfill turns every on-chain node into
+ * canon, and universes let anyone create nodes by default. An outside author's
+ * episode shows once the owner approves it through `publishAsCanon`.
  */
 async function loadCuratedEpisodes(): Promise<any[]> {
   const { featuredUniverseIds } = await getPublicFeatured();
@@ -1604,7 +1608,10 @@ export const episodesRouter = router({
       if (!doc.exists) throw new TRPCError({ code: 'NOT_FOUND' });
 
       const data = doc.data()!;
-      if (data.isCanon) {
+      // Backfilled canon nobody has signed off on can still be approved, which
+      // is what lets it onto the homepage (see loadCuratedEpisodes).
+      const awaitsApproval = data.autoCanon === true && !data.canonizedBy;
+      if (data.isCanon && !awaitsApproval) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'Episode is already canon',
@@ -1677,7 +1684,7 @@ export const episodesRouter = router({
         const batch = db.batch();
         batch.update(ref, {
           isCanon: true,
-          canonizedAt: now,
+          canonizedAt: data.canonizedAt ?? now,
           canonizedBy: ctx.user.address ?? ctx.user.uid,
           canonTipNodeId: input.canonTipNodeId ?? null,
           updatedAt: now,

@@ -70,6 +70,14 @@ describe('episodes.feed curatedOnly', () => {
     expect((await curated()).sort()).toEqual(['backfilled', 'own']);
   });
 
+  it("shows a stranger's auto-canon episode only once the owner approves it", async () => {
+    feature('fun_a');
+    episode('auto', 'fun_a', { creatorId: STRANGER, autoCanon: true });
+    expect(await curated()).toEqual([]);
+    episode('auto', 'fun_a', { creatorId: STRANGER, autoCanon: true, canonizedBy: OWNER });
+    expect(await curated()).toEqual(['auto']);
+  });
+
   it('never shows a private universe, even if featured', async () => {
     feature('fun_p');
     universe('fun_p', { isPrivate: true });
