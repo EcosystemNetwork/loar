@@ -6,8 +6,8 @@ name: Bridge reconcile
 # drift; this workflow does the same and lets GitHub email/Slack on failure.
 #
 # Setup:
-#   1. Set BRIDGE_RECONCILE_URL secret to the prod reconcile endpoint,
-#      e.g. https://api.loar.fun/api/bridge/reconcile
+#   1. (Optional) Set BRIDGE_RECONCILE_URL secret to override the default,
+#      https://api.loar.fun/api/bridge/reconcile
 #   2. (Optional) Set SLACK_WEBHOOK_URL secret for explicit alerts.
 #
 # Disabled by default. To enable: in the GitHub Actions UI, click the
@@ -30,14 +30,20 @@ jobs:
       - name: Probe /api/bridge/reconcile
         id: probe
         env:
-          URL: ${{ secrets.BRIDGE_RECONCILE_URL }}
+          URL: ${{ secrets.BRIDGE_RECONCILE_URL || 'https://api.loar.fun/api/bridge/reconcile' }}
         run: |
-          if [ -z "$URL" ]; then
-            echo "::warning::BRIDGE_RECONCILE_URL secret not set — skipping"
+          status=$(curl --silent --show-error --max-time 30 -o response.json -w '%{http_code}' "$URL")
+          cat response.json
+          # The server answers 503 with this exact error until the bridge env
+          # vars are set. Nothing is in custody then, so there is no drift.
+          if [ "$status" = "503" ] && jq -e '.error == "Custodial bridge not configured"' response.json >/dev/null; then
+            echo "::warning::Bridge is not configured in production — nothing to reconcile"
             exit 0
           fi
-          response=$(curl --fail --silent --max-time 30 "$URL")
-          echo "$response" | tee response.json
+          if [ "$status" != "200" ]; then
+            echo "::error::Reconcile endpoint returned HTTP $status"
+            exit 1
+          fi
 
           # Drift detected if any direction has driftBaseUnits != 0
           drift=$(jq -r '[.results[].driftBaseUnits | tonumber] | map(select(. != 0)) | length' response.json)

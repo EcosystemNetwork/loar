@@ -72,7 +72,7 @@ function StatusPage() {
     retry: 1,
   });
 
-  const overall = deriveOverall(data, Boolean(error));
+  const overall = deriveOverall(data, Boolean(error), indexerHealthy);
 
   return (
     <div className="container mx-auto max-w-3xl space-y-6 p-8">
@@ -195,9 +195,14 @@ function StatusPage() {
 
 type Overall = 'operational' | 'degraded' | 'major-outage' | 'loading';
 
-function deriveOverall(data: HealthPayload | undefined, apiUnreachable: boolean): Overall {
+function deriveOverall(
+  data: HealthPayload | undefined,
+  apiUnreachable: boolean,
+  indexerHealthy: boolean | undefined
+): Overall {
   if (apiUnreachable) return 'major-outage';
   if (!data) return 'loading';
+  if (indexerHealthy === false) return 'degraded';
   if (data.status === 'healthy') return 'operational';
   return 'degraded';
 }
@@ -205,7 +210,7 @@ function deriveOverall(data: HealthPayload | undefined, apiUnreachable: boolean)
 function overallHeadline(overall: Overall): string {
   switch (overall) {
     case 'operational':
-      return 'All systems operational';
+      return 'Core systems operational';
     case 'degraded':
       return 'Some systems degraded';
     case 'major-outage':
@@ -218,7 +223,7 @@ function overallHeadline(overall: Overall): string {
 function overallSub(overall: Overall): string {
   switch (overall) {
     case 'operational':
-      return 'Generation, storage, auth, and on-chain reads are healthy.';
+      return 'The API and the dependencies listed below are responding. Individual features are not checked here.';
     case 'degraded':
       return 'One or more dependencies are degraded. Some features may be slower or unavailable.';
     case 'major-outage':
