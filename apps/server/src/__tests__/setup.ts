@@ -39,6 +39,7 @@ function createCollectionMock() {
     limit: query.limit,
     offset: query.offset,
     startAfter: query.startAfter,
+    select: () => query,
   };
 }
 

@@ -1394,6 +1394,9 @@ export const episodesRouter = router({
       })
     )
     .query(async ({ input, ctx }) => {
+      const { assertUniverseReadable } = await import('../../lib/universe-access');
+      await assertUniverseReadable(input.universeId, ctx.user ?? null);
+
       const keys = universeIdQueryKeys(input.universeId);
       const canSeeDrafts = await isUniverseCollaborator(
         keys[0] ?? input.universeId,

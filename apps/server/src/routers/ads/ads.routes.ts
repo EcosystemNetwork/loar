@@ -5,6 +5,7 @@ import { adminProcedure, protectedProcedure, publicProcedure, router } from '../
 import { TRPCError } from '@trpc/server';
 import { db } from '../../lib/firebase';
 import { isUniverseAdmin } from '../../lib/safe-admin';
+import { assertUniverseReadable } from '../../lib/universe-access';
 import { resolveActingUid } from '../../services/agentAuth';
 import { assertContentHashOperable } from '../../lib/content-status';
 import { verifyTxPayment } from '../../services/tx-verify';
@@ -489,15 +490,17 @@ export const adsRouter = router({
 
   // ---- Queries ----
 
-  getSlot: publicProcedure.input(z.object({ slotId: z.string() })).query(async ({ input }) => {
+  getSlot: publicProcedure.input(z.object({ slotId: z.string() })).query(async ({ input, ctx }) => {
     const doc = await adSlotsCol().doc(input.slotId).get();
     if (!doc.exists) throw new TRPCError({ code: 'NOT_FOUND', message: 'Slot not found' });
+    await assertUniverseReadable(doc.data()!.universeId, ctx.user);
     return { id: doc.id, ...doc.data() } as Record<string, any>;
   }),
 
   getSlotsByUniverse: publicProcedure
     .input(z.object({ universeId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      await assertUniverseReadable(input.universeId, ctx.user);
       const snapshot = await adSlotsCol()
         .where('universeId', '==', input.universeId)
         .where('active', '==', true)
@@ -514,7 +517,8 @@ export const adsRouter = router({
 
   getSponsorships: publicProcedure
     .input(z.object({ universeId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      await assertUniverseReadable(input.universeId, ctx.user);
       const snapshot = await sponsorshipsCol()
         .where('universeId', '==', input.universeId)
         .where('active', '==', true)
@@ -531,7 +535,10 @@ export const adsRouter = router({
     return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
   }),
 
-  getBids: publicProcedure.input(z.object({ slotId: z.string() })).query(async ({ input }) => {
+  getBids: publicProcedure.input(z.object({ slotId: z.string() })).query(async ({ input, ctx }) => {
+    const slot = await adSlotsCol().doc(input.slotId).get();
+    if (!slot.exists) return [];
+    await assertUniverseReadable(slot.data()!.universeId, ctx.user);
     const snapshot = await adBidsCol().where('slotId', '==', input.slotId).get();
 
     return snapshot.docs
