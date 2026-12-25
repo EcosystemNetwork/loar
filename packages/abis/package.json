@@ -29,6 +29,7 @@
     "./addresses": "./dist/addresses.js",
     "./generated": "./dist/generated.js",
     "./chain": "./dist/chain.js",
+    "./networks": "./dist/networks.js",
     "./solana-addresses": "./dist/solana-addresses.js"
   },
   "dependencies": {
