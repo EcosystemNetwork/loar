@@ -33,6 +33,7 @@ import { getUserSolanaWallet } from '../../lib/circle-solana';
 import { db } from '../../lib/firebase';
 import { generateNonce, consumeNonce } from '../../lib/siwe';
 import { getPublicFeatured } from '../../services/platformConfig';
+import { approvedUniverses } from '../../services/showcase';
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { awardUniverseCreationPoints } from '../../services/points';
 import { getSuccessfulTx } from '../../services/tx-verify';
@@ -296,9 +297,17 @@ export const universesRouter = router({
     return result;
   }),
 
-  /** Get all universes. Private universes appear only for the viewing owner. */
+  /** Approved universes (services/showcase.ts), plus the viewer's own. */
   getAll: publicProcedure.query(async ({ ctx }) => {
-    return await getAllUniverses({ viewerAddress: ctx.user?.address });
+    const [result, approved] = await Promise.all([
+      getAllUniverses({ viewerAddress: ctx.user?.address }),
+      approvedUniverses(),
+    ]);
+    const viewer = ctx.user?.address?.toLowerCase();
+    const data = result.data.filter(
+      (u) => approved.has(u.id) || (viewer && u.creator?.toLowerCase() === viewer)
+    );
+    return { ...result, data, total: data.length };
   }),
 
   /**
@@ -321,7 +330,7 @@ export const universesRouter = router({
         cursor: z.string().optional(),
       })
     )
-    .query(async ({ input, ctx }) => {
+    .query(async ({ input }) => {
       const col = db.collection('cinematicUniverses');
 
       // Firestore query — order by created_at (only reliable server-side sort)
@@ -343,19 +352,15 @@ export const universesRouter = router({
       }
 
       // Fetch extra for client-side filtering
-      const fetchLimit = input.search ? 200 : input.limit + 1;
-      const snapshot = await query.limit(fetchLimit).get();
+      const [snapshot, approved] = await Promise.all([
+        query.limit(1000).get(),
+        approvedUniverses(),
+      ]);
 
       let items = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as any[];
 
-      const viewer = ctx.user?.address?.toLowerCase();
-      items = items.filter(
-        (u: any) =>
-          !u.isHidden &&
-          (!u.isPrivate ||
-            isAdminAddress(viewer) ||
-            (viewer && u.creator?.toLowerCase() === viewer))
-      );
+      // Approved universes only, for every viewer including admins.
+      items = items.filter((u: any) => approved.has(u.id));
 
       // Client-side filter — universeType is stored on a per-doc basis and may be missing
       // on legacy records, in which case it defaults to 'monetized' (pre-label behavior).

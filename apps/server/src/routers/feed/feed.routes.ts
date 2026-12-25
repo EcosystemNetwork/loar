@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { protectedProcedure, publicProcedure, adminProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { getPublicFeatured } from '../../services/platformConfig';
+import { approvedContent, pageAfter } from '../../services/showcase';
 
 const preferencesCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -23,6 +24,9 @@ const contentCol = () => {
   if (!db) throw new Error('Firebase is not configured');
   return db.collection('content');
 };
+
+const trendingScore = (d: FirebaseFirestore.DocumentData): number =>
+  (d.views || 0) * 0.3 + (d.likes || 0) * 2 + (d.shares || 0) * 5;
 
 const HIDDEN_STATUSES = ['flagged', 'under_review', 'hidden', 'removed'];
 
@@ -120,6 +124,9 @@ export const feedRouter = router({
         ...doc.data(),
       })) as any[];
 
+      const approved = new Set((await approvedContent()).map((doc) => doc.id));
+      items = items.filter((item) => approved.has(item.contentId || item.id));
+
       // Apply personalization weights if preferences exist
       if (prefs) {
         const genreWeights = (prefs.genreWeights || {}) as Record<string, number>;
@@ -180,57 +187,25 @@ export const feedRouter = router({
         ? []
         : await loadPinnedContent((await getPublicFeatured()).featuredDiscoverContentIds);
 
-      let query = signalsCol().orderBy('trendingScore', 'desc').limit(input.limit);
-
-      if (input.cursor) {
-        const cursorDoc = await signalsCol().doc(input.cursor).get();
-        if (cursorDoc.exists) query = query.startAfter(cursorDoc);
-      }
-
-      const snapshot = await query.get();
-      const signals = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) as any[];
-
-      // Signals only store trending metadata (no media URLs). Join with the
-      // content collection so trending cards can actually render thumbnails.
-      let items = await enrichWithContent(signals);
-
-      // Fallback: contentSignals is admin-rebuilt and may be empty/stale. If we
-      // have nothing to show (and aren't paginating), surface recent public
-      // content directly so discovery is never blank.
-      if (items.length === 0 && !input.cursor) {
-        const recent = await contentCol()
-          .where('visibility', '==', 'public')
-          .orderBy('createdAt', 'desc')
-          .limit(input.limit * 3)
-          .get();
-        items = recent.docs
-          .map((doc) => ({ id: doc.id, contentId: doc.id, ...doc.data() }))
-          .filter((d: any) => !d.contentStatus || !HIDDEN_STATUSES.includes(d.contentStatus))
-          .filter((d: any) => d.mediaUrl || d.thumbnailUrl)
-          .slice(0, input.limit)
-          .map((d: any) => ({
-            id: d.id,
-            contentId: d.contentId,
-            title: d.title || null,
-            description: d.description || null,
-            mediaUrl: d.mediaUrl || null,
-            thumbnailUrl: d.thumbnailUrl || null,
-            mediaType: d.mediaType || null,
-            universeId: d.universeId ?? null,
-            creatorUid: d.creatorUid || null,
-            views: d.views ?? 0,
-            totalViews: d.views ?? 0,
-          }));
-
-        return { items: withPinned(pinned, items, input.limit), nextCursor: undefined };
-      }
+      // Approved work only, ranked by the same formula as `rebuildSignals`.
+      const ranked = (await approvedContent())
+        .map((doc) => {
+          const d = doc.data()!;
+          return {
+            id: doc.id,
+            contentId: doc.id,
+            genres: d.tags || [],
+            totalViews: d.views || 0,
+            totalEngagement: (d.likes || 0) + (d.shares || 0),
+            trendingScore: trendingScore(d),
+          };
+        })
+        .sort((x, y) => y.trendingScore - x.trendingScore);
+      const { page, nextCursor } = pageAfter(ranked, input.limit, input.cursor);
 
       return {
-        items: withPinned(pinned, items, input.limit),
-        nextCursor:
-          snapshot.docs.length === input.limit
-            ? snapshot.docs[snapshot.docs.length - 1]?.id
-            : undefined,
+        items: withPinned(pinned, await enrichWithContent(page), input.limit),
+        nextCursor: nextCursor ?? undefined,
       };
     }),
 
@@ -329,7 +304,7 @@ export const feedRouter = router({
           genres: data.tags || [],
           totalViews: data.views || 0,
           totalEngagement: (data.likes || 0) + (data.shares || 0),
-          trendingScore: (data.views || 0) * 0.3 + (data.likes || 0) * 2 + (data.shares || 0) * 5,
+          trendingScore: trendingScore(data),
           updatedAt: new Date(),
         },
         { merge: true }

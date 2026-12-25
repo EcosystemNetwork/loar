@@ -15,6 +15,7 @@ import { isUniverseAdmin } from '../../lib/safe-admin';
 import { isUniverseExcluded, normalizeUniverseId } from '../../lib/universe-id';
 import { universeAddressSchema } from '../../lib/universe-address-schema';
 import { getExcludedUniverseIds } from '../universes/universes.handlers';
+import { approvedUniverses, isApprovedItem } from '../../services/showcase';
 import { dispatchLlm } from '../../services/llm-models';
 import { routeLlmModel } from '../../services/llm-models/router';
 import {
@@ -182,10 +183,20 @@ export const wikiRouter = router({
           if (cursorDoc.exists) query = query.startAfter(cursorDoc);
         }
         const snapshot = await query.limit(limit).get();
-        const result = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-        }));
+        const approved = input?.universeId ? null : await approvedUniverses();
+        const result = snapshot.docs
+          .filter((doc) => {
+            if (!approved) return true;
+            const d = doc.data();
+            // Imported collection characters carry no creator; user-made ones always do.
+            if (!d.creator_uid) return true;
+            return isApprovedItem(approved, {
+              universeId: d.universe_id,
+              author: d.creator_uid,
+              createdAt: d.created_at,
+            });
+          })
+          .map((doc) => ({ id: doc.id, ...doc.data() }));
         const nextCursor =
           snapshot.docs.length === limit ? snapshot.docs[snapshot.docs.length - 1].id : null;
         return {

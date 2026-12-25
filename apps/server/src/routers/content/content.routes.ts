@@ -7,7 +7,8 @@
  * - "licensed": Used under a licensing grant. Requires `licensingProof` and `reviewStatus`.
  */
 import { z } from 'zod';
-import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import { isAdminAddress, protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import { approvedContent, pageAfter } from '../../services/showcase';
 import { db } from '../../lib/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { triggerContentThumbnailAsync } from '../../services/content-cover-image';
@@ -506,126 +507,61 @@ export const contentRouter = router({
         search: z.string().optional(),
         limit: z.number().min(1).max(50).default(20),
         cursor: z.string().optional(),
+        /** Admins only: also search work that isn't approved yet, to pick pins. */
+        includeUnapproved: z.boolean().default(false),
       })
     )
-    .query(async ({ input }) => {
-      const needsJsFilter = !!(input.mediaType || input.format || input.search);
+    .query(async ({ input, ctx }) => {
+      const HIDDEN_STATUSES = ['flagged', 'under_review', 'hidden', 'removed'];
+      const docs =
+        input.includeUnapproved && isAdminAddress(ctx.user?.address)
+          ? (
+              await contentCol()
+                .where('visibility', '==', 'public')
+                .orderBy('createdAt', 'desc')
+                .limit(1000)
+                .get()
+            ).docs.filter((doc) => !HIDDEN_STATUSES.includes(doc.data().contentStatus))
+          : await approvedContent();
 
-      let query: FirebaseFirestore.Query = contentCol().where('visibility', '==', 'public');
+      let items = docs.map((doc) => {
+        const data = doc.data()!;
+        return {
+          id: doc.id,
+          title: data.title,
+          description: data.description,
+          mediaUrl: data.mediaUrl,
+          thumbnailUrl: data.thumbnailUrl || null,
+          mediaType: data.mediaType,
+          format: (data.format as 'short' | 'long') || null,
+          classification: data.classification,
+          reviewStatus: data.reviewStatus || null,
+          tags: data.tags || [],
+          creatorUid: data.creatorUid,
+          generationId: data.generationId || null,
+          views: data.views || 0,
+          likes: data.likes || 0,
+          createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null,
+        };
+      });
 
       if (input.classification) {
-        query = query.where('classification', '==', input.classification);
+        items = items.filter((i) => i.classification === input.classification);
       }
-
-      query = query.orderBy('createdAt', 'desc');
-
-      // Filter out moderated content from public feeds
-      const HIDDEN_STATUSES = ['flagged', 'under_review', 'hidden', 'removed'];
-
-      if (!needsJsFilter) {
-        // Fast path: no JS filters needed, use Firestore cursor pagination
-        if (input.cursor) {
-          const cursorDoc = await contentCol().doc(input.cursor).get();
-          if (cursorDoc.exists) {
-            query = query.startAfter(cursorDoc);
-          }
-        }
-
-        // Over-fetch to account for moderation filtering, then trim
-        const snapshot = await query.limit((input.limit + 1) * 3).get();
-        const items = snapshot.docs
-          .filter((doc) => {
-            const status = doc.data().contentStatus;
-            return !status || !HIDDEN_STATUSES.includes(status);
-          })
-          .map((doc) => {
-            const data = doc.data();
-            return {
-              id: doc.id,
-              title: data.title,
-              description: data.description,
-              mediaUrl: data.mediaUrl,
-              thumbnailUrl: data.thumbnailUrl || null,
-              mediaType: data.mediaType,
-              format: (data.format as 'short' | 'long') || null,
-              classification: data.classification,
-              reviewStatus: data.reviewStatus || null,
-              tags: data.tags || [],
-              creatorUid: data.creatorUid,
-              generationId: data.generationId || null,
-              views: data.views || 0,
-              likes: data.likes || 0,
-              createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null,
-            };
-          });
-
-        const hasMore = items.length > input.limit;
-
-        return {
-          items: items.slice(0, input.limit),
-          nextCursor: hasMore ? items[input.limit - 1]?.id : null,
-        };
-      }
-
-      // Slow path: JS filters required — load a bounded set and filter in memory
-      const snapshot = await query.limit(1000).get();
-
-      let allItems = snapshot.docs
-        .filter((doc) => {
-          const status = doc.data().contentStatus;
-          return !status || !HIDDEN_STATUSES.includes(status);
-        })
-        .map((doc) => {
-          const data = doc.data();
-          return {
-            id: doc.id,
-            title: data.title,
-            description: data.description,
-            mediaUrl: data.mediaUrl,
-            thumbnailUrl: data.thumbnailUrl || null,
-            mediaType: data.mediaType,
-            format: (data.format as 'short' | 'long') || null,
-            classification: data.classification,
-            tags: data.tags || [],
-            creatorUid: data.creatorUid,
-            generationId: data.generationId || null,
-            views: data.views || 0,
-            likes: data.likes || 0,
-            createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null,
-          };
-        });
-
-      // Client-side filters for fields Firestore can't compound-query easily
-      if (input.mediaType) {
-        allItems = allItems.filter((i) => i.mediaType === input.mediaType);
-      }
-      if (input.format) {
-        allItems = allItems.filter((i) => i.format === input.format);
-      }
+      if (input.mediaType) items = items.filter((i) => i.mediaType === input.mediaType);
+      if (input.format) items = items.filter((i) => i.format === input.format);
       if (input.search) {
         const s = input.search.toLowerCase();
-        allItems = allItems.filter(
+        items = items.filter(
           (i) =>
-            i.title.toLowerCase().includes(s) ||
-            i.description.toLowerCase().includes(s) ||
+            i.title?.toLowerCase().includes(s) ||
+            i.description?.toLowerCase().includes(s) ||
             i.tags.some((t: string) => t.toLowerCase().includes(s))
         );
       }
 
-      // Find cursor position for in-memory pagination
-      let startIdx = 0;
-      if (input.cursor) {
-        const idx = allItems.findIndex((d) => d.id === input.cursor);
-        if (idx >= 0) startIdx = idx + 1;
-      }
-
-      const page = allItems.slice(startIdx, startIdx + input.limit + 1);
-      const hasMore = page.length > input.limit;
-
-      return {
-        items: page.slice(0, input.limit),
-        nextCursor: hasMore ? page[input.limit - 1]?.id : null,
-      };
+      const { page, nextCursor } = pageAfter(items, input.limit, input.cursor);
+      return { items: page, nextCursor };
     }),
 
   /**
