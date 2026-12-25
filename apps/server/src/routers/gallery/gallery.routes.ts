@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { isUniverseAdmin } from '../../lib/safe-admin';
 import { getExcludedUniverseIds } from '../universes/universes.handlers';
+import { approvedContent } from '../../services/showcase';
 
 const contentCol = () => {
   if (!db)
@@ -219,7 +220,10 @@ export const galleryRouter = router({
           break;
       }
 
-      if (input.cursor) {
+      // A site-wide browse shows approved work only (services/showcase.ts).
+      const siteWide = !input.universeId && !input.creatorUid;
+
+      if (input.cursor && !siteWide) {
         const cursorDoc = await contentCol().doc(input.cursor).get();
         if (cursorDoc.exists) {
           query = query.startAfter(cursorDoc);
@@ -230,11 +234,20 @@ export const galleryRouter = router({
       // are filtered in memory below — this avoids a composite index for every
       // filter permutation while keeping cursor pagination lossless.
       const GALLERY_FETCH = Math.min(input.limit * 5, 500);
-      const snapshot = await query.limit(GALLERY_FETCH).get();
+      let docs: FirebaseFirestore.DocumentSnapshot[];
+      if (siteWide) {
+        docs = await approvedContent();
+        if (input.sortBy === 'trending') {
+          docs = [...docs].sort((a, b) => (b.data()!.views || 0) - (a.data()!.views || 0));
+        }
+        if (input.cursor) docs = docs.slice(docs.findIndex((d) => d.id === input.cursor) + 1);
+      } else {
+        docs = (await query.limit(GALLERY_FETCH).get()).docs;
+      }
 
       const applyMediaFilter = finalTypes.length < allTypes.length;
-      const matchedDocs = snapshot.docs.filter((d) => {
-        const data = d.data();
+      const matchedDocs = docs.filter((d) => {
+        const data = d.data()!;
         if (!isVisible(data.contentStatus)) return false;
         const uniId = (data.universeId as string | undefined)
           ? normalizeUniverseId(data.universeId as string)
@@ -251,12 +264,12 @@ export const galleryRouter = router({
       // More pages remain if this page filled from a partial scan of the batch,
       // or the raw batch came back full (more docs beyond it). Point the cursor at
       // the last RETURNED doc so the next page resumes with no skipped items.
-      const rawFull = snapshot.docs.length === GALLERY_FETCH;
+      const rawFull = !siteWide && docs.length === GALLERY_FETCH;
       let nextCursor: string | null = null;
       if (pageDocs.length === input.limit && (matchedDocs.length > input.limit || rawFull)) {
         nextCursor = pageDocs[pageDocs.length - 1].id;
       } else if (pageDocs.length < input.limit && rawFull) {
-        nextCursor = snapshot.docs[snapshot.docs.length - 1].id;
+        nextCursor = docs[docs.length - 1].id;
       }
 
       // Enrich with licensing data if available
@@ -332,6 +345,13 @@ export const galleryRouter = router({
 
       if (input.universeId && isUniverseExcluded(excluded, input.universeId)) {
         return [];
+      }
+
+      if (!input.universeId) {
+        return [...(await approvedContent())]
+          .sort((a, b) => (b.data()!.views || 0) - (a.data()!.views || 0))
+          .slice(0, input.limit)
+          .map(serializeGalleryItem);
       }
 
       let query: FirebaseFirestore.Query = contentCol().where('visibility', '==', 'public');

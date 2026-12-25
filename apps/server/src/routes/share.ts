@@ -377,7 +377,11 @@ shareRoutes.get('/sitemap-universes.xml', async (c) => {
     const { getAllUniverses } = await import('../routers/universes/universes.handlers');
     const res = (await getAllUniverses()) as unknown;
     const list = (res as { data?: unknown })?.data ?? res;
-    universes = Array.isArray(list) ? (list as typeof universes) : [];
+    const { approvedUniverses } = await import('../services/showcase');
+    const approved = await approvedUniverses();
+    universes = Array.isArray(list)
+      ? (list as typeof universes).filter((u) => approved.has(u.id))
+      : [];
   } catch {
     universes = [];
   }
