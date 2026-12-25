@@ -45,9 +45,11 @@ export const agentRegistryRouter = router({
       try {
         return await rankAgents(input?.limit ?? 25);
       } catch (err) {
+        // Provider errors name our GCP project and IAM setup: log, don't return.
+        console.error('[agentRegistry] rank query failed:', err);
         throw new TRPCError({
           code: 'INTERNAL_SERVER_ERROR',
-          message: err instanceof Error ? err.message : 'BigQuery rank failed',
+          message: 'The reputation leaderboard is unavailable right now.',
         });
       }
     }),
@@ -57,7 +59,15 @@ export const agentRegistryRouter = router({
     .input(z.object({ agentId: z.string().regex(/^0x[0-9a-fA-F]{1,64}$/) }))
     .query(async ({ input }) => {
       assertBq();
-      return getAgentReputation(input.agentId);
+      try {
+        return await getAgentReputation(input.agentId);
+      } catch (err) {
+        console.error('[agentRegistry] reputation query failed:', err);
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: 'Agent reputation is unavailable right now.',
+        });
+      }
     }),
 
   /**
