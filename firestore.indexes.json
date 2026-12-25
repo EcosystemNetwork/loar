@@ -3071,6 +3071,48 @@
         { "fieldPath": "endUserAddress", "order": "ASCENDING" },
         { "fieldPath": "timestamp", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "adPlacements",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "seedId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "adSeeds",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "filmmakerUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "content",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "creatorUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "classification",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []
