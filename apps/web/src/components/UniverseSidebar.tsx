@@ -69,6 +69,7 @@ import { SubscribeDialog } from '@/components/SubscribeDialog';
 import { UniverseAccessSettings } from '@/components/UniverseAccessSettings';
 import { UniversePublishPanel } from '@/components/UniversePublishPanel';
 import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
+import { useCanPublishCanon } from '@/hooks/useCanPublishCanon';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { trpcClient } from '@/utils/trpc';
@@ -135,6 +136,7 @@ export function UniverseSidebar({
   // `startsWith('0x')` gate here meant every Solana universe was queried
   // with `undefined`, so its actual owner never saw admin controls.
   const { isAdmin } = useIsUniverseAdmin(finalUniverse?.address);
+  const canPublishCanon = useCanPublishCanon(finalUniverse?.address);
 
   const isBlockchain = checkBlockchain(finalUniverse);
   // Used only for navigation/lookup (Link params, search params, child
@@ -484,16 +486,18 @@ export function UniverseSidebar({
                       <Settings className="h-4 w-4 mr-2 group-hover/btn:rotate-90 transition-transform duration-500" />
                       Access Settings
                     </Button>
-                    <Button
-                      onClick={() => setShowPublishPanel(true)}
-                      variant="outline"
-                      className="w-full border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all duration-300 group/btn h-9"
-                      size="sm"
-                    >
-                      <Sparkles className="h-4 w-4 mr-2 text-violet-500 group-hover/btn:scale-110 transition-transform duration-300" />
-                      Publish & Canon
-                    </Button>
                   </>
+                )}
+                {isBlockchain && canPublishCanon && (
+                  <Button
+                    onClick={() => setShowPublishPanel(true)}
+                    variant="outline"
+                    className="w-full border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all duration-300 group/btn h-9"
+                    size="sm"
+                  >
+                    <Sparkles className="h-4 w-4 mr-2 text-violet-500 group-hover/btn:scale-110 transition-transform duration-300" />
+                    Publish & Canon
+                  </Button>
                 )}
 
                 {/* Generations panel button */}

@@ -36,6 +36,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { getAddress, keccak256, toBytes } from 'viem';
 import { useWriteContract } from '@/hooks/useCircleWrite';
+import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
+import { useWalletAccount } from '@/hooks/useWalletAccount';
 
 /**
  * Minimal ABI for `setCanonForEpisode`. Kept inline so the UI doesn't block
@@ -70,6 +72,10 @@ interface EpisodeRow {
   clips?: EpisodeClip[];
   isCanon?: boolean;
   canonizedAt?: string | null;
+  creatorId?: string | null;
+  /** Made canon by the on-chain backfill rather than by a person. */
+  autoCanon?: boolean;
+  canonizedBy?: string;
 }
 
 /**
@@ -113,9 +119,27 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
   const universeData = (universeDoc?.data ?? {}) as {
     universeType?: 'fun' | 'monetized';
     isPrivate?: boolean;
+    creator?: string;
   };
   const universeType = universeData.universeType ?? 'monetized';
   const isPrivate = Boolean(universeData.isPrivate);
+
+  // On-chain canon is `onlyAdmin` in Universe.sol: anyone but the owner (team
+  // or LOAR admins included) would only get a reverted transaction. A failed
+  // lookup doesn't lock anyone out.
+  const { address } = useWalletAccount();
+  const admin = useIsUniverseAdmin(universeId);
+  const adminKnown = !admin.isLoading && !admin.isError;
+  const isOwner = admin.isSafe
+    ? admin.isAdmin
+    : !!address && admin.adminAddress?.toLowerCase() === address.toLowerCase();
+  const ownerMustSign = universeType === 'monetized' && adminKnown && !isOwner;
+
+  // Backfilled canon by an outside author stays off the homepage until approved.
+  const awaitsApproval = (ep: EpisodeRow) =>
+    Boolean(ep.isCanon && ep.autoCanon && !ep.canonizedBy && ep.creatorId) &&
+    ep.creatorId?.toLowerCase() !== universeData.creator?.toLowerCase();
+  const approving = Boolean(episodes?.find((ep) => ep.id === confirmingEpisodeId)?.isCanon);
 
   const { canon, drafts } = useMemo(() => {
     const canon: EpisodeRow[] = [];
@@ -209,7 +233,7 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
       });
     },
     onSuccess: (_res, episodeId) => {
-      toast.success('Episode published as canon');
+      toast.success(approving ? 'Episode approved' : 'Episode published as canon');
       setConfirmingEpisodeId(null);
       queryClient.invalidateQueries({ queryKey: ['universeEpisodes', universeId] });
       queryClient.invalidateQueries({ queryKey: ['episode', episodeId] });
@@ -292,7 +316,7 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
                           : 'Anyone can discover this universe. Only canon episodes are visible to the public; drafts remain team-only.'}
                       </p>
                     </div>
-                    {isPrivate && (
+                    {isPrivate && !(adminKnown && !admin.isAdmin) && (
                       <Button
                         onClick={() => setConfirmingLaunch(true)}
                         disabled={launchMutation.isPending}
@@ -338,7 +362,15 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
               ) : (
                 <div className="space-y-2">
                   {canon.map((ep) => (
-                    <EpisodeRowView key={ep.id} episode={ep} isCanon />
+                    <EpisodeRowView
+                      key={ep.id}
+                      episode={ep}
+                      isCanon
+                      publishing={publishMutation.isPending && publishMutation.variables === ep.id}
+                      onPublish={
+                        awaitsApproval(ep) ? () => setConfirmingEpisodeId(ep.id) : undefined
+                      }
+                    />
                   ))}
                 </div>
               )}
@@ -353,6 +385,12 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
                   {drafts.length}
                 </Badge>
               </div>
+              {ownerMustSign && drafts.length > 0 && (
+                <p className="text-xs text-muted-foreground px-1 mb-3">
+                  Only the universe owner can publish here, because canon is signed on-chain with
+                  the owner's wallet.
+                </p>
+              )}
               {drafts.length === 0 ? (
                 <p className="text-xs text-zinc-500 px-1">No drafts. New episodes appear here.</p>
               ) : (
@@ -363,7 +401,7 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
                       episode={ep}
                       isCanon={false}
                       publishing={publishMutation.isPending && publishMutation.variables === ep.id}
-                      onPublish={() => setConfirmingEpisodeId(ep.id)}
+                      onPublish={ownerMustSign ? undefined : () => setConfirmingEpisodeId(ep.id)}
                     />
                   ))}
                 </div>
@@ -410,11 +448,13 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
           <div className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-4">
             <div className="bg-zinc-900 rounded-xl border border-zinc-700 max-w-md w-full p-6">
               <h3 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
-                <Check className="w-5 h-5 text-violet-400" /> Publish as canon?
+                <Check className="w-5 h-5 text-violet-400" />{' '}
+                {approving ? 'Approve this episode?' : 'Publish as canon?'}
               </h3>
               <p className="text-sm text-zinc-400 mb-2">
-                This episode will become part of your universe's official story. Once canon, it
-                cannot be demoted back to draft — canon is permanent.
+                {approving
+                  ? 'This episode was added to canon automatically and someone else made it. Approving it lets it appear on the LOAR homepage when your universe is featured.'
+                  : "This episode will become part of your universe's official story. Once canon, it cannot be demoted back to draft — canon is permanent."}
               </p>
               {universeType === 'monetized' && (
                 <p className="text-xs text-violet-400/80 mb-4">
@@ -542,7 +582,11 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
                   ) : (
                     <Check className="w-4 h-4 mr-2" />
                   )}
-                  {advisoryBlocks && bypassCanon ? 'Override & Publish' : 'Publish as Canon'}
+                  {approving
+                    ? 'Approve'
+                    : advisoryBlocks && bypassCanon
+                      ? 'Override & Publish'
+                      : 'Publish as Canon'}
                 </Button>
               </div>
             </div>
@@ -584,14 +628,14 @@ function EpisodeRowView({
           )}
         </div>
       </div>
-      {!isCanon && onPublish && (
+      {onPublish && (
         <Button size="sm" variant="outline" onClick={onPublish} disabled={publishing}>
           {publishing ? (
             <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
           ) : (
             <Check className="w-3.5 h-3.5 mr-1" />
           )}
-          Publish
+          {isCanon ? 'Approve' : 'Publish'}
         </Button>
       )}
     </div>

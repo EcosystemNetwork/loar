@@ -108,6 +108,22 @@ describe('who can publish canon', () => {
     expect(isCanon(id)).toBe(true);
   });
 
+  it('lets the owner, but not the author, approve a backfilled canon episode once', async () => {
+    const at = '2026-08-01T00:00:00.000Z';
+    mem.store.set('episodes/auto', {
+      universeId: U,
+      creatorId: STRANGER,
+      isCanon: true,
+      canonizedAt: at,
+      autoCanon: true,
+    });
+    const approve = (uid: string) => as(uid).episodes.publishAsCanon({ episodeId: 'auto' });
+    await expect(approve(STRANGER)).rejects.toThrow(/Only the universe owner/);
+    await approve(OWNER);
+    expect(mem.store.get('episodes/auto')).toMatchObject({ canonizedBy: OWNER, canonizedAt: at });
+    await expect(approve(OWNER)).rejects.toThrow(/already canon/);
+  });
+
   it('stops an outside author swapping clips after the owner approved them', async () => {
     const id = await draftBy(STRANGER);
     await as(STRANGER).episodes.update({ episodeId: id, title: 'Still a draft' });
