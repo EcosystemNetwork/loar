@@ -21,7 +21,7 @@
  * code. Pinning the fixture is what makes the fault injection below actually
  * exercise the vulnerable path deterministically.
  *
- * `universes.getAll` is mocked via `mockTrpcBatchProcedure` (below), not a
+ * `universes.getAll` is mocked via `mockTrpcBatchProcedures` (below), not a
  * plain `page.route('**\/trpc/universes.getAll**', ...)` glob — tRPC's
  * httpBatchLink combines every query firing in the same tick into one
  * request whose path is a comma-joined procedure list (e.g.
@@ -33,7 +33,7 @@
  * `credits.getFeatureFlags` fetch to `HeroBillboard`; all three tests here
  * "passed" for the wrong reason (there was no gateway outage to recover
  * from because the mocked non-IPFS fixture image never loaded in the first
- * place). `mockTrpcBatchProcedure` finds the procedure by name wherever it
+ * place). `mockTrpcBatchProcedures` finds the procedure by name wherever it
  * lands in the batch, and proxies every *other* procedure in the same
  * request through to the real server so it doesn't matter what else ends up
  * batched alongside it, now or in the future.
@@ -43,26 +43,25 @@ import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 
 /**
- * Mocks one tRPC query procedure's result within a (possibly batched)
+ * Mocks tRPC query procedures' results (by name) within a (possibly batched)
  * `httpBatchLink` request, regardless of what other procedures share the
  * same batch or what order they're in.
  *
  * When a real backend is reachable, every *other* procedure in the batch is
- * proxied through to it unmodified — this mock only touches the one slot
+ * proxied through to it unmodified — this mock only touches the slots
  * it's asked to. When it isn't (CI runs the web app as a bare `vite` server
  * with no `apps/server` behind it — `route.fetch()` then ECONNREFUSEs), the
- * whole batch envelope is synthesized instead: the target procedure gets
- * the fixture, every sibling gets `{ result: { data: null } }`. The
+ * whole batch envelope is synthesized instead: each target procedure gets
+ * its fixture, every sibling gets `{ result: { data: null } }`. The
  * homepage treats all of those as absent/optional (Ponder enrichment,
  * feature flags, admin-curated featured list) and still renders the hero
  * from `universes.getAll`, which is the slot under test here.
  */
-async function mockTrpcBatchProcedure(page: Page, procedureName: string, resultData: unknown) {
+async function mockTrpcBatchProcedures(page: Page, results: Record<string, unknown>) {
   await page.route('**/trpc/**', async (route: Route) => {
     const url = new URL(route.request().url());
     const procedures = url.pathname.split('/trpc/')[1]?.split(',') ?? [];
-    const index = procedures.indexOf(procedureName);
-    if (index === -1) return route.continue();
+    if (!procedures.some((name) => name in results)) return route.continue();
 
     let status = 200;
     let body: unknown;
@@ -80,11 +79,13 @@ async function mockTrpcBatchProcedure(page: Page, procedureName: string, resultD
     if (!Array.isArray(body)) {
       body = procedures.map(() => ({ result: { data: null } }));
     }
-    while ((body as unknown[]).length <= index) {
+    while ((body as unknown[]).length < procedures.length) {
       (body as unknown[]).push({ result: { data: null } });
     }
 
-    (body as unknown[])[index] = { result: { data: resultData } };
+    procedures.forEach((name, i) => {
+      if (name in results) (body as unknown[])[i] = { result: { data: results[name] } };
+    });
     await route.fulfill({
       status,
       contentType: 'application/json',
@@ -126,9 +127,10 @@ const FIXTURE_UNIVERSE = {
 
 /** Pin the homepage's universe list to a single deterministic fixture. */
 async function pinFixtureUniverse(page: Page) {
-  await mockTrpcBatchProcedure(page, 'universes.getAll', {
-    success: true,
-    data: [FIXTURE_UNIVERSE],
+  await mockTrpcBatchProcedures(page, {
+    'universes.getAll': { success: true, data: [FIXTURE_UNIVERSE] },
+    // The homepage only shows featured universes.
+    'universes.getFeatured': { featuredUniverseIds: [FIXTURE_UNIVERSE.id] },
   });
   // Ponder enrichment is optional/silent-fail by design (see ponder-api.ts) —
   // returning a GraphQL error response makes the app treat it as offline
@@ -158,9 +160,10 @@ const NON_IPFS_FIXTURE_UNIVERSE = {
 };
 
 async function pinNonIpfsFixtureUniverse(page: Page) {
-  await mockTrpcBatchProcedure(page, 'universes.getAll', {
-    success: true,
-    data: [NON_IPFS_FIXTURE_UNIVERSE],
+  await mockTrpcBatchProcedures(page, {
+    'universes.getAll': { success: true, data: [NON_IPFS_FIXTURE_UNIVERSE] },
+    // The homepage only shows featured universes.
+    'universes.getFeatured': { featuredUniverseIds: [NON_IPFS_FIXTURE_UNIVERSE.id] },
   });
   await page.route('**/graphql', (route: Route) =>
     route.fulfill({

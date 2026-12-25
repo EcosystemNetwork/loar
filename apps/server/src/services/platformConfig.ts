@@ -87,10 +87,9 @@ export interface PlatformConfig {
 
   // ── Homepage curation ─────────────────────────────────────────────
   /**
-   * Universe addresses (lowercase 0x…), in display order, pinned to the
-   * front of the homepage hero billboard and the scrolling activity ticker.
-   * Empty = both fall back to their automatic ranking heuristic (node count
-   * + token presence). Read publicly via `universes.getFeatured` — keep this
+   * The only universes the homepage shows, in display order (EVM address,
+   * Solana id or off-chain id). Empty = the homepage shows no universes; it
+   * never falls back to an automatic pick. Read publicly via `universes.getFeatured` — keep this
    * field free of anything sensitive, unlike the rest of this config.
    */
   featuredUniverseIds: string[];

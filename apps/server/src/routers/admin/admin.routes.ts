@@ -75,12 +75,9 @@ const configPatchSchema = z.object({
   monthlySpendCapEnabled: z.boolean().optional(),
   monthlySpendCapCredits: z.number().int().min(0).max(1_000_000).optional(),
 
-  // Homepage hero billboard + activity ticker curation — universe addresses,
-  // in display order. Empty array clears curation back to automatic ranking.
-  featuredUniverseIds: z
-    .array(z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid universe address'))
-    .max(10)
-    .optional(),
+  // Every universe on the homepage, in display order: EVM addresses, Solana
+  // ids or off-chain `fun_…` ids. Empty array = homepage shows no universes.
+  featuredUniverseIds: z.array(docIdSchema).max(10).optional(),
 
   // Per-page featured slots — see PlatformConfig. Empty / '' = automatic pick.
   featuredDiscoverContentIds: z.array(docIdSchema).max(6).optional(),

@@ -3,7 +3,8 @@
  * Stitch project: full-bleed still + prompt, three product rows, a feature
  * player with a side list, then a landscape mosaic of universes.
  *
- * Everything shown is live catalog data (universes, wiki entries, episodes).
+ * Everything shown comes from the admin-curated universes (/admin/featured):
+ * their art, wiki entries and episodes. Nothing user-made appears on its own.
  * Signed-in users get HeroBillboard and the content rails instead.
  */
 import { useMemo, useState } from 'react';
@@ -37,29 +38,15 @@ function logline(u: EnrichedUniverse): string {
 
 const nameOf = (u: EnrichedUniverse) => u.name || u.tokenData?.name || 'Untitled universe';
 
-/** Universes with real art for the hero: admin-featured first, then by episodes. */
-function pickHeroUniverses(
-  universes: EnrichedUniverse[],
-  featuredUniverseIds: string[] = []
-): EnrichedUniverse[] {
-  const rank = new Map(featuredUniverseIds.map((id, i) => [id.toLowerCase(), i]));
-  const rankOf = (u: EnrichedUniverse) => rank.get(u.id.toLowerCase()) ?? rank.size;
-  return universes
-    .filter((u) => !!wideArt(u))
-    .sort((a, b) => rankOf(a) - rankOf(b) || (b.nodeCount || 0) - (a.nodeCount || 0))
-    .slice(0, HERO_COUNT);
-}
-
 export function VisitorLanding({
   universes,
-  featuredUniverseIds,
 }: {
+  /** Admin-curated universes, in display order. */
   universes: EnrichedUniverse[];
-  featuredUniverseIds?: string[];
 }) {
   const heroes = useMemo(
-    () => pickHeroUniverses(universes, featuredUniverseIds),
-    [universes, featuredUniverseIds]
+    () => universes.filter((u) => !!wideArt(u)).slice(0, HERO_COUNT),
+    [universes]
   );
   return (
     <>
@@ -411,14 +398,15 @@ function NowShowing({ heroes }: { heroes: EnrichedUniverse[] }) {
   const reducedMotion = usePrefersReducedMotion();
   // Same query and cache entry as the members' New Episodes row.
   const { data } = useQuery<FeedEpisode[]>({
-    queryKey: ['episodes', 'feed', 20],
-    queryFn: () => trpcClient.episodes.feed.query({ limit: 20 }) as Promise<FeedEpisode[]>,
+    queryKey: ['episodes', 'feed', 'curated', 20],
+    queryFn: () =>
+      trpcClient.episodes.feed.query({ limit: 20, curatedOnly: true }) as Promise<FeedEpisode[]>,
     staleTime: 60_000,
     retry: false,
     meta: { silent: true },
   });
 
-  // Newest episode per universe; featured universes lead.
+  // Newest episode per universe; hero universes lead.
   const episodes = useMemo(() => {
     const featured = new Set(heroes.map((u) => u.id.toLowerCase()));
     const isFeatured = (e: FeedEpisode) => (featured.has(e.universeId?.toLowerCase()) ? 1 : 0);
@@ -516,13 +504,12 @@ function UniverseMosaic({
 }) {
   const shown = useMemo(() => {
     const inHero = new Set(heroes.map((u) => u.id));
-    // Art first, then ones the hero hasn't already shown, then newest.
+    // Art first, then ones the hero hasn't already shown.
     return [...universes]
       .sort(
         (a, b) =>
           Number(!!wideArt(b)) - Number(!!wideArt(a)) ||
-          Number(inHero.has(a.id)) - Number(inHero.has(b.id)) ||
-          (b.createdAt || 0) - (a.createdAt || 0)
+          Number(inHero.has(a.id)) - Number(inHero.has(b.id))
       )
       .slice(0, MOSAIC_SPANS.length);
   }, [universes, heroes]);
@@ -540,7 +527,7 @@ function UniverseMosaic({
           to="/discover"
           className="text-sm font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
         >
-          {universes.length > shown.length ? `Browse all ${universes.length}` : 'Browse all'}
+          Browse all
         </Link>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 md:gap-5 lg:grid-cols-12">

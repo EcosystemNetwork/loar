@@ -19,6 +19,7 @@ import { captureServerEvent } from '../../lib/analytics';
 import { router, protectedProcedure, publicProcedure, adminProcedure } from '../../lib/trpc';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
+import { normalizeUniverseId } from '../../lib/universe-id';
 import { universeIdQueryKeys } from '../../lib/universe-id-keys';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
@@ -31,7 +32,14 @@ import {
   saveGenerationRecord,
 } from '../generation/generation.routes';
 import { publishToGallery } from '../../lib/gallery-publish';
-import { isUniverseCollaborator, isUniverseAdmin, getChainClient } from '../../lib/safe-admin';
+import {
+  canPublishCanon,
+  isUniverseCollaborator,
+  isUniverseAdmin,
+  getChainClient,
+} from '../../lib/safe-admin';
+import { hasScope } from '../../lib/apiKeys';
+import { getPublicFeatured } from '../../services/platformConfig';
 import { validateAgainstLaws } from '../physics/physics.handlers';
 import { runEpisodeCanonCheck, shouldBlockCanonPublish } from '../../services/canon-check';
 import { decodeEventLog, getAddress, keccak256, toBytes } from 'viem';
@@ -1118,6 +1126,65 @@ export function startScriptJobResume(): void {
   resumeTimer.unref?.();
 }
 
+/** Throws unless the caller (and, for an API key, its scopes) may change this universe's canon. */
+async function assertCanPublishCanon(
+  universeId: string,
+  user: { uid: string; address?: string; apiKeyPermissions?: string[] }
+): Promise<void> {
+  if (!hasScope(user.apiKeyPermissions, 'universes.manage')) {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: 'API key lacks required permission: universes.manage',
+    });
+  }
+  // `uid` is lowercased, which breaks case-sensitive Solana owners; prefer the wallet.
+  if (!(await canPublishCanon(universeId, user.address ?? user.uid))) {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message:
+        'Only the universe owner, or a team admin or moderator they added, can publish or edit canon episodes.',
+    });
+  }
+}
+
+/**
+ * Canon episodes of the admin-featured universes, newest first.
+ *
+ * Until Dec 2026 anyone could publish canon into a fun universe, so old canon
+ * is not proof of approval: whoever published it (`canonizedBy`, or the author
+ * on older docs) must hold canon rights. Episodes with neither come from our
+ * own backfill scripts (`episodes.create` always stamps a creator).
+ */
+async function loadCuratedEpisodes(): Promise<any[]> {
+  const { featuredUniverseIds } = await getPublicFeatured();
+  const perUniverse = await Promise.all(
+    featuredUniverseIds.map(async (universeId) => {
+      const snap = await episodesCol()
+        .where('universeId', 'in', universeIdQueryKeys(universeId))
+        .where('isCanon', '==', true)
+        .get();
+      const episodes = snap.docs.map((d) => d.data() as any);
+      const publisherOf = (e: any) => (e.canonizedBy ?? e.creatorId) as string | undefined;
+      const publishers = [
+        ...new Set(episodes.map(publisherOf).filter((uid): uid is string => !!uid)),
+      ];
+      const trusted = new Set<string>();
+      await Promise.all(
+        publishers.map(async (uid) => {
+          if (await canPublishCanon(universeId, uid)) trusted.add(uid);
+        })
+      );
+      return episodes.filter((e) => {
+        const publisher = publisherOf(e);
+        return !publisher || trusted.has(publisher);
+      });
+    })
+  );
+  return perUniverse
+    .flat()
+    .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+}
+
 // ── Router ──────────────────────────────────────────────────────────────
 
 export const episodesRouter = router({
@@ -1187,6 +1254,11 @@ export const episodesRouter = router({
       const before = doc.data()!;
       if (before.creatorId !== ctx.user.uid) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Not the episode creator' });
+      }
+      // Editing a canon episode changes canon, so authorship alone isn't enough:
+      // otherwise an approved draft could be swapped out after publishing.
+      if (before.isCanon && before.universeId) {
+        await assertCanPublishCanon(before.universeId, ctx.user);
       }
 
       const updates: Record<string, any> = { updatedAt: new Date().toISOString() };
@@ -1358,6 +1430,9 @@ export const episodesRouter = router({
          *  bursty universe (e.g. one that just backfilled dozens of episodes)
          *  doesn't drown out everyone else. Default 3. Set to 0 to disable. */
         perUniverseCap: z.number().min(0).max(50).default(3),
+        /** Landing page: only episodes from admin-featured universes, published
+         *  by someone with canon rights there. Nothing featured = empty feed. */
+        curatedOnly: z.boolean().default(false),
       })
     )
     .query(async ({ input }) => {
@@ -1366,20 +1441,23 @@ export const episodesRouter = router({
       // newest tail. 12× plus a 200 floor keeps us well under Firestore's
       // single-query budget while giving us room for ~20+ distinct universes.
       const fetchLimit = Math.min(Math.max(input.limit * 12, 200), 500);
-      const snap = await episodesCol()
-        .where('isCanon', '==', true)
-        .orderBy('createdAt', 'desc')
-        .limit(fetchLimit)
-        .get();
-
-      const episodes = snap.docs.map((d) => d.data() as any);
+      const episodes = input.curatedOnly
+        ? await loadCuratedEpisodes()
+        : (
+            await episodesCol()
+              .where('isCanon', '==', true)
+              .orderBy('createdAt', 'desc')
+              .limit(fetchLimit)
+              .get()
+          ).docs.map((d) => d.data() as any);
       if (episodes.length === 0) return [] as Array<any>;
 
       const universeIds = Array.from(
         new Set(
           episodes
-            .map((e) => (e.universeId as string | undefined)?.toLowerCase())
+            .map((e) => e.universeId as string | undefined)
             .filter((id): id is string => !!id)
+            .map(normalizeUniverseId)
         )
       );
       if (universeIds.length === 0) return [] as Array<any>;
@@ -1410,7 +1488,7 @@ export const episodesRouter = router({
       const cap = input.perUniverseCap;
       const hydrated = episodes
         .map((ep) => {
-          const universeKey = (ep.universeId as string)?.toLowerCase?.() ?? '';
+          const universeKey = normalizeUniverseId((ep.universeId as string) ?? '');
           const u = universeMap.get(universeKey);
           if (!u) return null;
           if (cap > 0) {
@@ -1444,7 +1522,7 @@ export const episodesRouter = router({
         const overflow = episodes
           .map((ep) => {
             if (seen.has(ep.id)) return null;
-            const universeKey = (ep.universeId as string)?.toLowerCase?.() ?? '';
+            const universeKey = normalizeUniverseId((ep.universeId as string) ?? '');
             const u = universeMap.get(universeKey);
             if (!u) return null;
             const firstClip = Array.isArray(ep.clips) ? ep.clips[0] : null;
@@ -1533,7 +1611,7 @@ export const episodesRouter = router({
         });
       }
 
-      const universeId = (data.universeId as string | undefined)?.toLowerCase();
+      const universeId = data.universeId && normalizeUniverseId(data.universeId as string);
       if (!universeId) {
         throw new TRPCError({
           code: 'INTERNAL_SERVER_ERROR',
@@ -1541,15 +1619,7 @@ export const episodesRouter = router({
         });
       }
 
-      const callerUid = ctx.user.uid.toLowerCase();
-      const isCreator = data.creatorId?.toLowerCase?.() === callerUid;
-      const isAdmin = await isUniverseAdmin(universeId, ctx.user.uid);
-      if (!isCreator && !isAdmin) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Only the episode creator or the universe admin can publish canon',
-        });
-      }
+      await assertCanPublishCanon(universeId, ctx.user);
 
       const universeDoc = await db.collection('cinematicUniverses').doc(universeId).get();
       if (!universeDoc.exists) {
@@ -1608,6 +1678,7 @@ export const episodesRouter = router({
         batch.update(ref, {
           isCanon: true,
           canonizedAt: now,
+          canonizedBy: ctx.user.address ?? ctx.user.uid,
           canonTipNodeId: input.canonTipNodeId ?? null,
           updatedAt: now,
         });
@@ -1716,6 +1787,7 @@ export const episodesRouter = router({
       batch.update(ref, {
         isCanon: true,
         canonizedAt: now,
+        canonizedBy: ctx.user.address ?? ctx.user.uid,
         canonTipNodeId: input.canonTipNodeId,
         canonTxHash: input.txHash,
         canonizer,

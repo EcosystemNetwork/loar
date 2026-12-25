@@ -55,9 +55,10 @@ export const API_KEY_SCOPES = {
   // Submissions land in the owner's review queue; nothing touches canon
   // until the owner approves.
   'universes.submit': 'Request access to a universe and submit assets for review',
-  // Owner side: approve submissions, grant/revoke collaborator access, and
-  // change the universe's API settings.
-  'universes.manage': 'Review submissions and manage API access for universes you own',
+  // Owner side: approve submissions, publish canon, grant/revoke collaborator
+  // access, and change the universe's API settings.
+  'universes.manage':
+    'Review submissions, publish canon and manage API access for universes you run',
   // Buy universe licenses and report royalties. LOAR never moves funds for
   // this: the key holder pays on-chain from their own wallet and passes the
   // txHash, which the server verifies against the offer price.
