@@ -63,17 +63,17 @@ See [docs/agents.md](agents.md) for full documentation.
 
 LOAR layers a VLM pipeline over generation + upload + canon to turn passive media into structured story intelligence. Full spec: [docs/prd-vlm-subsystem.md](prd-vlm-subsystem.md).
 
-| Capability                          | Router                                                                  | Notes                                                                                                     |
-| ----------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| **Video/image → canon**             | `vlm.extract.start` / `.status` / `.get`                                | Async Gemini 2.5 Pro extraction into `vlmExtractions/`. Populates `entityProposals` + `sceneIndex`.       |
-| **Entity proposal review**          | `vlm.proposals.{list,accept,reject,merge}`                              | Human-in-loop. Accept creates a real entity via existing `createEntity`.                                  |
-| **Canon consistency check**         | `vlm.canon.check` / `.getConflicts`                                     | Compares extraction vs. universe bible + entities + recent beats. Severity: info/warn/block.              |
-| **Moderation risk scoring**         | `vlm.moderation.{riskScore,batchRiskScores,requeue,overrideAutoAction}` | Feeds existing `flags` / `contentAuditLog`. High-risk optionally auto-hides.                              |
-| **Multimodal search**               | `vlm.search.query`                                                      | Lexical over `sceneIndex` tags+captions; optional text-embedding-004 behind `VLM_EMBEDDINGS=true`.        |
-| **Generation copilot**              | `vlm.copilot.{improvePrompt,extractStyleBible,scoreOutput}`             | Reference-aware prompt coaching + output scoring + moodboard → style pack.                                |
-| **Trailer / recap / SEO**           | `vlm.recap.generate`                                                    | Chapters, trailer beats, social cuts, title, SEO description, thumbnail suggestions.                      |
-| **Governance canon draft**          | `vlm.governance.{draftProposal,listDrafts}`                             | Grounded proposals with timestamps + pro/con framing; voting remains the canonical governance path.       |
-| **Editing graph / continuous film** | `VLM_GRAPH_NODES` (workflows) + `autoplay.*` (daemon)                   | Feature-flagged behind `VLM_CONTINUOUS_FILM=true`. Node primitives: Planner, Judge, Continuity, Stitcher. |
+| Capability                          | Router                                                                  | Notes                                                                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Video/image → canon**             | `vlm.extract.start` / `.status` / `.get`                                | Async Gemini 2.5 Pro extraction into `vlmExtractions/`. Populates `entityProposals` + `sceneIndex`.                            |
+| **Entity proposal review**          | `vlm.proposals.{list,accept,reject,merge}`                              | Human-in-loop. Accept creates a real entity via existing `createEntity`.                                                       |
+| **Canon consistency check**         | `vlm.canon.check` / `.getConflicts`                                     | Compares extraction vs. universe bible + entities + recent beats. Severity: info/warn/block.                                   |
+| **Moderation risk scoring**         | `vlm.moderation.{riskScore,batchRiskScores,requeue,overrideAutoAction}` | Feeds existing `flags` / `contentAuditLog`. High-risk optionally auto-hides.                                                   |
+| **Multimodal search**               | `vlm.search.query`                                                      | Lexical over `sceneIndex` tags+captions; optional embeddings (MongoDB Atlas Voyage, else Gemini) behind `VLM_EMBEDDINGS=true`. |
+| **Generation copilot**              | `vlm.copilot.{improvePrompt,extractStyleBible,scoreOutput}`             | Reference-aware prompt coaching + output scoring + moodboard → style pack.                                                     |
+| **Trailer / recap / SEO**           | `vlm.recap.generate`                                                    | Chapters, trailer beats, social cuts, title, SEO description, thumbnail suggestions.                                           |
+| **Governance canon draft**          | `vlm.governance.{draftProposal,listDrafts}`                             | Grounded proposals with timestamps + pro/con framing; voting remains the canonical governance path.                            |
+| **Editing graph / continuous film** | `VLM_GRAPH_NODES` (workflows) + `autoplay.*` (daemon)                   | Feature-flagged behind `VLM_CONTINUOUS_FILM=true`. Node primitives: Planner, Judge, Continuity, Stitcher.                      |
 
 ### Data flow
 
