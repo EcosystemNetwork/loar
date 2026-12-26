@@ -16,3 +16,6 @@ ce76696655aeec708b555c85b4e3d4fdfd27deb7:apps/mcp/test/sse-auth.test.ts:generic-
 # (tok_1234567890abcdef). Test fixture, not a credential.
 740f1ae92f3c688f3a2ef0ad1af492726a55f6ce:apps/mcp/test/tools.test.ts:generic-api-key:193
 740f1ae92f3c688f3a2ef0ad1af492726a55f6ce:apps/mcp/test/tools.test.ts:generic-api-key:204
+
+# Made-up Google-style key in the Sentry redaction test. Not a credential.
+f343ee320976817c4ba48f7f56514a5e46114acb:apps/server/src/lib/__tests__/sentry.test.ts:generic-api-key:9
