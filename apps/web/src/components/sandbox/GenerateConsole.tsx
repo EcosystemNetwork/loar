@@ -472,6 +472,15 @@ export function GenerateConsole({
       ? { url: initialImageUrl, prompt: '', mode: initialMode === 'video' ? 'animate' : 'style' }
       : null
   );
+  // Model for the attached style photo (picked by an effect or by hand). Kept
+  // apart from imageModel because photo-editing models can't run a plain
+  // prompt, so the choice must not outlive the photo. '' means Auto.
+  const [styleModel, setStyleModel] = useState<string | null>(null);
+  useEffect(() => {
+    if (!referenceImage) setStyleModel(null);
+  }, [referenceImage]);
+  const hasStyleRef = referenceImage?.mode === 'style';
+  const activeImageModel = hasStyleRef ? (styleModel ?? imageModel) : imageModel;
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [isUploadingRef, setIsUploadingRef] = useState(false);
   const [isEnhancing, setIsEnhancing] = useState(false);
@@ -1879,7 +1888,7 @@ export function GenerateConsole({
       if (effect.mode === 'video') {
         setVideoModel(videoModelFromRegistryId(effect.modelId) ?? 'seedance');
       } else {
-        setImageModel(effect.modelId);
+        setStyleModel(effect.modelId);
       }
       setActiveEffectId(effect.id);
       pendingEffectRef.current = effect;
@@ -1951,8 +1960,8 @@ export function GenerateConsole({
 
   const canGenerate = prompt.trim().length > 0;
   const imageCost = useImageCostEstimate({
-    imageModel,
-    styleRef: referenceImage?.mode === 'style',
+    imageModel: activeImageModel,
+    styleRef: hasStyleRef,
   });
   const videoCost = useVideoCostEstimate({
     videoModel,
@@ -2056,7 +2065,7 @@ export function GenerateConsole({
       for (let i = 0; i < slots; i++) {
         runImageGen(finalPrompt, {
           imageSize,
-          imageModel,
+          imageModel: activeImageModel,
           negativePrompt: negativePrompt.trim() || undefined,
           seed: variations > 1 && i > 0 ? null : seed,
           styleRefImageUrl: isStyleRef ? referenceImage!.url : undefined,
@@ -2146,7 +2155,7 @@ export function GenerateConsole({
     stylePreset,
     referenceImage,
     imageSize,
-    imageModel,
+    activeImageModel,
     negativePrompt,
     seed,
     runImageGen,
@@ -2853,7 +2862,7 @@ export function GenerateConsole({
                                 for (let i = 0; i < slots; i++) {
                                   runImageGen(finalPrompt, {
                                     imageSize,
-                                    imageModel,
+                                    imageModel: activeImageModel,
                                     negativePrompt: negativePrompt.trim() || undefined,
                                     // For variations we want each result distinct — only
                                     // fix the seed for the first one when N>1.
@@ -2968,10 +2977,10 @@ export function GenerateConsole({
                           <div className="min-w-[160px] flex-1">
                             <ModelSelector
                               type="image"
-                              value={imageModel}
-                              onChange={setImageModel}
+                              value={activeImageModel}
+                              onChange={hasStyleRef ? setStyleModel : setImageModel}
                               label="Image model"
-                              task="text_to_image"
+                              task={hasStyleRef ? 'image_to_image' : 'text_to_image'}
                               compact
                             />
                           </div>

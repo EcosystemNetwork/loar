@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { describeJob } from '../../cli/src/gpu';
 import { MODEL_FILES } from '../../cli/src/gpu-workflows';
 import { comfyArgs } from '../src/comfy';
 import { download } from '../src/download';
@@ -305,6 +306,45 @@ test('pausing frees the GPU, and every reason must clear before it resumes', asy
   assert.equal(f.stats().running, 1);
   await f.w.shutdown();
   assert.equal(f.stats().running, 0);
+});
+
+test('knows every kind of job as its own render, so it is not taken for a game', async () => {
+  const size = { width: 1024, height: 1024 };
+  const jobs = [
+    { workflow: 'wan22-5b-fast-t2v', params: { ...size, length: 121 } },
+    { workflow: 'z-image-turbo', params: size },
+    { workflow: 'ace-step-1.5', params: { seconds: 60 } },
+    { workflow: 'kokoro-82m', params: { text: 'hi' } },
+  ];
+  for (const job of jobs) {
+    for (const shared of ['', 'shared ']) {
+      const states: WorkerState[] = [];
+      let say = (_: string) => {};
+      const w = new Worker({
+        startEngine: async () => ({
+          url: 'http://x',
+          exited: new Promise<void>(() => {}),
+          stop: async () => {},
+        }),
+        runAgent: (_c, { signal, log }) => {
+          say = log;
+          return new Promise<void>((r) => signal.addEventListener('abort', () => r()));
+        },
+        onChange: (s) => states.push(s.state),
+        log: () => {},
+        onDisconnected: () => {},
+      });
+      await w.setAccount(cfg);
+      await tick(5);
+      say(shared + describeJob({ id: 'own_13cb2bfe', ...job } as never));
+      assert.equal(states.at(-1), 'rendering', job.workflow);
+      say('rendered in 20s, uploading');
+      assert.equal(states.at(-1), 'rendering', job.workflow);
+      say('clip own_13cb: done');
+      assert.equal(states.at(-1), 'waiting', job.workflow);
+      await w.shutdown();
+    }
+  }
 });
 
 test('rapid pausing never runs two engines', async () => {
