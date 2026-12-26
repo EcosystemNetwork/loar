@@ -11,7 +11,7 @@
 
 import { createHash } from 'node:crypto';
 import { db, firebaseAvailable } from './firebase';
-import { scanForCsamStrict } from '../services/fingerprint/csam-providers';
+import { csamScannerConfigured, scanForCsamStrict } from '../services/fingerprint/csam-providers';
 
 export class UploadBlockedError extends Error {
   constructor(
@@ -56,6 +56,12 @@ function scanRequired(): boolean {
   if (process.env.CSAM_SCAN_REQUIRED === 'true') return true;
   return process.env.NODE_ENV === 'production';
 }
+
+/**
+ * False when assertUploadSafe would refuse every image because no scanner is
+ * set up. Lets a caller skip work whose result could not be stored.
+ */
+export const imageUploadsPossible = (): boolean => !scanRequired() || csamScannerConfigured();
 
 export async function assertUploadSafe(args: {
   bytes: Buffer;

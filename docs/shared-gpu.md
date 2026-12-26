@@ -6,12 +6,13 @@ Members with a connected GPU can render other members' clips and be paid for it.
 
 ## Turn it on
 
-| Variable                           | Default  | Meaning                                                     |
-| ---------------------------------- | -------- | ----------------------------------------------------------- |
-| `GPU_COMMUNITY_ENABLED`            | `false`  | The switch. Restart the server after changing it            |
-| `GPU_COMMUNITY_HOST_SHARE_PERCENT` | `80`     | Host's share of each clip. LOAR keeps the rest              |
-| `GPU_COMMUNITY_PRICE_480P_USD`     | `0.0125` | Price of one clip                                           |
-| `GPU_COMMUNITY_PRICE_720P_USD`     | `0.025`  | Price of one clip. Also update `shared-wan-t2v` in registry |
+| Variable                            | Default  | Meaning                                                                                       |
+| ----------------------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `GPU_COMMUNITY_ENABLED`             | `false`  | The switch. Restart the server after changing it                                              |
+| `GPU_COMMUNITY_HOST_SHARE_PERCENT`  | `80`     | Host's share of each clip. LOAR keeps the rest                                                |
+| `GPU_COMMUNITY_PRICE_480P_USD`      | `0.0125` | Price of one clip                                                                             |
+| `GPU_COMMUNITY_PRICE_720P_USD`      | `0.025`  | Price of one clip. Also update `shared-wan-t2v` in registry                                   |
+| `GPU_COMMUNITY_STORYBOARD_SHOT_USD` | unset    | What LOAR pays a host per storyboard shot, up to `0.10`. Unset: no storyboards on shared GPUs |
 
 It also needs `REDIS_URL`, a configured CSAM scanner (without one, production
 rejects every clip), and `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` for card
@@ -83,6 +84,24 @@ id starts with `media_`.
 Not offered, because of their licences: LTX-2 (paid licence above $10M revenue),
 HunyuanVideo 1.5 (excludes the EU, UK and South Korea), Stable Audio Open.
 
+## 3D storyboards
+
+Hosts can also render boards made at `/storyboard`. They need an NVIDIA card and
+`loar gpu blender install`; ComfyUI is optional.
+
+- **LOAR pays, not the creator.** The host earns the per-shot rate for the whole
+  board, with the same 7-day hold and payout steps. The creator's price is $0.
+- **The creator picks "A member's GPU" per board.** Revisions keep the choice. The host can read
+  the scene, so boards from private universes and scenes with blocked words are
+  never sent.
+- If no host is free, LOAR's render server makes the board. If the host fails, goes offline or has not started within a minute, the server
+  takes over and the host earns nothing.
+- Every panel must be the right size and pass the content scan. Without a scanner
+  in production, no board goes to a shared GPU.
+- LOAR pays for boards that cost their creator nothing, so a host with a second
+  account could order from themselves. Vet hosts, and check for one creator behind
+  most of a host's earnings before paying.
+
 ## What hosts can control
 
 Set per GPU in **Settings → My GPU**; the server enforces them when a clip is
@@ -140,7 +159,7 @@ order ──► hold the price
 - A clip goes only to an approved host's opted-in GPU, never to its own creator's.
   A host's own clips run first.
 - If a host fails, a different host tries, up to 3 attempts in total.
-- Text prompts only. Images, cast, linked entities and private universes are
+- Clips take text prompts only. Images, cast, linked entities and private universes are
   refused, because **the host can read the prompt and keep the clip**. Creators
   are told this on the My GPU page and on the model itself.
 - Prompts pass a word filter for sexual and graphic content, and every finished

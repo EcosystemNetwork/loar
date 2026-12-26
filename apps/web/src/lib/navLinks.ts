@@ -109,6 +109,12 @@ export const studioToolGroups: StudioToolGroup[] = [
         label: 'Character Studio',
         description: 'Wiki characters to 3D: model, rig and animate.',
       },
+      {
+        to: '/storyboard',
+        label: '3D Storyboard',
+        description: 'Stage a scene in 3D and see every shot.',
+        beta: true,
+      },
       { to: '/canvas', label: 'Canvas', description: 'Node-based board for chaining generations.' },
       {
         to: '/notebook',

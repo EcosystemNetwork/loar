@@ -205,8 +205,8 @@ function Hosting({ data }: { data: Sharing }) {
       )}
       {hostStatus === 'approved' && (
         <p className="text-sm text-muted-foreground">
-          You're approved. Tick "Render other people's clips" on a GPU above and keep{' '}
-          <code>loar gpu start</code> running. Your own clips always go first.{' '}
+          You're approved. Tick "Render other people's clips and storyboards" on a GPU above and
+          keep <code>loar gpu start</code> running. Your own clips always go first.{' '}
           {data.waitingClips === 0
             ? 'No shared clips are waiting right now.'
             : `${data.waitingClips} shared ${data.waitingClips === 1 ? 'clip is' : 'clips are'} waiting right now.`}

@@ -9,8 +9,11 @@ import { MICROS, type CommunityTerms } from './money';
 import { hostSharePercent } from './community';
 
 export type SharedKind = 'image' | 'video' | 'music';
-/** Own-GPU jobs can also be voice, which never runs on a stranger's GPU. */
-export type GpuKind = SharedKind | 'voice';
+/**
+ * Jobs that are not in the studio. Voice never runs on a stranger's GPU. A storyboard
+ * does only when its creator allows it (see storyboardTerms).
+ */
+export type GpuKind = SharedKind | 'voice' | 'storyboard';
 
 export interface SharedModel {
   id: string;
@@ -76,10 +79,13 @@ export const offeredModels = (): SharedModel[] =>
 /**
  * Models that run only on the caller's own GPU. Voice stays off shared GPUs:
  * a cloned voice sample is too personal to send to a stranger's machine.
+ * Storyboards are not sold in the studio either, but /storyboard may send one to
+ * a shared GPU if its creator allows it.
  */
 export const LOCAL_MODELS = [
   { id: 'kokoro-82m', label: 'Kokoro', kind: 'voice' },
   { id: 'chatterbox', label: 'Chatterbox', kind: 'voice' },
+  { id: 'blender-storyboard', label: '3D storyboards', kind: 'storyboard' },
 ] as const satisfies readonly { id: string; label: string; kind: GpuKind }[];
 export type LocalModelId = (typeof LOCAL_MODELS)[number]['id'];
 
@@ -109,6 +115,15 @@ export interface VoiceJobParams {
   speed: number;
   exaggeration: number;
   seed: number;
+}
+/** What the agent's Blender engine reads (StoryboardParams in gpu-blender.ts). */
+export interface StoryboardJobParams {
+  /** Scene spec as JSON text: Firestore cannot store its nested arrays. */
+  specJson: string;
+  shots: number;
+  /** Panel size, so a shared GPU's uploads can be checked. The agent ignores it. */
+  width?: number;
+  height?: number;
 }
 export const fpsOfWorkflow = (id: string) => (id === 'wan21-1.3b-t2v' ? 16 : 24);
 
@@ -251,6 +266,17 @@ export function orderTerms(o: SharedOrder): CommunityTerms {
   }
   const priceMicros = Math.round(usd * MICROS);
   return { priceMicros, hostMicros: Math.floor((priceMicros * hostSharePercent()) / 100) };
+}
+
+/**
+ * What a host earns for a storyboard. LOAR pays, so the creator's price is zero.
+ * Null until GPU_COMMUNITY_STORYBOARD_SHOT_USD is set: nobody works unpaid, and
+ * LOAR never spends an amount its operator did not choose.
+ */
+export function storyboardTerms(shots: number): CommunityTerms | null {
+  const usd = Number(process.env.GPU_COMMUNITY_STORYBOARD_SHOT_USD);
+  if (!Number.isFinite(usd) || usd <= 0 || usd > 0.1) return null;
+  return { priceMicros: 0, hostMicros: Math.round(usd * MICROS) * shots };
 }
 
 /** Starting prices shown next to each model. */

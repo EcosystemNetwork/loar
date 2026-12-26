@@ -103,4 +103,6 @@ apps/indexer/generated/
 # governs the CLI upload path), so this never surfaced there.
 /docs/
 /scripts/
-/skills/
+# Contents, not the folder: the storyboard worker's image needs one skill.
+/skills/*
+!/skills/loar-blender-storyboard/
