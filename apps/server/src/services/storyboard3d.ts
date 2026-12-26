@@ -539,9 +539,10 @@ async function syncGpu(board: StoryboardDoc): Promise<StoryboardDoc> {
       return null; // the panels are what matters
     });
   }
+  const urls: Record<number, string> = job.panels;
   const panels = toPanels(
     spec,
-    spec.shots.map((_, index) => ({ index, url: job.panels[index + 1] as string }))
+    spec.shots.map((_, index) => ({ index, url: urls[index + 1] }))
   );
   return patchBoard(board, {
     status: 'completed',

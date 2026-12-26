@@ -4,8 +4,22 @@
   "lighting": "day",
   "characters": [
     { "id": "ana", "hair": "bun", "colors": { "top": "#d9a441" }, "on": "chair1" },
-    { "id": "leo", "hair": "short", "colors": { "top": "#2f6f8f" }, "position": [1.6, 0.2], "facing": "ana", "pose": "talk" },
-    { "id": "kid", "build": "child", "colors": { "top": "#5b7f4b" }, "position": [2.2, 1.7], "facing": "ana", "pose": "slump" }
+    {
+      "id": "leo",
+      "hair": "short",
+      "colors": { "top": "#2f6f8f" },
+      "position": [1.6, 0.2],
+      "facing": "ana",
+      "pose": "talk"
+    },
+    {
+      "id": "kid",
+      "build": "child",
+      "colors": { "top": "#5b7f4b" },
+      "position": [2.2, 1.7],
+      "facing": "ana",
+      "pose": "slump"
+    }
   ],
   "props": [
     { "id": "table1", "type": "table", "position": [-0.2, 0] },
@@ -15,10 +29,30 @@
   ],
   "shots": [
     { "description": "The whole room. Nobody is winning.", "framing": "wide", "seconds": 4 },
-    { "description": "Leo makes his case.", "dialogue": "It was one month.", "framing": "medium", "subjects": ["leo"] },
-    { "description": "Ana has heard it before.", "dialogue": "It was four.", "framing": "over_shoulder", "subjects": ["leo", "ana"] },
+    {
+      "description": "Leo makes his case.",
+      "dialogue": "It was one month.",
+      "framing": "medium",
+      "subjects": ["leo"]
+    },
+    {
+      "description": "Ana has heard it before.",
+      "dialogue": "It was four.",
+      "framing": "over_shoulder",
+      "subjects": ["leo", "ana"]
+    },
     { "description": "Leo's view of her.", "framing": "pov", "subjects": ["leo", "ana"] },
-    { "description": "The kid, listening.", "framing": "close_up", "subjects": ["kid"], "angle": "low", "move": "push_in" },
-    { "description": "From the ceiling, three people in three corners.", "framing": "wide", "angle": "overhead" }
+    {
+      "description": "The kid, listening.",
+      "framing": "close_up",
+      "subjects": ["kid"],
+      "angle": "low",
+      "move": "push_in"
+    },
+    {
+      "description": "From the ceiling, three people in three corners.",
+      "framing": "wide",
+      "angle": "overhead"
+    }
   ]
 }
