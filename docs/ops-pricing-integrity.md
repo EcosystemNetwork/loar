@@ -119,15 +119,16 @@ gcloud firestore databases create --region=us-central1 --project=loar-db
 
 ## Workflow schedules
 
-| Workflow          | File                                                                  | Cadence                  | Triggers issue when                                                |
+| Workflow          | File                                                                  | Cadence                  | Alerts when                                                        |
 | ----------------- | --------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------ |
 | Cost drift        | [`cost-drift.yml`](../.github/workflows/cost-drift.yml)               | Daily 13:00 UTC          | Any model's $/1k-tok (or $/call) drifts >5% (3% for bytedance/zai) |
 | Pricing staleness | [`pricing-staleness.yml`](../.github/workflows/pricing-staleness.yml) | Weekly Mondays 14:00 UTC | Any registry untouched >90 days                                    |
 | CI doc gate       | [`ci.yml`](../.github/workflows/ci.yml) (`quality` job)               | Every PR                 | Registry change not accompanied by `pnpm docs:pricing`             |
 
-Cost drift and pricing staleness both **open / update / close a single
-GitHub issue** per workflow rather than spamming a new one each run. When
-all checks pass again the issue auto-closes.
+Cost drift **opens / updates / closes a single GitHub issue**, which needs
+issues enabled on the repository. Pricing staleness **fails its run** and lists
+the stale registries on the run's summary page; it passes again when all are
+fresh.
 
 ## When each alert fires — playbook
 
@@ -151,18 +152,18 @@ stay stable but $/call would rise — confirm in the issue body's table.
 No registry change needed in that case; the metric normalizes once usage
 mix stabilizes.
 
-### Staleness issue opened
+### Staleness run failed
 
 A registry file hasn't been touched in 90+ days. Provider list prices may
 have moved without us noticing — needs human re-verification.
 
 **Process**:
 
-1. Open each provider dashboard listed in the issue.
+1. Open each provider dashboard listed on the run summary page.
 2. For each model in the stale registry, confirm the registry's
    `provider*Usd*` field matches the current list price.
 3. Patch any drift and commit. Even if no number changes, the commit bumps
-   the file's mtime → staleness clock resets → issue auto-closes on the
+   the file's mtime → staleness clock resets → the job passes on the
    next Monday run.
 
 Budget: roughly 1 hour per registry the first time, ~15 min on re-checks.
