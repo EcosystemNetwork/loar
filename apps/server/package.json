@@ -33,7 +33,7 @@
     "@metaplex-foundation/umi": "^0.9.2",
     "@metaplex-foundation/umi-bundle-defaults": "^0.9.2",
     "@metaplex-foundation/umi-web3js-adapters": "^0.9.2",
-    "@sentry/node": "^9.0.0",
+    "@sentry/node": "^10.78.2",
     "@solana/pay": "^0.2.6",
     "@solana/spl-governance": "^0.3.28",
     "@solana/spl-token": "^0.4.9",

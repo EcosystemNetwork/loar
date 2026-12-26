@@ -79,6 +79,7 @@ try {
 }
 
 import { trackPageView } from './lib/ga';
+import { reportError } from './lib/report-error';
 import { WalletProvider } from './lib/wallet-provider';
 import { Web3ModeProvider } from './lib/web3-mode';
 import { hasSession } from './lib/wallet-auth';
@@ -89,6 +90,7 @@ const router = createRouter({
   defaultPreload: 'intent',
   defaultPendingComponent: () => <Loader />,
   context: { trpc, queryClient, hasSession },
+  defaultOnCatch: (error) => reportError(error),
   Wrap: function WrapComponent({ children }: { children: React.ReactNode }) {
     return (
       <WalletProvider queryClient={queryClient}>
