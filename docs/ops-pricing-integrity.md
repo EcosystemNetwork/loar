@@ -125,21 +125,21 @@ gcloud firestore databases create --region=us-central1 --project=loar-db
 | Pricing staleness | [`pricing-staleness.yml`](../.github/workflows/pricing-staleness.yml) | Weekly Mondays 14:00 UTC | Any registry untouched >90 days                                    |
 | CI doc gate       | [`ci.yml`](../.github/workflows/ci.yml) (`quality` job)               | Every PR                 | Registry change not accompanied by `pnpm docs:pricing`             |
 
-Cost drift **opens / updates / closes a single GitHub issue**, which needs
-issues enabled on the repository. Pricing staleness **fails its run** and lists
-the stale registries on the run's summary page; it passes again when all are
-fresh.
+Cost drift and pricing staleness both **fail their run** and list what they
+found on the run's summary page. They pass again when the check is clean.
+Cost drift is skipped, and still shows as passed, until the
+`FIREBASE_SERVICE_ACCOUNT_JSON` secret is set.
 
 ## When each alert fires — playbook
 
-### Cost-drift issue opened
+### Cost-drift run failed
 
 A model's realized $/1k-tok or $/call shifted beyond threshold week-over-week.
 
 **Triage order**:
 
-1. **Is it the provider's fault?** Open the provider's pricing page (links
-   in the issue body) and compare the model's current price against the
+1. **Is it the provider's fault?** Open the provider's pricing page
+   and compare the model's current price against the
    registry. If they differ, provider changed list pricing.
 2. **Patch the registry** — update `providerInputUsdPerMtok` / `providerOutputUsdPerMtok` (or `providerCostUsd` for per-call providers).
 3. **Regenerate** — `pnpm docs:pricing && git add docs/pricing.md`.
@@ -148,7 +148,7 @@ A model's realized $/1k-tok or $/call shifted beyond threshold week-over-week.
 
 If the price didn't move at the provider, the alert is likely a behavior
 shift (a model rev produces more output tokens per call). $/1k-tok would
-stay stable but $/call would rise — confirm in the issue body's table.
+stay stable but $/call would rise — confirm in the run summary's table.
 No registry change needed in that case; the metric normalizes once usage
 mix stabilizes.
 
