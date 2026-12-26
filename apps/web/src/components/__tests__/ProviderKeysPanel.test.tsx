@@ -8,10 +8,12 @@ const mocks = vi.hoisted(() => ({
   usage: vi.fn(),
   upsertKey: vi.fn(),
   setKeyEnabled: vi.fn(),
+  flags: vi.fn(),
 }));
 
 vi.mock('@/utils/trpc', () => ({
   trpcClient: {
+    credits: { getFeatureFlags: { query: mocks.flags } },
     providers: {
       listKeys: { query: mocks.listKeys },
       usage: { query: mocks.usage },
@@ -50,6 +52,7 @@ function renderPanel() {
 describe('ProviderKeysPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.flags.mockResolvedValue({ cartesia: { voices: true } });
     mocks.usage.mockResolvedValue({
       byProvider: [{ provider: 'fal', calls: 12, byokCalls: 12, totalCredits: 0 }],
     });
@@ -110,5 +113,16 @@ describe('ProviderKeysPanel', () => {
     const fal = screen.getByText('fal.ai').closest('button') as HTMLElement;
     expect(within(fal).getByText('•••• wxyz')).toBeTruthy();
     expect(within(fal).getByText('12')).toBeTruthy();
+  });
+
+  it('hides Cartesia while it is off in the admin, unless a key is saved', async () => {
+    mocks.flags.mockResolvedValue({ cartesia: { voices: false } });
+    const { unmount } = renderPanel();
+    expect(await screen.findByText('OpenAI')).toBeInTheDocument();
+    expect(screen.queryByText('Cartesia')).toBeNull();
+    unmount();
+    mocks.listKeys.mockResolvedValue([key('cartesia')]);
+    renderPanel();
+    expect(await screen.findByText('Cartesia')).toBeInTheDocument();
   });
 });

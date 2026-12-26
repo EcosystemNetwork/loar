@@ -1,9 +1,10 @@
 /**
- * Standard (Deepgram) vs Pro Voice (ElevenLabs) routing.
+ * Standard (Deepgram), Pro Voice (ElevenLabs) and Cartesia routing.
  *
  * Default is Standard whenever a Deepgram key is available (user BYOK or
  * DEEPGRAM_API_KEY). Pro Voice stays selectable. If only one provider is
- * configured, requests fall back to that provider.
+ * configured, requests fall back to that provider. Cartesia is only used when
+ * asked for: its voice ids mean nothing to the other two, so it never falls back.
  */
 import { TRPCError } from '@trpc/server';
 import { resolveProviderKey } from '../lib/byok';
@@ -16,12 +17,16 @@ import {
   platformDeepgramKey,
   type DeepgramTtsResult,
 } from './deepgram';
+import { cartesiaService, type CartesiaDelivery } from './cartesia';
+import { assertCartesiaFeature, getCartesiaFeatures } from './cartesia-features';
+import { creditsOn, NoKeyAvailableError } from './provider-keys/dispatcher';
 import { elevenLabsService, type ElevenLabsVoiceModel } from './elevenlabs';
 
-export type VoiceTier = 'standard' | 'pro';
+export type VoiceTier = 'standard' | 'pro' | 'cartesia';
 
 export const STANDARD_TTS_MODEL_ID = 'aura-2-deepgram';
 export const PRO_TTS_MODEL_ID = 'eleven-flash-v25';
+export const CARTESIA_TTS_MODEL_ID = 'sonic-3-6-cartesia';
 export const STANDARD_STT_MODEL_ID = 'nova-3-deepgram';
 
 export interface ResolvedVoiceKey {
@@ -31,7 +36,7 @@ export interface ResolvedVoiceKey {
 
 export interface VoiceRoute {
   tier: VoiceTier;
-  provider: 'deepgram' | 'elevenlabs';
+  provider: 'deepgram' | 'elevenlabs' | 'cartesia';
   modelId: string;
   apiKey: string;
   byok: boolean;
@@ -52,23 +57,61 @@ export async function resolveElevenLabsKey(userId: string): Promise<ResolvedVoic
   return null;
 }
 
+/**
+ * The user's own key, else LOAR's when credits are on. `byok: false` means the
+ * caller must run the job through `withReservation`, which charges for it.
+ */
+export async function resolveCartesiaKey(userId: string): Promise<ResolvedVoiceKey | null> {
+  const byok = await resolveProviderKey(userId, 'cartesia');
+  if (byok) return { apiKey: byok, byok: true };
+  const platform = process.env.CARTESIA_API_KEY;
+  if (platform && creditsOn()) return { apiKey: platform, byok: false };
+  return null;
+}
+
 export async function voiceProviderAvailability(userId: string | null | undefined): Promise<{
   deepgram: boolean;
   elevenlabs: boolean;
+  cartesia: boolean;
   defaultTier: VoiceTier | null;
 }> {
   const deepgram = userId ? !!(await resolveDeepgramKey(userId)) : isDeepgramConfigured();
   const elevenlabs = userId
     ? !!(await resolveElevenLabsKey(userId))
     : !!process.env.ELEVENLABS_API_KEY;
-  const defaultTier: VoiceTier | null = deepgram ? 'standard' : elevenlabs ? 'pro' : null;
-  return { deepgram, elevenlabs, defaultTier };
+  const cartesia =
+    userId && (await getCartesiaFeatures()).voices ? !!(await resolveCartesiaKey(userId)) : false;
+  const defaultTier: VoiceTier | null = deepgram
+    ? 'standard'
+    : elevenlabs
+      ? 'pro'
+      : cartesia
+        ? 'cartesia'
+        : null;
+  return { deepgram, elevenlabs, cartesia, defaultTier };
 }
 
 export async function resolveVoiceRoute(
   userId: string,
   requestedTier: VoiceTier = 'standard'
 ): Promise<VoiceRoute> {
+  if (requestedTier === 'cartesia') {
+    await assertCartesiaFeature('voices');
+    const cartesia = await resolveCartesiaKey(userId);
+    if (!cartesia) {
+      const cause = new NoKeyAvailableError('cartesia');
+      throw new TRPCError({ code: 'FORBIDDEN', message: cause.message, cause });
+    }
+    return {
+      tier: 'cartesia',
+      provider: 'cartesia',
+      modelId: CARTESIA_TTS_MODEL_ID,
+      apiKey: cartesia.apiKey,
+      byok: cartesia.byok,
+      fallback: false,
+    };
+  }
+
   const [deepgram, elevenlabs] = await Promise.all([
     resolveDeepgramKey(userId),
     resolveElevenLabsKey(userId),
@@ -125,9 +168,14 @@ export async function resolveVoiceRoute(
   });
 }
 
+const TIER_MODEL_IDS: Record<VoiceTier, string> = {
+  standard: STANDARD_TTS_MODEL_ID,
+  pro: PRO_TTS_MODEL_ID,
+  cartesia: CARTESIA_TTS_MODEL_ID,
+};
+
 export function quoteVoiceTtsCredits(tier: VoiceTier, chars: number): number {
-  const modelId = tier === 'pro' ? PRO_TTS_MODEL_ID : STANDARD_TTS_MODEL_ID;
-  return quoteTtsCredits(modelId, chars);
+  return quoteTtsCredits(TIER_MODEL_IDS[tier], chars);
 }
 
 export function quoteVoiceSttCredits(minutes: number, byok: boolean): number {
@@ -149,6 +197,10 @@ export async function synthesizeWithRoute(opts: {
   stability?: number;
   similarityBoost?: number;
   style?: number;
+  /** Cartesia only. */
+  delivery?: CartesiaDelivery;
+  /** Cartesia only: language of the text. */
+  language?: string;
 }): Promise<{ audioBuffer: Buffer; contentType: string; modelId: string; provider: string }> {
   if (opts.route.provider === 'deepgram') {
     const model =
@@ -165,6 +217,26 @@ export async function synthesizeWithRoute(opts: {
       contentType: result.contentType,
       modelId: result.model,
       provider: 'deepgram',
+    };
+  }
+
+  if (opts.route.provider === 'cartesia') {
+    if (!opts.voiceId) {
+      throw new TRPCError({ code: 'BAD_REQUEST', message: 'Pick a Cartesia voice first' });
+    }
+    const result = await cartesiaService.textToSpeech({
+      apiKey: opts.route.apiKey,
+      text: opts.text,
+      voiceId: opts.voiceId,
+      model: getTtsModelById(opts.route.modelId)?.providerModelId,
+      language: opts.language,
+      ...opts.delivery,
+    });
+    return {
+      audioBuffer: result.audioBuffer,
+      contentType: result.contentType,
+      modelId: opts.route.modelId,
+      provider: 'cartesia',
     };
   }
 

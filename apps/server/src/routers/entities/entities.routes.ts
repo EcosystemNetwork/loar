@@ -74,23 +74,9 @@ import { isUniverseExcluded, normalizeUniverseId } from '../../lib/universe-id';
 import { universeAddressSchema as universeAddress } from '../../lib/universe-address-schema';
 import { isUniverseAdmin } from '../../lib/safe-admin';
 import { trackQuests } from '../../services/quest-tracker';
+import { assertEntityVisible } from './entity-visibility';
 
 const entityKindSchema = z.enum(ENTITY_KINDS);
-
-/**
- * Throws when the entity is missing or lives in a hidden/private universe the
- * viewer can't see. Used by every public read keyed off an entityId so they
- * can't be used to peek into private universes.
- */
-async function assertEntityVisible(entityId: string, viewerAddress?: string) {
-  const entity = await getEntity(entityId);
-  if (!entity) throw new Error('Entity not found');
-  if (entity.universeAddress) {
-    const excluded = await getExcludedUniverseIds({ viewerAddress });
-    if (isUniverseExcluded(excluded, entity.universeAddress)) throw new Error('Entity not found');
-  }
-  return entity;
-}
 
 /** Per-hour AI profile-generation cap, shared by every profile-generating procedure. */
 const PROFILE_GENERATIONS_PER_HOUR = 20;

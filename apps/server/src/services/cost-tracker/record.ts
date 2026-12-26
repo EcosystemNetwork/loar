@@ -30,6 +30,7 @@ export type CostProvider =
   | 'zai'
   | 'assemblyai'
   | 'deepgram'
+  | 'cartesia'
   | 'tripo'
   | 'minimax'
   | 'pollo'

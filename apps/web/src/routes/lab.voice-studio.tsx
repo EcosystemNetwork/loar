@@ -9,6 +9,7 @@
  *   Mix         — cross-cast a performance from one owned/licensed voice into another's timbre
  *   Script      — script-first episode dubbing (cast + generate + composite)
  *   Multi-track — pro waveform editor (wavesurfer.js)
+ *   Cartesia    — clone, accents and audio repair (each with its own admin switch)
  *   Multilingual — episode dubbing across N languages via ElevenLabs Dubbing API
  *
  * Optional ?episodeId=… query param scopes the Script + Multilingual tabs
@@ -19,6 +20,7 @@ import { useEffect, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 import {
+  AudioLines,
   Mic2,
   Library,
   UserCircle,
@@ -40,6 +42,8 @@ import { VoiceMixer } from '@/components/voice-studio/VoiceMixer';
 import { ScriptEditor } from '@/components/voice-studio/ScriptEditor';
 import { MultiTrackEditor } from '@/components/voice-studio/MultiTrackEditor';
 import { MultilingualPanel } from '@/components/voice-studio/MultilingualPanel';
+import { CartesiaStudio } from '@/components/cartesia/CartesiaStudio';
+import { useCartesiaFeatures } from '@/hooks/useCartesiaFeatures';
 import { CaptionsPanel } from '@/components/voice-studio/CaptionsPanel';
 
 const searchSchema = z.object({
@@ -55,6 +59,7 @@ const searchSchema = z.object({
       'multitrack',
       'multilingual',
       'captions',
+      'cartesia',
     ])
     .optional(),
   projectId: z.string().optional(),
@@ -67,6 +72,8 @@ export const Route = createFileRoute('/lab/voice-studio')({
 
 function VoiceStudioPage() {
   const { address } = useWalletAuth();
+  const cartesia = useCartesiaFeatures();
+  const showCartesia = cartesia.cloning || cartesia.accents || cartesia.repair;
   const { episodeId, tab: initialTab, projectId: initialProjectId } = Route.useSearch();
   const [tab, setTab] = useState<string>(initialTab ?? 'library');
   const [projectId, setProjectId] = useState<string | undefined>(initialProjectId);
@@ -100,7 +107,9 @@ function VoiceStudioPage() {
       </header>
 
       <Tabs value={tab} onValueChange={setTab} className="w-full">
-        <TabsList className="grid grid-cols-4 lg:grid-cols-9">
+        <TabsList
+          className={`grid grid-cols-4 ${showCartesia ? 'lg:grid-cols-10' : 'lg:grid-cols-9'}`}
+        >
           <TabsTrigger value="library">
             <Library className="mr-1 size-3.5" /> Library
           </TabsTrigger>
@@ -128,6 +137,11 @@ function VoiceStudioPage() {
           <TabsTrigger value="captions">
             <Captions className="mr-1 size-3.5" /> Captions
           </TabsTrigger>
+          {showCartesia && (
+            <TabsTrigger value="cartesia">
+              <AudioLines className="mr-1 size-3.5" /> Cartesia
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="library" className="mt-4">
@@ -157,6 +171,11 @@ function VoiceStudioPage() {
         <TabsContent value="captions" className="mt-4">
           <CaptionsPanel episodeId={episodeId} />
         </TabsContent>
+        {showCartesia && (
+          <TabsContent value="cartesia" className="mt-4">
+            <CartesiaStudio />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );
