@@ -58,7 +58,7 @@ This service can hand renders to [Modal](https://modal.com), which bills GPUs by
 2. On this service set `STORYBOARD_RENDERER=modal`, `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`.
 3. Deploy the Modal app again whenever `skills/loar-blender-storyboard` changes.
 
-It uses an L4 and at most 4 GPUs at once. Set `STORYBOARD_MODAL_GPU` and `STORYBOARD_MODAL_MAX` when deploying to change that, and set the same `STORYBOARD_MODAL_MAX` here. Also set a spending limit in Modal. Not yet run on Modal: check the first board's `manifest.json` names the GPU.
+It uses an L4, or an A10 or T4 when none is free (`STORYBOARD_MODAL_GPU=L4,A10,T4`), and at most 4 GPUs at once. Set `STORYBOARD_MODAL_GPU` and `STORYBOARD_MODAL_MAX` when deploying to change that, and set the same `STORYBOARD_MODAL_MAX` here. Also set a spending limit in Modal. Not yet run on Modal: check the first board's `manifest.json` names the GPU.
 
 **Size.** In the default CPU mode there is no GPU. A panel takes roughly 20 to 25 seconds on 2 vCPUs at the default quality, and more cores make it faster. `STORYBOARD_SAMPLES` trades quality for speed.
 

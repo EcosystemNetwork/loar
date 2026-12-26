@@ -64,7 +64,9 @@ def stream(command: list[str], spec: dict, samples: int):
 
 @app.function(
     image=image,
-    gpu=os.environ.get("STORYBOARD_MODAL_GPU", "L4"),
+    # In order of preference. One kind alone can be sold out for many minutes. All
+    # of these have ray tracing cores, which Blender uses; A100 and H100 do not.
+    gpu=os.environ.get("STORYBOARD_MODAL_GPU", "L4,A10,T4").split(","),
     timeout=900,
     # The spending cap: this many GPUs at most, whatever the queue looks like.
     max_containers=int(os.environ.get("STORYBOARD_MODAL_MAX", "4")),
