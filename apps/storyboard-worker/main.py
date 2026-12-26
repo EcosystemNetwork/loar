@@ -29,7 +29,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-SKILL = Path(os.environ.get("STORYBOARD_SKILL_DIR", Path(__file__).resolve().parents[2] / "skills/loar-blender-storyboard"))
+SKILL = Path(os.environ.get("STORYBOARD_SKILL_DIR") or Path(__file__).resolve().parents[2] / "skills/loar-blender-storyboard")
 sys.path.insert(0, str(SKILL / "scripts"))
 from spec import SpecError, normalize  # noqa: E402
 

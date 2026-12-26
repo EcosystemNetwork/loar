@@ -29,8 +29,8 @@ ENV STORYBOARD_SKILL_DIR=/app/skill
 RUN useradd --system --uid 10001 --create-home appuser
 USER appuser
 
-# Fail the build, not the first render, if a system library is missing.
-RUN python -c "import bpy; print('Blender', bpy.app.version_string)"
+# Fail the build, not the first render, if a system library is missing or the app cannot load.
+RUN python -c "import bpy, main; print('Blender', bpy.app.version_string)"
 
 # Railway injects PORT. One process: jobs and the queue live in memory.
 # An empty host listens on IPv4 and IPv6; Railway's private network can be IPv6 only.
