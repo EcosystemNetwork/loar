@@ -16,6 +16,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { connectGpu, startGpu, type GpuConfig } from '../../cli/src/gpu';
+import { blenderReady } from '../../cli/src/gpu-blender';
 import { clearOutput, speedTest, startComfy, type SpeedTest } from './comfy';
 import { estimate } from './earnings';
 import { GpuGate } from './gpu-gate';
@@ -23,6 +24,7 @@ import { detectMachine, gpuLoad, judge, type Machine, type Verdict } from './mac
 import { KINDS, planFor, RUNTIME_BYTES, type Kind } from './manifest';
 import { Plan, type Progress } from './progress';
 import { isInstalled, paths, setup } from './setup';
+import { addStoryboards, BLENDER_BYTES, canStoryboard } from './storyboards';
 import { canInstallNow, checkNow, installUpdate, startUpdates, type UpdateStatus } from './updates';
 import { Worker, type PauseReason, type WorkerState } from './worker';
 
@@ -110,7 +112,8 @@ let machine: Machine | null = null;
 let verdict: Verdict | null = null;
 let installed = false;
 let account: GpuConfig | null = null;
-let busy: { kind: 'setup' | 'test' | 'connect'; stop: AbortController } | null = null;
+let busy: { kind: 'setup' | 'test' | 'connect' | 'storyboards'; stop: AbortController } | null =
+  null;
 let progress: Progress | null = null;
 let connectLines: string[] = [];
 let problem: string | null = null;
@@ -150,6 +153,7 @@ const view = () => ({
   settings,
   plan: verdict?.ok ? planFor(verdict, settings.skip) : [],
   runtimeBytes: RUNTIME_BYTES,
+  storyboards: canStoryboard(machine) ? { ready: blenderReady(), bytes: BLENDER_BYTES } : null,
   estimate: settings.speed
     ? estimate(settings.speed.seconds, settings.speed.watts, settings.usdPerKwh)
     : null,
@@ -177,6 +181,9 @@ const worker = new Worker({
     log.push(`${new Date().toLocaleTimeString()}  ${line}`);
     if (log.length > 200) log.shift();
     if (/^clip \w+: done/.test(line)) clips++;
+    // Blender runs outside ComfyUI, so its progress comes from the agent's words.
+    const panel = /^panel (\d+) of (\d+)$/.exec(line);
+    if (panel && clip) clip.percent = Math.round((95 * Number(panel[1])) / Number(panel[2]));
     push();
   },
   onDisconnected: () => {
@@ -275,6 +282,18 @@ const actions: Record<string, (value: unknown) => unknown> = {
         const seconds = settings.speed?.seconds ?? 150;
         const stages = [{ id: 'test', label: 'Rendering a test clip', seconds }];
         await runTest(signal, new Plan(stages, show));
+      } finally {
+        if (!quitting) await worker.setAccount(was);
+      }
+    }),
+  /** Also repairs an install. The worker restarts after, and then offers storyboards. */
+  storyboards: () =>
+    task('storyboards', async (signal) => {
+      if (!canStoryboard(machine)) throw new Error('3D storyboards need an NVIDIA graphics card.');
+      const was = account;
+      await worker.setAccount(null);
+      try {
+        await addStoryboards(p, { signal, onProgress: show, log: (line) => log.push(line) });
       } finally {
         if (!quitting) await worker.setAccount(was);
       }

@@ -1,6 +1,6 @@
 /**
  * The same installer and worker without a window, for servers and testing.
- *   node dist/headless.cjs check | setup | test | run
+ *   node dist/headless.cjs check | setup | storyboards | test | run
  *     --data DIR  --models DIR (repeatable; an existing ComfyUI models folder)
  */
 import { existsSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { clearOutput, speedTest, startComfy } from './comfy';
 import { estimate } from './earnings';
 import { detectMachine, judge } from './machine';
 import { isInstalled, paths, setup } from './setup';
+import { addStoryboards, canStoryboard } from './storyboards';
 import { Worker } from './worker';
 
 const { values, positionals } = parseArgs({
@@ -49,6 +50,11 @@ async function main() {
         };
       })(),
     });
+    return 0;
+  }
+  if (cmd === 'storyboards') {
+    if (!canStoryboard(machine)) throw new Error('3D storyboards need an NVIDIA graphics card.');
+    await addStoryboards(p, { signal: stop.signal, onProgress: () => {}, log: say });
     return 0;
   }
   if (!(await isInstalled(p, verdict))) throw new Error('Run setup first.');
@@ -92,7 +98,7 @@ async function main() {
     await clearOutput(p, 0);
     return 0;
   }
-  throw new Error('Usage: check | setup | test | run');
+  throw new Error('Usage: check | setup | storyboards | test | run');
 }
 
 main().then(

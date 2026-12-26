@@ -536,7 +536,10 @@ async function storyboard(
     const started = Date.now();
     const { panels, sheet } = await renderStoryboard(params, dir, {
       signal,
-      onPanel: (done) => onProgress(Math.min(95, Math.round((done / params.shots) * 95))),
+      onPanel: (done) => {
+        log(`panel ${done} of ${params.shots}`);
+        onProgress(Math.min(95, Math.round((done / params.shots) * 95)));
+      },
     });
     const renderMs = Date.now() - started;
     log(`rendered in ${Math.round(renderMs / 1000)}s, uploading`);

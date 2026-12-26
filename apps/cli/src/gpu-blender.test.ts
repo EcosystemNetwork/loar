@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BLENDER_SCRIPTS } from './gpu-blender-scripts.gen.js';
-import { blenderReady, renderStoryboard } from './gpu-blender.js';
+import { blenderReady, installBlender, renderStoryboard } from './gpu-blender.js';
 import { describeJob, inspectComfy, runJob } from './gpu.js';
 
 let root: string;
@@ -93,6 +93,32 @@ describe.skipIf(process.platform === 'win32')('storyboards on this GPU', () => {
     expect((await inspectComfy(comfy.url)).workflows).not.toContain('blender-storyboard');
     writeFileSync(join(root, 'ready.json'), '{}');
     expect((await inspectComfy(comfy.url)).workflows).toContain('blender-storyboard');
+  });
+
+  it('installs with the uv it is given, and is ready only once the test panel works', async () => {
+    const uv = join(root, 'my-uv');
+    writeFileSync(uv, `#!/bin/sh\necho "$UV_CACHE_DIR $1" >> "${root}/uv-args"\n`);
+    chmodSync(uv, 0o755);
+    const install = (o = {}) =>
+      installBlender(() => {}, { uv, uvEnv: { UV_CACHE_DIR: 'cache' }, ...o });
+
+    fakePython('echo "no NVIDIA graphics card" >&2; exit 3');
+    await expect(install()).rejects.toThrow(/no NVIDIA/);
+    expect(blenderReady()).toBe(false);
+
+    fakePython(`${RENDERS}\necho '{"device": ["RTX"]}' > "$4/manifest.json"`);
+    let tested = 0;
+    await install({ onTest: () => tested++ });
+    expect([tested, blenderReady()]).toEqual([1, true]);
+    expect(readFileSync(join(root, 'uv-args'), 'utf8')).toMatch(/^cache venv\ncache pip\n/);
+
+    // Installing again and stopping halfway must not leave it marked ready.
+    fakePython('exec sleep 30');
+    const stop = new AbortController();
+    await expect(
+      install({ signal: stop.signal, onTest: () => setTimeout(() => stop.abort(), 50) })
+    ).rejects.toThrow();
+    expect(blenderReady()).toBe(false);
   });
 
   it('renders on the GPU only, never makes a .blend, and reports each panel', async () => {

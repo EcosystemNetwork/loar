@@ -115,7 +115,7 @@ async function folderBytes(dir: string): Promise<number> {
 }
 
 /** uv reports nothing we can read, so watch its cache fill up instead. */
-function watchFolder(dir: string, expected: number, on: (fraction: number) => void) {
+export function watchFolder(dir: string, expected: number, on: (fraction: number) => void) {
   let stopped = false;
   void (async () => {
     while (!stopped) {
@@ -125,6 +125,24 @@ function watchFolder(dir: string, expected: number, on: (fraction: number) => vo
     }
   })();
   return () => (stopped = true);
+}
+
+/** Keeps uv's Python and downloads inside the app's folder. */
+export const uvEnv = (p: Paths) => ({
+  UV_PYTHON_INSTALL_DIR: join(p.root, 'python'),
+  UV_CACHE_DIR: join(p.root, 'uv-cache'),
+  UV_NO_CONFIG: '1',
+});
+
+/** Puts the pinned uv at `p.uv`. */
+export async function fetchUv(p: Paths, signal: AbortSignal): Promise<void> {
+  const uv = UV_BUILDS[`${process.platform}-${process.arch}`];
+  if (!uv) throw new Error('This kind of computer is not supported.');
+  const tools = join(p.root, 'tools');
+  await mkdir(tools, { recursive: true });
+  const archive = join(tools, uv.name);
+  if (!(await verified(archive, uv, signal))) await download(uv, archive, () => {}, signal);
+  await untar(archive, tools, uv.name.endsWith('.zip') ? 0 : 1, signal);
 }
 
 export async function setup(opts: {
@@ -206,14 +224,9 @@ export async function setup(opts: {
 
   // ── Python and ComfyUI ──
   if (!runtimeReady) {
-    const uv = UV_BUILDS[`${process.platform}-${process.arch}`];
-    if (!uv) throw new Error('This kind of computer is not supported.');
     plan.report('engine', 0);
     const tools = join(p.root, 'tools');
-    await mkdir(tools, { recursive: true });
-    const archive = join(tools, uv.name);
-    if (!(await verified(archive, uv, signal))) await download(uv, archive, () => {}, signal);
-    await untar(archive, tools, uv.name.endsWith('.zip') ? 0 : 1, signal);
+    await fetchUv(p, signal);
 
     const res = await fetch(COMFY_URL, { signal });
     if (!res.ok) throw new Error(`Could not download ComfyUI (${res.status})`);
@@ -228,11 +241,7 @@ export async function setup(opts: {
     await mkdir(p.comfy, { recursive: true });
     await untar(tgz, p.comfy, 1, signal);
 
-    const env = {
-      UV_PYTHON_INSTALL_DIR: join(p.root, 'python'),
-      UV_CACHE_DIR: join(p.root, 'uv-cache'),
-      UV_NO_CONFIG: '1',
-    };
+    const env = uvEnv(p);
     const uvRun = (...args: string[]) => exec(p.uv, args, env, signal);
     const unwatch = watchFolder(env.UV_CACHE_DIR, CACHE_BYTES, (f) => plan.report('engine', f));
     try {

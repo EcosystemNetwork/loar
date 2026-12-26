@@ -28,7 +28,7 @@ Without a window (servers, testing):
 
 ```sh
 pnpm run build
-node dist/headless.cjs check|setup|test|run [--data DIR] [--models COMFY_MODELS_DIR]
+node dist/headless.cjs check|setup|storyboards|test|run [--data DIR] [--models COMFY_MODELS_DIR]
 ```
 
 ## Release
@@ -52,6 +52,9 @@ code-signing certificate, and an Apple Developer ID with notarization.
 
 - Downloads are pinned: models and `uv` by SHA-256, ComfyUI by commit, PyTorch by
   version. ComfyUI's other Python packages follow its `requirements.txt`.
+- **Add 3D storyboards** installs Blender (NVIDIA only, about 1.2 GB) into
+  `~/.loar/blender`, shared with `loar gpu blender install`, and renders a test
+  panel. The GPU offers storyboards only after that works.
 - ComfyUI listens on localhost only, with custom and API nodes off.
 - It pauses when you use the computer (on by default), when another program loads
   the graphics card, on battery, or when you ask. It can't notice a gamepad-only

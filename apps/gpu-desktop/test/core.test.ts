@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { describeJob } from '../../cli/src/gpu';
+import { kindOf, OUTPUT } from '../../cli/src/gpu-models';
 import { MODEL_FILES } from '../../cli/src/gpu-workflows';
 import { comfyArgs } from '../src/comfy';
 import { download } from '../src/download';
@@ -315,7 +316,10 @@ test('knows every kind of job as its own render, so it is not taken for a game',
     { workflow: 'z-image-turbo', params: size },
     { workflow: 'ace-step-1.5', params: { seconds: 60 } },
     { workflow: 'kokoro-82m', params: { text: 'hi' } },
+    { workflow: 'blender-storyboard', params: { shots: 3 } },
   ];
+  // A new kind must be added here, and to Worker.
+  assert.deepEqual(jobs.map((j) => kindOf(j.workflow)).sort(), Object.keys(OUTPUT).sort());
   for (const job of jobs) {
     for (const shared of ['', 'shared ']) {
       const states: WorkerState[] = [];
@@ -338,6 +342,7 @@ test('knows every kind of job as its own render, so it is not taken for a game',
       await tick(5);
       say(shared + describeJob({ id: 'own_13cb2bfe', ...job } as never));
       assert.equal(states.at(-1), 'rendering', job.workflow);
+      say('panel 1 of 3');
       say('rendered in 20s, uploading');
       assert.equal(states.at(-1), 'rendering', job.workflow);
       say('clip own_13cb: done');

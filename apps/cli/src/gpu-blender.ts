@@ -64,12 +64,18 @@ export async function blenderCard(): Promise<string | null> {
 function run(
   cmd: string,
   args: string[],
-  opts: { signal?: AbortSignal; onLine?: (s: string) => void } = {}
+  opts: {
+    signal?: AbortSignal;
+    onLine?: (s: string) => void;
+    env?: Record<string, string>;
+    /** What to call it in an error. */
+    name?: string;
+  } = {}
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...opts.env },
       signal: opts.signal,
       windowsHide: true,
     });
@@ -83,7 +89,7 @@ function run(
     child.stderr.on('data', (d: Buffer) => (err = (err + d).slice(-8000)));
     child.on('error', (e: NodeJS.ErrnoException) =>
       reject(
-        e.code === 'ENOENT' && cmd === uvPath()
+        e.code === 'ENOENT' && opts.name === 'uv'
           ? new Error('uv is not installed. Get it from https://docs.astral.sh/uv/ and try again.')
           : e
       )
@@ -91,12 +97,10 @@ function run(
     child.on('close', (code) => {
       if (code === 0) return resolve();
       const last = err.trim().split('\n').slice(-3).join(' | ');
-      reject(new Error(`${cmd === uvPath() ? 'uv' : 'Blender'} failed: ${last || `exit ${code}`}`));
+      reject(new Error(`${opts.name ?? 'Blender'} failed: ${last || `exit ${code}`}`));
     });
   });
 }
-
-const uvPath = () => process.env.LOAR_UV || 'uv';
 
 /** Written before every job, so updating the CLI also updates the engine. */
 async function writeScripts(): Promise<string> {
@@ -109,7 +113,23 @@ async function writeScripts(): Promise<string> {
   return join(dir, 'storyboard.py');
 }
 
-export async function installBlender(log: (s: string) => void): Promise<void> {
+export interface BlenderInstall {
+  /** The uv program; the desktop app brings its own. */
+  uv?: string;
+  /** Extra settings for uv. */
+  uvEnv?: Record<string, string>;
+  signal?: AbortSignal;
+  /** Called when the download is over and the test panel starts. */
+  onTest?: () => void;
+}
+
+export async function installBlender(
+  log: (s: string) => void,
+  opts: BlenderInstall = {}
+): Promise<void> {
+  const { signal } = opts;
+  const uv = (...args: string[]) =>
+    run(opts.uv ?? (process.env.LOAR_UV || 'uv'), args, { signal, env: opts.uvEnv, name: 'uv' });
   if (process.platform === 'darwin') {
     throw new Error(
       'Storyboards need an NVIDIA graphics card for now, so this Mac cannot run them.'
@@ -120,20 +140,21 @@ export async function installBlender(log: (s: string) => void): Promise<void> {
   await rm(readyFile(), { force: true });
   await mkdir(root, { recursive: true });
   await writeScripts();
-  await run(uvPath(), ['venv', '--allow-existing', '--python', PYTHON, join(root, 'venv')]);
+  await uv('venv', '--allow-existing', '--python', PYTHON, join(root, 'venv'));
   log('Downloading Blender');
-  await run(uvPath(), [
+  await uv(
     'pip',
     'install',
     '--python',
     venvPython(),
     '-r',
-    join(root, 'scripts', 'requirements.txt'),
-  ]);
+    join(root, 'scripts', 'requirements.txt')
+  );
+  opts.onTest?.();
   log('Rendering a test panel on your graphics card (the first one can take a few minutes)');
   const out = join(root, 'test');
   await rm(out, { recursive: true, force: true });
-  await renderStoryboard({ specJson: JSON.stringify(TEST_SPEC), shots: 1 }, out);
+  await renderStoryboard({ specJson: JSON.stringify(TEST_SPEC), shots: 1 }, out, { signal });
   const { device } = JSON.parse(await readFile(join(out, 'manifest.json'), 'utf8')) as {
     device: unknown;
   };

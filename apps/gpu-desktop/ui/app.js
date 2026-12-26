@@ -72,11 +72,13 @@ function working(s) {
             bar(x.step, x.percent, timeLeft(x.secondsLeft))
           )
         : el('progress', { ariaLabel: 'Getting ready' }),
-    s.busy === 'setup' &&
+    (s.busy === 'setup' || s.busy === 'storyboards') &&
       el('p', {
         className: 'soft',
         textContent:
-          'You can keep using your computer. If this stops, it picks up where it left off.',
+          s.busy === 'setup'
+            ? 'You can keep using your computer. If this stops, it picks up where it left off.'
+            : 'Other rendering waits until this is done.',
       }),
     el('div', { className: 'row' }, button('Cancel', 'cancel'))
   );
@@ -169,6 +171,29 @@ function planList(s, intro) {
         className: 'soft',
         textContent: `About ${gbText(total)} in all, including ${gbText(s.runtimeBytes ?? 0)} for the engine. Files you already have are reused.`,
       })
+  );
+}
+
+/** Blender is extra: a button to add it, or to install it again if it breaks. */
+function storyboards(s) {
+  const b = s.storyboards;
+  if (!b) return null;
+  return el(
+    'section',
+    {},
+    el('h2', { textContent: '3D storyboards' }),
+    el('p', {
+      textContent: b.ready
+        ? 'Ready. This computer can stage your scenes in Blender, one picture per shot.'
+        : `Stage your scenes in Blender, one picture per shot. Downloads about ${(b.bytes / 1e9).toFixed(1)} GB, then renders a test picture.`,
+    }),
+    el(
+      'div',
+      { className: 'row' },
+      b.ready
+        ? button('Install again', 'storyboards', 'link')
+        : button('Add 3D storyboards', 'storyboards')
+    )
   );
 }
 
@@ -320,6 +345,7 @@ function render(s) {
         )
       );
     }
+    parts.push(storyboards(s));
     parts.push(earnings(s));
     if (s.log.length) {
       const d = el(

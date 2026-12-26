@@ -63,8 +63,8 @@ started a board within 5 minutes. A board goes to another member's GPU only if i
 creator ticks that option ([shared-gpu.md](shared-gpu.md)). Your machine gets the
 scene as data, and uploads images only; the `.blend` is made on LOAR's server.
 
-Not yet run on a real card. Not on Macs, and not in the LOAR GPU desktop app's
-setup yet: use the CLI. ComfyUI is not needed for storyboards alone: without it,
+In the LOAR GPU desktop app, press **Add 3D storyboards** instead; it brings its
+own uv. Not yet run on a real card, and not on Macs. ComfyUI is not needed for storyboards alone: without it,
 `loar gpu start` takes storyboards only.
 
 ## How it works
