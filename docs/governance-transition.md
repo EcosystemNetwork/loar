@@ -137,7 +137,7 @@ TIMELOCK_ADDRESS=0x... SAFE_ADDRESS=0x... \
 
 Expected output: every configured contract shows `OK`, summary prints `MISMATCHED: 0`. A non-zero `MISMATCHED` reverts the script with the list of drifting envs.
 
-> **Re-run this periodically** (suggested: weekly CI job) to catch governance drift — e.g. a legitimate Timelock-rotation that left a stale `TIMELOCK_ADDRESS` env, or an unauthorised `OwnershipTransferred` event. See the [governance drift section of the incident response runbook](./incident-response.md#governance-drift--a-contract-is-no-longer-owned-by-the-timelock) for SEV response.
+> **Then update the weekly check.** Set `EXPECTED_OWNER` in [`check-contract-owners.mjs`](../scripts/check-contract-owners.mjs) to the Timelock address. The script covers Sepolia only, so a mainnet deployment also needs adding to it. It catches governance drift — e.g. a legitimate Timelock-rotation that left a stale `TIMELOCK_ADDRESS` env, or an unauthorised `OwnershipTransferred` event. See the [governance drift section of the incident response runbook](./incident-response.md#governance-drift--a-contract-is-no-longer-owned-by-the-timelock) for SEV response.
 
 For manual per-contract spot checks:
 
