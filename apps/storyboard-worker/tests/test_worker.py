@@ -1,0 +1,140 @@
+import json
+import sys
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from main import Renderer, create_app
+
+SECRET = "test-secret-test-secret"
+AUTH = {"Authorization": f"Bearer {SECRET}"}
+SPEC = {"title": "T", "characters": [{"id": "a"}], "shots": [{"framing": "wide"}, {"framing": "close_up", "subjects": ["a"]}]}
+
+FAKE = """
+import json, os, sys, pathlib, time
+out = pathlib.Path(sys.argv[3]); mode = {mode!r}
+assert "STORYBOARD_WORKER_SECRET" not in os.environ
+print("noise from blender", flush=True)
+if mode == "crash": sys.exit(3)
+if mode == "hang": time.sleep(60)
+for i in (1, 2):
+    (out / f"shot_{{i:02d}}.png").write_bytes(b"png"); print(json.dumps({{"progress": i, "of": 2}}), flush=True)
+(out / "storyboard.png").write_bytes(b"sheet"); (out / "scene.blend").write_bytes(b"blend")
+(out / "manifest.json").write_text(json.dumps({{"title": "T", "panels": []}}))
+"""
+
+
+def make(tmp_path, mode="ok", **env):
+    r = Renderer({"STORYBOARD_WORKER_SECRET": SECRET, **env})
+    script = tmp_path / "fake.py"
+    script.write_text(FAKE.format(mode=mode))
+    r.command = [sys.executable, str(script)]
+    return r
+
+
+def wait(c, job_id):
+    for _ in range(200):
+        j = c.get(f"/jobs/{job_id}", headers=AUTH).json()
+        if j["status"] in ("completed", "failed"):
+            return j
+        time.sleep(0.05)
+    raise AssertionError("job never finished")
+
+
+def test_refuses_to_start_without_a_secret():
+    with pytest.raises(RuntimeError):
+        Renderer({})
+
+
+def test_every_route_but_health_needs_the_secret(tmp_path):
+    with TestClient(create_app(make(tmp_path))) as c:
+        assert c.get("/health").status_code == 200
+        for method, path in (("get", "/guide"), ("post", "/validate"), ("post", "/jobs"), ("get", "/jobs/x"), ("get", "/jobs/x/files/scene.blend")):
+            assert getattr(c, method)(path).status_code == 401
+            assert getattr(c, method)(path, headers={"Authorization": "Bearer nope"}).status_code == 401
+
+
+def test_renders_and_serves_only_known_files(tmp_path):
+    with TestClient(create_app(make(tmp_path))) as c:
+        r = c.post("/jobs", headers=AUTH, json={"id": "job-00001", "spec": SPEC})
+        assert r.status_code == 202 and r.json()["total"] == 2
+        j = wait(c, "job-00001")
+        assert j["status"] == "completed" and j["done"] == 2 and j["manifest"]["title"] == "T"
+        assert c.get("/jobs/job-00001/files/shot_02.png", headers=AUTH).content == b"png"
+        for bad in ("spec.json", "..%2Fsecret", "shot_09.png"):
+            assert c.get(f"/jobs/job-00001/files/{bad}", headers=AUTH).status_code == 404
+
+
+def test_resubmitting_the_same_id_does_not_render_twice(tmp_path):
+    r = make(tmp_path)
+    with TestClient(create_app(r)) as c:
+        for _ in range(3):
+            assert c.post("/jobs", headers=AUTH, json={"id": "job-00001", "spec": SPEC}).status_code == 202
+        assert len(r.jobs) == 1
+
+
+def test_bad_specs_come_back_with_every_problem(tmp_path):
+    with TestClient(create_app(make(tmp_path))) as c:
+        bad = {"characters": [{"id": "a", "pose": "fly"}], "shots": [{"framing": "pov", "subjects": ["a"]}], "code": "import os"}
+        problems = c.post("/validate", headers=AUTH, json={"spec": bad}).json()["detail"]
+        assert len(problems) == 3
+        assert c.post("/validate", headers=AUTH, json={"spec": None}).status_code == 422
+        assert c.post("/validate", headers=AUTH, json=[1]).status_code == 400
+        assert c.post("/validate", headers=AUTH, content=b"x" * 300_000).status_code == 413
+        assert c.post("/jobs", headers=AUTH, json={"id": "../../etc", "spec": SPEC}).status_code == 400
+
+
+@pytest.mark.parametrize("mode,env,text", [("crash", {}, "failed"), ("hang", {"STORYBOARD_TIMEOUT_SECONDS": "1"}, "too long")])
+def test_failures_are_reported_and_the_queue_keeps_going(tmp_path, mode, env, text):
+    r = make(tmp_path, mode, **env)
+    with TestClient(create_app(r)) as c:
+        c.post("/jobs", headers=AUTH, json={"id": "job-00001", "spec": SPEC})
+        j = wait(c, "job-00001")
+        assert j["status"] == "failed" and text in j["error"]
+        (tmp_path / "fake.py").write_text(FAKE.format(mode="ok"))
+        c.post("/jobs", headers=AUTH, json={"id": "job-00002", "spec": SPEC})
+        assert wait(c, "job-00002")["status"] == "completed"
+
+
+def test_full_queue_is_refused_and_old_results_expire(tmp_path):
+    r = make(tmp_path, STORYBOARD_MAX_QUEUE="0")
+    with TestClient(create_app(r)) as c:
+        assert c.post("/jobs", headers=AUTH, json={"id": "job-00001", "spec": SPEC}).status_code == 429
+        r.max_queue = 5
+        c.post("/jobs", headers=AUTH, json={"id": "job-00001", "spec": SPEC})
+        wait(c, "job-00001")
+        r.ttl = -1
+        r.expire()
+        assert c.get("/jobs/job-00001", headers=AUTH).status_code == 404
+        assert not (r.root / "job-00001").exists()
+
+
+def test_guide_is_the_skill_spec_and_fits_the_llm_message_cap(tmp_path):
+    with TestClient(create_app(make(tmp_path))) as c:
+        guide = c.get("/guide", headers=AUTH).json()["guide"]
+    assert guide.startswith("# Scene spec")
+    assert len(guide) < 10_000  # the server's sanitizePrompt cuts messages here
+
+
+def test_docs_list_every_value_the_validator_accepts():
+    from main import SKILL
+    guide = (SKILL / "SPEC.md").read_text()
+    vocab = json.loads((SKILL / "scripts/vocab.json").read_text())
+    missing = [v for k, vals in vocab.items() if k != "limits" for v in vals if v not in guide]
+    assert not missing
+
+
+def test_examples_are_valid():
+    from main import SKILL, normalize
+    for f in (SKILL / "examples").glob("*.json"):
+        normalize(json.loads(f.read_text()))
+
+
+def test_blocking_carries_over_between_shots():
+    from main import normalize
+    s = normalize({"characters": [{"id": "a", "position": [0, 0]}], "props": [{"id": "c", "type": "chair"}],
+                   "shots": [{"blocking": {"a": {"pose": "walk", "move_to": [3, 0]}}}, {}, {"blocking": {"a": {"on": "c"}}}, {}]})
+    cast = [x["cast"]["a"] for x in s["shots"]]
+    assert cast[1]["position"] == [3, 0, 0] and cast[1]["move_to"] is None
+    assert cast[2]["pose"] == "sit" and cast[3]["on"] == "c"

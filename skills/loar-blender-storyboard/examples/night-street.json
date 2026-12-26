@@ -1,0 +1,19 @@
+{
+  "title": "The Last Bus",
+  "location": "street",
+  "lighting": "night",
+  "aspect": "16:9",
+  "characters": [
+    { "id": "mara", "name": "Mara", "build": "slim", "hair": "long", "colors": { "hair": "#5b2f1d", "top": "#c8553d" }, "position": [-1.2, -1.5], "facing": 0, "pose": "stand" },
+    { "id": "driver", "name": "The Driver", "build": "large", "hair": "hat", "colors": { "hair": "#22252b", "top": "#3d5a73" }, "on": "car1", "seat": 0 }
+  ],
+  "props": [{ "id": "car1", "type": "car", "position": [12, 1.8], "facing": 180, "color": "#3f6d8f" }],
+  "shots": [
+    { "description": "An empty street. Mara waits alone under the lamps.", "framing": "extreme_wide", "move": "crane_up", "seconds": 4, "subjects": ["mara"] },
+    { "description": "Headlights. A car rolls in and slows beside her.", "framing": "wide", "subjects": ["mara", "car1"], "seconds": 4, "blocking": { "car1": { "move_to": [0.6, 1.8] }, "mara": { "facing": "car1" } } },
+    { "description": "Mara does not step closer.", "dialogue": "You're not the bus.", "framing": "close_up", "subjects": ["mara"], "move": "push_in", "seconds": 3, "blocking": { "mara": { "facing": "driver", "pose": "arms_crossed" } } },
+    { "description": "Over her shoulder, the driver leans to the window.", "dialogue": "Bus isn't coming.", "framing": "over_shoulder", "subjects": ["mara", "driver"], "seconds": 3, "blocking": { "driver": { "facing": "mara" } } },
+    { "description": "She runs.", "framing": "full", "subjects": ["mara"], "move": "follow", "seconds": 3, "blocking": { "mara": { "pose": "run", "facing": 180, "move_to": [-9, -1.5] } } },
+    { "description": "From above: the car, and the long way home.", "framing": "wide", "angle": "high", "subjects": ["mara", "car1"], "seconds": 4, "blocking": { "mara": { "pose": "walk", "facing": 180, "move_to": [-10, -1.5] } } }
+  ]
+}

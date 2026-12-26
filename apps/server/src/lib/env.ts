@@ -146,6 +146,10 @@ const envSchema = z.object({
   ASSEMBLYAI_API_KEY: z.string().optional(),
   MINIMAX_API_KEY: z.string().optional(),
 
+  // ── 3D storyboards (apps/storyboard-worker) — feature is off without both ──
+  STORYBOARD_WORKER_URL: z.string().optional(),
+  STORYBOARD_WORKER_SECRET: z.string().optional(),
+
   // ── Per-call cost ceilings (USD; admin can set per modality) ────────────
   MAX_LLM_CALL_USD: z.string().optional(),
   MAX_VLM_CALL_USD: z.string().optional(),

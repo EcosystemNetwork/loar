@@ -295,6 +295,7 @@ appRouter (61+ routers, 400+ procedures)
 ├── voice                    (sub-router) — TTS, voice cloning, sound effects
 ├── audio                    (sub-router) — music generation
 ├── threed                   (sub-router) — 3D asset generation (Meshy)
+├── storyboard3d             (sub-router) — Prompt to 3D storyboard panels + .blend (apps/storyboard-worker)
 ├── characterPipeline        (sub-router) — character generation pipeline
 ├── lora                     (sub-router) — LoRA fine-tuning
 ├── lipsync                  (sub-router) — lip-sync video generation
