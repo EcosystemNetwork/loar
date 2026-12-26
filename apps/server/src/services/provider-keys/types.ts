@@ -25,7 +25,8 @@ export type ProviderId =
   | 'meshy'
   | 'tripo'
   | 'minimax'
-  | 'pollo';
+  | 'pollo'
+  | 'cartesia';
 
 export interface ProviderKeyDoc {
   /** Doc id is `${userId}_${provider}`. */

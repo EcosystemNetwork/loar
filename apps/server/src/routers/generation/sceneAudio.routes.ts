@@ -36,6 +36,11 @@ import {
   synthesizeWithRoute,
   type VoiceTier,
 } from '../../services/voice-provider';
+import { cartesiaDeliverySchema, cartesiaVoiceIdSchema } from '../../lib/cartesia-schemas';
+import type { CartesiaDelivery } from '../../services/cartesia';
+import { assertCartesiaFeature, getCartesiaFeatures } from '../../services/cartesia-features';
+import { applyPronunciations, getPronunciations } from '../../services/pronunciations';
+import { getByokProviderSet, NoKeyAvailableError } from '../../services/provider-keys';
 import { transcribeWithDeepgram } from '../../services/voice-transcribe';
 import { falService } from '../../services/fal';
 import { lipSyncService } from '../../services/lipsync';
@@ -59,6 +64,7 @@ const LIPSYNC_COST_USD = 0.05;
 const COMPOSITE_COST_USD = 0.02;
 const TTS_COST_PER_CHAR_USD = 0.00004; // eleven_v3 rate
 const DEEPGRAM_TTS_COST_PER_CHAR_USD = 0.00003; // Aura-2 rate
+const CARTESIA_TTS_COST_PER_CHAR_USD = 0.00005; // Sonic rate
 
 async function getMargins() {
   const cfg = await getPlatformConfig();
@@ -142,22 +148,76 @@ async function uploadAudioBuffer(buffer: Buffer, filename: string): Promise<stri
   return manifest.uploads[0]?.url ?? '';
 }
 
+/**
+ * Which voice service a scene uses when the caller doesn't say. Cartesia only when
+ * every speaker has a Cartesia voice (the clips are joined, so they must share one
+ * audio format) and the user has their own key; otherwise the usual default.
+ */
+async function sceneTier(
+  userId: string,
+  profiles: Array<Record<string, any> | null | undefined>
+): Promise<VoiceTier> {
+  if (profiles.length === 0 || !profiles.every((p) => p?.cartesiaVoiceId)) return 'standard';
+  if (!(await getCartesiaFeatures()).sceneVoices) return 'standard';
+  return (await getByokProviderSet(userId)).has('cartesia') ? 'cartesia' : 'standard';
+}
+
+/** The voice profiles a scene's lines use, and the tier that fits all of them. */
+async function loadDialogueVoices(
+  userId: string,
+  dialogue: Array<{ voiceProfileId: string }>
+): Promise<{ profiles: Record<string, any>; voiceTier: VoiceTier }> {
+  const ids = [...new Set(dialogue.map((d) => d.voiceProfileId))];
+  const docs = await Promise.all(ids.map((id) => voiceProfilesCol().doc(id).get()));
+  const profiles: Record<string, any> = {};
+  for (const doc of docs) {
+    if (doc.exists) profiles[doc.id] = doc.data();
+  }
+  return {
+    profiles,
+    voiceTier: await sceneTier(
+      userId,
+      ids.map((id) => profiles[id])
+    ),
+  };
+}
+
 async function synthesizeSceneLine(opts: {
   userId: string;
+  universeId: string;
   text: string;
   profile?: Record<string, any> | null;
-  voiceTier?: VoiceTier;
+  voiceTier: VoiceTier;
+  delivery?: CartesiaDelivery;
 }): Promise<{ audioBuffer: Buffer; provider: string; tier: VoiceTier; creditsHint: number }> {
-  const route = await resolveVoiceRoute(opts.userId, opts.voiceTier ?? 'standard');
+  const route = await resolveVoiceRoute(opts.userId, opts.voiceTier);
+  let text = sanitizePrompt(opts.text);
+  let voiceId = route.provider === 'elevenlabs' ? opts.profile?.voiceId : undefined;
+  let delivery: CartesiaDelivery | undefined;
+  if (route.provider === 'cartesia') {
+    voiceId = opts.profile?.cartesiaVoiceId;
+    if (!voiceId) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: `${opts.profile?.characterName ?? 'This character'} has no Cartesia voice yet`,
+      });
+    }
+    const features = await getCartesiaFeatures();
+    if (features.pronunciation) {
+      text = applyPronunciations(text, await getPronunciations(opts.universeId));
+    }
+    if (features.delivery) delivery = opts.delivery;
+  }
   const result = await synthesizeWithRoute({
     route,
-    text: sanitizePrompt(opts.text),
-    voiceId: route.provider === 'elevenlabs' ? opts.profile?.voiceId : undefined,
+    text,
+    voiceId,
     gender: opts.profile?.gender,
     elevenModelId: 'eleven_v3',
     stability: opts.profile?.stability ?? 0.5,
     similarityBoost: 0.75,
     style: opts.profile?.style ?? 0.3,
+    delivery,
   });
   return {
     audioBuffer: result.audioBuffer,
@@ -167,9 +227,14 @@ async function synthesizeSceneLine(opts: {
   };
 }
 
+const DIALOGUE_COST_PER_CHAR_USD: Record<VoiceTier, number> = {
+  standard: DEEPGRAM_TTS_COST_PER_CHAR_USD,
+  pro: TTS_COST_PER_CHAR_USD,
+  cartesia: CARTESIA_TTS_COST_PER_CHAR_USD,
+};
+
 function dialogueCostUsd(totalChars: number, tier: VoiceTier): number {
-  const rate = tier === 'pro' ? TTS_COST_PER_CHAR_USD : DEEPGRAM_TTS_COST_PER_CHAR_USD;
-  return totalChars * rate;
+  return totalChars * DIALOGUE_COST_PER_CHAR_USD[tier];
 }
 
 async function resolvedDialogueTier(
@@ -185,6 +250,8 @@ const dialogueLineSchema = z.object({
   speaker: z.string().min(1),
   text: z.string().min(1).max(5000),
   voiceProfileId: z.string().min(1),
+  /** Cartesia voices only; ignored by the others. */
+  delivery: cartesiaDeliverySchema.optional(),
 });
 
 const sceneInputSchema = z.object({
@@ -301,6 +368,66 @@ export const sceneAudioRouter = router({
     }),
 
   /**
+   * Give a character a Cartesia voice. Updates the character's profile when it has
+   * one, so its ElevenLabs voice (if any) stays available for the other tiers.
+   */
+  assignCartesiaVoice: protectedProcedure
+    .input(
+      z.object({
+        universeId: z.string().min(1),
+        characterName: z.string().min(1).max(100),
+        voiceId: cartesiaVoiceIdSchema,
+        voiceName: z.string().min(1).max(200),
+        gender: z.enum(['male', 'female', 'neutral']).optional(),
+        castMemberId: z.string().min(1).max(128).optional(),
+      })
+    )
+    .mutation(async ({ input, ctx }) => {
+      await assertCartesiaFeature('sceneVoices');
+      await assertSceneAudioWritable(input.universeId, ctx.user);
+      const snap = await voiceProfilesCol()
+        .where('universeId', '==', input.universeId)
+        .orderBy('createdAt', 'desc')
+        .get();
+      const name = input.characterName.trim().toLowerCase();
+      const existing =
+        (input.castMemberId &&
+          snap.docs.find((d) => d.data().castMemberId === input.castMemberId)) ||
+        // By name only when that profile isn't tied to another character.
+        snap.docs.find((d) => {
+          const p = d.data();
+          const linkedElsewhere = p.castMemberId && p.castMemberId !== input.castMemberId;
+          return !linkedElsewhere && String(p.characterName).trim().toLowerCase() === name;
+        });
+      const voice = { cartesiaVoiceId: input.voiceId, cartesiaVoiceName: input.voiceName };
+
+      if (existing) {
+        await existing.ref.update({
+          ...voice,
+          ...(input.castMemberId ? { castMemberId: input.castMemberId } : {}),
+          updatedAt: new Date(),
+        });
+        return { id: existing.id, ...voice };
+      }
+      const id = randomUUID();
+      await voiceProfilesCol()
+        .doc(id)
+        .set({
+          id,
+          universeId: input.universeId,
+          characterName: input.characterName.trim(),
+          voiceId: null,
+          ...voice,
+          description: `Cartesia voice: ${input.voiceName}`,
+          gender: input.gender ?? 'neutral',
+          castMemberId: input.castMemberId ?? null,
+          createdBy: ctx.user.uid,
+          createdAt: new Date(),
+        });
+      return { id, ...voice };
+    }),
+
+  /**
    * Delete a voice profile.
    */
   deleteVoiceProfile: protectedProcedure
@@ -342,6 +469,27 @@ export const sceneAudioRouter = router({
         throw new Error('Not authorized to preview this voice profile');
       }
 
+      // A profile made from a Cartesia voice has no ElevenLabs voice to play.
+      if (!profile.voiceId && profile.cartesiaVoiceId) {
+        await assertCartesiaFeature('sceneVoices');
+        if (!(await getByokProviderSet(ctx.user.uid)).has('cartesia')) {
+          const cause = new NoKeyAvailableError('cartesia');
+          throw new TRPCError({ code: 'FORBIDDEN', message: cause.message, cause });
+        }
+        const line = await synthesizeSceneLine({
+          userId: ctx.user.uid,
+          universeId: profile.universeId,
+          text: input.text,
+          profile,
+          voiceTier: 'cartesia',
+        });
+        const audioUrl = await uploadAudioBuffer(
+          line.audioBuffer,
+          `voice-preview/${input.profileId}-${Date.now()}.mp3`
+        );
+        return { audioUrl };
+      }
+
       const { resolveProviderKey } = await import('../../lib/byok');
       const apiKey = await resolveProviderKey(ctx.user.uid, 'elevenlabs');
       const result = await elevenLabsService.textToSpeech({
@@ -373,24 +521,22 @@ export const sceneAudioRouter = router({
         universeId: z.string().min(1),
         sceneId: z.string().min(1),
         dialogue: z.array(dialogueLineSchema).min(1),
-        voiceTier: z.enum(['standard', 'pro']).default('standard'),
+        /** Omitted: Cartesia when every speaker has a Cartesia voice, else Standard. */
+        voiceTier: z.enum(['standard', 'pro', 'cartesia']).optional(),
       })
     )
     .mutation(async ({ input, ctx }) => {
       await assertSceneAudioWritable(input.universeId, ctx.user);
-      // Look up voice profiles
-      const profileIds = [...new Set(input.dialogue.map((d) => d.voiceProfileId))];
-      const profileDocs = await Promise.all(
-        profileIds.map((id) => voiceProfilesCol().doc(id).get())
+      const { profiles, voiceTier: defaultTier } = await loadDialogueVoices(
+        ctx.user.uid,
+        input.dialogue
       );
-      const profiles: Record<string, any> = {};
-      for (const doc of profileDocs) {
-        if (doc.exists) profiles[doc.id] = doc.data();
-      }
 
       // Calculate cost based on total character count
       const totalChars = input.dialogue.reduce((sum, d) => sum + d.text.length, 0);
-      const routePreview = await resolveVoiceRoute(ctx.user.uid, input.voiceTier);
+      if (input.voiceTier === 'cartesia') await assertCartesiaFeature('sceneVoices');
+      const voiceTier = input.voiceTier ?? defaultTier;
+      const routePreview = await resolveVoiceRoute(ctx.user.uid, voiceTier);
       const costUsd = dialogueCostUsd(totalChars, routePreview.tier);
       const { fiatMargin } = await getMargins();
       const credits = Math.max(2, toCredits(costUsd, fiatMargin));
@@ -399,7 +545,8 @@ export const sceneAudioRouter = router({
       return withReservation(
         {
           userId: ctx.user.uid,
-          modelId: routePreview.provider === 'deepgram' ? 'aura-2-deepgram' : 'elevenlabs-dialogue',
+          modelId:
+            routePreview.provider === 'elevenlabs' ? 'elevenlabs-dialogue' : routePreview.modelId,
           provider: routePreview.provider,
           estimatedCredits: credits,
           creditsPayable: true,
@@ -419,7 +566,9 @@ export const sceneAudioRouter = router({
               userId: ctx.user.uid,
               text: line.text,
               profile,
-              voiceTier: input.voiceTier,
+              universeId: input.universeId,
+              voiceTier,
+              delivery: line.delivery,
             });
 
             audioBuffers.push(result.audioBuffer);
@@ -672,6 +821,8 @@ export const sceneAudioRouter = router({
       }
       const jobId = randomUUID();
 
+      const voices = await loadDialogueVoices(ctx.user.uid, scene.dialogue);
+
       // Estimate total credits upfront
       const { fiatMargin } = await getMargins();
       let totalCredits = 0;
@@ -689,7 +840,7 @@ export const sceneAudioRouter = router({
       // Dialogue TTS
       if (scene.dialogue.length > 0) {
         const totalChars = scene.dialogue.reduce((sum, d) => sum + d.text.length, 0);
-        const dialogueTier = await resolvedDialogueTier(ctx.user.uid);
+        const dialogueTier = await resolvedDialogueTier(ctx.user.uid, voices.voiceTier);
         totalCredits += Math.max(
           2,
           toCredits(dialogueCostUsd(totalChars, dialogueTier), fiatMargin)
@@ -725,15 +876,7 @@ export const sceneAudioRouter = router({
         // ── 1. Generate dialogue TTS ──
         let dialogueUrl: string | undefined;
         if (scene.dialogue.length > 0) {
-          const profileIds = [...new Set(scene.dialogue.map((d) => d.voiceProfileId))];
-          const profileDocs = await Promise.all(
-            profileIds.map((id) => voiceProfilesCol().doc(id).get())
-          );
-          const profiles: Record<string, any> = {};
-          for (const doc of profileDocs) {
-            if (doc.exists) profiles[doc.id] = doc.data();
-          }
-
+          const { profiles, voiceTier } = voices;
           const audioBuffers: Buffer[] = [];
           for (const line of scene.dialogue) {
             const profile = profiles[line.voiceProfileId];
@@ -747,7 +890,9 @@ export const sceneAudioRouter = router({
               userId: ctx.user.uid,
               text: line.text,
               profile,
-              voiceTier: 'standard',
+              universeId,
+              voiceTier,
+              delivery: line.delivery,
             });
             audioBuffers.push(ttsResult.audioBuffer);
             audioBuffers.push(Buffer.alloc(8820)); // gap
@@ -764,7 +909,7 @@ export const sceneAudioRouter = router({
             creditsUsed += Math.max(
               2,
               toCredits(
-                dialogueCostUsd(totalChars, await resolvedDialogueTier(ctx.user.uid)),
+                dialogueCostUsd(totalChars, await resolvedDialogueTier(ctx.user.uid, voiceTier)),
                 (await getMargins()).fiatMargin
               )
             );
@@ -935,13 +1080,14 @@ export const sceneAudioRouter = router({
           // and the frontend can layer the shared music
           const { fiatMargin } = await getMargins();
           let sceneCredits = 0;
+          const voices = await loadDialogueVoices(ctx.user.uid, scene.dialogue);
 
           if (scene.sfxDescription) sceneCredits += toCredits(SFX_COST_USD, fiatMargin);
           if (scene.musicPrompt) sceneCredits += toCredits(MUSIC_COST_USD, fiatMargin);
 
           if (scene.dialogue.length > 0) {
             const chars = scene.dialogue.reduce((s, d) => s + d.text.length, 0);
-            const dialogueTier = await resolvedDialogueTier(ctx.user.uid);
+            const dialogueTier = await resolvedDialogueTier(ctx.user.uid, voices.voiceTier);
             sceneCredits += Math.max(
               2,
               toCredits(dialogueCostUsd(chars, dialogueTier), fiatMargin)
@@ -961,15 +1107,7 @@ export const sceneAudioRouter = router({
           // Dialogue
           let dialogueUrl: string | undefined;
           if (scene.dialogue.length > 0) {
-            const profileIds = [...new Set(scene.dialogue.map((d) => d.voiceProfileId))];
-            const profileDocs = await Promise.all(
-              profileIds.map((id) => voiceProfilesCol().doc(id).get())
-            );
-            const profiles: Record<string, any> = {};
-            for (const doc of profileDocs) {
-              if (doc.exists) profiles[doc.id] = doc.data();
-            }
-
+            const { profiles, voiceTier } = voices;
             const buffers: Buffer[] = [];
             for (const line of scene.dialogue) {
               const profile = profiles[line.voiceProfileId];
@@ -980,7 +1118,9 @@ export const sceneAudioRouter = router({
                 userId: ctx.user.uid,
                 text: line.text,
                 profile,
-                voiceTier: 'standard',
+                universeId,
+                voiceTier,
+                delivery: line.delivery,
               });
               buffers.push(tts.audioBuffer);
               buffers.push(Buffer.alloc(8820));
@@ -1208,6 +1348,13 @@ export const sceneAudioRouter = router({
       const { fiatMargin } = await getMargins();
       const nodeId = randomUUID();
 
+      let dialogueProfile: Record<string, any> | undefined;
+      let voiceTier: VoiceTier = 'standard';
+      if (input.kind === 'dialogue' && input.voiceProfileId) {
+        dialogueProfile = (await voiceProfilesCol().doc(input.voiceProfileId).get()).data();
+        voiceTier = await sceneTier(ctx.user.uid, [dialogueProfile]);
+      }
+
       // Determine cost based on kind
       let costUsd: number;
       switch (input.kind) {
@@ -1222,7 +1369,7 @@ export const sceneAudioRouter = router({
           const chars = input.prompt.length;
           costUsd = Math.max(
             0.02,
-            dialogueCostUsd(chars, await resolvedDialogueTier(ctx.user.uid))
+            dialogueCostUsd(chars, await resolvedDialogueTier(ctx.user.uid, voiceTier))
           );
           break;
         }
@@ -1234,10 +1381,12 @@ export const sceneAudioRouter = router({
         {
           userId: ctx.user.uid,
           modelId: input.kind === 'music' ? input.musicModel : `sound-node-${input.kind}`,
-          provider: input.kind === 'music' ? 'fal' : 'elevenlabs',
+          provider:
+            input.kind === 'music' ? 'fal' : voiceTier === 'cartesia' ? 'cartesia' : 'elevenlabs',
           estimatedCredits: credits,
           creditsPayable: true,
-          byok: false,
+          // sceneTier only picks Cartesia when the user has their own key.
+          byok: voiceTier === 'cartesia',
           meta: { generationId: nodeId, universeId: input.universeId, kind: input.kind },
         },
         async () => {
@@ -1281,16 +1430,15 @@ export const sceneAudioRouter = router({
               if (!input.voiceProfileId) {
                 throw new Error('voiceProfileId is required for dialogue sound nodes');
               }
-              const profileDoc = await voiceProfilesCol().doc(input.voiceProfileId).get();
-              if (!profileDoc.exists) {
+              if (!dialogueProfile) {
                 throw new Error(`Voice profile ${input.voiceProfileId} not found`);
               }
-              const profile = profileDoc.data()!;
               const ttsResult = await synthesizeSceneLine({
                 userId: ctx.user.uid,
+                universeId: input.universeId,
                 text: input.prompt,
-                profile,
-                voiceTier: 'standard',
+                profile: dialogueProfile,
+                voiceTier,
               });
               audioUrl = await uploadAudioBuffer(
                 ttsResult.audioBuffer,
@@ -1374,6 +1522,12 @@ export const sceneAudioRouter = router({
 
       for (const spec of input.nodes) {
         const nodeId = randomUUID();
+        const voices = await loadDialogueVoices(
+          ctx.user.uid,
+          spec.kind === 'dialogue' && spec.voiceProfileId
+            ? [{ voiceProfileId: spec.voiceProfileId }]
+            : []
+        );
         let costUsd: number;
         switch (spec.kind) {
           case 'sfx':
@@ -1386,7 +1540,10 @@ export const sceneAudioRouter = router({
           case 'dialogue':
             costUsd = Math.max(
               0.02,
-              dialogueCostUsd(spec.prompt.length, await resolvedDialogueTier(ctx.user.uid))
+              dialogueCostUsd(
+                spec.prompt.length,
+                await resolvedDialogueTier(ctx.user.uid, voices.voiceTier)
+              )
             );
             break;
         }
@@ -1427,14 +1584,14 @@ export const sceneAudioRouter = router({
             }
             case 'dialogue': {
               if (!spec.voiceProfileId) throw new Error('voiceProfileId required for dialogue');
-              const pDoc = await voiceProfilesCol().doc(spec.voiceProfileId).get();
-              if (!pDoc.exists) throw new Error('Voice profile not found');
-              const p = pDoc.data()!;
+              const profile = voices.profiles[spec.voiceProfileId];
+              if (!profile) throw new Error('Voice profile not found');
               const tts = await synthesizeSceneLine({
                 userId: ctx.user.uid,
+                universeId: input.universeId,
                 text: spec.prompt,
-                profile: p,
-                voiceTier: 'standard',
+                profile,
+                voiceTier: voices.voiceTier,
               });
               audioUrl = await uploadAudioBuffer(
                 tts.audioBuffer,

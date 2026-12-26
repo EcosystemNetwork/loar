@@ -231,6 +231,7 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `minimax-speech-28-hd-fal` | fal | premium | medium | $25 | $33.75 | $33.75 | 4 | ✅ live |
 | `tts-1-hd` | openai | premium | medium | $30 | $40.5 | $40.5 | 5 | ✅ live |
 | `aura-2-deepgram` | deepgram | standard | medium | $30 | $40.5 | $40.5 | 5 | ✅ live |
+| `sonic-3-6-cartesia` | cartesia | premium | medium | $50 | $67.5 | $67.5 | 7 | ✅ live |
 | `playai-tts-groq` | groq | standard | high | $50 | $67.5 | $67.5 | 7 | 🔒 hidden |
 | `eleven-flash-v25` | elevenlabs | standard | medium | $103 | $139.05 | $139.05 | 14 | ✅ live |
 | `eleven-turbo-v25` | elevenlabs | standard | medium | $110 | $148.5 | $148.5 | 15 | ✅ live |
@@ -247,6 +248,7 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `whisper-large-v3-turbo-groq` | groq | standard | low | $0.000667 | $0 | $0 | 1 | ✅ live |
 | `whisper-large-v3-groq` | groq | standard | low | $0.0011 | $0 | $0 | 1 | ✅ live |
 | `gemini-2-5-flash-lite-transcribe-google` | google | draft | low | $0.0012 | $0 | $0 | 1 | ✅ live |
+| `ink-whisper-cartesia` | cartesia | standard | low | $0.0015 | $0 | $0 | 1 | ✅ live |
 | `nano-assemblyai` | assemblyai | draft | low | $0.002 | $0 | $0 | 1 | ✅ live |
 | `glm-asr-2512-zai` | zai | premium | low | $0.002 | $0 | $0 | 1 | 🚫 disabled |
 | `gemini-2-5-flash-transcribe-google` | google | standard | low | $0.0024 | $0 | $0 | 1 | ✅ live |
@@ -374,11 +376,11 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | LLM | 31 | 23 |
 | Image | 46 | 43 |
 | Video | 74 | 67 |
-| TTS | 17 | 17 |
-| Transcription | 21 | 20 |
+| TTS | 18 | 18 |
+| Transcription | 22 | 21 |
 | 3D | 21 | 21 |
 | Audio | 21 | 21 |
 | Editing | 37 | 37 |
-| **TOTAL** | **268** | **249** |
+| **TOTAL** | **270** | **251** |
 
 _End of generated document._

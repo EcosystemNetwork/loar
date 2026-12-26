@@ -81,8 +81,11 @@ Needed for AI-powered features (video generation, wiki creation, storyline gener
 | `MESHY_API_KEY`      | server | [Meshy](https://www.meshy.ai/) API key — 3D model generation                                  |
 | `ELEVENLABS_API_KEY` | server | [ElevenLabs](https://elevenlabs.io/) API key — Pro Voice TTS and voice cloning                |
 | `DEEPGRAM_API_KEY`   | server | [Deepgram](https://console.deepgram.com/) API key — Standard Aura TTS and Nova STT / captions |
+| `CARTESIA_API_KEY`   | server | [Cartesia](https://play.cartesia.ai/keys) API key — voices, for credit-paid jobs only         |
 
 The server starts without these keys but AI features will throw errors when called.
+
+Cartesia features are off until an admin turns them on in `/admin/ops` (one switch per feature, plus a master switch).
 
 ### Payments (Optional)
 

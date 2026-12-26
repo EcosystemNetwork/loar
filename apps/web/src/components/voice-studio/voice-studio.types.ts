@@ -111,7 +111,8 @@ export interface MultilingualDubJob {
   sourceVideoUrl: string;
   sourceLang?: string | null;
   targetLang: string;
-  elevenLabsDubbingId: string;
+  /** Null for Cartesia dubs. */
+  elevenLabsDubbingId: string | null;
   durationSec: number;
   status: 'dubbing' | 'complete' | 'failed';
   creditsCharged: number;

@@ -66,6 +66,7 @@ import { portfolioRouter } from './portfolio/portfolio.routes';
 import { mediaRouter } from './media/media.routes';
 import { voiceRouter } from './generation/voice.routes';
 import { ttsRouter } from './generation/tts.routes';
+import { cartesiaRouter } from './generation/cartesia.routes';
 import { threedRouter } from './generation/threed.routes';
 import { tripoRouter } from './generation/tripo.routes';
 import { worldSetsRouter } from './world/worldSets.routes';
@@ -205,6 +206,7 @@ export const appRouter = router({
   image: imageRouter,
   voice: voiceRouter,
   tts: ttsRouter,
+  cartesia: cartesiaRouter,
   audio: audioRouter,
   threed: threedRouter,
   tripo: tripoRouter,

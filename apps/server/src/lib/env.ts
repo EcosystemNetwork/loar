@@ -140,6 +140,7 @@ const envSchema = z.object({
   GROQ_API_KEY: z.string().optional(),
   TRIPO_API_KEY: z.string().optional(),
   DEEPGRAM_API_KEY: z.string().optional(),
+  CARTESIA_API_KEY: z.string().optional(),
   DEEPGRAM_SERVER_API_KEY: z.string().optional(),
   DEEPGRAM_TTS_MODEL: z.string().optional(),
   DEEPGRAM_STT_MODEL: z.string().optional(),

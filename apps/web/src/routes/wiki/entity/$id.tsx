@@ -14,6 +14,7 @@ import { createFileRoute, Link, useNavigate, useSearch } from '@tanstack/react-r
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
 import { z } from 'zod';
+import { useWalletAuth } from '@/lib/wallet-auth';
 import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
 import { toast } from 'sonner';
 import { UserText } from '@/components/user-text';
@@ -71,6 +72,7 @@ import { MusicGenerationPanel } from '@/components/MusicGenerationPanel';
 import { MintContentDialog } from '@/components/MintContentDialog';
 import { CollaborativeEntityEditor } from '@/components/collaboration/CollaborativeEntityEditor';
 import { VoiceProfileCard } from '@/components/VoiceProfileCard';
+import { CharacterVoiceTools } from '@/components/cartesia/CharacterVoiceTools';
 import { ReferenceBundleEditor } from '@/components/ReferenceBundleEditor';
 import { CanonStylePackToggle } from '@/components/CanonStylePackToggle';
 import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
@@ -677,6 +679,7 @@ function EntityPage() {
   const { id } = Route.useParams();
   const { universe: routeUniverse } = useSearch({ from: '/wiki/entity/$id' });
   const { address } = useAccount();
+  const { isAuthenticated } = useWalletAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [generating, setGenerating] = useState(false);
@@ -1248,6 +1251,15 @@ function EntityPage() {
               entityDescription={entity.description || ''}
               universeId={entity.universeAddress || null}
               isOwner={isOwner}
+            />
+
+            <CharacterVoiceTools
+              entityId={id}
+              entityName={entity.name}
+              entityKind={entity.kind}
+              universeId={entity.universeAddress || null}
+              isOwner={isOwner}
+              signedIn={isAuthenticated}
             />
 
             {/* Reference bundle — character identity lock + multi-reference editing */}

@@ -26,6 +26,7 @@ import {
   openaiGpt4oTranscribeDiarizeBackend,
   openaiWhisper1Backend,
 } from './openai';
+import { cartesiaInkBackend } from './cartesia';
 import { zaiGlmAsrBackend } from './zai';
 import {
   geminiFlashTranscribeBackend,
@@ -51,6 +52,7 @@ const BACKENDS: Record<string, CaptionBackend> = {
   [openaiGpt4oMiniTranscribeBackend.modelId]: openaiGpt4oMiniTranscribeBackend,
   [openaiGpt4oTranscribeDiarizeBackend.modelId]: openaiGpt4oTranscribeDiarizeBackend,
   [openaiWhisper1Backend.modelId]: openaiWhisper1Backend,
+  [cartesiaInkBackend.modelId]: cartesiaInkBackend,
   [zaiGlmAsrBackend.modelId]: zaiGlmAsrBackend,
   [geminiFlashTranscribeBackend.modelId]: geminiFlashTranscribeBackend,
   [geminiProTranscribeBackend.modelId]: geminiProTranscribeBackend,

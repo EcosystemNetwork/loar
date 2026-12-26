@@ -25,6 +25,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { trpcClient } from '@/utils/trpc';
+import { useCartesiaFeatures } from '@/hooks/useCartesiaFeatures';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -85,7 +86,13 @@ export function ProviderKeysPanel({ onAgentKeysClick }: { onAgentKeysClick?: () 
     () => new Map<string, UsageRow>((usage?.byProvider ?? []).map((u) => [u.provider, u])),
     [usage]
   );
-  const summary = useMemo(() => summarizeKeys(keys), [keys]);
+  // Off in the admin and no key saved: nothing on LOAR would use a Cartesia key.
+  const { voices: cartesiaOn } = useCartesiaFeatures();
+  const hideCartesia = !cartesiaOn && !byProvider.has('cartesia');
+  const summary = useMemo(
+    () => summarizeKeys(keys, hideCartesia ? ['cartesia'] : []),
+    [keys, hideCartesia]
+  );
   const needsAttention = summary.rejected + summary.disabled;
 
   const query = search.trim().toLowerCase();
@@ -96,12 +103,13 @@ export function ProviderKeysPanel({ onAgentKeysClick }: { onAgentKeysClick?: () 
         providers: (Object.keys(PROVIDER_META) as Provider[]).filter((id) => {
           const meta = PROVIDER_META[id];
           if (meta.category !== cat.id) return false;
+          if (id === 'cartesia' && hideCartesia) return false;
           if (!matchesKeyFilter(byProvider.get(id), filter)) return false;
           if (!query) return true;
           return `${meta.label} ${id} ${meta.blurb}`.toLowerCase().includes(query);
         }),
       })).filter((g) => g.providers.length > 0),
-    [byProvider, filter, query]
+    [byProvider, filter, query, hideCartesia]
   );
   const visibleCount = groups.reduce((n, g) => n + g.providers.length, 0);
 

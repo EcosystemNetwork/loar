@@ -35,6 +35,7 @@ import {
   BYOK_ROUTING_FEE_CREDITS,
 } from '../../services/transcription-models';
 import { reserve, reconcile, cancel } from '../../services/credits';
+import { assertCartesiaFeature } from '../../services/cartesia-features';
 import { getBackend } from '../../services/captions-backend';
 import { resolveProviderKey } from '../../services/provider-keys';
 import { translateCaptions, supportedTranslationLanguages } from '../../services/caption-translate';
@@ -132,6 +133,8 @@ export const captionsRouter = router({
           message: `Unknown or disabled transcription model: ${modelId}`,
         });
       }
+
+      if (model.provider === 'cartesia') await assertCartesiaFeature('captions');
 
       const captionProjectId = input.projectId ?? randomUUID();
       const startTime = Date.now();

@@ -161,6 +161,38 @@ const DEEPGRAM_AURA2_VOICES: TtsVoicePreset[] = [
   { id: 'aura-2-nestor-es', name: 'Nestor', language: 'es', gender: 'male' },
 ];
 
+// Voices Cartesia recommends for Sonic 3.6; the full catalog is fetched at
+// runtime with the caller's key (voice.listVoices, tier 'cartesia').
+const CARTESIA_VOICES: TtsVoicePreset[] = [
+  {
+    id: 'db6b0ed5-d5d3-463d-ae85-518a07d3c2b4',
+    name: 'Skylar',
+    language: 'multi',
+    gender: 'female',
+  },
+  { id: '47c38ca4-5f35-497b-b1a3-415245fb35e1', name: 'Daniel', language: 'multi', gender: 'male' },
+  {
+    id: '9626c31c-bec5-4cca-baa8-f8ba9e84c8bc',
+    name: 'Jacqueline',
+    language: 'multi',
+    gender: 'female',
+  },
+  {
+    id: '62ae83ad-4f6a-430b-af41-a9bede9286ca',
+    name: 'Gemma',
+    language: 'multi',
+    gender: 'female',
+    style: 'British',
+  },
+  {
+    id: 'ef191366-f52f-447a-a398-ed8c0f2943a1',
+    name: 'Archie',
+    language: 'multi',
+    gender: 'male',
+    style: 'British',
+  },
+];
+
 export const TTS_MODELS: TtsModelConfig[] = [
   // ── ElevenLabs (direct, BYOK preferred) ──────────────────────────────
   {
@@ -398,6 +430,85 @@ export const TTS_MODELS: TtsModelConfig[] = [
     serverPoolAvailable: true,
     tags: ['tts', 'deepgram', 'aura', 'realtime', 'voice-agent'],
     bestFor: 'Voice-agent + realtime use cases with deep voice library',
+  },
+
+  // ── Cartesia Sonic ───────────────────────────────────────────────────
+  {
+    id: 'sonic-3-6-cartesia',
+    provider: 'cartesia',
+    displayName: 'Cartesia Sonic 3.6',
+    shortDescription: 'Expressive speech in 44 languages, including your own cloned voices',
+    providerModelId: 'sonic-3.6',
+    firstAudioLatencyMs: 0,
+    maxChars: 10000, // LOAR's own request cap; Cartesia documents no limit
+    supportedFormats: ['mp3', 'wav', 'pcm'],
+    supportedLanguages: [
+      'en',
+      'fr',
+      'de',
+      'es',
+      'pt',
+      'zh',
+      'ja',
+      'hi',
+      'it',
+      'ko',
+      'nl',
+      'pl',
+      'ru',
+      'sv',
+      'tr',
+      'tl',
+      'bg',
+      'ro',
+      'ar',
+      'cs',
+      'el',
+      'fi',
+      'hr',
+      'ms',
+      'sk',
+      'da',
+      'ta',
+      'uk',
+      'hu',
+      'no',
+      'vi',
+      'bn',
+      'th',
+      'he',
+      'ka',
+      'id',
+      'te',
+      'gu',
+      'kn',
+      'ml',
+      'mr',
+      'pa',
+      'or',
+      'ur',
+    ],
+    // Listed voices are defaults, not the whole catalog.
+    voices: CARTESIA_VOICES,
+    supportsVoiceClone: true,
+    supportsStyleSteer: false,
+    supportsStreaming: true,
+    qualityTier: 'premium',
+    speedTier: 'fast',
+    priceTier: 'medium',
+    // 1 credit per character. $50/Mchar is the Pro plan ($5 for 100K credits);
+    // Startup and Scale work out cheaper, at about $39 and $37.
+    providerCostUsdPerMillionChars: 50,
+    fiatPriceUsdPerMillionChars: withFiatMargin(50),
+    loarPriceUsdPerMillionChars: withLoarMargin(50),
+    creditCostPer1kChars: usdToCreditsPer1k(50),
+    lastVerified: '2026-12-26',
+    isEnabled: true,
+    isVisibleToUsers: true,
+    allowedPlans: [],
+    serverPoolAvailable: true,
+    tags: ['tts', 'cartesia', 'sonic', 'multilingual', 'realtime'],
+    bestFor: 'Expressive multilingual dialogue at about half the price of ElevenLabs Flash',
   },
 
   // ── Groq TTS ──────────────────────────────────────────────────────────

@@ -28,6 +28,7 @@ const ALL_PROVIDERS: Provider[] = [
   'pollo',
   'assemblyai',
   'deepgram',
+  'cartesia',
   'groq',
 ];
 
