@@ -6,17 +6,21 @@
  * guide shown to the LLM is served by the worker, so the prompt, the validator
  * and the renderer always come from the same version.
  *
- * Panels are rendered on the creator's own GPU when one is online with Blender
- * set up (`loar gpu blender install`). Otherwise, if the creator allows it, on
- * another member's shared GPU, whose owner LOAR pays per shot. Otherwise on the
- * worker. A GPU that goes quiet or fails hands the board to the worker. The .blend
+ * The creator picks who makes the panels (RENDER_WITH):
+ *   auto            their own GPU if it is online with Blender set up, else the worker
+ *   cloud           the worker: LOAR's CPU, or GPUs rented by the second on Modal
+ *   shared          another member's GPU, whose owner LOAR pays per shot, else the worker
+ *   google, openai  a frontier image API on the creator's key (storyboard-frontier.ts)
+ * A GPU that goes quiet or fails hands the board to the worker. The .blend
  * always comes from the worker: Blender files can hold scripts, so none is
  * accepted from a GPU.
  *
- * Jobs live on the worker, keyed by the storyboard's own id. Nothing here runs
- * in the background: `syncStoryboard` moves a board forward when it is read, so
- * a redeploy of this server never strands a render.
+ * Jobs live on the worker, keyed by the storyboard's own id. `syncStoryboard`
+ * moves a board forward when it is read, so a redeploy of this server never
+ * strands a render. Frontier panels are drawn in the background here, one by one;
+ * after a restart the next read carries on from the last one saved.
  */
+import { randomUUID } from 'node:crypto';
 import { db } from '../lib/firebase';
 import { dispatchLlm, type LlmMessage } from './llm-models/dispatch';
 import { isAdminAddress } from '../lib/trpc';
@@ -32,11 +36,22 @@ import {
 import { hasUsableByokKey } from './provider-keys/dispatcher';
 import { NoKeyAvailableError } from './provider-keys/types';
 import { getStorageManager } from './storage';
+import {
+  drawPanel,
+  FRONTIER,
+  isFrontier,
+  PANEL_MAX_MS,
+  type FrontierId,
+} from './storyboard-frontier';
 
 export type StoryboardStatus = 'queued' | 'running' | 'saving' | 'completed' | 'failed';
 
-/** `gpu` is the creator's own; `shared` belongs to another member. */
-export type StoryboardRenderer = 'gpu' | 'shared' | 'worker';
+/** What the creator can ask for. */
+export const RENDER_WITH = ['auto', 'cloud', 'shared', 'google', 'openai'] as const;
+export type RenderWith = (typeof RENDER_WITH)[number];
+
+/** Who is making it. `gpu` is the creator's own; `shared` belongs to another member. */
+export type StoryboardRenderer = 'gpu' | 'shared' | 'worker' | FrontierId;
 
 export interface StoryboardPanel {
   imageUrl: string;
@@ -57,8 +72,11 @@ export interface StoryboardDoc {
   status: StoryboardStatus;
   /** Where the panels are made. Boards from before own-GPU rendering have none. */
   renderer?: StoryboardRenderer;
-  /** The creator lets other members' GPUs render this board and its revisions. */
-  allowShared?: boolean;
+  /** What the creator picked. Revisions keep it. */
+  renderWith?: RenderWith;
+  /** Frontier boards: who is drawing, and until when that claim holds. */
+  drawingBy?: string;
+  drawingUntil?: Date;
   /** Scene spec as JSON text: Firestore cannot store nested arrays. */
   specJson: string;
   shotCount: number;
@@ -327,27 +345,32 @@ async function submitToGpu(id: string, uid: string, spec: SceneSpec, shared: boo
   });
 }
 
-/**
- * Queue a render: the creator's own GPU if it can take it now, then a shared one
- * if they allow that, else the worker.
- */
+/** Queue a render with what the creator picked, or on the worker if that GPU can't take it. */
 export async function submitRender(
   id: string,
   uid: string,
   spec: SceneSpec,
-  opts: { allowShared?: boolean; universeId?: string | null } = {}
+  opts: { renderWith?: RenderWith; universeId?: string | null } = {}
 ): Promise<StoryboardRenderer> {
+  const pick = opts.renderWith ?? 'auto';
+  if (isFrontier(pick)) {
+    // The staged scene is still worth having; the board does not depend on it.
+    await submitToWorker(blendJobId(id), spec, 'blend').catch((err) =>
+      console.warn(`[storyboard3d] no .blend for ${id}:`, (err as Error).message)
+    );
+    return pick;
+  }
   try {
     // Without a content scanner, production refuses images from any GPU but an admin's own.
     const accepted = imageUploadsPossible() || isAdminAddress(uid);
-    if (accepted && (await gpuStore().hasOnlineAgent(uid, GPU_WORKFLOW))) {
+    if (pick === 'auto' && accepted && (await gpuStore().hasOnlineAgent(uid, GPU_WORKFLOW))) {
       await submitToGpu(id, uid, spec, false);
       return 'gpu';
     }
   } catch (err) {
     console.warn(`[storyboard3d] own GPU could not take ${id}:`, err);
   }
-  if (opts.allowShared && sharedStoryboardsEnabled()) {
+  if (pick === 'shared' && sharedStoryboardsEnabled()) {
     try {
       // The host can read the scene, so private universes and blocked words stay here.
       await assertShareable(db!, {
@@ -529,10 +552,113 @@ async function syncGpu(board: StoryboardDoc): Promise<StoryboardDoc> {
   });
 }
 
+// ── Frontier image APIs ──────────────────────────────────────────────────
+
+/** Refuse early, before a plan is made, when the creator has no key for their pick. */
+export async function assertCanRender(uid: string, pick: RenderWith): Promise<void> {
+  if (!isFrontier(pick) || (await hasUsableByokKey(uid, pick))) return;
+  const company = pick === 'google' ? 'Google AI' : 'OpenAI';
+  throw new NoKeyAvailableError(
+    pick,
+    `Add your ${company} key at /settings/api-keys to draw with ${FRONTIER[pick].label}, or pick another way to render.`
+  );
+}
+
+const drawClaim = (by: string) => ({
+  drawingBy: by,
+  drawingUntil: new Date(Date.now() + PANEL_MAX_MS),
+});
+
+/** Start drawing, or carry on after a restart, unless somebody already is. */
+async function syncFrontier(board: StoryboardDoc, id: FrontierId): Promise<StoryboardDoc> {
+  const ref = storyboardsCol().doc(board.id);
+  const by = randomUUID();
+  const claimed = await db!.runTransaction(async (tx) => {
+    const d = (await tx.get(ref)).data() as StoryboardDoc | undefined;
+    if (!d || d.status === 'completed' || d.status === 'failed') return null;
+    if (millis(d.drawingUntil) > Date.now()) return null;
+    const next = { status: 'running' as const, ...drawClaim(by), updatedAt: new Date() };
+    tx.update(ref, next);
+    return { ...d, ...next };
+  });
+  if (!claimed) return board;
+  void drawBoard(claimed, id, by).catch((err) =>
+    console.error(`[storyboard3d] drawing ${board.id} stopped:`, err)
+  );
+  return claimed;
+}
+
+/** Draw every panel that is missing, saving each as it lands. */
+async function drawBoard(board: StoryboardDoc, id: FrontierId, by: string): Promise<void> {
+  const spec = JSON.parse(board.specJson) as SceneSpec;
+  const ref = storyboardsCol().doc(board.id);
+  /** False once the board is deleted or somebody else took over. */
+  const save = (patch: Partial<StoryboardDoc>) =>
+    db!.runTransaction(async (tx) => {
+      const d = (await tx.get(ref)).data() as StoryboardDoc | undefined;
+      if (d?.drawingBy !== by || d.status !== 'running') return false;
+      tx.update(ref, { ...patch, updatedAt: new Date() });
+      return true;
+    });
+
+  const panels = [...board.panels];
+  let first: Buffer | undefined;
+  if (panels[0]) {
+    const { safeFetch } = await import('../lib/url-validator');
+    const res = await safeFetch(panels[0].imageUrl).catch(() => null);
+    if (res?.ok) first = Buffer.from(new Uint8Array(await res.arrayBuffer()));
+  }
+  for (let index = panels.length; index < spec.shots.length; index++) {
+    try {
+      const { png, prompt } = await drawPanel({
+        id,
+        userId: board.userId,
+        spec,
+        index,
+        size: PANEL_SIZES[String(spec.aspect ?? '16:9')],
+        reference: first,
+      });
+      first ??= png;
+      const name = `storyboard-${board.id}-shot-${index + 1}.png`;
+      const { signWithProvenance } = await import('./provenance');
+      const signed = await signWithProvenance(png, name, {
+        model: FRONTIER[id].model,
+        prompt,
+        generatedAt: new Date().toISOString(),
+        mimeType: 'image/png',
+      });
+      const manifest = await getStorageManager().upload(signed, name, 'image/png', board.userId);
+      const url = manifest.uploads.find((u) => u.url)?.url;
+      if (!url) throw new Error('storage returned no URL');
+      panels.push(...toPanels(spec, [{ index, url }]));
+    } catch (err) {
+      console.error(`[storyboard3d] ${id} shot ${index + 1} of ${board.id} failed`);
+      await save({
+        status: 'failed',
+        error:
+          err instanceof NoKeyAvailableError
+            ? err.message
+            : `${FRONTIER[id].label} could not draw shot ${index + 1}. Check the limits on your key, reword the scene, or pick another way to render.`,
+      });
+      return;
+    }
+    if (!(await save({ panels: [...panels], done: panels.length, ...drawClaim(by) }))) return;
+  }
+  const blendUrl = await saveFile(
+    board.id,
+    'scene.blend',
+    'application/x-blender',
+    board.userId,
+    blendJobId(board.id)
+  ).catch(() => null); // the panels are what matters
+  await save({ status: 'completed', blendUrl });
+}
+
 /** Bring a board up to date with whatever is rendering it, and return it. */
 export async function syncStoryboard(board: StoryboardDoc): Promise<StoryboardDoc> {
   if (board.status === 'completed' || board.status === 'failed') return board;
   if (onGpu(board)) return syncGpu(board);
+  if (isFrontier(board.renderer)) return syncFrontier(board, board.renderer);
   const ref = storyboardsCol().doc(board.id);
   const save = (patch: Partial<StoryboardDoc>) => patchBoard(board, patch);
 

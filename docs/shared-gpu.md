@@ -91,11 +91,10 @@ Hosts can also render boards made at `/storyboard`. They need an NVIDIA card and
 
 - **LOAR pays, not the creator.** The host earns the per-shot rate for the whole
   board, with the same 7-day hold and payout steps. The creator's price is $0.
-- **The creator opts in per board.** Revisions keep the choice. The host can read
+- **The creator picks "A member's GPU" per board.** Revisions keep the choice. The host can read
   the scene, so boards from private universes and scenes with blocked words are
   never sent.
-- **Order:** the creator's own GPU, then a shared one, then LOAR's render server.
-  If the host fails, goes offline or has not started within a minute, the server
+- If no host is free, LOAR's render server makes the board. If the host fails, goes offline or has not started within a minute, the server
   takes over and the host earns nothing.
 - Every panel must be the right size and pass the content scan. Without a scanner
   in production, no board goes to a shared GPU.

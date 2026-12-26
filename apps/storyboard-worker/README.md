@@ -11,7 +11,9 @@ Renders the 3D storyboards behind [loar.fun/storyboard](https://loar.fun/storybo
 
 The Blender engine is the [`loar-blender-storyboard`](../../skills/loar-blender-storyboard) skill, unchanged. Agents run the same scripts locally. The worker also serves the skill's `SPEC.md` to the server as the LLM's instructions, so prompt, validator and renderer always match.
 
-If the creator has a GPU online with `loar gpu blender install` done, or lets a [shared GPU](../../docs/shared-gpu.md) take the board, that machine renders the panels instead and this worker only makes the `.blend` (`"only": "blend"`, under a second, in its own queue). If the GPU goes away or fails, the board comes here. See [own-gpu.md](../../docs/own-gpu.md).
+If the creator has a GPU online with `loar gpu blender install` done, or picks a [member's GPU](../../docs/shared-gpu.md), that machine renders the panels instead and this worker only makes the `.blend` (`"only": "blend"`, under a second, in its own queue). If the GPU goes away or fails, the board comes here. See [own-gpu.md](../../docs/own-gpu.md).
+
+If the creator picks a frontier image API (Nano Banana Pro or GPT Image 1.5), the LOAR server draws the panels on the creator's own key and this worker again only makes the `.blend`.
 
 ## API
 

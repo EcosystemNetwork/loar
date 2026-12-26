@@ -60,7 +60,7 @@ card. Blender installs into its own Python under `~/.loar/blender` (set
 
 LOAR's own render server takes over if your GPU is offline, fails, or hasn't
 started a board within 5 minutes. A board goes to another member's GPU only if its
-creator ticks that option ([shared-gpu.md](shared-gpu.md)). Your machine gets the
+creator picks that ([shared-gpu.md](shared-gpu.md)). Your machine gets the
 scene as data, and uploads images only; the `.blend` is made on LOAR's server.
 
 Not yet run on a real card. Not on Macs, and not in the LOAR GPU desktop app's
