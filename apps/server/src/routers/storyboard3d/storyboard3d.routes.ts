@@ -10,9 +10,9 @@
  *
  * Boards are private to their creator and are not published to the gallery.
  * Planning uses the creator's own Google or OpenAI key, or LOAR's SambaNova key.
- * Rendering runs on the creator's own GPU, a shared GPU that LOAR pays for (only if the
- * creator allows it), or LOAR's worker, so no credits are charged; a per-user hourly
- * limit and one render at a time keep the queue fair.
+ * The creator picks how it renders (RENDER_WITH): GPUs cost them nothing, and frontier
+ * image APIs bill their own key. No credits are charged; a per-user hourly limit and
+ * one render at a time keep the queue fair.
  */
 import { randomUUID } from 'crypto';
 import { TRPCError } from '@trpc/server';
@@ -28,9 +28,12 @@ import { assertGenerationAllowed } from '../../lib/generation-guards';
 import { assertUniverseReadable } from '../../lib/universe-access';
 import { consumeRateLimit } from '../../middleware/rate-limit';
 import { buildGenerationContext } from '../../services/wiki-context';
+import { isFrontier } from '../../services/storyboard-frontier';
 import { NoKeyAvailableError } from '../../services/provider-keys/types';
 import {
+  RENDER_WITH,
   StoryboardError,
+  assertCanRender,
   cancelRender,
   millis,
   planStoryboard,
@@ -40,6 +43,7 @@ import {
   submitRender,
   syncStoryboard,
   type PlanInput,
+  type RenderWith,
   type SceneSpec,
   type StoryboardDoc,
 } from '../../services/storyboard3d';
@@ -83,6 +87,7 @@ function view(b: StoryboardDoc) {
     universeId: b.universeId,
     status: b.status,
     renderer: b.renderer ?? 'worker',
+    renderWith: b.renderWith ?? 'auto',
     shotCount: b.shotCount,
     done: b.done,
     ahead: b.ahead,
@@ -97,13 +102,15 @@ function view(b: StoryboardDoc) {
 async function start(
   uid: string,
   plan: Omit<PlanInput, 'userId'>,
-  extra: { parentId: string | null; universeId: string | null; allowShared: boolean }
+  extra: { parentId: string | null; universeId: string | null; renderWith: RenderWith }
 ) {
   if (!storyboardsEnabled()) {
     toTrpc(new StoryboardError('3D storyboards are not available right now.', 'unavailable'));
   }
   // Platform kill switch and spend guard. 0: no credits are charged.
   await assertGenerationAllowed(uid, 0);
+
+  await assertCanRender(uid, extra.renderWith).catch(toTrpc);
 
   const open = await storyboardsCol()
     .where('userId', '==', uid)
@@ -163,7 +170,8 @@ async function start(
     updatedAt: now,
   };
   await storyboardsCol().doc(board.id).set(board);
-  return view(board);
+  // Frontier panels start now; a queued render has nothing to report yet.
+  return view(isFrontier(renderer) ? await syncStoryboard(board) : board);
 }
 
 const generate = expensiveProcedure.use(requirePermission('generation.3d'));
@@ -183,8 +191,8 @@ export const storyboard3dRouter = router({
         aspect: z.enum(['16:9', '9:16', '1:1', '2.39:1']).default('16:9'),
         style: z.enum(['color', 'clay', 'noir']).default('color'),
         universeId: z.string().min(1).max(100).optional(),
-        /** Let another member's GPU render it. Its owner can see the scene. */
-        allowShared: z.boolean().default(false),
+        /** `shared` lets another member's GPU render it; its owner can see the scene. */
+        renderWith: z.enum(RENDER_WITH).default('auto'),
       })
     )
     .mutation(async ({ input, ctx }) => {
@@ -193,11 +201,11 @@ export const storyboard3dRouter = router({
         await assertUniverseReadable(input.universeId, ctx.user);
         universeContext = await buildGenerationContext({ universeId: input.universeId });
       }
-      const { universeId, allowShared, ...plan } = input;
+      const { universeId, renderWith, ...plan } = input;
       return start(
         ctx.user.uid,
         { ...plan, universeContext },
-        { parentId: null, universeId: universeId ?? null, allowShared }
+        { parentId: null, universeId: universeId ?? null, renderWith }
       );
     }),
 
@@ -211,7 +219,7 @@ export const storyboard3dRouter = router({
         {
           parentId: board.id,
           universeId: board.universeId,
-          allowShared: board.allowShared === true,
+          renderWith: board.renderWith ?? 'auto',
         }
       );
     }),

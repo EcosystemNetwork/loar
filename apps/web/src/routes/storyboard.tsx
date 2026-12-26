@@ -57,6 +57,34 @@ const STYLES = [
   { value: 'clay', label: 'Clay' },
   { value: 'noir', label: 'Black and white' },
 ];
+type RenderWith = NonNullable<CreateInput['renderWith']>;
+const RENDERERS: Array<{ value: RenderWith; label: string; note: string }> = [
+  {
+    value: 'auto',
+    label: 'Automatic',
+    note: 'Free. Your own GPU if it is connected, otherwise the LOAR cloud.',
+  },
+  {
+    value: 'cloud',
+    label: 'LOAR cloud',
+    note: 'Free. Rendered in 3D on machines LOAR runs or rents.',
+  },
+  {
+    value: 'shared',
+    label: "A member's GPU",
+    note: "Free. The GPU's owner can see the scene and its images, and could keep a copy. If none is available, or the scene uses a private universe, the LOAR cloud renders it.",
+  },
+  {
+    value: 'google',
+    label: 'Nano Banana Pro',
+    note: 'Finished-looking frames drawn from your shots. Google bills your own key for each image.',
+  },
+  {
+    value: 'openai',
+    label: 'GPT Image 1.5',
+    note: 'Finished-looking frames drawn from your shots. OpenAI bills your own key for each image.',
+  },
+];
 const SHOTS = [3, 4, 6, 8, 10, 12].map((n) => ({ value: String(n), label: `${n} shots` }));
 const NO_UNIVERSE = 'none';
 
@@ -272,7 +300,8 @@ function SceneForm({
   const [shots, setShots] = useState('6');
   const [aspect, setAspect] = useState('16:9');
   const [style, setStyle] = useState('color');
-  const [allowShared, setAllowShared] = useState(false);
+  const [renderWith, setRenderWith] = useState<RenderWith>('auto');
+  const renderers = RENDERERS.filter((r) => r.value !== 'shared' || sharedGpus);
   const [universe, setUniverse] = useState(defaultUniverse ?? NO_UNIVERSE);
 
   const universes = useQuery({
@@ -302,7 +331,7 @@ function SceneForm({
           aspect: aspect as CreateInput['aspect'],
           style: style as CreateInput['style'],
           universeId: chosen === NO_UNIVERSE ? undefined : chosen,
-          allowShared: sharedGpus && allowShared,
+          renderWith,
         });
       }}
     >
@@ -329,24 +358,20 @@ function SceneForm({
           options={universeOptions}
         />
       </div>
-      {sharedGpus && (
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-0.5"
-            checked={allowShared}
-            onChange={(e) => setAllowShared(e.target.checked)}
+      <div className="space-y-1.5">
+        <div className="sm:max-w-sm">
+          <Picker
+            id="render-with"
+            label="Render with"
+            value={renderWith}
+            onChange={(v) => setRenderWith(v as RenderWith)}
+            options={renderers.map(({ value, label }) => ({ value, label }))}
           />
-          <span>
-            Let another member's GPU render this
-            <span className="block text-muted-foreground">
-              Free for you. The GPU's owner can see the scene and its images, and could keep a copy.
-              Changes to this storyboard may go to a member's GPU too. Scenes using a private
-              universe are never sent.
-            </span>
-          </span>
-        </label>
-      )}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {renderers.find((r) => r.value === renderWith)?.note}
+        </p>
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={busy || disabled || prompt.trim().length < 10}>
           {busy ? (
@@ -359,7 +384,7 @@ function SceneForm({
         <p className="text-sm text-muted-foreground">
           {disabled
             ? 'New storyboards are paused right now.'
-            : 'No credits. Your storyboards are not shown publicly.'}
+            : 'No LOAR credits. Your storyboards are not shown publicly.'}
         </p>
       </div>
     </form>
@@ -374,6 +399,7 @@ function progressText(b: Board): string {
   }
   if (b.status === 'saving' || b.done >= b.shotCount) return 'Saving your panels';
   if (b.done) return `Rendered ${b.done} of ${b.shotCount} shots`;
+  if (b.renderer === 'google' || b.renderer === 'openai') return 'Drawing the first shot';
   if (b.renderer === 'gpu') return 'Building the set on your GPU';
   return b.renderer === 'shared' ? "Building the set on a member's GPU" : 'Building the set';
 }

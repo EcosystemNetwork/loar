@@ -17,6 +17,7 @@ vi.mock('../lib/generation-guards', () => ({ assertGenerationAllowed: vi.fn() })
 vi.mock('../services/provider-keys/dispatcher', async (orig) => ({
   ...(await orig<object>()),
   hasUsableByokKey: async (_: string, p: string) => h.keys.has(p),
+  resolveProviderKey: async (_: string, p: string) => ({ apiKey: `key-${p}`, source: 'byok' }),
 }));
 vi.mock('../services/llm-models/dispatch', () => ({
   dispatchLlm: async (input: any) => {
@@ -445,7 +446,7 @@ describe("storyboards on the creator's own GPU", () => {
     async function offered(extra: object = {}) {
       const api = await as(me);
       h.replies = [JSON.stringify(SPEC)];
-      return { api, board: await api.create({ prompt: PROMPT, allowShared: true, ...extra }) };
+      return { api, board: await api.create({ prompt: PROMPT, renderWith: 'shared', ...extra }) };
     }
 
     it('renders there, checks every panel, and LOAR pays the host', async () => {
@@ -490,17 +491,20 @@ describe("storyboards on the creator's own GPU", () => {
       await host();
       const { submitRender } = await import('../services/storyboard3d');
       const send = (n: number) =>
-        submitRender(`board-${n}`, me, SPEC, { allowShared: true, universeId: '0xabc' });
+        submitRender(`board-${n}`, me, SPEC, { renderWith: 'shared', universeId: '0xabc' });
       h.store.set('cinematicUniverses/0xabc', { isPrivate: true });
       expect(await send(1)).toBe('worker');
       h.store.set('cinematicUniverses/0xabc', { isPrivate: false });
       expect(await send(2)).toBe('shared');
     });
 
-    it("prefers the creator's own GPU", async () => {
+    it('goes where the creator picked, not to their own GPU', async () => {
       await host();
       await gpu(me);
-      expect((await offered()).board.renderer).toBe('gpu');
+      expect((await offered()).board.renderer).toBe('shared');
+      h.store.clear();
+      await gpu(me);
+      expect((await offered({ renderWith: 'cloud' })).board.renderer).toBe('worker');
     });
 
     it.each([
@@ -533,5 +537,122 @@ describe("storyboards on the creator's own GPU", () => {
       await (await host()).claim();
       expect(h.store.get(key).panels).toEqual({});
     });
+  });
+});
+
+describe('storyboards drawn by a frontier image API', () => {
+  let calls: Array<{ url: string; key: string | null; body: any }>;
+  let refuse: (n: number) => boolean;
+  let image: string;
+  let me: string;
+  beforeEach(async () => {
+    const sharp = (await import('sharp')).default;
+    image = (
+      await sharp({ create: { width: 1024, height: 1024, channels: 3, background: '#446' } })
+        .png()
+        .toBuffer()
+    ).toString('base64');
+    calls = [];
+    refuse = () => false;
+    me = `artist-${Math.random()}`;
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      if (String(url).startsWith('http://worker.test')) return fakeWorker(url, init);
+      const key =
+        new URL(url).searchParams.get('key') ?? (init.headers as any).Authorization ?? null;
+      const body = init.body instanceof FormData ? init.body : JSON.parse(init.body as string);
+      calls.push({ url: String(url), key, body });
+      if (refuse(calls.length)) return new Response('quota', { status: 429 });
+      return new Response(
+        JSON.stringify(
+          String(url).includes('openai')
+            ? { data: [{ b64_json: image }] }
+            : { candidates: [{ content: { parts: [{ inlineData: { data: image } }] } }] }
+        )
+      );
+    });
+  });
+  async function draw(renderWith: 'google' | 'openai') {
+    const api = await as(me);
+    h.replies = [JSON.stringify(SPEC)];
+    const board = await api.create({ prompt: PROMPT, renderWith });
+    return { api, board };
+  }
+  const settled = (api: any, id: string) =>
+    vi.waitFor(async () => {
+      const b = await api.get({ id });
+      expect(['completed', 'failed']).toContain(b.status);
+      return b;
+    });
+
+  it("draws every shot on the creator's key, using the first as a reference", async () => {
+    const { api, board } = await draw('google');
+    expect(board).toMatchObject({ renderer: 'google', status: 'running' });
+    jobs.set(`${board.id}-blend`, { status: 'completed' });
+    const done = await settled(api, board.id);
+    expect(done).toMatchObject({ status: 'completed', done: 2, error: null });
+    expect(done.panels[1].dialogue).toBe('Four.');
+    expect(done.blendUrl).toContain('scene.blend');
+    expect(submitted).toEqual([[`${board.id}-blend`, 'blend']]); // nothing was rendered
+    expect(calls.map((c) => c.key)).toEqual(['key-google', 'key-google']);
+    const parts = calls.map((c) => c.body.contents[0].parts);
+    expect(parts[0]).toHaveLength(1);
+    expect(parts[1][0].inlineData).toBeTruthy();
+    expect(parts[1][1].text).toContain('close up shot on ana');
+  });
+
+  it('edits from the first panel with OpenAI, and sends no field it rejects', async () => {
+    h.keys.add('openai');
+    const { api, board } = await draw('openai');
+    expect(await settled(api, board.id)).toMatchObject({ status: 'completed' });
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual([
+      '/v1/images/generations',
+      '/v1/images/edits',
+    ]);
+    expect(calls[1].body.get('response_format')).toBeNull();
+    expect(calls[1].body.get('image')).toBeTruthy();
+  });
+
+  it('asks for a key before planning anything', async () => {
+    await expect(draw('openai')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: expect.stringContaining('OpenAI key'),
+    });
+    expect(h.asked).toHaveLength(0);
+  });
+
+  it('retries a shot once, then says which one failed', async () => {
+    refuse = (n) => n === 1;
+    const ok = await draw('google');
+    expect(await settled(ok.api, ok.board.id)).toMatchObject({ status: 'completed' });
+    calls = [];
+    refuse = (n) => n > 1;
+    const bad = await draw('google');
+    const b = await settled(bad.api, bad.board.id);
+    expect(b.status).toBe('failed');
+    expect(b.error).toContain('shot 2');
+    expect(calls).toHaveLength(3);
+  });
+
+  it('carries on after a restart, and never draws twice at once', async () => {
+    const { api, board } = await draw('google');
+    const done = await settled(api, board.id);
+    const key = `storyboards3d/${board.id}`;
+    calls = [];
+    const stranded = (until: number) =>
+      h.store.set(key, {
+        ...h.store.get(key),
+        status: 'running',
+        panels: [done.panels[0]],
+        done: 1,
+        drawingBy: 'a server that is gone',
+        drawingUntil: new Date(until),
+      });
+    stranded(Date.now() + 60_000);
+    expect(await api.get({ id: board.id })).toMatchObject({ status: 'running', done: 1 });
+    expect(calls).toHaveLength(0);
+    stranded(0);
+    await Promise.all([api.get({ id: board.id }), api.get({ id: board.id })]);
+    expect(await settled(api, board.id)).toMatchObject({ status: 'completed', done: 2 });
+    expect(calls.filter((c) => c.url.includes('generateContent'))).toHaveLength(1);
   });
 });
