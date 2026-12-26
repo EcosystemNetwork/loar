@@ -44,9 +44,9 @@ Then set `STORYBOARD_WORKER_URL=http://localhost:8080` and the same secret on th
 
 The build context is the **repo root**, as with `apps/voice-pipeline`.
 
-1. Create a service `storyboard-worker` from this repo with the config file `apps/storyboard-worker/railway.json`.
-2. Set `STORYBOARD_WORKER_SECRET` (`openssl rand -hex 32`).
-3. On the `loar` server service, set the same `STORYBOARD_WORKER_SECRET`, and `STORYBOARD_WORKER_URL` to this service's private address.
+1. Create an empty service `storyboard-worker` and set `RAILWAY_DOCKERFILE_PATH=apps/storyboard-worker/Dockerfile`, `PORT=8080` and `STORYBOARD_WORKER_SECRET` (`openssl rand -hex 32`).
+2. From the repo root: `railway up --service storyboard-worker --ci`. Run it again after changing this folder or the skill; merging does not deploy it.
+3. On the `loar` server service, set the same `STORYBOARD_WORKER_SECRET`, and `STORYBOARD_WORKER_URL` to this service's private address with the port, such as `http://storyboard-worker.railway.internal:8080`.
 
 Until step 3 the feature is off: `/storyboard` says so and nothing else changes.
 
@@ -58,7 +58,7 @@ This service can hand renders to [Modal](https://modal.com), which bills GPUs by
 2. On this service set `STORYBOARD_RENDERER=modal`, `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`.
 3. Deploy the Modal app again whenever `skills/loar-blender-storyboard` changes.
 
-It uses an L4, or an A10 or T4 when none is free (`STORYBOARD_MODAL_GPU=L4,A10,T4`), and at most 4 GPUs at once. Set `STORYBOARD_MODAL_GPU` and `STORYBOARD_MODAL_MAX` when deploying to change that, and set the same `STORYBOARD_MODAL_MAX` here. Also set a spending limit in Modal. Not yet run on Modal: check the first board's `manifest.json` names the GPU.
+It uses an L4, or an A10 or T4 when none is free (`STORYBOARD_MODAL_GPU=L4,A10,T4`), and at most 4 GPUs at once. Set `STORYBOARD_MODAL_GPU` and `STORYBOARD_MODAL_MAX` when deploying to change that, and set the same `STORYBOARD_MODAL_MAX` here. Also set a spending limit in Modal. A 6-shot board took 23 seconds on an A10.
 
 **Size.** In the default CPU mode there is no GPU. A panel takes roughly 20 to 25 seconds on 2 vCPUs at the default quality, and more cores make it faster. `STORYBOARD_SAMPLES` trades quality for speed.
 
