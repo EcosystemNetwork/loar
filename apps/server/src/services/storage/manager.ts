@@ -121,7 +121,15 @@ export class StorageManager {
     buffer: Buffer,
     filename: string,
     mimeType?: string,
-    userId?: string
+    userId?: string,
+    opts: {
+      /**
+       * Return once one provider has the file and make the other copies after.
+       * For callers with someone waiting: a provider that is down costs about a
+       * minute of retries. A restart in that time loses only the extra copies.
+       */
+      backupLater?: boolean;
+    } = {}
   ): Promise<StorageManifest> {
     const MAX_UPLOAD_BYTES = 200 * 1024 * 1024; // 200MB
     if (buffer.length > MAX_UPLOAD_BYTES) {
@@ -259,10 +267,11 @@ export class StorageManager {
 
     await this.saveManifest(manifest);
 
-    // Upload to remaining providers before returning so redundancy is durable
+    // Upload to remaining providers before returning so redundancy is durable,
+    // unless the caller would rather not wait. Never rejects.
     const remaining = available.filter((p) => !results.some((r) => r.provider === p.name));
     if (remaining.length > 0) {
-      await this.uploadToRemainingProviders(
+      const backups = this.uploadToRemainingProviders(
         buffer,
         filename,
         resolvedMime,
@@ -270,6 +279,7 @@ export class StorageManager {
         remaining,
         userId
       );
+      if (!opts.backupLater) await backups;
     }
 
     return manifest;

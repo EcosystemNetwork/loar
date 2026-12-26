@@ -92,11 +92,14 @@ export class Worker {
           signal: AbortSignal.any([signal, crashed.signal]),
           log: (line) => {
             this.deps.log(line);
-            // The agent's own words: "clip ab12cd34: 832x480, 5.0s" then "clip …: done".
-            if (/clip \w+: \d+x\d+/.test(line)) this.set('rendering');
-            else if (/^clip \w+: (done|failed|dropped|returned)/.test(line)) {
+            // The agent's own words (describeJob): "clip ab12cd34: 832x480, 5.0s",
+            // "image …", "song …" or "voice …", then "clip …: done" for them all.
+            // Missing one makes our own render look like a game to GpuGate.
+            if (/^clip \w+: (done|failed|dropped|returned)/.test(line)) {
               if (line.endsWith('done')) failures = 0;
               if (!signal.aborted) this.set('waiting');
+            } else if (/^(shared )?(clip|image|song|voice) \w+: /.test(line)) {
+              this.set('rendering');
             }
           },
         });

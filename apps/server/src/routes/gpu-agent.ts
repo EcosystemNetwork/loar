@@ -381,7 +381,9 @@ gpuAgentRoutes.put('/jobs/:id/result', bodyLimit({ maxSize: MAX_RESULT_BYTES }),
     generatedAt: new Date().toISOString(),
     mimeType: out.mime,
   });
-  const manifest = await getStorageManager().upload(signed, filename, out.mime, job.ownerUid);
+  const manifest = await getStorageManager().upload(signed, filename, out.mime, job.ownerUid, {
+    backupLater: true,
+  });
   const url = manifest.uploads.find((u) => u.url)?.url;
   if (!url) return c.json({ error: 'Storage is unavailable' }, 503);
 
