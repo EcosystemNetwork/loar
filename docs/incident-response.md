@@ -156,7 +156,9 @@ Never manually flip a counter-noticed content back to `active` without either th
 
 ### Governance drift — a contract is no longer owned by the Timelock
 
-**Signal**: weekly drift-check CI job (or an ad-hoc [`VerifyMultisigTransfer.s.sol`](../apps/contracts/script/VerifyMultisigTransfer.s.sol) run) reports `MISMATCHED > 0`. Or Etherscan shows an unexpected `OwnershipTransferred` event on a core contract.
+**Signal**: the weekly drift-check CI job (`pnpm check:owners`) lists a contract with an unexpected owner, or an ad-hoc [`VerifyMultisigTransfer.s.sol`](../apps/contracts/script/VerifyMultisigTransfer.s.sol) run reports `MISMATCHED > 0`. Or Etherscan shows an unexpected `OwnershipTransferred` event on a core contract.
+
+> **Sepolia today:** ownership has not been handed to a Timelock, so the expected owner is the deployer wallet recorded in [`check-contract-owners.mjs`](../scripts/check-contract-owners.mjs). Run `pnpm check:owners` for step 1. The Timelock steps below apply after the handover.
 
 This is a **SEV1**. Losing Timelock ownership means someone (or a bug in a recent upgrade) replaced the governance gate. Until it's restored, upgrades and admin actions can bypass the 48h delay.
 

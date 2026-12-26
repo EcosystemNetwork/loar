@@ -119,26 +119,27 @@ gcloud firestore databases create --region=us-central1 --project=loar-db
 
 ## Workflow schedules
 
-| Workflow          | File                                                                  | Cadence                  | Triggers issue when                                                |
+| Workflow          | File                                                                  | Cadence                  | Alerts when                                                        |
 | ----------------- | --------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------ |
 | Cost drift        | [`cost-drift.yml`](../.github/workflows/cost-drift.yml)               | Daily 13:00 UTC          | Any model's $/1k-tok (or $/call) drifts >5% (3% for bytedance/zai) |
 | Pricing staleness | [`pricing-staleness.yml`](../.github/workflows/pricing-staleness.yml) | Weekly Mondays 14:00 UTC | Any registry untouched >90 days                                    |
 | CI doc gate       | [`ci.yml`](../.github/workflows/ci.yml) (`quality` job)               | Every PR                 | Registry change not accompanied by `pnpm docs:pricing`             |
 
-Cost drift and pricing staleness both **open / update / close a single
-GitHub issue** per workflow rather than spamming a new one each run. When
-all checks pass again the issue auto-closes.
+Cost drift and pricing staleness both **fail their run** and list what they
+found on the run's summary page. They pass again when the check is clean.
+Cost drift is skipped, and still shows as passed, until the
+`FIREBASE_SERVICE_ACCOUNT_JSON` secret is set.
 
 ## When each alert fires — playbook
 
-### Cost-drift issue opened
+### Cost-drift run failed
 
 A model's realized $/1k-tok or $/call shifted beyond threshold week-over-week.
 
 **Triage order**:
 
-1. **Is it the provider's fault?** Open the provider's pricing page (links
-   in the issue body) and compare the model's current price against the
+1. **Is it the provider's fault?** Open the provider's pricing page
+   and compare the model's current price against the
    registry. If they differ, provider changed list pricing.
 2. **Patch the registry** — update `providerInputUsdPerMtok` / `providerOutputUsdPerMtok` (or `providerCostUsd` for per-call providers).
 3. **Regenerate** — `pnpm docs:pricing && git add docs/pricing.md`.
@@ -147,22 +148,22 @@ A model's realized $/1k-tok or $/call shifted beyond threshold week-over-week.
 
 If the price didn't move at the provider, the alert is likely a behavior
 shift (a model rev produces more output tokens per call). $/1k-tok would
-stay stable but $/call would rise — confirm in the issue body's table.
+stay stable but $/call would rise — confirm in the run summary's table.
 No registry change needed in that case; the metric normalizes once usage
 mix stabilizes.
 
-### Staleness issue opened
+### Staleness run failed
 
 A registry file hasn't been touched in 90+ days. Provider list prices may
 have moved without us noticing — needs human re-verification.
 
 **Process**:
 
-1. Open each provider dashboard listed in the issue.
+1. Open each provider dashboard listed on the run summary page.
 2. For each model in the stale registry, confirm the registry's
    `provider*Usd*` field matches the current list price.
 3. Patch any drift and commit. Even if no number changes, the commit bumps
-   the file's mtime → staleness clock resets → issue auto-closes on the
+   the file's mtime → staleness clock resets → the job passes on the
    next Monday run.
 
 Budget: roughly 1 hour per registry the first time, ~15 min on re-checks.
