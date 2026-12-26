@@ -16,6 +16,7 @@ import {
   DEFAULT_PLATFORM_CONFIG,
   type PlatformConfig,
 } from '../../services/platformConfig';
+import { mongoEmbeddingsConfigured } from '../../services/mongodb-embeddings';
 import { sendSlackAlert } from '../../lib/slack';
 import { adminCostRouter } from './cost.routes';
 import { adminMcpUsageRouter } from './mcpUsage.routes';
@@ -71,6 +72,9 @@ const configPatchSchema = z.object({
   purchaseEnabled: z.boolean().optional(),
   registrationEnabled: z.boolean().optional(),
 
+  // Every MongoDB AI feature (canon memory, scene search).
+  mongodbAiEnabled: z.boolean().optional(),
+
   // Per-wallet monthly spend cap (measured in credits across a rolling 30 days).
   monthlySpendCapEnabled: z.boolean().optional(),
   monthlySpendCapCredits: z.number().int().min(0).max(1_000_000).optional(),
@@ -113,6 +117,9 @@ export const adminRouter = router({
   getConfigDefaults: adminProcedure.query(async () => {
     return DEFAULT_PLATFORM_CONFIG;
   }),
+
+  /** Whether the server has a MongoDB key; the toggle does nothing without one. */
+  getMongoAiStatus: adminProcedure.query(() => ({ configured: mongoEmbeddingsConfigured() })),
 
   // ── Patch individual fields ───────────────────────────────────────
 

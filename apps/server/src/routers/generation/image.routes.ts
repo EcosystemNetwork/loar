@@ -56,6 +56,7 @@ import { signWithProvenance } from '../../services/provenance';
 import type { ImageGenerationRecord, ImageModelConfig } from '../../services/image-models/types';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
 import { buildGenerationContext } from '../../services/wiki-context';
+import { canReadUniverse } from '../../lib/universe-access';
 import { recordProviderCost, type CostProvider } from '../../services/cost-tracker';
 import { withProviderRateLimit } from '../../lib/rate-limit';
 import { publishToGallery } from '../../lib/gallery-publish';
@@ -732,9 +733,13 @@ export const imageRouter = router({
       // ── Wiki context injection ──────────────────────────────────────
       if (input.useWikiContext && (input.universeId || input.entityId)) {
         try {
+          if (input.universeId && !(await canReadUniverse(input.universeId, ctx.user ?? null))) {
+            throw new Error('Universe wiki is not readable');
+          }
           const wikiContext = await buildGenerationContext({
             universeId: input.universeId,
             entityId: input.entityId,
+            query: input.prompt,
           });
           if (wikiContext) {
             input.prompt = `${wikiContext}\n\n${input.prompt}`;
@@ -1376,9 +1381,13 @@ export const imageRouter = router({
       // Wiki context injection (same as image.generate)
       if (input.useWikiContext && (input.universeId || input.entityId)) {
         try {
+          if (input.universeId && !(await canReadUniverse(input.universeId, ctx.user ?? null))) {
+            throw new Error('Universe wiki is not readable');
+          }
           const wikiContext = await buildGenerationContext({
             universeId: input.universeId,
             entityId: input.entityId,
+            query: input.prompt,
           });
           if (wikiContext) {
             input.prompt = `${wikiContext}\n\n${input.prompt}`;

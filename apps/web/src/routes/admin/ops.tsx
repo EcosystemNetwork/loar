@@ -28,6 +28,7 @@ import {
   X,
   Sparkles,
   Star,
+  Brain,
 } from 'lucide-react';
 
 export const Route = createFileRoute('/admin/ops')({
@@ -83,6 +84,12 @@ function OpsDashboard() {
     queryFn: () => trpcClient.admin.getConfig.query(),
     enabled: isAuthenticated && isAdmin,
     refetchInterval: 15_000,
+  });
+
+  const { data: mongoStatus } = useQuery({
+    queryKey: ['admin-mongo-ai-status'],
+    queryFn: () => trpcClient.admin.getMongoAiStatus.query(),
+    enabled: isAuthenticated && isAdmin,
   });
 
   const updateMutation = useMutation({
@@ -216,6 +223,45 @@ function OpsDashboard() {
               </div>
             );
           })}
+        </CardContent>
+      </Card>
+
+      {/* MongoDB AI: one switch for every feature built on it */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Brain className="h-5 w-5" /> MongoDB AI features
+            <Badge variant={cfg.mongodbAiEnabled ? 'default' : 'secondary'}>
+              {cfg.mongodbAiEnabled ? 'ON' : 'OFF'}
+            </Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-sm">
+            <li>Canon memory: gives the AI the lore most relevant to each prompt.</li>
+            <li>Scene search: finds scenes by meaning, not just matching words.</li>
+          </ul>
+          <p className="text-muted-foreground text-sm">
+            While on, prompts, searches and universe lore (including private universes) are sent to
+            MongoDB for processing. Off returns to the standard behavior.
+          </p>
+          {mongoStatus && !mongoStatus.configured && (
+            <p className="flex items-center gap-2 text-sm">
+              <AlertTriangle className="text-destructive h-4 w-4 shrink-0" />
+              <span>
+                No key on the server. Set <code>MONGODB_MODEL_API_KEY</code> for this to work.
+              </span>
+            </p>
+          )}
+          <Button
+            variant={cfg.mongodbAiEnabled ? 'destructive' : 'default'}
+            onClick={() => updateMutation.mutate({ mongodbAiEnabled: !cfg.mongodbAiEnabled })}
+            disabled={
+              updateMutation.isPending || (!cfg.mongodbAiEnabled && !mongoStatus?.configured)
+            }
+          >
+            {cfg.mongodbAiEnabled ? 'Turn off' : 'Turn on'}
+          </Button>
         </CardContent>
       </Card>
 

@@ -5,26 +5,54 @@
  * captions, objects, faces) plus `vlmExtractions` summaries. Simple, cheap,
  * and works with the data we already collect post-generation.
  *
- * Optional V2 behind `VLM_EMBEDDINGS=true`: Gemini text-embedding-004 over
- * captions for semantic recall. We persist the embedding on the sceneIndex
+ * Optional V2: caption embeddings for semantic recall, from MongoDB Atlas
+ * (Voyage) while the admin MongoDB switch is on, otherwise from Gemini
+ * text-embedding-004 when `VLM_EMBEDDINGS=true`. Vectors from the two providers differ in
+ * length and are never compared, so switching requires re-indexing. We persist the embedding on the sceneIndex
  * row and do in-memory cosine ranking for small corpora (good enough until
  * we outgrow Firestore; migrate to pgvector/similar when we do).
  */
 
 import { db, firebaseAvailable } from '../../lib/firebase';
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { mongoAiEnabled, mongoEmbed } from '../mongodb-embeddings';
 import type { SceneIndexDoc } from './types';
 
-const EMBEDDINGS_ENABLED = process.env.VLM_EMBEDDINGS === 'true';
+const GEMINI_EMBEDDINGS_ENABLED = process.env.VLM_EMBEDDINGS === 'true';
 const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY;
 
 const genAI = GOOGLE_API_KEY ? new GoogleGenerativeAI(GOOGLE_API_KEY) : null;
 
-async function embed(text: string): Promise<number[]> {
-  if (!genAI) throw new Error('GOOGLE_API_KEY is required for embeddings');
-  const model = genAI.getGenerativeModel({ model: 'text-embedding-004' });
-  const res = await (model as any).embedContent(text);
-  return (res.embedding?.values ?? []) as number[];
+interface Embedder {
+  embed(texts: string[], inputType: 'query' | 'document'): Promise<number[][]>;
+  /** Minimum cosine similarity that counts as a match. Ranges are model-specific. */
+  minSimilarity: number;
+}
+
+const mongoEmbedder: Embedder = {
+  embed: mongoEmbed,
+  // With voyage-4-lite, short queries score about 0.37-0.5 against relevant
+  // captions and up to about 0.35 against unrelated ones.
+  minSimilarity: 0.36,
+};
+
+const geminiEmbedder: Embedder = {
+  async embed(texts) {
+    if (!genAI) throw new Error('GOOGLE_API_KEY is required for Gemini embeddings');
+    const model = genAI.getGenerativeModel({ model: 'text-embedding-004' });
+    return Promise.all(
+      texts.map(async (text) => {
+        const res = await model.embedContent(text);
+        return res.embedding?.values ?? [];
+      })
+    );
+  },
+  minSimilarity: 0.55,
+};
+
+async function pickEmbedder(): Promise<Embedder | null> {
+  if (await mongoAiEnabled()) return mongoEmbedder;
+  return GEMINI_EMBEDDINGS_ENABLED ? geminiEmbedder : null;
 }
 
 function cosine(a: number[], b: number[]): number {
@@ -80,10 +108,12 @@ export async function searchScenes(input: {
   });
 
   let queryEmbedding: number[] | null = null;
-  if (EMBEDDINGS_ENABLED) {
+  const embedder = await pickEmbedder();
+  if (embedder) {
     try {
-      queryEmbedding = await embed(q);
-    } catch {
+      [queryEmbedding] = await embedder.embed([q], 'query');
+    } catch (err) {
+      console.warn('[vlm.search] query embedding failed, using lexical search only:', err);
       queryEmbedding = null;
     }
   }
@@ -114,9 +144,14 @@ export async function searchScenes(input: {
       }
     }
 
-    if (queryEmbedding && doc.embedding && doc.embedding.length === queryEmbedding.length) {
+    if (
+      embedder &&
+      queryEmbedding &&
+      doc.embedding &&
+      doc.embedding.length === queryEmbedding.length
+    ) {
       const sim = cosine(queryEmbedding, doc.embedding);
-      if (sim > 0.55) {
+      if (sim >= embedder.minSimilarity) {
         score += sim * 2;
         matchedBy = 'embedding';
       }
@@ -155,9 +190,22 @@ export async function indexScenesForContent(input: {
   }>;
 }): Promise<number> {
   if (!firebaseAvailable) return 0;
+  let embeddings: number[][] = [];
+  const embedder = input.rows.length > 0 ? await pickEmbedder() : null;
+  if (embedder) {
+    try {
+      embeddings = await embedder.embed(
+        input.rows.map((r) => `${r.caption}. Tags: ${r.tags.join(', ')}`),
+        'document'
+      );
+    } catch (err) {
+      // Skip embeddings on failure; lexical search still works.
+      console.warn('[vlm.search] scene embedding failed, indexing without vectors:', err);
+    }
+  }
   const batch = db.batch();
   let count = 0;
-  for (const r of input.rows) {
+  for (const [i, r] of input.rows.entries()) {
     const id = `${input.contentId}_${r.sceneIndex}`;
     const ref = db.collection('sceneIndex').doc(id);
     const doc: SceneIndexDoc & { universeAddress?: string | null } = {
@@ -173,13 +221,7 @@ export async function indexScenesForContent(input: {
       startSec: r.startSec,
       endSec: r.endSec,
     };
-    if (EMBEDDINGS_ENABLED) {
-      try {
-        doc.embedding = await embed(`${r.caption}. Tags: ${r.tags.join(', ')}`);
-      } catch {
-        // skip embedding on failure; lexical still works
-      }
-    }
+    if (embeddings[i]?.length) doc.embedding = embeddings[i];
     batch.set(ref, doc);
     count++;
   }

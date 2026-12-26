@@ -146,22 +146,23 @@ Admin-only per-provider cost attribution with gross-margin gauges, daily platfor
 
 Gemini-backed media-understanding pipeline (moderation, canon checks, multimodal search). See [docs/prd-vlm-subsystem.md](prd-vlm-subsystem.md). Requires `GOOGLE_API_KEY`.
 
-| Variable                        | App    | Description                                                                                |
-| ------------------------------- | ------ | ------------------------------------------------------------------------------------------ |
-| `VLM_WORKER_DISABLED`           | server | `true` skips the in-process VLM worker (use when running a dedicated worker replica).      |
-| `VLM_WORKER_CONCURRENCY`        | server | VLM worker job concurrency. Default `3`.                                                   |
-| `VLM_AUTO_EXTRACT`              | server | Auto-enqueue extract after every generation. Default `true`.                               |
-| `VLM_AUTO_HIDE_HIGH_RISK`       | server | Auto-hide content when risk=high (requires admin review to un-hide). Default `false`.      |
-| `VLM_EMBEDDINGS`                | server | Store `text-embedding-004` vectors on `sceneIndex` for similarity search. Default `false`. |
-| `VLM_EXTRACT_PER_USER_PER_HOUR` | server | Per-user rate limit for `vlm.extract.start`. Default `20`.                                 |
-| `VLM_USER_MONTHLY_USD`          | server | Per-user monthly VLM spend cap, USD. Default `5`.                                          |
-| `VLM_CROSS_MODEL`               | server | Ensemble Gemini + OpenAI for high-stakes checks. Default `false`.                          |
-| `VLM_MODERATION_ON_GENERATION`  | server | Run VLM moderation on every finished generation. Default `false`.                          |
-| `CANON_BLOCK_ON_HIGH`           | server | Hard-block publish on block-severity canon conflicts. Default `false`.                     |
-| `VLM_CONTINUOUS_FILM`           | server | Phase 7 autoplay loop — enable on **ONE replica only**.                                    |
-| `VLM_AUTOPLAY_MAX_PER_DAY`      | server | Autoplay advancements per universe per day. Default `10`.                                  |
-| `VLM_AUTOPLAY_BUDGET_USD`       | server | Per-universe autoplay daily USD cap. Default `20`.                                         |
-| `VLM_AUTOPLAY_REQUIRE_VOTE`     | server | Require on-chain canon vote before advancing autoplay state. Default `true`.               |
+| Variable                        | App    | Description                                                                                                                                                                         |
+| ------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VLM_WORKER_DISABLED`           | server | `true` skips the in-process VLM worker (use when running a dedicated worker replica).                                                                                               |
+| `VLM_WORKER_CONCURRENCY`        | server | VLM worker job concurrency. Default `3`.                                                                                                                                            |
+| `VLM_AUTO_EXTRACT`              | server | Auto-enqueue extract after every generation. Default `true`.                                                                                                                        |
+| `VLM_AUTO_HIDE_HIGH_RISK`       | server | Auto-hide content when risk=high (requires admin review to un-hide). Default `false`.                                                                                               |
+| `VLM_EMBEDDINGS`                | server | Store Gemini `text-embedding-004` vectors on `sceneIndex` for similarity search. Default `false`. Ignored while the MongoDB switch is on.                                           |
+| `MONGODB_MODEL_API_KEY`         | server | MongoDB Atlas model API key (Voyage embeddings; not a database URI). Powers canon memory and scene search once "MongoDB AI features" is turned on at `/admin/ops` (off by default). |
+| `VLM_EXTRACT_PER_USER_PER_HOUR` | server | Per-user rate limit for `vlm.extract.start`. Default `20`.                                                                                                                          |
+| `VLM_USER_MONTHLY_USD`          | server | Per-user monthly VLM spend cap, USD. Default `5`.                                                                                                                                   |
+| `VLM_CROSS_MODEL`               | server | Ensemble Gemini + OpenAI for high-stakes checks. Default `false`.                                                                                                                   |
+| `VLM_MODERATION_ON_GENERATION`  | server | Run VLM moderation on every finished generation. Default `false`.                                                                                                                   |
+| `CANON_BLOCK_ON_HIGH`           | server | Hard-block publish on block-severity canon conflicts. Default `false`.                                                                                                              |
+| `VLM_CONTINUOUS_FILM`           | server | Phase 7 autoplay loop — enable on **ONE replica only**.                                                                                                                             |
+| `VLM_AUTOPLAY_MAX_PER_DAY`      | server | Autoplay advancements per universe per day. Default `10`.                                                                                                                           |
+| `VLM_AUTOPLAY_BUDGET_USD`       | server | Per-universe autoplay daily USD cap. Default `20`.                                                                                                                                  |
+| `VLM_AUTOPLAY_REQUIRE_VOTE`     | server | Require on-chain canon vote before advancing autoplay state. Default `true`.                                                                                                        |
 
 ### Webhooks (Optional)
 
