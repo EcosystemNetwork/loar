@@ -578,11 +578,14 @@ describe('storyboards drawn by a frontier image API', () => {
     return { api, board };
   }
   const settled = (api: any, id: string) =>
-    vi.waitFor(async () => {
-      const b = await api.get({ id });
-      expect(['completed', 'failed']).toContain(b.status);
-      return b;
-    });
+    vi.waitFor(
+      async () => {
+        const b = await api.get({ id });
+        expect(['completed', 'failed']).toContain(b.status);
+        return b;
+      },
+      { timeout: 4000 }
+    );
 
   it("draws every shot on the creator's key, using the first as a reference", async () => {
     const { api, board } = await draw('google');

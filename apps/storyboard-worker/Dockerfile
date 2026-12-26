@@ -33,4 +33,5 @@ USER appuser
 RUN python -c "import bpy; print('Blender', bpy.app.version_string)"
 
 # Railway injects PORT. One process: jobs and the queue live in memory.
-CMD ["sh", "-c", "exec uvicorn --factory main:create_app --host 0.0.0.0 --port ${PORT:-8080}"]
+# An empty host listens on IPv4 and IPv6; Railway's private network can be IPv6 only.
+CMD ["sh", "-c", "exec uvicorn --factory main:create_app --host '' --port ${PORT:-8080}"]
