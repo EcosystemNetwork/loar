@@ -293,7 +293,8 @@ function ContentSlot({
 
   const searchQuery = useQuery({
     queryKey: ['admin-featured-content-search', term],
-    queryFn: () => trpcClient.content.feed.query({ search: term, limit: 30 }),
+    queryFn: () =>
+      trpcClient.content.feed.query({ search: term, limit: 30, includeUnapproved: true }),
     enabled: term.length > 1,
   });
   const results = (searchQuery.data?.items ?? [])
@@ -342,7 +343,8 @@ function WikiEntitySlot({ cfg }: { cfg: AdminConfig }) {
 
   const searchQuery = useQuery({
     queryKey: ['admin-featured-entity-search', term],
-    queryFn: () => trpcClient.entities.search.query({ query: term, limit: 8 }),
+    queryFn: () =>
+      trpcClient.entities.search.query({ query: term, limit: 8, includeUnapproved: true }),
     enabled: term.length > 1,
   });
   const results = (searchQuery.data?.entities ?? []).map(toItem);

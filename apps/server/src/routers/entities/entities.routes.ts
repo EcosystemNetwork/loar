@@ -9,7 +9,13 @@
  * All mutations require authentication. Reads are public.
  */
 import { z } from 'zod';
-import { protectedProcedure, publicProcedure, router, requirePermission } from '../../lib/trpc';
+import {
+  isAdminAddress,
+  protectedProcedure,
+  publicProcedure,
+  router,
+  requirePermission,
+} from '../../lib/trpc';
 import {
   ENTITY_KINDS,
   CREATOR_KINDS,
@@ -32,7 +38,6 @@ import {
   createEntity,
   getEntity,
   getEntitiesByUniverse,
-  getEntitiesByKind,
   getEntitiesByCreator,
   getChildEntities,
   updateEntity,
@@ -64,6 +69,7 @@ import { geminiService } from '../../services/gemini';
 import { triggerCoverImageGenerationAsync } from '../../services/entity-cover-image';
 import { db } from '../../lib/firebase';
 import { getExcludedUniverseIds } from '../universes/universes.handlers';
+import { approvedEntities, createdAtMs, pageAfter } from '../../services/showcase';
 import { isUniverseExcluded, normalizeUniverseId } from '../../lib/universe-id';
 import { universeAddressSchema as universeAddress } from '../../lib/universe-address-schema';
 import { isUniverseAdmin } from '../../lib/safe-admin';
@@ -319,10 +325,8 @@ export const entitiesRouter = router({
    * places, etc. across all universes. Cursor-paginated; the cursor is the
    * id of the last entity in the previous page (opaque to clients).
    *
-   * The excluded-universe post-filter can drop items from any page. The
-   * `nextCursorId` always tracks the last *fetched* doc (not the last
-   * *visible* doc) so subsequent pages don't drift or duplicate when filter
-   * losses straddle a page boundary.
+   * Approved work only (services/showcase.ts): new entities never appear here
+   * just because someone created them.
    */
   listByKind: publicProcedure
     .input(
@@ -337,16 +341,17 @@ export const entitiesRouter = router({
       })
     )
     .query(async ({ input, ctx }) => {
-      const excluded = await getExcludedUniverseIds({ viewerAddress: ctx.user?.address });
-      const { entities: raw, nextCursorId } = await getEntitiesByKind(
-        input.kind,
-        input.limit,
-        input.cursor
-      );
-      const entities = raw.filter(
-        (e) => !e.universeAddress || !isUniverseExcluded(excluded, e.universeAddress)
-      );
-      return { entities, total: entities.length, nextCursor: nextCursorId };
+      let all = (await approvedEntities()).filter((e) => e.kind === input.kind);
+      // The style pickers read these kinds site-wide, so creators also need their own.
+      if (ctx.user && (input.kind === 'style_pack' || input.kind === 'moodboard')) {
+        const own = await getEntitiesByCreator(ctx.user.address ?? ctx.user.uid);
+        const seen = new Set(all.map((e) => e.id));
+        all = [...all, ...own.filter((e) => e.kind === input.kind && !seen.has(e.id))].sort(
+          (a, b) => createdAtMs(b.createdAt) - createdAtMs(a.createdAt)
+        );
+      }
+      const { page, nextCursor } = pageAfter(all, input.limit, input.cursor);
+      return { entities: page, total: page.length, nextCursor };
     }),
 
   /** List entities created by a specific address. */
@@ -564,9 +569,27 @@ export const entitiesRouter = router({
         universeAddress: universeAddress.optional(),
         kind: entityKindSchema.optional(),
         limit: z.number().int().positive().max(100).default(50),
+        /** Admins only: also search work that isn't approved yet, to pick pins. */
+        includeUnapproved: z.boolean().default(false),
       })
     )
     .query(async ({ input, ctx }) => {
+      if (
+        !input.universeAddress &&
+        !(input.includeUnapproved && isAdminAddress(ctx.user?.address))
+      ) {
+        const q = input.query.toLowerCase().trim();
+        const entities = !q
+          ? []
+          : (await approvedEntities())
+              .filter((e) => !input.kind || e.kind === input.kind)
+              .filter(
+                (e) => e.name?.toLowerCase().includes(q) || e.description?.toLowerCase().includes(q)
+              )
+              .slice(0, input.limit);
+        return { entities, total: entities.length };
+      }
+
       const excluded = await getExcludedUniverseIds({ viewerAddress: ctx.user?.address });
 
       // Scoped search into a private/hidden universe — never surface results.

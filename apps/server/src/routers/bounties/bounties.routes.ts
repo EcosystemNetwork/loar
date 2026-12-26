@@ -8,6 +8,9 @@ import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
 import { db, firebaseAvailable } from '../../lib/firebase';
+import { canReadUniverse } from '../../lib/universe-access';
+import { isUniverseExcluded } from '../../lib/universe-id';
+import { getExcludedUniverseIds } from '../universes/universes.handlers';
 import { resolveActingUid, recordAgentCommission } from '../../services/agentAuth';
 import {
   MAX_BOUNTY_REWARD_LOAR,
@@ -60,9 +63,10 @@ export const bountiesRouter = router({
         limit: z.number().min(1).max(100).default(20),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const col = getBountiesCol();
       if (!col) return [];
+      if (input.universeId && !(await canReadUniverse(input.universeId, ctx.user))) return [];
 
       // Keep at most one indexed equality (universeId or status) + createdAt in
       // Firestore; filter the remaining fields in memory over a capped window.
@@ -81,15 +85,25 @@ export const bountiesRouter = router({
       if (input.universeId && input.status) docs = docs.filter((d) => d.status === input.status);
       if (input.contentType) docs = docs.filter((d) => d.contentType === input.contentType);
 
+      if (!input.universeId) {
+        const excluded = await getExcludedUniverseIds({ viewerAddress: ctx.user?.address });
+        docs = docs.filter(
+          (d) => !d.universeId || !isUniverseExcluded(excluded, `${d.universeId}`)
+        );
+      }
+
       return docs.slice(0, input.limit);
     }),
 
   // ── Get single bounty ──────────────────────────────────────
-  get: publicProcedure.input(z.object({ bountyId: z.string() })).query(async ({ input }) => {
+  get: publicProcedure.input(z.object({ bountyId: z.string() })).query(async ({ input, ctx }) => {
     const col = getBountiesCol();
     if (!col) return null;
     const doc = await col.doc(input.bountyId).get();
-    return doc.exists ? { id: doc.id, ...doc.data() } : null;
+    if (!doc.exists) return null;
+    const universeId = doc.data()?.universeId;
+    if (universeId && !(await canReadUniverse(universeId, ctx.user))) return null;
+    return { id: doc.id, ...doc.data() };
   }),
 
   // ── Create bounty ──────────────────────────────────────────
@@ -226,9 +240,12 @@ export const bountiesRouter = router({
   // ── List submissions for a bounty ──────────────────────────
   submissions: publicProcedure
     .input(z.object({ bountyId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const col = getBountySubmissionsCol();
-      if (!col) return [];
+      const bounty = await getBountiesCol()?.doc(input.bountyId).get();
+      if (!col || !bounty?.exists) return [];
+      const universeId = bounty.data()?.universeId;
+      if (universeId && !(await canReadUniverse(universeId, ctx.user))) return [];
       const snap = await col
         .where('bountyId', '==', input.bountyId)
         .orderBy('createdAt', 'desc')

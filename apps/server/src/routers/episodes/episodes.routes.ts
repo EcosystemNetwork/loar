@@ -40,6 +40,7 @@ import {
 } from '../../lib/safe-admin';
 import { hasScope } from '../../lib/apiKeys';
 import { getPublicFeatured } from '../../services/platformConfig';
+import { approvedUniverses } from '../../services/showcase';
 import { validateAgainstLaws } from '../physics/physics.handlers';
 import { runEpisodeCanonCheck, shouldBlockCanonPublish } from '../../services/canon-check';
 import { decodeEventLog, getAddress, keccak256, toBytes } from 'viem';
@@ -1148,7 +1149,7 @@ async function assertCanPublishCanon(
 }
 
 /**
- * Canon episodes of the admin-featured universes, newest first.
+ * Canon episodes of the given (featured or approved) universes, newest first.
  *
  * Until Dec 2026 anyone could publish canon into a fun universe, so old canon
  * is not proof of approval: whoever published it (`canonizedBy`, or the author
@@ -1159,10 +1160,9 @@ async function assertCanPublishCanon(
  * canon, and universes let anyone create nodes by default. An outside author's
  * episode shows once the owner approves it through `publishAsCanon`.
  */
-async function loadCuratedEpisodes(): Promise<any[]> {
-  const { featuredUniverseIds } = await getPublicFeatured();
+async function loadCuratedEpisodes(universeIds: string[]): Promise<any[]> {
   const perUniverse = await Promise.all(
-    featuredUniverseIds.map(async (universeId) => {
+    universeIds.map(async (universeId) => {
       const snap = await episodesCol()
         .where('universeId', 'in', universeIdQueryKeys(universeId))
         .where('isCanon', '==', true)
@@ -1394,6 +1394,9 @@ export const episodesRouter = router({
       })
     )
     .query(async ({ input, ctx }) => {
+      const { assertUniverseReadable } = await import('../../lib/universe-access');
+      await assertUniverseReadable(input.universeId, ctx.user ?? null);
+
       const keys = universeIdQueryKeys(input.universeId);
       const canSeeDrafts = await isUniverseCollaborator(
         keys[0] ?? input.universeId,
@@ -1434,26 +1437,18 @@ export const episodesRouter = router({
          *  bursty universe (e.g. one that just backfilled dozens of episodes)
          *  doesn't drown out everyone else. Default 3. Set to 0 to disable. */
         perUniverseCap: z.number().min(0).max(50).default(3),
-        /** Landing page: only episodes from admin-featured universes, published
-         *  by someone with canon rights there. Nothing featured = empty feed. */
+        /** Landing page: admin-featured universes only. Every other caller gets
+         *  all approved universes (services/showcase.ts). Either way, episodes
+         *  must be published by someone with canon rights there. */
         curatedOnly: z.boolean().default(false),
       })
     )
     .query(async ({ input }) => {
-      // Overfetch generously so the per-universe cap still leaves us with
-      // enough material to fill `limit` slots when one universe dominates the
-      // newest tail. 12× plus a 200 floor keeps us well under Firestore's
-      // single-query budget while giving us room for ~20+ distinct universes.
-      const fetchLimit = Math.min(Math.max(input.limit * 12, 200), 500);
-      const episodes = input.curatedOnly
-        ? await loadCuratedEpisodes()
-        : (
-            await episodesCol()
-              .where('isCanon', '==', true)
-              .orderBy('createdAt', 'desc')
-              .limit(fetchLimit)
-              .get()
-          ).docs.map((d) => d.data() as any);
+      const episodes = await loadCuratedEpisodes(
+        input.curatedOnly
+          ? (await getPublicFeatured()).featuredUniverseIds
+          : [...(await approvedUniverses()).keys()]
+      );
       if (episodes.length === 0) return [] as Array<any>;
 
       const universeIds = Array.from(
@@ -1562,10 +1557,11 @@ export const episodesRouter = router({
     .input(z.object({ limit: z.number().min(1).max(50).default(15) }))
     .query(async ({ input }) => {
       const snap = await episodesCol().where('isCanon', '==', true).get();
+      const approved = await approvedUniverses();
       const counts = new Map<string, number>();
       for (const doc of snap.docs) {
-        const uid = (doc.data().universeId as string | undefined)?.toLowerCase();
-        if (!uid) continue;
+        const uid = normalizeUniverseId((doc.data().universeId as string | undefined) ?? '');
+        if (!approved.has(uid)) continue;
         counts.set(uid, (counts.get(uid) ?? 0) + 1);
       }
       return Array.from(counts.entries())

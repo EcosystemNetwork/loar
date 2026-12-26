@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { trackQuests } from '../../services/quest-tracker';
+import { approvedUniverses, createdAtMs, pageAfter } from '../../services/showcase';
 
 const profilesCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -248,23 +249,14 @@ export const profilesRouter = router({
       })
     )
     .query(async ({ input }) => {
-      let query = profilesCol()
-        .where('visibility', '==', 'public')
-        .orderBy('createdAt', 'desc')
-        .limit(input.limit + 1);
-
-      if (input.cursor) {
-        const cursorDoc = await profilesCol().doc(input.cursor).get();
-        if (cursorDoc.exists) {
-          query = query.startAfter(cursorDoc);
-        }
-      }
-
-      const snapshot = await query.get();
-      const docs = snapshot.docs;
-      const hasMore = docs.length > input.limit;
-      const profiles = docs.slice(0, input.limit).map((doc) => {
-        const data = doc.data();
+      // Only people behind approved universes are listed; signing up is not enough.
+      const owners = [...new Set((await approvedUniverses()).values())].filter(Boolean);
+      const docs = (await Promise.all(owners.map((uid) => profilesCol().doc(uid).get())))
+        .filter((doc) => doc.exists && doc.data()!.visibility === 'public')
+        .sort((a, b) => createdAtMs(b.data()!.createdAt) - createdAtMs(a.data()!.createdAt));
+      const { page, nextCursor } = pageAfter(docs, input.limit, input.cursor);
+      const profiles = page.map((doc) => {
+        const data = doc.data()!;
         return {
           id: doc.id,
           displayName: data.displayName,
@@ -303,7 +295,7 @@ export const profilesRouter = router({
 
       return {
         profiles: filtered,
-        nextCursor: hasMore ? docs[input.limit - 1]?.id : null,
+        nextCursor,
       };
     }),
 });
