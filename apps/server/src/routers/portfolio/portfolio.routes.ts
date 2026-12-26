@@ -13,6 +13,7 @@
  */
 import { protectedProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
+import { getWalletOverview } from '../../services/wallet-overview';
 
 const creditsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -36,6 +37,11 @@ const nftMintsCol = () => {
 };
 
 export const portfolioRouter = router({
+  /** Every wallet on the caller's account with the tokens and NFTs it holds. */
+  wallets: protectedProcedure.query(({ ctx }) =>
+    getWalletOverview({ uid: ctx.user.uid, address: ctx.user.address })
+  ),
+
   /**
    * Unified portfolio summary — single endpoint for the mobile vault home screen.
    * Returns aggregated counts and balances in one round-trip.
