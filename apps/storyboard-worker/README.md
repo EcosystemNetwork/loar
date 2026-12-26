@@ -11,18 +11,20 @@ Renders the 3D storyboards behind [loar.fun/storyboard](https://loar.fun/storybo
 
 The Blender engine is the [`loar-blender-storyboard`](../../skills/loar-blender-storyboard) skill, unchanged. Agents run the same scripts locally. The worker also serves the skill's `SPEC.md` to the server as the LLM's instructions, so prompt, validator and renderer always match.
 
+If the creator has a GPU online with `loar gpu blender install` done, that machine renders the panels instead and this worker only makes the `.blend` (`"only": "blend"`, under a second, in its own queue). If the GPU goes away or fails, the board comes here. See [own-gpu.md](../../docs/own-gpu.md).
+
 ## API
 
 Everything except `/health` needs `Authorization: Bearer $STORYBOARD_WORKER_SECRET`.
 
-| Route                       | Does                                                                |
-| --------------------------- | ------------------------------------------------------------------- |
-| `GET /health`               | liveness and queue length                                           |
-| `GET /guide`                | the scene spec guide                                                |
-| `POST /validate` `{spec}`   | 200, or 422 with every problem                                      |
-| `POST /jobs` `{id, spec}`   | queue a render; repeating an id is safe; 429 when the queue is full |
-| `GET /jobs/:id`             | `queued`, `running`, `completed` or `failed`, with progress         |
-| `GET /jobs/:id/files/:name` | `storyboard.png`, `shot_NN.png`, `scene.blend`, `manifest.json`     |
+| Route                            | Does                                                                                      |
+| -------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /health`                    | liveness and queue length                                                                 |
+| `GET /guide`                     | the scene spec guide                                                                      |
+| `POST /validate` `{spec}`        | 200, or 422 with every problem                                                            |
+| `POST /jobs` `{id, spec, only?}` | queue a render, or just the `.blend`; repeating an id is safe; 429 when the queue is full |
+| `GET /jobs/:id`                  | `queued`, `running`, `completed` or `failed`, with progress                               |
+| `GET /jobs/:id/files/:name`      | `storyboard.png`, `shot_NN.png`, `scene.blend`, `manifest.json`                           |
 
 ## Run locally
 

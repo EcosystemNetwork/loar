@@ -5,6 +5,7 @@
   python3 storyboard.py scene.json --check                validate only (no Blender needed)
   python3 storyboard.py scene.json --out board --shots 2,5 --samples 8     quick look
   python3 storyboard.py scene.json --out board --animatic  also a low-res moving version
+  python3 storyboard.py scene.json --out board --device gpu   render on an NVIDIA card
 
 Needs Python with `bpy` (pip install bpy) and Pillow; --animatic also needs ffmpeg.
 """
@@ -141,6 +142,8 @@ def main(argv=None):
     ap.add_argument("--shots", help="only these shot numbers, e.g. 1,3")
     ap.add_argument("--check", action="store_true", help="validate the spec and stop")
     ap.add_argument("--animatic", action="store_true", help="also render animatic.mp4")
+    ap.add_argument("--device", choices=("cpu", "gpu"), default="cpu", help="gpu needs an NVIDIA card (default cpu)")
+    ap.add_argument("--only", choices=("panels", "blend"), help="skip the .blend, or make nothing else")
     a = ap.parse_args(argv)
     try:
         spec = normalize(json.loads(a.spec.read_text(encoding="utf-8")))
@@ -167,8 +170,19 @@ def main(argv=None):
     t0 = time.time()
     with quiet():
         stage = Stage(spec)
-        bpy.context.preferences.filepaths.save_version = 0
-        bpy.ops.wm.save_as_mainfile(filepath=str((a.out / "scene.blend").resolve()), compress=True)
+        if a.only != "panels":
+            bpy.context.preferences.filepaths.save_version = 0
+            bpy.ops.wm.save_as_mainfile(filepath=str((a.out / "scene.blend").resolve()), compress=True)
+    if a.only == "blend":
+        want = set()
+    cards = None
+    if a.device == "gpu" and want:
+        try:
+            with quiet():
+                cards = stage.use_gpu()
+        except RuntimeError as e:
+            print(e, file=sys.stderr)
+            return 3
     done = []
     for p in stage.panels:
         if p["index"] + 1 not in want:
@@ -180,12 +194,14 @@ def main(argv=None):
             noir(path)
         done.append({**p, "path": path})
         print(json.dumps({"progress": len(done), "of": len(want), "file": path.name}), flush=True)
-    sheet(spec, done, a.out / "storyboard.png")
-    if a.animatic:
+    if done:
+        sheet(spec, done, a.out / "storyboard.png")
+    if a.animatic and done:
         animatic(stage, a.out / "animatic.mp4", spec["style"] == "noir")
     manifest = {
         "title": spec["title"], "blender": bpy.app.version_string, "seconds": round(time.time() - t0, 1),
-        "sheet": "storyboard.png", "blend": "scene.blend", "animatic": "animatic.mp4" if a.animatic else None,
+        "device": cards or "cpu", "sheet": "storyboard.png" if done else None,
+        "blend": None if a.only == "panels" else "scene.blend", "animatic": "animatic.mp4" if a.animatic and done else None,
         "panels": [{**{k: v for k, v in p.items() if k != "path"}, "file": p["path"].name} for p in done],
         "notes": stage.notes,
     }

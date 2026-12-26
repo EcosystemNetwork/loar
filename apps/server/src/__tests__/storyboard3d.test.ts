@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   keys: new Set<string>(['google']),
   uploads: [] as string[],
   uploadFails: false,
+  scanned: [] as string[],
 }));
 vi.mock('../lib/firebase', async () =>
   (await import('./_memory-firestore')).memoryFirebase(h.store)
@@ -23,6 +24,11 @@ vi.mock('../services/llm-models/dispatch', () => ({
     return { text: h.replies.shift() ?? '{}' };
   },
 }));
+vi.mock('../lib/upload-gate', async (orig) => ({
+  ...(await orig<object>()),
+  assertUploadSafe: async (a: any) => void h.scanned.push(a.source),
+}));
+vi.mock('../services/provenance', () => ({ signWithProvenance: async (b: Buffer) => b }));
 vi.mock('../services/storage', () => ({
   getStorageManager: () => ({
     upload: async (_: Buffer, name: string) => {
@@ -44,6 +50,7 @@ const SPEC = {
 const PROMPT = 'Ana argues about the rent in a small kitchen.';
 
 const jobs = new Map<string, any>();
+let submitted: string[][] = [];
 let problems: string[][] = [];
 let workerDown = false;
 
@@ -59,6 +66,7 @@ function fakeWorker(url: string, init: RequestInit): Response {
     return p ? json({ detail: p }, 422) : json({ ok: true });
   }
   if (path === '/jobs') {
+    submitted.push([body.id, body.only ?? 'all']);
     jobs.set(body.id, { status: 'queued', done: 0, ahead: 0, error: null, manifest: null });
     return json(jobs.get(body.id), 202);
   }
@@ -99,8 +107,10 @@ beforeEach(() => {
     keys: new Set(['google']),
     uploads: [],
     uploadFails: false,
+    scanned: [],
   });
   problems = [];
+  submitted = [];
   workerDown = false;
   vi.stubEnv('STORYBOARD_WORKER_URL', 'http://worker.test/');
   vi.stubEnv('STORYBOARD_WORKER_SECRET', 'worker-secret-123');
@@ -233,5 +243,181 @@ describe('storyboard3d', () => {
     await expect((await as()).create({ prompt: PROMPT })).rejects.toMatchObject({
       code: 'SERVICE_UNAVAILABLE',
     });
+  });
+});
+
+describe("storyboards on the creator's own GPU", () => {
+  const PNG = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.alloc(32),
+  ]);
+  const WORKFLOWS = ['blender-storyboard'];
+  let me: string; // a new creator each time: boards per hour are limited
+  beforeEach(() => void (me = `gpu-owner-${Math.random()}`));
+
+  async function gpu(uid: string, workflows = WORKFLOWS) {
+    const { gpuStore } = await import('../services/gpu-agent');
+    const { gpuAgentRoutes } = await import('../routes/gpu-agent');
+    const { deviceCode, userCode } = await gpuStore().requestConnect('box');
+    await gpuStore().decideConnect(uid, userCode, true);
+    const g = await gpuStore().pollConnect(deviceCode);
+    if (g.status !== 'approved') throw new Error(g.status);
+    const call = async (method: string, path: string, body: unknown, lease?: string) => {
+      const res = await gpuAgentRoutes.request(path, {
+        method,
+        headers: {
+          authorization: `Bearer ${g.token}`,
+          ...(lease && { 'x-loar-lease': lease }),
+        },
+        body: Buffer.isBuffer(body) ? new Uint8Array(body) : JSON.stringify(body),
+      });
+      return { status: res.status, json: (await res.json()) as any };
+    };
+    const claim = async () => (await call('POST', '/claim', { workflows })).json.job;
+    await claim(); // reports what it can run
+    return { id: g.agentId, call, claim };
+  }
+  const offline = (agentId: string) => {
+    const key = `gpuAgents/${agentId}`;
+    h.store.set(key, { ...h.store.get(key), lastSeenAt: new Date(0) });
+  };
+  const age = (id: string, ms: number) => {
+    const key = `gpuJobs/storyboard_${id}`;
+    h.store.set(key, { ...h.store.get(key), createdAt: new Date(Date.now() - ms) });
+  };
+  async function made() {
+    const api = await as(me);
+    h.replies = [JSON.stringify(SPEC)];
+    return { api, board: await api.create({ prompt: PROMPT }) };
+  }
+
+  it('renders there, scans every image, and takes the .blend from the worker', async () => {
+    const mine = await gpu(me);
+    const { api, board } = await made();
+    expect(board.renderer).toBe('gpu');
+    expect(submitted).toEqual([[`${board.id}-blend`, 'blend']]);
+
+    const job = await mine.claim();
+    expect(job).toMatchObject({ workflow: 'blender-storyboard', shared: false });
+    expect(JSON.parse(job.params.specJson).title).toBe('Rent Day');
+    const put = (path: string, body: Buffer) =>
+      mine.call('PUT', `/jobs/${job.id}/${path}`, body, job.leaseId);
+
+    await mine.call('POST', `/jobs/${job.id}/heartbeat`, { progress: 48 }, job.leaseId);
+    expect(await api.get({ id: board.id })).toMatchObject({ status: 'running', done: 1 });
+
+    expect((await put('result', PNG)).status).toBe(422); // panels first
+    expect((await put('panels/3', PNG)).status).toBe(400); // only two shots
+    expect((await put('panels/1', Buffer.from('BLENDER-v503 not an image'))).status).toBe(400);
+    expect((await put('panels/1', PNG)).status).toBe(200);
+    expect((await put('panels/2', PNG)).status).toBe(200);
+    expect((await put('result', PNG)).status).toBe(200);
+    expect(h.scanned).toHaveLength(3);
+
+    // The .blend is not ready yet, so the board waits for it.
+    expect(await api.get({ id: board.id })).toMatchObject({ status: 'running', done: 2 });
+    jobs.set(`${board.id}-blend`, { status: 'completed' });
+    const done = await api.get({ id: board.id });
+    expect(done).toMatchObject({ status: 'completed', done: 2 });
+    expect(done.panels.map((p) => p.imageUrl)).toEqual([
+      expect.stringContaining('shot-1'),
+      expect.stringContaining('shot-2'),
+    ]);
+    expect(done.panels[1].dialogue).toBe('Four.');
+    expect(done.sheetUrl).toBeTruthy();
+    expect(done.blendUrl).toContain('scene.blend');
+    expect(submitted).toHaveLength(1); // the worker rendered nothing
+  });
+
+  it("never goes to someone else's GPU, even a shared one", async () => {
+    const bob = await gpu('bob');
+    const key = `gpuAgents/${bob.id}`;
+    h.store.set(key, { ...h.store.get(key), shared: true });
+    const { board } = await made();
+    expect(board.renderer).toBe('worker');
+    expect(await bob.claim()).toBeNull();
+  });
+
+  it('uses the worker when production has no content scanner for GPU uploads', async () => {
+    await gpu(me);
+    vi.stubEnv('CSAM_SCAN_REQUIRED', 'true');
+    expect((await made()).board.renderer).toBe('worker');
+    jobs.clear();
+    vi.stubEnv('HIVE_API_KEY', 'k');
+    expect((await made()).board.renderer).toBe('gpu');
+  });
+
+  it('uses the worker when the GPU has no Blender', async () => {
+    await gpu(me, ['wan22-5b-t2v']);
+    expect((await made()).board.renderer).toBe('worker');
+  });
+
+  it.each([
+    ['goes offline before starting', async (g: any) => offline(g.id)],
+    ['is busy for too long', async (_: any, id: string) => age(id, 6 * 60_000)],
+    [
+      'fails',
+      async (g: any) => {
+        const j = await g.claim();
+        await g.call('POST', `/jobs/${j.id}/fail`, { error: 'no NVIDIA card' }, j.leaseId);
+      },
+    ],
+    [
+      'disappears mid-render',
+      async (g: any, id: string) => {
+        await g.claim();
+        const key = `gpuJobs/storyboard_${id}`;
+        h.store.set(key, { ...h.store.get(key), leaseExpiresAt: new Date(0) });
+        offline(g.id);
+      },
+    ],
+  ])('hands over to the worker when the GPU %s', async (_, trouble) => {
+    const mine = await gpu(me);
+    const { api, board } = await made();
+    await trouble(mine, board.id);
+    expect(await api.get({ id: board.id })).toMatchObject({ renderer: 'worker', status: 'queued' });
+    expect(submitted.at(-1)).toEqual([board.id, 'all']);
+    expect(await mine.claim()).toBeNull(); // it cannot pick the board up again
+    finish(board.id);
+    expect(await api.get({ id: board.id })).toMatchObject({ status: 'completed' });
+  });
+
+  it('keeps waiting for a slow GPU that is still working', async () => {
+    const mine = await gpu(me);
+    const { api, board } = await made();
+    await mine.claim();
+    age(board.id, 10 * 60_000);
+    expect(await api.get({ id: board.id })).toMatchObject({ renderer: 'gpu', status: 'running' });
+  });
+
+  it('stays put while the worker is down, then hands over', async () => {
+    const mine = await gpu(me);
+    const { api, board } = await made();
+    offline(mine.id);
+    workerDown = true;
+    expect(await api.get({ id: board.id })).toMatchObject({ status: 'queued' });
+    workerDown = false;
+    expect(await api.get({ id: board.id })).toMatchObject({ renderer: 'worker' });
+  });
+
+  it('finishes without a .blend rather than hang if the worker never makes one', async () => {
+    const mine = await gpu(me);
+    const { api, board } = await made();
+    const j = await mine.claim();
+    for (const p of ['panels/1', 'panels/2', 'result'])
+      await mine.call('PUT', `/jobs/${j.id}/${p}`, PNG, j.leaseId);
+    const key = `gpuJobs/${j.id}`;
+    h.store.set(key, { ...h.store.get(key), settledAt: new Date(Date.now() - 11 * 60_000) });
+    workerDown = true;
+    expect(await api.get({ id: board.id })).toMatchObject({ status: 'completed', blendUrl: null });
+  });
+
+  it('stops the GPU when the board is deleted', async () => {
+    const mine = await gpu(me);
+    const { api, board } = await made();
+    const j = await mine.claim();
+    await api.remove({ id: board.id });
+    const beat = await mine.call('POST', `/jobs/${j.id}/heartbeat`, {}, j.leaseId);
+    expect(beat.json.continue).toBe(false);
   });
 });

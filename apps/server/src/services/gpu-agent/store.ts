@@ -37,6 +37,7 @@ import {
   kindOfWorkflow,
   type ImageJobParams,
   type MusicJobParams,
+  type StoryboardJobParams,
   type VoiceJobParams,
 } from './models';
 
@@ -74,9 +75,10 @@ export const GPU_WORKFLOWS = [
   'z-image-turbo',
   'wan21-1.3b-t2v',
   'ace-step-1.5',
-  // Own-GPU only (LOCAL_MODELS in models.ts): voice engines outside ComfyUI.
+  // Own-GPU only (LOCAL_MODELS in models.ts): engines outside ComfyUI.
   'kokoro-82m',
   'chatterbox',
+  'blender-storyboard',
 ] as const;
 export type GpuWorkflow = (typeof GPU_WORKFLOWS)[number];
 
@@ -89,8 +91,13 @@ export interface GpuJobParams {
   seed: number;
 }
 
-/** Params of any job: a video clip, an image or a song. */
-export type AnyJobParams = GpuJobParams | ImageJobParams | MusicJobParams | VoiceJobParams;
+/** Params of any job: a video clip, an image, a song, a voice line or a storyboard. */
+export type AnyJobParams =
+  | GpuJobParams
+  | ImageJobParams
+  | MusicJobParams
+  | VoiceJobParams
+  | StoryboardJobParams;
 
 /** The host's size limit is about video; images and songs are always small enough. */
 const withinLimits = (limits: ShareLimits, workflow: string, params: any) =>
@@ -644,6 +651,24 @@ export function createGpuStore(db: Firestore) {
     });
   }
 
+  /** Record one storyboard panel's URL on a job the agent holds. */
+  async function addPanel(
+    agentId: string,
+    jobId: string,
+    leaseId: string,
+    panel: number,
+    url: string
+  ) {
+    await db.runTransaction(async (tx) => {
+      const ref = jobs.doc(jobId);
+      const d = (await tx.get(ref)).data();
+      if (!d || d.status !== 'leased' || d.agentId !== agentId || d.leaseId !== leaseId) {
+        throw new GpuAgentError(409, LOST);
+      }
+      tx.update(ref, { panels: { ...(d.panels ?? {}), [panel]: url } });
+    });
+  }
+
   async function recordRender(agentId: string, job: any, renderMs: number) {
     const { width = null, height = null, length = null, seconds = null } = job.params;
     await db.runTransaction(async (tx) => {
@@ -746,6 +771,7 @@ export function createGpuStore(db: Firestore) {
     heartbeat,
     releaseJob,
     settleLeased,
+    addPanel,
     recordRender,
     getJob,
     listOwnJobs,

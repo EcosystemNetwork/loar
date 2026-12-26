@@ -12,7 +12,7 @@ import { FAST_LORA, MODEL_FILES, WORKFLOWS } from './gpu-workflows.js';
 
 /** ComfyUI models. Voice engines run outside ComfyUI and are checked below. */
 const all = (MODELS as readonly GpuModel[]).filter((m) => !m.engine);
-const voices = (MODELS as readonly GpuModel[]).filter((m) => m.engine);
+const voices = (MODELS as readonly GpuModel[]).filter((m) => m.kind === 'voice');
 const image = { prompt: 'a red fox', width: 1024, height: 768, seed: 7, upscale: false };
 const video = {
   prompt: 'a red fox',

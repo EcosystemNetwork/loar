@@ -1069,6 +1069,25 @@ class Stage:
         sc.frame_set(self.panels[0]["frame"])
 
     # Rendering ---------------------------------------------------------------
+    def use_gpu(self):
+        """Render on NVIDIA cards only. Returns their names; raises if Blender sees none,
+        because a quiet fall back to the CPU would look like a very slow GPU."""
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        for kind in ("OPTIX", "CUDA"):  # OptiX needs an RTX card; CUDA covers the rest
+            try:
+                prefs.compute_device_type = kind
+            except TypeError:  # this build of Blender lacks it (macOS)
+                continue
+            prefs.refresh_devices()
+            cards = [d for d in prefs.devices if d.type == kind]
+            if cards:
+                for d in prefs.devices:
+                    d.use = d.type == kind
+                self.scene.cycles.device = "GPU"
+                self.scene.cycles.denoising_use_gpu = True
+                return [d.name for d in cards]
+        raise RuntimeError("Blender found no NVIDIA graphics card. Update the NVIDIA driver and try again.")
+
     def render(self, frame, camera, path, samples, percent=100):
         sc = self.scene
         sc.frame_set(frame)

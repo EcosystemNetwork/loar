@@ -9,6 +9,7 @@
  *   GET  /api/gpu/jobs/:id/image       start frame, proxied by LOAR
  *   POST /api/gpu/jobs/:id/heartbeat   extend lease, report progress; says when to stop
  *   POST /api/gpu/jobs/:id/release     hand a job back (agent stopping)
+ *   PUT  /api/gpu/jobs/:id/panels/:n   one storyboard panel, before the contact sheet
  *   PUT  /api/gpu/jobs/:id/result      finished clip
  *   POST /api/gpu/jobs/:id/fail
  */
@@ -36,6 +37,7 @@ import type {
   GpuWorkflow,
   ImageJobParams,
   MusicJobParams,
+  StoryboardJobParams,
 } from '../services/gpu-agent';
 
 const MAX_RESULT_BYTES = 200 * 1024 * 1024;
@@ -183,6 +185,7 @@ const RESULT = {
   image: { mime: 'image/png', ext: 'png', label: 'a PNG' },
   music: { mime: 'audio/mpeg', ext: 'mp3', label: 'an MP3' },
   voice: { mime: 'audio/mpeg', ext: 'mp3', label: 'an MP3' },
+  storyboard: { mime: 'image/png', ext: 'png', label: 'a PNG' },
 } as const;
 
 /** MP3, WAV, FLAC, Ogg, WebM or MP4/M4A audio, by its first bytes. */
@@ -202,7 +205,8 @@ export function isAudio(b: Buffer): boolean {
 
 function looksLike(kind: keyof typeof RESULT, b: Buffer): boolean {
   if (b.length < 12) return false;
-  if (kind === 'image') return b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG';
+  if (kind === 'image' || kind === 'storyboard')
+    return b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG';
   if (kind === 'music' || kind === 'voice') {
     // ID3 tag, or a bare MPEG audio frame.
     return b.toString('ascii', 0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
@@ -261,6 +265,47 @@ async function matchesRequest(bytes: Buffer, params: GpuJobParams, fps = 24): Pr
   }
 }
 
+gpuAgentRoutes.put('/jobs/:id/panels/:n', bodyLimit({ maxSize: MAX_IMAGE_BYTES }), async (c) => {
+  const agent = c.get('agent');
+  const id = c.req.param('id');
+  const leaseId = leaseOf(c);
+  const job = await gpuStore().getLeased(agent.id, id, leaseId);
+  if (kindOfWorkflow(job.workflow) !== 'storyboard') {
+    return c.json({ error: 'This job has no panels' }, 400);
+  }
+  const n = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max((job.params as StoryboardJobParams).shots)
+    .parse(c.req.param('n'));
+  const raw = Buffer.from(new Uint8Array(await c.req.arrayBuffer()));
+  if (!looksLike('storyboard', raw)) return c.json({ error: 'Panel is not a PNG' }, 400);
+  try {
+    await assertUploadSafe({
+      bytes: raw,
+      declaredMime: 'image/png',
+      uploaderUid: agent.ownerUid,
+      source: `gpu-agent:${id}:${n}`,
+      operatorOwned: job.ownerUid === agent.ownerUid && isAdminAddress(agent.ownerUid),
+    });
+  } catch (err) {
+    if (!(err instanceof UploadBlockedError)) throw err;
+    return c.json({ error: err.message }, err.code === 'CSAM_BLOCKED' ? 422 : 503);
+  }
+  const { getStorageManager } = await import('../services/storage');
+  const manifest = await getStorageManager().upload(
+    raw,
+    `${id}-shot-${n}.png`,
+    'image/png',
+    job.ownerUid
+  );
+  const url = manifest.uploads.find((u) => u.url)?.url;
+  if (!url) return c.json({ error: 'Storage is unavailable' }, 503);
+  await gpuStore().addPanel(agent.id, id, leaseId, n, url);
+  return c.json({ ok: true });
+});
+
 gpuAgentRoutes.put('/jobs/:id/result', bodyLimit({ maxSize: MAX_RESULT_BYTES }), async (c) => {
   const agent = c.get('agent');
   const id = c.req.param('id');
@@ -280,6 +325,12 @@ gpuAgentRoutes.put('/jobs/:id/result', bodyLimit({ maxSize: MAX_RESULT_BYTES }),
   const kind = kindOfWorkflow(job.workflow);
   const out = RESULT[kind];
   if (!looksLike(kind, raw)) return c.json({ error: `Result is not ${out.label}` }, 400);
+  if (kind === 'storyboard') {
+    const { shots } = job.params as StoryboardJobParams;
+    if (Object.keys(job.panels ?? {}).length !== shots) {
+      return c.json({ error: 'Upload every panel before the contact sheet' }, 422);
+    }
+  }
   if (job.community) {
     const ok =
       kind === 'image'

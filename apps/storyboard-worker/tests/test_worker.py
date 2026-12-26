@@ -18,6 +18,7 @@ assert "STORYBOARD_WORKER_SECRET" not in os.environ
 print("noise from blender", flush=True)
 if mode == "crash": sys.exit(3)
 if mode == "hang": time.sleep(60)
+if mode == "slow" and "blend" not in sys.argv: time.sleep(4)
 for i in (1, 2):
     (out / f"shot_{{i:02d}}.png").write_bytes(b"png"); print(json.dumps({{"progress": i, "of": 2}}), flush=True)
 (out / "storyboard.png").write_bytes(b"sheet"); (out / "scene.blend").write_bytes(b"blend")
@@ -108,6 +109,17 @@ def test_full_queue_is_refused_and_old_results_expire(tmp_path):
         r.expire()
         assert c.get("/jobs/job-00001", headers=AUTH).status_code == 404
         assert not (r.root / "job-00001").exists()
+
+
+def test_blend_only_jobs_skip_the_render_queue(tmp_path):
+    r = make(tmp_path, "slow")
+    with TestClient(create_app(r)) as c:
+        c.post("/jobs", headers=AUTH, json={"id": "job-render1", "spec": SPEC})
+        c.post("/jobs", headers=AUTH, json={"id": "job-blend01", "spec": SPEC, "only": "blend"})
+        assert wait(c, "job-blend01")["status"] == "completed"
+        assert c.get("/jobs/job-render1", headers=AUTH).json()["status"] == "running"
+        assert c.get("/jobs/job-blend01/files/scene.blend", headers=AUTH).content == b"blend"
+        assert c.post("/jobs", headers=AUTH, json={"id": "job-00009", "spec": SPEC, "only": "rm"}).status_code == 400
 
 
 def test_guide_is_the_skill_spec_and_fits_the_llm_message_cap(tmp_path):

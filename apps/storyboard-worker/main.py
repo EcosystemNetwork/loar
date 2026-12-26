@@ -40,6 +40,7 @@ class Job:
     id: str
     spec: dict
     dir: Path
+    blend_only: bool = False  # a creator's own GPU makes the panels; we only make the file
     status: str = "queued"  # queued | running | completed | failed
     done: int = 0
     error: str | None = None
@@ -60,28 +61,30 @@ class Renderer:
         self.root = Path(tempfile.mkdtemp(prefix="storyboard-"))
         self.jobs: dict[str, Job] = {}
         self.queue: asyncio.Queue[Job] = asyncio.Queue()
+        # Seconds each, so they do not wait behind full renders.
+        self.quick: asyncio.Queue[Job] = asyncio.Queue()
 
-    def pending(self):
-        return [j for j in self.jobs.values() if j.status in ("queued", "running")]
+    def pending(self, blend_only=False):
+        return [j for j in self.jobs.values() if j.blend_only == blend_only and j.status in ("queued", "running")]
 
-    def submit(self, job_id, spec):
+    def submit(self, job_id, spec, blend_only=False):
         if job_id in self.jobs:  # a retried request, not a new render
             return self.jobs[job_id]
-        if len(self.pending()) >= self.max_queue:
+        if len(self.pending(blend_only)) >= self.max_queue:
             raise HTTPException(429, "The render queue is full. Try again in a few minutes.")
-        job = Job(job_id, spec, self.root / job_id)
+        job = Job(job_id, spec, self.root / job_id, blend_only)
         self.jobs[job_id] = job
-        self.queue.put_nowait(job)
+        (self.quick if blend_only else self.queue).put_nowait(job)
         return job
 
     def view(self, job):
-        ahead = [j.id for j in self.pending()].index(job.id) if job.status == "queued" else 0
+        ahead = [j.id for j in self.pending(job.blend_only)].index(job.id) if job.status == "queued" else 0
         return {"id": job.id, "status": job.status, "done": job.done, "total": len(job.spec["shots"]),
                 "ahead": ahead, "error": job.error, "manifest": job.manifest}
 
-    async def run(self):
+    async def run(self, queue):
         while True:
-            job = await self.queue.get()
+            job = await queue.get()
             try:
                 await self.render(job)
             except Exception as e:  # noqa: BLE001 - one bad job must not stop the queue
@@ -98,6 +101,7 @@ class Renderer:
         env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "LD_LIBRARY_PATH") if k in os.environ}
         proc = await asyncio.create_subprocess_exec(
             *self.command, str(spec_file), "--out", str(job.dir), "--samples", str(self.samples),
+            *(("--only", "blend") if job.blend_only else ()),
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=env, cwd=self.root)
         tail: list[str] = []
 
@@ -143,7 +147,7 @@ def create_app(renderer: Renderer | None = None) -> FastAPI:
 
     @contextlib.asynccontextmanager
     async def lifespan(_):
-        tasks = [asyncio.create_task(r.run()), asyncio.create_task(r.sweep())]
+        tasks = [asyncio.create_task(r.run(r.queue)), asyncio.create_task(r.run(r.quick)), asyncio.create_task(r.sweep())]
         yield
         for t in tasks:
             t.cancel()
@@ -200,7 +204,9 @@ def create_app(renderer: Renderer | None = None) -> FastAPI:
         body = await read_spec(request)
         if not isinstance(body.get("id"), str) or not JOB_ID.match(body["id"]):
             raise HTTPException(400, "id must be 8-64 characters of A-Z, a-z, 0-9, _ or -")
-        return JSONResponse(r.view(r.submit(body["id"], body["spec"])), 202)
+        if body.get("only") not in (None, "blend"):
+            raise HTTPException(400, "only must be blend, or left out")
+        return JSONResponse(r.view(r.submit(body["id"], body["spec"], body.get("only") == "blend")), 202)
 
     @app.get("/jobs/{job_id}", dependencies=[Depends(auth)])
     async def status(job_id: str):

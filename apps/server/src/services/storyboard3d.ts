@@ -6,12 +6,20 @@
  * guide shown to the LLM is served by the worker, so the prompt, the validator
  * and the renderer always come from the same version.
  *
+ * Panels are rendered on the creator's own GPU when one is online with Blender
+ * set up (`loar gpu blender install`), otherwise on the worker. A GPU that goes
+ * quiet or fails hands the board to the worker. The .blend always comes from the
+ * worker: Blender files can hold scripts, so none is accepted from a GPU.
+ *
  * Jobs live on the worker, keyed by the storyboard's own id. Nothing here runs
  * in the background: `syncStoryboard` moves a board forward when it is read, so
  * a redeploy of this server never strands a render.
  */
 import { db } from '../lib/firebase';
 import { dispatchLlm, type LlmMessage } from './llm-models/dispatch';
+import { isAdminAddress } from '../lib/trpc';
+import { imageUploadsPossible } from '../lib/upload-gate';
+import { gpuStore, STORYBOARD_PREFIX, type GpuWorkflow } from './gpu-agent';
 import { hasUsableByokKey } from './provider-keys/dispatcher';
 import { NoKeyAvailableError } from './provider-keys/types';
 import { getStorageManager } from './storage';
@@ -35,6 +43,8 @@ export interface StoryboardDoc {
   parentId: string | null;
   universeId: string | null;
   status: StoryboardStatus;
+  /** Where the panels are made. Boards from before own-GPU rendering have none. */
+  renderer?: 'gpu' | 'worker';
   /** Scene spec as JSON text: Firestore cannot store nested arrays. */
   specJson: string;
   shotCount: number;
@@ -73,6 +83,13 @@ const MAX_PLAN_ATTEMPTS = 3;
 /** A `saving` claim older than this belongs to a server that went away. */
 const SAVE_STALE_MS = 5 * 60 * 1000;
 const PLAN_MAX_TOKENS = 8000;
+const GPU_WORKFLOW = 'blender-storyboard' satisfies GpuWorkflow;
+/** A GPU busy with other clips gets this long to start before the worker takes over. */
+const GPU_QUEUE_MS = 5 * 60 * 1000;
+/** Longest a GPU may take from being queued to finishing. */
+const GPU_RENDER_MS = 20 * 60 * 1000;
+/** Panels are done but the worker has no .blend yet: finish without it after this. */
+const BLEND_WAIT_MS = 10 * 60 * 1000;
 const UNAVAILABLE = '3D storyboards are not available right now. Try again in a few minutes.';
 
 export const storyboardsCol = () => {
@@ -260,13 +277,53 @@ interface WorkerJob {
   manifest: { panels: Array<{ index: number; file: string }> } | null;
 }
 
-/** Queue a render. Safe to repeat: the worker ignores an id it already has. */
-export async function submitRender(id: string, spec: SceneSpec): Promise<void> {
-  await workerJson(await worker('/jobs', { id, spec }), 'submit');
+const gpuJobId = (id: string) => `${STORYBOARD_PREFIX}${id}`;
+const blendJobId = (id: string) => `${id}-blend`;
+
+/** Safe to repeat: the worker ignores an id it already has. */
+async function submitToWorker(id: string, spec: SceneSpec, only?: 'blend'): Promise<void> {
+  await workerJson(await worker('/jobs', { id, spec, ...(only && { only }) }), 'submit');
 }
 
-async function saveFile(id: string, name: string, mime: string, userId: string): Promise<string> {
-  const res = await worker(`/jobs/${id}/files/${name}`, undefined, 60_000);
+/** Queue a render on the creator's own GPU if it can take it now, else on the worker. */
+export async function submitRender(
+  id: string,
+  uid: string,
+  spec: SceneSpec
+): Promise<'gpu' | 'worker'> {
+  try {
+    // Without a content scanner, production refuses images from any GPU but an admin's own.
+    const accepted = imageUploadsPossible() || isAdminAddress(uid);
+    if (accepted && (await gpuStore().hasOnlineAgent(uid, GPU_WORKFLOW))) {
+      await submitToWorker(blendJobId(id), spec, 'blend');
+      await gpuStore().createJob({
+        generationId: gpuJobId(id),
+        ownerUid: uid,
+        workflow: GPU_WORKFLOW,
+        params: { specJson: JSON.stringify(spec), shots: spec.shots.length },
+      });
+      return 'gpu';
+    }
+  } catch (err) {
+    console.warn(`[storyboard3d] own GPU could not take ${id}, using the worker:`, err);
+  }
+  await submitToWorker(id, spec);
+  return 'worker';
+}
+
+/** End the GPU job behind a deleted board. */
+export async function cancelRender(board: StoryboardDoc): Promise<void> {
+  if (board.renderer === 'gpu') await gpuStore().cancelJob(gpuJobId(board.id));
+}
+
+async function saveFile(
+  id: string,
+  name: string,
+  mime: string,
+  userId: string,
+  workerJobId = id
+): Promise<string> {
+  const res = await worker(`/jobs/${workerJobId}/files/${name}`, undefined, 60_000);
   if (!res.ok) throw new Error(`worker file ${name} returned ${res.status}`);
   const manifest = await getStorageManager().upload(
     Buffer.from(await res.arrayBuffer()),
@@ -298,15 +355,118 @@ export function millis(v: unknown): number {
   return typeof t?.toMillis === 'function' ? t.toMillis() : 0;
 }
 
-/** Bring a board up to date with the worker and return it. */
+/** Panel records from the images (in shot order, or by shot index) and the spec's own notes. */
+function toPanels(spec: SceneSpec, images: Array<{ index: number; url: string }>) {
+  return images.map(({ index, url }): StoryboardPanel => {
+    const shot = spec.shots[index] ?? {};
+    return {
+      imageUrl: url,
+      description: shot.description ?? '',
+      dialogue: shot.dialogue ?? '',
+      framing: shot.framing ?? 'wide',
+      seconds: shot.seconds ?? 3,
+    };
+  });
+}
+
+async function patchBoard(board: StoryboardDoc, patch: Partial<StoryboardDoc>) {
+  const next = { ...patch, updatedAt: new Date() };
+  await storyboardsCol().doc(board.id).update(next);
+  return { ...board, ...next };
+}
+
+/** Why the worker should take over from the creator's GPU, or null to keep waiting. */
+async function gpuGaveUp(board: StoryboardDoc, job: any): Promise<string | null> {
+  if (!job) return 'its job is gone';
+  if (job.status === 'failed' || job.status === 'cancelled') return job.error ?? job.status;
+  const age = Date.now() - millis(job.createdAt);
+  if (age > GPU_RENDER_MS) return 'it took too long';
+  // A lapsed lease means the machine went away mid-render.
+  const waiting = job.status === 'queued' || millis(job.leaseExpiresAt) < Date.now();
+  if (!waiting) return null;
+  if (age > GPU_QUEUE_MS) return 'it is busy';
+  return (await gpuStore().hasOnlineAgent(board.userId, GPU_WORKFLOW)) ? null : 'it went offline';
+}
+
+/** Follow a board being rendered on the creator's own GPU. */
+async function syncGpu(board: StoryboardDoc): Promise<StoryboardDoc> {
+  const spec = JSON.parse(board.specJson) as SceneSpec;
+  let job = await gpuStore().getJob(gpuJobId(board.id));
+
+  if (job?.status !== 'completed') {
+    const why = await gpuGaveUp(board, job);
+    if (!why) {
+      const status = job!.status === 'leased' ? 'running' : 'queued';
+      const done = Math.floor(((job!.progress ?? 0) / 95) * board.shotCount);
+      if (status === board.status && done === board.done) return board;
+      return patchBoard(board, { status, done });
+    }
+    // End it first, so the GPU cannot finish it after the worker has started.
+    await gpuStore().cancelJob(gpuJobId(board.id));
+    job = await gpuStore().getJob(gpuJobId(board.id));
+    if (job?.status !== 'completed') {
+      console.warn(`[storyboard3d] ${board.id} moves from the creator's GPU to the worker: ${why}`);
+      try {
+        await submitToWorker(board.id, spec);
+      } catch (err) {
+        if (err instanceof StoryboardError) return board; // worker busy or restarting: next poll
+        throw err;
+      }
+      return patchBoard(board, { renderer: 'worker', status: 'queued', done: 0, ahead: 0 });
+    }
+  }
+
+  // Panels and contact sheet are stored already. Only the Blender file is left.
+  let blend: WorkerJob['status'] | 'unknown' = 'unknown';
+  try {
+    const res = await worker(`/jobs/${blendJobId(board.id)}`);
+    if (res.status === 404) await submitToWorker(blendJobId(board.id), spec, 'blend');
+    else if (res.ok) blend = ((await res.json()) as WorkerJob).status;
+  } catch (err) {
+    if (!(err instanceof StoryboardError)) throw err;
+  }
+  const settled = blend === 'completed' || blend === 'failed';
+  if (!settled && Date.now() - millis(job.settledAt) < BLEND_WAIT_MS) {
+    if (board.status === 'running' && board.done === board.shotCount) return board;
+    return patchBoard(board, { status: 'running', done: board.shotCount });
+  }
+  if (!(await claimSave(board.id))) {
+    return (
+      ((await storyboardsCol().doc(board.id).get()).data() as StoryboardDoc | undefined) ?? board
+    );
+  }
+  let blendUrl: string | null = null;
+  if (blend === 'completed') {
+    blendUrl = await saveFile(
+      board.id,
+      'scene.blend',
+      'application/x-blender',
+      board.userId,
+      blendJobId(board.id)
+    ).catch((err) => {
+      console.error(`[storyboard3d] saving the .blend for ${board.id} failed:`, err);
+      return null; // the panels are what matters
+    });
+  }
+  const panels = toPanels(
+    spec,
+    spec.shots.map((_, index) => ({ index, url: job.panels[index + 1] as string }))
+  );
+  return patchBoard(board, {
+    status: 'completed',
+    done: panels.length,
+    panels,
+    sheetUrl: job.resultUrl,
+    blendUrl,
+  });
+}
+
+/** Bring a board up to date with whatever is rendering it, and return it. */
 export async function syncStoryboard(board: StoryboardDoc): Promise<StoryboardDoc> {
   if (board.status === 'completed' || board.status === 'failed') return board;
+  if (board.renderer === 'gpu') return syncGpu(board);
   const ref = storyboardsCol().doc(board.id);
-  const save = async (patch: Partial<StoryboardDoc>) => {
-    const next = { ...patch, updatedAt: new Date() };
-    await ref.update(next);
-    return { ...board, ...next };
-  };
+  const save = (patch: Partial<StoryboardDoc>) => patchBoard(board, patch);
 
   let res: Response;
   try {
@@ -343,16 +503,10 @@ export async function syncStoryboard(board: StoryboardDoc): Promise<StoryboardDo
       saveFile(board.id, 'scene.blend', 'application/x-blender', board.userId),
       ...job.manifest!.panels.map((p) => saveFile(board.id, p.file, 'image/png', board.userId)),
     ]);
-    const panels = job.manifest!.panels.map((p, i): StoryboardPanel => {
-      const shot = spec.shots[p.index] ?? {};
-      return {
-        imageUrl: images[i],
-        description: shot.description ?? '',
-        dialogue: shot.dialogue ?? '',
-        framing: shot.framing ?? 'wide',
-        seconds: shot.seconds ?? 3,
-      };
-    });
+    const panels = toPanels(
+      spec,
+      job.manifest!.panels.map((p, i) => ({ index: p.index, url: images[i] }))
+    );
     return await save({ status: 'completed', done: panels.length, panels, sheetUrl, blendUrl });
   } catch (err) {
     // Release the claim: the files are still on the worker, so the next poll retries.

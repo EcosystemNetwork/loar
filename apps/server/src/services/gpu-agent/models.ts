@@ -9,8 +9,8 @@ import { MICROS, type CommunityTerms } from './money';
 import { hostSharePercent } from './community';
 
 export type SharedKind = 'image' | 'video' | 'music';
-/** Own-GPU jobs can also be voice, which never runs on a stranger's GPU. */
-export type GpuKind = SharedKind | 'voice';
+/** Own-GPU jobs can also be voice or a storyboard, which never run on a stranger's GPU. */
+export type GpuKind = SharedKind | 'voice' | 'storyboard';
 
 export interface SharedModel {
   id: string;
@@ -75,11 +75,13 @@ export const offeredModels = (): SharedModel[] =>
 
 /**
  * Models that run only on the caller's own GPU. Voice stays off shared GPUs:
- * a cloned voice sample is too personal to send to a stranger's machine.
+ * a cloned voice sample is too personal to send to a stranger's machine. So do
+ * storyboards: they are scenes nobody has published yet.
  */
 export const LOCAL_MODELS = [
   { id: 'kokoro-82m', label: 'Kokoro', kind: 'voice' },
   { id: 'chatterbox', label: 'Chatterbox', kind: 'voice' },
+  { id: 'blender-storyboard', label: '3D storyboards', kind: 'storyboard' },
 ] as const satisfies readonly { id: string; label: string; kind: GpuKind }[];
 export type LocalModelId = (typeof LOCAL_MODELS)[number]['id'];
 
@@ -109,6 +111,12 @@ export interface VoiceJobParams {
   speed: number;
   exaggeration: number;
   seed: number;
+}
+/** What the agent's Blender engine reads (StoryboardParams in gpu-blender.ts). */
+export interface StoryboardJobParams {
+  /** Scene spec as JSON text: Firestore cannot store its nested arrays. */
+  specJson: string;
+  shots: number;
 }
 export const fpsOfWorkflow = (id: string) => (id === 'wan21-1.3b-t2v' ? 16 : 24);
 

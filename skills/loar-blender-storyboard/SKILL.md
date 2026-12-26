@@ -16,7 +16,7 @@ Read [SPEC.md](SPEC.md) before writing a spec. Two full examples are in `example
 pip install -r scripts/requirements.txt   # bpy (Blender as a Python module) and Pillow
 ```
 
-`bpy` wheels are tied to one Python version: bpy 5.3 needs Python 3.13. If pip finds no matching version, use that Python. No GPU or Blender install is needed.
+`bpy` wheels are tied to one Python version: bpy 5.3 needs Python 3.13. If pip finds no matching version, use that Python. No GPU or Blender install is needed. With an NVIDIA card, add `--device gpu` to render on it.
 
 ## Steps
 

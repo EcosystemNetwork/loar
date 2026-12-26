@@ -350,7 +350,8 @@ function progressText(b: Board): string {
       : 'Starting';
   }
   if (b.status === 'saving' || b.done >= b.shotCount) return 'Saving your panels';
-  return b.done ? `Rendered ${b.done} of ${b.shotCount} shots` : 'Building the set';
+  if (b.done) return `Rendered ${b.done} of ${b.shotCount} shots`;
+  return b.renderer === 'gpu' ? 'Building the set on your GPU' : 'Building the set';
 }
 
 function BoardView({ board, onRevised }: { board: Board; onRevised: (b: Board) => void }) {
@@ -408,7 +409,9 @@ function BoardView({ board, onRevised }: { board: Board; onRevised: (b: Board) =
             />
           </div>
           <p className="text-sm text-muted-foreground">
-            This takes a few minutes. You can leave this page and come back.
+            {board.renderer === 'gpu'
+              ? 'Rendering on your own GPU. If it goes offline, LOAR finishes the job.'
+              : 'This takes a few minutes. You can leave this page and come back.'}
           </p>
         </div>
       ) : (

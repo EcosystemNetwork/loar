@@ -10,7 +10,7 @@
  *
  * Boards are private to their creator and are not published to the gallery.
  * Planning uses the creator's own Google or OpenAI key, or LOAR's SambaNova key.
- * Rendering runs on LOAR's own CPU worker, so no credits are charged; a per-user
+ * Rendering runs on the creator's own GPU or LOAR's CPU worker, so no credits are charged; a per-user
  * hourly limit and one render at a time keep the queue fair.
  */
 import { randomUUID } from 'crypto';
@@ -30,6 +30,7 @@ import { buildGenerationContext } from '../../services/wiki-context';
 import { NoKeyAvailableError } from '../../services/provider-keys/types';
 import {
   StoryboardError,
+  cancelRender,
   millis,
   planStoryboard,
   storyboardsCol,
@@ -79,6 +80,7 @@ function view(b: StoryboardDoc) {
     parentId: b.parentId,
     universeId: b.universeId,
     status: b.status,
+    renderer: b.renderer ?? 'worker',
     shotCount: b.shotCount,
     done: b.done,
     ahead: b.ahead,
@@ -136,13 +138,17 @@ async function start(
   }
 
   const now = new Date();
+  const id = randomUUID();
+  // Submit first: a doc is only written for a render that is really queued.
+  const renderer = await submitRender(id, uid, spec).catch(toTrpc);
   const board: StoryboardDoc = {
-    id: randomUUID(),
+    id,
     userId: uid,
     title: (typeof spec.title === 'string' && spec.title.trim().slice(0, 100)) || 'Storyboard',
     prompt: plan.prompt,
     ...extra,
     status: 'queued',
+    renderer,
     specJson: JSON.stringify(spec),
     shotCount: spec.shots.length,
     done: 0,
@@ -154,8 +160,6 @@ async function start(
     createdAt: now,
     updatedAt: now,
   };
-  // Submit first: a doc is only written for a render that is really queued.
-  await submitRender(board.id, spec).catch(toTrpc);
   await storyboardsCol().doc(board.id).set(board);
   return view(board);
 }
@@ -216,8 +220,9 @@ export const storyboard3dRouter = router({
   }),
 
   remove: protectedProcedure.input(idInput).mutation(async ({ input, ctx }) => {
-    await ownBoard(input.id, ctx.user.uid);
+    const board = await ownBoard(input.id, ctx.user.uid);
     await storyboardsCol().doc(input.id).delete();
+    await cancelRender(board);
     return { ok: true };
   }),
 });

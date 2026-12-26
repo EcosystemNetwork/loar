@@ -49,6 +49,22 @@ confirm you have the right to use a voice sample.
 Voice only ever runs on your own GPU, never on a shared one: a voice sample is
 too personal to send to a stranger's machine.
 
+**3D storyboards.** Boards made at `/storyboard` can render on your own NVIDIA
+card. Blender installs into its own Python under `~/.loar/blender` (set
+`LOAR_BLENDER_DIR` to move it), about 1.2 GB. You need
+[uv](https://docs.astral.sh/uv/).
+
+1. `loar gpu blender install` downloads Blender and renders a test panel on the
+   card. If that fails, storyboards stay off for this machine.
+2. Restart `loar gpu start`. New boards then go to your GPU by themselves.
+
+LOAR's own render server takes over if your GPU is offline, fails, or hasn't
+started a board within 5 minutes. Boards never go to a shared GPU. Your machine gets the
+scene as data, and uploads images only; the `.blend` is made on LOAR's server.
+
+Not yet run on a real card. Not on Macs, and not in the LOAR GPU desktop app's
+setup yet: use the CLI. `loar gpu start` still needs ComfyUI and its Wan files.
+
 ## How it works
 
 ```
@@ -78,4 +94,5 @@ generate → gpuJobs (Firestore) ← claim ─ loar gpu start → ComfyUI
   agent at an address on the owner's network.
 - Uploads go through the same CSAM gate as user uploads. **In production the gate
   rejects all video until a scanner is configured**, so own-GPU clips will fail
-  there without one (see `lib/upload-gate.ts`).
+  there without one (see `lib/upload-gate.ts`). It rejects images too, so
+  storyboards go straight to LOAR's render server until then, except an admin's own.

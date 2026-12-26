@@ -30,7 +30,8 @@ import {
   type GpuModel,
   type ModelParams,
 } from './gpu-models.js';
-import { synthesize, voiceReady, type VoiceParams } from './gpu-voice.js';
+import { blenderReady, renderStoryboard, type StoryboardParams } from './gpu-blender.js';
+import { synthesize, voiceReady, type VoiceEngine, type VoiceParams } from './gpu-voice.js';
 
 const HEARTBEAT_MS = 20_000;
 const IDLE_MS = 5_000;
@@ -272,6 +273,7 @@ export async function inspectComfy(comfyUrl: string): Promise<ComfyInfo> {
   const lacksNode = async (node: string) =>
     (await nodeInfo(node))?.[node] ? [] : [`node ${node} (update ComfyUI)`];
   const ready = async (m: GpuModel) => {
+    if (m.engine === 'blender') return blenderReady();
     if (m.engine) return voiceReady(m.engine);
     for (const f of m.files) {
       const { node, input } = LOADERS[f.folder];
@@ -309,6 +311,8 @@ export function describeJob(job: Pick<Job, 'id' | 'workflow' | 'params'>): strin
   const kind = kindOf(job.workflow);
   if (kind === 'music') return `song ${id}: ${job.workflow}, ${p.seconds}s`;
   if (kind === 'voice') return `voice ${id}: ${job.workflow}, ${String(p.text ?? '').length} chars`;
+  if (kind === 'storyboard')
+    return `storyboard ${job.id.split('_').pop()!.slice(0, 8)}: ${p.shots} shots`;
   const size = `${p.width}x${p.height}`;
   if (kind === 'image')
     return `image ${id}: ${job.workflow}, ${size}${p.upscale ? ' then 4x' : ''}`;
@@ -443,11 +447,17 @@ async function render(
 
 // ── Jobs ───────────────────────────────────────────────────────────────
 
-async function upload(cfg: GpuConfig, job: Job, clip: Uint8Array<ArrayBuffer>, renderMs: number) {
+async function upload(
+  cfg: GpuConfig,
+  job: Job,
+  clip: Uint8Array<ArrayBuffer>,
+  renderMs: number,
+  path = 'result'
+) {
   const { mime } = OUTPUT[kindOf(job.workflow)];
   for (let attempt = 1; ; attempt++) {
     try {
-      await loarFetch(cfg, `/jobs/${job.id}/result`, {
+      await loarFetch(cfg, `/jobs/${job.id}/${path}`, {
         method: 'PUT',
         signal: AbortSignal.timeout(10 * 60_000),
         headers: {
@@ -470,7 +480,7 @@ async function upload(cfg: GpuConfig, job: Job, clip: Uint8Array<ArrayBuffer>, r
 async function speak(
   cfg: GpuConfig,
   job: Job,
-  engine: NonNullable<GpuModel['engine']>,
+  engine: VoiceEngine,
   signal: AbortSignal
 ): Promise<Uint8Array<ArrayBuffer>> {
   const dir = await mkdtemp(join(tmpdir(), 'loar-voice-'));
@@ -490,6 +500,48 @@ async function speak(
       throw err;
     });
     return new Uint8Array(await readFile(out));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/** Ask ComfyUI to give back its video memory. Its models reload on the next clip. */
+async function freeComfy(comfyUrl: string): Promise<void> {
+  if (await comfyBusy(comfyUrl)) return;
+  await fetch(`${comfyUrl}/free`, {
+    ...post({ unload_models: true, free_memory: true }),
+    signal: AbortSignal.timeout(5_000),
+  }).catch(() => {});
+}
+
+/** A storyboard job: Blender in its own Python. Uploads each panel, then the contact sheet. */
+async function storyboard(
+  cfg: GpuConfig,
+  comfyUrl: string,
+  job: Job,
+  signal: AbortSignal,
+  onProgress: (pct: number) => void,
+  log: (s: string) => void
+): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), 'loar-blender-'));
+  const params = job.params as StoryboardParams;
+  try {
+    await freeComfy(comfyUrl);
+    const started = Date.now();
+    const { panels, sheet } = await renderStoryboard(params, dir, {
+      signal,
+      onPanel: (done) => onProgress(Math.min(95, Math.round((done / params.shots) * 95))),
+    });
+    const renderMs = Date.now() - started;
+    log(`rendered in ${Math.round(renderMs / 1000)}s, uploading`);
+    for (const [i, file] of panels.entries()) {
+      if (signal.aborted) throw new JobLostError();
+      await upload(cfg, job, new Uint8Array(await readFile(file)), renderMs, `panels/${i + 1}`);
+    }
+    await upload(cfg, job, new Uint8Array(await readFile(sheet)), renderMs);
+  } catch (err) {
+    if (signal.aborted) throw new JobLostError();
+    throw err;
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -531,6 +583,10 @@ export async function runJob(
       image = d.subfolder ? `${d.subfolder}/${d.name}` : d.name;
     }
     const model = modelById(job.workflow);
+    if (model?.engine === 'blender') {
+      await storyboard(cfg, comfyUrl, job, signal, (pct) => (progress = pct), log);
+      return 'done';
+    }
     if (model?.engine) {
       const started = Date.now();
       const audio = await speak(cfg, job, model.engine, signal);
