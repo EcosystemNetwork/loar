@@ -24,6 +24,7 @@
     "smoke": "tsx scripts/smoke/index.ts",
     "seed:voices": "pnpm -F server exec tsx scripts/seed-voice-library.ts",
     "docs:pricing": "tsx scripts/generate-pricing-doc.ts",
+    "docs:readme": "tsx scripts/readme.ts",
     "reconcile:spend": "tsx scripts/reconcile-provider-spend.ts",
     "registry:check-staleness": "tsx scripts/check-registry-staleness.ts",
     "cost:check-drift": "tsx scripts/check-cost-drift.ts",

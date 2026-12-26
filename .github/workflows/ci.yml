@@ -82,6 +82,11 @@ jobs:
           fi
           echo "docs/pricing.md is in sync."
 
+      - name: Verify README.md matches the code
+        # Counts, links, page routes, commands and the app/package list.
+        # Fix with: pnpm docs:readme
+        run: pnpm docs:readme --check
+
   build:
     name: Build
     needs: quality
