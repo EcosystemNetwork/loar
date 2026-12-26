@@ -7,9 +7,11 @@
  * and the renderer always come from the same version.
  *
  * Panels are rendered on the creator's own GPU when one is online with Blender
- * set up (`loar gpu blender install`), otherwise on the worker. A GPU that goes
- * quiet or fails hands the board to the worker. The .blend always comes from the
- * worker: Blender files can hold scripts, so none is accepted from a GPU.
+ * set up (`loar gpu blender install`). Otherwise, if the creator allows it, on
+ * another member's shared GPU, whose owner LOAR pays per shot. Otherwise on the
+ * worker. A GPU that goes quiet or fails hands the board to the worker. The .blend
+ * always comes from the worker: Blender files can hold scripts, so none is
+ * accepted from a GPU.
  *
  * Jobs live on the worker, keyed by the storyboard's own id. Nothing here runs
  * in the background: `syncStoryboard` moves a board forward when it is read, so
@@ -19,12 +21,22 @@ import { db } from '../lib/firebase';
 import { dispatchLlm, type LlmMessage } from './llm-models/dispatch';
 import { isAdminAddress } from '../lib/trpc';
 import { imageUploadsPossible } from '../lib/upload-gate';
-import { gpuStore, STORYBOARD_PREFIX, type GpuWorkflow } from './gpu-agent';
+import {
+  assertShareable,
+  communityEnabled,
+  gpuStore,
+  STORYBOARD_PREFIX,
+  storyboardTerms,
+  type GpuWorkflow,
+} from './gpu-agent';
 import { hasUsableByokKey } from './provider-keys/dispatcher';
 import { NoKeyAvailableError } from './provider-keys/types';
 import { getStorageManager } from './storage';
 
 export type StoryboardStatus = 'queued' | 'running' | 'saving' | 'completed' | 'failed';
+
+/** `gpu` is the creator's own; `shared` belongs to another member. */
+export type StoryboardRenderer = 'gpu' | 'shared' | 'worker';
 
 export interface StoryboardPanel {
   imageUrl: string;
@@ -44,7 +56,9 @@ export interface StoryboardDoc {
   universeId: string | null;
   status: StoryboardStatus;
   /** Where the panels are made. Boards from before own-GPU rendering have none. */
-  renderer?: 'gpu' | 'worker';
+  renderer?: StoryboardRenderer;
+  /** The creator lets other members' GPUs render this board and its revisions. */
+  allowShared?: boolean;
   /** Scene spec as JSON text: Firestore cannot store nested arrays. */
   specJson: string;
   shotCount: number;
@@ -86,6 +100,8 @@ const PLAN_MAX_TOKENS = 8000;
 const GPU_WORKFLOW = 'blender-storyboard' satisfies GpuWorkflow;
 /** A GPU busy with other clips gets this long to start before the worker takes over. */
 const GPU_QUEUE_MS = 5 * 60 * 1000;
+/** The same for a shared GPU: the worker is ready now, so do not wait long. */
+const SHARED_QUEUE_MS = 60 * 1000;
 /** Longest a GPU may take from being queued to finishing. */
 const GPU_RENDER_MS = 20 * 60 * 1000;
 /** Panels are done but the worker has no .blend yet: finish without it after this. */
@@ -277,6 +293,18 @@ interface WorkerJob {
   manifest: { panels: Array<{ index: number; file: string }> } | null;
 }
 
+/** Panel sizes by aspect; mirrors ASPECT in the skill's build.py. */
+export const PANEL_SIZES: Record<string, [number, number]> = {
+  '16:9': [960, 540],
+  '9:16': [540, 960],
+  '1:1': [720, 720],
+  '2.39:1': [1148, 480],
+};
+
+/** Can boards go to shared GPUs at all? Strangers' images are never stored unscanned. */
+export const sharedStoryboardsEnabled = (): boolean =>
+  communityEnabled() && storyboardTerms(1) !== null && imageUploadsPossible();
+
 const gpuJobId = (id: string) => `${STORYBOARD_PREFIX}${id}`;
 const blendJobId = (id: string) => `${id}-blend`;
 
@@ -285,35 +313,65 @@ async function submitToWorker(id: string, spec: SceneSpec, only?: 'blend'): Prom
   await workerJson(await worker('/jobs', { id, spec, ...(only && { only }) }), 'submit');
 }
 
-/** Queue a render on the creator's own GPU if it can take it now, else on the worker. */
+async function submitToGpu(id: string, uid: string, spec: SceneSpec, shared: boolean) {
+  const terms = shared ? storyboardTerms(spec.shots.length) : null;
+  if (shared && !terms) throw new Error('shared storyboards are off');
+  const [width, height] = PANEL_SIZES[String(spec.aspect ?? '16:9')];
+  await submitToWorker(blendJobId(id), spec, 'blend');
+  await gpuStore().createJob({
+    generationId: gpuJobId(id),
+    ownerUid: uid,
+    workflow: GPU_WORKFLOW,
+    params: { specJson: JSON.stringify(spec), shots: spec.shots.length, width, height },
+    ...(terms && { community: terms }),
+  });
+}
+
+/**
+ * Queue a render: the creator's own GPU if it can take it now, then a shared one
+ * if they allow that, else the worker.
+ */
 export async function submitRender(
   id: string,
   uid: string,
-  spec: SceneSpec
-): Promise<'gpu' | 'worker'> {
+  spec: SceneSpec,
+  opts: { allowShared?: boolean; universeId?: string | null } = {}
+): Promise<StoryboardRenderer> {
   try {
     // Without a content scanner, production refuses images from any GPU but an admin's own.
     const accepted = imageUploadsPossible() || isAdminAddress(uid);
     if (accepted && (await gpuStore().hasOnlineAgent(uid, GPU_WORKFLOW))) {
-      await submitToWorker(blendJobId(id), spec, 'blend');
-      await gpuStore().createJob({
-        generationId: gpuJobId(id),
-        ownerUid: uid,
-        workflow: GPU_WORKFLOW,
-        params: { specJson: JSON.stringify(spec), shots: spec.shots.length },
-      });
+      await submitToGpu(id, uid, spec, false);
       return 'gpu';
     }
   } catch (err) {
-    console.warn(`[storyboard3d] own GPU could not take ${id}, using the worker:`, err);
+    console.warn(`[storyboard3d] own GPU could not take ${id}:`, err);
+  }
+  if (opts.allowShared && sharedStoryboardsEnabled()) {
+    try {
+      // The host can read the scene, so private universes and blocked words stay here.
+      await assertShareable(db!, {
+        prompt: JSON.stringify(spec),
+        mode: 'text_to_video',
+        universeId: opts.universeId ?? undefined,
+      });
+      if (await gpuStore().hasOnlineHost(uid, undefined, GPU_WORKFLOW)) {
+        await submitToGpu(id, uid, spec, true);
+        return 'shared';
+      }
+    } catch (err) {
+      console.warn(`[storyboard3d] shared GPUs could not take ${id}:`, (err as Error).message);
+    }
   }
   await submitToWorker(id, spec);
   return 'worker';
 }
 
+const onGpu = (board: StoryboardDoc) => board.renderer === 'gpu' || board.renderer === 'shared';
+
 /** End the GPU job behind a deleted board. */
 export async function cancelRender(board: StoryboardDoc): Promise<void> {
-  if (board.renderer === 'gpu') await gpuStore().cancelJob(gpuJobId(board.id));
+  if (onGpu(board)) await gpuStore().cancelJob(gpuJobId(board.id));
 }
 
 async function saveFile(
@@ -375,7 +433,7 @@ async function patchBoard(board: StoryboardDoc, patch: Partial<StoryboardDoc>) {
   return { ...board, ...next };
 }
 
-/** Why the worker should take over from the creator's GPU, or null to keep waiting. */
+/** Why the worker should take over from a GPU, or null to keep waiting. */
 async function gpuGaveUp(board: StoryboardDoc, job: any): Promise<string | null> {
   if (!job) return 'its job is gone';
   if (job.status === 'failed' || job.status === 'cancelled') return job.error ?? job.status;
@@ -384,11 +442,19 @@ async function gpuGaveUp(board: StoryboardDoc, job: any): Promise<string | null>
   // A lapsed lease means the machine went away mid-render.
   const waiting = job.status === 'queued' || millis(job.leaseExpiresAt) < Date.now();
   if (!waiting) return null;
+  if (board.renderer === 'shared') {
+    // One try only: the worker is quicker than hoping for a second host.
+    if (job.failedHosts?.length) return job.lastError ?? 'a host failed';
+    if (age > SHARED_QUEUE_MS) return 'no host took it';
+    return (await gpuStore().hasOnlineHost(board.userId, undefined, GPU_WORKFLOW))
+      ? null
+      : 'no host is online';
+  }
   if (age > GPU_QUEUE_MS) return 'it is busy';
   return (await gpuStore().hasOnlineAgent(board.userId, GPU_WORKFLOW)) ? null : 'it went offline';
 }
 
-/** Follow a board being rendered on the creator's own GPU. */
+/** Follow a board being rendered on the creator's own GPU or a shared one. */
 async function syncGpu(board: StoryboardDoc): Promise<StoryboardDoc> {
   const spec = JSON.parse(board.specJson) as SceneSpec;
   let job = await gpuStore().getJob(gpuJobId(board.id));
@@ -405,7 +471,9 @@ async function syncGpu(board: StoryboardDoc): Promise<StoryboardDoc> {
     await gpuStore().cancelJob(gpuJobId(board.id));
     job = await gpuStore().getJob(gpuJobId(board.id));
     if (job?.status !== 'completed') {
-      console.warn(`[storyboard3d] ${board.id} moves from the creator's GPU to the worker: ${why}`);
+      console.warn(
+        `[storyboard3d] ${board.id} moves from a ${board.renderer} GPU to the worker: ${why}`
+      );
       try {
         await submitToWorker(board.id, spec);
       } catch (err) {
@@ -464,7 +532,7 @@ async function syncGpu(board: StoryboardDoc): Promise<StoryboardDoc> {
 /** Bring a board up to date with whatever is rendering it, and return it. */
 export async function syncStoryboard(board: StoryboardDoc): Promise<StoryboardDoc> {
   if (board.status === 'completed' || board.status === 'failed') return board;
-  if (board.renderer === 'gpu') return syncGpu(board);
+  if (onGpu(board)) return syncGpu(board);
   const ref = storyboardsCol().doc(board.id);
   const save = (patch: Partial<StoryboardDoc>) => patchBoard(board, patch);
 

@@ -59,11 +59,13 @@ card. Blender installs into its own Python under `~/.loar/blender` (set
 2. Restart `loar gpu start`. New boards then go to your GPU by themselves.
 
 LOAR's own render server takes over if your GPU is offline, fails, or hasn't
-started a board within 5 minutes. Boards never go to a shared GPU. Your machine gets the
+started a board within 5 minutes. A board goes to another member's GPU only if its
+creator ticks that option ([shared-gpu.md](shared-gpu.md)). Your machine gets the
 scene as data, and uploads images only; the `.blend` is made on LOAR's server.
 
 Not yet run on a real card. Not on Macs, and not in the LOAR GPU desktop app's
-setup yet: use the CLI. `loar gpu start` still needs ComfyUI and its Wan files.
+setup yet: use the CLI. ComfyUI is not needed for storyboards alone: without it,
+`loar gpu start` takes storyboards only.
 
 ## How it works
 

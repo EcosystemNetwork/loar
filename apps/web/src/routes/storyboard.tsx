@@ -144,6 +144,7 @@ function StoryboardPage() {
       <SceneForm
         busy={create.isPending}
         disabled={status.data?.enabled === false}
+        sharedGpus={status.data?.sharedGpus === true}
         defaultUniverse={universe}
         onSubmit={(input) => create.mutate(input)}
       />
@@ -256,11 +257,13 @@ function Picker({
 function SceneForm({
   busy,
   disabled,
+  sharedGpus,
   defaultUniverse,
   onSubmit,
 }: {
   busy: boolean;
   disabled: boolean;
+  sharedGpus: boolean;
   defaultUniverse?: string;
   onSubmit: (input: CreateInput) => void;
 }) {
@@ -269,6 +272,7 @@ function SceneForm({
   const [shots, setShots] = useState('6');
   const [aspect, setAspect] = useState('16:9');
   const [style, setStyle] = useState('color');
+  const [allowShared, setAllowShared] = useState(false);
   const [universe, setUniverse] = useState(defaultUniverse ?? NO_UNIVERSE);
 
   const universes = useQuery({
@@ -298,6 +302,7 @@ function SceneForm({
           aspect: aspect as CreateInput['aspect'],
           style: style as CreateInput['style'],
           universeId: chosen === NO_UNIVERSE ? undefined : chosen,
+          allowShared: sharedGpus && allowShared,
         });
       }}
     >
@@ -324,6 +329,24 @@ function SceneForm({
           options={universeOptions}
         />
       </div>
+      {sharedGpus && (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={allowShared}
+            onChange={(e) => setAllowShared(e.target.checked)}
+          />
+          <span>
+            Let another member's GPU render this
+            <span className="block text-muted-foreground">
+              Free for you. The GPU's owner can see the scene and its images, and could keep a copy.
+              Changes to this storyboard may go to a member's GPU too. Scenes using a private
+              universe are never sent.
+            </span>
+          </span>
+        </label>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={busy || disabled || prompt.trim().length < 10}>
           {busy ? (
@@ -336,7 +359,7 @@ function SceneForm({
         <p className="text-sm text-muted-foreground">
           {disabled
             ? 'New storyboards are paused right now.'
-            : 'No credits. Only you can see your storyboards here.'}
+            : 'No credits. Your storyboards are not shown publicly.'}
         </p>
       </div>
     </form>
@@ -351,7 +374,8 @@ function progressText(b: Board): string {
   }
   if (b.status === 'saving' || b.done >= b.shotCount) return 'Saving your panels';
   if (b.done) return `Rendered ${b.done} of ${b.shotCount} shots`;
-  return b.renderer === 'gpu' ? 'Building the set on your GPU' : 'Building the set';
+  if (b.renderer === 'gpu') return 'Building the set on your GPU';
+  return b.renderer === 'shared' ? "Building the set on a member's GPU" : 'Building the set';
 }
 
 function BoardView({ board, onRevised }: { board: Board; onRevised: (b: Board) => void }) {
@@ -411,7 +435,9 @@ function BoardView({ board, onRevised }: { board: Board; onRevised: (b: Board) =
           <p className="text-sm text-muted-foreground">
             {board.renderer === 'gpu'
               ? 'Rendering on your own GPU. If it goes offline, LOAR finishes the job.'
-              : 'This takes a few minutes. You can leave this page and come back.'}
+              : board.renderer === 'shared'
+                ? "Rendering on another member's GPU. If it stops, LOAR finishes the job."
+                : 'This takes a few minutes. You can leave this page and come back.'}
           </p>
         </div>
       ) : (

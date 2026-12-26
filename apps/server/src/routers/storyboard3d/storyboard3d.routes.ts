@@ -10,8 +10,9 @@
  *
  * Boards are private to their creator and are not published to the gallery.
  * Planning uses the creator's own Google or OpenAI key, or LOAR's SambaNova key.
- * Rendering runs on the creator's own GPU or LOAR's CPU worker, so no credits are charged; a per-user
- * hourly limit and one render at a time keep the queue fair.
+ * Rendering runs on the creator's own GPU, a shared GPU that LOAR pays for (only if the
+ * creator allows it), or LOAR's worker, so no credits are charged; a per-user hourly
+ * limit and one render at a time keep the queue fair.
  */
 import { randomUUID } from 'crypto';
 import { TRPCError } from '@trpc/server';
@@ -33,6 +34,7 @@ import {
   cancelRender,
   millis,
   planStoryboard,
+  sharedStoryboardsEnabled,
   storyboardsCol,
   storyboardsEnabled,
   submitRender,
@@ -95,7 +97,7 @@ function view(b: StoryboardDoc) {
 async function start(
   uid: string,
   plan: Omit<PlanInput, 'userId'>,
-  extra: { parentId: string | null; universeId: string | null }
+  extra: { parentId: string | null; universeId: string | null; allowShared: boolean }
 ) {
   if (!storyboardsEnabled()) {
     toTrpc(new StoryboardError('3D storyboards are not available right now.', 'unavailable'));
@@ -140,7 +142,7 @@ async function start(
   const now = new Date();
   const id = randomUUID();
   // Submit first: a doc is only written for a render that is really queued.
-  const renderer = await submitRender(id, uid, spec).catch(toTrpc);
+  const renderer = await submitRender(id, uid, spec, extra).catch(toTrpc);
   const board: StoryboardDoc = {
     id,
     userId: uid,
@@ -167,7 +169,11 @@ async function start(
 const generate = expensiveProcedure.use(requirePermission('generation.3d'));
 
 export const storyboard3dRouter = router({
-  status: publicProcedure.query(() => ({ enabled: storyboardsEnabled() })),
+  status: publicProcedure.query(() => ({
+    enabled: storyboardsEnabled(),
+    /** Whether creators may offer a board to other members' GPUs. */
+    sharedGpus: storyboardsEnabled() && sharedStoryboardsEnabled(),
+  })),
 
   create: generate
     .input(
@@ -177,6 +183,8 @@ export const storyboard3dRouter = router({
         aspect: z.enum(['16:9', '9:16', '1:1', '2.39:1']).default('16:9'),
         style: z.enum(['color', 'clay', 'noir']).default('color'),
         universeId: z.string().min(1).max(100).optional(),
+        /** Let another member's GPU render it. Its owner can see the scene. */
+        allowShared: z.boolean().default(false),
       })
     )
     .mutation(async ({ input, ctx }) => {
@@ -185,11 +193,11 @@ export const storyboard3dRouter = router({
         await assertUniverseReadable(input.universeId, ctx.user);
         universeContext = await buildGenerationContext({ universeId: input.universeId });
       }
-      const { universeId, ...plan } = input;
+      const { universeId, allowShared, ...plan } = input;
       return start(
         ctx.user.uid,
         { ...plan, universeContext },
-        { parentId: null, universeId: universeId ?? null }
+        { parentId: null, universeId: universeId ?? null, allowShared }
       );
     }),
 
@@ -200,7 +208,11 @@ export const storyboard3dRouter = router({
       return start(
         ctx.user.uid,
         { prompt: input.change, previous: JSON.parse(board.specJson) as SceneSpec },
-        { parentId: board.id, universeId: board.universeId }
+        {
+          parentId: board.id,
+          universeId: board.universeId,
+          allowShared: board.allowShared === true,
+        }
       );
     }),
 

@@ -239,7 +239,7 @@ describe('storyboard3d', () => {
       message: expect.stringContaining('/settings/api-keys'),
     });
     vi.stubEnv('STORYBOARD_WORKER_URL', '');
-    expect(await (await as(null)).status()).toEqual({ enabled: false });
+    expect(await (await as(null)).status()).toEqual({ enabled: false, sharedGpus: false });
     await expect((await as()).create({ prompt: PROMPT })).rejects.toMatchObject({
       code: 'SERVICE_UNAVAILABLE',
     });
@@ -419,5 +419,119 @@ describe("storyboards on the creator's own GPU", () => {
     await api.remove({ id: board.id });
     const beat = await mine.call('POST', `/jobs/${j.id}/heartbeat`, {}, j.leaseId);
     expect(beat.json.continue).toBe(false);
+  });
+
+  describe('shared by another member', () => {
+    /** A PNG header with a size, which is all the server reads. */
+    const png = (w: number, hgt: number) => {
+      const b = Buffer.alloc(40);
+      PNG.copy(b, 0, 0, 8);
+      b.write('IHDR', 12, 'ascii');
+      b.writeUInt32BE(w, 16);
+      b.writeUInt32BE(hgt, 20);
+      return b;
+    };
+    beforeEach(() => {
+      vi.stubEnv('GPU_COMMUNITY_ENABLED', 'true');
+      vi.stubEnv('GPU_COMMUNITY_STORYBOARD_SHOT_USD', '0.001');
+    });
+    async function host(uid = `host-${Math.random()}`) {
+      h.store.set(`gpuHosts/${uid}`, { status: 'approved' });
+      const g = await gpu(uid);
+      const key = `gpuAgents/${g.id}`;
+      h.store.set(key, { ...h.store.get(key), shared: true });
+      return { ...g, uid };
+    }
+    async function offered(extra: object = {}) {
+      const api = await as(me);
+      h.replies = [JSON.stringify(SPEC)];
+      return { api, board: await api.create({ prompt: PROMPT, allowShared: true, ...extra }) };
+    }
+
+    it('renders there, checks every panel, and LOAR pays the host', async () => {
+      const bob = await host();
+      const { api, board } = await offered();
+      expect(board.renderer).toBe('shared');
+      const j = await bob.claim();
+      expect(j.shared).toBe(true);
+      const put = (path: string, body: Buffer) =>
+        bob.call('PUT', `/jobs/${j.id}/${path}`, body, j.leaseId);
+      expect((await put('panels/1', png(64, 64))).status).toBe(422);
+      expect((await put('panels/1', png(960, 540))).status).toBe(200);
+      expect((await put('panels/2', png(960, 540))).status).toBe(200);
+      expect((await put('result', png(1300, 900))).status).toBe(200);
+      expect(h.scanned).toHaveLength(3);
+      jobs.set(`${board.id}-blend`, { status: 'completed' });
+      expect(await api.get({ id: board.id })).toMatchObject({ status: 'completed', done: 2 });
+      expect(h.store.get(`gpuEarnings/${j.id}`)).toMatchObject({
+        hostUid: bob.uid,
+        micros: 2000,
+        priceMicros: 0,
+      });
+      // The creator's hold and settlement both move nothing.
+      const lines = [...h.store].filter(([k]) => k.startsWith('gpuLedger/') && k.endsWith(j.id));
+      expect(lines.map(([, l]) => Math.abs(l.micros))).toEqual([0, 0]);
+    });
+
+    it('is used only when the creator agrees, a rate is set and images can be scanned', async () => {
+      await host();
+      expect((await made()).board.renderer).toBe('worker');
+      jobs.clear();
+      vi.stubEnv('GPU_COMMUNITY_STORYBOARD_SHOT_USD', '');
+      expect(await (await as(null)).status()).toEqual({ enabled: true, sharedGpus: false });
+      expect((await offered()).board.renderer).toBe('worker');
+      jobs.clear();
+      vi.stubEnv('GPU_COMMUNITY_STORYBOARD_SHOT_USD', '0.001');
+      vi.stubEnv('CSAM_SCAN_REQUIRED', 'true');
+      expect((await offered()).board.renderer).toBe('worker');
+    });
+
+    it('never gets a private universe, even through a revision', async () => {
+      await host();
+      const { submitRender } = await import('../services/storyboard3d');
+      const send = (n: number) =>
+        submitRender(`board-${n}`, me, SPEC, { allowShared: true, universeId: '0xabc' });
+      h.store.set('cinematicUniverses/0xabc', { isPrivate: true });
+      expect(await send(1)).toBe('worker');
+      h.store.set('cinematicUniverses/0xabc', { isPrivate: false });
+      expect(await send(2)).toBe('shared');
+    });
+
+    it("prefers the creator's own GPU", async () => {
+      await host();
+      await gpu(me);
+      expect((await offered()).board.renderer).toBe('gpu');
+    });
+
+    it.each([
+      [
+        'fails',
+        async (g: any) => {
+          const j = await g.claim();
+          await g.call('POST', `/jobs/${j.id}/fail`, { error: 'no card' }, j.leaseId);
+        },
+      ],
+      ['never starts', async (_: any, id: string) => age(id, 90_000)],
+      ['goes offline', async (g: any) => offline(g.id)],
+    ])('hands over to LOAR, unpaid, when the host %s', async (_, trouble) => {
+      const bob = await host();
+      const { api, board } = await offered();
+      await trouble(bob, board.id);
+      expect(await api.get({ id: board.id })).toMatchObject({ renderer: 'worker' });
+      expect(submitted.at(-1)).toEqual([board.id, 'all']);
+      expect(h.store.has(`gpuEarnings/storyboard_${board.id}`)).toBe(false);
+      expect(await bob.claim()).toBeNull();
+    });
+
+    it("drops a lost host's panels when another takes over", async () => {
+      const bob = await host();
+      const { board } = await offered();
+      const j = await bob.claim();
+      await bob.call('PUT', `/jobs/${j.id}/panels/1`, png(960, 540), j.leaseId);
+      const key = `gpuJobs/storyboard_${board.id}`;
+      h.store.set(key, { ...h.store.get(key), leaseExpiresAt: new Date(0) });
+      await (await host()).claim();
+      expect(h.store.get(key).panels).toEqual({});
+    });
   });
 });

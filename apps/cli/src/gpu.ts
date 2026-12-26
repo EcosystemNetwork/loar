@@ -30,7 +30,13 @@ import {
   type GpuModel,
   type ModelParams,
 } from './gpu-models.js';
-import { blenderReady, renderStoryboard, type StoryboardParams } from './gpu-blender.js';
+import {
+  blenderReady,
+  renderStoryboard,
+  type StoryboardParams,
+  BLENDER_WORKFLOW,
+  blenderCard,
+} from './gpu-blender.js';
 import { synthesize, voiceReady, type VoiceEngine, type VoiceParams } from './gpu-voice.js';
 
 const HEARTBEAT_MS = 20_000;
@@ -649,8 +655,19 @@ export async function startGpu(
 ): Promise<void> {
   const { comfyUrl, log, signal } = opts;
   assertSecureServer(cfg.serverUrl);
-  const info = await inspectComfy(comfyUrl);
-  if (info.missing.length) {
+  // Storyboards need only Blender, so a machine can run just those without ComfyUI.
+  const info = await inspectComfy(comfyUrl).catch(async (err): Promise<ComfyInfo> => {
+    if (!blenderReady()) throw err;
+    log(`${(err as Error).message} Until then this GPU only makes storyboards.`);
+    return {
+      gpuName: await blenderCard(),
+      vramMb: null,
+      workflows: [BLENDER_WORKFLOW],
+      missing: [],
+      missingForSharing: [],
+    };
+  });
+  if (info.missing.length && !info.workflows.includes(BLENDER_WORKFLOW)) {
     throw new Error(`ComfyUI is missing:\n  - ${info.missing.join('\n  - ')}`);
   }
   log(`${info.gpuName ?? 'GPU'} ready. Waiting for clips from ${cfg.serverUrl} (Ctrl+C to stop)`);

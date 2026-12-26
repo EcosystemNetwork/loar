@@ -4,7 +4,7 @@
  * A user connects a machine by running `loar gpu start` and allowing it in the browser. The agent only ever dials
  * out: it claims jobs over HTTPS, so the machine opens no ports and never sees
  * Redis or Firestore. A job is leased only to its owner's agents, unless the
- * owner paid for a shared GPU: then it goes to approved hosts who opted in, and
+ * owner paid for a shared GPU, or let a storyboard use one: then it goes to approved hosts who opted in, and
  * the payment is settled or refunded in the transaction that ends the job.
  *
  * Collections (server-only, see firestore.rules):
@@ -75,7 +75,7 @@ export const GPU_WORKFLOWS = [
   'z-image-turbo',
   'wan21-1.3b-t2v',
   'ace-step-1.5',
-  // Own-GPU only (LOCAL_MODELS in models.ts): engines outside ComfyUI.
+  // Not in the studio (LOCAL_MODELS in models.ts): engines outside ComfyUI.
   'kokoro-82m',
   'chatterbox',
   'blender-storyboard',
@@ -479,6 +479,8 @@ export function createGpuStore(db: Firestore) {
           agentId: agent.id,
           hostUid: agent.ownerUid,
           attempts: d.attempts + 1,
+          // A new GPU starts over: no panel may survive from the one before it.
+          ...(d.panels && { panels: {} }),
         });
         if (genSnap.exists) tx.update(genSnap.ref, { status: 'running', progress: 0 });
         return {

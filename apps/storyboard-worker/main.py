@@ -4,6 +4,9 @@ The Blender engine is the `loar-blender-storyboard` skill, used unchanged. Jobs
 are JSON specs (never code), validated before they are queued, and rendered one
 at a time in a child process so a crash or timeout cannot take the API down.
 
+With STORYBOARD_RENDERER=modal, boards render on Modal GPUs instead (modal_app.py),
+several at once. If Modal cannot take one, it renders here.
+
 Only the LOAR server talks to this service, with a shared bearer secret. It
 keeps no lasting state: the server copies finished files to storage, and
 anything left here is deleted after RESULT_TTL_SECONDS.
@@ -48,6 +51,14 @@ class Job:
     touched: float = field(default_factory=time.time)
 
 
+async def modal_render(spec, samples):
+    import modal  # only needed, and only authenticated, in this mode
+
+    render = modal.Function.from_name("loar-storyboard", "render")
+    async for event in render.remote_gen.aio(spec, samples):
+        yield event
+
+
 class Renderer:
     def __init__(self, env=os.environ):
         self.secret = env.get("STORYBOARD_WORKER_SECRET", "")
@@ -57,6 +68,16 @@ class Renderer:
         self.timeout = int(env.get("STORYBOARD_TIMEOUT_SECONDS", "900"))
         self.max_queue = int(env.get("STORYBOARD_MAX_QUEUE", "20"))
         self.ttl = int(env.get("RESULT_TTL_SECONDS", "7200"))
+        mode = env.get("STORYBOARD_RENDERER") or "cpu"
+        if mode not in ("cpu", "modal"):
+            raise RuntimeError("STORYBOARD_RENDERER must be cpu or modal")
+        if mode == "modal" and not (env.get("MODAL_TOKEN_ID") and env.get("MODAL_TOKEN_SECRET")):
+            raise RuntimeError("STORYBOARD_RENDERER=modal needs MODAL_TOKEN_ID and MODAL_TOKEN_SECRET")
+        self.remote = modal_render if mode == "modal" else None
+        self.remote_samples = int(env.get("STORYBOARD_GPU_SAMPLES", "64"))
+        self.parallel = max(1, int(env.get("STORYBOARD_MODAL_MAX", "4"))) if self.remote else 1
+        # Whatever happens to Modal, this machine renders one board at a time.
+        self.cpu = asyncio.Lock()
         self.command = [sys.executable, str(SKILL / "scripts/storyboard.py")]
         self.root = Path(tempfile.mkdtemp(prefix="storyboard-"))
         self.jobs: dict[str, Job] = {}
@@ -95,6 +116,29 @@ class Renderer:
     async def render(self, job):
         job.status = "running"
         job.dir.mkdir(parents=True)
+        if job.blend_only:
+            return await self.render_here(job)
+        if self.remote:
+            try:
+                return await asyncio.wait_for(self.render_remote(job), self.timeout)
+            except asyncio.TimeoutError:
+                job.status, job.error = "failed", "The render took too long. Try fewer shots or props."
+                return
+            except Exception as e:  # noqa: BLE001 - down, out of credit, not deployed: all the same here
+                print(f"[storyboard] job {job.id}: Modal failed, rendering here: {e!r}", flush=True)
+                job.done = 0
+        async with self.cpu:
+            await self.render_here(job)
+
+    async def render_remote(self, job):
+        async for kind, *rest in self.remote(job.spec, self.remote_samples):
+            if kind == "progress":
+                job.done = rest[0]
+            elif FILE.match(rest[0]):
+                (job.dir / rest[0]).write_bytes(rest[1])
+        job.manifest, job.status = json.loads((job.dir / "manifest.json").read_text()), "completed"
+
+    async def render_here(self, job):
         spec_file = job.dir / "spec.json"
         spec_file.write_text(json.dumps(job.spec))
         # The child gets no secrets: it only needs to find Python and a home directory.
@@ -147,7 +191,8 @@ def create_app(renderer: Renderer | None = None) -> FastAPI:
 
     @contextlib.asynccontextmanager
     async def lifespan(_):
-        tasks = [asyncio.create_task(r.run(r.queue)), asyncio.create_task(r.run(r.quick)), asyncio.create_task(r.sweep())]
+        tasks = [*(asyncio.create_task(r.run(r.queue)) for _ in range(r.parallel)),
+                 asyncio.create_task(r.run(r.quick)), asyncio.create_task(r.sweep())]
         yield
         for t in tasks:
             t.cancel()

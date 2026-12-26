@@ -1,3 +1,4 @@
+import asyncio
 import json
 import sys
 import time
@@ -150,3 +151,77 @@ def test_blocking_carries_over_between_shots():
     cast = [x["cast"]["a"] for x in s["shots"]]
     assert cast[1]["position"] == [3, 0, 0] and cast[1]["move_to"] is None
     assert cast[2]["pose"] == "sit" and cast[3]["on"] == "c"
+
+
+MODAL = {"STORYBOARD_RENDERER": "modal", "MODAL_TOKEN_ID": "ak-x", "MODAL_TOKEN_SECRET": "as-x"}
+
+
+def test_modal_mode_needs_its_token():
+    with pytest.raises(RuntimeError, match="MODAL_TOKEN_ID"):
+        Renderer({"STORYBOARD_WORKER_SECRET": SECRET, "STORYBOARD_RENDERER": "modal"})
+    with pytest.raises(RuntimeError, match="cpu or modal"):
+        Renderer({"STORYBOARD_WORKER_SECRET": SECRET, "STORYBOARD_RENDERER": "mdoal"})
+
+
+def test_modal_renders_several_boards_at_once_and_keeps_only_known_files(tmp_path):
+    r = make(tmp_path, "crash", **MODAL)  # rendering here would fail
+    running, most = 0, 0
+
+    async def remote(spec, samples):
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        assert samples == 64
+        yield "progress", 1
+        await asyncio.sleep(0.3)
+        for name in ("shot_01.png", "storyboard.png", "scene.blend", "../evil.png"):
+            yield "file", name, b"gpu"
+        yield "file", "manifest.json", b'{"title": "T", "panels": []}'
+        running -= 1
+
+    r.remote = remote
+    with TestClient(create_app(r)) as c:
+        for i in range(3):
+            c.post("/jobs", headers=AUTH, json={"id": f"job-0000{i}", "spec": SPEC})
+        assert all(wait(c, f"job-0000{i}")["status"] == "completed" for i in range(3))
+        assert c.get("/jobs/job-00001/files/shot_01.png", headers=AUTH).content == b"gpu"
+    assert most == 3 and not (r.root / "evil.png").exists()
+
+
+def test_a_board_renders_here_when_modal_fails(tmp_path):
+    r = make(tmp_path, **MODAL)
+
+    async def remote(spec, samples):
+        yield "progress", 1
+        raise ConnectionError("modal is down")
+
+    r.remote = remote
+    with TestClient(create_app(r)) as c:
+        c.post("/jobs", headers=AUTH, json={"id": "job-00001", "spec": SPEC})
+        assert wait(c, "job-00001")["status"] == "completed"
+        assert c.get("/jobs/job-00001/files/shot_02.png", headers=AUTH).content == b"png"
+
+
+def test_modal_time_limit(tmp_path):
+    r = make(tmp_path, STORYBOARD_TIMEOUT_SECONDS="1", **MODAL)
+
+    async def remote(spec, samples):
+        await asyncio.sleep(30)
+        yield "progress", 1
+
+    r.remote = remote
+    with TestClient(create_app(r)) as c:
+        c.post("/jobs", headers=AUTH, json={"id": "job-00001", "spec": SPEC})
+        assert "too long" in wait(c, "job-00001")["error"]
+
+
+def test_what_modal_runs_streams_progress_then_files(tmp_path):
+    from modal_app import stream
+    script = tmp_path / "fake.py"
+    script.write_text(FAKE.format(mode="ok"))
+    events = list(stream([sys.executable, str(script)], SPEC, 8))
+    assert events[:2] == [("progress", 1), ("progress", 2)]
+    assert {e[1] for e in events[2:]} == {"shot_01.png", "shot_02.png", "storyboard.png", "scene.blend", "manifest.json"}
+    script.write_text(FAKE.format(mode="crash"))
+    with pytest.raises(RuntimeError, match="noise from blender"):
+        list(stream([sys.executable, str(script)], SPEC, 8))

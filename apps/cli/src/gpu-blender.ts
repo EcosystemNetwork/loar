@@ -51,6 +51,16 @@ const readyFile = () => join(blenderRoot(), 'ready.json');
 /** True once `loar gpu blender install` rendered its test panel. */
 export const blenderReady = () => existsSync(readyFile()) && existsSync(venvPython());
 
+/** The card the test panel was rendered on, or null. */
+export async function blenderCard(): Promise<string | null> {
+  try {
+    const { device } = JSON.parse(await readFile(readyFile(), 'utf8')) as { device: unknown };
+    return String([device].flat()[0] ?? '').slice(0, 120) || null;
+  } catch {
+    return null;
+  }
+}
+
 function run(
   cmd: string,
   args: string[],

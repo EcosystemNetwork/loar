@@ -281,6 +281,13 @@ gpuAgentRoutes.put('/jobs/:id/panels/:n', bodyLimit({ maxSize: MAX_IMAGE_BYTES }
     .parse(c.req.param('n'));
   const raw = Buffer.from(new Uint8Array(await c.req.arrayBuffer()));
   if (!looksLike('storyboard', raw)) return c.json({ error: 'Panel is not a PNG' }, 400);
+  if (job.community) {
+    const { width, height } = job.params as StoryboardJobParams;
+    const size = pngSize(raw);
+    if (size?.width !== width || size?.height !== height) {
+      return c.json({ error: 'Panel is not the size that was asked for' }, 422);
+    }
+  }
   try {
     await assertUploadSafe({
       bytes: raw,
@@ -331,7 +338,8 @@ gpuAgentRoutes.put('/jobs/:id/result', bodyLimit({ maxSize: MAX_RESULT_BYTES }),
       return c.json({ error: 'Upload every panel before the contact sheet' }, 422);
     }
   }
-  if (job.community) {
+  // A shared storyboard's panels were each checked as they arrived.
+  if (job.community && kind !== 'storyboard') {
     const ok =
       kind === 'image'
         ? imageMatches(raw, job.params as ImageJobParams)

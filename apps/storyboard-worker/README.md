@@ -11,7 +11,7 @@ Renders the 3D storyboards behind [loar.fun/storyboard](https://loar.fun/storybo
 
 The Blender engine is the [`loar-blender-storyboard`](../../skills/loar-blender-storyboard) skill, unchanged. Agents run the same scripts locally. The worker also serves the skill's `SPEC.md` to the server as the LLM's instructions, so prompt, validator and renderer always match.
 
-If the creator has a GPU online with `loar gpu blender install` done, that machine renders the panels instead and this worker only makes the `.blend` (`"only": "blend"`, under a second, in its own queue). If the GPU goes away or fails, the board comes here. See [own-gpu.md](../../docs/own-gpu.md).
+If the creator has a GPU online with `loar gpu blender install` done, or lets a [shared GPU](../../docs/shared-gpu.md) take the board, that machine renders the panels instead and this worker only makes the `.blend` (`"only": "blend"`, under a second, in its own queue). If the GPU goes away or fails, the board comes here. See [own-gpu.md](../../docs/own-gpu.md).
 
 ## API
 
@@ -48,6 +48,16 @@ The build context is the **repo root**, as with `apps/voice-pipeline`.
 
 Until step 3 the feature is off: `/storyboard` says so and nothing else changes.
 
-**Size.** CPU only, no GPU. A panel takes roughly 20 to 25 seconds on 2 vCPUs at the default quality, and more cores make it faster. `STORYBOARD_SAMPLES` trades quality for speed.
+## Render on Modal GPUs (optional)
+
+This service can hand renders to [Modal](https://modal.com), which bills GPUs by the second and runs several boards at once. This service still validates, queues and serves files, and it renders on its own CPU if Modal fails.
+
+1. `pip install modal && modal token new`, then from the repo root `modal deploy apps/storyboard-worker/modal_app.py`.
+2. On this service set `STORYBOARD_RENDERER=modal`, `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`.
+3. Deploy the Modal app again whenever `skills/loar-blender-storyboard` changes.
+
+It uses an L4 and at most 4 GPUs at once. Set `STORYBOARD_MODAL_GPU` and `STORYBOARD_MODAL_MAX` when deploying to change that, and set the same `STORYBOARD_MODAL_MAX` here. Also set a spending limit in Modal. Not yet run on Modal: check the first board's `manifest.json` names the GPU.
+
+**Size.** In the default CPU mode there is no GPU. A panel takes roughly 20 to 25 seconds on 2 vCPUs at the default quality, and more cores make it faster. `STORYBOARD_SAMPLES` trades quality for speed.
 
 **One replica.** Jobs live in memory. A restart loses renders in progress, and those boards show "The render was interrupted. Try again."
