@@ -6,13 +6,29 @@
  * Docs: https://www.mongodb.com/docs/voyageai/api-and-clients/
  */
 
+import { getPlatformConfig } from './platformConfig';
+
 const ENDPOINT = 'https://ai.mongodb.com/v1/embeddings';
 const MODEL = 'voyage-4-lite';
 /** Small enough to keep Firestore rows light; must match across query + documents. */
 const DIMENSIONS = 512;
+const USD_PER_MILLION_TOKENS = 0.02;
+
+/** Identifies the vector space; stored vectors from another one must be rebuilt. */
+export const MONGO_EMBED_ID = `${MODEL}:${DIMENSIONS}`;
 
 export function mongoEmbeddingsConfigured(): boolean {
   return Boolean(process.env.MONGODB_MODEL_API_KEY);
+}
+
+/**
+ * The one switch for every MongoDB-backed feature: the admin toggle
+ * (`mongodbAiEnabled` on /admin/ops) is on and a key is set. Off by default,
+ * and off if the config can't be read.
+ */
+export async function mongoAiEnabled(): Promise<boolean> {
+  if (!mongoEmbeddingsConfigured()) return false;
+  return (await getPlatformConfig()).mongodbAiEnabled === true;
 }
 
 /** Embed texts in one request. Vectors come back in input order. */
@@ -40,7 +56,23 @@ export async function mongoEmbed(
     throw new Error(`MongoDB embeddings failed (${res.status}): ${detail}`);
   }
 
-  const body = (await res.json()) as { data: Array<{ index: number; embedding: number[] }> };
+  const body = (await res.json()) as {
+    data: Array<{ index: number; embedding: number[] }>;
+    usage?: { total_tokens?: number };
+  };
+  const tokens = body.usage?.total_tokens ?? 0;
+  // Loaded on use, so features that only check the switch don't pull it in.
+  void import('./cost-tracker')
+    .then(({ recordProviderCost }) =>
+      recordProviderCost({
+        provider: 'mongodb',
+        model: MODEL,
+        kind: 'embedding',
+        costUsd: (tokens / 1_000_000) * USD_PER_MILLION_TOKENS,
+        inputTokens: tokens,
+      })
+    )
+    .catch((err) => console.warn('[mongodb-embeddings] cost record failed:', err));
   if (body.data?.length !== texts.length) {
     throw new Error('MongoDB embeddings returned an unexpected number of vectors');
   }

@@ -33,13 +33,18 @@ function mockDb(docs: ReturnType<typeof scene>[] = []) {
 }
 
 const fetchMock = vi.fn();
+let switchOn = true;
 
 beforeEach(() => {
   vi.resetModules();
   set.mockReset();
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
-  vi.stubEnv('VLM_EMBEDDINGS', 'true');
+  vi.doMock('../services/cost-tracker', () => ({ recordProviderCost: async () => {} }));
+  vi.doMock('../services/platformConfig', () => ({
+    getPlatformConfig: async () => ({ mongodbAiEnabled: switchOn }),
+  }));
+  switchOn = true;
   vi.stubEnv('MONGODB_MODEL_API_KEY', 'test-key');
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -63,6 +68,18 @@ describe('scene search with MongoDB embeddings', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://ai.mongodb.com/v1/embeddings');
     expect(JSON.parse(init.body)).toMatchObject({ input: ['arid wasteland'], input_type: 'query' });
+  });
+
+  it('never calls MongoDB while the admin switch is off', async () => {
+    switchOn = false;
+    mockDb([scene('dunes', 'Sand dunes', [1, 0])]);
+    const { searchScenes, indexScenesForContent } = await import('../services/vlm/search');
+
+    expect(await searchScenes({ query: 'arid wasteland' })).toEqual([]);
+    await indexScenesForContent({ contentId: 'c', rows: [scene('c', 'first')] });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(set.mock.calls[0][1].embedding).toBeUndefined();
   });
 
   it('still returns word matches when the API fails', async () => {

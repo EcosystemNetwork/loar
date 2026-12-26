@@ -57,6 +57,7 @@ import { priceForDuration } from '../../services/video-models/duration-pricing';
 import { NoKeyAvailableError } from '../../services/provider-keys';
 import type { ProviderId } from '../../services/provider-keys/types';
 import { getByokProviderSet } from '../../services/provider-keys/usability';
+import { mongoAiEnabled } from '../../services/mongodb-embeddings';
 import { buildGenerationContext, resolveWikiReferences } from '../../services/wiki-context';
 import {
   applyPromptRules,
@@ -641,12 +642,14 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
     // Universe canon for every scene's prompt. generation.generate adds this
     // before dispatch, so a job calling dispatchGeneration has to do it itself.
     const useWikiContext = (job.useWikiContext as boolean | undefined) ?? true;
-    const wikiContext = useWikiContext
-      ? await buildGenerationContext({ universeId: job.universeId as string }).catch((err) => {
-          console.warn(`[script-to-episode] ${jobId}: wiki context failed:`, err);
-          return null;
-        })
-      : null;
+    const loadWikiContext = (query?: string) =>
+      buildGenerationContext({ universeId: job.universeId as string, query }).catch((err) => {
+        console.warn(`[script-to-episode] ${jobId}: wiki context failed:`, err);
+        return null;
+      });
+    // Canon memory picks lore per scene; otherwise every scene shares one block.
+    const contextPerScene = useWikiContext && (await mongoAiEnabled());
+    const sharedWikiContext = useWikiContext && !contextPerScene ? await loadWikiContext() : null;
 
     let previousLastFrameUrl: string | null = null;
     let aborted = false;
@@ -673,6 +676,8 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
           updatedAt: new Date().toISOString(),
         });
       }
+
+      const wikiContext = contextPerScene ? await loadWikiContext(scene.prompt) : sharedWikiContext;
 
       const generateOnce = async (): Promise<{
         videoUrl: string;

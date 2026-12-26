@@ -9,12 +9,22 @@
 import { db } from '../lib/firebase';
 import type { Entity, EntityKind, EntityRelation } from '../routers/entities/entities.types';
 import { CREATOR_KINDS, RELATION_LABELS } from '../routers/entities/entities.types';
+import { normalizeUniverseId } from '../lib/universe-id';
+import { scoreCanon } from './canon-memory';
+import { mongoAiEnabled } from './mongodb-embeddings';
 
 /** Max entities per kind to include in context (prevents prompt bloat). */
 const MAX_PER_KIND = 8;
 
 /** Max total characters for the wiki context block. */
 const MAX_CONTEXT_CHARS = 3000;
+
+/** Canon memory's share when it's added on top of a full entity context. */
+const MAX_CANON_CHARS_WITH_ENTITY = 1500;
+
+/** How much of a universe canon memory considers. */
+const MAX_CANON_ENTITIES = 500;
+const MAX_CANON_NODES = 300;
 
 /** Kind labels for context headings. */
 const KIND_HEADINGS: Partial<Record<EntityKind, string>> = {
@@ -125,6 +135,107 @@ async function buildUniverseContext(universeAddress: string): Promise<string | n
   }
 
   return context;
+}
+
+interface CanonEntry {
+  id: string;
+  heading: string;
+  /** What goes into the prompt. */
+  line: string;
+  /** What gets embedded: fuller than `line`, so details past the cut still match. */
+  text: string;
+  mentioned: boolean;
+}
+
+async function loadCanonEntries(
+  universeId: string,
+  query: string,
+  excludeEntityId?: string
+): Promise<CanonEntry[]> {
+  const [entitySnap, nodeSnap] = await Promise.all([
+    db
+      .collection('entities')
+      .where('universeAddress', '==', universeId)
+      .limit(MAX_CANON_ENTITIES)
+      .get(),
+    db
+      .collection('offChainNodes')
+      .where('universeId', '==', universeId)
+      .limit(MAX_CANON_NODES)
+      .get(),
+  ]);
+
+  const entries: CanonEntry[] = [];
+  for (const doc of entitySnap.docs) {
+    const entity = { id: doc.id, ...doc.data() } as Entity;
+    if (entity.id === excludeEntityId || !CREATOR_KINDS.includes(entity.kind)) continue;
+    const details = (USEFUL_METADATA[entity.kind] ?? [])
+      .map((field) => entity.metadata?.[field])
+      .filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+    entries.push({
+      id: `entity_${entity.id}`,
+      heading: KIND_HEADINGS[entity.kind] ?? entity.kind,
+      line: formatEntity(entity),
+      text: [entity.name, entity.description, ...details].filter(Boolean).join('. ').slice(0, 2000),
+      mentioned: mentionIndex(entity.name ?? '', query) >= 0,
+    });
+  }
+  for (const doc of nodeSnap.docs) {
+    const node = doc.data();
+    const plot = typeof node.plot === 'string' ? node.plot.trim() : '';
+    if (node.canon !== true || !plot) continue; // alternate branches aren't canon
+    const title = typeof node.title === 'string' && node.title ? node.title : 'Untitled';
+    entries.push({
+      id: `node_${doc.id}`,
+      heading: 'Story Events',
+      line: `- ${title}: ${plot.length > 250 ? `${plot.slice(0, 247)}...` : plot}`,
+      text: `${title}. ${plot}`.slice(0, 2000),
+      mentioned: false,
+    });
+  }
+  return entries;
+}
+
+/**
+ * Universe context picked for this prompt: canon the prompt names, then the
+ * closest matches by meaning, until the space runs out.
+ */
+async function buildRelevantContext(opts: {
+  universeId: string;
+  query: string;
+  excludeEntityId?: string;
+  maxChars: number;
+}): Promise<string | null> {
+  const universeId = normalizeUniverseId(opts.universeId);
+  const entries = await loadCanonEntries(universeId, opts.query, opts.excludeEntityId);
+  if (entries.length === 0) return null;
+
+  const title = '[UNIVERSE LORE]';
+  // Headings are charged in full up front, so the result can't exceed maxChars.
+  const headings = [...new Set(entries.map((e) => e.heading))];
+  const budget = opts.maxChars - title.length - headings.reduce((n, h) => n + h.length + 4, 0);
+
+  let ranked = entries;
+  if (entries.reduce((n, e) => n + e.line.length + 1, 0) > budget) {
+    const scores = await scoreCanon(universeId, entries, opts.query.slice(0, 4000));
+    ranked = [...entries].sort(
+      (a, b) =>
+        Number(b.mentioned) - Number(a.mentioned) ||
+        (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0)
+    );
+  }
+
+  const picked = new Map<string, string[]>();
+  let used = 0;
+  for (const entry of ranked) {
+    if (used + entry.line.length + 1 > budget) continue;
+    used += entry.line.length + 1;
+    picked.set(entry.heading, [...(picked.get(entry.heading) ?? []), entry.line]);
+  }
+  const sections = headings
+    .filter((h) => picked.has(h))
+    .map((h) => `${h}:\n${picked.get(h)!.join('\n')}`);
+  return sections.length > 0 ? `${title}\n${sections.join('\n\n')}` : null;
 }
 
 /**
@@ -251,17 +362,39 @@ async function buildEntityContext(entityId: string): Promise<string | null> {
 /**
  * Build the full generation context from universe + entity.
  * Combines both if available, prioritizing entity-specific context.
+ *
+ * Pass the user's own prompt as `query` to pick lore by relevance (canon
+ * memory) when the admin MongoDB switch is on. Leave it out where the reader
+ * shouldn't see the whole universe, such as a character answering in person.
+ * Callers must check that the viewer may read `universeId`.
  */
 export async function buildGenerationContext(opts: {
   universeId?: string;
   entityId?: string;
+  query?: string;
 }): Promise<string | null> {
   const parts: string[] = [];
+  const query = opts.query?.trim();
 
   // Entity context first (more specific)
   if (opts.entityId) {
     const entityCtx = await buildEntityContext(opts.entityId);
     if (entityCtx) parts.push(entityCtx);
+  }
+
+  if (opts.universeId && query && db && (await mongoAiEnabled())) {
+    try {
+      const canon = await buildRelevantContext({
+        universeId: opts.universeId,
+        query,
+        excludeEntityId: opts.entityId,
+        maxChars: parts.length > 0 ? MAX_CANON_CHARS_WITH_ENTITY : MAX_CONTEXT_CHARS,
+      });
+      if (canon) parts.push(canon);
+      return parts.length > 0 ? parts.join('\n\n') : null;
+    } catch (err) {
+      console.warn('[canon-memory] falling back to standard wiki context:', err);
+    }
   }
 
   // Universe context (broader lore), but only if we didn't already get it via entity

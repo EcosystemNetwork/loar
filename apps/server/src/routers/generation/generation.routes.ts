@@ -1312,6 +1312,7 @@ export const generationRouter = router({
           const wikiContext = await buildGenerationContext({
             universeId: input.universeId,
             entityId: input.entityId,
+            query: originalPrompt,
           });
           if (wikiContext) {
             input.prompt = `${wikiContext}\n\n${input.prompt}`;

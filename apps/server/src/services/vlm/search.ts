@@ -5,9 +5,9 @@
  * captions, objects, faces) plus `vlmExtractions` summaries. Simple, cheap,
  * and works with the data we already collect post-generation.
  *
- * Optional V2 behind `VLM_EMBEDDINGS=true`: caption embeddings for semantic
- * recall, from MongoDB Atlas (Voyage) when `MONGODB_MODEL_API_KEY` is set,
- * otherwise Gemini text-embedding-004. Vectors from the two providers differ in
+ * Optional V2: caption embeddings for semantic recall, from MongoDB Atlas
+ * (Voyage) while the admin MongoDB switch is on, otherwise from Gemini
+ * text-embedding-004 when `VLM_EMBEDDINGS=true`. Vectors from the two providers differ in
  * length and are never compared, so switching requires re-indexing. We persist the embedding on the sceneIndex
  * row and do in-memory cosine ranking for small corpora (good enough until
  * we outgrow Firestore; migrate to pgvector/similar when we do).
@@ -15,35 +15,44 @@
 
 import { db, firebaseAvailable } from '../../lib/firebase';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { mongoEmbed, mongoEmbeddingsConfigured } from '../mongodb-embeddings';
+import { mongoAiEnabled, mongoEmbed } from '../mongodb-embeddings';
 import type { SceneIndexDoc } from './types';
 
-const EMBEDDINGS_ENABLED = process.env.VLM_EMBEDDINGS === 'true';
+const GEMINI_EMBEDDINGS_ENABLED = process.env.VLM_EMBEDDINGS === 'true';
 const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY;
 
 const genAI = GOOGLE_API_KEY ? new GoogleGenerativeAI(GOOGLE_API_KEY) : null;
 
-const USE_MONGODB = mongoEmbeddingsConfigured();
+interface Embedder {
+  embed(texts: string[], inputType: 'query' | 'document'): Promise<number[][]>;
+  /** Minimum cosine similarity that counts as a match. Ranges are model-specific. */
+  minSimilarity: number;
+}
 
-/**
- * Minimum cosine similarity that counts as a match. Score ranges are
- * model-specific: with voyage-4-lite, short queries score about 0.37-0.5
- * against relevant captions and up to about 0.35 against unrelated ones.
- */
-const MIN_SIMILARITY = USE_MONGODB ? 0.36 : 0.55;
+const mongoEmbedder: Embedder = {
+  embed: mongoEmbed,
+  // With voyage-4-lite, short queries score about 0.37-0.5 against relevant
+  // captions and up to about 0.35 against unrelated ones.
+  minSimilarity: 0.36,
+};
 
-async function embed(texts: string[], inputType: 'query' | 'document'): Promise<number[][]> {
-  if (USE_MONGODB) return mongoEmbed(texts, inputType);
-  if (!genAI) {
-    throw new Error('MONGODB_MODEL_API_KEY or GOOGLE_API_KEY is required for embeddings');
-  }
-  const model = genAI.getGenerativeModel({ model: 'text-embedding-004' });
-  return Promise.all(
-    texts.map(async (text) => {
-      const res = await model.embedContent(text);
-      return res.embedding?.values ?? [];
-    })
-  );
+const geminiEmbedder: Embedder = {
+  async embed(texts) {
+    if (!genAI) throw new Error('GOOGLE_API_KEY is required for Gemini embeddings');
+    const model = genAI.getGenerativeModel({ model: 'text-embedding-004' });
+    return Promise.all(
+      texts.map(async (text) => {
+        const res = await model.embedContent(text);
+        return res.embedding?.values ?? [];
+      })
+    );
+  },
+  minSimilarity: 0.55,
+};
+
+async function pickEmbedder(): Promise<Embedder | null> {
+  if (await mongoAiEnabled()) return mongoEmbedder;
+  return GEMINI_EMBEDDINGS_ENABLED ? geminiEmbedder : null;
 }
 
 function cosine(a: number[], b: number[]): number {
@@ -99,9 +108,10 @@ export async function searchScenes(input: {
   });
 
   let queryEmbedding: number[] | null = null;
-  if (EMBEDDINGS_ENABLED) {
+  const embedder = await pickEmbedder();
+  if (embedder) {
     try {
-      [queryEmbedding] = await embed([q], 'query');
+      [queryEmbedding] = await embedder.embed([q], 'query');
     } catch (err) {
       console.warn('[vlm.search] query embedding failed, using lexical search only:', err);
       queryEmbedding = null;
@@ -134,9 +144,14 @@ export async function searchScenes(input: {
       }
     }
 
-    if (queryEmbedding && doc.embedding && doc.embedding.length === queryEmbedding.length) {
+    if (
+      embedder &&
+      queryEmbedding &&
+      doc.embedding &&
+      doc.embedding.length === queryEmbedding.length
+    ) {
       const sim = cosine(queryEmbedding, doc.embedding);
-      if (sim >= MIN_SIMILARITY) {
+      if (sim >= embedder.minSimilarity) {
         score += sim * 2;
         matchedBy = 'embedding';
       }
@@ -176,9 +191,10 @@ export async function indexScenesForContent(input: {
 }): Promise<number> {
   if (!firebaseAvailable) return 0;
   let embeddings: number[][] = [];
-  if (EMBEDDINGS_ENABLED && input.rows.length > 0) {
+  const embedder = input.rows.length > 0 ? await pickEmbedder() : null;
+  if (embedder) {
     try {
-      embeddings = await embed(
+      embeddings = await embedder.embed(
         input.rows.map((r) => `${r.caption}. Tags: ${r.tags.join(', ')}`),
         'document'
       );

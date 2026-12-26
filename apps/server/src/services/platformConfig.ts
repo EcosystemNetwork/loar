@@ -75,6 +75,13 @@ export interface PlatformConfig {
   /** Allow new user profile creation. */
   registrationEnabled: boolean;
 
+  // ── Optional integrations ─────────────────────────────────────────
+  /**
+   * Master switch for every MongoDB AI feature (canon memory, scene search).
+   * Also needs `MONGODB_MODEL_API_KEY`. Read it via `mongoAiEnabled()`.
+   */
+  mongodbAiEnabled: boolean;
+
   // ── Per-user spend caps ───────────────────────────────────────────
   /** Enforce the monthly spend cap — turn off for load tests / internal runs. */
   monthlySpendCapEnabled: boolean;
@@ -140,6 +147,8 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
   // stay wired up for in-flight orders; admins can re-enable if needed.
   purchaseEnabled: false,
   registrationEnabled: true,
+
+  mongodbAiEnabled: false,
 
   // Credits/points retired (BYOK) — spend caps no longer apply. Kept in the
   // config shape so admin tooling and `assertSpendAllowed` still compile;

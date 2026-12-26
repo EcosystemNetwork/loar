@@ -112,7 +112,11 @@ export interface CompileDeps {
     universeId: string,
     nodeId: number
   ) => Promise<{ plot?: string; title?: string; entityIds?: string[] } | null>;
-  wikiContext: (opts: { universeId?: string; entityId?: string }) => Promise<string | null>;
+  wikiContext: (opts: {
+    universeId?: string;
+    entityId?: string;
+    query?: string;
+  }) => Promise<string | null>;
   composeStyle: (input: {
     stylePackEntityId?: string | null;
     moodboardEntityId?: string | null;
@@ -356,7 +360,7 @@ export async function compileScene(
   if (entities.length === 1) {
     wiki = await deps.wikiContext({ entityId: entities[0].id });
   } else {
-    wiki = await deps.wikiContext({ universeId });
+    wiki = await deps.wikiContext({ universeId, query: sceneDescription });
   }
   const cast = entities.length > 1 ? formatCast(entities) : '';
   const context = [header, wiki, cast].filter((part) => part && part.trim()).join('\n\n');
