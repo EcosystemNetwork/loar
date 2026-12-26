@@ -29,13 +29,27 @@ if (dsn) {
     dsn,
     environment: envName,
     release,
+    enableLogs: true,
+    // Any field omitted here defaults to ON. Bodies, headers and query strings
+    // can hold session tokens, provider API keys and prompts.
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      graphQL: { document: false, variables: false },
+      genAI: { inputs: false, outputs: false },
+      databaseQueryData: false,
+    },
     integrations: [
+      Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] }),
       Sentry.browserTracingIntegration(),
       ...(replayAllowed
         ? [
             Sentry.replayIntegration({
-              maskAllText: false,
-              blockAllMedia: false,
+              maskAllText: true,
+              blockAllMedia: true,
             }),
           ]
         : []),

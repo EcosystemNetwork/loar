@@ -1,3 +1,4 @@
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react';
@@ -103,6 +104,13 @@ function failOnCircularImports(): Plugin {
   };
 }
 
+// Netlify sets COMMIT_REF on every build. Tags Sentry events with the deploy.
+if (!process.env.VITE_RELEASE && process.env.COMMIT_REF) {
+  process.env.VITE_RELEASE = process.env.COMMIT_REF;
+}
+const release = process.env.VITE_RELEASE;
+const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
+
 export default defineConfig({
   base: '/',
   envDir: path.resolve(__dirname, '../../'),
@@ -130,6 +138,18 @@ export default defineConfig({
           open: false,
         })
       : null,
+    // Source map upload — only when SENTRY_AUTH_TOKEN is set. Must stay last.
+    uploadSourceMaps
+      ? sentryVitePlugin({
+          org: process.env.SENTRY_ORG || 'loar-yj',
+          project: process.env.SENTRY_PROJECT || 'loar-web',
+          release: release ? { name: release } : undefined,
+          sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] },
+          telemetry: false,
+          // A Sentry outage must not block a deploy.
+          errorHandler: (err) => console.warn('[sentry] source map upload failed:', err.message),
+        })
+      : null,
   ].filter(Boolean) as Plugin[],
   resolve: {
     alias: {
@@ -141,6 +161,8 @@ export default defineConfig({
     dedupe: ['wagmi', 'viem', '@tanstack/react-query', 'react', 'react-dom'],
   },
   build: {
+    // 'hidden': no sourceMappingURL comment; the maps are deleted after upload.
+    sourcemap: uploadSourceMaps ? 'hidden' : false,
     // Initial load is ~258KB gzip (entry ~210KB + react-vendor ~48KB) after splitting
     // MetaMask/WalletConnect and Sentry/hls.js/three.js off the boot path.
     // Further splitting (radix, wagmi) risks dual-React-instance crashes and

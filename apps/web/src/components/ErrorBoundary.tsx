@@ -10,6 +10,7 @@
 
 import { Component, type ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
+import { reportError } from '@/lib/report-error';
 
 interface Props {
   children: ReactNode;
@@ -34,6 +35,7 @@ export class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: Error, info: any) {
     console.error('Uncaught error:', error);
     console.error('Component stack:', info?.componentStack);
+    reportError(error, { componentStack: info?.componentStack });
   }
 
   handleRetry = () => {

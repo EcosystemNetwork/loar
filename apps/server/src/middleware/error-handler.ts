@@ -14,7 +14,6 @@ export function errorHandler(err: Error, c: Context) {
     captureException(err, {
       extra: {
         method: c.req.method,
-        url: c.req.url,
         path: c.req.path,
       },
     });
