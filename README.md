@@ -249,7 +249,7 @@ These features have working smart contracts, backend APIs, AND frontend UIs, but
               ┌─────────────────────┐  ┌──────────────────────┐
               │   API Server        │  │  Ethereum (EVM)      │
               │   Hono + tRPC       │  │  69 contracts        │
-              │   110+ routers      │  │  (proxied +          │
+              │   120+ routers      │  │  (proxied +          │
               │   900+ procedures   │  │  upgradeable)        │
               │   Port 3000         │  └──────────┬───────────┘
               │                     │             │ events
@@ -269,7 +269,7 @@ _Diagram shows the Ethereum path. Solana runs a parallel devnet stack (`apps/pro
 | App                            | Stack                                                    | Description                                                                            |
 | ------------------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `apps/web`                     | React 18, Vite, TanStack Router/Query, wagmi, Circle DCW | Frontend SPA (150+ routes)                                                             |
-| `apps/server`                  | Hono, tRPC, Firebase Admin (Firestore)                   | API server (110+ routers, 900+ procedures)                                             |
+| `apps/server`                  | Hono, tRPC, Firebase Admin (Firestore)                   | API server (120+ routers, 900+ procedures)                                             |
 | `apps/indexer`                 | Ponder v0.15, GraphQL                                    | Ethereum event indexer (37 tables)                                                     |
 | `apps/contracts`               | Foundry, Solidity ^0.8.30                                | EVM smart contracts (Ethereum Sepolia, 69 contracts)                                   |
 | `apps/programs`                | Anchor 0.31.1, Rust                                      | Solana programs — `universe` (PDA container) + `episode` (Bubblegum cNFT), devnet-live |
@@ -280,6 +280,7 @@ _Diagram shows the Ethereum path. Solana runs a parallel devnet stack (`apps/pro
 | `apps/cli`                     | Node.js, TypeScript                                      | Agent-native CLI (`@loar/cli`): agent sign-up, every MCP tool, own-GPU worker          |
 | `apps/gpu-desktop`             | Electron, ComfyUI                                        | Renders LOAR clips on the user's own graphics card                                     |
 | `apps/voice-pipeline`          | Python, Pipecat                                          | Real-time voice for the LOAR Voice Director                                            |
+| `apps/storyboard-worker`       | Python, Blender                                          | Renders 3D storyboards                                                                 |
 | `packages/abis`                | Auto-generated wagmi hooks + Anchor IDL types            | Shared EVM + Solana contract bindings                                                  |
 | `packages/shared`              | TypeScript                                               | Code shared between apps                                                               |
 | `packages/universe-sdk`        | TypeScript                                               | Universe API client                                                                    |
@@ -785,7 +786,7 @@ The main pages. The full list is in [`apps/web/src/routes`](apps/web/src/routes)
 loar/
 ├── apps/
 │   ├── web/             # React 18 SPA (Vite + TanStack Router, 150+ routes)
-│   ├── server/          # Hono + tRPC API (110+ routers, 900+ procedures)
+│   ├── server/          # Hono + tRPC API (120+ routers, 900+ procedures)
 │   ├── indexer/         # Ponder v0.15 Ethereum indexer (37 tables)
 │   ├── contracts/       # Foundry/Solidity EVM (69 contracts, upgradeable, Ethereum Sepolia)
 │   ├── programs/        # Anchor Solana programs — universe + episode (devnet)
@@ -796,6 +797,7 @@ loar/
 │   ├── cli/             # Agent-native CLI (@loar/cli)
 │   ├── gpu-desktop/     # Desktop app for rendering on your own GPU
 │   ├── voice-pipeline/  # Real-time voice for the Voice Director (Pipecat)
+│   ├── storyboard-worker/ # Renders 3D storyboards with Blender
 │   └── event-listener/  # Firestore indexer, not deployed
 ├── packages/
 │   ├── abis/            # Generated wagmi hooks + Anchor IDL types + addresses
