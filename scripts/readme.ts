@@ -19,6 +19,14 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { ALL_TOOLS } from '../apps/mcp/src/tools';
+import { AUDIO_MODELS } from '../apps/server/src/services/audio-models/registry';
+import { EDITING_MODELS } from '../apps/server/src/services/editing-models/registry';
+import { IMAGE_MODELS } from '../apps/server/src/services/image-models/registry';
+import { LLM_MODELS } from '../apps/server/src/services/llm-models/registry';
+import { THREED_MODELS } from '../apps/server/src/services/threed-models/registry';
+import { TRANSCRIPTION_MODELS } from '../apps/server/src/services/transcription-models/registry';
+import { TTS_MODELS } from '../apps/server/src/services/tts-models/registry';
+import { VIDEO_MODELS } from '../apps/server/src/services/video-models/registry';
 
 const ROOT = path.resolve(__dirname, '..');
 const README = path.join(ROOT, 'README.md');
@@ -51,6 +59,19 @@ function procedureCount(): number {
     );
 }
 
+/** Models that are switched on and shown to users. */
+function liveModels(registry: object) {
+  const models = Object.values(registry) as {
+    provider: string;
+    isEnabled: boolean;
+    isVisibleToUsers?: boolean;
+  }[];
+  return models.filter((m) => m.isEnabled && m.isVisibleToUsers !== false);
+}
+
+const deployedContracts = (): Record<string, string> =>
+  JSON.parse(read('deployments/sepolia.json')).contracts;
+
 interface Count {
   noun: string;
   actual: number;
@@ -59,7 +80,28 @@ interface Count {
 }
 
 function counts(): Count[] {
+  const video = liveModels(VIDEO_MODELS);
+  const image = liveModels(IMAGE_MODELS);
+  const models = [
+    ...video,
+    ...image,
+    ...[
+      AUDIO_MODELS,
+      EDITING_MODELS,
+      LLM_MODELS,
+      THREED_MODELS,
+      TRANSCRIPTION_MODELS,
+      TTS_MODELS,
+    ].flatMap(liveModels),
+  ];
+  // ComfyUI is the creator's own GPU, not a provider.
+  const providers = new Set(models.map((m) => m.provider).filter((p) => p !== 'comfyui'));
   return [
+    { noun: 'video models', actual: video.length, step: 10 },
+    { noun: 'image models', actual: image.length, step: 10 },
+    { noun: 'models', actual: models.length, step: 10 },
+    { noun: 'providers', actual: providers.size, step: 1 },
+    { noun: 'contracts', actual: Object.keys(deployedContracts()).length, step: 1 },
     { noun: 'tools', actual: ALL_TOOLS.length, step: 10 },
     { noun: 'routes', actual: webRoutes().length, step: 10 },
     {
@@ -125,6 +167,15 @@ function manualProblems(readme: string): string[] {
   if (documented.length === 0) problems.push('No route tables found under "## Web App Routes"');
   for (const route of documented) {
     if (!routes.has(normalizeRoute(route))) problems.push(`Page does not exist: ${route}`);
+  }
+
+  for (const [name, address] of Object.entries(deployedContracts())) {
+    const row = new RegExp(`^\\| \\*\\*${name}\\*\\* +\\| \`(0x[0-9a-fA-F]{40})\``, 'gm');
+    for (const listed of matches(readme, row)) {
+      if (listed.toLowerCase() !== address.toLowerCase()) {
+        problems.push(`Wrong address for ${name}: ${listed} should be ${address}`);
+      }
+    }
   }
 
   const scripts = JSON.parse(read('package.json')).scripts as Record<string, string>;
