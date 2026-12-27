@@ -292,6 +292,9 @@ export async function cancelSharedJob(uid: string, id: string): Promise<void> {
   await gpuStore().cancelJob(id);
 }
 
+/** Storyboard jobs. The board's own record (storyboards3d) follows them, not a generation. */
+export const STORYBOARD_PREFIX = 'storyboard_';
+
 /** Same, for servers without Redis: hold the request open until the clip lands. */
 export async function runGpuGenerationInline(
   ownerUid: string,
@@ -372,6 +375,9 @@ export async function ownGpuRefusal(
 /** Why an own-GPU job can't start, in words the creator can act on. */
 export function ownGpuMissing(workflow: string): string {
   const voice = LOCAL_MODELS.find((m) => m.id === workflow);
+  if (voice?.kind === 'storyboard') {
+    return `${voice.label} aren't set up on your GPU. On that computer run \`loar gpu blender install\`, then restart \`loar gpu start\`.`;
+  }
   if (voice) {
     const engine = voice.id === 'kokoro-82m' ? 'kokoro' : 'chatterbox';
     return `${voice.label} isn't set up on your GPU. On that computer run \`loar gpu voice install ${engine}\`, then restart \`loar gpu start\`.`;
@@ -409,8 +415,8 @@ export async function failGpuGeneration(
   job: { id: string; ownerUid: string; createdAt: number },
   reason: string
 ): Promise<void> {
-  // Inline jobs and shared images/songs have no generation record.
-  if (!db || job.id.startsWith('inline_') || job.id.startsWith(MEDIA_PREFIX)) return;
+  // Inline jobs, shared images/songs and storyboards have no generation record.
+  if (!db || ['inline_', MEDIA_PREFIX, STORYBOARD_PREFIX].some((p) => job.id.startsWith(p))) return;
   const { finalizeGenerationFailure } = await import('../../lib/refund-audit');
   await finalizeGenerationFailure(db, {
     userId: job.ownerUid,

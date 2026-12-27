@@ -138,6 +138,8 @@ const envSchema = z.object({
   BYTEDANCE_API_KEY: z.string().optional(),
   ZAI_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
+  /** Nebius Token Factory. Platform key for the AI showrunner. */
+  NEBIUS_API_KEY: z.string().optional(),
   TRIPO_API_KEY: z.string().optional(),
   DEEPGRAM_API_KEY: z.string().optional(),
   CARTESIA_API_KEY: z.string().optional(),
@@ -146,6 +148,10 @@ const envSchema = z.object({
   DEEPGRAM_STT_MODEL: z.string().optional(),
   ASSEMBLYAI_API_KEY: z.string().optional(),
   MINIMAX_API_KEY: z.string().optional(),
+
+  // ── 3D storyboards (apps/storyboard-worker) — feature is off without both ──
+  STORYBOARD_WORKER_URL: z.string().optional(),
+  STORYBOARD_WORKER_SECRET: z.string().optional(),
 
   // ── Per-call cost ceilings (USD; admin can set per modality) ────────────
   MAX_LLM_CALL_USD: z.string().optional(),

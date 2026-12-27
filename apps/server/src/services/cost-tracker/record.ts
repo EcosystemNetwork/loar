@@ -36,6 +36,7 @@ export type CostProvider =
   | 'pollo'
   | 'hume'
   | 'sambanova'
+  | 'nebius'
   | 'other';
 
 export type CostKind =

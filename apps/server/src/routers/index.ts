@@ -8,6 +8,7 @@
  *   image          — Image generation (smart routing + billing + history)
  *   voice          — TTS, sound effects, voice design, voice cloning (ElevenLabs)
  *   threed         — 3D generation text-to-3D / image-to-3D (Meshy)
+ *   storyboard3d   — Prompt → 3D storyboard panels + .blend (Blender worker)
  *   studio         — Entity asset pack orchestrator (fan-out across all modalities)
  *   marketplace    — Canon submissions, voting, NFT listings
  *   credits        — Credit packages, balances, spend/purchase
@@ -70,6 +71,7 @@ import { cartesiaRouter } from './generation/cartesia.routes';
 import { threedRouter } from './generation/threed.routes';
 import { tripoRouter } from './generation/tripo.routes';
 import { worldSetsRouter } from './world/worldSets.routes';
+import { storyboard3dRouter } from './storyboard3d/storyboard3d.routes';
 import { audioRouter } from './generation/audio.routes';
 import { editingRouter } from './generation/editing.routes';
 import { editJobsRouter } from './editJobs/editJobs.index';
@@ -147,6 +149,7 @@ import { entitlementsRouter } from './entitlements/entitlements.routes';
 import { viralityRouter } from './virality/virality.routes';
 import { marketingRouter } from './marketing/marketing.routes';
 import { royaltySplitsRouter } from './royaltySplits/royaltySplits.routes';
+import { showrunnerRouter } from './showrunner/showrunner.routes';
 import { mainnetReadinessRouter } from './mainnetReadiness/mainnetReadiness.routes';
 
 // ── Root router ─────────────────────────────────────────────────────────
@@ -211,6 +214,7 @@ export const appRouter = router({
   threed: threedRouter,
   tripo: tripoRouter,
   worldSets: worldSetsRouter,
+  storyboard3d: storyboard3dRouter,
   characterPipeline: characterPipelineRouter,
   editing: editingRouter,
   editJobs: editJobsRouter,
@@ -356,6 +360,7 @@ export const appRouter = router({
 
   // ── Episodes (clip arrangement + export) ──────────────────────────
   episodes: episodesRouter,
+  showrunner: showrunnerRouter,
 
   // ── Headless studio (external generation pipelines) ───────────────
   pipeline: pipelineRouter,

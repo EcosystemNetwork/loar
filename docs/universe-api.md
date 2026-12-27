@@ -117,45 +117,54 @@ If you build with an AI agent, have it show you the summary and accept only what
 
 ## REST endpoints
 
-| Method   | Path                                      | Scope               |
-| -------- | ----------------------------------------- | ------------------- |
-| `GET`    | `/v1/universes/:id`                       | `universes.read`    |
-| `GET`    | `/v1/universes/:id/manifest`              | `universes.read`    |
-| `GET`    | `/v1/universes/:id/production`            | `universes.read`    |
-| `GET`    | `/v1/universes/:id/entities/:entityId`    | `universes.read`    |
-| `POST`   | `/v1/universes/:id/terms/accept`          | `universes.read`    |
-| `GET`    | `/v1/universes/:id/offers`                | `universes.read`    |
-| `POST`   | `/v1/universes/:id/licenses`              | `universes.license` |
-| `GET`    | `/v1/universes/:id/licenses`              | `universes.read`    |
-| `POST`   | `/v1/universes/:id/royalties`             | `universes.license` |
-| `GET`    | `/v1/universes/:id/royalties`             | `universes.read`    |
-| `POST`   | `/v1/universes/:id/access-requests`       | `universes.submit`  |
-| `GET`    | `/v1/universes/:id/submissions`           | `universes.submit`  |
-| `POST`   | `/v1/universes/:id/submissions`           | `universes.submit`  |
-| `GET`    | `/v1/universes/:id/submissions/:subId`    | `universes.submit`  |
-| `DELETE` | `/v1/universes/:id/submissions/:subId`    | `universes.submit`  |
-| `POST`   | `/v1/universes/:id/uploads?filename=`     | `universes.submit`  |
-| `GET`    | `/v1/universes/:id/webhooks`              | `universes.read`    |
-| `POST`   | `/v1/universes/:id/webhooks`              | `universes.read`    |
-| `PATCH`  | `/v1/universes/:id/webhooks/:hookId`      | `universes.read`    |
-| `DELETE` | `/v1/universes/:id/webhooks/:hookId`      | `universes.read`    |
-| `POST`   | `/v1/universes/:id/webhooks/:hookId/test` | `universes.read`    |
+| Method   | Path                                                 | Scope               |
+| -------- | ---------------------------------------------------- | ------------------- |
+| `GET`    | `/v1/universes/:id`                                  | `universes.read`    |
+| `GET`    | `/v1/universes/:id/manifest`                         | `universes.read`    |
+| `GET`    | `/v1/universes/:id/production`                       | `universes.read`    |
+| `GET`    | `/v1/universes/:id/entities/:entityId`               | `universes.read`    |
+| `GET`    | `/v1/universes/:id/story-points`                     | `universes.read`    |
+| `GET`    | `/v1/universes/:id/characters/:characterId/npc`      | `universes.read`    |
+| `POST`   | `/v1/universes/:id/characters/:characterId/dialogue` | `universes.read`    |
+| `POST`   | `/v1/universes/:id/characters/:characterId/quests`   | `universes.read`    |
+| `POST`   | `/v1/universes/:id/terms/accept`                     | `universes.read`    |
+| `GET`    | `/v1/universes/:id/offers`                           | `universes.read`    |
+| `POST`   | `/v1/universes/:id/licenses`                         | `universes.license` |
+| `GET`    | `/v1/universes/:id/licenses`                         | `universes.read`    |
+| `POST`   | `/v1/universes/:id/royalties`                        | `universes.license` |
+| `GET`    | `/v1/universes/:id/royalties`                        | `universes.read`    |
+| `POST`   | `/v1/universes/:id/access-requests`                  | `universes.submit`  |
+| `GET`    | `/v1/universes/:id/submissions`                      | `universes.submit`  |
+| `POST`   | `/v1/universes/:id/submissions`                      | `universes.submit`  |
+| `GET`    | `/v1/universes/:id/submissions/:subId`               | `universes.submit`  |
+| `DELETE` | `/v1/universes/:id/submissions/:subId`               | `universes.submit`  |
+| `POST`   | `/v1/universes/:id/uploads?filename=`                | `universes.submit`  |
+| `GET`    | `/v1/universes/:id/webhooks`                         | `universes.read`    |
+| `POST`   | `/v1/universes/:id/webhooks`                         | `universes.read`    |
+| `PATCH`  | `/v1/universes/:id/webhooks/:hookId`                 | `universes.read`    |
+| `DELETE` | `/v1/universes/:id/webhooks/:hookId`                 | `universes.read`    |
+| `POST`   | `/v1/universes/:id/webhooks/:hookId/test`            | `universes.read`    |
 
 Errors come back as `{"error":{"code":"FORBIDDEN","reason":"MISSING_SCOPE","message":"..."}}` with the matching HTTP status. `code` is always there. `reason` is there when one specific rule failed; branch on it, not on `message`:
 
-| `reason`                 | Status | Means                                                                                     |
-| ------------------------ | ------ | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `MISSING_SCOPE`          | 403    | The key lacks the scope this call needs.                                                  |
-| `NO_SUBMIT_ACCESS`       | 403    | The key's wallet may read this universe but not submit to it.                             |
-| `ENTITY_NOT_FOUND`       | 404    | `entityId` is not in this universe.                                                       |
-| `URL_NOT_FETCHABLE`      | 400    | LOAR could not fetch `url`: an error status, a redirect, a timeout, or a private address. |
-| `FILE_TOO_LARGE`         | 413    | Over 100MB (12MB for `dataBase64`).                                                       |
-| `UNSUPPORTED_FORMAT`     | 415    | The file type is not allowed, or `url` serves a web page rather than the file.            |
-| `TOO_MANY_PENDING`       | 429    | You already have 25 submissions waiting in this universe.                                 |
-| `IDEMPOTENCY_KEY_REUSED` | 409    | This `Idempotency-Key` was used for a different body.                                     |
-| `METADATA_TOO_LARGE`     | 413    | `metadata` is over 16KB.                                                                  | Each key gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE). |
+| `reason`                 | Status | Means                                                                                           |
+| ------------------------ | ------ | ----------------------------------------------------------------------------------------------- |
+| `MISSING_SCOPE`          | 403    | The key lacks the scope this call needs.                                                        |
+| `NO_SUBMIT_ACCESS`       | 403    | The key's wallet may read this universe but not submit to it.                                   |
+| `ENTITY_NOT_FOUND`       | 404    | `entityId` is not in this universe.                                                             |
+| `URL_NOT_FETCHABLE`      | 400    | LOAR could not fetch `url`: an error status, a redirect, a timeout, or a private address.       |
+| `FILE_TOO_LARGE`         | 413    | Over 100MB (12MB for `dataBase64`).                                                             |
+| `UNSUPPORTED_FORMAT`     | 415    | The file type is not allowed, or `url` serves a web page rather than the file.                  |
+| `TOO_MANY_PENDING`       | 429    | You already have 25 submissions waiting in this universe.                                       |
+| `IDEMPOTENCY_KEY_REUSED` | 409    | This `Idempotency-Key` was used for a different body.                                           |
+| `METADATA_TOO_LARGE`     | 413    | `metadata` is over 16KB.                                                                        |
+| `NPC_UNAVAILABLE`        | 412    | Dialogue and quests are not turned on for this server.                                          |
+| `NO_ASSET_ACCESS`        | 403    | Your wallet may read this universe but not use its characters. Ask the owner, or buy a license. |
+| `TERMS_NOT_ACCEPTED`     | 403    | Accept the current usage terms first.                                                           |
 
-Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `production`, `entity`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
+Each key gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE).
+
+Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `production`, `entity`, `storyPoints`, `npcStatus`, `npcDialogue`, `npcQuests`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
 
 ## The manifest
 
@@ -341,6 +350,79 @@ GET /v1/universes/:id/production?kinds=person,thing&missing=rig,gear&incomplete=
 ```
 
 It returns `{ universeId, version, generatedAt, summary, entities[], truncated }`. Each entry in `entities` is `{ id, name, kind, updatedAt, production }`. `summary` counts every entity, whatever the filters: `entities`, `complete`, `stages` (per stage, how many are in each status), and `next` (how many entities each stage is the next job for). `version` is the manifest version it came from.
+
+## NPC dialogue and quests
+
+Characters (`kind: "person"`) can talk to players and hand out quests that fit the universe's canon. Both are written by AI, and both work in the sandbox with fixed replies.
+
+A talking character is the owner's IP, so the same rule applies as for models and audio: you need [asset access](#who-can-see-what), and you must have accepted the [usage terms](#usage-terms). `GET …/characters/:characterId/npc` tells you whether a character is ready for you: `{ character, ready, blockers[], voice, storyPoints[] }`.
+
+```
+GET  /v1/universes/:id/story-points
+POST /v1/universes/:id/characters/:characterId/dialogue
+     {"message": "Who hurt you?", "storyPoint": "ep_2", "situation": "The player just returned her lute.",
+      "history": [{"who": "visitor", "text": "Hello."}, {"who": "character", "text": "You again."}]}
+POST /v1/universes/:id/characters/:characterId/quests
+     {"count": 3, "storyPoint": "ep_2"}
+```
+
+- **`storyPoint`** places the character in time: `start`, or the id of the episode that has just happened. They know nothing later, and nothing nobody told them. The default is the latest episode. Because wiki entries carry no dates, AI sorts what each character knows, so read a few conversations before you rely on it to guard a twist.
+- **`situation`** is what has happened in your game. The character treats it as true, so set it from your game's state, not from player input.
+- **Dialogue** returns `{ reply, mood, character, storyPoint, audio, audioError }`. LOAR stores no conversation: send `history` (up to 30 lines) each time. `mood` is `neutral`, `happy`, `sad`, `angry`, `afraid` or `surprised`, for picking an animation.
+- **Audio.** Send `"speak": true` to get the reply spoken as well: `audio` is `{ contentType, base64 }`, an MP3. It uses the voice the universe's team picked for the character, or a stock voice you pass as `"voice": {"modelId": "...", "voiceId": "..."}` (ids from the tRPC query `tts.listModels`). It is paid by your account: your own key for that voice provider, or your credits. The API key also needs the `generation.audio` scope. If the voice fails you still get the text, with the cause in `audioError`. The sandbox has no audio.
+- **Quests** return `{ giver, storyPoint, quests[], rejected }`. Each quest has spoken lines, objectives and `canonBasis`, the canon passages it grows out of, word for word. An objective's `target` is a real entity from the manifest, or `null` when it has no named target. Quests that contradict canon are dropped and counted in `rejected`, so you may get fewer than you asked for.
+
+The first call for a character at a story point is the slowest, and quests can take minutes. Generate quests ahead of play and review them before you ship. Limits are 300 lines of dialogue and 40 quest calls an hour per account, on top of the 20 writes a minute per key. Call from your own server: never put the key in a game.
+
+## Put a character in your game
+
+An API key must never be inside a shipped game. The NPC kit puts a small relay between your game and LOAR. The relay holds the key, answers only for the characters you list, and limits how often each player can talk.
+
+| File                                                              | Goes                                                                                                   |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| [loar-npc-relay.mjs](https://loar.fun/npc-kit/loar-npc-relay.mjs) | On your server. Node 18+, no dependencies.                                                             |
+| [loar-npc.js](https://loar.fun/npc-kit/loar-npc.js)               | In a web game. Plays the voice and drives the mouth; has a helper for three.js.                        |
+| [LoarNpc.cs](https://loar.fun/npc-kit/LoarNpc.cs)                 | On a character in Unity, next to an `AudioSource`.                                                     |
+| [example.html](https://loar.fun/npc-kit/example.html)             | Next to the relay: a page where you talk to the character. Open it through the relay, not on loar.fun. |
+
+1. Check the character with `GET …/characters/:characterId/npc` and clear any `blockers`.
+2. Create an API key with the scopes `universes.read` and `generation.audio`. To pay for the voice, add your own voice provider key in LOAR's settings, or use credits.
+3. Put `loar-npc-relay.mjs`, `loar-npc.js` and `example.html` in one folder and run:
+
+   ```bash
+   LOAR_API_KEY=loar_… LOAR_UNIVERSE=0x… LOAR_CHARACTERS=ent_ari \
+     LOAR_VOICE=gpt-4o-mini-tts:nova node loar-npc-relay.mjs
+   ```
+
+   Open `http://localhost:8787` and talk. `LOAR_VOICE` is only needed when the universe's team hasn't picked a voice. With `LOAR_UNIVERSE=sandbox LOAR_CHARACTERS=ent_sbx_ember` you can try it without access to a universe, using the browser's own voice.
+
+4. Connect it to your character.
+
+   ```js
+   // Web, three.js
+   import { LoarNpc, mouthOf } from './loar-npc.js';
+   const npc = new LoarNpc({ relay: 'https://my-game.example/npc', characterId: 'ent_ari' });
+   const mouth = mouthOf(model);
+   const { reply, mood } = await npc.say('Who are you?'); // from a click or key press
+   // each frame, after mixer.update(dt):
+   mouth(npc.level());
+   ```
+
+   In Unity, add `LoarNpc` to the character, set `relayUrl` and `characterId`, choose the mouth blend shape or jaw bone, call `Say(text)`, and connect `OnLine` to subtitles and `OnMood` to your Animator.
+
+For a real game, import `createRelay` and pass `context`. It checks the player's login and takes the story point from their saved progress. Never let the game client send the story point: a player could jump ahead and hear spoilers.
+
+The limits above are per LOAR account, not per player, so 300 lines an hour is shared by everyone playing.
+
+### With an AI assistant (MCP)
+
+Connect LOAR's MCP server, then ask for "Ari from universe 0x… as a talking NPC in my game":
+
+```bash
+claude mcp add --transport http loar https://mcp.loar.fun/mcp
+```
+
+`loar_npc_setup` says what is missing and returns the model, story points, files and steps for your engine. `loar_npc_talk`, `loar_npc_quests` and `loar_npc_voices` let the assistant try the character first, and `loar_npc_set_voice` picks its voice if you run the universe. `loar_universe_manifest` brings the rest of the world: models, rigs, animations and lore.
 
 ## Submitting work
 

@@ -18,9 +18,13 @@ from .types import (
     LicenseBlock,
     Manifest,
     ManifestEntity,
+    NpcReply,
+    NpcStatus,
     Offer,
     ProductionReport,
+    QuestList,
     RoyaltyReport,
+    StoryPoint,
     Submission,
     Upload,
     Webhook,
@@ -30,6 +34,8 @@ from .types import (
 )
 
 DEFAULT_BASE_URL = "https://api.loar.fun"
+# AI calls can take minutes.
+SLOW_SECONDS = 300.0
 USER_AGENT = "loar-universe-python/0.1.0"
 
 
@@ -137,6 +143,7 @@ class LoarClient:
         body: Optional[bytes] = None,
         headers: Optional[Mapping[str, str]] = None,
         pass_status: Iterable[int] = (),
+        min_timeout: float = 0.0,
     ) -> Response:
         url = self.base_url + path
         params = {k: v for k, v in (query or {}).items() if v is not None}
@@ -155,7 +162,7 @@ class LoarClient:
         attempts = self.max_retries + 1 if method == "GET" else 1
         res: Optional[Response] = None
         for attempt in range(attempts):
-            res = self._transport(method, url, all_headers, body, self.timeout)
+            res = self._transport(method, url, all_headers, body, max(self.timeout, min_timeout))
             retryable = res.status == 429 or res.status >= 500
             if not retryable or attempt == attempts - 1:
                 break
@@ -256,6 +263,74 @@ class Universe:
         return cast(ManifestEntity, self._c._json("GET", f"{self._base}/entities/{_quote(entity_id)}"))
 
     # ── Terms and access ──────────────────────────────────────────────
+
+    def story_points(self) -> List[StoryPoint]:
+        """Moments a character can be placed at, in story order."""
+        return cast(List[StoryPoint], self._c._json("GET", f"{self._base}/story-points"))
+
+    def npc_status(self, character_id: str) -> NpcStatus:
+        """Whether you can use a character as an NPC, and what is missing."""
+        return cast(
+            NpcStatus,
+            self._c._json("GET", f"{self._base}/characters/{_quote(character_id)}/npc"),
+        )
+
+    def dialogue(
+        self,
+        character_id: str,
+        message: str,
+        *,
+        history: Optional[List[Dict[str, str]]] = None,
+        story_point: Optional[str] = None,
+        situation: Optional[str] = None,
+        speak: Optional[bool] = None,
+        voice: Optional[Dict[str, str]] = None,
+    ) -> NpcReply:
+        """What a character says back.
+
+        They know only what they would know at ``story_point``. Nothing is
+        stored: pass ``history`` (``[{"who": "visitor", "text": ...}]``) each time.
+        ``speak=True`` also returns MP3 audio, paid by your own key or credits.
+        """
+        return cast(
+            NpcReply,
+            self._c._json(
+                "POST",
+                f"{self._base}/characters/{_quote(character_id)}/dialogue",
+                json_body=_drop_none(
+                    {
+                        "message": message,
+                        "history": history,
+                        "storyPoint": story_point,
+                        "situation": situation,
+                        "speak": speak,
+                        "voice": voice,
+                    }
+                ),
+                min_timeout=SLOW_SECONDS,
+            ),
+        )
+
+    def quests(
+        self,
+        character_id: str,
+        *,
+        count: Optional[int] = None,
+        story_point: Optional[str] = None,
+        situation: Optional[str] = None,
+    ) -> QuestList:
+        """Quests a character would give, checked against canon. Generate them ahead of play."""
+        return cast(
+            QuestList,
+            self._c._json(
+                "POST",
+                f"{self._base}/characters/{_quote(character_id)}/quests",
+                json_body=_drop_none(
+                    {"count": count, "storyPoint": story_point, "situation": situation}
+                ),
+                min_timeout=SLOW_SECONDS,
+            ),
+        )
 
     def accept_terms(self, terms_id: str) -> LicenseBlock:
         """Accept usage terms. Binding on your wallet: only accept what you agreed to."""

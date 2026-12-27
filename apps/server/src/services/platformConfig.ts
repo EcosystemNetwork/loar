@@ -81,6 +81,13 @@ export interface PlatformConfig extends Record<CartesiaConfigKey, boolean> {
   /** Allow new user profile creation. */
   registrationEnabled: boolean;
 
+  // ── Optional integrations ─────────────────────────────────────────
+  /**
+   * Master switch for the AI showrunner (plot holes, episode writing, shot
+   * checks), which runs on Nebius Token Factory. Also needs `NEBIUS_API_KEY`.
+   */
+  showrunnerEnabled: boolean;
+
   // ── Per-user spend caps ───────────────────────────────────────────
   /** Enforce the monthly spend cap — turn off for load tests / internal runs. */
   monthlySpendCapEnabled: boolean;
@@ -152,6 +159,7 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
     CartesiaConfigKey,
     boolean
   >),
+  showrunnerEnabled: false,
 
   // Credits/points retired (BYOK) — spend caps no longer apply. Kept in the
   // config shape so admin tooling and `assertSpendAllowed` still compile;
@@ -234,6 +242,15 @@ function resolvedPurchaseEnabled(cfg: PlatformConfig): boolean {
   });
 }
 
+/** Fails closed: off unless an admin turned it on and the server has a key. */
+function showrunnerAvailable(cfg: PlatformConfig): boolean {
+  return cfg.showrunnerEnabled === true && Boolean(process.env.NEBIUS_API_KEY);
+}
+
+export async function isShowrunnerEnabled(): Promise<boolean> {
+  return showrunnerAvailable(await getPlatformConfig());
+}
+
 export async function isFeatureEnabled(feature: FeatureKey): Promise<boolean> {
   const cfg = await getPlatformConfig();
   // Purchasing follows the same resolution the client sees in
@@ -269,6 +286,8 @@ export async function getPublicFeatureFlags(): Promise<
     creditsEnabled: boolean;
     /** Which Cartesia voice features the admin has turned on. */
     cartesia: CartesiaFeatures;
+    /** AI showrunner is switched on and has a key. */
+    showrunnerEnabled: boolean;
   }
 > {
   const cfg = await getPlatformConfig();
@@ -281,6 +300,7 @@ export async function getPublicFeatureFlags(): Promise<
     purchaseEnabled: resolvedPurchaseEnabled(cfg),
     registrationEnabled: cfg.registrationEnabled,
     cartesia: resolveCartesiaFeatures(cfg),
+    showrunnerEnabled: showrunnerAvailable(cfg),
   };
 }
 
