@@ -43,7 +43,7 @@ export default function ProfileScreen() {
       : ((universesQuery.data ?? []) as any[]);
 
   const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to disconnect your wallet?', [
+    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign Out',
@@ -120,12 +120,6 @@ export default function ProfileScreen() {
           <SectionHeader title="Account" />
           <View className="bg-card rounded-2xl border border-border px-4">
             <AssetRow
-              icon="👛"
-              label="Wallet Settings"
-              subtitle="Connected wallet & network"
-              onPress={() => router.push('/wallet-settings')}
-            />
-            <AssetRow
               icon="⚡"
               label="Credits"
               subtitle="Buy and manage generation credits"
@@ -155,7 +149,7 @@ export default function ProfileScreen() {
 
         {/* Sign out */}
         <Button onPress={handleSignOut} variant="danger" fullWidth>
-          Disconnect Wallet
+          Sign Out
         </Button>
       </ScrollView>
     </SafeAreaView>

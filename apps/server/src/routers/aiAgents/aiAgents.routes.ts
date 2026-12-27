@@ -17,7 +17,7 @@ import { createAIAgentSchema, updateAIAgentSchema } from './aiAgents.types';
 import { allocateCreditsToAgent, getAgentCreditStats } from '../../services/aiAgentCredits';
 import { emitActivity } from '../../services/activity';
 import { FieldValue } from 'firebase-admin/firestore';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 
 const aiAgentsCol = () => {
   if (!db)

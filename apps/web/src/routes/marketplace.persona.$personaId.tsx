@@ -2,17 +2,12 @@
  * /marketplace/persona/$personaId — Persona detail page.
  *
  * Shows the persona's bundled components (voice, likeness, 3D model),
- * personality block, origin classification, and any active listings.
- * Buying / leasing / licensing flows through the existing
- * /marketplace/likeness/$listingId page on a specific listing of this persona.
+ * personality block and origin classification.
  */
-import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { formatEther } from 'viem';
 import {
   Loader2,
-  ChevronLeft,
   Sparkles,
   AlertTriangle,
   UserCircle2,
@@ -20,19 +15,15 @@ import {
   ImageIcon,
   Box,
   Pencil,
-  ExternalLink,
   ShieldAlert,
   CheckCircle2,
-  Tag,
 } from 'lucide-react';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { trpcClient } from '@/utils/trpc';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { ModelViewer } from '@/components/ModelViewerLazy';
-import { ListPersonaForSaleDialog } from '@/components/likeness-marketplace/ListPersonaForSaleDialog';
 
 export const Route = createFileRoute('/marketplace/persona/$personaId')({
   component: PersonaDetailPage,
@@ -67,30 +58,12 @@ interface PersonaMetadataShape {
   };
 }
 
-interface PersonaListingShape {
-  id: string;
-  buyPriceWei: string;
-  leasePricePerDayWei: string;
-  licenseFeeWei: string;
-  active: boolean;
-}
-
-function formatEthDisplay(wei: string): string {
-  if (wei === '0') return '—';
-  try {
-    return `${formatEther(BigInt(wei))} ETH`;
-  } catch {
-    return '?';
-  }
-}
-
 function PersonaDetailPage() {
   const { personaId } = Route.useParams();
   const { address } = useWalletAuth();
-  const [listDialogOpen, setListDialogOpen] = useState(false);
 
   const persona = useQuery({
-    // Cache-bucket by viewer wallet so a logged-out (or different) viewer
+    // Cache-bucket by viewer account so a logged-out (or different) viewer
     // never sees the previous user's persona payload (which can include
     // owner-only fields like `systemPrompt`). M10.
     queryKey: ['persona', personaId, address ?? 'anonymous'],
@@ -119,20 +92,6 @@ function PersonaDetailPage() {
     enabled: !!meta?.likenessEntityId,
   });
 
-  // Active listings on this persona (cheap fetch — browse with no filter, then
-  // post-filter by entityId).
-  const listings = useQuery({
-    queryKey: ['listings', 'persona', personaId],
-    queryFn: async () => {
-      const all = await trpcClient.likenessMarketplace.browse.query({
-        kind: 'persona',
-        limit: 50,
-        sortBy: 'newest',
-      });
-      return all.listings.filter((l) => l.entityId === personaId) as PersonaListingShape[];
-    },
-  });
-
   if (persona.isLoading) {
     return (
       <div className="container mx-auto max-w-4xl py-12 text-center">
@@ -151,8 +110,8 @@ function PersonaDetailPage() {
             <p className="text-sm text-muted-foreground">
               It may have been removed, rejected in moderation, or you do not have access.
             </p>
-            <Link to="/marketplace/likeness" className="text-primary underline">
-              Back to marketplace
+            <Link to="/wiki" className="text-primary underline">
+              Browse the wiki
             </Link>
           </CardContent>
         </Card>
@@ -162,16 +121,6 @@ function PersonaDetailPage() {
 
   return (
     <div className="container mx-auto max-w-5xl space-y-6 py-8">
-      <div>
-        <Link
-          to="/marketplace/likeness"
-          className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ChevronLeft className="mr-1 h-4 w-4" />
-          All listings
-        </Link>
-      </div>
-
       {/* ── Header ────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-4 md:flex-row md:items-start">
         <div className="h-32 w-32 shrink-0 overflow-hidden rounded-xl bg-muted">
@@ -233,7 +182,7 @@ function PersonaDetailPage() {
       {meta.moderationStatus === 'pending_review' && isOwner && (
         <div className="rounded-md border border-violet-500/30 bg-violet-500/5 p-3 text-sm">
           <Loader2 className="mr-1 inline h-4 w-4 animate-spin text-violet-500" />
-          This persona is awaiting admin moderation. Listings cannot go live yet.
+          This persona is awaiting admin moderation. Only you can see it until then.
         </div>
       )}
       {meta.moderationStatus === 'rejected' && isOwner && (
@@ -318,7 +267,7 @@ function PersonaDetailPage() {
           )}
         </div>
 
-        {/* ── Sidebar: components + listings ───────────────────── */}
+        {/* ── Sidebar: components ───────────────────── */}
         <div className="space-y-4">
           {/* Components */}
           <Card>
@@ -343,54 +292,8 @@ function PersonaDetailPage() {
               />
             </CardContent>
           </Card>
-
-          {/* Listings */}
-          <Card>
-            <CardContent className="space-y-3 p-4">
-              <h2 className="font-semibold">Listings</h2>
-              {listings.isLoading && (
-                <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-              )}
-              {listings.data && listings.data.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  {isOwner
-                    ? 'No active listings. Open the listing flow from your dashboard to make this persona sellable.'
-                    : 'Not listed for sale right now.'}
-                </p>
-              )}
-              {listings.data && listings.data.map((l) => <ListingRow key={l.id} listing={l} />)}
-              {isOwner &&
-                meta.moderationStatus !== 'pending_review' &&
-                meta.moderationStatus !== 'rejected' && (
-                  <Button className="w-full" size="sm" onClick={() => setListDialogOpen(true)}>
-                    <Tag className="mr-1 h-4 w-4" />
-                    List for sale / lease / license
-                  </Button>
-                )}
-              {isOwner && meta.moderationStatus === 'pending_review' && (
-                <Button className="w-full" variant="outline" size="sm" disabled>
-                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-                  Listing locked — awaiting review
-                </Button>
-              )}
-            </CardContent>
-          </Card>
         </div>
       </div>
-
-      {listDialogOpen && persona.data && (
-        <ListPersonaForSaleDialog
-          persona={{
-            id: persona.data.id,
-            name: persona.data.name,
-            description: persona.data.description,
-            imageUrl: persona.data.imageUrl,
-            metadata: persona.data.metadata,
-          }}
-          onClose={() => setListDialogOpen(false)}
-          onSuccess={() => setListDialogOpen(false)}
-        />
-      )}
     </div>
   );
 }
@@ -455,30 +358,4 @@ function ComponentRow({
     </div>
   );
   return href ? <Link to={href}>{content}</Link> : content;
-}
-
-function ListingRow({ listing }: { listing: PersonaListingShape }) {
-  return (
-    <div className="space-y-1 rounded-md border p-2 text-sm">
-      <div className="flex items-center justify-between">
-        <span className="text-muted-foreground">Buy</span>
-        <span>{formatEthDisplay(listing.buyPriceWei)}</span>
-      </div>
-      <div className="flex items-center justify-between">
-        <span className="text-muted-foreground">Lease / day</span>
-        <span>{formatEthDisplay(listing.leasePricePerDayWei)}</span>
-      </div>
-      <div className="flex items-center justify-between">
-        <span className="text-muted-foreground">License</span>
-        <span>{formatEthDisplay(listing.licenseFeeWei)}</span>
-      </div>
-      <Separator />
-      <Button asChild size="sm" variant="outline" className="w-full">
-        <Link to="/marketplace/likeness/$listingId" params={{ listingId: listing.id }}>
-          View deal terms
-          <ExternalLink className="ml-1 h-3 w-3" />
-        </Link>
-      </Button>
-    </div>
-  );
 }

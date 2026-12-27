@@ -10,7 +10,7 @@
  *   Watch   → Discover, Wiki, NPCs, 3D World     (primary nav / Explore)
  *   Create  → the one-prompt generation console  (primary nav)
  *   Studio  → your universes + every pro tool    (primary nav → /studio hub)
- *   Own     → Launchpad, marketplaces, revenue   (primary nav / Explore)
+ *   Own     → Marketplace, credits, revenue   (primary nav / Explore)
  *
  * Anything that is "mine" (works, balance, keys, settings) lives in the
  * account menu. Pro tools live in the Studio hub, not in global nav.
@@ -40,12 +40,11 @@ export const signedOutLinks = [
   { to: '/pricing', label: 'Pricing' },
 ] as const satisfies readonly NavLink[];
 
-/** Signed-in users: the four jobs, in funnel order. */
+/** Signed-in users: the main jobs, in funnel order. */
 export const signedInLinks = [
   { to: '/discover', label: 'Discover' },
   { to: '/create', label: 'Create' },
   { to: '/studio', label: 'Studio' },
-  { to: '/tokens', label: 'Launchpad' },
   { to: '/wiki', label: 'Wiki' },
   { to: '/npcs', label: 'NPCs' },
 ] as const satisfies readonly NavLink[];
@@ -54,12 +53,8 @@ export const signedInLinks = [
 export const exploreLinks: NavLink[] = [
   { to: '/world', label: '3D World' },
   { to: '/market', label: 'Marketplace' },
-  { to: '/marketplace/likeness', label: 'Likeness Marketplace' },
-  { to: '/governance', label: 'Governance' },
-  { to: '/bounties', label: 'Bounties' },
   { to: '/points-leaderboard', label: 'Leaderboard' },
   { to: '/activity', label: 'Activity' },
-  { to: '/agents/discover', label: 'Agent Economy' },
   { to: '/compute', label: 'Compute' },
   { to: '/residency', label: 'Residency' },
 ];
@@ -74,7 +69,6 @@ export const accountGroups: NavGroup[] = [
       { to: '/quests', label: 'Quests' },
       { to: '/notifications', label: 'Notifications' },
       { to: '/dashboard/personas', label: 'My Personas' },
-      { to: '/marketplace/likeness/my-listings', label: 'My Likeness Listings' },
       { to: '/royalties', label: 'Royalty Splits' },
     ],
   },
@@ -84,8 +78,6 @@ export const accountGroups: NavGroup[] = [
       { to: '/credits', label: 'Credits' },
       { to: '/pricing', label: 'Pricing' },
       { to: '/subscriptions', label: 'Subscriptions' },
-      { to: '/swap', label: 'Swap' },
-      { to: '/faucet', label: 'Testnet Faucet' },
     ],
   },
   {
@@ -94,7 +86,6 @@ export const accountGroups: NavGroup[] = [
       { to: '/settings/api-keys', label: 'Provider Keys (BYOK)' },
       { to: '/settings/agent-keys', label: 'API Keys' },
       { to: '/settings/usage', label: 'Usage' },
-      { to: '/settings/wallets', label: 'Wallets' },
       { to: '/docs', label: 'Docs' },
     ],
   },
@@ -147,7 +138,7 @@ export const studioToolGroups: StudioToolGroup[] = [
       {
         to: '/create/likeness',
         label: 'Likeness',
-        description: 'Register a likeness you can license.',
+        description: 'Register a likeness and its allowed uses.',
       },
       { to: '/upload', label: 'Upload', description: 'Bring your own footage, images and audio.' },
     ],
@@ -188,24 +179,11 @@ export const studioToolGroups: StudioToolGroup[] = [
       },
       { to: '/sell', label: 'Sell', description: 'List products and merch in the shop.' },
       {
-        to: '/adplacements',
-        label: 'Ad Placements',
-        description: 'Sell placements inside your episodes.',
-        beta: true,
-      },
-      {
-        to: '/brand/dashboard',
-        label: 'Brand Dashboard',
-        description: 'For brands buying placements.',
-        beta: true,
-      },
-      {
         to: '/agents',
         label: 'Agents',
         description: 'Register agents that work in your universe.',
         beta: true,
       },
-      { to: '/arc', label: 'Arc USDC', description: 'USDC payments on Arc.', beta: true },
     ],
   },
 ];

@@ -2,7 +2,7 @@
  * Getting Started Popup
  *
  * One-time modal shown to first-time visitors. Walks users through
- * connect wallet -> create universe -> explore.
+ * sign in -> create universe -> explore.
  * Dismissed permanently via localStorage — never shown again after close.
  */
 
@@ -12,7 +12,7 @@ import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { Button } from '@/components/ui/button';
 import { QA_EVENTS } from '@/lib/qa-events';
 import { useState, useEffect } from 'react';
-import { Rocket, Globe, ChevronRight, X, CheckCircle2, Sparkles, Wallet } from 'lucide-react';
+import { Rocket, Globe, ChevronRight, X, CheckCircle2, Sparkles, UserCircle } from 'lucide-react';
 
 const DISMISS_KEY = 'loar-onboarding-dismissed';
 
@@ -49,21 +49,21 @@ export function GettingStartedPopup() {
 
   const steps = [
     {
-      icon: Wallet,
-      title: 'Connect Wallet',
-      description: 'Sign in with your wallet or email',
+      icon: UserCircle,
+      title: 'Sign in',
+      description: 'Use your email, phone or Google',
       done: isConnected && isAuthenticated,
     },
     {
       icon: Rocket,
       title: 'Create a Universe',
-      description: 'Launch your narrative world',
+      description: 'Start your story world',
       done: false,
     },
     {
       icon: Globe,
       title: 'Explore & Build',
-      description: 'Generate content, trade tokens, govern',
+      description: 'Generate scenes, write lore, publish',
       done: false,
     },
   ];
@@ -97,8 +97,7 @@ export function GettingStartedPopup() {
             </div>
             <h2 className="text-xl md:text-2xl font-bold mb-1">Welcome to LOAR</h2>
             <p className="text-sm text-muted-foreground mb-6 max-w-lg">
-              Build AI-powered narrative universes, launch governance tokens, and create content
-              owned by your community.
+              Build story worlds with AI, make episodes, and share them.
             </p>
 
             {/* Steps */}

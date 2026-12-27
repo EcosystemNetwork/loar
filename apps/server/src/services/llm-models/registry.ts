@@ -4,7 +4,7 @@
  * Covers every model that drives the canon-check, script-gen, agent
  * runtime, and worldbuilding helpers. Pricing units are USD per million
  * tokens — split into input / cached-input / output, with margin-derived
- * fiat + $LOAR rates.
+ * credit rates.
  */
 import type { LlmModelConfig } from './types';
 

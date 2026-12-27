@@ -30,7 +30,7 @@ import {
 import { validateManualSelection } from '../../services/video-models/router';
 import { getModelById } from '../../services/video-models/registry';
 import { resolveProviderKey, type SecretProvider } from '../../lib/byok';
-import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { isUniverseCollaborator } from '../../lib/universe-admin';
 import { assertUniverseReadable } from '../../lib/universe-access';
 import { TRPCError } from '@trpc/server';
 import {

@@ -13,14 +13,11 @@ import { Route as WorldRouteImport } from './routes/world'
 import { Route as ViralityRouteImport } from './routes/virality'
 import { Route as VideosRouteImport } from './routes/videos'
 import { Route as UploadRouteImport } from './routes/upload'
-import { Route as TestnetRouteImport } from './routes/testnet'
 import { Route as TermsRouteImport } from './routes/terms'
-import { Route as SwapRouteImport } from './routes/swap'
 import { Route as SubscriptionsRouteImport } from './routes/subscriptions'
 import { Route as StudioControlledRouteImport } from './routes/studio-controlled'
 import { Route as StoryboardRouteImport } from './routes/storyboard'
 import { Route as StatusRouteImport } from './routes/status'
-import { Route as SolanaRouteImport } from './routes/solana'
 import { Route as SeriesRouteImport } from './routes/series'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SandboxRouteImport } from './routes/sandbox'
@@ -40,7 +37,6 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as GpuStudioRouteImport } from './routes/gpu-studio'
 import { Route as GalleryRouteImport } from './routes/gallery'
-import { Route as FaucetRouteImport } from './routes/faucet'
 import { Route as EditorRouteImport } from './routes/editor'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as DmcaRouteImport } from './routes/dmca'
@@ -52,37 +48,24 @@ import { Route as ComputeRouteImport } from './routes/compute'
 import { Route as ComingSoonRouteImport } from './routes/coming-soon'
 import { Route as CinematicUniverseCreateRouteImport } from './routes/cinematicUniverseCreate'
 import { Route as CheckoutRouteImport } from './routes/checkout'
-import { Route as BridgeRouteImport } from './routes/bridge'
-import { Route as ArcRouteImport } from './routes/arc'
 import { Route as AdReferenceRouteImport } from './routes/ad-reference'
 import { Route as ActivityRouteImport } from './routes/activity'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as WikiIndexRouteImport } from './routes/wiki/index'
-import { Route as TokensIndexRouteImport } from './routes/tokens/index'
 import { Route as StudioIndexRouteImport } from './routes/studio.index'
 import { Route as SellIndexRouteImport } from './routes/sell/index'
 import { Route as NotebookIndexRouteImport } from './routes/notebook.index'
-import { Route as GovernanceIndexRouteImport } from './routes/governance/index'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
 import { Route as CreateIndexRouteImport } from './routes/create/index'
 import { Route as CanvasIndexRouteImport } from './routes/canvas.index'
-import { Route as BountiesIndexRouteImport } from './routes/bounties/index'
 import { Route as AgentsIndexRouteImport } from './routes/agents/index'
-import { Route as AdplacementsIndexRouteImport } from './routes/adplacements/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as WikiKindRouteImport } from './routes/wiki/$kind'
 import { Route as UniverseIdRouteImport } from './routes/universe/$id'
 import { Route as TreasuryUniverseIdRouteImport } from './routes/treasury/$universeId'
-import { Route as TokensSwapRouteImport } from './routes/tokens/swap'
-import { Route as TokensPortfolioRouteImport } from './routes/tokens/portfolio'
-import { Route as TokensLaunchRouteImport } from './routes/tokens/launch'
-import { Route as TokensHoldersRouteImport } from './routes/tokens/holders'
-import { Route as TokensAlertsRouteImport } from './routes/tokens/alerts'
-import { Route as TokensAddressRouteImport } from './routes/tokens/$address'
 import { Route as StudioCharactersRouteImport } from './routes/studio.characters'
 import { Route as StoryUniverseIdRouteImport } from './routes/story/$universeId'
 import { Route as ShopUniverseIdRouteImport } from './routes/shop/$universeId'
-import { Route as SettingsWalletsRouteImport } from './routes/settings.wallets'
 import { Route as SettingsUsageRouteImport } from './routes/settings.usage'
 import { Route as SettingsGpuRouteImport } from './routes/settings.gpu'
 import { Route as SettingsApiKeysRouteImport } from './routes/settings.api-keys'
@@ -94,50 +77,38 @@ import { Route as ProfileUsernameRouteImport } from './routes/profile/$username'
 import { Route as ProductIdRouteImport } from './routes/product/$id'
 import { Route as PlayUniverseIdRouteImport } from './routes/play/$universeId'
 import { Route as OrderIdRouteImport } from './routes/order/$id'
-import { Route as OauthSiweRouteImport } from './routes/oauth/siwe'
+import { Route as OauthConnectRouteImport } from './routes/oauth/connect'
 import { Route as NotebookIdRouteImport } from './routes/notebook.$id'
 import { Route as LineageAssetIdRouteImport } from './routes/lineage.$assetId'
 import { Route as LabVoiceStudioRouteImport } from './routes/lab.voice-studio'
 import { Route as LabGptImageRouteImport } from './routes/lab.gpt-image'
-import { Route as GovernanceUniverseIdRouteImport } from './routes/governance/$universeId'
 import { Route as ExtractJobIdRouteImport } from './routes/extract.$jobId'
 import { Route as EpisodeIdRouteImport } from './routes/episode.$id'
 import { Route as EditOutpaintRouteImport } from './routes/edit.outpaint'
 import { Route as EditInpaintRouteImport } from './routes/edit.inpaint'
-import { Route as DashboardRevenueRouteImport } from './routes/dashboard.revenue'
 import { Route as CreatePersonaRouteImport } from './routes/create.persona'
 import { Route as CreateLikenessRouteImport } from './routes/create.likeness'
 import { Route as CreateKindRouteImport } from './routes/create/$kind'
-import { Route as CharactersUniverseIdRouteImport } from './routes/characters.$universeId'
 import { Route as CanvasCanvasIdRouteImport } from './routes/canvas.$canvasId'
 import { Route as CanonUniverseIdRouteImport } from './routes/canon/$universeId'
-import { Route as BrandDashboardRouteImport } from './routes/brand/dashboard'
-import { Route as BountiesMineRouteImport } from './routes/bounties/mine'
-import { Route as BountiesBountyIdRouteImport } from './routes/bounties/$bountyId'
 import { Route as AnatomyUniverseRouteImport } from './routes/anatomy.$universe'
 import { Route as AnalyticsUniverseIdRouteImport } from './routes/analytics.$universeId'
 import { Route as AgentsRegisterRouteImport } from './routes/agents/register'
-import { Route as AgentsDiscoverRouteImport } from './routes/agents.discover'
 import { Route as AgentsDashboardRouteImport } from './routes/agents/dashboard'
 import { Route as AgentsUidRouteImport } from './routes/agents/$uid'
-import { Route as AdplacementsNewRouteImport } from './routes/adplacements/new'
-import { Route as AdplacementsSlotIdRouteImport } from './routes/adplacements/$slotId'
 import { Route as AdminUniversesRouteImport } from './routes/admin/universes'
 import { Route as AdminResidencyRouteImport } from './routes/admin/residency'
 import { Route as AdminPromptsRouteImport } from './routes/admin/prompts'
 import { Route as AdminOpsRouteImport } from './routes/admin/ops'
 import { Route as AdminModerationRouteImport } from './routes/admin/moderation'
 import { Route as AdminMcpUsageRouteImport } from './routes/admin/mcp-usage'
-import { Route as AdminMainnetRouteImport } from './routes/admin/mainnet'
 import { Route as AdminGpuRouteImport } from './routes/admin/gpu'
 import { Route as AdminFeaturedRouteImport } from './routes/admin/featured'
 import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
 import { Route as AdminCostRouteImport } from './routes/admin/cost'
 import { Route as AdminByokCodesRouteImport } from './routes/admin/byok-codes'
-import { Route as MarketplaceLikenessIndexRouteImport } from './routes/marketplace.likeness.index'
 import { Route as LabZaiIndexRouteImport } from './routes/lab.zai.index'
 import { Route as DashboardPersonasIndexRouteImport } from './routes/dashboard.personas.index'
-import { Route as AdplacementsSeedsIndexRouteImport } from './routes/adplacements/seeds/index'
 import { Route as WikiEntityIdRouteImport } from './routes/wiki/entity/$id'
 import { Route as WikiCharacterIdRouteImport } from './routes/wiki/character/$id'
 import { Route as UniverseIdWatchRouteImport } from './routes/universe/$id/watch'
@@ -146,19 +117,13 @@ import { Route as UniverseIdProfileRouteImport } from './routes/universe/$id/pro
 import { Route as UniverseIdLineageRouteImport } from './routes/universe/$id/lineage'
 import { Route as UniverseIdGenConfigRouteImport } from './routes/universe/$id/gen-config'
 import { Route as UniverseIdGalleryRouteImport } from './routes/universe/$id/gallery'
-import { Route as UniverseIdDeployTokenRouteImport } from './routes/universe/$id.deploy-token'
 import { Route as UniverseIdApiRouteImport } from './routes/universe/$id/api'
 import { Route as UniverseAddressPollsRouteImport } from './routes/universe.$address.polls'
 import { Route as UniverseAddressPhysicsRouteImport } from './routes/universe.$address.physics'
-import { Route as TokensCreatorAddressRouteImport } from './routes/tokens/creator.$address'
 import { Route as StudioEditAssetIdRouteImport } from './routes/studio.edit.$assetId'
 import { Route as MarketplacePersonaPersonaIdRouteImport } from './routes/marketplace.persona.$personaId'
-import { Route as MarketplaceLikenessMyListingsRouteImport } from './routes/marketplace.likeness.my-listings'
-import { Route as MarketplaceLikenessListingIdRouteImport } from './routes/marketplace.likeness.$listingId'
 import { Route as LabZaiDiagnosticRouteImport } from './routes/lab.zai.diagnostic'
 import { Route as EventUniverseEventRouteImport } from './routes/event.$universe.$event'
-import { Route as AdplacementsSeedsNewRouteImport } from './routes/adplacements/seeds/new'
-import { Route as AdplacementsSeedsSeedIdRouteImport } from './routes/adplacements/seeds/$seedId'
 import { Route as UniverseIdWorldIndexRouteImport } from './routes/universe/$id/world.index'
 import { Route as UniverseIdWorldSetIdRouteImport } from './routes/universe/$id/world.$setId'
 import { Route as LabZaiVideoJobIdRouteImport } from './routes/lab.zai.video.$jobId'
@@ -185,19 +150,9 @@ const UploadRoute = UploadRouteImport.update({
   path: '/upload',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TestnetRoute = TestnetRouteImport.update({
-  id: '/testnet',
-  path: '/testnet',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SwapRoute = SwapRouteImport.update({
-  id: '/swap',
-  path: '/swap',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SubscriptionsRoute = SubscriptionsRouteImport.update({
@@ -218,11 +173,6 @@ const StoryboardRoute = StoryboardRouteImport.update({
 const StatusRoute = StatusRouteImport.update({
   id: '/status',
   path: '/status',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SolanaRoute = SolanaRouteImport.update({
-  id: '/solana',
-  path: '/solana',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SeriesRoute = SeriesRouteImport.update({
@@ -320,11 +270,6 @@ const GalleryRoute = GalleryRouteImport.update({
   path: '/gallery',
   getParentRoute: () => rootRouteImport,
 } as any)
-const FaucetRoute = FaucetRouteImport.update({
-  id: '/faucet',
-  path: '/faucet',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const EditorRoute = EditorRouteImport.update({
   id: '/editor',
   path: '/editor',
@@ -380,16 +325,6 @@ const CheckoutRoute = CheckoutRouteImport.update({
   path: '/checkout',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BridgeRoute = BridgeRouteImport.update({
-  id: '/bridge',
-  path: '/bridge',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ArcRoute = ArcRouteImport.update({
-  id: '/arc',
-  path: '/arc',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AdReferenceRoute = AdReferenceRouteImport.update({
   id: '/ad-reference',
   path: '/ad-reference',
@@ -410,11 +345,6 @@ const WikiIndexRoute = WikiIndexRouteImport.update({
   path: '/wiki/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TokensIndexRoute = TokensIndexRouteImport.update({
-  id: '/tokens/',
-  path: '/tokens/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const StudioIndexRoute = StudioIndexRouteImport.update({
   id: '/studio/',
   path: '/studio/',
@@ -428,11 +358,6 @@ const SellIndexRoute = SellIndexRouteImport.update({
 const NotebookIndexRoute = NotebookIndexRouteImport.update({
   id: '/notebook/',
   path: '/notebook/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GovernanceIndexRoute = GovernanceIndexRouteImport.update({
-  id: '/governance/',
-  path: '/governance/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardIndexRoute = DashboardIndexRouteImport.update({
@@ -450,19 +375,9 @@ const CanvasIndexRoute = CanvasIndexRouteImport.update({
   path: '/canvas/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BountiesIndexRoute = BountiesIndexRouteImport.update({
-  id: '/bounties/',
-  path: '/bounties/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AgentsIndexRoute = AgentsIndexRouteImport.update({
   id: '/agents/',
   path: '/agents/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdplacementsIndexRoute = AdplacementsIndexRouteImport.update({
-  id: '/adplacements/',
-  path: '/adplacements/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -485,36 +400,6 @@ const TreasuryUniverseIdRoute = TreasuryUniverseIdRouteImport.update({
   path: '/treasury/$universeId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TokensSwapRoute = TokensSwapRouteImport.update({
-  id: '/tokens/swap',
-  path: '/tokens/swap',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TokensPortfolioRoute = TokensPortfolioRouteImport.update({
-  id: '/tokens/portfolio',
-  path: '/tokens/portfolio',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TokensLaunchRoute = TokensLaunchRouteImport.update({
-  id: '/tokens/launch',
-  path: '/tokens/launch',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TokensHoldersRoute = TokensHoldersRouteImport.update({
-  id: '/tokens/holders',
-  path: '/tokens/holders',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TokensAlertsRoute = TokensAlertsRouteImport.update({
-  id: '/tokens/alerts',
-  path: '/tokens/alerts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TokensAddressRoute = TokensAddressRouteImport.update({
-  id: '/tokens/$address',
-  path: '/tokens/$address',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const StudioCharactersRoute = StudioCharactersRouteImport.update({
   id: '/studio/characters',
   path: '/studio/characters',
@@ -528,11 +413,6 @@ const StoryUniverseIdRoute = StoryUniverseIdRouteImport.update({
 const ShopUniverseIdRoute = ShopUniverseIdRouteImport.update({
   id: '/shop/$universeId',
   path: '/shop/$universeId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsWalletsRoute = SettingsWalletsRouteImport.update({
-  id: '/settings/wallets',
-  path: '/settings/wallets',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsUsageRoute = SettingsUsageRouteImport.update({
@@ -590,9 +470,9 @@ const OrderIdRoute = OrderIdRouteImport.update({
   path: '/order/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OauthSiweRoute = OauthSiweRouteImport.update({
-  id: '/oauth/siwe',
-  path: '/oauth/siwe',
+const OauthConnectRoute = OauthConnectRouteImport.update({
+  id: '/oauth/connect',
+  path: '/oauth/connect',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotebookIdRoute = NotebookIdRouteImport.update({
@@ -615,11 +495,6 @@ const LabGptImageRoute = LabGptImageRouteImport.update({
   path: '/lab/gpt-image',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GovernanceUniverseIdRoute = GovernanceUniverseIdRouteImport.update({
-  id: '/governance/$universeId',
-  path: '/governance/$universeId',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ExtractJobIdRoute = ExtractJobIdRouteImport.update({
   id: '/extract/$jobId',
   path: '/extract/$jobId',
@@ -640,11 +515,6 @@ const EditInpaintRoute = EditInpaintRouteImport.update({
   path: '/edit/inpaint',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DashboardRevenueRoute = DashboardRevenueRouteImport.update({
-  id: '/dashboard/revenue',
-  path: '/dashboard/revenue',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CreatePersonaRoute = CreatePersonaRouteImport.update({
   id: '/create/persona',
   path: '/create/persona',
@@ -660,11 +530,6 @@ const CreateKindRoute = CreateKindRouteImport.update({
   path: '/create/$kind',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CharactersUniverseIdRoute = CharactersUniverseIdRouteImport.update({
-  id: '/characters/$universeId',
-  path: '/characters/$universeId',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CanvasCanvasIdRoute = CanvasCanvasIdRouteImport.update({
   id: '/canvas/$canvasId',
   path: '/canvas/$canvasId',
@@ -673,21 +538,6 @@ const CanvasCanvasIdRoute = CanvasCanvasIdRouteImport.update({
 const CanonUniverseIdRoute = CanonUniverseIdRouteImport.update({
   id: '/canon/$universeId',
   path: '/canon/$universeId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BrandDashboardRoute = BrandDashboardRouteImport.update({
-  id: '/brand/dashboard',
-  path: '/brand/dashboard',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BountiesMineRoute = BountiesMineRouteImport.update({
-  id: '/bounties/mine',
-  path: '/bounties/mine',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BountiesBountyIdRoute = BountiesBountyIdRouteImport.update({
-  id: '/bounties/$bountyId',
-  path: '/bounties/$bountyId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnatomyUniverseRoute = AnatomyUniverseRouteImport.update({
@@ -705,11 +555,6 @@ const AgentsRegisterRoute = AgentsRegisterRouteImport.update({
   path: '/agents/register',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AgentsDiscoverRoute = AgentsDiscoverRouteImport.update({
-  id: '/agents/discover',
-  path: '/agents/discover',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AgentsDashboardRoute = AgentsDashboardRouteImport.update({
   id: '/agents/dashboard',
   path: '/agents/dashboard',
@@ -718,16 +563,6 @@ const AgentsDashboardRoute = AgentsDashboardRouteImport.update({
 const AgentsUidRoute = AgentsUidRouteImport.update({
   id: '/agents/$uid',
   path: '/agents/$uid',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdplacementsNewRoute = AdplacementsNewRouteImport.update({
-  id: '/adplacements/new',
-  path: '/adplacements/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdplacementsSlotIdRoute = AdplacementsSlotIdRouteImport.update({
-  id: '/adplacements/$slotId',
-  path: '/adplacements/$slotId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminUniversesRoute = AdminUniversesRouteImport.update({
@@ -760,11 +595,6 @@ const AdminMcpUsageRoute = AdminMcpUsageRouteImport.update({
   path: '/admin/mcp-usage',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminMainnetRoute = AdminMainnetRouteImport.update({
-  id: '/admin/mainnet',
-  path: '/admin/mainnet',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AdminGpuRoute = AdminGpuRouteImport.update({
   id: '/admin/gpu',
   path: '/admin/gpu',
@@ -790,12 +620,6 @@ const AdminByokCodesRoute = AdminByokCodesRouteImport.update({
   path: '/admin/byok-codes',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MarketplaceLikenessIndexRoute =
-  MarketplaceLikenessIndexRouteImport.update({
-    id: '/marketplace/likeness/',
-    path: '/marketplace/likeness/',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const LabZaiIndexRoute = LabZaiIndexRouteImport.update({
   id: '/lab/zai/',
   path: '/lab/zai/',
@@ -804,11 +628,6 @@ const LabZaiIndexRoute = LabZaiIndexRouteImport.update({
 const DashboardPersonasIndexRoute = DashboardPersonasIndexRouteImport.update({
   id: '/dashboard/personas/',
   path: '/dashboard/personas/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdplacementsSeedsIndexRoute = AdplacementsSeedsIndexRouteImport.update({
-  id: '/adplacements/seeds/',
-  path: '/adplacements/seeds/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WikiEntityIdRoute = WikiEntityIdRouteImport.update({
@@ -851,11 +670,6 @@ const UniverseIdGalleryRoute = UniverseIdGalleryRouteImport.update({
   path: '/gallery',
   getParentRoute: () => UniverseIdRoute,
 } as any)
-const UniverseIdDeployTokenRoute = UniverseIdDeployTokenRouteImport.update({
-  id: '/deploy-token',
-  path: '/deploy-token',
-  getParentRoute: () => UniverseIdRoute,
-} as any)
 const UniverseIdApiRoute = UniverseIdApiRouteImport.update({
   id: '/api',
   path: '/api',
@@ -871,11 +685,6 @@ const UniverseAddressPhysicsRoute = UniverseAddressPhysicsRouteImport.update({
   path: '/universe/$address/physics',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TokensCreatorAddressRoute = TokensCreatorAddressRouteImport.update({
-  id: '/tokens/creator/$address',
-  path: '/tokens/creator/$address',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const StudioEditAssetIdRoute = StudioEditAssetIdRouteImport.update({
   id: '/studio/edit/$assetId',
   path: '/studio/edit/$assetId',
@@ -887,18 +696,6 @@ const MarketplacePersonaPersonaIdRoute =
     path: '/marketplace/persona/$personaId',
     getParentRoute: () => rootRouteImport,
   } as any)
-const MarketplaceLikenessMyListingsRoute =
-  MarketplaceLikenessMyListingsRouteImport.update({
-    id: '/marketplace/likeness/my-listings',
-    path: '/marketplace/likeness/my-listings',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const MarketplaceLikenessListingIdRoute =
-  MarketplaceLikenessListingIdRouteImport.update({
-    id: '/marketplace/likeness/$listingId',
-    path: '/marketplace/likeness/$listingId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const LabZaiDiagnosticRoute = LabZaiDiagnosticRouteImport.update({
   id: '/lab/zai/diagnostic',
   path: '/lab/zai/diagnostic',
@@ -907,16 +704,6 @@ const LabZaiDiagnosticRoute = LabZaiDiagnosticRouteImport.update({
 const EventUniverseEventRoute = EventUniverseEventRouteImport.update({
   id: '/event/$universe/$event',
   path: '/event/$universe/$event',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdplacementsSeedsNewRoute = AdplacementsSeedsNewRouteImport.update({
-  id: '/adplacements/seeds/new',
-  path: '/adplacements/seeds/new',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdplacementsSeedsSeedIdRoute = AdplacementsSeedsSeedIdRouteImport.update({
-  id: '/adplacements/seeds/$seedId',
-  path: '/adplacements/seeds/$seedId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UniverseIdWorldIndexRoute = UniverseIdWorldIndexRouteImport.update({
@@ -951,8 +738,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/activity': typeof ActivityRoute
   '/ad-reference': typeof AdReferenceRoute
-  '/arc': typeof ArcRoute
-  '/bridge': typeof BridgeRoute
   '/checkout': typeof CheckoutRoute
   '/cinematicUniverseCreate': typeof CinematicUniverseCreateRoute
   '/coming-soon': typeof ComingSoonRoute
@@ -964,7 +749,6 @@ export interface FileRoutesByFullPath {
   '/dmca': typeof DmcaRoute
   '/docs': typeof DocsRoute
   '/editor': typeof EditorRoute
-  '/faucet': typeof FaucetRoute
   '/gallery': typeof GalleryRoute
   '/gpu-studio': typeof GpuStudioRoute
   '/leaderboard': typeof LeaderboardRoute
@@ -984,14 +768,11 @@ export interface FileRoutesByFullPath {
   '/sandbox': typeof SandboxRoute
   '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
-  '/solana': typeof SolanaRoute
   '/status': typeof StatusRoute
   '/storyboard': typeof StoryboardRoute
   '/studio-controlled': typeof StudioControlledRoute
   '/subscriptions': typeof SubscriptionsRoute
-  '/swap': typeof SwapRoute
   '/terms': typeof TermsRoute
-  '/testnet': typeof TestnetRoute
   '/upload': typeof UploadRoute
   '/videos': typeof VideosRoute
   '/virality': typeof ViralityRoute
@@ -1001,41 +782,31 @@ export interface FileRoutesByFullPath {
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/featured': typeof AdminFeaturedRoute
   '/admin/gpu': typeof AdminGpuRoute
-  '/admin/mainnet': typeof AdminMainnetRoute
   '/admin/mcp-usage': typeof AdminMcpUsageRoute
   '/admin/moderation': typeof AdminModerationRoute
   '/admin/ops': typeof AdminOpsRoute
   '/admin/prompts': typeof AdminPromptsRoute
   '/admin/residency': typeof AdminResidencyRoute
   '/admin/universes': typeof AdminUniversesRoute
-  '/adplacements/$slotId': typeof AdplacementsSlotIdRoute
-  '/adplacements/new': typeof AdplacementsNewRoute
   '/agents/$uid': typeof AgentsUidRoute
   '/agents/dashboard': typeof AgentsDashboardRoute
-  '/agents/discover': typeof AgentsDiscoverRoute
   '/agents/register': typeof AgentsRegisterRoute
   '/analytics/$universeId': typeof AnalyticsUniverseIdRoute
   '/anatomy/$universe': typeof AnatomyUniverseRoute
-  '/bounties/$bountyId': typeof BountiesBountyIdRoute
-  '/bounties/mine': typeof BountiesMineRoute
-  '/brand/dashboard': typeof BrandDashboardRoute
   '/canon/$universeId': typeof CanonUniverseIdRoute
   '/canvas/$canvasId': typeof CanvasCanvasIdRoute
-  '/characters/$universeId': typeof CharactersUniverseIdRoute
   '/create/$kind': typeof CreateKindRoute
   '/create/likeness': typeof CreateLikenessRoute
   '/create/persona': typeof CreatePersonaRoute
-  '/dashboard/revenue': typeof DashboardRevenueRoute
   '/edit/inpaint': typeof EditInpaintRoute
   '/edit/outpaint': typeof EditOutpaintRoute
   '/episode/$id': typeof EpisodeIdRoute
   '/extract/$jobId': typeof ExtractJobIdRoute
-  '/governance/$universeId': typeof GovernanceUniverseIdRoute
   '/lab/gpt-image': typeof LabGptImageRoute
   '/lab/voice-studio': typeof LabVoiceStudioRoute
   '/lineage/$assetId': typeof LineageAssetIdRoute
   '/notebook/$id': typeof NotebookIdRoute
-  '/oauth/siwe': typeof OauthSiweRoute
+  '/oauth/connect': typeof OauthConnectRoute
   '/order/$id': typeof OrderIdRoute
   '/play/$universeId': typeof PlayUniverseIdRoute
   '/product/$id': typeof ProductIdRoute
@@ -1047,45 +818,28 @@ export interface FileRoutesByFullPath {
   '/settings/api-keys': typeof SettingsApiKeysRoute
   '/settings/gpu': typeof SettingsGpuRoute
   '/settings/usage': typeof SettingsUsageRoute
-  '/settings/wallets': typeof SettingsWalletsRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
   '/story/$universeId': typeof StoryUniverseIdRoute
   '/studio/characters': typeof StudioCharactersRoute
-  '/tokens/$address': typeof TokensAddressRoute
-  '/tokens/alerts': typeof TokensAlertsRoute
-  '/tokens/holders': typeof TokensHoldersRoute
-  '/tokens/launch': typeof TokensLaunchRoute
-  '/tokens/portfolio': typeof TokensPortfolioRoute
-  '/tokens/swap': typeof TokensSwapRoute
   '/treasury/$universeId': typeof TreasuryUniverseIdRoute
   '/universe/$id': typeof UniverseIdRouteWithChildren
   '/wiki/$kind': typeof WikiKindRoute
   '/admin/': typeof AdminIndexRoute
-  '/adplacements/': typeof AdplacementsIndexRoute
   '/agents/': typeof AgentsIndexRoute
-  '/bounties/': typeof BountiesIndexRoute
   '/canvas/': typeof CanvasIndexRoute
   '/create/': typeof CreateIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
-  '/governance/': typeof GovernanceIndexRoute
   '/notebook/': typeof NotebookIndexRoute
   '/sell/': typeof SellIndexRoute
   '/studio/': typeof StudioIndexRoute
-  '/tokens/': typeof TokensIndexRoute
   '/wiki/': typeof WikiIndexRoute
-  '/adplacements/seeds/$seedId': typeof AdplacementsSeedsSeedIdRoute
-  '/adplacements/seeds/new': typeof AdplacementsSeedsNewRoute
   '/event/$universe/$event': typeof EventUniverseEventRoute
   '/lab/zai/diagnostic': typeof LabZaiDiagnosticRoute
-  '/marketplace/likeness/$listingId': typeof MarketplaceLikenessListingIdRoute
-  '/marketplace/likeness/my-listings': typeof MarketplaceLikenessMyListingsRoute
   '/marketplace/persona/$personaId': typeof MarketplacePersonaPersonaIdRoute
   '/studio/edit/$assetId': typeof StudioEditAssetIdRoute
-  '/tokens/creator/$address': typeof TokensCreatorAddressRoute
   '/universe/$address/physics': typeof UniverseAddressPhysicsRoute
   '/universe/$address/polls': typeof UniverseAddressPollsRoute
   '/universe/$id/api': typeof UniverseIdApiRoute
-  '/universe/$id/deploy-token': typeof UniverseIdDeployTokenRoute
   '/universe/$id/gallery': typeof UniverseIdGalleryRoute
   '/universe/$id/gen-config': typeof UniverseIdGenConfigRoute
   '/universe/$id/lineage': typeof UniverseIdLineageRoute
@@ -1094,10 +848,8 @@ export interface FileRoutesByFullPath {
   '/universe/$id/watch': typeof UniverseIdWatchRoute
   '/wiki/character/$id': typeof WikiCharacterIdRoute
   '/wiki/entity/$id': typeof WikiEntityIdRoute
-  '/adplacements/seeds/': typeof AdplacementsSeedsIndexRoute
   '/dashboard/personas/': typeof DashboardPersonasIndexRoute
   '/lab/zai/': typeof LabZaiIndexRoute
-  '/marketplace/likeness/': typeof MarketplaceLikenessIndexRoute
   '/dashboard/personas/$personaId/edit': typeof DashboardPersonasPersonaIdEditRoute
   '/lab/zai/video/$jobId': typeof LabZaiVideoJobIdRoute
   '/universe/$id/world/$setId': typeof UniverseIdWorldSetIdRoute
@@ -1108,8 +860,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/activity': typeof ActivityRoute
   '/ad-reference': typeof AdReferenceRoute
-  '/arc': typeof ArcRoute
-  '/bridge': typeof BridgeRoute
   '/checkout': typeof CheckoutRoute
   '/cinematicUniverseCreate': typeof CinematicUniverseCreateRoute
   '/coming-soon': typeof ComingSoonRoute
@@ -1121,7 +871,6 @@ export interface FileRoutesByTo {
   '/dmca': typeof DmcaRoute
   '/docs': typeof DocsRoute
   '/editor': typeof EditorRoute
-  '/faucet': typeof FaucetRoute
   '/gallery': typeof GalleryRoute
   '/gpu-studio': typeof GpuStudioRoute
   '/leaderboard': typeof LeaderboardRoute
@@ -1141,14 +890,11 @@ export interface FileRoutesByTo {
   '/sandbox': typeof SandboxRoute
   '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
-  '/solana': typeof SolanaRoute
   '/status': typeof StatusRoute
   '/storyboard': typeof StoryboardRoute
   '/studio-controlled': typeof StudioControlledRoute
   '/subscriptions': typeof SubscriptionsRoute
-  '/swap': typeof SwapRoute
   '/terms': typeof TermsRoute
-  '/testnet': typeof TestnetRoute
   '/upload': typeof UploadRoute
   '/videos': typeof VideosRoute
   '/virality': typeof ViralityRoute
@@ -1158,41 +904,31 @@ export interface FileRoutesByTo {
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/featured': typeof AdminFeaturedRoute
   '/admin/gpu': typeof AdminGpuRoute
-  '/admin/mainnet': typeof AdminMainnetRoute
   '/admin/mcp-usage': typeof AdminMcpUsageRoute
   '/admin/moderation': typeof AdminModerationRoute
   '/admin/ops': typeof AdminOpsRoute
   '/admin/prompts': typeof AdminPromptsRoute
   '/admin/residency': typeof AdminResidencyRoute
   '/admin/universes': typeof AdminUniversesRoute
-  '/adplacements/$slotId': typeof AdplacementsSlotIdRoute
-  '/adplacements/new': typeof AdplacementsNewRoute
   '/agents/$uid': typeof AgentsUidRoute
   '/agents/dashboard': typeof AgentsDashboardRoute
-  '/agents/discover': typeof AgentsDiscoverRoute
   '/agents/register': typeof AgentsRegisterRoute
   '/analytics/$universeId': typeof AnalyticsUniverseIdRoute
   '/anatomy/$universe': typeof AnatomyUniverseRoute
-  '/bounties/$bountyId': typeof BountiesBountyIdRoute
-  '/bounties/mine': typeof BountiesMineRoute
-  '/brand/dashboard': typeof BrandDashboardRoute
   '/canon/$universeId': typeof CanonUniverseIdRoute
   '/canvas/$canvasId': typeof CanvasCanvasIdRoute
-  '/characters/$universeId': typeof CharactersUniverseIdRoute
   '/create/$kind': typeof CreateKindRoute
   '/create/likeness': typeof CreateLikenessRoute
   '/create/persona': typeof CreatePersonaRoute
-  '/dashboard/revenue': typeof DashboardRevenueRoute
   '/edit/inpaint': typeof EditInpaintRoute
   '/edit/outpaint': typeof EditOutpaintRoute
   '/episode/$id': typeof EpisodeIdRoute
   '/extract/$jobId': typeof ExtractJobIdRoute
-  '/governance/$universeId': typeof GovernanceUniverseIdRoute
   '/lab/gpt-image': typeof LabGptImageRoute
   '/lab/voice-studio': typeof LabVoiceStudioRoute
   '/lineage/$assetId': typeof LineageAssetIdRoute
   '/notebook/$id': typeof NotebookIdRoute
-  '/oauth/siwe': typeof OauthSiweRoute
+  '/oauth/connect': typeof OauthConnectRoute
   '/order/$id': typeof OrderIdRoute
   '/play/$universeId': typeof PlayUniverseIdRoute
   '/product/$id': typeof ProductIdRoute
@@ -1204,45 +940,28 @@ export interface FileRoutesByTo {
   '/settings/api-keys': typeof SettingsApiKeysRoute
   '/settings/gpu': typeof SettingsGpuRoute
   '/settings/usage': typeof SettingsUsageRoute
-  '/settings/wallets': typeof SettingsWalletsRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
   '/story/$universeId': typeof StoryUniverseIdRoute
   '/studio/characters': typeof StudioCharactersRoute
-  '/tokens/$address': typeof TokensAddressRoute
-  '/tokens/alerts': typeof TokensAlertsRoute
-  '/tokens/holders': typeof TokensHoldersRoute
-  '/tokens/launch': typeof TokensLaunchRoute
-  '/tokens/portfolio': typeof TokensPortfolioRoute
-  '/tokens/swap': typeof TokensSwapRoute
   '/treasury/$universeId': typeof TreasuryUniverseIdRoute
   '/universe/$id': typeof UniverseIdRouteWithChildren
   '/wiki/$kind': typeof WikiKindRoute
   '/admin': typeof AdminIndexRoute
-  '/adplacements': typeof AdplacementsIndexRoute
   '/agents': typeof AgentsIndexRoute
-  '/bounties': typeof BountiesIndexRoute
   '/canvas': typeof CanvasIndexRoute
   '/create': typeof CreateIndexRoute
   '/dashboard': typeof DashboardIndexRoute
-  '/governance': typeof GovernanceIndexRoute
   '/notebook': typeof NotebookIndexRoute
   '/sell': typeof SellIndexRoute
   '/studio': typeof StudioIndexRoute
-  '/tokens': typeof TokensIndexRoute
   '/wiki': typeof WikiIndexRoute
-  '/adplacements/seeds/$seedId': typeof AdplacementsSeedsSeedIdRoute
-  '/adplacements/seeds/new': typeof AdplacementsSeedsNewRoute
   '/event/$universe/$event': typeof EventUniverseEventRoute
   '/lab/zai/diagnostic': typeof LabZaiDiagnosticRoute
-  '/marketplace/likeness/$listingId': typeof MarketplaceLikenessListingIdRoute
-  '/marketplace/likeness/my-listings': typeof MarketplaceLikenessMyListingsRoute
   '/marketplace/persona/$personaId': typeof MarketplacePersonaPersonaIdRoute
   '/studio/edit/$assetId': typeof StudioEditAssetIdRoute
-  '/tokens/creator/$address': typeof TokensCreatorAddressRoute
   '/universe/$address/physics': typeof UniverseAddressPhysicsRoute
   '/universe/$address/polls': typeof UniverseAddressPollsRoute
   '/universe/$id/api': typeof UniverseIdApiRoute
-  '/universe/$id/deploy-token': typeof UniverseIdDeployTokenRoute
   '/universe/$id/gallery': typeof UniverseIdGalleryRoute
   '/universe/$id/gen-config': typeof UniverseIdGenConfigRoute
   '/universe/$id/lineage': typeof UniverseIdLineageRoute
@@ -1251,10 +970,8 @@ export interface FileRoutesByTo {
   '/universe/$id/watch': typeof UniverseIdWatchRoute
   '/wiki/character/$id': typeof WikiCharacterIdRoute
   '/wiki/entity/$id': typeof WikiEntityIdRoute
-  '/adplacements/seeds': typeof AdplacementsSeedsIndexRoute
   '/dashboard/personas': typeof DashboardPersonasIndexRoute
   '/lab/zai': typeof LabZaiIndexRoute
-  '/marketplace/likeness': typeof MarketplaceLikenessIndexRoute
   '/dashboard/personas/$personaId/edit': typeof DashboardPersonasPersonaIdEditRoute
   '/lab/zai/video/$jobId': typeof LabZaiVideoJobIdRoute
   '/universe/$id/world/$setId': typeof UniverseIdWorldSetIdRoute
@@ -1266,8 +983,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/activity': typeof ActivityRoute
   '/ad-reference': typeof AdReferenceRoute
-  '/arc': typeof ArcRoute
-  '/bridge': typeof BridgeRoute
   '/checkout': typeof CheckoutRoute
   '/cinematicUniverseCreate': typeof CinematicUniverseCreateRoute
   '/coming-soon': typeof ComingSoonRoute
@@ -1279,7 +994,6 @@ export interface FileRoutesById {
   '/dmca': typeof DmcaRoute
   '/docs': typeof DocsRoute
   '/editor': typeof EditorRoute
-  '/faucet': typeof FaucetRoute
   '/gallery': typeof GalleryRoute
   '/gpu-studio': typeof GpuStudioRoute
   '/leaderboard': typeof LeaderboardRoute
@@ -1299,14 +1013,11 @@ export interface FileRoutesById {
   '/sandbox': typeof SandboxRoute
   '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
-  '/solana': typeof SolanaRoute
   '/status': typeof StatusRoute
   '/storyboard': typeof StoryboardRoute
   '/studio-controlled': typeof StudioControlledRoute
   '/subscriptions': typeof SubscriptionsRoute
-  '/swap': typeof SwapRoute
   '/terms': typeof TermsRoute
-  '/testnet': typeof TestnetRoute
   '/upload': typeof UploadRoute
   '/videos': typeof VideosRoute
   '/virality': typeof ViralityRoute
@@ -1316,41 +1027,31 @@ export interface FileRoutesById {
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/featured': typeof AdminFeaturedRoute
   '/admin/gpu': typeof AdminGpuRoute
-  '/admin/mainnet': typeof AdminMainnetRoute
   '/admin/mcp-usage': typeof AdminMcpUsageRoute
   '/admin/moderation': typeof AdminModerationRoute
   '/admin/ops': typeof AdminOpsRoute
   '/admin/prompts': typeof AdminPromptsRoute
   '/admin/residency': typeof AdminResidencyRoute
   '/admin/universes': typeof AdminUniversesRoute
-  '/adplacements/$slotId': typeof AdplacementsSlotIdRoute
-  '/adplacements/new': typeof AdplacementsNewRoute
   '/agents/$uid': typeof AgentsUidRoute
   '/agents/dashboard': typeof AgentsDashboardRoute
-  '/agents/discover': typeof AgentsDiscoverRoute
   '/agents/register': typeof AgentsRegisterRoute
   '/analytics/$universeId': typeof AnalyticsUniverseIdRoute
   '/anatomy/$universe': typeof AnatomyUniverseRoute
-  '/bounties/$bountyId': typeof BountiesBountyIdRoute
-  '/bounties/mine': typeof BountiesMineRoute
-  '/brand/dashboard': typeof BrandDashboardRoute
   '/canon/$universeId': typeof CanonUniverseIdRoute
   '/canvas/$canvasId': typeof CanvasCanvasIdRoute
-  '/characters/$universeId': typeof CharactersUniverseIdRoute
   '/create/$kind': typeof CreateKindRoute
   '/create/likeness': typeof CreateLikenessRoute
   '/create/persona': typeof CreatePersonaRoute
-  '/dashboard/revenue': typeof DashboardRevenueRoute
   '/edit/inpaint': typeof EditInpaintRoute
   '/edit/outpaint': typeof EditOutpaintRoute
   '/episode/$id': typeof EpisodeIdRoute
   '/extract/$jobId': typeof ExtractJobIdRoute
-  '/governance/$universeId': typeof GovernanceUniverseIdRoute
   '/lab/gpt-image': typeof LabGptImageRoute
   '/lab/voice-studio': typeof LabVoiceStudioRoute
   '/lineage/$assetId': typeof LineageAssetIdRoute
   '/notebook/$id': typeof NotebookIdRoute
-  '/oauth/siwe': typeof OauthSiweRoute
+  '/oauth/connect': typeof OauthConnectRoute
   '/order/$id': typeof OrderIdRoute
   '/play/$universeId': typeof PlayUniverseIdRoute
   '/product/$id': typeof ProductIdRoute
@@ -1362,45 +1063,28 @@ export interface FileRoutesById {
   '/settings/api-keys': typeof SettingsApiKeysRoute
   '/settings/gpu': typeof SettingsGpuRoute
   '/settings/usage': typeof SettingsUsageRoute
-  '/settings/wallets': typeof SettingsWalletsRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
   '/story/$universeId': typeof StoryUniverseIdRoute
   '/studio/characters': typeof StudioCharactersRoute
-  '/tokens/$address': typeof TokensAddressRoute
-  '/tokens/alerts': typeof TokensAlertsRoute
-  '/tokens/holders': typeof TokensHoldersRoute
-  '/tokens/launch': typeof TokensLaunchRoute
-  '/tokens/portfolio': typeof TokensPortfolioRoute
-  '/tokens/swap': typeof TokensSwapRoute
   '/treasury/$universeId': typeof TreasuryUniverseIdRoute
   '/universe/$id': typeof UniverseIdRouteWithChildren
   '/wiki/$kind': typeof WikiKindRoute
   '/admin/': typeof AdminIndexRoute
-  '/adplacements/': typeof AdplacementsIndexRoute
   '/agents/': typeof AgentsIndexRoute
-  '/bounties/': typeof BountiesIndexRoute
   '/canvas/': typeof CanvasIndexRoute
   '/create/': typeof CreateIndexRoute
   '/dashboard/': typeof DashboardIndexRoute
-  '/governance/': typeof GovernanceIndexRoute
   '/notebook/': typeof NotebookIndexRoute
   '/sell/': typeof SellIndexRoute
   '/studio/': typeof StudioIndexRoute
-  '/tokens/': typeof TokensIndexRoute
   '/wiki/': typeof WikiIndexRoute
-  '/adplacements/seeds/$seedId': typeof AdplacementsSeedsSeedIdRoute
-  '/adplacements/seeds/new': typeof AdplacementsSeedsNewRoute
   '/event/$universe/$event': typeof EventUniverseEventRoute
   '/lab/zai/diagnostic': typeof LabZaiDiagnosticRoute
-  '/marketplace/likeness/$listingId': typeof MarketplaceLikenessListingIdRoute
-  '/marketplace/likeness/my-listings': typeof MarketplaceLikenessMyListingsRoute
   '/marketplace/persona/$personaId': typeof MarketplacePersonaPersonaIdRoute
   '/studio/edit/$assetId': typeof StudioEditAssetIdRoute
-  '/tokens/creator/$address': typeof TokensCreatorAddressRoute
   '/universe/$address/physics': typeof UniverseAddressPhysicsRoute
   '/universe/$address/polls': typeof UniverseAddressPollsRoute
   '/universe/$id/api': typeof UniverseIdApiRoute
-  '/universe/$id/deploy-token': typeof UniverseIdDeployTokenRoute
   '/universe/$id/gallery': typeof UniverseIdGalleryRoute
   '/universe/$id/gen-config': typeof UniverseIdGenConfigRoute
   '/universe/$id/lineage': typeof UniverseIdLineageRoute
@@ -1409,10 +1093,8 @@ export interface FileRoutesById {
   '/universe/$id/watch': typeof UniverseIdWatchRoute
   '/wiki/character/$id': typeof WikiCharacterIdRoute
   '/wiki/entity/$id': typeof WikiEntityIdRoute
-  '/adplacements/seeds/': typeof AdplacementsSeedsIndexRoute
   '/dashboard/personas/': typeof DashboardPersonasIndexRoute
   '/lab/zai/': typeof LabZaiIndexRoute
-  '/marketplace/likeness/': typeof MarketplaceLikenessIndexRoute
   '/dashboard/personas/$personaId/edit': typeof DashboardPersonasPersonaIdEditRoute
   '/lab/zai/video/$jobId': typeof LabZaiVideoJobIdRoute
   '/universe/$id/world/$setId': typeof UniverseIdWorldSetIdRoute
@@ -1425,8 +1107,6 @@ export interface FileRouteTypes {
     | '/'
     | '/activity'
     | '/ad-reference'
-    | '/arc'
-    | '/bridge'
     | '/checkout'
     | '/cinematicUniverseCreate'
     | '/coming-soon'
@@ -1438,7 +1118,6 @@ export interface FileRouteTypes {
     | '/dmca'
     | '/docs'
     | '/editor'
-    | '/faucet'
     | '/gallery'
     | '/gpu-studio'
     | '/leaderboard'
@@ -1458,14 +1137,11 @@ export interface FileRouteTypes {
     | '/sandbox'
     | '/search'
     | '/series'
-    | '/solana'
     | '/status'
     | '/storyboard'
     | '/studio-controlled'
     | '/subscriptions'
-    | '/swap'
     | '/terms'
-    | '/testnet'
     | '/upload'
     | '/videos'
     | '/virality'
@@ -1475,41 +1151,31 @@ export interface FileRouteTypes {
     | '/admin/dashboard'
     | '/admin/featured'
     | '/admin/gpu'
-    | '/admin/mainnet'
     | '/admin/mcp-usage'
     | '/admin/moderation'
     | '/admin/ops'
     | '/admin/prompts'
     | '/admin/residency'
     | '/admin/universes'
-    | '/adplacements/$slotId'
-    | '/adplacements/new'
     | '/agents/$uid'
     | '/agents/dashboard'
-    | '/agents/discover'
     | '/agents/register'
     | '/analytics/$universeId'
     | '/anatomy/$universe'
-    | '/bounties/$bountyId'
-    | '/bounties/mine'
-    | '/brand/dashboard'
     | '/canon/$universeId'
     | '/canvas/$canvasId'
-    | '/characters/$universeId'
     | '/create/$kind'
     | '/create/likeness'
     | '/create/persona'
-    | '/dashboard/revenue'
     | '/edit/inpaint'
     | '/edit/outpaint'
     | '/episode/$id'
     | '/extract/$jobId'
-    | '/governance/$universeId'
     | '/lab/gpt-image'
     | '/lab/voice-studio'
     | '/lineage/$assetId'
     | '/notebook/$id'
-    | '/oauth/siwe'
+    | '/oauth/connect'
     | '/order/$id'
     | '/play/$universeId'
     | '/product/$id'
@@ -1521,45 +1187,28 @@ export interface FileRouteTypes {
     | '/settings/api-keys'
     | '/settings/gpu'
     | '/settings/usage'
-    | '/settings/wallets'
     | '/shop/$universeId'
     | '/story/$universeId'
     | '/studio/characters'
-    | '/tokens/$address'
-    | '/tokens/alerts'
-    | '/tokens/holders'
-    | '/tokens/launch'
-    | '/tokens/portfolio'
-    | '/tokens/swap'
     | '/treasury/$universeId'
     | '/universe/$id'
     | '/wiki/$kind'
     | '/admin/'
-    | '/adplacements/'
     | '/agents/'
-    | '/bounties/'
     | '/canvas/'
     | '/create/'
     | '/dashboard/'
-    | '/governance/'
     | '/notebook/'
     | '/sell/'
     | '/studio/'
-    | '/tokens/'
     | '/wiki/'
-    | '/adplacements/seeds/$seedId'
-    | '/adplacements/seeds/new'
     | '/event/$universe/$event'
     | '/lab/zai/diagnostic'
-    | '/marketplace/likeness/$listingId'
-    | '/marketplace/likeness/my-listings'
     | '/marketplace/persona/$personaId'
     | '/studio/edit/$assetId'
-    | '/tokens/creator/$address'
     | '/universe/$address/physics'
     | '/universe/$address/polls'
     | '/universe/$id/api'
-    | '/universe/$id/deploy-token'
     | '/universe/$id/gallery'
     | '/universe/$id/gen-config'
     | '/universe/$id/lineage'
@@ -1568,10 +1217,8 @@ export interface FileRouteTypes {
     | '/universe/$id/watch'
     | '/wiki/character/$id'
     | '/wiki/entity/$id'
-    | '/adplacements/seeds/'
     | '/dashboard/personas/'
     | '/lab/zai/'
-    | '/marketplace/likeness/'
     | '/dashboard/personas/$personaId/edit'
     | '/lab/zai/video/$jobId'
     | '/universe/$id/world/$setId'
@@ -1582,8 +1229,6 @@ export interface FileRouteTypes {
     | '/'
     | '/activity'
     | '/ad-reference'
-    | '/arc'
-    | '/bridge'
     | '/checkout'
     | '/cinematicUniverseCreate'
     | '/coming-soon'
@@ -1595,7 +1240,6 @@ export interface FileRouteTypes {
     | '/dmca'
     | '/docs'
     | '/editor'
-    | '/faucet'
     | '/gallery'
     | '/gpu-studio'
     | '/leaderboard'
@@ -1615,14 +1259,11 @@ export interface FileRouteTypes {
     | '/sandbox'
     | '/search'
     | '/series'
-    | '/solana'
     | '/status'
     | '/storyboard'
     | '/studio-controlled'
     | '/subscriptions'
-    | '/swap'
     | '/terms'
-    | '/testnet'
     | '/upload'
     | '/videos'
     | '/virality'
@@ -1632,41 +1273,31 @@ export interface FileRouteTypes {
     | '/admin/dashboard'
     | '/admin/featured'
     | '/admin/gpu'
-    | '/admin/mainnet'
     | '/admin/mcp-usage'
     | '/admin/moderation'
     | '/admin/ops'
     | '/admin/prompts'
     | '/admin/residency'
     | '/admin/universes'
-    | '/adplacements/$slotId'
-    | '/adplacements/new'
     | '/agents/$uid'
     | '/agents/dashboard'
-    | '/agents/discover'
     | '/agents/register'
     | '/analytics/$universeId'
     | '/anatomy/$universe'
-    | '/bounties/$bountyId'
-    | '/bounties/mine'
-    | '/brand/dashboard'
     | '/canon/$universeId'
     | '/canvas/$canvasId'
-    | '/characters/$universeId'
     | '/create/$kind'
     | '/create/likeness'
     | '/create/persona'
-    | '/dashboard/revenue'
     | '/edit/inpaint'
     | '/edit/outpaint'
     | '/episode/$id'
     | '/extract/$jobId'
-    | '/governance/$universeId'
     | '/lab/gpt-image'
     | '/lab/voice-studio'
     | '/lineage/$assetId'
     | '/notebook/$id'
-    | '/oauth/siwe'
+    | '/oauth/connect'
     | '/order/$id'
     | '/play/$universeId'
     | '/product/$id'
@@ -1678,45 +1309,28 @@ export interface FileRouteTypes {
     | '/settings/api-keys'
     | '/settings/gpu'
     | '/settings/usage'
-    | '/settings/wallets'
     | '/shop/$universeId'
     | '/story/$universeId'
     | '/studio/characters'
-    | '/tokens/$address'
-    | '/tokens/alerts'
-    | '/tokens/holders'
-    | '/tokens/launch'
-    | '/tokens/portfolio'
-    | '/tokens/swap'
     | '/treasury/$universeId'
     | '/universe/$id'
     | '/wiki/$kind'
     | '/admin'
-    | '/adplacements'
     | '/agents'
-    | '/bounties'
     | '/canvas'
     | '/create'
     | '/dashboard'
-    | '/governance'
     | '/notebook'
     | '/sell'
     | '/studio'
-    | '/tokens'
     | '/wiki'
-    | '/adplacements/seeds/$seedId'
-    | '/adplacements/seeds/new'
     | '/event/$universe/$event'
     | '/lab/zai/diagnostic'
-    | '/marketplace/likeness/$listingId'
-    | '/marketplace/likeness/my-listings'
     | '/marketplace/persona/$personaId'
     | '/studio/edit/$assetId'
-    | '/tokens/creator/$address'
     | '/universe/$address/physics'
     | '/universe/$address/polls'
     | '/universe/$id/api'
-    | '/universe/$id/deploy-token'
     | '/universe/$id/gallery'
     | '/universe/$id/gen-config'
     | '/universe/$id/lineage'
@@ -1725,10 +1339,8 @@ export interface FileRouteTypes {
     | '/universe/$id/watch'
     | '/wiki/character/$id'
     | '/wiki/entity/$id'
-    | '/adplacements/seeds'
     | '/dashboard/personas'
     | '/lab/zai'
-    | '/marketplace/likeness'
     | '/dashboard/personas/$personaId/edit'
     | '/lab/zai/video/$jobId'
     | '/universe/$id/world/$setId'
@@ -1739,8 +1351,6 @@ export interface FileRouteTypes {
     | '/'
     | '/activity'
     | '/ad-reference'
-    | '/arc'
-    | '/bridge'
     | '/checkout'
     | '/cinematicUniverseCreate'
     | '/coming-soon'
@@ -1752,7 +1362,6 @@ export interface FileRouteTypes {
     | '/dmca'
     | '/docs'
     | '/editor'
-    | '/faucet'
     | '/gallery'
     | '/gpu-studio'
     | '/leaderboard'
@@ -1772,14 +1381,11 @@ export interface FileRouteTypes {
     | '/sandbox'
     | '/search'
     | '/series'
-    | '/solana'
     | '/status'
     | '/storyboard'
     | '/studio-controlled'
     | '/subscriptions'
-    | '/swap'
     | '/terms'
-    | '/testnet'
     | '/upload'
     | '/videos'
     | '/virality'
@@ -1789,41 +1395,31 @@ export interface FileRouteTypes {
     | '/admin/dashboard'
     | '/admin/featured'
     | '/admin/gpu'
-    | '/admin/mainnet'
     | '/admin/mcp-usage'
     | '/admin/moderation'
     | '/admin/ops'
     | '/admin/prompts'
     | '/admin/residency'
     | '/admin/universes'
-    | '/adplacements/$slotId'
-    | '/adplacements/new'
     | '/agents/$uid'
     | '/agents/dashboard'
-    | '/agents/discover'
     | '/agents/register'
     | '/analytics/$universeId'
     | '/anatomy/$universe'
-    | '/bounties/$bountyId'
-    | '/bounties/mine'
-    | '/brand/dashboard'
     | '/canon/$universeId'
     | '/canvas/$canvasId'
-    | '/characters/$universeId'
     | '/create/$kind'
     | '/create/likeness'
     | '/create/persona'
-    | '/dashboard/revenue'
     | '/edit/inpaint'
     | '/edit/outpaint'
     | '/episode/$id'
     | '/extract/$jobId'
-    | '/governance/$universeId'
     | '/lab/gpt-image'
     | '/lab/voice-studio'
     | '/lineage/$assetId'
     | '/notebook/$id'
-    | '/oauth/siwe'
+    | '/oauth/connect'
     | '/order/$id'
     | '/play/$universeId'
     | '/product/$id'
@@ -1835,45 +1431,28 @@ export interface FileRouteTypes {
     | '/settings/api-keys'
     | '/settings/gpu'
     | '/settings/usage'
-    | '/settings/wallets'
     | '/shop/$universeId'
     | '/story/$universeId'
     | '/studio/characters'
-    | '/tokens/$address'
-    | '/tokens/alerts'
-    | '/tokens/holders'
-    | '/tokens/launch'
-    | '/tokens/portfolio'
-    | '/tokens/swap'
     | '/treasury/$universeId'
     | '/universe/$id'
     | '/wiki/$kind'
     | '/admin/'
-    | '/adplacements/'
     | '/agents/'
-    | '/bounties/'
     | '/canvas/'
     | '/create/'
     | '/dashboard/'
-    | '/governance/'
     | '/notebook/'
     | '/sell/'
     | '/studio/'
-    | '/tokens/'
     | '/wiki/'
-    | '/adplacements/seeds/$seedId'
-    | '/adplacements/seeds/new'
     | '/event/$universe/$event'
     | '/lab/zai/diagnostic'
-    | '/marketplace/likeness/$listingId'
-    | '/marketplace/likeness/my-listings'
     | '/marketplace/persona/$personaId'
     | '/studio/edit/$assetId'
-    | '/tokens/creator/$address'
     | '/universe/$address/physics'
     | '/universe/$address/polls'
     | '/universe/$id/api'
-    | '/universe/$id/deploy-token'
     | '/universe/$id/gallery'
     | '/universe/$id/gen-config'
     | '/universe/$id/lineage'
@@ -1882,10 +1461,8 @@ export interface FileRouteTypes {
     | '/universe/$id/watch'
     | '/wiki/character/$id'
     | '/wiki/entity/$id'
-    | '/adplacements/seeds/'
     | '/dashboard/personas/'
     | '/lab/zai/'
-    | '/marketplace/likeness/'
     | '/dashboard/personas/$personaId/edit'
     | '/lab/zai/video/$jobId'
     | '/universe/$id/world/$setId'
@@ -1897,8 +1474,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ActivityRoute: typeof ActivityRoute
   AdReferenceRoute: typeof AdReferenceRoute
-  ArcRoute: typeof ArcRoute
-  BridgeRoute: typeof BridgeRoute
   CheckoutRoute: typeof CheckoutRoute
   CinematicUniverseCreateRoute: typeof CinematicUniverseCreateRoute
   ComingSoonRoute: typeof ComingSoonRoute
@@ -1910,7 +1485,6 @@ export interface RootRouteChildren {
   DmcaRoute: typeof DmcaRoute
   DocsRoute: typeof DocsRoute
   EditorRoute: typeof EditorRoute
-  FaucetRoute: typeof FaucetRoute
   GalleryRoute: typeof GalleryRoute
   GpuStudioRoute: typeof GpuStudioRoute
   LeaderboardRoute: typeof LeaderboardRoute
@@ -1930,14 +1504,11 @@ export interface RootRouteChildren {
   SandboxRoute: typeof SandboxRoute
   SearchRoute: typeof SearchRoute
   SeriesRoute: typeof SeriesRoute
-  SolanaRoute: typeof SolanaRoute
   StatusRoute: typeof StatusRoute
   StoryboardRoute: typeof StoryboardRoute
   StudioControlledRoute: typeof StudioControlledRoute
   SubscriptionsRoute: typeof SubscriptionsRoute
-  SwapRoute: typeof SwapRoute
   TermsRoute: typeof TermsRoute
-  TestnetRoute: typeof TestnetRoute
   UploadRoute: typeof UploadRoute
   VideosRoute: typeof VideosRoute
   ViralityRoute: typeof ViralityRoute
@@ -1947,41 +1518,31 @@ export interface RootRouteChildren {
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminFeaturedRoute: typeof AdminFeaturedRoute
   AdminGpuRoute: typeof AdminGpuRoute
-  AdminMainnetRoute: typeof AdminMainnetRoute
   AdminMcpUsageRoute: typeof AdminMcpUsageRoute
   AdminModerationRoute: typeof AdminModerationRoute
   AdminOpsRoute: typeof AdminOpsRoute
   AdminPromptsRoute: typeof AdminPromptsRoute
   AdminResidencyRoute: typeof AdminResidencyRoute
   AdminUniversesRoute: typeof AdminUniversesRoute
-  AdplacementsSlotIdRoute: typeof AdplacementsSlotIdRoute
-  AdplacementsNewRoute: typeof AdplacementsNewRoute
   AgentsUidRoute: typeof AgentsUidRoute
   AgentsDashboardRoute: typeof AgentsDashboardRoute
-  AgentsDiscoverRoute: typeof AgentsDiscoverRoute
   AgentsRegisterRoute: typeof AgentsRegisterRoute
   AnalyticsUniverseIdRoute: typeof AnalyticsUniverseIdRoute
   AnatomyUniverseRoute: typeof AnatomyUniverseRoute
-  BountiesBountyIdRoute: typeof BountiesBountyIdRoute
-  BountiesMineRoute: typeof BountiesMineRoute
-  BrandDashboardRoute: typeof BrandDashboardRoute
   CanonUniverseIdRoute: typeof CanonUniverseIdRoute
   CanvasCanvasIdRoute: typeof CanvasCanvasIdRoute
-  CharactersUniverseIdRoute: typeof CharactersUniverseIdRoute
   CreateKindRoute: typeof CreateKindRoute
   CreateLikenessRoute: typeof CreateLikenessRoute
   CreatePersonaRoute: typeof CreatePersonaRoute
-  DashboardRevenueRoute: typeof DashboardRevenueRoute
   EditInpaintRoute: typeof EditInpaintRoute
   EditOutpaintRoute: typeof EditOutpaintRoute
   EpisodeIdRoute: typeof EpisodeIdRoute
   ExtractJobIdRoute: typeof ExtractJobIdRoute
-  GovernanceUniverseIdRoute: typeof GovernanceUniverseIdRoute
   LabGptImageRoute: typeof LabGptImageRoute
   LabVoiceStudioRoute: typeof LabVoiceStudioRoute
   LineageAssetIdRoute: typeof LineageAssetIdRoute
   NotebookIdRoute: typeof NotebookIdRoute
-  OauthSiweRoute: typeof OauthSiweRoute
+  OauthConnectRoute: typeof OauthConnectRoute
   OrderIdRoute: typeof OrderIdRoute
   PlayUniverseIdRoute: typeof PlayUniverseIdRoute
   ProductIdRoute: typeof ProductIdRoute
@@ -1993,49 +1554,31 @@ export interface RootRouteChildren {
   SettingsApiKeysRoute: typeof SettingsApiKeysRoute
   SettingsGpuRoute: typeof SettingsGpuRoute
   SettingsUsageRoute: typeof SettingsUsageRoute
-  SettingsWalletsRoute: typeof SettingsWalletsRoute
   ShopUniverseIdRoute: typeof ShopUniverseIdRoute
   StoryUniverseIdRoute: typeof StoryUniverseIdRoute
   StudioCharactersRoute: typeof StudioCharactersRoute
-  TokensAddressRoute: typeof TokensAddressRoute
-  TokensAlertsRoute: typeof TokensAlertsRoute
-  TokensHoldersRoute: typeof TokensHoldersRoute
-  TokensLaunchRoute: typeof TokensLaunchRoute
-  TokensPortfolioRoute: typeof TokensPortfolioRoute
-  TokensSwapRoute: typeof TokensSwapRoute
   TreasuryUniverseIdRoute: typeof TreasuryUniverseIdRoute
   UniverseIdRoute: typeof UniverseIdRouteWithChildren
   WikiKindRoute: typeof WikiKindRoute
   AdminIndexRoute: typeof AdminIndexRoute
-  AdplacementsIndexRoute: typeof AdplacementsIndexRoute
   AgentsIndexRoute: typeof AgentsIndexRoute
-  BountiesIndexRoute: typeof BountiesIndexRoute
   CanvasIndexRoute: typeof CanvasIndexRoute
   CreateIndexRoute: typeof CreateIndexRoute
   DashboardIndexRoute: typeof DashboardIndexRoute
-  GovernanceIndexRoute: typeof GovernanceIndexRoute
   NotebookIndexRoute: typeof NotebookIndexRoute
   SellIndexRoute: typeof SellIndexRoute
   StudioIndexRoute: typeof StudioIndexRoute
-  TokensIndexRoute: typeof TokensIndexRoute
   WikiIndexRoute: typeof WikiIndexRoute
-  AdplacementsSeedsSeedIdRoute: typeof AdplacementsSeedsSeedIdRoute
-  AdplacementsSeedsNewRoute: typeof AdplacementsSeedsNewRoute
   EventUniverseEventRoute: typeof EventUniverseEventRoute
   LabZaiDiagnosticRoute: typeof LabZaiDiagnosticRoute
-  MarketplaceLikenessListingIdRoute: typeof MarketplaceLikenessListingIdRoute
-  MarketplaceLikenessMyListingsRoute: typeof MarketplaceLikenessMyListingsRoute
   MarketplacePersonaPersonaIdRoute: typeof MarketplacePersonaPersonaIdRoute
   StudioEditAssetIdRoute: typeof StudioEditAssetIdRoute
-  TokensCreatorAddressRoute: typeof TokensCreatorAddressRoute
   UniverseAddressPhysicsRoute: typeof UniverseAddressPhysicsRoute
   UniverseAddressPollsRoute: typeof UniverseAddressPollsRoute
   WikiCharacterIdRoute: typeof WikiCharacterIdRoute
   WikiEntityIdRoute: typeof WikiEntityIdRoute
-  AdplacementsSeedsIndexRoute: typeof AdplacementsSeedsIndexRoute
   DashboardPersonasIndexRoute: typeof DashboardPersonasIndexRoute
   LabZaiIndexRoute: typeof LabZaiIndexRoute
-  MarketplaceLikenessIndexRoute: typeof MarketplaceLikenessIndexRoute
   DashboardPersonasPersonaIdEditRoute: typeof DashboardPersonasPersonaIdEditRoute
   LabZaiVideoJobIdRoute: typeof LabZaiVideoJobIdRoute
 }
@@ -2070,25 +1613,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UploadRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/testnet': {
-      id: '/testnet'
-      path: '/testnet'
-      fullPath: '/testnet'
-      preLoaderRoute: typeof TestnetRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/terms': {
       id: '/terms'
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/swap': {
-      id: '/swap'
-      path: '/swap'
-      fullPath: '/swap'
-      preLoaderRoute: typeof SwapRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/subscriptions': {
@@ -2117,13 +1646,6 @@ declare module '@tanstack/react-router' {
       path: '/status'
       fullPath: '/status'
       preLoaderRoute: typeof StatusRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/solana': {
-      id: '/solana'
-      path: '/solana'
-      fullPath: '/solana'
-      preLoaderRoute: typeof SolanaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/series': {
@@ -2259,13 +1781,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GalleryRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/faucet': {
-      id: '/faucet'
-      path: '/faucet'
-      fullPath: '/faucet'
-      preLoaderRoute: typeof FaucetRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/editor': {
       id: '/editor'
       path: '/editor'
@@ -2343,20 +1858,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CheckoutRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/bridge': {
-      id: '/bridge'
-      path: '/bridge'
-      fullPath: '/bridge'
-      preLoaderRoute: typeof BridgeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/arc': {
-      id: '/arc'
-      path: '/arc'
-      fullPath: '/arc'
-      preLoaderRoute: typeof ArcRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/ad-reference': {
       id: '/ad-reference'
       path: '/ad-reference'
@@ -2385,13 +1886,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WikiIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tokens/': {
-      id: '/tokens/'
-      path: '/tokens'
-      fullPath: '/tokens/'
-      preLoaderRoute: typeof TokensIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/studio/': {
       id: '/studio/'
       path: '/studio'
@@ -2411,13 +1905,6 @@ declare module '@tanstack/react-router' {
       path: '/notebook'
       fullPath: '/notebook/'
       preLoaderRoute: typeof NotebookIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/governance/': {
-      id: '/governance/'
-      path: '/governance'
-      fullPath: '/governance/'
-      preLoaderRoute: typeof GovernanceIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard/': {
@@ -2441,25 +1928,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CanvasIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/bounties/': {
-      id: '/bounties/'
-      path: '/bounties'
-      fullPath: '/bounties/'
-      preLoaderRoute: typeof BountiesIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/agents/': {
       id: '/agents/'
       path: '/agents'
       fullPath: '/agents/'
       preLoaderRoute: typeof AgentsIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/adplacements/': {
-      id: '/adplacements/'
-      path: '/adplacements'
-      fullPath: '/adplacements/'
-      preLoaderRoute: typeof AdplacementsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -2490,48 +1963,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TreasuryUniverseIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tokens/swap': {
-      id: '/tokens/swap'
-      path: '/tokens/swap'
-      fullPath: '/tokens/swap'
-      preLoaderRoute: typeof TokensSwapRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/tokens/portfolio': {
-      id: '/tokens/portfolio'
-      path: '/tokens/portfolio'
-      fullPath: '/tokens/portfolio'
-      preLoaderRoute: typeof TokensPortfolioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/tokens/launch': {
-      id: '/tokens/launch'
-      path: '/tokens/launch'
-      fullPath: '/tokens/launch'
-      preLoaderRoute: typeof TokensLaunchRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/tokens/holders': {
-      id: '/tokens/holders'
-      path: '/tokens/holders'
-      fullPath: '/tokens/holders'
-      preLoaderRoute: typeof TokensHoldersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/tokens/alerts': {
-      id: '/tokens/alerts'
-      path: '/tokens/alerts'
-      fullPath: '/tokens/alerts'
-      preLoaderRoute: typeof TokensAlertsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/tokens/$address': {
-      id: '/tokens/$address'
-      path: '/tokens/$address'
-      fullPath: '/tokens/$address'
-      preLoaderRoute: typeof TokensAddressRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/studio/characters': {
       id: '/studio/characters'
       path: '/studio/characters'
@@ -2551,13 +1982,6 @@ declare module '@tanstack/react-router' {
       path: '/shop/$universeId'
       fullPath: '/shop/$universeId'
       preLoaderRoute: typeof ShopUniverseIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/wallets': {
-      id: '/settings/wallets'
-      path: '/settings/wallets'
-      fullPath: '/settings/wallets'
-      preLoaderRoute: typeof SettingsWalletsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/usage': {
@@ -2637,11 +2061,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OrderIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/oauth/siwe': {
-      id: '/oauth/siwe'
-      path: '/oauth/siwe'
-      fullPath: '/oauth/siwe'
-      preLoaderRoute: typeof OauthSiweRouteImport
+    '/oauth/connect': {
+      id: '/oauth/connect'
+      path: '/oauth/connect'
+      fullPath: '/oauth/connect'
+      preLoaderRoute: typeof OauthConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notebook/$id': {
@@ -2672,13 +2096,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LabGptImageRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/governance/$universeId': {
-      id: '/governance/$universeId'
-      path: '/governance/$universeId'
-      fullPath: '/governance/$universeId'
-      preLoaderRoute: typeof GovernanceUniverseIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/extract/$jobId': {
       id: '/extract/$jobId'
       path: '/extract/$jobId'
@@ -2707,13 +2124,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EditInpaintRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/dashboard/revenue': {
-      id: '/dashboard/revenue'
-      path: '/dashboard/revenue'
-      fullPath: '/dashboard/revenue'
-      preLoaderRoute: typeof DashboardRevenueRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/create/persona': {
       id: '/create/persona'
       path: '/create/persona'
@@ -2735,13 +2145,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CreateKindRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/characters/$universeId': {
-      id: '/characters/$universeId'
-      path: '/characters/$universeId'
-      fullPath: '/characters/$universeId'
-      preLoaderRoute: typeof CharactersUniverseIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/canvas/$canvasId': {
       id: '/canvas/$canvasId'
       path: '/canvas/$canvasId'
@@ -2754,27 +2157,6 @@ declare module '@tanstack/react-router' {
       path: '/canon/$universeId'
       fullPath: '/canon/$universeId'
       preLoaderRoute: typeof CanonUniverseIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/brand/dashboard': {
-      id: '/brand/dashboard'
-      path: '/brand/dashboard'
-      fullPath: '/brand/dashboard'
-      preLoaderRoute: typeof BrandDashboardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/bounties/mine': {
-      id: '/bounties/mine'
-      path: '/bounties/mine'
-      fullPath: '/bounties/mine'
-      preLoaderRoute: typeof BountiesMineRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/bounties/$bountyId': {
-      id: '/bounties/$bountyId'
-      path: '/bounties/$bountyId'
-      fullPath: '/bounties/$bountyId'
-      preLoaderRoute: typeof BountiesBountyIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/anatomy/$universe': {
@@ -2798,13 +2180,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AgentsRegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/agents/discover': {
-      id: '/agents/discover'
-      path: '/agents/discover'
-      fullPath: '/agents/discover'
-      preLoaderRoute: typeof AgentsDiscoverRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/agents/dashboard': {
       id: '/agents/dashboard'
       path: '/agents/dashboard'
@@ -2817,20 +2192,6 @@ declare module '@tanstack/react-router' {
       path: '/agents/$uid'
       fullPath: '/agents/$uid'
       preLoaderRoute: typeof AgentsUidRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/adplacements/new': {
-      id: '/adplacements/new'
-      path: '/adplacements/new'
-      fullPath: '/adplacements/new'
-      preLoaderRoute: typeof AdplacementsNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/adplacements/$slotId': {
-      id: '/adplacements/$slotId'
-      path: '/adplacements/$slotId'
-      fullPath: '/adplacements/$slotId'
-      preLoaderRoute: typeof AdplacementsSlotIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/universes': {
@@ -2875,13 +2236,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMcpUsageRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/mainnet': {
-      id: '/admin/mainnet'
-      path: '/admin/mainnet'
-      fullPath: '/admin/mainnet'
-      preLoaderRoute: typeof AdminMainnetRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/admin/gpu': {
       id: '/admin/gpu'
       path: '/admin/gpu'
@@ -2917,13 +2271,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminByokCodesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/marketplace/likeness/': {
-      id: '/marketplace/likeness/'
-      path: '/marketplace/likeness'
-      fullPath: '/marketplace/likeness/'
-      preLoaderRoute: typeof MarketplaceLikenessIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/lab/zai/': {
       id: '/lab/zai/'
       path: '/lab/zai'
@@ -2936,13 +2283,6 @@ declare module '@tanstack/react-router' {
       path: '/dashboard/personas'
       fullPath: '/dashboard/personas/'
       preLoaderRoute: typeof DashboardPersonasIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/adplacements/seeds/': {
-      id: '/adplacements/seeds/'
-      path: '/adplacements/seeds'
-      fullPath: '/adplacements/seeds/'
-      preLoaderRoute: typeof AdplacementsSeedsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wiki/entity/$id': {
@@ -3001,13 +2341,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UniverseIdGalleryRouteImport
       parentRoute: typeof UniverseIdRoute
     }
-    '/universe/$id/deploy-token': {
-      id: '/universe/$id/deploy-token'
-      path: '/deploy-token'
-      fullPath: '/universe/$id/deploy-token'
-      preLoaderRoute: typeof UniverseIdDeployTokenRouteImport
-      parentRoute: typeof UniverseIdRoute
-    }
     '/universe/$id/api': {
       id: '/universe/$id/api'
       path: '/api'
@@ -3029,13 +2362,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UniverseAddressPhysicsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tokens/creator/$address': {
-      id: '/tokens/creator/$address'
-      path: '/tokens/creator/$address'
-      fullPath: '/tokens/creator/$address'
-      preLoaderRoute: typeof TokensCreatorAddressRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/studio/edit/$assetId': {
       id: '/studio/edit/$assetId'
       path: '/studio/edit/$assetId'
@@ -3050,20 +2376,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MarketplacePersonaPersonaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/marketplace/likeness/my-listings': {
-      id: '/marketplace/likeness/my-listings'
-      path: '/marketplace/likeness/my-listings'
-      fullPath: '/marketplace/likeness/my-listings'
-      preLoaderRoute: typeof MarketplaceLikenessMyListingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/marketplace/likeness/$listingId': {
-      id: '/marketplace/likeness/$listingId'
-      path: '/marketplace/likeness/$listingId'
-      fullPath: '/marketplace/likeness/$listingId'
-      preLoaderRoute: typeof MarketplaceLikenessListingIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/lab/zai/diagnostic': {
       id: '/lab/zai/diagnostic'
       path: '/lab/zai/diagnostic'
@@ -3076,20 +2388,6 @@ declare module '@tanstack/react-router' {
       path: '/event/$universe/$event'
       fullPath: '/event/$universe/$event'
       preLoaderRoute: typeof EventUniverseEventRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/adplacements/seeds/new': {
-      id: '/adplacements/seeds/new'
-      path: '/adplacements/seeds/new'
-      fullPath: '/adplacements/seeds/new'
-      preLoaderRoute: typeof AdplacementsSeedsNewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/adplacements/seeds/$seedId': {
-      id: '/adplacements/seeds/$seedId'
-      path: '/adplacements/seeds/$seedId'
-      fullPath: '/adplacements/seeds/$seedId'
-      preLoaderRoute: typeof AdplacementsSeedsSeedIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/universe/$id/world/': {
@@ -3132,7 +2430,6 @@ declare module '@tanstack/react-router' {
 
 interface UniverseIdRouteChildren {
   UniverseIdApiRoute: typeof UniverseIdApiRoute
-  UniverseIdDeployTokenRoute: typeof UniverseIdDeployTokenRoute
   UniverseIdGalleryRoute: typeof UniverseIdGalleryRoute
   UniverseIdGenConfigRoute: typeof UniverseIdGenConfigRoute
   UniverseIdLineageRoute: typeof UniverseIdLineageRoute
@@ -3146,7 +2443,6 @@ interface UniverseIdRouteChildren {
 
 const UniverseIdRouteChildren: UniverseIdRouteChildren = {
   UniverseIdApiRoute: UniverseIdApiRoute,
-  UniverseIdDeployTokenRoute: UniverseIdDeployTokenRoute,
   UniverseIdGalleryRoute: UniverseIdGalleryRoute,
   UniverseIdGenConfigRoute: UniverseIdGenConfigRoute,
   UniverseIdLineageRoute: UniverseIdLineageRoute,
@@ -3166,8 +2462,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ActivityRoute: ActivityRoute,
   AdReferenceRoute: AdReferenceRoute,
-  ArcRoute: ArcRoute,
-  BridgeRoute: BridgeRoute,
   CheckoutRoute: CheckoutRoute,
   CinematicUniverseCreateRoute: CinematicUniverseCreateRoute,
   ComingSoonRoute: ComingSoonRoute,
@@ -3179,7 +2473,6 @@ const rootRouteChildren: RootRouteChildren = {
   DmcaRoute: DmcaRoute,
   DocsRoute: DocsRoute,
   EditorRoute: EditorRoute,
-  FaucetRoute: FaucetRoute,
   GalleryRoute: GalleryRoute,
   GpuStudioRoute: GpuStudioRoute,
   LeaderboardRoute: LeaderboardRoute,
@@ -3199,14 +2492,11 @@ const rootRouteChildren: RootRouteChildren = {
   SandboxRoute: SandboxRoute,
   SearchRoute: SearchRoute,
   SeriesRoute: SeriesRoute,
-  SolanaRoute: SolanaRoute,
   StatusRoute: StatusRoute,
   StoryboardRoute: StoryboardRoute,
   StudioControlledRoute: StudioControlledRoute,
   SubscriptionsRoute: SubscriptionsRoute,
-  SwapRoute: SwapRoute,
   TermsRoute: TermsRoute,
-  TestnetRoute: TestnetRoute,
   UploadRoute: UploadRoute,
   VideosRoute: VideosRoute,
   ViralityRoute: ViralityRoute,
@@ -3216,41 +2506,31 @@ const rootRouteChildren: RootRouteChildren = {
   AdminDashboardRoute: AdminDashboardRoute,
   AdminFeaturedRoute: AdminFeaturedRoute,
   AdminGpuRoute: AdminGpuRoute,
-  AdminMainnetRoute: AdminMainnetRoute,
   AdminMcpUsageRoute: AdminMcpUsageRoute,
   AdminModerationRoute: AdminModerationRoute,
   AdminOpsRoute: AdminOpsRoute,
   AdminPromptsRoute: AdminPromptsRoute,
   AdminResidencyRoute: AdminResidencyRoute,
   AdminUniversesRoute: AdminUniversesRoute,
-  AdplacementsSlotIdRoute: AdplacementsSlotIdRoute,
-  AdplacementsNewRoute: AdplacementsNewRoute,
   AgentsUidRoute: AgentsUidRoute,
   AgentsDashboardRoute: AgentsDashboardRoute,
-  AgentsDiscoverRoute: AgentsDiscoverRoute,
   AgentsRegisterRoute: AgentsRegisterRoute,
   AnalyticsUniverseIdRoute: AnalyticsUniverseIdRoute,
   AnatomyUniverseRoute: AnatomyUniverseRoute,
-  BountiesBountyIdRoute: BountiesBountyIdRoute,
-  BountiesMineRoute: BountiesMineRoute,
-  BrandDashboardRoute: BrandDashboardRoute,
   CanonUniverseIdRoute: CanonUniverseIdRoute,
   CanvasCanvasIdRoute: CanvasCanvasIdRoute,
-  CharactersUniverseIdRoute: CharactersUniverseIdRoute,
   CreateKindRoute: CreateKindRoute,
   CreateLikenessRoute: CreateLikenessRoute,
   CreatePersonaRoute: CreatePersonaRoute,
-  DashboardRevenueRoute: DashboardRevenueRoute,
   EditInpaintRoute: EditInpaintRoute,
   EditOutpaintRoute: EditOutpaintRoute,
   EpisodeIdRoute: EpisodeIdRoute,
   ExtractJobIdRoute: ExtractJobIdRoute,
-  GovernanceUniverseIdRoute: GovernanceUniverseIdRoute,
   LabGptImageRoute: LabGptImageRoute,
   LabVoiceStudioRoute: LabVoiceStudioRoute,
   LineageAssetIdRoute: LineageAssetIdRoute,
   NotebookIdRoute: NotebookIdRoute,
-  OauthSiweRoute: OauthSiweRoute,
+  OauthConnectRoute: OauthConnectRoute,
   OrderIdRoute: OrderIdRoute,
   PlayUniverseIdRoute: PlayUniverseIdRoute,
   ProductIdRoute: ProductIdRoute,
@@ -3262,49 +2542,31 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsApiKeysRoute: SettingsApiKeysRoute,
   SettingsGpuRoute: SettingsGpuRoute,
   SettingsUsageRoute: SettingsUsageRoute,
-  SettingsWalletsRoute: SettingsWalletsRoute,
   ShopUniverseIdRoute: ShopUniverseIdRoute,
   StoryUniverseIdRoute: StoryUniverseIdRoute,
   StudioCharactersRoute: StudioCharactersRoute,
-  TokensAddressRoute: TokensAddressRoute,
-  TokensAlertsRoute: TokensAlertsRoute,
-  TokensHoldersRoute: TokensHoldersRoute,
-  TokensLaunchRoute: TokensLaunchRoute,
-  TokensPortfolioRoute: TokensPortfolioRoute,
-  TokensSwapRoute: TokensSwapRoute,
   TreasuryUniverseIdRoute: TreasuryUniverseIdRoute,
   UniverseIdRoute: UniverseIdRouteWithChildren,
   WikiKindRoute: WikiKindRoute,
   AdminIndexRoute: AdminIndexRoute,
-  AdplacementsIndexRoute: AdplacementsIndexRoute,
   AgentsIndexRoute: AgentsIndexRoute,
-  BountiesIndexRoute: BountiesIndexRoute,
   CanvasIndexRoute: CanvasIndexRoute,
   CreateIndexRoute: CreateIndexRoute,
   DashboardIndexRoute: DashboardIndexRoute,
-  GovernanceIndexRoute: GovernanceIndexRoute,
   NotebookIndexRoute: NotebookIndexRoute,
   SellIndexRoute: SellIndexRoute,
   StudioIndexRoute: StudioIndexRoute,
-  TokensIndexRoute: TokensIndexRoute,
   WikiIndexRoute: WikiIndexRoute,
-  AdplacementsSeedsSeedIdRoute: AdplacementsSeedsSeedIdRoute,
-  AdplacementsSeedsNewRoute: AdplacementsSeedsNewRoute,
   EventUniverseEventRoute: EventUniverseEventRoute,
   LabZaiDiagnosticRoute: LabZaiDiagnosticRoute,
-  MarketplaceLikenessListingIdRoute: MarketplaceLikenessListingIdRoute,
-  MarketplaceLikenessMyListingsRoute: MarketplaceLikenessMyListingsRoute,
   MarketplacePersonaPersonaIdRoute: MarketplacePersonaPersonaIdRoute,
   StudioEditAssetIdRoute: StudioEditAssetIdRoute,
-  TokensCreatorAddressRoute: TokensCreatorAddressRoute,
   UniverseAddressPhysicsRoute: UniverseAddressPhysicsRoute,
   UniverseAddressPollsRoute: UniverseAddressPollsRoute,
   WikiCharacterIdRoute: WikiCharacterIdRoute,
   WikiEntityIdRoute: WikiEntityIdRoute,
-  AdplacementsSeedsIndexRoute: AdplacementsSeedsIndexRoute,
   DashboardPersonasIndexRoute: DashboardPersonasIndexRoute,
   LabZaiIndexRoute: LabZaiIndexRoute,
-  MarketplaceLikenessIndexRoute: MarketplaceLikenessIndexRoute,
   DashboardPersonasPersonaIdEditRoute: DashboardPersonasPersonaIdEditRoute,
   LabZaiVideoJobIdRoute: LabZaiVideoJobIdRoute,
 }

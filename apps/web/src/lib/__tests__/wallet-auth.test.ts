@@ -6,8 +6,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   getAuthEmail,
-  getAuthProvider,
-  getAuthSolanaAddress,
+  getAuthPhone,
   getSiweAddress,
   getSiweToken,
   hasSession,
@@ -15,23 +14,18 @@ import {
 
 beforeEach(() => localStorage.clear());
 
-describe('getSiweAddress / getAuthSolanaAddress / getAuthEmail / getAuthProvider', () => {
+describe('getSiweAddress / getAuthEmail', () => {
   it('return null when unset', () => {
     expect(getSiweAddress()).toBeNull();
-    expect(getAuthSolanaAddress()).toBeNull();
     expect(getAuthEmail()).toBeNull();
-    expect(getAuthProvider()).toBeNull();
+    expect(getAuthPhone()).toBeNull();
   });
 
   it('return the stored values', () => {
     localStorage.setItem('siwe-address', '0xabc');
-    localStorage.setItem('circle-solana-address', 'SoLaNa123');
     localStorage.setItem('circle-email', 'a@b.com');
-    localStorage.setItem('auth-provider', 'circle');
     expect(getSiweAddress()).toBe('0xabc');
-    expect(getAuthSolanaAddress()).toBe('SoLaNa123');
     expect(getAuthEmail()).toBe('a@b.com');
-    expect(getAuthProvider()).toBe('circle');
   });
 });
 

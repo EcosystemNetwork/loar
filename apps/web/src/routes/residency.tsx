@@ -106,7 +106,7 @@ function ResidencyPage() {
             disabled={!isAuthenticated}
             className="px-4 py-2 rounded bg-primary text-primary-foreground text-sm disabled:opacity-50"
           >
-            {isAuthenticated ? 'Apply to the residency' : 'Connect wallet to apply'}
+            {isAuthenticated ? 'Apply to the residency' : 'Sign in to apply'}
           </button>
         ) : (
           <ApplyForm

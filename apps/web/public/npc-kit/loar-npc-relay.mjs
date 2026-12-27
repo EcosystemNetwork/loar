@@ -35,6 +35,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const MAX_BODY = 64_000;
+/** A microphone recording of about a minute, as base64. */
+const MAX_AUDIO_BODY = 1_400_000;
 const MAX_HISTORY = 20;
 
 /**
@@ -44,6 +46,7 @@ const MAX_HISTORY = 20;
  * @param {string[]} options.characters the only characters players may talk to
  * @param {string} [options.storyPoint] where in the story they are; default: the latest episode
  * @param {{modelId: string, voiceId: string}} [options.voice] default: the voice picked on LOAR
+ * @param {string} [options.listenWith] speech-to-text model; default: the fastest your LOAR account can use
  * @param {object[] | Record<string, object[]>} [options.actions] what characters can do, for all of them or by id
  * @param {number} [options.suggestions] also suggest 1 to 4 things the player could say
  * @param {string} [options.language] default for players whose game sends none
@@ -63,6 +66,7 @@ export function createRelay(options) {
     characters,
     storyPoint,
     voice,
+    listenWith,
     actions,
     suggestions,
     language,
@@ -103,6 +107,35 @@ export function createRelay(options) {
   const json = (status, body) => Response.json(body, { status, headers: cors });
   const refuse = (status, error) => json(status, { error });
 
+  /** Write down what a player said, for browsers that can't. */
+  async function hear(request, ip, body) {
+    const { audio, mimeType } = body ?? {};
+    if (typeof audio !== 'string' || !audio || !/^audio\/[a-z0-9.+-]+$/.test(mimeType ?? '')) {
+      return refuse(400, 'Send a recording');
+    }
+    const ctx = context ? await context(request) : {};
+    if (!ctx) return refuse(401, 'Not signed in');
+    // Counted apart from `talk`: a spoken line is one of each.
+    if (overLimit(`hear:${ctx.player ?? ip}`, perPlayerPerMinute, 60_000)) {
+      return refuse(429, 'Slow down');
+    }
+    if (overLimit('hear-all', perHour, 3_600_000)) return refuse(503, 'Busy, try again later');
+    try {
+      const res = await fetchImpl(`${base}/hear`, {
+        method: 'POST',
+        headers: { ...auth, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ audioBase64: audio, mimeType, modelId: listenWith }),
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (res.ok) return json(200, { text: (await res.json()).text });
+      console.error(`[loar-npc] LOAR answered ${res.status}:`, (await res.text()).slice(0, 500));
+      return refuse(res.status === 429 ? 503 : 502, 'Could not listen');
+    } catch (err) {
+      console.error('[loar-npc] LOAR could not be reached:', err.message);
+      return refuse(502, 'Could not listen');
+    }
+  }
+
   return async function relay(request, ip = 'unknown') {
     const { pathname, searchParams } = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
@@ -127,15 +160,19 @@ export function createRelay(options) {
       });
     }
 
-    if (request.method !== 'POST' || !pathname.endsWith('/talk')) return refuse(404, 'Not found');
+    const hearing = pathname.endsWith('/hear');
+    if (request.method !== 'POST' || !(hearing || pathname.endsWith('/talk'))) {
+      return refuse(404, 'Not found');
+    }
     const raw = await request.text();
-    if (raw.length > MAX_BODY) return refuse(413, 'Too long');
+    if (raw.length > (hearing ? MAX_AUDIO_BODY : MAX_BODY)) return refuse(413, 'Too long');
     let body;
     try {
       body = JSON.parse(raw);
     } catch {
       return refuse(400, 'Send JSON');
     }
+    if (hearing) return hear(request, ip, body);
     const characterId = body?.characterId || characters[0];
     const message = typeof body?.message === 'string' ? body.message.trim().slice(0, 1000) : '';
     if (!allowed.has(characterId)) return refuse(404, 'Unknown character');
@@ -231,7 +268,7 @@ export function serve(relay, port) {
       let size = 0;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > MAX_BODY * 4) return void res.writeHead(413).end();
+        if (size > MAX_AUDIO_BODY) return void res.writeHead(413).end();
         chunks.push(chunk);
       }
       const answer = await relay(
@@ -266,6 +303,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         characters: (env.LOAR_CHARACTERS ?? '').split(',').filter(Boolean),
         storyPoint: env.LOAR_STORY_POINT || undefined,
         voice: modelId && voiceId ? { modelId, voiceId } : undefined,
+        listenWith: env.LOAR_LISTEN_WITH || undefined,
         speak: env.LOAR_SPEAK !== '0',
         suggestions: Number(env.LOAR_SUGGESTIONS) || undefined,
         language: env.LOAR_LANGUAGE || undefined,

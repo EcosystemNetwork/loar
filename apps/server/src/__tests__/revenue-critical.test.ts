@@ -32,7 +32,6 @@ describe('marketplace router', () => {
     await expect(
       caller.marketplace.submit({
         universeId: 'u1',
-        universeToken: '0x1234567890abcdef1234567890abcdef12345678',
         submissionType: 'CHARACTER',
         title: 'New character',
         description: 'A test character submission for canon voting',
@@ -57,23 +56,11 @@ describe('marketplace router', () => {
     await expect(caller.marketplace.mySubmissions()).rejects.toThrow(TRPCError);
   });
 
-  it('licenseCanon rejects a zero fee', async () => {
-    const caller = createAuthCaller();
-    await expect(
-      caller.marketplace.licenseCanon({
-        submissionId: 'sub1',
-        fee: '0',
-        txHash: '0xabc',
-      })
-    ).rejects.toThrow(/greater than zero/i);
-  });
-
   it('submit validates input schema', async () => {
     const caller = createAuthCaller();
     await expect(
       caller.marketplace.submit({
         universeId: 'u1',
-        universeToken: '0x1234567890abcdef1234567890abcdef12345678',
         submissionType: 'CHARACTER',
         title: '',
         description: 'short',
@@ -116,8 +103,6 @@ describe('subscriptions router', () => {
         universeId: 'u1',
         tier: 'BASIC',
         months: 1,
-        txHash: '0xabc',
-        amount: '10',
       })
     ).rejects.toThrow(TRPCError);
   });
@@ -128,7 +113,7 @@ describe('subscriptions router', () => {
       caller.subscriptions.configureTier({
         universeId: 'u1',
         tier: 'BASIC',
-        pricePerMonth: '5',
+        pricePerMonth: '0',
       })
     ).rejects.toThrow(TRPCError);
   });
@@ -238,39 +223,6 @@ describe('analytics router', () => {
 // ---------------------------------------------------------------------------
 // ads
 // ---------------------------------------------------------------------------
-describe('ads router', () => {
-  it('getSlotsByUniverse is public', async () => {
-    const caller = createPublicCaller();
-    const result = await caller.ads.getSlotsByUniverse({ universeId: 'test-universe' });
-    expect(Array.isArray(result)).toBe(true);
-  });
-
-  it('getSponsorships is public', async () => {
-    const caller = createPublicCaller();
-    const result = await caller.ads.getSponsorships({ universeId: 'test-universe' });
-    expect(Array.isArray(result)).toBe(true);
-  });
-
-  it('createSlot rejects unauthenticated callers', async () => {
-    const caller = createPublicCaller();
-    await expect(
-      caller.ads.createSlot({
-        universeId: 'u1',
-        placementType: 'BILLBOARD',
-        minBid: '100',
-        episodes: 5,
-        description: 'Prime placement',
-      })
-    ).rejects.toThrow(TRPCError);
-  });
-
-  it('mySponsorships rejects unauthenticated callers', async () => {
-    const caller = createPublicCaller();
-    await expect(caller.ads.mySponsorships()).rejects.toThrow(TRPCError);
-  });
-});
-
-// ---------------------------------------------------------------------------
 // credits — admin-only route enforcement
 // ---------------------------------------------------------------------------
 describe('credits admin authorization', () => {
@@ -334,34 +286,6 @@ describe('credits card purchase verification', () => {
 });
 
 // ---------------------------------------------------------------------------
-// credits — ETH purchase rejects when RPC verification fails
-// ---------------------------------------------------------------------------
-describe('credits ETH purchase verification', () => {
-  it('purchaseWithFiat with eth rejects when on-chain tx cannot be verified', async () => {
-    const caller = createAuthCaller();
-    await expect(
-      caller.credits.purchaseWithFiat({
-        packageId: 'starter',
-        paymentMethod: 'eth',
-        paymentRef: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
-      })
-    ).rejects.toThrow(); // RPC not available in tests → tx not found
-  });
-
-  it('purchaseWithFiat with eth rejects for Sepolia when RPC is unavailable', async () => {
-    const caller = createAuthCaller();
-    await expect(
-      caller.credits.purchaseWithFiat({
-        packageId: 'starter',
-        paymentMethod: 'eth',
-        paymentRef: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
-        chainId: 11155111, // Ethereum Sepolia
-      })
-    ).rejects.toThrow();
-  });
-});
-
-// ---------------------------------------------------------------------------
 // universeTreasury — duplicate funding rejection
 // ---------------------------------------------------------------------------
 describe('universeTreasury duplicate funding', () => {
@@ -375,8 +299,8 @@ describe('universeTreasury duplicate funding', () => {
     const input = {
       universeId: 'u1',
       packageId: 'starter',
-      paymentMethod: 'eth' as const,
-      paymentRef: '0xsame_tx_hash',
+      paymentMethod: 'card' as const,
+      paymentRef: 'pi_same',
     };
 
     // Both calls rejected at admin check (isUniverseAdmin mock returns false)
@@ -387,22 +311,6 @@ describe('universeTreasury duplicate funding', () => {
     await expect(caller.universeTreasury.fundPool(input)).rejects.toThrow(
       'Only the universe admin can fund'
     );
-  });
-});
-
-// ---------------------------------------------------------------------------
-// credits — purchaseWithLoar auth enforcement
-// ---------------------------------------------------------------------------
-describe('credits purchaseWithLoar', () => {
-  it('rejects unauthenticated callers', async () => {
-    const caller = createPublicCaller();
-    await expect(
-      caller.credits.purchaseWithLoar({
-        packageId: 'starter',
-        txHash: '0xabc',
-        loarAmount: '1000000000000000000',
-      })
-    ).rejects.toThrow(TRPCError);
   });
 });
 
@@ -424,8 +332,8 @@ describe('universeTreasury router', () => {
       caller.universeTreasury.fundPool({
         universeId: 'u1',
         packageId: 'starter',
-        paymentMethod: 'eth',
-        paymentRef: '0xabc',
+        paymentMethod: 'card',
+        paymentRef: 'pi_abc',
       })
     ).rejects.toThrow(TRPCError);
   });
@@ -436,22 +344,8 @@ describe('universeTreasury router', () => {
       caller.universeTreasury.fundPool({
         universeId: 'u1',
         packageId: 'starter',
-        paymentMethod: 'eth',
-        paymentRef: '0xabc',
-      })
-    ).rejects.toThrow('Only the universe admin can fund');
-  });
-
-  it('fundPool accepts chainId parameter', async () => {
-    const caller = createAuthCaller();
-    // Still rejected by isUniverseAdmin, but validates chainId is accepted in schema
-    await expect(
-      caller.universeTreasury.fundPool({
-        universeId: 'u1',
-        packageId: 'starter',
-        paymentMethod: 'eth',
-        paymentRef: '0xabc',
-        chainId: 11155111, // Ethereum Sepolia
+        paymentMethod: 'card',
+        paymentRef: 'pi_abc',
       })
     ).rejects.toThrow('Only the universe admin can fund');
   });
@@ -498,44 +392,6 @@ describe('universeTreasury router', () => {
         credits: 50,
       })
     ).rejects.toThrow('Only the universe admin can allocate');
-  });
-
-  it('depositRevenue rejects unauthenticated callers', async () => {
-    const caller = createPublicCaller();
-    await expect(
-      caller.universeTreasury.depositRevenue({
-        universeId: 'u1',
-        amountEth: '0.1',
-        txHash: '0xabc',
-        source: 'nft_sales',
-      })
-    ).rejects.toThrow(TRPCError);
-  });
-
-  it('depositRevenue rejects authenticated non-admin callers', async () => {
-    const caller = createAuthCaller();
-    await expect(
-      caller.universeTreasury.depositRevenue({
-        universeId: 'u1',
-        amountEth: '0.1',
-        txHash: '0xabc',
-        source: 'nft_sales',
-      })
-    ).rejects.toThrow(); // FORBIDDEN from isUniverseAdmin check
-  });
-
-  it('depositRevenue accepts chainId parameter', async () => {
-    const caller = createAuthCaller();
-    // Rejected by isUniverseAdmin, but validates chainId is accepted in schema
-    await expect(
-      caller.universeTreasury.depositRevenue({
-        universeId: 'u1',
-        amountEth: '0.1',
-        txHash: '0xabc',
-        source: 'nft_sales',
-        chainId: 11155111, // Ethereum Sepolia
-      })
-    ).rejects.toThrow();
   });
 
   it('getPoolHistory rejects unauthenticated callers', async () => {

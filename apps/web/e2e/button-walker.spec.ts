@@ -26,18 +26,7 @@ import { test, expect, injectMockSession, PUBLIC_ROUTES, PROTECTED_ROUTES } from
 import type { Page, ConsoleMessage } from '@playwright/test';
 
 const ROUTES_TO_WALK = Array.from(
-  new Set<string>([
-    ...PUBLIC_ROUTES,
-    ...PROTECTED_ROUTES,
-    '/leaderboard',
-    '/faucet',
-    '/bridge',
-    '/marketplace/likeness',
-    '/dashboard/personas',
-    '/dashboard/revenue',
-    '/governance',
-    '/canon',
-  ])
+  new Set<string>([...PUBLIC_ROUTES, ...PROTECTED_ROUTES, '/leaderboard', '/dashboard/personas'])
 );
 
 const IGNORED_CONSOLE_PATTERNS = [
@@ -45,15 +34,10 @@ const IGNORED_CONSOLE_PATTERNS = [
   /net::ERR_/i,
   /ResizeObserver/i,
   /Download the React DevTools/i,
-  /\[wagmi\]/i,
   /WebSocket connection/i,
   /401 \(Unauthorized\)/i,
   /403 \(Forbidden\)/i,
   /CORS/i,
-  /MetaMask/i,
-  /injected wallet/i,
-  /coinbase wallet/i,
-  /WalletConnect/i,
 ];
 
 function shouldIgnore(text: string): boolean {

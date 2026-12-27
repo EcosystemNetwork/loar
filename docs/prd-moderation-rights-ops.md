@@ -1,5 +1,7 @@
 # PRD: Minimum Viable Rights, Moderation, and Abuse Ops
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 > Status: Implemented (testnet); DMCA schema + statutory-element hardening tracked in audit-fix backlog
 > Date: 2026-03-28 (drafted), 2026-04-18 (rollout status updated)
 > Priority: Testnet survival gate — required before public invite
@@ -543,7 +545,7 @@ Email env var: `ABUSE_EMAIL` (platform team), `TRANSACTIONAL_EMAIL_FROM`.
 - [x] Transactional email on content status changes (creator-facing) — wired via [apps/server/src/lib/dmca-email.ts](../apps/server/src/lib/dmca-email.ts)
 - [x] Abuse team email on new takedown receipt — wired via [apps/server/src/lib/dmca-email.ts](../apps/server/src/lib/dmca-email.ts)
 
-### Phase 4 — Backlog (tracked in [audit-fix-tracker.md](./audit-fix-tracker.md))
+### Phase 4 — Backlog
 
 - [ ] DMCA schema hardening: missing 3 §512(c)(3) statutory elements (audit M-1, medium-high legal risk)
 - [ ] Distributed rate limit for `POST /api/takedown` (currently in-memory; audit M-2)

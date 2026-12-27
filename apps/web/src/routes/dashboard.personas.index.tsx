@@ -2,10 +2,8 @@
  * /dashboard/personas — Manage Personas.
  *
  * Lists the caller's personas with their moderation status, version count,
- * and quick actions: open detail, edit (creates a new version), list for
- * sale (jumps into the existing likenessMarketplace listing flow).
+ * and quick actions: open detail, edit (creates a new version).
  */
-import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -17,14 +15,12 @@ import {
   CheckCircle2,
   Pencil,
   ExternalLink,
-  Tag,
 } from 'lucide-react';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { trpcClient } from '@/utils/trpc';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ListPersonaForSaleDialog } from '@/components/likeness-marketplace/ListPersonaForSaleDialog';
 import { SignInPrompt } from '@/components/SignInPrompt';
 import { EmptyState } from '@/components/states';
 
@@ -43,16 +39,9 @@ interface PersonaMetadataShape {
 
 function DashboardPersonasPage() {
   const { isAuthenticated, address } = useWalletAuth();
-  const [listDialogFor, setListDialogFor] = useState<null | {
-    id: string;
-    name: string;
-    description?: string | null;
-    imageUrl?: string | null;
-    metadata: Record<string, unknown>;
-  }>(null);
 
   const personas = useQuery({
-    // M10: bucket by wallet so a previous user's personas are never shown
+    // M10: bucket by account so a previous user's personas are never shown
     // to the next signed-in user from cache.
     queryKey: ['persona', 'mine', address ?? 'anonymous'],
     queryFn: () => trpcClient.persona.listMine.query(),
@@ -72,9 +61,7 @@ function DashboardPersonasPage() {
       <div className="mb-6 flex items-end justify-between">
         <div>
           <h1 className="text-3xl font-bold">My Personas</h1>
-          <p className="mt-1 text-muted-foreground">
-            Bundles of voice + looks + 3D + personality that you can sell, lease, or license.
-          </p>
+          <p className="mt-1 text-muted-foreground">Bundles of voice, looks, 3D and personality.</p>
         </div>
         <Button asChild>
           <Link to="/create/persona">
@@ -95,7 +82,7 @@ function DashboardPersonasPage() {
         <EmptyState
           icon={UserCircle2}
           title="No personas yet"
-          description="Bundle a voice, likeness, 3D model and personality into one sellable identity."
+          description="Bundle a voice, likeness, 3D model and personality into one identity."
           actions={
             <Button asChild>
               <Link to="/create/persona">Create your first persona</Link>
@@ -151,38 +138,12 @@ function DashboardPersonasPage() {
                         Edit
                       </Link>
                     </Button>
-                    {meta.moderationStatus !== 'pending_review' &&
-                      meta.moderationStatus !== 'rejected' && (
-                        <Button
-                          size="sm"
-                          onClick={() =>
-                            setListDialogFor({
-                              id: p.id,
-                              name: p.name,
-                              description: p.description,
-                              imageUrl: p.imageUrl,
-                              metadata: p.metadata,
-                            })
-                          }
-                        >
-                          <Tag className="mr-1 h-3.5 w-3.5" />
-                          List
-                        </Button>
-                      )}
                   </div>
                 </CardContent>
               </Card>
             );
           })}
         </div>
-      )}
-
-      {listDialogFor && (
-        <ListPersonaForSaleDialog
-          persona={listDialogFor}
-          onClose={() => setListDialogFor(null)}
-          onSuccess={() => setListDialogFor(null)}
-        />
       )}
     </div>
   );

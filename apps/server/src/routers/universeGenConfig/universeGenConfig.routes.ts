@@ -9,7 +9,7 @@ import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 import { universeGenConfigSchema } from './universeGenConfig.types';
 import { getVisibleModels } from '../../services/video-models';
 
@@ -105,14 +105,12 @@ export const universeGenConfigRouter = router({
       }
 
       if (config.accessType === 'HOLDERS') {
-        // Token balance check is done client-side (on-chain read).
-        // Server returns the requirement so the client can validate.
-        return {
-          hasAccess: null, // client must verify on-chain
-          reason: 'Token holder check required',
-          requiredTokenBalance: config.requiredTokenBalance || 1,
-          universeAddress: config.universeAddress,
-        };
+        // Set back when universes had tokens. Nobody can prove they hold one
+        // now, so this stays closed until the owner picks another setting.
+        const isAdmin = await isUniverseAdmin(input.universeId, ctx.user.uid);
+        return isAdmin
+          ? { hasAccess: true, reason: 'Universe admin' }
+          : { hasAccess: false, reason: 'Generation is limited to the universe owner' };
       }
 
       return { hasAccess: true, reason: 'Unknown access type — defaulting to public' };

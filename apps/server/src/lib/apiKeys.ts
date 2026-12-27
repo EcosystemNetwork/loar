@@ -29,7 +29,6 @@ export const API_KEY_SCOPES = {
   // Account administration — never implied by a read-only key
   'apiKeys.manage': 'Create, list, and revoke API keys',
   'credits.spend': 'Spend credits',
-  'ens.claim': 'Claim ENS agent subnames',
 
   // Write — creation
   'entities.create': 'Create entities',
@@ -59,27 +58,11 @@ export const API_KEY_SCOPES = {
   // access, and change the universe's API settings.
   'universes.manage':
     'Review submissions, publish canon and manage API access for universes you run',
-  // Buy universe licenses and report royalties. LOAR never moves funds for
-  // this: the key holder pays on-chain from their own wallet and passes the
-  // txHash, which the server verifies against the offer price.
-  'universes.license':
-    'Buy universe licenses and report royalties (you pay on-chain from your wallet)',
+  'universes.license': 'Take up universe license offers',
 
-  // Payments — moves USDC out of the PLATFORM signer on Arc (arc.pay).
-  // Never granted to self-registered agent keys; agents pay from their own
-  // wallet over x402 instead.
-  'payments.arc': 'Send USDC on Arc from the platform signer',
-
-  // On-chain token swaps from the caller's wallet. Not part of the default
-  // hosted MCP key. mcp_server still inherits it.
-  'payments.swap': 'Execute on-chain token swaps',
-
-  // Headless studio for an external generation pipeline. Does not mint tokens.
+  // Headless studio for an external generation pipeline.
   // See docs/pipeline-integration.md.
   'pipeline.studio': 'Create off-chain universes, canon, scenes, and register assets',
-
-  // Spend the caller's custodial Arc USDC ledger. Does not spend the platform wallet.
-  'arc.pay': 'Send Arc USDC from the caller custodial balance',
 
   // MCP relay meta-scope — inherits all non-admin scopes. Keys with this
   // scope are treated as MCP servers relaying on behalf of an end-user.
@@ -92,14 +75,8 @@ export const API_KEY_SCOPES = {
 
 export type ApiKeyScope = keyof typeof API_KEY_SCOPES;
 
-/**
- * Scopes granted to a key minted by headless agent self-registration
- * (POST /api/agents/register). Everything an agent needs to build in LOAR;
- * nothing that spends platform funds or relays for other users. Generation
- * is still gated by the caller's own credit balance, and agent accounts get
- * no signup grant.
- */
-export const AGENT_SELF_REGISTER_SCOPES: ApiKeyScope[] = [
+/** Everything an agent needs to build in LOAR. Nothing that relays for other users. */
+export const CREATIVE_SCOPES: ApiKeyScope[] = [
   'entities.read',
   'universes.read',
   'marketplace.read',
@@ -123,21 +100,18 @@ export const AGENT_SELF_REGISTER_SCOPES: ApiKeyScope[] = [
 /**
  * Permissions minted for a hosted MCP connector (OAuth at mcp.loar.fun).
  * This is the creative surface: reads, entity writes, generation, canon
- * submit, and collab proposals. It does not include payments, swaps,
+ * submit, and collab proposals. It does not include
  * marketplace listing, key minting, or the mcp_server meta-scope.
  */
-export const MCP_HOSTED_DEFAULT_SCOPES: ApiKeyScope[] = [...AGENT_SELF_REGISTER_SCOPES];
+export const MCP_HOSTED_DEFAULT_SCOPES: ApiKeyScope[] = [...CREATIVE_SCOPES];
 
 /**
  * Added only when the OAuth token includes the explicit `mcp_privileged` scope.
- * Money-moving and listing tools stay off the default hosted connector.
+ * Listing and key-minting tools stay off the default hosted connector.
  */
 export const MCP_HOSTED_PRIVILEGED_SCOPES: ApiKeyScope[] = [
   'marketplace.list',
-  'payments.arc',
-  'payments.swap',
   'apiKeys.manage',
-  'ens.claim',
   'universes.license',
 ];
 

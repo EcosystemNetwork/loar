@@ -9,7 +9,7 @@
  * No silent fallback — on failure this throws. Callers decide whether to retry
  * or skip the scene; writing an ephemeral URL on-chain is never correct.
  */
-import { keccak256, toBytes } from 'viem';
+import { hashText } from '../../apps/server/src/lib/account-id';
 
 const PINATA_ENDPOINT = 'https://api.pinata.cloud/pinning/pinFileToIPFS';
 
@@ -89,7 +89,7 @@ export async function rehostVideoToPinata(
   return {
     url,
     cid: IpfsHash,
-    contentHash: keccak256(toBytes(url)),
+    contentHash: hashText(url),
     size: buffer.length,
   };
 }

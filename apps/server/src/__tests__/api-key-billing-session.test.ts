@@ -57,11 +57,6 @@ describe('API keys cannot reach billing or account management', () => {
         paymentRef: 'pi_test',
       })
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(
-      caller.credits.purchaseWithBalance({ packageId: 'starter' })
-    ).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-    });
   });
 
   it('rejects team, treasury, and agent mutations from an API key', async () => {

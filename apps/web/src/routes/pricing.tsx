@@ -6,23 +6,11 @@
  */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
 import { useWalletAuth } from '@/lib/wallet-auth';
-import { useChainId } from 'wagmi';
-import { getEvmAddresses, isZeroAddress } from '@/configs/addresses';
 import { Button } from '@/components/ui/button';
-import {
-  Check,
-  Zap,
-  Crown,
-  Rocket,
-  Building2,
-  Loader2,
-  ArrowRight,
-  Sparkles,
-  Coins,
-} from 'lucide-react';
+import { Check, Zap, Crown, Rocket, Building2, Loader2, ArrowRight, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { ErrorState } from '@/components/states';
 import { pageHead } from '@/lib/page-head';
@@ -52,25 +40,9 @@ const tierButton = (popular: boolean) =>
     : 'border border-border bg-transparent hover:bg-muted text-foreground';
 const TIER_BADGE = 'bg-muted text-foreground/80';
 
-// ERC20 ABI fragment for transfer
-const ERC20_TRANSFER_ABI = [
-  {
-    name: 'transfer',
-    type: 'function',
-    stateMutability: 'nonpayable',
-    inputs: [
-      { name: 'to', type: 'address' },
-      { name: 'amount', type: 'uint256' },
-    ],
-    outputs: [{ name: '', type: 'bool' }],
-  },
-] as const;
-
 function PricingPage() {
   const navigate = useNavigate();
   const { isAuthenticated, sessionReady } = useWalletAuth();
-  const walletChainId = useChainId();
-  const queryClient = useQueryClient();
   const [billing, setBilling] = useState<'monthly' | 'annual'>('monthly');
   const [subscribingTier, setSubscribingTier] = useState<string | null>(null);
   const [buyingPack, setBuyingPack] = useState<string | null>(null);
@@ -103,83 +75,6 @@ function PricingPage() {
     queryKey: ['my-subscription'],
     queryFn: () => trpcClient.platformSubscriptions.getMySubscription.query(),
     enabled: isAuthenticated,
-  });
-
-  const subscribeMutation = useMutation({
-    mutationFn: async (tierId: string) => {
-      const tier = (tiers ?? []).find((t: any) => t.id === tierId);
-      if (!tier) throw new Error('Tier not found');
-
-      const loarTokens = billing === 'annual' ? tier.annualLoarTokens : tier.monthlyLoarTokens;
-      const totalLoarForPeriod = billing === 'annual' ? loarTokens * 12 : loarTokens;
-
-      // WEB-6: don't act on localStorage-only auth — require /auth/me OK.
-      if (!sessionReady) throw new Error('Session still validating, please retry');
-      if (!isAuthenticated) throw new Error('Not signed in');
-
-      // Dynamically import viem for encoding
-      const { encodeFunctionData, parseUnits: pu } = await import('viem');
-
-      const chainId = walletChainId || Number(import.meta.env.VITE_CHAIN_ID ?? 11155111);
-      const loarAddress = getEvmAddresses(chainId)?.loarToken;
-      const treasuryAddress = import.meta.env.VITE_TREASURY_ADDRESS as `0x${string}` | undefined;
-      if (!loarAddress || isZeroAddress(loarAddress)) {
-        throw new Error(`$LOAR token not deployed on chain ${chainId}`);
-      }
-      if (!treasuryAddress) {
-        throw new Error('Treasury address not configured');
-      }
-
-      // Encode ERC20 transfer call
-      const data = encodeFunctionData({
-        abi: ERC20_TRANSFER_ABI,
-        functionName: 'transfer',
-        args: [treasuryAddress, pu(totalLoarForPeriod.toString(), 18)],
-      });
-
-      // Send the ERC20 transfer via server-proxied Circle wallet
-      const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3000';
-      const txRes = await fetch(`${SERVER_URL}/api/tx/write`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          address: loarAddress,
-          abi: ERC20_TRANSFER_ABI,
-          functionName: 'transfer',
-          args: [treasuryAddress, pu(totalLoarForPeriod.toString(), 18).toString()],
-          chainId,
-        }),
-      });
-
-      if (!txRes.ok) {
-        const errData = await txRes.json().catch(() => ({ error: 'Transaction failed' }));
-        throw new Error(errData.error || 'Transaction failed');
-      }
-
-      const { txHash } = await txRes.json();
-
-      // Verify on server + create subscription
-      return trpcClient.platformSubscriptions.subscribeWithLoar.mutate({
-        tierId: tierId as any,
-        billing,
-        txHash,
-        loarAmount: pu(totalLoarForPeriod.toString(), 18).toString(),
-        chainId,
-      });
-    },
-    onSuccess: (data) => {
-      toast.success(
-        `Subscribed to ${data.tierName}! ${data.creditsIssued.toLocaleString()} credits added.`
-      );
-      queryClient.invalidateQueries({ queryKey: ['my-subscription'] });
-      queryClient.invalidateQueries({ queryKey: ['credit-balance'] });
-      setSubscribingTier(null);
-    },
-    onError: (err: any) => {
-      toast.error(err.message ?? 'Subscription failed');
-      setSubscribingTier(null);
-    },
   });
 
   const requireSignIn = () => {
@@ -250,8 +145,6 @@ function PricingPage() {
     },
   });
 
-  const loarPayable = Boolean(import.meta.env.VITE_TREASURY_ADDRESS);
-
   const handleSubscribe = async (tierId: string) => {
     if (!sessionReady) return;
     if (!isAuthenticated) {
@@ -262,17 +155,12 @@ function PricingPage() {
       portalMutation.mutate();
       return;
     }
-    if (stripeReady) {
-      setSubscribingTier(tierId);
-      checkoutMutation.mutate(tierId);
-      return;
-    }
-    if (!loarPayable) {
+    if (!stripeReady) {
       toast.error('Card checkout is not configured yet.');
       return;
     }
     setSubscribingTier(tierId);
-    subscribeMutation.mutate(tierId);
+    checkoutMutation.mutate(tierId);
   };
 
   const handleBuyPack = (packageId: string) => {
@@ -351,9 +239,6 @@ function PricingPage() {
               const isCurrent = currentTierId === tier.id;
               const price = billing === 'annual' ? tier.annualPriceUsd : tier.monthlyPriceUsd;
               const originalPrice = billing === 'annual' ? tier.monthlyPriceUsd : null;
-              const loarTokens =
-                billing === 'annual' ? tier.annualLoarTokens : tier.monthlyLoarTokens;
-              const totalLoar = billing === 'annual' ? loarTokens * 12 : loarTokens;
               const borderColor = tierBorder(!!isPopular);
               const isSubscribing = subscribingTier === tier.id;
 
@@ -404,13 +289,6 @@ function PricingPage() {
                       <span className="text-4xl font-bold">${price}</span>
                     </div>
                     <span className="text-xs text-muted-foreground">/month</span>
-                    <div className="flex items-center gap-1.5 mt-2">
-                      <Coins className="h-3.5 w-3.5 text-primary" />
-                      <span className="text-xs text-primary font-medium">
-                        {totalLoar.toLocaleString()} $LOAR
-                        {billing === 'annual' ? '/yr' : '/mo'}
-                      </span>
-                    </div>
                   </div>
 
                   {/* CTA */}
@@ -441,10 +319,9 @@ function PricingPage() {
                         onClick={() => handleSubscribe(tier.id)}
                         disabled={
                           isSubscribing ||
-                          subscribeMutation.isPending ||
                           checkoutMutation.isPending ||
                           portalMutation.isPending ||
-                          (!stripeReady && !loarPayable && !hasCardPlan)
+                          (!stripeReady && !hasCardPlan)
                         }
                         className={`w-full py-2.5 px-4 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-2 disabled:opacity-50 ${tierButton(!!isPopular)}`}
                       >
@@ -461,12 +338,6 @@ function PricingPage() {
                         ) : stripeReady ? (
                           <>
                             Subscribe
-                            <ArrowRight className="h-3.5 w-3.5" />
-                          </>
-                        ) : loarPayable ? (
-                          <>
-                            <Coins className="h-3.5 w-3.5" />
-                            Pay with $LOAR
                             <ArrowRight className="h-3.5 w-3.5" />
                           </>
                         ) : (

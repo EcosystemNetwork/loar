@@ -36,7 +36,7 @@ vi.mock('../services/credits', async (original) => ({
   withReservation: async (_: unknown, run: () => Promise<{ result: unknown }>) =>
     (await run()).result,
 }));
-vi.unmock('../lib/safe-admin');
+vi.unmock('../lib/universe-admin');
 vi.mock('../services/platformConfig', async (original) => ({
   ...(await original<object>()),
   isShowrunnerEnabled: async () => h.on,

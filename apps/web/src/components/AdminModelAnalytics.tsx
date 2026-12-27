@@ -1,7 +1,7 @@
 /**
  * AdminModelAnalytics — Model cost, margin, and usage analytics panel.
  *
- * Shows per-model costs, 30% margin tracking, $LOAR token economics,
+ * Shows per-model costs, 30% margin tracking, credit economics,
  * and model enable/disable controls. Designed to be embedded in the admin toolbar.
  */
 import { useState } from 'react';
@@ -150,7 +150,7 @@ export function AdminModelAnalytics() {
               </div>
             </div>
             <div className="bg-card rounded p-2">
-              <div className="text-muted-foreground">$LOAR Charged</div>
+              <div className="text-muted-foreground">Credits charged</div>
               <div className="text-violet-400 font-mono font-bold">
                 {a.financials.totalCreditsCharged.toLocaleString()}
               </div>
@@ -184,7 +184,7 @@ export function AdminModelAnalytics() {
                       <th className="text-right px-1">Cost</th>
                       <th className="text-right px-1">Revenue</th>
                       <th className="text-right px-1">Margin</th>
-                      <th className="text-right px-1">$LOAR</th>
+                      <th className="text-right px-1">Credits</th>
                       <th className="text-right pl-1">Avg ms</th>
                     </tr>
                   </thead>
@@ -255,7 +255,7 @@ export function AdminModelAnalytics() {
                 <span className="text-muted-foreground text-[10px]">
                   {formatUsd(m.providerCostUsd)} {'\u2192'} {formatUsd(m.fiatPriceUsd)}
                 </span>
-                <span className="text-violet-400 text-[10px]">{m.creditCost} $LOAR</span>
+                <span className="text-violet-400 text-[10px]">{m.creditCost} credits</span>
               </div>
               <div className="flex items-center gap-1">
                 <button

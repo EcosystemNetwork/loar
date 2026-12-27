@@ -1,7 +1,7 @@
 /**
  * Root layout — wraps all screens with:
  *  - QueryClientProvider (React Query)
- *  - AuthProvider (Circle DCW session state)
+ *  - AuthProvider (session state)
  *  - Expo Router Stack
  */
 // Side-effect import: initializes Sentry if EXPO_PUBLIC_SENTRY_DSN is set.
@@ -45,10 +45,6 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="asset/[id]" options={{ title: 'Asset', presentation: 'card' }} />
             <Stack.Screen
-              name="token/[address]"
-              options={{ title: 'Token', presentation: 'card' }}
-            />
-            <Stack.Screen
               name="universe/[id]"
               options={{ title: 'Universe', presentation: 'card' }}
             />
@@ -58,10 +54,6 @@ export default function RootLayout() {
             />
             <Stack.Screen name="credits" options={{ title: 'Credits', presentation: 'card' }} />
             <Stack.Screen name="drafts" options={{ title: 'Drafts', presentation: 'card' }} />
-            <Stack.Screen
-              name="wallet-settings"
-              options={{ title: 'Wallet', presentation: 'card' }}
-            />
           </Stack>
         </AuthProvider>
       </QueryClientProvider>

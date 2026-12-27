@@ -306,13 +306,13 @@ export type Offer = {
   title: string;
   description: string;
   dealType: 'LICENSE' | 'BUY';
-  /** Price in wei, as a decimal string */
+  /** Always 0: offers are free */
   priceWei: string;
   /** null = perpetual */
   durationDays: number | null;
   terms: UsageTerms;
   termsSummary: string;
-  /** Send priceWei here from your own wallet */
+  /** The universe owner's account id */
   payoutAddress: string;
   active: boolean;
   totalSales: number;
@@ -474,6 +474,11 @@ export type NpcReply = {
   audioError: string | null;
 };
 
+export type Heard = {
+  /** Empty when no words were heard */
+  text: string;
+};
+
 export type Quest = {
   title: string;
   summary: string;
@@ -624,6 +629,16 @@ export type NpcSceneInput = {
   count?: number;
 };
 
+/** Body of POST /v1/universes/{id}/hear. */
+export type NpcHearInput = {
+  /** One recording, up to 1 MB: about a minute */
+  audioBase64: string;
+  /** Its type, e.g. `audio/webm` or `audio/mp4` */
+  mimeType: string;
+  /** Speech-to-text model. Default: the fastest one your keys or credits cover. */
+  modelId?: string;
+};
+
 /** Body of PATCH /v1/universes/{id}/characters/{characterId}/players/{playerId}. */
 export type NpcRememberInput = {
   /** Short facts about the player, as the character would remember them */
@@ -681,18 +696,6 @@ export type SubmitInput = {
 /** Body of POST /v1/universes/{id}/licenses. */
 export type BuyLicenseInput = {
   offerId: string;
-  txHash?: string;
-};
-
-/** Body of POST /v1/universes/{id}/royalties. */
-export type ReportRoyaltyInput = {
-  periodStart: string;
-  periodEnd: string;
-  grossRevenue: string;
-  currency: string;
-  amountWei: string;
-  txHash: string;
-  notes?: string;
 };
 
 /** Body of POST /v1/universes/{id}/webhooks. */

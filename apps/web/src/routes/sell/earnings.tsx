@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useSellerStats } from '@/hooks/useListings';
 import { useWalletAuth } from '@/lib/wallet-auth';
+import { formatOrderPrice, productTypeLabel } from '@/lib/listings';
 import { SmartImage } from '@/components/SmartImage';
 import { SignInPrompt } from '@/components/SignInPrompt';
 
@@ -47,11 +48,7 @@ function SellerEarningsPage() {
               <StatCard
                 icon={<Coins className="w-5 h-5 text-primary" />}
                 label="Total Earnings"
-                value={
-                  stats?.totalEarnings
-                    ? `${parseFloat(stats.totalEarnings).toFixed(4)} ETH`
-                    : '0 ETH'
-                }
+                value={`${Number(stats?.totalEarnings ?? 0).toLocaleString()} credits`}
               />
               <StatCard
                 icon={<TrendingUp className="w-5 h-5 text-green-500" />}
@@ -96,12 +93,12 @@ function SellerEarningsPage() {
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium truncate">{order.title}</p>
                           <p className="text-xs text-muted-foreground">
-                            {order.productType?.replace(/_/g, ' ')} · qty {order.quantity}
+                            {productTypeLabel(order.productType)} · qty {order.quantity}
                           </p>
                         </div>
                         <div className="text-right">
                           <p className="text-sm font-semibold text-primary">
-                            {order.price === '0' ? 'Free' : `${order.price} ${order.currency}`}
+                            {formatOrderPrice(order.price, order.currency)}
                           </p>
                           <Badge
                             variant={order.status === 'COMPLETED' ? 'default' : 'secondary'}

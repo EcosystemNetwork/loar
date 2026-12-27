@@ -21,7 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useMyListings, useDelistListing } from '@/hooks/useListings';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { toast } from 'sonner';
-import { useVocab } from '@/hooks/use-vocab';
+import { formatListingPrice, productTypeLabel } from '@/lib/listings';
 import { SmartImage } from '@/components/SmartImage';
 
 export const Route = createFileRoute('/sell/')({
@@ -37,7 +37,6 @@ const STATUS_ICONS: Record<string, React.ReactNode> = {
 
 function SellPage() {
   const { isAuthenticated, isAuthenticating } = useWalletAuth();
-  const v = useVocab();
   const { data: active = [], isLoading: loadingActive } = useMyListings('ACTIVE');
   const { data: drafts = [], isLoading: loadingDrafts } = useMyListings('DRAFT');
   const { data: sold = [], isLoading: loadingSold } = useMyListings('SOLD_OUT');
@@ -47,9 +46,9 @@ function SellPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen gap-4 px-4">
         <Store className="w-12 h-12 text-muted-foreground opacity-30" />
-        <p className="font-semibold">{v('connect-wallet-to-sell')}</p>
+        <p className="font-semibold">Sign in to sell</p>
         <Link to="/login">
-          <Button>{v('connect-wallet')}</Button>
+          <Button>Sign In</Button>
         </Link>
       </div>
     );
@@ -187,8 +186,8 @@ function SellerListingRow({
               <p className="font-medium text-sm truncate">{listing.title}</p>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {listing.productType?.replace(/_/g, ' ')} ·{' '}
-              {listing.price === '0' ? 'Free' : `${listing.price} ${listing.currency}`}
+              {productTypeLabel(listing.productType)} ·{' '}
+              {formatListingPrice(listing.price, listing.currency)}
             </p>
             <div className="flex items-center gap-3 mt-1">
               <span className="text-xs text-muted-foreground">{listing.sold ?? 0} sold</span>

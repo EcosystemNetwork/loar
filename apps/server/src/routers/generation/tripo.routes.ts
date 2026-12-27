@@ -38,7 +38,7 @@ import { db } from '../../lib/firebase';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import { assertUniverseReadable } from '../../lib/universe-access';
 import { normalizeUniverseId } from '../../lib/universe-id';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 import { NoKeyAvailableError } from '../../services/provider-keys/types';
 import { canManageEntity, getEntitiesByUniverse, getEntity } from '../entities/entities.handlers';
 import type { Entity } from '../entities/entities.types';

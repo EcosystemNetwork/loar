@@ -1,5 +1,5 @@
 /**
- * Content Card — Gallery item display with thumbnail, pricing, and creator info.
+ * Content Card — Gallery item display with thumbnail and creator info.
  */
 import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -7,9 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { RemixAssetButton } from '@/components/RemixButton';
 import {
-  ShoppingCart,
-  Clock,
-  FileCheck,
   Eye,
   Heart,
   Film,
@@ -30,7 +27,6 @@ import { useVideoLoad } from '@/hooks/useVideoLoad';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { ClaimToUniverseDialog } from './ClaimToUniverseDialog';
 import { proxiedImage, proxiedSrcSet } from '@/utils/img-proxy';
-import { Price } from '@/components/Price';
 
 interface ContentCardProps {
   content: {
@@ -53,20 +49,11 @@ interface ContentCardProps {
     sourceImageUrl?: string | null;
     sourceVideoGenerationId?: string | null;
     sourceAudioGenerationId?: string | null;
-    licensing?: {
-      buyPrice?: string;
-      rentPricePerDay?: string;
-      licenseFee?: string;
-      registrationId?: string;
-    } | null;
   };
-  onBuy?: () => void;
-  onRent?: () => void;
-  onLicense?: () => void;
   onClick?: () => void;
 }
 
-export function ContentCard({ content, onBuy, onRent, onLicense, onClick }: ContentCardProps) {
+export function ContentCard({ content, onClick }: ContentCardProps) {
   const [videoLoaded, setVideoLoaded] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
   const { isAuthenticated } = useWalletAuth();
@@ -97,12 +84,6 @@ export function ContentCard({ content, onBuy, onRent, onLicense, onClick }: Cont
   // instead of pulling the full-resolution original for a grid tile.
   const thumbnail = proxiedImage(rawThumbnail) || rawThumbnail;
   const thumbnailSrcSet = proxiedSrcSet(rawThumbnail);
-  const hasLicensing =
-    content.licensing &&
-    (content.licensing.buyPrice !== '0' ||
-      content.licensing.rentPricePerDay !== '0' ||
-      content.licensing.licenseFee !== '0');
-
   return (
     <Card
       className="group overflow-hidden hover:shadow-lg transition-all duration-300 border-muted/50 cursor-pointer"
@@ -363,55 +344,6 @@ export function ContentCard({ content, onBuy, onRent, onLicense, onClick }: Cont
             <Globe className="h-3 w-3 mr-1.5" />
             Claim to my universe
           </Button>
-        )}
-
-        {/* Pricing */}
-        {hasLicensing && (
-          <div className="flex flex-wrap gap-1">
-            {content.licensing!.buyPrice && content.licensing!.buyPrice !== '0' && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-6 text-xs px-2"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onBuy?.();
-                }}
-              >
-                <ShoppingCart className="h-3 w-3 mr-1" />
-                <Price wei={content.licensing!.buyPrice} hideChain />
-              </Button>
-            )}
-            {content.licensing!.rentPricePerDay && content.licensing!.rentPricePerDay !== '0' && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-6 text-xs px-2"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRent?.();
-                }}
-              >
-                <Clock className="h-3 w-3 mr-1" />
-                <Price wei={content.licensing!.rentPricePerDay} hideChain />
-                /day
-              </Button>
-            )}
-            {content.licensing!.licenseFee && content.licensing!.licenseFee !== '0' && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-6 text-xs px-2"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onLicense?.();
-                }}
-              >
-                <FileCheck className="h-3 w-3 mr-1" />
-                License
-              </Button>
-            )}
-          </div>
         )}
       </CardContent>
 

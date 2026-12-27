@@ -1,6 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import { hasScope } from './apiKeys';
-import { canPublishCanon } from './safe-admin';
+import { canPublishCanon } from './universe-admin';
 
 /** Throws unless the caller (and, for an API key, its scopes) may change this universe's canon. */
 export async function assertCanPublishCanon(
@@ -13,8 +13,7 @@ export async function assertCanPublishCanon(
       message: 'API key lacks required permission: universes.manage',
     });
   }
-  // `uid` is lowercased, which breaks case-sensitive Solana owners; prefer the wallet.
-  if (!(await canPublishCanon(universeId, user.address ?? user.uid))) {
+  if (!(await canPublishCanon(universeId, user.uid))) {
     throw new TRPCError({
       code: 'FORBIDDEN',
       message:

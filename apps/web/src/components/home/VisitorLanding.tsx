@@ -24,8 +24,7 @@ import { trpcClient } from '@/utils/trpc';
 
 const HERO_COUNT = 3;
 
-const wideArt = (u?: EnrichedUniverse) =>
-  u?.imageURL || u?.portraitImageURL || u?.tokenData?.imageURL || undefined;
+const wideArt = (u?: EnrichedUniverse) => u?.imageURL || u?.portraitImageURL || undefined;
 
 /** Descriptions often open with "<Name> is a…" — drop that, the title is right above. */
 function logline(u: EnrichedUniverse): string {
@@ -36,7 +35,7 @@ function logline(u: EnrichedUniverse): string {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
-const nameOf = (u: EnrichedUniverse) => u.name || u.tokenData?.name || 'Untitled universe';
+const nameOf = (u: EnrichedUniverse) => u.name || 'Untitled universe';
 
 export function VisitorLanding({
   universes,

@@ -361,11 +361,11 @@ export const Offer = z
     title: z.string(),
     description: z.string(),
     dealType: z.enum(['LICENSE', 'BUY']),
-    priceWei: z.string().describe('Price in wei, as a decimal string'),
+    priceWei: z.string().describe('Always 0: offers are free'),
     durationDays: z.number().nullable().describe('null = perpetual'),
     terms: UsageTerms,
     termsSummary: z.string(),
-    payoutAddress: z.string().describe('Send priceWei here from your own wallet'),
+    payoutAddress: z.string().describe("The universe owner's account id"),
     active: z.boolean(),
     totalSales: z.number(),
     createdAt: nullableString,
@@ -526,6 +526,10 @@ export const NpcReply = z
     audioError: z.string().nullable().describe('Why there is no audio. The reply is still good.'),
   })
   .meta({ id: 'NpcReply' });
+
+export const Heard = z
+  .object({ text: z.string().describe('Empty when no words were heard') })
+  .meta({ id: 'Heard' });
 
 const Quest = z
   .object({
@@ -795,6 +799,19 @@ export const ROUTES: RouteSpec[] = [
     },
   },
   {
+    method: 'post',
+    path: '/:id/hear',
+    operationId: 'npcHear',
+    summary: 'What a player said into their microphone',
+    description:
+      'Speech to text for browsers and engines without their own. Also needs the `generation.audio` scope. Uses your own speech provider key or your credits. The recording is not stored.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcHear',
+    status: 200,
+    response: Heard,
+  },
+  {
     method: 'get',
     path: '/:id/characters/:characterId/players/:playerId',
     operationId: 'getNpcPlayer',
@@ -835,7 +852,7 @@ export const ROUTES: RouteSpec[] = [
     operationId: 'acceptTerms',
     summary: 'Accept the current usage terms',
     description:
-      'Assets are withheld until you accept. Binding on your wallet. 409 if the terms changed since you read them.',
+      'Assets are withheld until you accept. Binding on your account. 409 if the terms changed since you read them.',
     scope: 'universes.submit',
     tag: 'Terms & licenses',
     bodyFrom: 'acceptTerms',
@@ -920,7 +937,7 @@ export const ROUTES: RouteSpec[] = [
     path: '/:id/uploads',
     operationId: 'upload',
     summary: 'Upload a file too big for dataBase64',
-    description: `The body is the file itself. Up to ${MAX_UPLOAD_BYTES / 1024 / 1024}MB a file and ${DAILY_UPLOAD_BYTES / 1024 / 1024 / 1024}GB a wallet a day. Allowed: ${Object.keys(UPLOAD_TYPES).join(', ')}. An upload is not a submission.`,
+    description: `The body is the file itself. Up to ${MAX_UPLOAD_BYTES / 1024 / 1024}MB a file and ${DAILY_UPLOAD_BYTES / 1024 / 1024 / 1024}GB an account a day. Allowed: ${Object.keys(UPLOAD_TYPES).join(', ')}. An upload is not a submission.`,
     scope: 'universes.submit',
     tag: 'Submissions',
     binaryBody: true,
@@ -939,7 +956,7 @@ export const ROUTES: RouteSpec[] = [
     method: 'get',
     path: '/:id/offers',
     operationId: 'listOffers',
-    summary: 'License offers you can buy',
+    summary: 'License offers you can take up',
     scope: 'universes.read',
     tag: 'Terms & licenses',
     status: 200,
@@ -950,9 +967,7 @@ export const ROUTES: RouteSpec[] = [
     method: 'post',
     path: '/:id/licenses',
     operationId: 'buyLicense',
-    summary: 'Buy a license offer',
-    description:
-      'Pay priceWei to payoutAddress from your wallet first, then send the txHash. Free offers need no txHash.',
+    summary: 'Take up a license offer',
     scope: 'universes.license',
     tag: 'Terms & licenses',
     bodyFrom: 'buyLicense',
@@ -969,17 +984,6 @@ export const ROUTES: RouteSpec[] = [
     status: 200,
     response: License,
     array: true,
-  },
-  {
-    method: 'post',
-    path: '/:id/royalties',
-    operationId: 'reportRoyalty',
-    summary: 'Report a royalty period and its on-chain payment',
-    scope: 'universes.license',
-    tag: 'Terms & licenses',
-    bodyFrom: 'reportRoyalty',
-    status: 201,
-    response: RoyaltyReport,
   },
   {
     method: 'get',
@@ -1101,6 +1105,7 @@ const COMPONENTS: z.ZodType[] = [
   EntityRef,
   NpcStatus,
   NpcReply,
+  Heard,
   Quest,
   QuestList,
   NpcLine,
@@ -1240,7 +1245,7 @@ export function buildOpenApiDocument(): Json {
       title: 'LOAR Universe API',
       version: '1.0.0',
       description:
-        "Pull a LOAR universe's canon and game-ready assets into an engine or art tool, accept its usage terms, buy licenses, report royalties, and send work back for the owner to review. Try any call against the universe id `sandbox`, a built-in demo that works with any key and never takes money. Guide: https://github.com/EcosystemNetwork/loar/blob/main/docs/universe-api.md",
+        "Pull a LOAR universe's canon and game-ready assets into an engine or art tool, accept its usage terms, take a license, and send work back for the owner to review. Try any call against the universe id `sandbox`, a built-in demo that works with any key. Guide: https://github.com/EcosystemNetwork/loar/blob/main/docs/universe-api.md",
     },
     servers: [{ url: 'https://api.loar.fun' }],
     security: [{ bearer: [] }, { apiKey: [] }],
@@ -1286,7 +1291,6 @@ export type _DriftChecks = [
   Check<Same<z.infer<typeof Offer>[], Out['listOffers']>>,
   Check<Same<z.infer<typeof License>, Out['buyLicense']>>,
   Check<Same<z.infer<typeof License>[], Out['listLicenses']>>,
-  Check<Same<z.infer<typeof RoyaltyReport>, Out['reportRoyalty']>>,
   Check<Same<z.infer<typeof RoyaltyReport>[], Out['listRoyaltyReports']>>,
   Check<Same<z.infer<typeof Webhook>[], Out['listWebhooks']>>,
   Check<Same<z.infer<typeof WebhookWithSecret>, Out['createWebhook']>>,
@@ -1295,6 +1299,7 @@ export type _DriftChecks = [
   Check<Same<z.infer<typeof EntityRef>[], Out['npcs']>>,
   Check<Same<z.infer<typeof NpcStatus>, Out['npcStatus']>>,
   Check<Same<z.infer<typeof NpcReply>, Out['npcDialogue']>>,
+  Check<Same<z.infer<typeof Heard>, Out['npcHear']>>,
   Check<Same<z.infer<typeof QuestList>, Out['npcQuests']>>,
   Check<Same<z.infer<typeof BarkList>, Out['npcBarks']>>,
   Check<Same<z.infer<typeof NpcScene>, Out['npcScene']>>,

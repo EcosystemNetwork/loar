@@ -1,17 +1,17 @@
 # Incident Response Runbook
 
 **Audience**: on-call engineers and admins at LOAR.
-**Scope**: operational response to production issues. Contract/on-chain incidents require extra steps — see [docs/governance-transition.md](./governance-transition.md) for Safe + Timelock procedures.
+**Scope**: operational response to production issues.
 
 ---
 
 ## Severity Levels
 
-| SEV      | Definition                                                                                                                                                             | Response time                     | Who's paged                                   |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------- |
-| **SEV1** | Funds at risk, user data exposed, or platform completely down. Examples: runaway AI spend, compromised admin key, production Firestore wiped, on-chain funds draining. | Immediate — page within 5 minutes | Primary on-call + backup + incident commander |
-| **SEV2** | Major feature broken or degraded for a significant share of users. Examples: generation queue stuck, auth returning 500s, storage provider down with no fallback.      | 15 min response                   | Primary on-call                               |
-| **SEV3** | Minor bug, single-user impact, or cosmetic regression. Examples: one route 404, admin UI rendering glitch.                                                             | Handle in normal hours            | File an issue                                 |
+| SEV      | Definition                                                                                                                                                        | Response time                     | Who's paged                                   |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------- |
+| **SEV1** | Funds at risk, user data exposed, or platform completely down. Examples: runaway AI spend, compromised admin key, production Firestore wiped.                     | Immediate — page within 5 minutes | Primary on-call + backup + incident commander |
+| **SEV2** | Major feature broken or degraded for a significant share of users. Examples: generation queue stuck, auth returning 500s, storage provider down with no fallback. | 15 min response                   | Primary on-call                               |
+| **SEV3** | Minor bug, single-user impact, or cosmetic regression. Examples: one route 404, admin UI rendering glitch.                                                        | Handle in normal hours            | File an issue                                 |
 
 When in doubt, escalate up. Downgrading later is free; missing a SEV1 is not.
 
@@ -30,15 +30,14 @@ Run this in order, for any SEV1 or SEV2:
 
 ## Kill-Switch Playbook
 
-Location: [`/admin/ops`](../apps/web/src/routes/admin/ops.tsx). Requires a wallet in `VITE_ADMIN_ADDRESSES`.
+Location: [`/admin/ops`](../apps/web/src/routes/admin/ops.tsx). Requires an account ID in `ADMIN_ADDRESSES`.
 
-| Symptom                                                                     | Flip off                                                                |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| AI spend is hockey-sticking; provider bill is going to hurt                 | `generationEnabled`                                                     |
-| Stripe/ETH/LOAR purchase flow is misbehaving (double-charges, wrong totals) | `purchaseEnabled`                                                       |
-| On-chain mint writing bad data or failing halfway through a multi-step flow | `mintingEnabled`                                                        |
-| Automated account creation is running wild (signup abuse)                   | `registrationEnabled`                                                   |
-| Spend cap itself is the problem (legit big-client partner being throttled)  | `monthlySpendCapEnabled` — then raise the cap or add a bypass allowlist |
+| Symptom                                                                    | Flip off                                                                |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| AI spend is hockey-sticking; provider bill is going to hurt                | `generationEnabled`                                                     |
+| Stripe purchase flow is misbehaving (double-charges, wrong totals)         | `purchaseEnabled`                                                       |
+| Automated account creation is running wild (signup abuse)                  | `registrationEnabled`                                                   |
+| Spend cap itself is the problem (legit big-client partner being throttled) | `monthlySpendCapEnabled` — then raise the cap or add a bypass allowlist |
 
 **What the flip does**: writes `platformConfig/fees`, audited to `platformConfigAudit` with your UID and timestamp. Clients feel the change within ~60s (the in-process config cache TTL). Kill switches emit a Slack alert so the rest of the team sees it without you DMing. Nothing destructive — the switch is reversible by flipping it back.
 
@@ -53,14 +52,14 @@ Location: [`/admin/ops`](../apps/web/src/routes/admin/ops.tsx). Requires a walle
 **Signal**: `loar_ai_generation_total` on Grafana, or the provider dashboard, shows a sharp climb. Abuse detector may have produced an `abuseFlags` row and Slack ping.
 
 1. Flip `generationEnabled=false` in `/admin/ops`. ← Stops the bleed.
-2. Open the Abuse Flags panel on the same page. Find the offending wallet(s).
-3. If a single wallet is responsible: confirm the flag, then decide — dismiss if legit (update the cap), ban if abuse (take the address out of `VITE_ADMIN_ADDRESSES` / `ADMIN_ADDRESSES` isn't relevant; for a user ban, add them to an allowlist-check in `auth.ts` or simply drop their session via `revokeToken`).
+2. Open the Abuse Flags panel on the same page. Find the offending account(s).
+3. If a single account is responsible: confirm the flag, then decide — dismiss if legit (update the cap), ban if abuse (take the address out of `VITE_ADMIN_ADDRESSES` / `ADMIN_ADDRESSES` isn't relevant; for a user ban, add them to an allowlist-check in `auth.ts` or simply drop their session via `revokeToken`).
 4. If it's distributed abuse: raise `monthlySpendCapCredits` to a tighter value before re-enabling, or temporarily lower the rate-limit thresholds in [`apps/server/src/middleware/rate-limit.ts`](../apps/server/src/middleware/rate-limit.ts).
 5. Re-enable `generationEnabled`. Watch the dashboard for 15 minutes before logging the incident closed.
 
 ### Abuse-detector flag in Slack
 
-**Signal**: `#ops` Slack: "Abuse detector: wallet flagged".
+**Signal**: `#ops` Slack: "Abuse detector: account flagged".
 
 1. Open `/admin/ops` → Abuse Flags → filter `open`.
 2. Find the row by the flag id in the Slack message. Review: is this a known partner? Do they have a pattern of cap-adjacent behaviour or is this a cliff?
@@ -72,7 +71,7 @@ Location: [`/admin/ops`](../apps/web/src/routes/admin/ops.tsx). Requires a walle
 **Signal**: `#ops` Slack: "Kill switch flipped OFF".
 
 1. If you flipped it, move on.
-2. If you didn't, ping the signer (`Changed by <uid>` in the alert). Worst case there's a compromised admin key — if you can't reach the signer in 10 minutes, assume compromise and rotate `ADMIN_ADDRESSES` server-side to a fresh Safe-governed wallet.
+2. If you didn't, ping the signer (`Changed by <uid>` in the alert). Worst case there's a compromised admin key — if you can't reach the signer in 10 minutes, assume compromise and rotate `ADMIN_ADDRESSES` server-side to a known-good account.
 
 ### Storage provider down
 
@@ -91,22 +90,14 @@ Note: the spend-cap path is fail-closed — a Firestore outage surfaces as a use
 2. Short-term mitigation: flip `monthlySpendCapEnabled=false` in `/admin/ops`. This lets spends proceed without the cap. Re-enable the moment Firestore recovers.
 3. Watch `loar_credits_transactions_total` — if the counter is still incrementing, the deduction itself is working.
 
-### Auth 500s (SIWE nonce issuance failing)
+### Sign-in failing
 
-**Signal**: Sentry spike on `/auth/nonce` or `/auth/verify`. Users can't sign in.
+**Signal**: Sentry spike on `/auth/email/start`, `/auth/phone/start` or `/auth/*/verify`. Users can't sign in.
 
-1. `/health` → check `redis` (nonces use it) and `firebase`.
-2. If Redis is down but Firestore is up, [`apps/server/src/lib/siwe.ts`](../apps/server/src/lib/siwe.ts) already falls back to Firestore for nonce persistence. Nonce issuance should still work, just slower.
-3. If Firestore is down too: users can't sign in, period. File SEV1. No clean mitigation — new sign-ins will fail until it's back.
-
-### On-chain write regressions (mint failures)
-
-**Signal**: Sentry `ContractExecutionReverted` spikes on specific routes. Users report "transaction failed" on `/create`.
-
-1. Identify the failing contract via the revert reason in Sentry.
-2. Check the contract audit tracker ([docs/audit-fix-tracker.md](./audit-fix-tracker.md)) — is there a known issue? Is a Safe-timelock proposal in flight that's changed behaviour?
-3. Flip `mintingEnabled=false` while investigating.
-4. If the contract itself needs pausing (bigger than a config flip), see [docs/governance-transition.md](./governance-transition.md) — requires Safe signers + Timelock proposal.
+1. `/health` → check `redis` and `firebase`. Codes and accounts are stored in Firestore, so sign-in fails while it is down. File SEV1.
+2. "Email delivery not configured" (503) means `RESEND_API_KEY` is missing. If codes are sent but don't arrive, check the Resend dashboard and the sending domain.
+3. Phone codes go through Twilio Verify: check its status page and the account balance. To hide the phone option, unset one of the `TWILIO_*` keys.
+4. Google sign-in is separate and keeps working if email or SMS is down.
 
 ### Generation queue backing up
 
@@ -133,14 +124,6 @@ Response:
 3. If the queue is >500 deep AND you have no headroom for more workers: flip `generationEnabled=false` in [`/admin/ops`](../apps/web/src/routes/admin/ops.tsx) to stop new admission, then let existing jobs drain before re-enabling. The BullMQ admission gate (`MAX_QUEUED_GENERATIONS`) should have caught this earlier — check it's not set too high.
 4. After mitigation: note the peak queue depth + duration in the post-mortem. This calibrates the next worker-count default.
 
-### Indexer lag
-
-**Signal**: User sees content in UI that doesn't appear in the indexer view. `/health` on the indexer shows lag seconds.
-
-1. Check RPC provider status. If the primary is down, `PONDER_RPC_FALLBACKS` should have kicked in — verify via indexer logs.
-2. If lag is < 60 blocks, usually self-corrects. Communicate "indexer catching up" in the #status Slack and wait.
-3. If lag is > 1000 blocks or growing: file SEV2, may need a reindex from a checkpoint.
-
 ### DMCA counter-notice received — decide: putback or freeze?
 
 **Signal**: email from the `/dmca` counter-notice form, or Slack ping from the putback job when the 14-day hold is near expiry.
@@ -159,27 +142,9 @@ Per 17 U.S.C. § 512(g), when a counter-notice comes in we MUST either restore t
 
 Never manually flip a counter-noticed content back to `active` without either the court-action freeze or the auto-putback having fired. The audit log is the legal defence; bypassing it removes the defence.
 
-### Governance drift — a contract is no longer owned by the Timelock
+### Session secret rotation (scheduled or emergency)
 
-**Signal**: the weekly drift-check CI job (`pnpm check:owners`) lists a contract with an unexpected owner, or an ad-hoc [`VerifyMultisigTransfer.s.sol`](../apps/contracts/script/VerifyMultisigTransfer.s.sol) run reports `MISMATCHED > 0`. Or Etherscan shows an unexpected `OwnershipTransferred` event on a core contract.
-
-> **Sepolia today:** ownership has not been handed to a Timelock, so the expected owner is the deployer wallet recorded in [`check-contract-owners.mjs`](../scripts/check-contract-owners.mjs). Run `pnpm check:owners` for step 1. The Timelock steps below apply after the handover.
-
-This is a **SEV1**. Losing Timelock ownership means someone (or a bug in a recent upgrade) replaced the governance gate. Until it's restored, upgrades and admin actions can bypass the 48h delay.
-
-1. Run the verifier immediately:
-   ```bash
-   TIMELOCK_ADDRESS=0x... SAFE_ADDRESS=0x... \
-     forge script apps/contracts/script/VerifyMultisigTransfer.s.sol --rpc-url base -vv
-   ```
-   Note which contract(s) drifted and their current owner.
-2. Check Etherscan for the `OwnershipTransferred` event on the affected address. Who signed the transferring tx? Was it the Timelock (via a Safe proposal) or an unexpected EOA?
-3. **If the drifting owner is the deployer EOA or an attacker**: assume compromise. Flip every relevant kill switch in [`/admin/ops`](../apps/web/src/routes/admin/ops.tsx) while you figure out blast radius. File the Safe proposal to re-transfer ownership back to the Timelock.
-4. **If the drifting owner is a new Timelock/Safe that a signer deliberately rotated to** without documenting it: ping the signer. Worst case the rotation was legitimate but the `TIMELOCK_ADDRESS` env in this runbook is stale — update it and re-run the verifier.
-
-### SIWE JWT secret rotation (scheduled or emergency)
-
-Rotation is built into [`apps/server/src/lib/siwe.ts`](../apps/server/src/lib/siwe.ts) via dual-key verification: `SIWE_JWT_SECRET` (active, used for signing) and `SIWE_JWT_SECRET_PREVIOUS` (accepted for verification only). Tokens issued under the old secret keep working until their 24h TTL expires.
+Rotation is built into [`apps/server/src/lib/session.ts`](../apps/server/src/lib/session.ts) via dual-key verification: `SIWE_JWT_SECRET` (active, used for signing) and `SIWE_JWT_SECRET_PREVIOUS` (accepted for verification only). Tokens issued under the old secret keep working until their 24h TTL expires.
 
 **Scheduled rotation (every 90 days, INFRA-02):**
 
@@ -195,9 +160,9 @@ Rotation is built into [`apps/server/src/lib/siwe.ts`](../apps/server/src/lib/si
 
 1. Generate a new secret as above.
 2. Set `SIWE_JWT_SECRET` to the new value. **Do not set** `SIWE_JWT_SECRET_PREVIOUS` — this invalidates every active session immediately (the whole point of an emergency).
-3. Deploy. All users will be forced to re-sign.
+3. Deploy. Everyone has to sign in again.
 4. Post in `#ops`: we emergency-rotated, everyone must sign in again; link the incident doc.
-5. If the leak also affected `FIREBASE_SERVICE_ACCOUNT` or any on-chain signer, rotate those too — and for on-chain keys, use the Safe to revoke the compromised wallet's allowances.
+5. If the leak also affected `FIREBASE_SERVICE_ACCOUNT`, rotate that too.
 
 Failure mode to avoid: rotating `SIWE_JWT_SECRET` without setting `SIWE_JWT_SECRET_PREVIOUS` outside an emergency. You'll log every active user out at once, Sentry will light up with false alarms, and your sign-in page will be a bottleneck for ~15 minutes while everyone retries.
 
@@ -205,18 +170,16 @@ Failure mode to avoid: rotating `SIWE_JWT_SECRET` without setting `SIWE_JWT_SECR
 
 ## Tools Reference
 
-| Tool                           | What it's for                                       | URL                                                                                                         |
-| ------------------------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Grafana (or equivalent APM)    | p95 latency, RPS, error rate, AI spend, queue depth | Internal — see `docs/environment.md`                                                                        |
-| Sentry web                     | JavaScript errors, session replay on errors         | `sentry.io/org/loar/`                                                                                       |
-| Sentry server                  | Server exceptions, unhandled rejections             | Same org                                                                                                    |
-| `/health`                      | Liveness + dependency status                        | `https://api.loar.fun/health`                                                                               |
-| `/metrics`                     | Prometheus scrape target                            | `https://api.loar.fun/metrics` (bearer-token protected when `METRICS_AUTH_TOKEN` set)                       |
-| `/admin/ops`                   | Feature kill switches, spend cap, abuse flags       | `https://loar.fun/admin/ops`                                                                                |
-| `/admin/moderation`            | Content flags, DMCA takedowns, audit log            | `https://loar.fun/admin/moderation`                                                                         |
-| `platformConfigAudit`          | Who changed what config and when                    | Firestore → server-only; query via admin tRPC                                                               |
-| Safe (multisig)                | Contract ownership + timelock execution             | `app.safe.global` — see [governance-transition.md](./governance-transition.md)                              |
-| `VerifyMultisigTransfer.s.sol` | Read-only owner() drift check across every target   | [apps/contracts/script/VerifyMultisigTransfer.s.sol](../apps/contracts/script/VerifyMultisigTransfer.s.sol) |
+| Tool                        | What it's for                                       | URL                                                                                   |
+| --------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Grafana (or equivalent APM) | p95 latency, RPS, error rate, AI spend, queue depth | Internal — see `docs/environment.md`                                                  |
+| Sentry web                  | JavaScript errors, session replay on errors         | `sentry.io/org/loar/`                                                                 |
+| Sentry server               | Server exceptions, unhandled rejections             | Same org                                                                              |
+| `/health`                   | Liveness + dependency status                        | `https://api.loar.fun/health`                                                         |
+| `/metrics`                  | Prometheus scrape target                            | `https://api.loar.fun/metrics` (bearer-token protected when `METRICS_AUTH_TOKEN` set) |
+| `/admin/ops`                | Feature kill switches, spend cap, abuse flags       | `https://loar.fun/admin/ops`                                                          |
+| `/admin/moderation`         | Content flags, DMCA takedowns, audit log            | `https://loar.fun/admin/moderation`                                                   |
+| `platformConfigAudit`       | Who changed what config and when                    | Firestore → server-only; query via admin tRPC                                         |
 
 ---
 
@@ -271,5 +234,3 @@ TBD — rotation schedule lives in PagerDuty/OpsGenie once it's set up. For now,
 
 - [docs/scale-readiness-10k.md](./scale-readiness-10k.md) — the broader plan this runbook is part of (Phase 6).
 - [docs/disaster-recovery.md](./disaster-recovery.md) — data-loss / Firestore-wipe scenarios.
-- [docs/governance-transition.md](./governance-transition.md) — contract-pause procedures via Safe + Timelock.
-- [docs/audit-fix-tracker.md](./audit-fix-tracker.md) — known contract issues and their mitigations.

@@ -1,5 +1,5 @@
 /**
- * /wiki/character/:id page: detail view for one NFT-collection character
+ * /wiki/character/:id page: detail view for one collection character
  * (image, traits, rarity rank, description).
  */
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -11,19 +11,6 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Users } from 'lucide-react';
 import { SmartImage } from '@/components/SmartImage';
 import { UserText } from '@/components/user-text';
-
-interface Character {
-  id: string;
-  character_name: string;
-  collection: string;
-  token_id: string;
-  traits: Record<string, string>;
-  rarity_rank: number;
-  rarity_percentage?: number;
-  image_url: string;
-  description: string;
-  created_at: string;
-}
 
 function CharacterPage() {
   const { id } = Route.useParams();
@@ -109,7 +96,7 @@ function CharacterPage() {
                   <span className="font-semibold">Collection:</span> {character.collection}
                 </div>
                 <div>
-                  <span className="font-semibold">Token ID:</span> #{character.token_id}
+                  <span className="font-semibold">Number:</span> #{character.token_id}
                 </div>
                 {!!character.rarity_percentage && (
                   <div>

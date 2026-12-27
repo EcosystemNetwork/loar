@@ -1,6 +1,6 @@
 /**
  * Layer 1 — server
- * Checks: health endpoint, root HTTP, CORS, auth nonce endpoint.
+ * Checks: health endpoint, root HTTP, CORS, sign-in methods.
  * Identifies: server down, Firebase unreachable, CORS misconfiguration.
  */
 import type { SmokeConfig } from '../config.ts';
@@ -76,17 +76,16 @@ export async function runServerLayer(cfg: SmokeConfig): Promise<CheckResult[]> {
     })
   );
 
-  // 5. /auth/nonce returns a 64-char hex string
+  // 5. /auth/methods lists the sign-in methods; email must always be one
   results.push(
-    await check('GET /auth/nonce → 64-char hex nonce', async () => {
-      const { status, body } = await rawGet(cfg, '/auth/nonce');
+    await check('GET /auth/methods → email sign-in offered', async () => {
+      const { status, body } = await rawGet(cfg, '/auth/methods');
       if (status !== 200) throw new Error(`HTTP ${status}`);
-      const b = body as Record<string, unknown>;
-      const nonce = (b?.nonce as string) ?? '';
-      if (!/^[a-f0-9]{64}$/.test(nonce)) {
-        throw new Error(`unexpected nonce format: ${nonce.slice(0, 20)}…`);
-      }
-      return `${nonce.slice(0, 8)}…`;
+      const methods = body as Record<string, unknown>;
+      if (!methods?.email) throw new Error('email sign-in is off (check RESEND_API_KEY)');
+      return Object.keys(methods)
+        .filter((m) => methods[m])
+        .join(', ');
     })
   );
 

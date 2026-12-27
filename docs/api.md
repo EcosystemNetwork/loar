@@ -6,27 +6,27 @@
 
 ### REST Endpoints
 
-| Method | Path                                      | Auth   | Description                                                                                  |
-| ------ | ----------------------------------------- | ------ | -------------------------------------------------------------------------------------------- |
-| `GET`  | `/`                                       | No     | Returns `"OK"` (simple health check)                                                         |
-| `GET`  | `/health`                                 | No     | JSON health status: `{ status, checks, uptime, env }`                                        |
-| `GET`  | `/metrics`                                | Bearer | Prometheus exposition. Bearer = `METRICS_AUTH_TOKEN` (or open if unset).                     |
-| `GET`  | `/auth/nonce`                             | No     | Generate a fresh nonce for SIWE message construction                                         |
-| `POST` | `/auth/verify`                            | No     | Verify signed SIWE message, returns JWT session token                                        |
-| `POST` | `/auth/refresh`                           | Bearer | Refresh session — returns new JWT if current is valid                                        |
-| `POST` | `/auth/revoke`                            | Bearer | Revoke the current session token (server-side logout)                                        |
-| `POST` | `/api/upload`                             | Bearer | Direct file upload (multipart form, max 200MB)                                               |
-| `POST` | `/api/stripe/webhook`                     | Stripe | Stripe webhook for `payment_intent.succeeded` events                                         |
-| `POST` | `/api/paymaster/sponsorUserOp`            | Bearer | ERC-4337 sponsorship for a user operation (Pimlico/Biconomy).                                |
-| `POST` | `/api/paymaster/getUserOperationGasPrice` | Bearer | UserOp gas-price oracle used during sponsorship.                                             |
-| `POST` | `/api/paymaster/estimateUserOperationGas` | Bearer | UserOp gas estimation used during sponsorship.                                               |
-| `GET`  | `/api/admin/cost/export.csv`              | Admin  | CSV cost-attribution export for accounting. Admin wallet header required.                    |
-| `GET`  | `/api/content/:contentId/status`          | No     | Public content moderation status (`active`/`flagged`/`hidden`/...).                          |
-| `POST` | `/api/takedown`                           | No     | Public DMCA takedown submission. Rate-limited.                                               |
-| `POST` | `/api/ud/reverse`                         | No     | Resolve wallet → Unstoppable Domains handle (null when `UNSTOPPABLE_DOMAINS_API_KEY` unset). |
-| `GET`  | `/api/job-status/:jobId`                  | Bearer | Poll async job state (used by sandbox + extract flows).                                      |
-| `GET`  | `/images/*`                               | No     | Serve stored images                                                                          |
-| `GET`  | `/api/filecoin/:pieceCid`                 | No     | Stream content from Filecoin by PieceCID                                                     |
+| Method | Path                             | Auth   | Description                                                              |
+| ------ | -------------------------------- | ------ | ------------------------------------------------------------------------ |
+| `GET`  | `/`                              | No     | Returns `"OK"` (simple health check)                                     |
+| `GET`  | `/health`                        | No     | JSON health status: `{ status, checks, uptime, env }`                    |
+| `GET`  | `/metrics`                       | Bearer | Prometheus exposition. Bearer = `METRICS_AUTH_TOKEN` (or open if unset). |
+| `GET`  | `/auth/methods`                  | No     | Which sign-in methods this server offers                                 |
+| `POST` | `/auth/email/start`              | No     | Email a 6-digit code                                                     |
+| `POST` | `/auth/email/verify`             | No     | Check the code, open a session                                           |
+| `POST` | `/auth/phone/start`              | No     | Text a 6-digit code                                                      |
+| `POST` | `/auth/phone/verify`             | No     | Check the code, open a session                                           |
+| `POST` | `/auth/google`                   | No     | Google ID token, opens a session                                         |
+| `POST` | `/auth/refresh`                  | Bearer | Refresh session — returns new JWT if current is valid                    |
+| `POST` | `/auth/revoke`                   | Bearer | Revoke the current session token (server-side logout)                    |
+| `POST` | `/api/upload`                    | Bearer | Direct file upload (multipart form, max 200MB)                           |
+| `POST` | `/api/stripe/webhook`            | Stripe | Stripe webhook for `payment_intent.succeeded` events                     |
+| `GET`  | `/api/admin/cost/export.csv`     | Admin  | CSV cost-attribution export for accounting. Admin session required.      |
+| `GET`  | `/api/content/:contentId/status` | No     | Public content moderation status (`active`/`flagged`/`hidden`/...).      |
+| `POST` | `/api/takedown`                  | No     | Public DMCA takedown submission. Rate-limited.                           |
+| `GET`  | `/api/job-status/:jobId`         | Bearer | Poll async job state (used by sandbox + extract flows).                  |
+| `GET`  | `/images/*`                      | No     | Serve stored images                                                      |
+| `GET`  | `/api/filecoin/:pieceCid`        | No     | Stream content from Filecoin by PieceCID                                 |
 
 The Universe API for game developers and artists (`/v1/universes/*`, tRPC `universeApi.*`) has its own reference: [universe-api.md](universe-api.md).
 
@@ -38,10 +38,10 @@ All tRPC procedures are accessed at `/trpc/<procedure>`. The web app uses a tRPC
 
 Two authentication methods are supported:
 
-**1. SIWE JWT** (wallet users):
+**1. Session token** (signed-in users):
 
 ```
-Authorization: Bearer <siwe-session-token>
+Authorization: Bearer <session-token>
 ```
 
 **2. API Key** (programmatic agents):
@@ -71,24 +71,11 @@ Procedures marked **[protected]** require either method.
 > Router renamed from `cinematicUniverses` → `universes`. The Firestore
 > collection name is still `cinematicUniverses` for data continuity.
 
-#### universes.create
+#### universes.createForFun
 
 - **Type:** mutation (protected)
-- **Input:**
-  ```ts
-  {
-    address: string; // Universe contract address
-    creator: string; // Creator wallet address
-    tokenAddress: string; // ERC20 token address
-    governanceAddress: string;
-    imageUrl: string;
-    description: string;
-    signature: string; // Wallet signature
-    message: string; // Signed message
-    nonce: string; // Server-issued nonce (prevents replay)
-  }
-  ```
-- **Returns:** Created universe document
+- **Input:** name, description and an optional cover image
+- **Returns:** The new universe. Free accounts can create 3; any paid plan removes the limit.
 
 #### universes.get
 
@@ -307,54 +294,6 @@ Procedures marked **[protected]** require either method.
 
 ---
 
-### minio (Firebase Storage)
-
-_Note: Named "minio" for historical reasons. Actually uses Firebase Storage._
-
-#### minio.uploadFromUrl
-
-- **Type:** mutation
-- **Input:** `{ url: string, filename?: string }`
-- **Returns:** `{ key: string, url: string }`
-
-#### minio.download
-
-- **Type:** query
-- **Input:** `{ key: string }`
-- **Returns:** `{ data: string (base64), key, originalSize, encodedSize }` (max 5MB)
-
-#### minio.getPublicUrl
-
-- **Type:** query
-- **Input:** `{ key: string }`
-- **Returns:** `{ url: string }`
-
----
-
-### synapse (Filecoin)
-
-#### synapse.uploadFromUrl
-
-- **Type:** mutation
-- **Input:** `{ url: string }`
-- **Returns:** Synapse upload result (includes PieceCID)
-
-#### synapse.download
-
-- **Type:** query
-- **Input:** `{ pieceCid: string }`
-- **Returns:** `{ data: string (base64), pieceCid, originalSize, encodedSize }` (max 5MB)
-
-#### synapse.getHttpUrl
-
-- **Type:** query
-- **Input:** `{ pieceCid: string }`
-- **Returns:** `{ url: string }` — HTTP gateway URL for the content
-
----
-
----
-
 ### talentAgents
 
 See [docs/agents.md](agents.md) for full documentation.
@@ -423,7 +362,7 @@ See [docs/agents.md](agents.md) for full documentation.
 
 ### admin.cost
 
-Admin-only cost attribution. All procedures require the caller's wallet to match `ADMIN_ADDRESSES` (or legacy `ADMIN_WALLET`).
+Admin-only cost attribution. All procedures require the caller's account ID to match `ADMIN_ADDRESSES` (or legacy `ADMIN_WALLET`).
 
 | Procedure                        | Type     | Auth  | Description                                                              |
 | -------------------------------- | -------- | ----- | ------------------------------------------------------------------------ |
@@ -464,7 +403,7 @@ Vision-Language Model pipeline. See [docs/prd-vlm-subsystem.md](prd-vlm-subsyste
 | `vlm.search.query`                                                         | Multimodal search across `sceneIndex` (lexical + optional embeddings).              |
 | `vlm.copilot.{improvePrompt, extractStyleBible, scoreOutput}`              | Prompt coaching, style-bible extraction, output-quality scoring.                    |
 | `vlm.recap.generate`                                                       | Chapters, trailer beats, social cuts, SEO title/description, thumbnail suggestions. |
-| `vlm.governance.{draftProposal, listDrafts}`                               | Grounded canon proposal drafts for on-chain voting.                                 |
+| `vlm.governance.{draftProposal, listDrafts}`                               | Grounded canon proposal drafts.                                                     |
 
 ### moderation (public + admin)
 
@@ -475,108 +414,3 @@ Vision-Language Model pipeline. See [docs/prd-vlm-subsystem.md](prd-vlm-subsyste
 | `admin.moderation.queue`      | query    | admin     | Pending review queue.                                           |
 | `admin.moderation.decide`     | mutation | admin     | Accept/reject a flag; writes immutable `contentAuditLog` entry. |
 | `admin.moderation.takedown.*` | multiple | admin     | DMCA intake, counter-notice, putback workflow.                  |
-
----
-
-## Indexer GraphQL API
-
-**URL:** `http://localhost:42069` (Ponder serves GraphQL at root)
-
-### Example Queries
-
-#### Get all universes
-
-```graphql
-{
-  universes {
-    items {
-      id
-      creator
-      name
-      description
-      imageURL
-      tokenAddress
-      governorAddress
-      nodeCount
-    }
-  }
-}
-```
-
-#### Get universe with nodes
-
-```graphql
-{
-  universe(id: "0x...") {
-    id
-    name
-    creator
-    nodes {
-      items {
-        nodeId
-        previousNodeId
-        creator
-        createdAt
-      }
-    }
-  }
-}
-```
-
-#### Get token holders
-
-```graphql
-{
-  tokenHolders(where: { tokenAddress: "0x..." }, orderBy: "balance", orderDirection: "desc") {
-    items {
-      holderAddress
-      balance
-    }
-  }
-}
-```
-
-#### Get governance proposals
-
-```graphql
-{
-  proposals(where: { governorAddress: "0x..." }) {
-    items {
-      id
-      proposer
-      description
-      startBlock
-      endBlock
-      executed
-      cancelled
-      votes {
-        items {
-          voter
-          support
-          weight
-        }
-      }
-    }
-  }
-}
-```
-
-#### Get recent swaps for a pool
-
-```graphql
-{
-  swaps(where: { poolId: "0x..." }, orderBy: "timestamp", orderDirection: "desc", limit: 20) {
-    items {
-      sender
-      amount0
-      amount1
-      tick
-      timestamp
-    }
-  }
-}
-```
-
-### Available Tables
-
-See [docs/database.md](database.md) for the full schema of all indexed tables.

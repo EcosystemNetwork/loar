@@ -26,7 +26,6 @@ import {
   Flag,
   Check,
   X,
-  Sparkles,
   Star,
   Clapperboard,
 } from 'lucide-react';
@@ -83,13 +82,13 @@ const FEATURES: FeatureSwitch[] = [
   },
   {
     key: 'mintingEnabled',
-    label: 'Minting',
-    hint: 'Universe / episode / NFT mints server-side. On-chain is separate.',
+    label: 'Universe creation',
+    hint: 'Flip off to stop new universes.',
   },
   {
     key: 'purchaseEnabled',
     label: 'Credit purchase',
-    hint: 'Card, ETH, $LOAR purchases of credits.',
+    hint: 'Card purchases of credits.',
   },
   {
     key: 'registrationEnabled',
@@ -209,7 +208,7 @@ function OpsDashboard() {
           <CardContent className="flex items-center gap-3 p-6">
             <AlertTriangle className="h-5 w-5 text-destructive" />
             <p>
-              Your wallet is not in <code className="mx-1">VITE_ADMIN_ADDRESSES</code>. Access
+              Your account is not in <code className="mx-1">VITE_ADMIN_ADDRESSES</code>. Access
               denied.
             </p>
           </CardContent>
@@ -395,7 +394,7 @@ function OpsDashboard() {
       {/* Spend cap */}
       <Card>
         <CardHeader>
-          <CardTitle>Per-wallet monthly spend cap</CardTitle>
+          <CardTitle>Per-account monthly spend cap</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-muted-foreground text-sm">
@@ -440,7 +439,6 @@ function OpsDashboard() {
       </Card>
 
       {/* Retro auto-canon for fun universes */}
-      <RetroCanonSection />
 
       {/* Abuse flags */}
       <AbuseFlagsSection />
@@ -521,7 +519,7 @@ function AbuseFlagsSection() {
       </CardHeader>
       <CardContent>
         <p className="text-muted-foreground mb-3 text-sm">
-          Produced by the anomaly-detect job when a wallet exceeds
+          Produced by the anomaly-detect job when an account exceeds
           <code className="mx-1">ABUSE_DETECT_DAILY_THRESHOLD</code>
           generations in 24h. Dismiss when expected (e.g. whitelisted partner); confirm when
           investigated abuse so the audit trail reflects it.
@@ -536,7 +534,7 @@ function AbuseFlagsSection() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-muted-foreground text-left">
-                  <th className="py-1 pr-4">Wallet</th>
+                  <th className="py-1 pr-4">Account</th>
                   <th className="py-1 pr-4">24h count</th>
                   <th className="py-1 pr-4">Threshold</th>
                   <th className="py-1 pr-4">Last seen</th>
@@ -600,109 +598,6 @@ function AbuseFlagsSection() {
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function RetroCanonSection() {
-  const [universeId, setUniverseId] = useState('');
-  const [lastResult, setLastResult] = useState<{
-    universesProcessed: number;
-    totalCreated: number;
-    totalSkipped: number;
-  } | null>(null);
-
-  const retro = useMutation({
-    mutationFn: (input: { universeId?: string }) =>
-      trpcClient.episodes.retroBackfillFunUniverses.mutate(input),
-    onSuccess: (res) => {
-      setLastResult({
-        universesProcessed: res.universesProcessed,
-        totalCreated: res.totalCreated,
-        totalSkipped: res.totalSkipped,
-      });
-      toast.success(
-        `Auto-canoned ${res.totalCreated} node${res.totalCreated === 1 ? '' : 's'} across ${res.universesProcessed} universe${res.universesProcessed === 1 ? '' : 's'}`
-      );
-    },
-    onError: (err: Error) => toast.error(`Backfill failed: ${err.message}`),
-  });
-
-  const runAll = () => {
-    const confirmed = window.confirm(
-      'Auto-canon EVERY on-chain node from EVERY fun universe?\n\n' +
-        'Idempotent — re-running is safe. Monetized universes are not touched.'
-    );
-    if (!confirmed) return;
-    retro.mutate({});
-  };
-
-  const runOne = () => {
-    const trimmed = universeId.trim();
-    if (!/^0x[a-f0-9]{40}$/i.test(trimmed)) {
-      toast.error('Enter a valid 0x-prefixed 40-char universe address');
-      return;
-    }
-    retro.mutate({ universeId: trimmed });
-  };
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5" /> Retro auto-canon (fun universes)
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-muted-foreground text-sm">
-          Walks every fun universe's on-chain video nodes and creates a canon episode for any that
-          aren't already covered. New nodes auto-canon via the event listener — this fills the gap
-          for nodes minted before that handler shipped. Idempotent.
-        </p>
-
-        <div className="flex items-end gap-3">
-          <div className="flex-1">
-            <Label htmlFor="retro-universe">Specific universe (optional)</Label>
-            <Input
-              id="retro-universe"
-              placeholder="0x… (leave blank to process all fun universes)"
-              value={universeId}
-              onChange={(e) => setUniverseId(e.target.value)}
-            />
-          </div>
-          <Button
-            variant="outline"
-            onClick={runOne}
-            disabled={retro.isPending || !universeId.trim()}
-          >
-            {retro.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="mr-2 h-4 w-4" />
-            )}
-            Run for one
-          </Button>
-          <Button onClick={runAll} disabled={retro.isPending}>
-            {retro.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="mr-2 h-4 w-4" />
-            )}
-            Run for all
-          </Button>
-        </div>
-
-        {lastResult && (
-          <div className="rounded-md border bg-muted/30 p-3 text-sm">
-            <p>
-              <strong>{lastResult.totalCreated}</strong> episodes created,{' '}
-              <strong>{lastResult.totalSkipped}</strong> skipped (already canon or no media), across{' '}
-              <strong>{lastResult.universesProcessed}</strong> universe
-              {lastResult.universesProcessed === 1 ? '' : 's'}.
-            </p>
           </div>
         )}
       </CardContent>

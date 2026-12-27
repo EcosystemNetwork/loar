@@ -2,7 +2,7 @@
  * timelineFlowGraph — pure ReactFlow node/edge construction for the universe
  * timeline editor.
  *
- * Lifted verbatim from the "Convert blockchain data to timeline nodes"
+ * Lifted verbatim from the "Convert saved nodes to timeline nodes"
  * effect in universe/$id.tsx (the scene-node + scene-edge half). The effect
  * keeps everything that needs the live component: the localStorage archive
  * guard, `getStoredEvents()`, the unsaved-draft merge, the trailing "add"
@@ -70,7 +70,7 @@ export function buildTimelineFlowGraph(
 
 /**
  * The localStorage "archive everything" guard, lifted verbatim from the
- * "Convert blockchain data to timeline nodes" effect in universe/$id.tsx.
+ * "Convert saved nodes to timeline nodes" effect in universe/$id.tsx.
  *
  * `universe_archived_nodes_<id>` is a per-browser soft-delete list with no
  * restore UI. `buildSceneFlowGraph` silently skips every id in it. If that
@@ -125,7 +125,7 @@ export function buildSceneFlowGraph({
 
     const rawUrl = graphData.urls[index] || '';
     // `videoRemoved` is the editor's "Remove video" tombstone — without it the
-    // on-chain URL would resurface on the very next rebuild.
+    // saved URL would resurface on the very next rebuild.
     const url = localEvent?.videoRemoved
       ? ''
       : localEvent?.videoUrl ||
@@ -176,6 +176,7 @@ export function buildSceneFlowGraph({
     }
 
     nodes.push({
+      // Saved layouts key on this prefix, so it keeps its old name.
       id: `blockchain-node-${nodeId}`,
       type: 'timelineEvent',
       position,
@@ -235,10 +236,10 @@ export function buildSceneFlowGraph({
 }
 
 export interface MergeDraftNodesArgs extends SceneFlowGraph {
-  /** localStorage event store — a draft is an entry with a videoUrl and no on-chain id. */
+  /** localStorage event store — a draft is an entry with a videoUrl and no saved id. */
   localEvents: Record<string, any>;
-  /** Decimal-string ids of the nodes that DO exist on-chain. */
-  onChainNodeIds: Set<string>;
+  /** Decimal-string ids of the nodes that are already saved. */
+  savedNodeIds: Set<string>;
   universeId: string;
   /** `data.timelineId` for draft nodes — the editor passes `timeline-${id}`. */
   timelineId: string;
@@ -246,11 +247,11 @@ export interface MergeDraftNodesArgs extends SceneFlowGraph {
 
 /**
  * Re-inject unsaved local drafts (a clip generated this session, placed on the
- * canvas by handleCreateEvent but not yet written on-chain). Without this the
+ * canvas by handleCreateEvent but not yet saved). Without this the
  * draft vanishes on the next graphData refetch — the original "clip
  * disappeared" bug. Drafts are appended in `timestamp` order, each chained off
  * its explicit `sourceNodeId` (mapped to `blockchain-node-<id>` when that
- * source is on-chain) or, failing that, the current tail of the graph.
+ * source is saved) or, failing that, the current tail of the graph.
  *
  * Pure: returns new arrays, never mutates the inputs. The caller attaches the
  * per-node action callbacks afterwards.
@@ -259,7 +260,7 @@ export function mergeDraftNodes({
   nodes,
   edges,
   localEvents,
-  onChainNodeIds,
+  savedNodeIds,
   universeId,
   timelineId,
 }: MergeDraftNodesArgs): SceneFlowGraph {
@@ -269,7 +270,7 @@ export function mergeDraftNodes({
   const draftEntries = Object.entries(localEvents)
     .filter(
       ([eventId, ev]: [string, any]) =>
-        !onChainNodeIds.has(eventId) && (ev?.videoUrl || ev?.videoRemoved)
+        !savedNodeIds.has(eventId) && (ev?.videoUrl || ev?.videoRemoved)
     )
     .sort((a, b) => ((a[1] as any).timestamp || 0) - ((b[1] as any).timestamp || 0));
 
@@ -305,7 +306,7 @@ export function mergeDraftNodes({
     });
 
     const explicitSourceId = ev.sourceNodeId
-      ? onChainNodeIds.has(String(ev.sourceNodeId))
+      ? savedNodeIds.has(String(ev.sourceNodeId))
         ? `blockchain-node-${normalizeNodeId(ev.sourceNodeId)}`
         : String(ev.sourceNodeId)
       : null;

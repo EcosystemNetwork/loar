@@ -2,6 +2,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import {
   BarkList,
+  Heard,
   NpcPlayer,
   NpcReply,
   NpcScene,
@@ -56,6 +57,12 @@ it('answers in the documented shapes', async () => {
   const people = (await npcsOf()).slice(0, 2);
   const scene = await post('/sandbox/scenes', { characterIds: people });
   NpcScene.strict().parse(await scene.json());
+  who.perms = ['universes.read', 'generation.audio'];
+  const clip = { audioBase64: 'AAAA', mimeType: 'audio/webm' };
+  Heard.strict().parse(await (await post('/sandbox/hear', clip)).json());
+  expect((await post('/sandbox/hear', { ...clip, mimeType: 'text/html' })).status).toBe(400);
+  who.perms = ['universes.read'];
+  expect((await post('/sandbox/hear', clip)).status).toBe(403);
   const player = await universeApiRoutes.request(`${ember}/players/p%2F1`);
   expect(NpcPlayer.strict().parse(await player.json()).playerId).toBe('p/1');
   const forgotten = await universeApiRoutes.request(`${ember}/players/p1`, { method: 'DELETE' });

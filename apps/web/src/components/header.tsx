@@ -2,14 +2,13 @@
  * Site Header
  *
  * Sticky top navigation: logo, the primary jobs (Discover · Create · Studio ·
- * Launchpad · Wiki · NPCs), a short Explore dropdown, and the account menu. Pro tools
+ * Wiki · NPCs), a short Explore dropdown, and the account menu. Pro tools
  * live in the Studio hub; personal pages, billing and display toggles live in
  * the account menu. All link data comes from `@/lib/navLinks`.
  */
 
 import { Link, useMatchRoute, useRouterState } from '@tanstack/react-router';
 import { WalletConnectButton } from '@/components/wallet-connect-button';
-import { LoarBalance } from './LoarBalance';
 import { LoarLogo } from './LoarLogo';
 import { NotificationBell } from './social/NotificationBell';
 import { Button } from './ui/button';
@@ -131,7 +130,6 @@ export default function Header() {
           </Link>
         ) : (
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {signedIn && <LoarBalance />}
             {signedIn && <NotificationBell />}
             <WalletConnectButton size="sm" />
             {!signedIn && (

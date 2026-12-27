@@ -1,7 +1,7 @@
 /**
  * Transactional email via Resend.
  *
- * Called from /auth/circle/register to deliver OTP codes. Intentionally
+ * Called from /auth/email/start to deliver sign-in codes. Intentionally
  * uses the REST API directly (not @resend/node) to keep dependencies lean.
  *
  * Env:

@@ -1,10 +1,6 @@
 /**
  * SignInPrompt — the one sign-in gate for every page and panel.
  *
- * LOAR signs people in with email/social (Circle); the wallet is created for
- * them. So gates say "Sign in", never "Connect your wallet" — wallet language
- * belongs to on-chain actions only, behind the web3-mode toggle.
- *
  *   <SignInPrompt title="Sign in to view notifications" />
  *   <SignInPrompt variant="inline" title="Sign in to see your history" />
  *   requireSignIn('to vote')   // toast with a Sign in action

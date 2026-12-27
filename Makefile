@@ -1,8 +1,8 @@
-.PHONY: help setup install dev dev-web dev-server dev-indexer \
-       build clean test test-contracts test-coverage lint check-types \
+.PHONY: help setup install dev dev-web dev-server \
+       build clean test lint check-types \
        docker-build docker-up docker-down docker-logs docker-restart \
        smoke-test rollback \
-       codegen codegen-indexer db-seed contracts-build contracts-test
+       db-seed
 
 # Default target
 help: ## Show all available commands
@@ -24,7 +24,7 @@ install: ## Install all dependencies
 
 # ---- Development ----
 
-dev: ## Start all services (web + server + indexer)
+dev: ## Start all services (web + server)
 	pnpm dev
 
 dev-local: ## Start full local stack (redis + persistent Firestore emulator + apps)
@@ -39,9 +39,6 @@ dev-web: ## Start web app only (port 3001)
 dev-server: ## Start server only (port 3000)
 	pnpm dev:server
 
-dev-indexer: ## Start indexer only (port 42069)
-	pnpm -F indexer dev
-
 # ---- Build ----
 
 build: ## Build all apps
@@ -49,34 +46,27 @@ build: ## Build all apps
 
 clean: ## Clean all build artifacts
 	rm -rf apps/server/dist apps/web/dist
-	pnpm -F contracts clean 2>/dev/null || true
 
 # ---- Testing ----
 
-test: ## Run all tests (smart contracts)
-	pnpm sc:test
-
-test-contracts: ## Run contract tests with verbose output
-	cd apps/contracts && forge test -vvv
-
-test-coverage: ## Run contract test coverage
-	pnpm sc:test:cov
+test: ## Run server and web unit tests
+	pnpm -F server test
+	pnpm -F web test:unit
 
 # ---- Code Quality ----
 
 lint: ## Run linting
-	pnpm -F contracts lint 2>/dev/null || true
-	pnpm -F indexer lint 2>/dev/null || true
+	pnpm lint
 
 check-types: ## Run TypeScript type checking across all apps
 	pnpm check-types
 
-# ---- Docker (server + indexer only; web deploys via Netlify) ----
+# ---- Docker (server only; web deploys via Netlify) ----
 
-docker-build: ## Build server + indexer containers
+docker-build: ## Build server containers
 	docker compose build
 
-docker-up: ## Start server + indexer in Docker (detached)
+docker-up: ## Start server in Docker (detached)
 	docker compose up -d
 
 docker-down: ## Stop Docker services
@@ -92,7 +82,6 @@ docker-restart: ## Rebuild and restart Docker services
 
 docker-health: ## Check health of running services
 	@curl -sf http://localhost:3000/health | python3 -m json.tool 2>/dev/null || echo "Server: not running"
-	@curl -sf http://localhost:42069/health | python3 -m json.tool 2>/dev/null || echo "Indexer: not running"
 
 smoke-test: ## Run post-deploy smoke tests against localhost
 	@bash scripts/smoke-test.sh
@@ -100,23 +89,7 @@ smoke-test: ## Run post-deploy smoke tests against localhost
 rollback: ## Roll back to previous deploy (reads .loar-deploy for SHA)
 	@bash scripts/rollback.sh
 
-# ---- Code Generation ----
-
-codegen: ## Generate wagmi hooks from contract ABIs
-	pnpm exec wagmi generate
-
-codegen-indexer: ## Generate Ponder types
-	pnpm -F indexer codegen
-
 # ---- Database ----
 
 db-seed: ## Seed Firestore with sample data
 	pnpm -F server tsx scripts/seed.ts
-
-# ---- Contracts ----
-
-contracts-build: ## Build smart contracts with Foundry
-	cd apps/contracts && forge build
-
-contracts-test: ## Test smart contracts
-	cd apps/contracts && forge test -vvv

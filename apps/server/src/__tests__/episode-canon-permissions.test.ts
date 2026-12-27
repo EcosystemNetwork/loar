@@ -19,7 +19,7 @@ vi.mock('../lib/firebase', async () => {
   };
   return mod;
 });
-vi.unmock('../lib/safe-admin');
+vi.unmock('../lib/universe-admin');
 vi.mock('../services/canon-check', () => ({
   runEpisodeCanonCheck: vi.fn().mockResolvedValue(null),
   shouldBlockCanonPublish: () => false,
@@ -95,16 +95,6 @@ describe('who can publish canon', () => {
       agent(['entities.update']).episodes.publishAsCanon({ episodeId: id })
     ).rejects.toThrow(/universes\.manage/);
     await agent(['universes.manage']).episodes.publishAsCanon({ episodeId: id });
-    expect(isCanon(id)).toBe(true);
-  });
-
-  it('recognises a Solana owner, whose uid is lowercased but wallet is not', async () => {
-    const SOL_U = 'H9E6T6KyaL4xZMhttKAprcayQGonswqUnvXmtcb8a9kL';
-    const SOL_OWNER = '3a7KJKXcKXq1vZ9f5Yb8Wn2mTsLrPd4Eg6HuJkQxRaVt';
-    mem.store.set(`cinematicUniverses/${SOL_U}`, { creator: SOL_OWNER, universeType: 'fun' });
-    const owner = as(SOL_OWNER.toLowerCase(), { address: SOL_OWNER });
-    const { id } = await owner.episodes.create({ universeId: SOL_U, title: 'Ep', clips: [clip] });
-    await owner.episodes.publishAsCanon({ episodeId: id });
     expect(isCanon(id)).toBe(true);
   });
 

@@ -45,7 +45,6 @@ import {
   addNodeToEntity,
   removeNodeFromEntity,
   swapNodesBetweenEntities,
-  assertMintEligible,
   searchEntities,
   createRelation,
   deleteRelation,
@@ -72,7 +71,7 @@ import { getExcludedUniverseIds } from '../universes/universes.handlers';
 import { approvedEntities, createdAtMs, pageAfter } from '../../services/showcase';
 import { isUniverseExcluded, normalizeUniverseId } from '../../lib/universe-id';
 import { universeAddressSchema as universeAddress } from '../../lib/universe-address-schema';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 import { trackQuests } from '../../services/quest-tracker';
 import { assertEntityVisible } from './entity-visibility';
 
@@ -192,7 +191,7 @@ export const entitiesRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       if (!ctx.user.address) {
-        throw new Error('Wallet address required to create entities');
+        throw new Error('Sign in to create entities');
       }
       const result = await createEntity(
         {
@@ -420,7 +419,7 @@ export const entitiesRouter = router({
       const { entityId, ...updates } = input;
       if (updates.universeAddress) {
         if (!ctx.user.address) {
-          throw new Error('Wallet address required to update entities');
+          throw new Error('Sign in to update entities');
         }
         const allowed = await isUniverseAdmin(updates.universeAddress, ctx.user.address);
         if (!allowed) {
@@ -527,24 +526,6 @@ export const entitiesRouter = router({
         input.nodeIdB
       );
       return { success: true, data: result };
-    }),
-
-  /** Check if an entity is eligible for NFT minting (monetized + rights declared). */
-  mintEligibility: publicProcedure
-    .input(z.object({ entityId: z.string().min(1) }))
-    .query(async ({ input }) => {
-      const entity = await getEntity(input.entityId);
-      if (!entity) throw new Error('Entity not found');
-      return {
-        eligible: entity.monetized && !!entity.rightsDeclaration,
-        monetized: entity.monetized,
-        rightsDeclaration: entity.rightsDeclaration,
-        reason: !entity.monetized
-          ? 'Entity is not marked as monetized'
-          : !entity.rightsDeclaration
-            ? 'No rights declaration on file'
-            : null,
-      };
     }),
 
   /** Search entities by name or description. */
@@ -738,7 +719,7 @@ export const entitiesRouter = router({
     .input(z.object({ relationId: z.string().min(1) }))
     .mutation(async ({ input, ctx }) => {
       if (!ctx.user.address) {
-        throw new Error('Wallet address required to delete relationships');
+        throw new Error('Sign in to delete relationships');
       }
       await deleteRelation(input.relationId, ctx.user.address);
       return { success: true };

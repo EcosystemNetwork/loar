@@ -21,7 +21,7 @@ export function BookmarksTab() {
     return (
       <div className="text-center py-16 text-muted-foreground">
         <Heart className="h-8 w-8 mx-auto mb-3 text-muted-foreground/50" />
-        <p className="mb-2">Sign in with your wallet to bookmark entities.</p>
+        <p className="mb-2">Sign in to bookmark entities.</p>
         <p className="text-xs">Bookmarks are saved per-account and stay private.</p>
       </div>
     );

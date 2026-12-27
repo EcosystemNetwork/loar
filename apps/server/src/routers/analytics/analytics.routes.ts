@@ -58,7 +58,7 @@ export const analyticsRouter = router({
         episodeId: z.string(),
         viewerAddress: z
           .string()
-          .regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid wallet address')
+          .regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid account ID')
           .optional(),
         duration: z.number().optional(), // seconds watched
       })
@@ -108,7 +108,7 @@ export const analyticsRouter = router({
         type: z.enum(['like', 'share', 'comment', 'bookmark']),
         userAddress: z
           .string()
-          .regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid wallet address')
+          .regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid account ID')
           .optional(),
       })
     )

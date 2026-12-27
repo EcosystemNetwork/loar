@@ -63,16 +63,6 @@ export const sandboxRouter = router({
         kind: z.enum(['image', 'video', 'audio', '3d']).optional(),
         model: z.string().optional(),
         tags: z.array(z.string()).max(10).default([]),
-        /**
-         * Target chain for this draft — CAIP-2 form ("eip155:11155111" or
-         * "solana:devnet"). Determines which chain the asset lands on when
-         * the draft is promoted to a universe or minted. Optional for
-         * backwards compatibility with older clients.
-         */
-        targetChain: z
-          .string()
-          .regex(/^(eip155:\d+|solana:(devnet|mainnet-beta|testnet))$/)
-          .optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -100,7 +90,6 @@ export const sandboxRouter = router({
         model: input.model || null,
         tags: input.tags,
         status: 'draft',
-        targetChain: input.targetChain ?? null,
         createdAt: now,
         updatedAt: now,
       });
@@ -347,16 +336,16 @@ export const sandboxRouter = router({
     const byId = new Map<string, FirebaseFirestore.DocumentData>();
     for (const doc of ownedSnap.docs) byId.set(doc.id, doc.data());
 
-    // Multi-sig: only include after on-chain ownership check passes.
+    // Multi-sig: only include after the ownership check passes.
     if (!multiSigSnap.empty) {
-      const { isUniverseAdmin } = await import('../../lib/safe-admin');
+      const { isUniverseAdmin } = await import('../../lib/universe-admin');
       const checks = await Promise.all(
         multiSigSnap.docs
           .filter((d) => !byId.has(d.id))
           .map(async (d) => ({
             id: d.id,
             data: d.data(),
-            isAdmin: await isUniverseAdmin(d.id, address, d.data().chainId),
+            isAdmin: await isUniverseAdmin(d.id, address),
           }))
       );
       for (const c of checks) if (c.isAdmin) byId.set(c.id, c.data);
@@ -398,7 +387,7 @@ export const sandboxRouter = router({
 
       // Fix A: IDOR Patch. Validate universe access.
       if (input.universeId) {
-        const { isUniverseAdmin } = await import('../../lib/safe-admin');
+        const { isUniverseAdmin } = await import('../../lib/universe-admin');
         const isAdmin = await isUniverseAdmin(input.universeId, ctx.user.uid);
         if (!isAdmin) {
           throw new TRPCError({
@@ -455,7 +444,6 @@ export const sandboxRouter = router({
             updatedAt: now,
           };
           if (input.universeId) updates.universeId = input.universeId;
-          if (draft.targetChain) updates.targetChain = draft.targetChain as string;
           tx.update(existingDoc.ref, updates);
           return { contentId: existingDoc.id, created: false };
         }
@@ -481,7 +469,6 @@ export const sandboxRouter = router({
           contentStatusUpdatedAt: now.toISOString(),
           promotedFromDraft: input.draftId,
           generationModel: draft.model || null,
-          targetChain: (draft.targetChain as string | undefined) ?? null,
         };
         if (input.universeId) contentData.universeId = input.universeId;
         tx.set(newRef, contentData);

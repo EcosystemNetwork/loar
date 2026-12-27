@@ -1,0 +1,512 @@
+/**
+ * Sign-in routes.
+ *
+ * GET  /auth/methods        Which sign-in methods this server offers
+ * POST /auth/email/start    Email a 6-digit code
+ * POST /auth/email/verify   Check the code, open a session
+ * POST /auth/phone/start    Text a code (Twilio Verify)
+ * POST /auth/phone/verify   Check the code, open a session
+ * POST /auth/google         Google ID token, opens a session
+ *
+ * The first successful sign-in creates the account. See lib/accounts.ts.
+ */
+import { Hono, type Context } from 'hono';
+import { setCookie } from 'hono/cookie';
+import crypto from 'node:crypto';
+import { issueSessionToken } from '../lib/session';
+import {
+  getOrCreateAccount,
+  normalizePhone,
+  parseEmail,
+  type AccountContact,
+  type LoginProvider,
+} from '../lib/accounts';
+import { checksumAccountId } from '../lib/account-id';
+import { verifyGoogleIdToken, isGoogleOAuthConfigured } from '../lib/oauth-verify';
+import { sendOtpEmail, isEmailConfigured } from '../lib/email';
+import { checkPhoneCode, isSmsConfigured, sendPhoneCode } from '../lib/sms';
+import { recordAuthEvent } from '../lib/metrics';
+import { db, firebaseAvailable } from '../lib/firebase';
+import { recordLogin } from '../lib/record-login';
+
+export const loginRoutes = new Hono();
+
+const IS_DEV_OR_TEST = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test';
+const IS_PRODUCTION = !IS_DEV_OR_TEST;
+// Named for the old wallet sign-in. Renaming it would sign everyone out.
+const COOKIE_NAME = 'siwe-session';
+const COOKIE_MAX_AGE = 24 * 60 * 60;
+
+// ── OTP storage ─────────────────────────────────────────────────────────────
+
+const OTP_TTL = 5 * 60 * 1000; // 5 minutes
+const OTP_LENGTH = 6;
+const OTP_ISSUE_WINDOW_MS = 15 * 60 * 1000; // 15-min rolling issuance cap
+const OTP_ISSUE_MAX = 3; // max codes sent per 15 min per email or phone
+const OTP_VERIFY_MAX = 5; // max failed guesses per email per issuance window
+
+// HMAC key for OTP hashing — reuses the session secret (SIWE_JWT_SECRET) so we don't introduce a
+// new secret to rotate. Falls back to a random per-process key in dev so
+// tests still work without real config.
+const OTP_HMAC_KEY = process.env.SIWE_JWT_SECRET ?? crypto.randomBytes(32).toString('hex');
+
+function hashOTP(code: string, email: string): string {
+  return crypto.createHmac('sha256', OTP_HMAC_KEY).update(`${email}:${code}`).digest('hex');
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return crypto.timingSafeEqual(ab, bb);
+}
+
+// In-memory OTP store (local dev fallback). `code` here is already the hash.
+interface OTPRecord {
+  hash: string;
+  expiresAt: number;
+  attempts: number;
+  issuedAt: number;
+}
+const memOtps = new Map<string, OTPRecord>();
+// Separate rolling-window issuance log per email (timestamps of each issue).
+const memIssueLog = new Map<string, number[]>();
+// Per-email guess budget that survives OTP re-issue.
+const memAttemptBudget = new Map<string, { attempts: number; windowStart: number }>();
+// Serialize issuance / verify for one email so concurrent requests cannot
+// all observe the pre-write cap (CWE-362) on the in-memory path.
+const emailLocks = new Map<string, Promise<void>>();
+
+async function withEmailLock<T>(email: string, fn: () => Promise<T>): Promise<T> {
+  const prev = emailLocks.get(email) ?? Promise.resolve();
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = prev.then(() => next);
+  emailLocks.set(email, tail);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (emailLocks.get(email) === tail) emailLocks.delete(email);
+  }
+}
+
+/** Completed per-email locks are removed so distinct addresses cannot grow the map. */
+export function pendingEmailLockCount(): number {
+  return emailLocks.size;
+}
+
+function freshAttempts(attempts: number, windowStart: number, now: number): number {
+  if (!windowStart || now - windowStart >= OTP_ISSUE_WINDOW_MS) return 0;
+  return attempts;
+}
+
+// Clean up expired OTPs + old issuance log entries.
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, val] of memOtps) {
+    if (now > val.expiresAt) memOtps.delete(key);
+  }
+  for (const [key, times] of memIssueLog) {
+    const fresh = times.filter((t) => now - t < OTP_ISSUE_WINDOW_MS);
+    if (fresh.length) memIssueLog.set(key, fresh);
+    else memIssueLog.delete(key);
+  }
+  for (const [key, budget] of memAttemptBudget) {
+    if (now - budget.windowStart >= OTP_ISSUE_WINDOW_MS) memAttemptBudget.delete(key);
+  }
+}, 60_000);
+
+function generateOTP(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(OTP_LENGTH)))
+    .map((b) => (b % 10).toString())
+    .join('');
+}
+
+/**
+ * Check the issuance cap, persist the new OTP, and record the issuance in one
+ * critical section so concurrent register calls cannot all pass a cap of 3.
+ * Returns false when the email is throttled.
+ */
+async function issueOTPAtomically(identifier: string, code: string): Promise<boolean> {
+  const key = identifier.toLowerCase().trim();
+  return withEmailLock(key, async () => {
+    const now = Date.now();
+    const expiresAt = now + OTP_TTL;
+    const hash = hashOTP(code, key);
+
+    if (firebaseAvailable) {
+      const issueRef = db.collection('authOTPIssuances').doc(key);
+      const otpRef = db.collection('authOTPs').doc(key);
+      return db.runTransaction<boolean>(async (tx) => {
+        const issueDoc = await tx.get(issueRef);
+        const data = issueDoc.exists ? issueDoc.data()! : {};
+        const raw = Array.isArray(data.timestamps) ? data.timestamps : [];
+        const fresh = raw.filter(
+          (t: unknown): t is number => typeof t === 'number' && now - t < OTP_ISSUE_WINDOW_MS
+        );
+        if (fresh.length >= OTP_ISSUE_MAX) return false;
+        fresh.push(now);
+        const attempts = freshAttempts(
+          typeof data.attempts === 'number' ? data.attempts : 0,
+          typeof data.attemptWindowStart === 'number' ? data.attemptWindowStart : 0,
+          now
+        );
+        const attemptWindowStart =
+          typeof data.attemptWindowStart === 'number' &&
+          now - data.attemptWindowStart < OTP_ISSUE_WINDOW_MS
+            ? data.attemptWindowStart
+            : now;
+        tx.set(issueRef, {
+          timestamps: fresh,
+          attempts,
+          attemptWindowStart,
+          updatedAt: new Date(),
+          expiresAt: new Date(now + OTP_ISSUE_WINDOW_MS),
+        });
+        tx.set(otpRef, {
+          hash,
+          expiresAt: new Date(expiresAt),
+          attempts,
+          createdAt: new Date(),
+        });
+        return true;
+      });
+    }
+
+    const all = memIssueLog.get(key) ?? [];
+    const fresh = all.filter((t) => now - t < OTP_ISSUE_WINDOW_MS);
+    if (fresh.length >= OTP_ISSUE_MAX) return false;
+    fresh.push(now);
+    memIssueLog.set(key, fresh);
+    const budget = memAttemptBudget.get(key);
+    const attempts = freshAttempts(budget?.attempts ?? 0, budget?.windowStart ?? 0, now);
+    if (!budget || now - budget.windowStart >= OTP_ISSUE_WINDOW_MS) {
+      memAttemptBudget.set(key, { attempts, windowStart: now });
+    }
+    memOtps.set(key, {
+      hash,
+      expiresAt,
+      attempts,
+      issuedAt: now,
+    });
+    return true;
+  });
+}
+
+/** `identifier` is an email, or `phone:+…` for the dev-only phone path. */
+async function verifyOTP(identifier: string, code: string): Promise<boolean> {
+  const key = identifier.toLowerCase().trim();
+  const candidate = hashOTP(code, key);
+
+  if (firebaseAvailable) {
+    const ref = db.collection('authOTPs').doc(key);
+    // F7: read → check → increment must be atomic. The previous get()+update()
+    // let concurrent verify requests each observe the same `attempts` value and
+    // all slip past the `>= 5` gate, diluting the per-OTP brute-force cap.
+    // Running it in a transaction serialises those attempts.
+    const budgetRef = db.collection('authOTPIssuances').doc(key);
+    return db.runTransaction<boolean>(async (tx) => {
+      const doc = await tx.get(ref);
+      const budgetDoc = await tx.get(budgetRef);
+      if (!doc.exists) return false;
+
+      const data = doc.data()!;
+      const budget = budgetDoc.exists ? budgetDoc.data()! : {};
+      const now = Date.now();
+      const attempts = freshAttempts(
+        typeof budget.attempts === 'number' ? budget.attempts : (data.attempts ?? 0),
+        typeof budget.attemptWindowStart === 'number' ? budget.attemptWindowStart : 0,
+        now
+      );
+      if (attempts >= OTP_VERIFY_MAX) {
+        tx.delete(ref);
+        return false;
+      }
+      if (new Date() > data.expiresAt.toDate()) {
+        tx.delete(ref);
+        return false;
+      }
+      // Legacy plaintext migration: if an old doc still has `code`, compare
+      // against it once so active OTPs survive the deploy. Safe to remove after
+      // 5 min (OTP TTL) post-deploy.
+      const stored: string | undefined = data.hash ?? data.code;
+      if (!stored || !constantTimeEqual(stored, data.hash ? candidate : code)) {
+        const nextAttempts = attempts + 1;
+        const windowStart =
+          typeof budget.attemptWindowStart === 'number' &&
+          now - budget.attemptWindowStart < OTP_ISSUE_WINDOW_MS
+            ? budget.attemptWindowStart
+            : now;
+        tx.update(ref, { attempts: nextAttempts });
+        tx.set(
+          budgetRef,
+          {
+            timestamps: Array.isArray(budget.timestamps) ? budget.timestamps : [],
+            attempts: nextAttempts,
+            attemptWindowStart: windowStart,
+            updatedAt: new Date(),
+          },
+          { merge: true }
+        );
+        return false;
+      }
+
+      tx.delete(ref);
+      tx.set(
+        budgetRef,
+        {
+          attempts: 0,
+          attemptWindowStart: now,
+          updatedAt: new Date(),
+        },
+        { merge: true }
+      );
+      return true;
+    });
+  }
+
+  const entry = memOtps.get(key);
+  if (!entry) return false;
+  const now = Date.now();
+  const budget = memAttemptBudget.get(key);
+  const attempts = freshAttempts(budget?.attempts ?? entry.attempts, budget?.windowStart ?? 0, now);
+  if (attempts >= OTP_VERIFY_MAX || Date.now() > entry.expiresAt) {
+    memOtps.delete(key);
+    return false;
+  }
+  if (!constantTimeEqual(entry.hash, candidate)) {
+    const next = attempts + 1;
+    entry.attempts = next;
+    memAttemptBudget.set(key, {
+      attempts: next,
+      windowStart:
+        budget && now - budget.windowStart < OTP_ISSUE_WINDOW_MS ? budget.windowStart : now,
+    });
+    return false;
+  }
+  memOtps.delete(key);
+  memAttemptBudget.delete(key);
+  return true;
+}
+
+// ── Session ─────────────────────────────────────────────────────────────────
+
+/** Find or create the account, then open a session and answer the client. */
+async function signIn(c: Context, contact: AccountContact, provider: LoginProvider) {
+  const account = await getOrCreateAccount(contact, provider);
+  const address = checksumAccountId(account.walletAddress);
+  const email = 'email' in contact ? contact.email : undefined;
+  const phone = 'phone' in contact ? contact.phone : undefined;
+
+  // Puts the sign-up in `users` and grants the welcome credits. A database
+  // hiccup here must not block sign-in; the reconcile job repairs the row.
+  try {
+    await recordLogin({ address, email, provider, connector: provider });
+  } catch (err) {
+    console.error('[auth] recordLogin failed (non-fatal):', err);
+  }
+
+  const token = await issueSessionToken(address);
+  setCookie(c, COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: IS_PRODUCTION,
+    sameSite: IS_DEV_OR_TEST ? 'Lax' : 'Strict',
+    path: '/',
+    maxAge: COOKIE_MAX_AGE,
+  });
+
+  void import('../lib/analytics').then(({ captureServerEvent }) =>
+    captureServerEvent('auth:login', { distinctId: address, provider })
+  );
+
+  const payload = JSON.parse(Buffer.from(token.split('.')[1]!, 'base64').toString());
+  // Mobile clients have no cookie jar, so they get the token in the body.
+  const isMobile = c.req.header('x-mobile-client') === '1';
+  return c.json({
+    address,
+    ...(email ? { email } : {}),
+    ...(phone ? { phone } : {}),
+    expiresAt: payload.exp * 1000,
+    ...(isMobile ? { token } : {}),
+  });
+}
+
+async function readJson(c: Context): Promise<Record<string, unknown>> {
+  const body = await c.req.json().catch(() => null);
+  return body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+}
+
+const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+// ── Routes ──────────────────────────────────────────────────────────────────
+
+loginRoutes.get('/methods', (c) =>
+  c.json({
+    email: IS_DEV_OR_TEST || isEmailConfigured(),
+    phone: IS_DEV_OR_TEST || isSmsConfigured(),
+    google: isGoogleOAuthConfigured(),
+  })
+);
+
+async function startEmail(c: Context) {
+  const email = parseEmail((await readJson(c)).email);
+  if (!email) return c.json({ error: 'Invalid email address' }, 400);
+  if (IS_PRODUCTION && !isEmailConfigured()) {
+    recordAuthEvent('email_start', 'failure');
+    console.error('[auth] RESEND_API_KEY not set; cannot send sign-in codes');
+    return c.json({ error: 'Email sign-in is not available right now' }, 503);
+  }
+
+  try {
+    // Answer 200 when throttled, in the same shape, so the response does not
+    // reveal whether an account exists.
+    const code = generateOTP();
+    if (!(await issueOTPAtomically(email, code))) {
+      recordAuthEvent('email_start', 'failure');
+      return c.json({ ok: true, email, throttled: true });
+    }
+    // Dev and tests have no email provider, so the code goes in the response.
+    if (IS_DEV_OR_TEST) return c.json({ ok: true, email, _devOtp: code });
+
+    await sendOtpEmail(email, code);
+    recordAuthEvent('email_start', 'success');
+    return c.json({ ok: true, email });
+  } catch (err) {
+    recordAuthEvent('email_start', 'failure');
+    console.error('[auth] sending the email code failed:', err);
+    return c.json({ error: 'Failed to send verification code' }, 502);
+  }
+}
+
+async function verifyEmail(c: Context) {
+  const body = await readJson(c);
+  const email = parseEmail(body.email);
+  const code = text(body.code);
+  if (!email || !code) return c.json({ error: 'Email and code are required' }, 400);
+
+  try {
+    if (!(await verifyOTP(email, code))) {
+      recordAuthEvent('email_verify', 'failure');
+      return c.json({ error: 'Invalid or expired verification code' }, 401);
+    }
+    const res = await signIn(c, { email }, 'email');
+    recordAuthEvent('email_verify', 'success');
+    return res;
+  } catch (err) {
+    recordAuthEvent('email_verify', 'failure');
+    console.error('[auth] email sign-in failed:', err);
+    return c.json({ error: 'Verification failed' }, 500);
+  }
+}
+
+loginRoutes.post('/email/start', startEmail);
+loginRoutes.post('/email/verify', verifyEmail);
+
+loginRoutes.post('/phone/start', async (c) => {
+  const phone = normalizePhone(text((await readJson(c)).phone));
+  if (!phone) {
+    return c.json(
+      { error: 'Enter your phone number with its country code, like +1 555 010 0000' },
+      400
+    );
+  }
+  if (IS_PRODUCTION && !isSmsConfigured()) {
+    return c.json({ error: 'Phone sign-in is not available right now' }, 503);
+  }
+
+  try {
+    // Twilio makes its own code in production. Ours is still recorded, so the
+    // per-number cap holds and texts can't be spammed at one number.
+    const code = generateOTP();
+    if (!(await issueOTPAtomically(`phone:${phone}`, code))) {
+      recordAuthEvent('phone_start', 'failure');
+      return c.json({ ok: true, phone, throttled: true });
+    }
+    if (IS_DEV_OR_TEST) return c.json({ ok: true, phone, _devOtp: code });
+
+    await sendPhoneCode(phone);
+    recordAuthEvent('phone_start', 'success');
+    return c.json({ ok: true, phone });
+  } catch (err) {
+    recordAuthEvent('phone_start', 'failure');
+    console.error('[auth] sending the phone code failed:', err);
+    return c.json({ error: 'Failed to send verification code' }, 502);
+  }
+});
+
+loginRoutes.post('/phone/verify', async (c) => {
+  const body = await readJson(c);
+  const phone = normalizePhone(text(body.phone));
+  const code = text(body.code);
+  if (!phone || !/^\d{4,10}$/.test(code)) {
+    return c.json({ error: 'Phone number and code are required' }, 400);
+  }
+  if (IS_PRODUCTION && !isSmsConfigured()) {
+    return c.json({ error: 'Phone sign-in is not available right now' }, 503);
+  }
+
+  try {
+    const valid = IS_DEV_OR_TEST
+      ? await verifyOTP(`phone:${phone}`, code)
+      : await checkPhoneCode(phone, code);
+    if (!valid) {
+      recordAuthEvent('phone_verify', 'failure');
+      return c.json({ error: 'Invalid or expired verification code' }, 401);
+    }
+    const res = await signIn(c, { phone }, 'phone');
+    recordAuthEvent('phone_verify', 'success');
+    return res;
+  } catch (err) {
+    recordAuthEvent('phone_verify', 'failure');
+    console.error('[auth] phone sign-in failed:', err);
+    return c.json({ error: 'Verification failed' }, 500);
+  }
+});
+
+/**
+ * Google sign-in. The browser posts Google's ID token and the email comes from
+ * the verified token, never from the client, so nobody can claim an address.
+ */
+async function signInWithGoogle(c: Context) {
+  const idToken = text((await readJson(c)).idToken);
+  if (!idToken) return c.json({ error: 'idToken is required' }, 400);
+  if (!isGoogleOAuthConfigured()) {
+    return c.json({ error: 'Google sign-in is not available right now' }, 503);
+  }
+
+  let verified;
+  try {
+    verified = await verifyGoogleIdToken(idToken);
+  } catch (err) {
+    recordAuthEvent('google', 'failure');
+    console.warn('[auth] Google idToken rejected:', err instanceof Error ? err.message : err);
+    return c.json({ error: 'Invalid idToken' }, 401);
+  }
+  const email = parseEmail(verified.email);
+  if (!verified.emailVerified || !email) {
+    recordAuthEvent('google', 'failure');
+    return c.json({ error: 'Email is not verified by provider' }, 401);
+  }
+
+  try {
+    const res = await signIn(c, { email }, 'google');
+    recordAuthEvent('google', 'success');
+    return res;
+  } catch (err) {
+    recordAuthEvent('google', 'failure');
+    console.error('[auth] Google sign-in failed:', err);
+    return c.json({ error: 'Google sign-in failed' }, 500);
+  }
+}
+
+loginRoutes.post('/google', signInWithGoogle);
+
+// Old paths, still called by tabs opened before this release and by the
+// mobile app. Safe to remove once neither shows up in the logs.
+loginRoutes.post('/circle/register', startEmail);
+loginRoutes.post('/circle/verify-otp', verifyEmail);
+loginRoutes.post('/circle/social', signInWithGoogle);

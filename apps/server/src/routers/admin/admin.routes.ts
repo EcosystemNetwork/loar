@@ -56,18 +56,11 @@ const docIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, 'Invalid id');
 const configPatchSchema = z.object({
   fiatMargin: z.number().min(1).max(3).optional(),
   loarMargin: z.number().min(1).max(3).optional(),
-  loarCreditBonusFraction: z.number().min(0).max(1).optional(),
-  baseCreditCostUsd: z.number().min(0.001).max(1).optional(),
-
-  universeMintFeeEth: z.number().min(0).optional(),
-  mintFeeLpFraction: z.number().min(0).max(1).optional(),
-  universeMintCredits: z.number().min(0).optional(),
 
   marketplacePlatformFeeBps: z.number().int().min(0).max(5000).optional(), // max 50%
 
   collabPlatformFeeBps: z.number().int().min(0).max(5000).optional(),
   subscriptionPlatformFeeBps: z.number().int().min(0).max(5000).optional(),
-  nftPlatformFeeBps: z.number().int().min(0).max(5000).optional(),
 
   affiliateReferrerLoar: z.number().min(0).optional(),
   affiliateNewUserLoar: z.number().min(0).optional(),
@@ -94,17 +87,13 @@ const configPatchSchema = z.object({
   monthlySpendCapEnabled: z.boolean().optional(),
   monthlySpendCapCredits: z.number().int().min(0).max(1_000_000).optional(),
 
-  // Every universe on the homepage, in display order: EVM addresses, Solana
-  // ids or off-chain `fun_…` ids. Empty array = homepage shows no universes.
+  // Every universe on the homepage, in display order. Empty array = homepage shows no universes.
   featuredUniverseIds: z.array(docIdSchema).max(10).optional(),
 
   // Per-page featured slots — see PlatformConfig. Empty / '' = automatic pick.
   featuredDiscoverContentIds: z.array(docIdSchema).max(6).optional(),
   featuredVideoContentIds: z.array(docIdSchema).max(12).optional(),
   featuredWikiEntityId: z.union([docIdSchema, z.literal('')]).optional(),
-  featuredTokenAddress: z
-    .union([z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid token address'), z.literal('')])
-    .optional(),
 });
 
 // ── Router ────────────────────────────────────────────────────────────────

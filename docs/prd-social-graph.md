@@ -1,5 +1,7 @@
 # PRD: Social Graph (Follows, Comments, Notifications)
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 > **Status**: Draft. Unscheduled — this is the "retention loop" PRD the
 > platform needs once the creation loop is stable. Needs scoping, design,
 > and legal review (spam / harassment policy) before build starts.

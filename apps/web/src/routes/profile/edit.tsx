@@ -25,21 +25,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { useState, useEffect } from 'react';
-import {
-  User,
-  Palette,
-  Globe,
-  Lock,
-  Eye,
-  Save,
-  Check,
-  X,
-  Plus,
-  Link2,
-  Blocks,
-  Trash2,
-} from 'lucide-react';
-import { useWeb3Mode } from '@/lib/web3-mode';
+import { User, Palette, Globe, Lock, Eye, Save, Check, X, Plus, Link2, Trash2 } from 'lucide-react';
 
 export const Route = createFileRoute('/profile/edit')({
   beforeLoad: ({ context }) => {
@@ -66,7 +52,6 @@ const GRID_OPTIONS = [
 
 function ProfileEditor() {
   const { isAuthenticated, isAuthenticating, address } = useWalletAuth();
-  const { web3Mode, setWeb3Mode } = useWeb3Mode();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -301,9 +286,6 @@ function ProfileEditor() {
             </TabsTrigger>
             <TabsTrigger value="privacy" className="gap-1">
               <Lock className="h-4 w-4" /> Privacy
-            </TabsTrigger>
-            <TabsTrigger value="web3" className="gap-1">
-              <Blocks className="h-4 w-4" /> Web3
             </TabsTrigger>
           </TabsList>
 
@@ -608,11 +590,11 @@ function ProfileEditor() {
               </CardContent>
             </Card>
 
-            {/* Web3 Social */}
+            {/* More social links */}
             <Card>
               <CardHeader>
-                <CardTitle>Web3 Social</CardTitle>
-                <CardDescription>Decentralized social identities</CardDescription>
+                <CardTitle>More social links</CardTitle>
+                <CardDescription>Other networks you are on</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -830,63 +812,6 @@ function ProfileEditor() {
                     </p>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          {/* Web3 Mode */}
-          <TabsContent value="web3">
-            <Card>
-              <CardHeader>
-                <CardTitle>Web3 Features</CardTitle>
-                <CardDescription>
-                  Toggle blockchain details on or off. Everything works the same either way — this
-                  just controls what you see.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div
-                    onClick={() => setWeb3Mode(false)}
-                    className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
-                      !web3Mode
-                        ? 'border-primary bg-primary/5'
-                        : 'border-muted hover:border-muted-foreground/30'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 mb-2">
-                      <Eye className="h-5 w-5" />
-                      <h3 className="font-semibold">Standard</h3>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      Clean, simple experience. No wallet addresses, chain names, or gas fees
-                      visible. Actions like "Publish" and "Collect" just work.
-                    </p>
-                  </div>
-                  <div
-                    onClick={() => setWeb3Mode(true)}
-                    className={`p-4 rounded-lg border-2 cursor-pointer transition-all ${
-                      web3Mode
-                        ? 'border-primary bg-primary/5'
-                        : 'border-muted hover:border-muted-foreground/30'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 mb-2">
-                      <Blocks className="h-5 w-5" />
-                      <h3 className="font-semibold">Web3</h3>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      See blockchain details: chain badge, wallet address, gas costs, explorer
-                      links, and on-chain terminology like "Mint" and "NFT".
-                    </p>
-                  </div>
-                </div>
-                {web3Mode && (
-                  <div className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
-                    Web3 mode is active. You'll see a chain badge in the header, transaction details
-                    on actions, and blockchain-native terminology throughout the app.
-                  </div>
-                )}
               </CardContent>
             </Card>
           </TabsContent>

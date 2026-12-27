@@ -8,9 +8,10 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertCircle, Loader2, Mic, Send, Square, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { providerLabel } from '@/lib/providerMeta';
 import { trpcClient } from '@/utils/trpc';
 import type { Cast } from './CharacterChat';
-import { canListen, useListen } from './useListen';
+import { canListen, useListen, useMicrophones } from './useListen';
 import { canUseDeviceVoice, useSpeech, type SpeechMode } from './useSpeech';
 
 interface Line {
@@ -25,6 +26,9 @@ export const field =
 
 type Character = Cast['characters'][number];
 
+/** "Google AI (Imagen + Gemini)" is just "Google AI" next to a voice. */
+export const voiceProvider = (id: string) => providerLabel(id).replace(/ \(.*\)$/, '');
+
 export function SpeechSelect({
   character,
   mode,
@@ -34,6 +38,12 @@ export function SpeechSelect({
   mode: SpeechMode;
   onChange: (mode: SpeechMode) => void;
 }) {
+  const { data: voiceModels = [] } = useQuery({
+    queryKey: ['tts-models'],
+    queryFn: () => trpcClient.tts.listModels.query(),
+    enabled: !!character.voice,
+  });
+  const provider = voiceModels.find((m) => m.id === character.voice?.modelId)?.provider;
   return (
     <label className="block text-xs text-muted-foreground">
       Voice
@@ -45,7 +55,10 @@ export function SpeechSelect({
         <option value="off">Off</option>
         {canUseDeviceVoice() && <option value="device">Your device's voice (free)</option>}
         {character.voice && (
-          <option value="character">{character.name}'s voice (your key or credits)</option>
+          <option value="character">
+            {character.name}'s voice{provider && ` · ${voiceProvider(provider)}`} (your key or
+            credits)
+          </option>
         )}
       </select>
     </label>
@@ -53,12 +66,56 @@ export function SpeechSelect({
 }
 
 const LISTEN_KEY = 'loar:listen-with';
-function savedListenWith(): string {
-  try {
-    return localStorage.getItem(LISTEN_KEY) ?? 'auto';
-  } catch {
-    return 'auto';
-  }
+const MIC_KEY = 'loar:microphone';
+
+/** A choice remembered in this browser. */
+function useSaved(key: string, initial: string) {
+  const [value, setValue] = useState(() => {
+    try {
+      return localStorage.getItem(key) ?? initial;
+    } catch {
+      return initial;
+    }
+  });
+  const save = (next: string) => {
+    setValue(next);
+    try {
+      localStorage.setItem(key, next);
+    } catch {
+      // Private browsing: it lasts until the page is closed.
+    }
+  };
+  return [value, save] as const;
+}
+
+/** Which microphone to use. */
+function MicrophoneSelect({
+  value,
+  onChange,
+  refresh,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  refresh: unknown;
+}) {
+  const microphones = useMicrophones(refresh);
+  return (
+    <label className="flex items-center gap-2">
+      Microphone
+      <select
+        value={microphones.some((m) => m.id === value) ? value : ''}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(field, 'h-8 max-w-[14rem] text-xs')}
+      >
+        <option value="">System default</option>
+        {microphones.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 /** Which speech provider writes down what the user says. */
@@ -68,19 +125,12 @@ function ListenSelect({ value, onChange }: { value: string; onChange: (value: st
     queryFn: () => trpcClient.voice.listenOptions.query(),
   });
   return (
-    <div className="flex flex-wrap items-center gap-2 px-3 pb-3 text-xs text-muted-foreground">
+    <>
       <label className="flex items-center gap-2">
-        Microphone
+        Speech to text
         <select
           value={options.some((o) => o.modelId === value) ? value : 'auto'}
-          onChange={(e) => {
-            onChange(e.target.value);
-            try {
-              localStorage.setItem(LISTEN_KEY, e.target.value);
-            } catch {
-              // Private browsing: it lasts until the page is closed.
-            }
-          }}
+          onChange={(e) => onChange(e.target.value)}
           className={cn(field, 'h-8 text-xs')}
         >
           <option value="auto">Automatic</option>
@@ -95,7 +145,7 @@ function ListenSelect({ value, onChange }: { value: string; onChange: (value: st
       <a href="/settings/api-keys" className="text-violet-500 underline">
         Add a key
       </a>
-    </div>
+    </>
   );
 }
 
@@ -129,8 +179,9 @@ export function Conversation({
       }),
   });
 
-  const [listenWith, setListenWith] = useState(savedListenWith);
-  const mic = useListen((text) => send(text.slice(0, 1_000)), listenWith);
+  const [listenWith, setListenWith] = useSaved(LISTEN_KEY, 'auto');
+  const [microphone, setMicrophone] = useSaved(MIC_KEY, '');
+  const mic = useListen((text) => send(text.slice(0, 1_000)), listenWith, microphone);
 
   function send(message: string) {
     stop();
@@ -271,7 +322,12 @@ export function Conversation({
           <Send className="h-4 w-4" />
         </Button>
       </form>
-      {canListen() && <ListenSelect value={listenWith} onChange={setListenWith} />}
+      {canListen() && (
+        <div className="flex flex-wrap items-center gap-2 px-3 pb-3 text-xs text-muted-foreground">
+          <MicrophoneSelect value={microphone} onChange={setMicrophone} refresh={mic.status} />
+          <ListenSelect value={listenWith} onChange={setListenWith} />
+        </div>
+      )}
     </div>
   );
 }

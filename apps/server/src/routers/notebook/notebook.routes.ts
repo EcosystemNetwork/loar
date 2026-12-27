@@ -39,7 +39,7 @@ export const notebookRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
-      if (!ctx.user.address) throw new Error('Wallet address required');
+      if (!ctx.user.address) throw new Error('Sign in to continue');
       const entry = await createNotebookEntry(
         {
           title: input.title,
@@ -119,7 +119,7 @@ export const notebookRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
-      if (!ctx.user.address) throw new Error('Wallet address required');
+      if (!ctx.user.address) throw new Error('Sign in to continue');
       const { entityId } = await promoteNotebookEntry(input.entryId, input.kind, ctx.user.address, {
         universeAddress:
           input.universeAddress === undefined ? undefined : (input.universeAddress ?? null),

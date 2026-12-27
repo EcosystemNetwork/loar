@@ -15,7 +15,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
 import { z } from 'zod';
 import { useWalletAuth } from '@/lib/wallet-auth';
-import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
 import { toast } from 'sonner';
 import { UserText } from '@/components/user-text';
 import { trpcClient } from '@/utils/trpc';
@@ -36,7 +35,6 @@ import {
   XCircle,
   Box,
   MessagesSquare,
-  ShieldCheck,
   Plus,
   Trash2,
   Search,
@@ -72,7 +70,6 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMediaAttachments } from '@/hooks/useMediaAttachments';
 import { MusicGenerationPanel } from '@/components/MusicGenerationPanel';
-import { MintContentDialog } from '@/components/MintContentDialog';
 import { CollaborativeEntityEditor } from '@/components/collaboration/CollaborativeEntityEditor';
 import { VoiceProfileCard } from '@/components/VoiceProfileCard';
 import { CharacterVoiceTools } from '@/components/cartesia/CharacterVoiceTools';
@@ -681,8 +678,7 @@ function MentionedIn({ entityId, universe }: { entityId: string; universe?: stri
 function EntityPage() {
   const { id } = Route.useParams();
   const { universe: routeUniverse } = useSearch({ from: '/wiki/entity/$id' });
-  const { address } = useAccount();
-  const { isAuthenticated } = useWalletAuth();
+  const { address, isAuthenticated } = useWalletAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { showrunnerEnabled } = useFeatureFlags();
@@ -691,9 +687,6 @@ function EntityPage() {
   const [collaborativeMode, setCollaborativeMode] = useState(false);
   const [launchingPipeline, setLaunchingPipeline] = useState(false);
   const [pipelineId, setPipelineId] = useState<string | null>(null);
-  const [showMintDialog, setShowMintDialog] = useState(false);
-  const [mintContentId, setMintContentId] = useState<string | null>(null);
-  const [findingContent, setFindingContent] = useState(false);
 
   const {
     data: entity,
@@ -855,68 +848,8 @@ function EntityPage() {
     }
   };
 
-  const handleMintEntity = async () => {
-    if (!entity) return;
-    setFindingContent(true);
-    try {
-      // Find gallery content linked to this entity via media attachment generationIds
-      const generationIds = mediaAttachments.map((a: any) => a.generationId).filter(Boolean);
-
-      if (generationIds.length > 0) {
-        // Browse gallery for matching content
-        const gallery = await trpcClient.gallery.browse.query({
-          origin: 'generated',
-          // Scope to the entity's own universe so its content isn't buried under
-          // the global newest-50 feed.
-          ...(entity.universeAddress ? { universeId: entity.universeAddress } : {}),
-          limit: 200,
-          sortBy: 'newest',
-        });
-        const items = (gallery as any)?.items || [];
-        // Match by generationId, prefer unminted
-        const match =
-          items.find((c: any) => generationIds.includes(c.generationId) && !c.mintedAsNft) ||
-          items.find((c: any) => generationIds.includes(c.generationId));
-
-        if (match) {
-          if (match.mintedAsNft) {
-            toast.info("This entity's artwork has already been minted as an NFT.");
-            return;
-          }
-          setMintContentId(match.id);
-          setShowMintDialog(true);
-          return;
-        }
-      }
-
-      // Fallback: search by entity name in gallery titles
-      const gallery = await trpcClient.gallery.browse.query({
-        origin: 'generated',
-        ...(entity.universeAddress ? { universeId: entity.universeAddress } : {}),
-        limit: 200,
-        sortBy: 'newest',
-      });
-      const items = (gallery as any)?.items || [];
-      const nameMatch = items.find(
-        (c: any) => c.title?.toLowerCase().includes(entity.name.toLowerCase()) && !c.mintedAsNft
-      );
-      if (nameMatch) {
-        setMintContentId(nameMatch.id);
-        setShowMintDialog(true);
-        return;
-      }
-
-      toast.error('No gallery content found for this entity. Generate artwork first, then mint.');
-    } catch (err: any) {
-      toast.error(err.message ?? 'Failed to find mintable content');
-    } finally {
-      setFindingContent(false);
-    }
-  };
-
   const isPipelineEligible = entity && PIPELINE_ELIGIBLE_KINDS.includes(entity.kind);
   const hasPipeline = !!pipelineId;
-  const canMint = entity?.monetized && entity?.rightsDeclaration && entity?.imageUrl && isOwner;
 
   const heroImage = safeUrl(entity.imageUrl);
   // Same model Entity3DStudio shows: prefer the web-optimised copy.
@@ -979,12 +912,6 @@ function EntityPage() {
   for (const [key, value] of metadataFacts) {
     infoboxRows.push({ label: METADATA_LABELS[key] ?? key, value: <UserText>{value}</UserText> });
   }
-  if ((entity as any).unstoppableDomain) {
-    infoboxRows.push({
-      label: 'Domain',
-      value: <span className="text-primary">{(entity as any).unstoppableDomain}</span>,
-    });
-  }
   if (entity.monetized) {
     infoboxRows.push({
       label: 'Rights',
@@ -1041,22 +968,6 @@ function EntityPage() {
                 >
                   <MessagesSquare className="mr-2 h-4 w-4" /> Talk to {entity.name}
                 </Link>
-              </Button>
-            )}
-            {canMint && (
-              <Button
-                variant="default"
-                size="sm"
-                onClick={handleMintEntity}
-                disabled={findingContent}
-                className="bg-violet-600 hover:bg-violet-500"
-              >
-                {findingContent ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <ShieldCheck className="w-4 h-4 mr-2" />
-                )}
-                {findingContent ? 'Preparing...' : 'Mint as NFT'}
               </Button>
             )}
             {showManageMenu && (
@@ -1368,23 +1279,6 @@ function EntityPage() {
           )}
         </aside>
       </div>
-
-      {/* Mint as NFT dialog */}
-      {showMintDialog && mintContentId && (
-        <MintContentDialog
-          contentId={mintContentId}
-          contentTitle={entity.name}
-          universeId={entity.universeAddress || undefined}
-          onClose={() => {
-            setShowMintDialog(false);
-            setMintContentId(null);
-          }}
-          onSuccess={() => {
-            queryClient.invalidateQueries({ queryKey: ['entity', id] });
-            queryClient.invalidateQueries({ queryKey: ['mediaAttachments', 'entity', id] });
-          }}
-        />
-      )}
     </div>
   );
 }

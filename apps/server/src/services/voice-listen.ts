@@ -3,6 +3,7 @@
  * user picked. Runs on their own key, or on LOAR's inside a credit-paid job.
  */
 import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
 import { resolveProviderKey } from '../lib/byok';
 import { getBackend } from './captions-backend';
 import { getCartesiaFeatures } from './cartesia-features';
@@ -26,6 +27,18 @@ const LISTEN_MODEL_IDS = [
 
 /** About a minute of speech. Charged as one minute, so longer clips are refused. */
 export const MAX_CLIP_BYTES = 1024 * 1024;
+
+export const clipInput = {
+  audioBase64: z
+    .string()
+    .min(1)
+    .max(Math.ceil(MAX_CLIP_BYTES / 3) * 4),
+  mimeType: z
+    .string()
+    .max(80)
+    .regex(/^audio\/[a-z0-9.+-]+$/),
+  modelId: z.string().max(100).optional(),
+};
 
 export interface ListenOption {
   modelId: string;
@@ -71,7 +84,7 @@ export async function hear(opts: {
       code: 'BAD_REQUEST',
       message: opts.modelId
         ? 'That speech provider is not available.'
-        : 'To talk in this browser, add a key for a speech provider in Settings → API Keys.',
+        : 'To talk with this microphone, add a key for a speech provider in Settings → API Keys.',
     });
   }
   const model = getModelById(chosen.modelId)!;

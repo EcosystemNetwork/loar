@@ -28,7 +28,7 @@ export const TUTORIALS: Tutorial[] = [
   {
     id: 'tutorial-sign-in',
     title: 'Sign in',
-    summary: 'Create your account with just an email. Your wallet is set up for you.',
+    summary: 'Create your account with your email, phone number or Google.',
     start: '/login',
     steps: [
       {
@@ -37,7 +37,7 @@ export const TUTORIALS: Tutorial[] = [
         alt: 'LOAR home page with the Sign in and Start creating buttons in the header',
       },
       {
-        text: 'Enter your email and click "Continue with Email", then enter the code we email you. A wallet is created for your account automatically, so you don\'t need a crypto wallet to start.',
+        text: 'Enter your email and continue, then enter the code we email you. You can use your phone number or Google instead.',
         shot: 'login-email',
         alt: 'Sign-in card with an email address entered',
       },
@@ -45,7 +45,6 @@ export const TUTORIALS: Tutorial[] = [
         text: 'You land back where you were. Your credits and account menu now show in the header.',
       },
     ],
-    tip: 'LOAR is on testnet: tokens and on-chain actions use test networks, so nothing is real money.',
   },
   {
     id: 'tutorial-watch',
@@ -59,7 +58,7 @@ export const TUTORIALS: Tutorial[] = [
         alt: 'Discover page with the Trending now row and search box',
       },
       {
-        text: 'Scroll to the grid and filter it: switch between Universes, Creators, Content, Videos and 3D Models, and sort or filter by access (Open, Token-Gated, Subscription) and type (Fun, Monetized).',
+        text: 'Scroll to the grid and filter it: switch between Universes, Creators, Content, Videos and 3D Models, and sort or filter by access (Open, Subscription).',
         shot: 'discover-universes',
         alt: 'Universe grid with sort, access and type filters',
       },
@@ -157,19 +156,19 @@ export const TUTORIALS: Tutorial[] = [
   {
     id: 'tutorial-create-universe',
     title: 'Start your own universe',
-    summary: 'Set up a story world, just for fun or with its own token.',
+    summary: 'Set up a story world of your own.',
     start: '/cinematicUniverseCreate',
     steps: [
       {
-        text: 'Open Dashboard from the account menu and click "Create Universe". Choose the network, then the kind of universe: "Create for Fun" (no token, monetize later) or "Launch & Monetize" (deploys a governance token and liquidity pool, with a mint fee).',
+        text: 'Open Dashboard from the account menu and click "Create Universe". The form opens on one page.',
         shot: 'universe-create',
-        alt: 'Create Your Universe form with Create for Fun and Launch & Monetize options',
+        alt: 'Create Your Universe form',
       },
       {
         text: 'Enter a name and a description (up to 1,000 characters). The cover image is optional: upload one, paste a URL, use "AI Generate", or leave it blank for a default cover you can replace later.',
       },
       {
-        text: 'Optionally turn on Multi-Sig Ownership so changes need more than one signer, then click "Create Universe". The preview on the right shows how it will look.',
+        text: 'New universes are private until you choose otherwise. Click "Create Universe". The preview on the right shows how it will look.',
       },
     ],
   },
@@ -216,28 +215,6 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
-    id: 'tutorial-token',
-    title: 'Launch a token',
-    summary: 'Give a universe a token people can buy and trade.',
-    start: '/tokens/launch',
-    steps: [
-      {
-        text: 'Open Launchpad to browse tokens, swap, view your portfolio and top holders, or set price alerts.',
-        shot: 'tokens',
-        alt: 'Launchpad page',
-      },
-      {
-        text: 'Click "Launch token". Fill in Identity (network, name, a 3–10 character ticker and a square image), then the optional Story, Links and Initial buy sections.',
-        shot: 'tokens-launch',
-        alt: 'Launch a token form with a live preview',
-      },
-      {
-        text: 'Check the preview and supply split, then launch. Tokens sell on a bonding curve, then move to Uniswap v4 with liquidity locked forever.',
-      },
-    ],
-    tip: 'Want characters, episodes and lore too? Use "Start your own universe" instead.',
-  },
-  {
     id: 'tutorial-market',
     title: 'Buy and sell on the Market',
     summary: 'Episodes, characters, artifacts, subscriptions and licenses from every universe.',
@@ -257,7 +234,7 @@ export const TUTORIALS: Tutorial[] = [
     start: '/status',
     steps: [
       {
-        text: 'Open Status from the footer. It shows whether generation, storage, sign-in and on-chain reads are healthy, plus the generation queue.',
+        text: 'Open Status from the footer. It shows whether generation, storage, and sign-in are healthy, plus the generation queue.',
         shot: 'status',
         alt: 'LOAR Status page showing all systems operational',
       },

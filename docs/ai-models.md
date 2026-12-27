@@ -9,7 +9,7 @@ model from `apps/server/src/services/fal/fal.ts`,
 
 > **Concrete pricing lives in [pricing.md](pricing.md)** — auto-generated from
 > the registries under `apps/server/src/services/*-models/registry.ts`. Lists
-> every model with provider cost, fiat price, $LOAR price, and credit cost.
+> every model with provider cost, price and credit cost.
 > Regenerate with `pnpm docs:pricing` after any registry change.
 
 **Headline:** ~70 distinct model IDs across 8 providers — fal AI (the bulk),

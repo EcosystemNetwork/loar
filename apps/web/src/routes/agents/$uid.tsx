@@ -126,7 +126,7 @@ function AgentProfilePage() {
         )}
 
         {/* Stats */}
-        <div className="mt-8 grid grid-cols-3 gap-4 border-t border-border pt-6">
+        <div className="mt-8 grid grid-cols-2 gap-4 border-t border-border pt-6">
           <div className="text-center">
             <p className="text-2xl font-bold text-foreground">{(agent as any).totalDeals || 0}</p>
             <p className="text-sm text-muted-foreground">Deals Closed</p>
@@ -136,14 +136,6 @@ function AgentProfilePage() {
               {(agent as any).rating ? (agent as any).rating.toFixed(1) : 'N/A'}
             </p>
             <p className="text-sm text-muted-foreground">Rating</p>
-          </div>
-          <div className="text-center">
-            <p className="text-2xl font-bold text-foreground font-mono">
-              {(agent as any).totalRevenueGenerated !== '0'
-                ? `${((agent as any).totalRevenueGenerated / 1e18).toFixed(2)} ETH`
-                : '—'}
-            </p>
-            <p className="text-sm text-muted-foreground">Revenue Generated</p>
           </div>
         </div>
 

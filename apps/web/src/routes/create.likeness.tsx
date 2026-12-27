@@ -1,6 +1,5 @@
 /**
- * /create/likeness — Create a likeness entity + marketplace listing.
- * The flow itself lives in CreateLikenessFlow so My Listings can embed it too.
+ * /create/likeness: register a likeness and the uses you allow.
  */
 
 import { createFileRoute } from '@tanstack/react-router';

@@ -131,9 +131,7 @@ function AdminPromptsPage() {
         <div className="space-y-2 text-center">
           <Shield className="mx-auto h-12 w-12 text-red-400" />
           <h2 className="text-xl font-bold">Unauthorized</h2>
-          <p className="text-sm text-muted-foreground">
-            Your wallet address does not have admin access.
-          </p>
+          <p className="text-sm text-muted-foreground">Your account does not have admin access.</p>
         </div>
       </div>
     );
@@ -254,9 +252,7 @@ function AdminPromptsPage() {
               </div>
             </div>
             <div className="w-64">
-              <label className="mb-1 block text-xs text-muted-foreground">
-                User (wallet address)
-              </label>
+              <label className="mb-1 block text-xs text-muted-foreground">User (account ID)</label>
               <Input
                 value={userId}
                 onChange={(e) => {

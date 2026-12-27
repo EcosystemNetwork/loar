@@ -23,14 +23,14 @@
  *   POST   /v1/universes/:id/characters/:cid/quests    { count?, storyPoint?, situation? }
  *   POST   /v1/universes/:id/characters/:cid/barks     { count?, storyPoint?, situation? }
  *   POST   /v1/universes/:id/scenes             { characterIds, topic?, count? }  NPCs talking
+ *   POST   /v1/universes/:id/hear               { audioBase64, mimeType, modelId? }  a player's words
  *   GET    /v1/universes/:id/characters/:cid/players/:pid   what they remember of your player
  *   PATCH  /v1/universes/:id/characters/:cid/players/:pid   { facts?, trustChange? }
  *   DELETE /v1/universes/:id/characters/:cid/players/:pid   forget them
  *
- *   GET    /v1/universes/:id/offers             license offers you can buy
- *   POST   /v1/universes/:id/licenses           { offerId, txHash? }  buy an offer
+ *   GET    /v1/universes/:id/offers             license offers you can take
+ *   POST   /v1/universes/:id/licenses           { offerId }  take a free offer
  *   GET    /v1/universes/:id/licenses           your licenses (all, for the owner)
- *   POST   /v1/universes/:id/royalties          report a period + on-chain royalty payment
  *   GET    /v1/universes/:id/royalties          your reports (all, for the owner)
  *
  *   POST   /v1/universes/:id/uploads?filename=  raw file body (≤100MB) → { url } for a submission
@@ -322,6 +322,7 @@ for (const [path, procedure] of [
   ['/:id/characters/:characterId/quests', 'npcQuests'],
   ['/:id/characters/:characterId/barks', 'npcBarks'],
   ['/:id/scenes', 'npcScene'],
+  ['/:id/hear', 'npcHear'],
 ] as const) {
   universeApiRoutes.post(path, async (c) => {
     try {
@@ -362,7 +363,6 @@ getRoute('/:id/offers', (api, universeId) => api.listOffers({ universeId }));
 getRoute('/:id/licenses', (api, universeId) => api.listLicenses({ universeId }));
 getRoute('/:id/royalties', (api, universeId) => api.listRoyaltyReports({ universeId }));
 postRoute('/:id/licenses', (api, body) => api.buyLicense(body as never));
-postRoute('/:id/royalties', (api, body) => api.reportRoyalty(body as never));
 postRoute('/:id/webhooks', (api, body) => api.createWebhook(body as never));
 getRoute('/:id/webhooks', (api, universeId) => api.listWebhooks({ universeId }));
 

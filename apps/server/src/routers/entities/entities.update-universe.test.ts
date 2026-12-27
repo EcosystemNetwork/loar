@@ -4,7 +4,7 @@
  * target universe — the same isUniverseAdmin gate as create.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 
 const CREATOR = '0x1111111111111111111111111111111111111111';
 const OTHER = '0x2222222222222222222222222222222222222222';

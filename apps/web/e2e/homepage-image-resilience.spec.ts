@@ -11,7 +11,7 @@
  * only asserts on text content, never on whether an <img> actually painted
  * pixels.
  *
- * IMPORTANT: this suite mocks `trpc/universes.getAll` and the Ponder
+ * IMPORTANT: this suite mocks `trpc/universes.getAll` and the
  * `/graphql` endpoint with a fixed fixture universe instead of relying on
  * whatever's in the local dev seed data. That's not incidental — the first
  * version of this test trusted the local stack's "featured" universe, and
@@ -53,8 +53,7 @@ import type { Page, Route } from '@playwright/test';
  * with no `apps/server` behind it — `route.fetch()` then ECONNREFUSEs), the
  * whole batch envelope is synthesized instead: each target procedure gets
  * its fixture, every sibling gets `{ result: { data: null } }`. The
- * homepage treats all of those as absent/optional (Ponder enrichment,
- * feature flags, admin-curated featured list) and still renders the hero
+ * homepage treats all of those as absent/optional (feature flags, admin-curated featured list) and still renders the hero
  * from `universes.getAll`, which is the slot under test here.
  */
 async function mockTrpcBatchProcedures(page: Page, results: Record<string, unknown>) {
@@ -117,8 +116,6 @@ const FIXTURE_UNIVERSE = {
   description: 'Deterministic fixture universe for image-resilience tests.',
   image_url: TEST_IMAGE_URL,
   portrait_image_url: null,
-  tokenAddress: '0x00000000000000000000000000000000000e2f',
-  governanceAddress: null,
   accessModel: 'open',
   creator: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
   created_at: { _seconds: 1700000000, _nanoseconds: 0 },
@@ -132,17 +129,6 @@ async function pinFixtureUniverse(page: Page) {
     // The homepage only shows featured universes.
     'universes.getFeatured': { featuredUniverseIds: [FIXTURE_UNIVERSE.id] },
   });
-  // Ponder enrichment is optional/silent-fail by design (see ponder-api.ts) —
-  // returning a GraphQL error response makes the app treat it as offline
-  // and keep our Firestore-sourced imageURL as-is, instead of depending on
-  // whatever the local indexer actually has for this CID.
-  await page.route('**/graphql', (route: Route) =>
-    route.fulfill({
-      status: 500,
-      contentType: 'application/json',
-      body: JSON.stringify({ errors: [{ message: 'e2e: ponder intentionally offline' }] }),
-    })
-  );
 }
 
 // A non-IPFS cover image — mirrors real data: a universe whose fal.ai cover
@@ -165,13 +151,6 @@ async function pinNonIpfsFixtureUniverse(page: Page) {
     // The homepage only shows featured universes.
     'universes.getFeatured': { featuredUniverseIds: [NON_IPFS_FIXTURE_UNIVERSE.id] },
   });
-  await page.route('**/graphql', (route: Route) =>
-    route.fulfill({
-      status: 500,
-      contentType: 'application/json',
-      body: JSON.stringify({ errors: [{ message: 'e2e: ponder intentionally offline' }] }),
-    })
-  );
   // The real https host resolves fine on its own — SmartImage should just
   // render it directly, never through the resize proxy.
   await page.route(`**/${new URL(NON_IPFS_IMAGE_URL).host}/**`, (route: Route) =>

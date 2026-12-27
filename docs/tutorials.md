@@ -14,9 +14,8 @@ Screenshots are regenerated with `pnpm docs:screenshots`.
 7. [Start your own universe](#tutorial-create-universe)
 8. [Upload your own work](#tutorial-upload)
 9. [Plans and credits](#tutorial-credits)
-10. [Launch a token](#tutorial-token)
-11. [Buy and sell on the Market](#tutorial-market)
-12. [Check if something is down](#tutorial-status)
+10. [Buy and sell on the Market](#tutorial-market)
+11. [Check if something is down](#tutorial-status)
 
 ---
 
@@ -24,7 +23,7 @@ Screenshots are regenerated with `pnpm docs:screenshots`.
 
 ## Sign in
 
-Create your account with just an email. Your wallet is set up for you.
+Create your account with your email, phone number or Google.
 
 **Start at:** [loar.fun/login](https://loar.fun/login)
 
@@ -32,13 +31,11 @@ Create your account with just an email. Your wallet is set up for you.
 
    ![LOAR home page with the Sign in and Start creating buttons in the header](../apps/web/public/docs/tutorials/home.jpg)
 
-2. Enter your email and click "Continue with Email", then enter the code we email you. A wallet is created for your account automatically, so you don't need a crypto wallet to start.
+2. Enter your email and continue, then enter the code we email you. You can use your phone number or Google instead.
 
    ![Sign-in card with an email address entered](../apps/web/public/docs/tutorials/login-email.jpg)
 
 3. You land back where you were. Your credits and account menu now show in the header.
-
-> **Tip:** LOAR is on testnet: tokens and on-chain actions use test networks, so nothing is real money.
 
 ---
 
@@ -54,7 +51,7 @@ Browse what other creators have built and watch their episodes.
 
    ![Discover page with the Trending now row and search box](../apps/web/public/docs/tutorials/discover.jpg)
 
-2. Scroll to the grid and filter it: switch between Universes, Creators, Content, Videos and 3D Models, and sort or filter by access (Open, Token-Gated, Subscription) and type (Fun, Monetized).
+2. Scroll to the grid and filter it: switch between Universes, Creators, Content, Videos and 3D Models, and sort or filter by access (Open, Subscription).
 
    ![Universe grid with sort, access and type filters](../apps/web/public/docs/tutorials/discover-universes.jpg)
 
@@ -148,17 +145,17 @@ Have the AI write a wiki entry and paint its portrait.
 
 ## Start your own universe
 
-Set up a story world, just for fun or with its own token.
+Set up a story world of your own.
 
 **Start at:** [loar.fun/cinematicUniverseCreate](https://loar.fun/cinematicUniverseCreate)
 
-1. Open Dashboard from the account menu and click "Create Universe". Choose the network, then the kind of universe: "Create for Fun" (no token, monetize later) or "Launch & Monetize" (deploys a governance token and liquidity pool, with a mint fee).
+1. Open Dashboard from the account menu and click "Create Universe". The form opens on one page.
 
-   ![Create Your Universe form with Create for Fun and Launch & Monetize options](../apps/web/public/docs/tutorials/universe-create.jpg)
+   ![Create Your Universe form](../apps/web/public/docs/tutorials/universe-create.jpg)
 
 2. Enter a name and a description (up to 1,000 characters). The cover image is optional: upload one, paste a URL, use "AI Generate", or leave it blank for a default cover you can replace later.
 
-3. Optionally turn on Multi-Sig Ownership so changes need more than one signer, then click "Create Universe". The preview on the right shows how it will look.
+3. New universes are private until you choose otherwise. Click "Create Universe". The preview on the right shows how it will look.
 
 ---
 
@@ -202,28 +199,6 @@ See what generation costs, and top up when you need to.
 
 ---
 
-<a id="tutorial-token"></a>
-
-## Launch a token
-
-Give a universe a token people can buy and trade.
-
-**Start at:** [loar.fun/tokens/launch](https://loar.fun/tokens/launch)
-
-1. Open Launchpad to browse tokens, swap, view your portfolio and top holders, or set price alerts.
-
-   ![Launchpad page](../apps/web/public/docs/tutorials/tokens.jpg)
-
-2. Click "Launch token". Fill in Identity (network, name, a 3–10 character ticker and a square image), then the optional Story, Links and Initial buy sections.
-
-   ![Launch a token form with a live preview](../apps/web/public/docs/tutorials/tokens-launch.jpg)
-
-3. Check the preview and supply split, then launch. Tokens sell on a bonding curve, then move to Uniswap v4 with liquidity locked forever.
-
-> **Tip:** Want characters, episodes and lore too? Use "Start your own universe" instead.
-
----
-
 <a id="tutorial-market"></a>
 
 ## Buy and sell on the Market
@@ -246,6 +221,6 @@ See live platform health before you report a problem.
 
 **Start at:** [loar.fun/status](https://loar.fun/status)
 
-1. Open Status from the footer. It shows whether generation, storage, sign-in and on-chain reads are healthy, plus the generation queue.
+1. Open Status from the footer. It shows whether generation, storage, and sign-in are healthy, plus the generation queue.
 
    ![LOAR Status page showing all systems operational](../apps/web/public/docs/tutorials/status.jpg)

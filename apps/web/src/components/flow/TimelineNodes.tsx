@@ -120,7 +120,7 @@ export interface TimelineNodeData {
   timelineName?: string;
   isRoot?: boolean;
   eventId?: string;
-  blockchainNodeId?: number; // Actual blockchain node ID for navigation
+  blockchainNodeId?: number; // Saved node ID, for navigation. Named before the move off-chain.
   displayName?: string; // User-friendly display name for UI
   timelineId?: string;
   universeId?: string;
@@ -129,7 +129,7 @@ export interface TimelineNodeData {
   isGhost?: boolean;
   isCanon?: boolean; // Whether this node is canonical
   isInCanonChain?: boolean; // Whether this node is part of the canonical chain
-  isDraft?: boolean; // Generated but not yet saved on-chain — lives only in this browser
+  isDraft?: boolean; // Generated but not yet saved — lives only in this browser
   isPending?: boolean; // Placeholder node for a generation that's still in flight — no media yet
   pendingPrompt?: string; // Prompt shown on a pending node while its generation runs
   segmentCount?: number; // Number of video segments composing this event
@@ -506,7 +506,7 @@ function TimelineEventNodeImpl({ data }: { data: TimelineNodeData }) {
                     <Badge
                       variant="default"
                       className="bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs px-2 py-1"
-                      title="Generated but not saved on-chain yet — click Save to make it permanent"
+                      title="Generated but not saved yet — click Save to make it permanent"
                     >
                       Unsaved
                     </Badge>

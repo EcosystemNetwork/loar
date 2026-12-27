@@ -1,12 +1,12 @@
 /**
- * Asset detail screen — full view of a single NFT or collectible.
+ * Asset detail screen — full view of a single work.
  *
  * Shows:
  *   - Media (video or image)
  *   - Metadata (name, description, universe, type)
  *   - Ownership info
- *   - Monetization rights & royalties
- *   - Actions: list, transfer, use in story, share
+ *   - Rights
+ *   - Actions: list, share
  */
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -22,7 +22,6 @@ export default function AssetDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
 
-  // Fetch the NFT record (content item)
   const contentQuery = useQuery(trpc.content.get.queryOptions({ id }));
 
   const content = contentQuery.data;
@@ -41,13 +40,6 @@ export default function AssetDetailScreen() {
   const handleList = () => {
     Alert.alert('List for Sale', 'Listing is managed from the web app marketplace.', [
       { text: 'OK' },
-    ]);
-  };
-
-  const handleTransfer = () => {
-    Alert.alert('Transfer', 'Enter the destination wallet address to transfer this asset.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Continue (Web)', onPress: () => {} },
     ]);
   };
 
@@ -170,9 +162,6 @@ export default function AssetDetailScreen() {
               </Button>
               <Button onPress={handleList} variant="secondary" size="sm">
                 List for Sale
-              </Button>
-              <Button onPress={handleTransfer} variant="secondary" size="sm">
-                Transfer
               </Button>
             </View>
             {content.universeId ? (

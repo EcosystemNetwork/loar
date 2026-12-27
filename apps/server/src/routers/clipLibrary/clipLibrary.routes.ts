@@ -33,7 +33,7 @@ import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import { firebaseStorageService } from '../../services/firebase-storage';
-import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { isUniverseCollaborator } from '../../lib/universe-admin';
 
 const clipAssetsCol = () => {
   if (!db) throw new Error('Firebase is not configured');

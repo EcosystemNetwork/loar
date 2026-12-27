@@ -11,7 +11,6 @@
  *   • Veo 3.1 video generation
  *   • Talking-scene (image + line)
  *   • Canon consistency vision check
- *   • Governance agent
  *   • Voice → episode draft (Gemini transcription)
  */
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -25,7 +24,6 @@ import {
   Image as ImageIcon,
   Video,
   Mic,
-  Vote,
   ShieldCheck,
   Wand2,
   ExternalLink,
@@ -81,7 +79,7 @@ function ZaiLabPage() {
     return (
       <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="text-2xl font-bold">Model Lab</h1>
-        <p className="text-muted-foreground mt-2">Connect a wallet to use the Model Lab.</p>
+        <p className="text-muted-foreground mt-2">Sign in to use the Model Lab.</p>
       </div>
     );
   }
@@ -162,10 +160,6 @@ function ZaiLabPage() {
             <ShieldCheck className="h-3.5 w-3.5 mr-1" />
             Canon
           </TabsTrigger>
-          <TabsTrigger value="governance">
-            <Vote className="h-3.5 w-3.5 mr-1" />
-            DAO
-          </TabsTrigger>
           <TabsTrigger value="voice">
             <Mic className="h-3.5 w-3.5 mr-1" />
             Voice
@@ -195,9 +189,6 @@ function ZaiLabPage() {
         </TabsContent>
         <TabsContent value="canon">
           <CanonCard />
-        </TabsContent>
-        <TabsContent value="governance">
-          <GovernanceCard />
         </TabsContent>
         <TabsContent value="voice">
           <VoiceCard />
@@ -651,86 +642,6 @@ function CanonCard() {
                     </Badge>
                     {c.note}
                   </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-// ── Governance agent ──────────────────────────────────────────────────
-
-function GovernanceCard() {
-  const [title, setTitle] = useState('Reduce mint fee from 5% to 2%');
-  const [body, setBody] = useState(
-    'Proposal to reduce the platform mint fee from 5% to 2% to encourage more on-chain canon submissions. Fee reduction would be funded by treasury reserves for 6 months.'
-  );
-  const [charter, setCharter] = useState(
-    'Universe is committed to maximizing creator revenue while sustaining infrastructure. Mint fees fund storage and audit.'
-  );
-  const mut = useMutation({
-    mutationFn: () =>
-      trpcClient.zai.governanceAgent.mutate({
-        proposalTitle: title,
-        proposalBody: body,
-        charter,
-      }),
-    onError: (err) => toast.error(err instanceof Error ? err.message : 'Agent failed'),
-  });
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>DAO Governance Agent (Gemini 2.5 Pro + thinking)</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Track 4 demo: agent reads a proposal + universe charter, returns a recommended vote with
-          rationale and risks.
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <Input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Proposal title"
-        />
-        <Textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
-        <Textarea
-          rows={2}
-          value={charter}
-          onChange={(e) => setCharter(e.target.value)}
-          placeholder="Universe charter / mission"
-        />
-        <Button onClick={() => mut.mutate()} disabled={mut.isPending}>
-          {mut.isPending ? 'Reasoning…' : 'Recommend vote'}
-        </Button>
-        {mut.data && (
-          <div className="rounded-lg border border-white/10 p-4 space-y-2">
-            <div className="flex items-center gap-2">
-              <Badge
-                className={
-                  mut.data.recommendation === 'for'
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                    : mut.data.recommendation === 'against'
-                      ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
-                      : 'bg-muted-foreground/20 text-foreground/80 border-muted-foreground/30'
-                }
-              >
-                {mut.data.recommendation.toUpperCase()}
-              </Badge>
-              <span className="text-xs text-muted-foreground">
-                confidence {(mut.data.confidence * 100).toFixed(0)}%
-              </span>
-            </div>
-            <p className="text-sm">{mut.data.rationale}</p>
-            <div className="text-xs text-muted-foreground">
-              <strong>Charter alignment:</strong> {mut.data.charterAlignment}
-            </div>
-            {mut.data.risks?.length > 0 && (
-              <ul className="text-xs space-y-1 list-disc pl-5">
-                {mut.data.risks.map((r, i) => (
-                  <li key={i}>{r}</li>
                 ))}
               </ul>
             )}

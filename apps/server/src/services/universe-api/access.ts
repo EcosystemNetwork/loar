@@ -13,7 +13,7 @@
  * same as `universes.get`, so the API cannot be used to probe for it.
  */
 import { db } from '../../lib/firebase';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 import { isEvmAddress, normalizeUniverseId } from '../../lib/universe-id';
 import { UniverseApiError } from './errors';
 

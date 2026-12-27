@@ -52,19 +52,6 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Foundry/contracts — Railway deploys Node apps only, nothing here is
-# needed at runtime or build-time for any service.
-apps/contracts/cache/
-apps/contracts/out/
-apps/contracts/broadcast/
-apps/contracts/dependencies/
-apps/contracts/lib/
-apps/contracts/src/
-apps/contracts/test/
-apps/contracts/script/
-apps/contracts/abis/
-apps/contracts/soldeer.lock
-
 # Mobile app — React Native, not deployed via Railway
 apps/mobile/ios/
 apps/mobile/android/
@@ -79,14 +66,6 @@ apps/web/src/
 apps/web/public/
 apps/web/dist/
 apps/web/.tanstack/
-
-# ABI packages — heavy generated artifacts; leaf consumers don't need
-# the raw ABIs at runtime (types-only packages are smaller)
-packages/abis/abis/
-
-# Generated artifacts from indexer
-apps/indexer/.ponder/
-apps/indexer/generated/
 
 # Tests — not needed at runtime
 **/*.test.ts

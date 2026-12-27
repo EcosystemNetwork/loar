@@ -358,16 +358,14 @@ function DiscoverPage() {
 function UniversesTabContent({ search }: { search: string }) {
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'name'>('newest');
   const [accessFilter, setAccessFilter] = useState<string | undefined>();
-  const [typeFilter, setTypeFilter] = useState<'fun' | 'monetized' | undefined>();
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['discover-universes', search, sortBy, accessFilter, typeFilter],
+    queryKey: ['discover-universes', search, sortBy, accessFilter],
     queryFn: () =>
       trpcClient.universes.discover.query({
         search: search || undefined,
         sortBy,
         accessModel: accessFilter as any,
-        universeType: typeFilter,
         limit: 40,
       }),
   });
@@ -380,13 +378,12 @@ function UniversesTabContent({ search }: { search: string }) {
       <FilterBar
         className="mb-6"
         trailing={
-          (sortBy !== 'newest' || accessFilter || typeFilter) && (
+          (sortBy !== 'newest' || accessFilter) && (
             <button
               type="button"
               onClick={() => {
                 setSortBy('newest');
                 setAccessFilter(undefined);
-                setTypeFilter(undefined);
               }}
               className="text-[13px] text-muted-foreground hover:text-foreground transition-colors"
             >
@@ -406,34 +403,14 @@ function UniversesTabContent({ search }: { search: string }) {
           {[
             { value: undefined, label: 'All' },
             { value: 'open', label: 'Open' },
-            { value: 'token_gate', label: 'Token-Gated' },
-            { value: 'subscription', label: 'Subscription' },
+            { value: 'subscription', label: 'Members' },
           ].map((opt) => (
             <FilterPill
               key={opt.label}
               active={accessFilter === opt.value}
               onClick={() => setAccessFilter(opt.value)}
             >
-              {opt.value === 'token_gate' && <Lock />}
               {opt.value === 'subscription' && <Crown />}
-              {opt.label}
-            </FilterPill>
-          ))}
-        </FilterGroup>
-        <FilterGroup label="Type">
-          {(
-            [
-              { value: undefined, label: 'All', icon: null },
-              { value: 'fun', label: 'Fun', icon: Sparkles },
-              { value: 'monetized', label: 'Monetized', icon: DollarSign },
-            ] as const
-          ).map((opt) => (
-            <FilterPill
-              key={opt.label}
-              active={typeFilter === opt.value}
-              onClick={() => setTypeFilter(opt.value)}
-            >
-              {opt.icon && <opt.icon />}
               {opt.label}
             </FilterPill>
           ))}
@@ -477,9 +454,6 @@ function UniversesTabContent({ search }: { search: string }) {
 function UniverseCard({ universe }: { universe: any }) {
   const imageUrl = universe.portrait_image_url || universe.image_url;
   const accessModel = universe.accessModel || 'open';
-  const universeType = (universe.universeType || 'monetized') as 'fun' | 'monetized';
-  const hasToken =
-    universe.tokenAddress && universe.tokenAddress !== '0x0000000000000000000000000000000000000000';
   const chip =
     'inline-flex items-center gap-1 rounded-md border border-white/15 bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-sm [&_svg]:size-3';
 
@@ -504,30 +478,11 @@ function UniverseCard({ universe }: { universe: any }) {
 
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
 
-        {/* Chips: type + access, one consistent style */}
+        {/* Access chip */}
         <div className="absolute top-3 left-3 right-3 flex flex-wrap items-start gap-1.5">
-          <span className={chip}>
-            {universeType === 'fun' ? <Sparkles /> : <DollarSign className="text-primary" />}
-            {universeType === 'fun' ? 'Fun' : 'Monetized'}
-          </span>
-          {accessModel === 'token_gate' && (
+          {(accessModel === 'subscription' || accessModel === 'both') && (
             <span className={chip}>
-              <Lock /> Token-Gated
-            </span>
-          )}
-          {accessModel === 'subscription' && (
-            <span className={chip}>
-              <Crown /> Subscription
-            </span>
-          )}
-          {accessModel === 'both' && (
-            <span className={chip}>
-              <Lock /> Gated
-            </span>
-          )}
-          {universe.isMultiSig && (
-            <span className={chip}>
-              <Users /> Multi-Sig
+              <Crown /> Members
             </span>
           )}
         </div>
@@ -545,11 +500,6 @@ function UniverseCard({ universe }: { universe: any }) {
             <span className="text-white/45 text-xs font-mono truncate">
               {universe.id?.slice(0, 6)}…{universe.id?.slice(-4)}
             </span>
-            {hasToken && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-primary">
-                <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Token
-              </span>
-            )}
           </div>
         </div>
       </div>

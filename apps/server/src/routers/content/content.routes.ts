@@ -15,7 +15,7 @@ import { triggerContentThumbnailAsync } from '../../services/content-cover-image
 import { triggerContentHlsAsync } from '../../services/content-hls';
 import { recordAssetEventAsync } from '../../services/lineage';
 import type { AssetOutputKind } from '../../services/lineage/types';
-import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { isUniverseCollaborator } from '../../lib/universe-admin';
 import { TRPCError } from '@trpc/server';
 
 const contentCol = () => {
@@ -246,7 +246,7 @@ export const contentRouter = router({
     // Canon-locked content cannot be edited — changes require governance vote
     if (existing.canonLocked) {
       throw new Error(
-        'This content is canon-locked. Changes to canon content require a community governance vote.'
+        'This content is canon-locked. Changes to canon content require a vote by the universe team.'
       );
     }
 
@@ -303,7 +303,7 @@ export const contentRouter = router({
       }
       if (data.mintedAsNft) {
         throw new Error(
-          'Minted NFT content cannot be deleted. The media is permanently stored on IPFS.'
+          'Published content cannot be deleted. The media is permanently stored on IPFS.'
         );
       }
 

@@ -1,5 +1,7 @@
 # PRD: Episode Builder (Video Editor)
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 > Status: Phase 1 restored (2026-05-16) — `/editor` route + 3 exclusive panels back on main; Phase 2 buildout in progress
 > Priority: Core creation surface — the canonical "produce an episode" UI
 > Owners: web (apps/web/src/routes/editor.tsx + editing/\*)

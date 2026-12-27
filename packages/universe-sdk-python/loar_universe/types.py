@@ -357,13 +357,13 @@ class Offer(TypedDict):
     title: str
     description: str
     dealType: Literal["LICENSE", "BUY"]
-    #: Price in wei, as a decimal string
+    #: Always 0: offers are free
     priceWei: str
     #: null = perpetual
     durationDays: Optional[float]
     terms: UsageTerms
     termsSummary: str
-    #: Send priceWei here from your own wallet
+    #: The universe owner's account id
     payoutAddress: str
     active: bool
     totalSales: float
@@ -544,6 +544,11 @@ class NpcReplyAudio(TypedDict):
     base64: str
 
 
+class Heard(TypedDict):
+    #: Empty when no words were heard
+    text: str
+
+
 class Quest(TypedDict):
     title: str
     summary: str
@@ -718,6 +723,18 @@ class NpcSceneInput(_NpcSceneInputRequired, total=False):
     count: int
 
 
+class _NpcHearInputRequired(TypedDict):
+    #: One recording, up to 1 MB: about a minute
+    audioBase64: str
+    #: Its type, e.g. `audio/webm` or `audio/mp4`
+    mimeType: str
+
+
+class NpcHearInput(_NpcHearInputRequired, total=False):
+    #: Speech-to-text model. Default: the fastest one your keys or credits cover.
+    modelId: str
+
+
 class NpcRememberInput(TypedDict, total=False):
     #: Short facts about the player, as the character would remember them
     facts: List[str]
@@ -781,25 +798,8 @@ class SubmitInputMetadataFitCheck(_SubmitInputMetadataFitCheckKw, total=False):
     reportUrl: str
 
 
-class _BuyLicenseInputRequired(TypedDict):
+class BuyLicenseInput(TypedDict):
     offerId: str
-
-
-class BuyLicenseInput(_BuyLicenseInputRequired, total=False):
-    txHash: str
-
-
-class _ReportRoyaltyInputRequired(TypedDict):
-    periodStart: str
-    periodEnd: str
-    grossRevenue: str
-    currency: str
-    amountWei: str
-    txHash: str
-
-
-class ReportRoyaltyInput(_ReportRoyaltyInputRequired, total=False):
-    notes: str
 
 
 class _CreateWebhookInputRequired(TypedDict):

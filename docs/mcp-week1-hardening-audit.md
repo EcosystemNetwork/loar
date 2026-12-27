@@ -1,5 +1,7 @@
 # MCP Server — Week 1 Hardening Audit
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 > Companion to [prd-mcp-integration.md](prd-mcp-integration.md).
 > Scope: existing [apps/mcp/](../apps/mcp/) — what's there, what's missing, in what order to fix it.
 > Audit date: 2026-04-18

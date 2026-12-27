@@ -5,7 +5,7 @@
  * admins review, accepted residents form the active cohort. Surfaces public
  * cohort showcase + private application review queue.
  *
- * Out of scope for v1 (deferred to Phase 5.5): on-chain stipends via $LOAR
+ * Out of scope for v1 (deferred to Phase 5.5): paid stipends
  * staking, festival pipeline coordination, mentor matching.
  */
 

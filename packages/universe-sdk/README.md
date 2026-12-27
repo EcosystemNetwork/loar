@@ -22,7 +22,7 @@ const brassport = loar.universe('0xabc…');
 const { level, license } = await brassport.access();
 console.log(level, license.summary);
 
-// Assets are withheld until you accept the terms. Accepting binds your wallet,
+// Assets are withheld until you accept the terms. Accepting binds your account,
 // so only do it for terms you have read and agreed to.
 if (license.acceptRequired && !license.accepted && license.termsId) {
   await brassport.acceptTerms(license.termsId);
@@ -61,21 +61,11 @@ const submission = await brassport.submitFile(
 const pending = await brassport.submissions.list({ status: 'pending' });
 ```
 
-## Licenses and royalties
+## Licenses
 
 ```ts
-const offers = await brassport.offers();
-// Pay offer.priceWei to offer.payoutAddress from your wallet first.
-const license = await brassport.licenses.buy({ offerId: offers[0].id, txHash: '0x…' });
-
-await brassport.royalties.report({
-  periodStart: '2026-10-01T00:00:00Z',
-  periodEnd: '2026-11-01T00:00:00Z',
-  grossRevenue: '12000.00',
-  currency: 'USD',
-  amountWei: '200000000000000000',
-  txHash: '0x…',
-});
+const offers = await brassport.offers(); // offers are free
+const license = await brassport.licenses.buy({ offerId: offers[0].id });
 ```
 
 ## Webhooks

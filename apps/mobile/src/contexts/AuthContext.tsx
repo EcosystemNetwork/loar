@@ -1,22 +1,19 @@
 /**
- * Auth context for the mobile app — Circle DCW only.
+ * Auth context for the mobile app: email code, phone code, or Google.
  *
- * Mirrors `apps/web/src/lib/wallet-auth.ts`:
- *   1. `requestEmailOTP(email)` — server emails a 6-digit code
- *   2. `signInWithEmail(email, code)` — verify code, receive JWT + wallet
- *   3. `signInWithGoogle(idToken)` — native Google sign-in path
- *
- * The JWT is stored in expo-secure-store. On app launch we restore the
- * session if the token is still within its stored expiry.
+ * The session token is stored in expo-secure-store. On launch the session is
+ * restored if the token is still within its stored expiry.
  */
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
-  requestEmailOTP as apiRequestEmailOTP,
+  googleLogin,
+  requestCode,
   revokeSession,
-  socialLogin,
-  verifyEmailOTP,
-  type CircleAuthResult,
-} from '../lib/circle-auth';
+  verifyCode,
+  type AuthResult,
+  type CodeChannel,
+  type CodeSent,
+} from '../lib/auth-client';
 import { clearSession, getStoredSession, setSession } from '../lib/storage';
 
 interface AuthState {
@@ -31,10 +28,8 @@ interface AuthState {
 }
 
 interface AuthContextValue extends AuthState {
-  requestEmailOTP: (
-    email: string
-  ) => Promise<{ ok: boolean; throttled?: boolean; _devOtp?: string }>;
-  signInWithEmail: (email: string, code: string) => Promise<void>;
+  requestCode: (channel: CodeChannel, to: string) => Promise<CodeSent>;
+  signInWithCode: (channel: CodeChannel, to: string, code: string) => Promise<void>;
   signInWithGoogle: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
   clearError: () => void;
@@ -81,11 +76,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  const persist = useCallback(async (result: CircleAuthResult) => {
+  const persist = useCallback(async (result: AuthResult) => {
     await setSession({
       token: result.token,
       address: result.address,
-      email: result.email,
+      email: result.email ?? undefined,
       expiresAt: result.expiresAt,
     });
     setState((s) => ({
@@ -101,7 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const runAuth = useCallback(
-    async (fn: () => Promise<CircleAuthResult>) => {
+    async (fn: () => Promise<AuthResult>) => {
       setState((s) => ({ ...s, isAuthenticating: true, error: null }));
       try {
         const result = await fn();
@@ -115,15 +110,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [persist]
   );
 
-  const requestEmailOTP = useCallback((email: string) => apiRequestEmailOTP(email), []);
-
-  const signInWithEmail = useCallback(
-    (email: string, code: string) => runAuth(() => verifyEmailOTP(email, code)),
+  const signInWithCode = useCallback(
+    (channel: CodeChannel, to: string, code: string) =>
+      runAuth(() => verifyCode(channel, to, code)),
     [runAuth]
   );
 
   const signInWithGoogle = useCallback(
-    (idToken: string) => runAuth(() => socialLogin('google', idToken)),
+    (idToken: string) => runAuth(() => googleLogin(idToken)),
     [runAuth]
   );
 
@@ -153,8 +147,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         ...state,
-        requestEmailOTP,
-        signInWithEmail,
+        requestCode,
+        signInWithCode,
         signInWithGoogle,
         signOut,
         clearError,

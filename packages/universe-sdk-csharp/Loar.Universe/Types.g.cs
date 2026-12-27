@@ -805,7 +805,7 @@ namespace Loar.Universe
         [JsonProperty("dealType")]
         public string DealType { get; set; } = null!;
 
-        /// <summary>Price in wei, as a decimal string</summary>
+        /// <summary>Always 0: offers are free</summary>
         [JsonProperty("priceWei")]
         public string PriceWei { get; set; } = null!;
 
@@ -819,7 +819,7 @@ namespace Loar.Universe
         [JsonProperty("termsSummary")]
         public string TermsSummary { get; set; } = null!;
 
-        /// <summary>Send priceWei here from your own wallet</summary>
+        /// <summary>The universe owner's account id</summary>
         [JsonProperty("payoutAddress")]
         public string PayoutAddress { get; set; } = null!;
 
@@ -1219,6 +1219,13 @@ namespace Loar.Universe
         public string Base64 { get; set; } = null!;
     }
 
+    public sealed class Heard
+    {
+        /// <summary>Empty when no words were heard</summary>
+        [JsonProperty("text")]
+        public string Text { get; set; } = null!;
+    }
+
     public sealed class Quest
     {
         [JsonProperty("title")]
@@ -1522,6 +1529,21 @@ namespace Loar.Universe
         public int? Count { get; set; }
     }
 
+    public sealed class NpcHearInput
+    {
+        /// <summary>One recording, up to 1 MB: about a minute</summary>
+        [JsonProperty("audioBase64")]
+        public string AudioBase64 { get; set; } = null!;
+
+        /// <summary>Its type, e.g. `audio/webm` or `audio/mp4`</summary>
+        [JsonProperty("mimeType")]
+        public string MimeType { get; set; } = null!;
+
+        /// <summary>Speech-to-text model. Default: the fastest one your keys or credits cover.</summary>
+        [JsonProperty("modelId", NullValueHandling = NullValueHandling.Ignore)]
+        public string? ModelId { get; set; }
+    }
+
     public sealed class NpcRememberInput
     {
         /// <summary>Short facts about the player, as the character would remember them</summary>
@@ -1652,33 +1674,6 @@ namespace Loar.Universe
     {
         [JsonProperty("offerId")]
         public string OfferId { get; set; } = null!;
-
-        [JsonProperty("txHash", NullValueHandling = NullValueHandling.Ignore)]
-        public string? TxHash { get; set; }
-    }
-
-    public sealed class ReportRoyaltyInput
-    {
-        [JsonProperty("periodStart")]
-        public string PeriodStart { get; set; } = null!;
-
-        [JsonProperty("periodEnd")]
-        public string PeriodEnd { get; set; } = null!;
-
-        [JsonProperty("grossRevenue")]
-        public string GrossRevenue { get; set; } = null!;
-
-        [JsonProperty("currency")]
-        public string Currency { get; set; } = null!;
-
-        [JsonProperty("amountWei")]
-        public string AmountWei { get; set; } = null!;
-
-        [JsonProperty("txHash")]
-        public string TxHash { get; set; } = null!;
-
-        [JsonProperty("notes", NullValueHandling = NullValueHandling.Ignore)]
-        public string? Notes { get; set; }
     }
 
     public sealed class CreateWebhookInput
