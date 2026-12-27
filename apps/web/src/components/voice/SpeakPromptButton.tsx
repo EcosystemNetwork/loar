@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Mic, Square } from 'lucide-react';
 import { toast } from 'sonner';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { trpcClient } from '@/utils/trpc';
 
 const TOOL_PILL =
@@ -18,13 +19,17 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
+/** Dictation button. Renders nothing while the admin dictation switch is off. */
 export function SpeakPromptButton({
   onTranscript,
   disabled,
+  idleLabel = 'Speak prompt',
 }: {
   onTranscript: (text: string) => void;
   disabled?: boolean;
+  idleLabel?: string;
 }) {
+  const { voiceDictationEnabled } = useFeatureFlags();
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const [unavailable, setUnavailable] = useState<string | null>(null);
@@ -36,6 +41,8 @@ export function SpeakPromptButton({
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
   };
+  // Leaving the page mid-recording must release the microphone.
+  useEffect(() => stopTracks, []);
 
   const finish = useCallback(async () => {
     const recorder = recorderRef.current;
@@ -69,11 +76,7 @@ export function SpeakPromptButton({
       }
       onTranscript(text);
     } catch (err: any) {
-      const message = err?.message || 'Voice-to-prompt failed';
-      if (/not configured|DEEPGRAM/i.test(message)) {
-        setUnavailable('Deepgram is not configured');
-      }
-      toast.error(message);
+      toast.error(err?.message || 'Voice-to-prompt failed');
     } finally {
       setBusy(false);
     }
@@ -120,7 +123,9 @@ export function SpeakPromptButton({
       ? 'Stop recording'
       : busy
         ? 'Transcribing…'
-        : 'Speak prompt';
+        : idleLabel;
+
+  if (!voiceDictationEnabled) return null;
 
   return (
     <button
@@ -140,7 +145,7 @@ export function SpeakPromptButton({
       ) : (
         <Mic className="h-3.5 w-3.5" />
       )}
-      {recording ? 'Stop' : 'Speak prompt'}
+      {recording ? 'Stop' : idleLabel}
     </button>
   );
 }

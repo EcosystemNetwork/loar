@@ -49,7 +49,7 @@ import { trackQuests } from '../../services/quest-tracker';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import { TRPCError } from '@trpc/server';
-import { withReservation } from '../../services/credits';
+import { getPaidScope, withReservation } from '../../services/credits';
 import { assertUniverseReadable } from '../../lib/universe-access';
 import { isUniverseCollaborator } from '../../lib/safe-admin';
 
@@ -182,6 +182,10 @@ async function loadDialogueVoices(
   };
 }
 
+/**
+ * Speak one line. Some callers already hold a credit reservation for the whole
+ * job; the scene, timeline and batch ones don't, so the line is charged here.
+ */
 async function synthesizeSceneLine(opts: {
   userId: string;
   universeId: string;
@@ -208,17 +212,32 @@ async function synthesizeSceneLine(opts: {
     }
     if (features.delivery) delivery = opts.delivery;
   }
-  const result = await synthesizeWithRoute({
-    route,
-    text,
-    voiceId,
-    gender: opts.profile?.gender,
-    elevenModelId: 'eleven_v3',
-    stability: opts.profile?.stability ?? 0.5,
-    similarityBoost: 0.75,
-    style: opts.profile?.style ?? 0.3,
-    delivery,
-  });
+  const speak = () =>
+    synthesizeWithRoute({
+      route,
+      text,
+      voiceId,
+      gender: opts.profile?.gender,
+      elevenModelId: 'eleven_v3',
+      stability: opts.profile?.stability ?? 0.5,
+      similarityBoost: 0.75,
+      style: opts.profile?.style ?? 0.3,
+      delivery,
+    });
+  const result = getPaidScope()
+    ? await speak()
+    : await withReservation(
+        {
+          userId: opts.userId,
+          modelId: route.modelId,
+          provider: route.provider,
+          estimatedCredits: quoteVoiceTtsCredits(route.tier, opts.text.length),
+          creditsPayable: true,
+          byok: route.byok,
+          meta: { feature: 'scene-dialogue' },
+        },
+        async () => ({ result: await speak() })
+      );
   return {
     audioBuffer: result.audioBuffer,
     provider: route.provider,
@@ -1801,6 +1820,7 @@ export const sceneAudioRouter = router({
           modelId: input.model === 'nova-2' ? 'nova-2-deepgram' : 'nova-3-deepgram',
           provider: 'deepgram',
           estimatedCredits: 1,
+          creditsPayable: true,
           byok: false,
           meta: { universeId: input.universeId ?? null },
         },

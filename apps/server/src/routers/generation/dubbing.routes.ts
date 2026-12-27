@@ -33,6 +33,13 @@ import { assertVoiceUsageAllowed } from '../../lib/likeness-access';
 import { TRPCError } from '@trpc/server';
 import { getPlatformConfig } from '../../services/platformConfig';
 import { withReservation } from '../../services/credits';
+import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
+import {
+  quoteVoiceTtsCredits,
+  resolveVoiceRoute,
+  synthesizeWithRoute,
+} from '../../services/voice-provider';
+import { auraVoiceForSpeaker } from '../../services/deepgram';
 
 // ── Pricing ──────────────────────────────────────────────────────────
 
@@ -86,6 +93,8 @@ const scriptLineSchema = z.object({
   audioDurationSec: z.number().optional(),
   status: z.enum(['pending', 'generating', 'ready', 'failed']).default('pending'),
   error: z.string().optional(),
+  /** Audio is a cheap Deepgram draft, not the cast voice. Server-written. */
+  draft: z.boolean().optional(),
 });
 
 type ScriptLine = z.infer<typeof scriptLineSchema>;
@@ -232,7 +241,30 @@ async function concatLinesToMp3(lines: ScriptLine[]): Promise<Buffer> {
     // Download line audio to local file
     const linePath = join(workdir, `line-${i}.mp3`);
     await downloadToFile(line.audioUrl, linePath, MAX_DUB_AUDIO_BYTES);
-    inputList.push(`file '${linePath}'`);
+    if (line.draft) {
+      // Aura mp3s are not 44.1 kHz, and the concat below stream-copies.
+      const normalizedPath = join(workdir, `line-${i}-44k.mp3`);
+      await execFileAsync(
+        'ffmpeg',
+        [
+          '-y',
+          '-protocol_whitelist',
+          'file',
+          '-i',
+          linePath,
+          '-ar',
+          '44100',
+          '-ac',
+          '1',
+          normalizedPath,
+        ],
+        { timeout: 30_000 }
+      );
+      unlink(linePath).catch(() => {});
+      inputList.push(`file '${normalizedPath}'`);
+    } else {
+      inputList.push(`file '${linePath}'`);
+    }
 
     prevEnd = targetStart + (line.audioDurationSec ?? 0);
   }
@@ -270,6 +302,73 @@ async function loadJobOwned(jobId: string, uid: string) {
   return { ref, data };
 }
 
+/** ElevenLabs voice → gender, from the shared library, so drafts roughly match. */
+async function libraryVoiceGender(voiceId: string): Promise<string | undefined> {
+  const snap = await db
+    .collection('voiceLibrary')
+    .where('voiceId', '==', voiceId)
+    .limit(1)
+    .get()
+    .catch(() => null);
+  return snap?.docs[0]?.data()?.gender as string | undefined;
+}
+
+/**
+ * Draft take: the line read by a stand-in Deepgram voice, to check timing and
+ * writing before paying for the cast voice. The speaker always gets the same
+ * stand-in. A failure leaves any existing take in place.
+ */
+async function generateDraftLine(
+  args: GenerateLineArgs,
+  ref: FirebaseFirestore.DocumentReference,
+  line: ScriptLine
+) {
+  const route = await resolveVoiceRoute(args.userId, 'standard');
+  if (route.provider !== 'deepgram') {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Draft voices need Deepgram. Add a Deepgram key in Settings.',
+    });
+  }
+  const text = sanitizePrompt(line.text);
+  const credits = quoteVoiceTtsCredits('standard', text.length);
+
+  return withReservation(
+    {
+      userId: args.userId,
+      modelId: route.modelId,
+      provider: 'deepgram',
+      estimatedCredits: credits,
+      creditsPayable: true,
+      byok: route.byok,
+      meta: { generationId: args.jobId, lineId: args.lineId, draft: true },
+    },
+    async () => {
+      const speaker = line.characterId || line.characterName || line.voiceId;
+      const tts = await synthesizeWithRoute({
+        route,
+        text,
+        voiceId: auraVoiceForSpeaker(speaker, await libraryVoiceGender(line.voiceId)),
+      });
+      const audioUrl = await uploadAudio(
+        tts.audioBuffer,
+        `dubbing/${args.jobId}/${line.id}-draft-${randomUUID()}.mp3`
+      );
+      await db.runTransaction(async (tx) => {
+        const cur = await tx.get(ref);
+        const lines = ((cur.data()?.scriptLines as ScriptLine[]) ?? []).map((l) => {
+          // Text edited while this was generating: the take is already stale.
+          if (l.id !== line.id || l.text !== line.text) return l;
+          const { error: _error, ...rest } = l;
+          return { ...rest, audioUrl, status: 'ready' as const, draft: true };
+        });
+        tx.update(ref, { scriptLines: lines, updatedAt: new Date() });
+      });
+      return { result: { audioUrl, creditsCharged: credits } };
+    }
+  );
+}
+
 // ── Line generation helper (shared by generateLine + generateAll) ───
 
 interface GenerateLineArgs {
@@ -280,6 +379,7 @@ interface GenerateLineArgs {
   overrideModel?: ElevenLabsVoiceModel;
   overrideStability?: number;
   overrideStyle?: number;
+  draft?: boolean;
 }
 
 async function generateLineInternal(args: GenerateLineArgs) {
@@ -288,6 +388,8 @@ async function generateLineInternal(args: GenerateLineArgs) {
   const idx = lines.findIndex((l) => l.id === args.lineId);
   if (idx === -1) throw new TRPCError({ code: 'NOT_FOUND', message: 'Line not found' });
   const line = lines[idx];
+
+  if (args.draft) return generateDraftLine(args, ref, line);
 
   // Likeness Marketplace access gate — block before any billable work if the
   // caller is dubbing with a marketplace-listed voice they don't own/license.
@@ -358,6 +460,7 @@ async function generateLineInternal(args: GenerateLineArgs) {
               audioUrl,
               status: 'ready',
               error: undefined,
+              draft: false,
               ...(wordTimings ? { wordTimings } : {}),
             };
           }
@@ -503,9 +606,14 @@ export const dubbingRouter = router({
         // audioUrl / status / duration / error are server-written by
         // generateLine only — letting the client set audioUrl + status:'ready'
         // fed an arbitrary URL into composite's downloader (audit R4-4).
-        patch: scriptLineSchema
-          .partial()
-          .omit({ id: true, audioUrl: true, audioDurationSec: true, status: true, error: true }),
+        patch: scriptLineSchema.partial().omit({
+          id: true,
+          audioUrl: true,
+          audioDurationSec: true,
+          status: true,
+          error: true,
+          draft: true,
+        }),
       })
     )
     .mutation(async ({ input, ctx }) => {
@@ -548,9 +656,12 @@ export const dubbingRouter = router({
         overrideModel: voiceModelSchema.optional(),
         overrideStability: z.number().min(0).max(1).optional(),
         overrideStyle: z.number().min(0).max(1).optional(),
+        /** Cheap Deepgram stand-in instead of the cast voice. */
+        draft: z.boolean().optional(),
       })
     )
     .mutation(async ({ input, ctx }) => {
+      if (input.draft) await assertFeatureEnabledOrForbidden('draftVoices');
       return generateLineInternal({
         userId: ctx.user.uid,
         callerAddress: ctx.user.address ?? null,
@@ -559,6 +670,7 @@ export const dubbingRouter = router({
         overrideModel: input.overrideModel,
         overrideStability: input.overrideStability,
         overrideStyle: input.overrideStyle,
+        draft: input.draft,
       });
     }),
 
@@ -567,11 +679,21 @@ export const dubbingRouter = router({
    * keeps ElevenLabs from rate-limiting us; failures don't stop other lines.
    */
   generateAll: protectedProcedure
-    .input(z.object({ jobId: z.string(), concurrency: z.number().min(1).max(8).default(4) }))
+    .input(
+      z.object({
+        jobId: z.string(),
+        concurrency: z.number().min(1).max(8).default(4),
+        draft: z.boolean().optional(),
+      })
+    )
     .mutation(async ({ input, ctx }) => {
+      if (input.draft) await assertFeatureEnabledOrForbidden('draftVoices');
       const { data } = await loadJobOwned(input.jobId, ctx.user.uid);
       const lines = (data.scriptLines as ScriptLine[]) ?? [];
-      const pending = lines.filter((l) => l.status !== 'ready' || !l.audioUrl);
+      // A final pass also replaces draft takes; a draft pass never replaces finals.
+      const pending = lines.filter(
+        (l) => l.status !== 'ready' || !l.audioUrl || (!input.draft && l.draft)
+      );
       if (pending.length === 0) return { generated: 0, failed: 0 };
 
       let generated = 0;
@@ -587,6 +709,7 @@ export const dubbingRouter = router({
               callerAddress: ctx.user.address ?? null,
               jobId: input.jobId,
               lineId: line.id,
+              draft: input.draft,
             });
             generated += 1;
           } catch (err) {

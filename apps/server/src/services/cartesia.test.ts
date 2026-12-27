@@ -209,3 +209,19 @@ describe('dispatchTts with Cartesia', () => {
     await expect(call()).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 });
+
+it('never speaks on LOAR’s key outside a job paid in credits', async () => {
+  const { synthesizeWithRoute } = await import('./voice-provider');
+  const spoke = vi.spyOn(cartesiaService, 'textToSpeech');
+  const route = {
+    tier: 'cartesia',
+    provider: 'cartesia',
+    modelId: 'sonic-3-6-cartesia',
+    apiKey: 'platform',
+    byok: false,
+    fallback: false,
+  } as const;
+  await expect(synthesizeWithRoute({ route, text: 'hi', voiceId: 'v' })).rejects.toThrow(/credits/);
+  expect(spoke).not.toHaveBeenCalled();
+  spoke.mockRestore();
+});

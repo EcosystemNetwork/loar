@@ -44,9 +44,38 @@ type FeatureKey =
   | 'generationEnabled'
   | 'mintingEnabled'
   | 'purchaseEnabled'
-  | 'registrationEnabled';
+  | 'registrationEnabled'
+  | 'voiceDictationEnabled'
+  | 'characterTalkEnabled'
+  | 'draftVoicesEnabled'
+  | 'sharedDeepgramKeyEnabled';
 
-const FEATURES: Array<{ key: FeatureKey; label: string; hint: string }> = [
+type FeatureSwitch = { key: FeatureKey; label: string; hint: string };
+
+const VOICE_FEATURES: FeatureSwitch[] = [
+  {
+    key: 'voiceDictationEnabled',
+    label: 'Dictation',
+    hint: 'Shows "Speak" buttons on prompts and scripts. Costs users credits unless they have their own key.',
+  },
+  {
+    key: 'characterTalkEnabled',
+    label: 'Talk to characters',
+    hint: 'Hands-free spoken conversations on character pages. Costs users credits per turn unless they have their own keys. Limit: 100 turns a day each.',
+  },
+  {
+    key: 'draftVoicesEnabled',
+    label: 'Draft voices',
+    hint: 'Adds "Draft all" to the Voice Studio script editor: cheap stand-in voices before the final take.',
+  },
+  {
+    key: 'sharedDeepgramKeyEnabled',
+    label: 'Shared Deepgram key',
+    hint: 'Lets users without their own Deepgram key pay credits to use LOAR’s, for Standard voice, captions and the features above. Only works while credits are on (CREDITS_ENABLED). Off means they must add their own key.',
+  },
+];
+
+const FEATURES: FeatureSwitch[] = [
   {
     key: 'generationEnabled',
     label: 'AI generation',
@@ -113,7 +142,7 @@ const CARTESIA_SWITCHES: Array<{ key: CartesiaKey; label: string; hint: string }
   },
   {
     key: 'cartesiaCharacterChatEnabled',
-    label: 'Talk to characters',
+    label: 'Talk to characters (Cartesia)',
     hint: 'Anyone signed in can talk to a character on its wiki page and hear it answer.',
   },
   {
@@ -230,6 +259,32 @@ function OpsDashboard() {
     setCapEnabledDraft(null);
   }
 
+  const renderSwitch = ({ key, label, hint }: FeatureSwitch) => {
+    const enabled = cfg[key];
+    return (
+      <div key={key} className="flex items-center justify-between gap-4 rounded-md border p-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-medium">{label}</span>
+            <Badge variant={enabled ? 'default' : 'destructive'}>
+              {enabled ? 'ENABLED' : 'DISABLED'}
+            </Badge>
+          </div>
+          <p className="text-muted-foreground mt-1 text-sm">{hint}</p>
+        </div>
+        <Button
+          variant={enabled ? 'destructive' : 'default'}
+          onClick={() => flip(key)}
+          disabled={updateMutation.isPending}
+          className="shrink-0"
+        >
+          {enabled ? <ShieldOff className="mr-2 h-4 w-4" /> : <Shield className="mr-2 h-4 w-4" />}
+          {enabled ? 'Disable' : 'Enable'}
+        </Button>
+      </div>
+    );
+  };
+
   return (
     <div className="container mx-auto max-w-3xl space-y-6 p-8">
       <div className="flex items-center gap-3">
@@ -246,43 +301,14 @@ function OpsDashboard() {
         <CardHeader>
           <CardTitle>Feature kill switches</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
-          {FEATURES.map(({ key, label, hint }) => {
-            const enabled = cfg[key];
-            return (
-              <div
-                key={key}
-                className="flex items-center justify-between gap-4 rounded-md border p-3"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{label}</span>
-                    <Badge variant={enabled ? 'default' : 'destructive'}>
-                      {enabled ? 'ENABLED' : 'DISABLED'}
-                    </Badge>
-                  </div>
-                  <p className="text-muted-foreground mt-1 text-sm">{hint}</p>
-                </div>
-                <Button
-                  variant={enabled ? 'destructive' : 'default'}
-                  onClick={() => flip(key)}
-                  disabled={updateMutation.isPending}
-                  className="shrink-0"
-                >
-                  {enabled ? (
-                    <>
-                      <ShieldOff className="mr-2 h-4 w-4" /> Disable
-                    </>
-                  ) : (
-                    <>
-                      <Shield className="mr-2 h-4 w-4" /> Enable
-                    </>
-                  )}
-                </Button>
-              </div>
-            );
-          })}
-        </CardContent>
+        <CardContent className="space-y-3">{FEATURES.map(renderSwitch)}</CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Voice features (Deepgram)</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">{VOICE_FEATURES.map(renderSwitch)}</CardContent>
       </Card>
 
       <Card>

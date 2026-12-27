@@ -82,6 +82,11 @@ const configPatchSchema = z.object({
   ...(Object.fromEntries(
     Object.values(CARTESIA_FLAGS).map((key) => [key, z.boolean().optional()])
   ) as Record<CartesiaConfigKey, z.ZodOptional<z.ZodBoolean>>),
+  // Deepgram voice features — see PlatformConfig.
+  voiceDictationEnabled: z.boolean().optional(),
+  characterTalkEnabled: z.boolean().optional(),
+  draftVoicesEnabled: z.boolean().optional(),
+  sharedDeepgramKeyEnabled: z.boolean().optional(),
   // AI showrunner on Nebius Token Factory.
   showrunnerEnabled: z.boolean().optional(),
 

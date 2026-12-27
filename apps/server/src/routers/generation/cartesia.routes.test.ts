@@ -232,14 +232,13 @@ describe('scene voices', () => {
     ['the switch is off', () => (state.config = cartesiaConfig())],
     ['the user has no Cartesia key', () => delete state.keys.cartesia],
   ])('falls back to the usual voices when %s', async (_why, change) => {
-    vi.stubEnv('DEEPGRAM_API_KEY', 'dg');
+    state.keys.deepgram = 'dg';
     state.docs.set('voiceProfiles/p1', { universeId: 'uni', cartesiaVoiceId: VOICE });
     state.docs.set('voiceProfiles/p2', { universeId: 'uni', cartesiaVoiceId: OTHER });
     change();
     await scene(['p1', 'p2']);
     expect(ttsBodies()).toEqual([]);
     expect(vi.mocked(withReservation).mock.calls[0][0].provider).toBe('deepgram');
-    vi.unstubAllEnvs();
   });
 });
 
