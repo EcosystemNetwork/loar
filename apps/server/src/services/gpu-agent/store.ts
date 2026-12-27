@@ -4,7 +4,7 @@
  * A user connects a machine by running `loar gpu start` and allowing it in the browser. The agent only ever dials
  * out: it claims jobs over HTTPS, so the machine opens no ports and never sees
  * Redis or Firestore. A job is leased only to its owner's agents, unless the
- * owner paid for a shared GPU: then it goes to approved hosts who opted in, and
+ * owner paid for a shared GPU, or let a storyboard use one: then it goes to approved hosts who opted in, and
  * the payment is settled or refunded in the transaction that ends the job.
  *
  * Collections (server-only, see firestore.rules):
@@ -37,6 +37,7 @@ import {
   kindOfWorkflow,
   type ImageJobParams,
   type MusicJobParams,
+  type StoryboardJobParams,
   type VoiceJobParams,
 } from './models';
 
@@ -74,9 +75,10 @@ export const GPU_WORKFLOWS = [
   'z-image-turbo',
   'wan21-1.3b-t2v',
   'ace-step-1.5',
-  // Own-GPU only (LOCAL_MODELS in models.ts): voice engines outside ComfyUI.
+  // Not in the studio (LOCAL_MODELS in models.ts): engines outside ComfyUI.
   'kokoro-82m',
   'chatterbox',
+  'blender-storyboard',
 ] as const;
 export type GpuWorkflow = (typeof GPU_WORKFLOWS)[number];
 
@@ -89,8 +91,13 @@ export interface GpuJobParams {
   seed: number;
 }
 
-/** Params of any job: a video clip, an image or a song. */
-export type AnyJobParams = GpuJobParams | ImageJobParams | MusicJobParams | VoiceJobParams;
+/** Params of any job: a video clip, an image, a song, a voice line or a storyboard. */
+export type AnyJobParams =
+  | GpuJobParams
+  | ImageJobParams
+  | MusicJobParams
+  | VoiceJobParams
+  | StoryboardJobParams;
 
 /** The host's size limit is about video; images and songs are always small enough. */
 const withinLimits = (limits: ShareLimits, workflow: string, params: any) =>
@@ -472,6 +479,8 @@ export function createGpuStore(db: Firestore) {
           agentId: agent.id,
           hostUid: agent.ownerUid,
           attempts: d.attempts + 1,
+          // A new GPU starts over: no panel may survive from the one before it.
+          ...(d.panels && { panels: {} }),
         });
         if (genSnap.exists) tx.update(genSnap.ref, { status: 'running', progress: 0 });
         return {
@@ -644,6 +653,24 @@ export function createGpuStore(db: Firestore) {
     });
   }
 
+  /** Record one storyboard panel's URL on a job the agent holds. */
+  async function addPanel(
+    agentId: string,
+    jobId: string,
+    leaseId: string,
+    panel: number,
+    url: string
+  ) {
+    await db.runTransaction(async (tx) => {
+      const ref = jobs.doc(jobId);
+      const d = (await tx.get(ref)).data();
+      if (!d || d.status !== 'leased' || d.agentId !== agentId || d.leaseId !== leaseId) {
+        throw new GpuAgentError(409, LOST);
+      }
+      tx.update(ref, { panels: { ...(d.panels ?? {}), [panel]: url } });
+    });
+  }
+
   async function recordRender(agentId: string, job: any, renderMs: number) {
     const { width = null, height = null, length = null, seconds = null } = job.params;
     await db.runTransaction(async (tx) => {
@@ -746,6 +773,7 @@ export function createGpuStore(db: Firestore) {
     heartbeat,
     releaseJob,
     settleLeased,
+    addPanel,
     recordRender,
     getJob,
     listOwnJobs,

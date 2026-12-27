@@ -437,7 +437,11 @@ export const voiceRouter = router({
     const agents = await gpuStore().listAgents(ctx.user.uid);
     const ready = new Set(agents.filter((a) => a.online).flatMap((a) => a.workflows as string[]));
     return {
-      models: LOCAL_MODELS.map((m) => ({ id: m.id, label: m.label, ready: ready.has(m.id) })),
+      models: LOCAL_MODELS.filter((m) => m.kind === 'voice').map((m) => ({
+        id: m.id,
+        label: m.label,
+        ready: ready.has(m.id),
+      })),
       kokoroVoices: KOKORO_VOICES,
     };
   }),

@@ -18,6 +18,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SwapRouteImport } from './routes/swap'
 import { Route as SubscriptionsRouteImport } from './routes/subscriptions'
 import { Route as StudioControlledRouteImport } from './routes/studio-controlled'
+import { Route as StoryboardRouteImport } from './routes/storyboard'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as SolanaRouteImport } from './routes/solana'
 import { Route as SeriesRouteImport } from './routes/series'
@@ -206,6 +207,11 @@ const SubscriptionsRoute = SubscriptionsRouteImport.update({
 const StudioControlledRoute = StudioControlledRouteImport.update({
   id: '/studio-controlled',
   path: '/studio-controlled',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StoryboardRoute = StoryboardRouteImport.update({
+  id: '/storyboard',
+  path: '/storyboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StatusRoute = StatusRouteImport.update({
@@ -973,6 +979,7 @@ export interface FileRoutesByFullPath {
   '/series': typeof SeriesRoute
   '/solana': typeof SolanaRoute
   '/status': typeof StatusRoute
+  '/storyboard': typeof StoryboardRoute
   '/studio-controlled': typeof StudioControlledRoute
   '/subscriptions': typeof SubscriptionsRoute
   '/swap': typeof SwapRoute
@@ -1128,6 +1135,7 @@ export interface FileRoutesByTo {
   '/series': typeof SeriesRoute
   '/solana': typeof SolanaRoute
   '/status': typeof StatusRoute
+  '/storyboard': typeof StoryboardRoute
   '/studio-controlled': typeof StudioControlledRoute
   '/subscriptions': typeof SubscriptionsRoute
   '/swap': typeof SwapRoute
@@ -1284,6 +1292,7 @@ export interface FileRoutesById {
   '/series': typeof SeriesRoute
   '/solana': typeof SolanaRoute
   '/status': typeof StatusRoute
+  '/storyboard': typeof StoryboardRoute
   '/studio-controlled': typeof StudioControlledRoute
   '/subscriptions': typeof SubscriptionsRoute
   '/swap': typeof SwapRoute
@@ -1441,6 +1450,7 @@ export interface FileRouteTypes {
     | '/series'
     | '/solana'
     | '/status'
+    | '/storyboard'
     | '/studio-controlled'
     | '/subscriptions'
     | '/swap'
@@ -1596,6 +1606,7 @@ export interface FileRouteTypes {
     | '/series'
     | '/solana'
     | '/status'
+    | '/storyboard'
     | '/studio-controlled'
     | '/subscriptions'
     | '/swap'
@@ -1751,6 +1762,7 @@ export interface FileRouteTypes {
     | '/series'
     | '/solana'
     | '/status'
+    | '/storyboard'
     | '/studio-controlled'
     | '/subscriptions'
     | '/swap'
@@ -1907,6 +1919,7 @@ export interface RootRouteChildren {
   SeriesRoute: typeof SeriesRoute
   SolanaRoute: typeof SolanaRoute
   StatusRoute: typeof StatusRoute
+  StoryboardRoute: typeof StoryboardRoute
   StudioControlledRoute: typeof StudioControlledRoute
   SubscriptionsRoute: typeof SubscriptionsRoute
   SwapRoute: typeof SwapRoute
@@ -2077,6 +2090,13 @@ declare module '@tanstack/react-router' {
       path: '/studio-controlled'
       fullPath: '/studio-controlled'
       preLoaderRoute: typeof StudioControlledRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/storyboard': {
+      id: '/storyboard'
+      path: '/storyboard'
+      fullPath: '/storyboard'
+      preLoaderRoute: typeof StoryboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/status': {
@@ -3160,6 +3180,7 @@ const rootRouteChildren: RootRouteChildren = {
   SeriesRoute: SeriesRoute,
   SolanaRoute: SolanaRoute,
   StatusRoute: StatusRoute,
+  StoryboardRoute: StoryboardRoute,
   StudioControlledRoute: StudioControlledRoute,
   SubscriptionsRoute: SubscriptionsRoute,
   SwapRoute: SwapRoute,
