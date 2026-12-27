@@ -277,7 +277,7 @@ async function dispatchTtsInner(
 
   // ── Deepgram Aura-2 ────────────────────────────────────────────────
   if (model.provider === 'deepgram') {
-    const { resolveDeepgramKey } = await import('../voice-provider');
+    const { assertPaidFor, resolveDeepgramKey } = await import('../voice-provider');
     const resolved = input.userId ? await resolveDeepgramKey(input.userId) : null;
     const apiKey = resolved?.apiKey;
     if (!apiKey) {
@@ -286,6 +286,7 @@ async function dispatchTtsInner(
         message: 'Deepgram key missing — set DEEPGRAM_API_KEY or BYOK',
       });
     }
+    assertPaidFor(resolved!.byok);
     // Voice goes in the model param itself (`aura-2-<voice>-<lang>`).
     const voice = defaultVoiceFor(model, input.voiceId);
     const encoding = format === 'wav' ? 'linear16' : 'mp3';

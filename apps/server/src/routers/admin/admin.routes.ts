@@ -71,6 +71,12 @@ const configPatchSchema = z.object({
   purchaseEnabled: z.boolean().optional(),
   registrationEnabled: z.boolean().optional(),
 
+  // Deepgram voice features — see PlatformConfig.
+  voiceDictationEnabled: z.boolean().optional(),
+  characterTalkEnabled: z.boolean().optional(),
+  draftVoicesEnabled: z.boolean().optional(),
+  sharedDeepgramKeyEnabled: z.boolean().optional(),
+
   // Per-wallet monthly spend cap (measured in credits across a rolling 30 days).
   monthlySpendCapEnabled: z.boolean().optional(),
   monthlySpendCapCredits: z.number().int().min(0).max(1_000_000).optional(),

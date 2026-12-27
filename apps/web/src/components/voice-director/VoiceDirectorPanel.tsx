@@ -35,6 +35,8 @@ import {
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { CharacterTalk } from '@/components/voice/CharacterTalk';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { LiveConversation } from './LiveConversation';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3000';
@@ -538,6 +540,7 @@ function DirectorTab({ universeId }: { universeId: string }) {
 }
 
 function CharacterTab({ universeId }: { universeId: string }) {
+  const { characterTalkEnabled } = useFeatureFlags();
   const [live, setLive] = useState(true);
   const [characterId, setCharacterId] = useState('');
 
@@ -575,6 +578,13 @@ function CharacterTab({ universeId }: { universeId: string }) {
         <p className="py-6 text-center text-sm text-muted-foreground">
           No characters in this universe yet.
         </p>
+      ) : characterTalkEnabled ? (
+        <CharacterTalk
+          key={characterId}
+          universeId={universeId}
+          entityId={characterId}
+          name={selected?.name ?? 'Character'}
+        />
       ) : live ? (
         // key: switching characters remounts, which ends the old conversation.
         <LiveConversation
@@ -588,7 +598,7 @@ function CharacterTab({ universeId }: { universeId: string }) {
       ) : (
         <CharacterPushToTalk universeId={universeId} characterId={characterId} />
       )}
-      <ModeSwitch live={live} onChange={setLive} />
+      {!characterTalkEnabled && <ModeSwitch live={live} onChange={setLive} />}
     </div>
   );
 }
