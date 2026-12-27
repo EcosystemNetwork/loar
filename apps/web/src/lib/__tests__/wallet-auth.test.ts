@@ -3,6 +3,7 @@
  * Unit tests for the read-only session getters in lib/wallet-auth.ts —
  * localStorage-backed UI hints (the real token lives in an httpOnly cookie).
  */
+import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   getAuthEmail,
@@ -10,6 +11,7 @@ import {
   getSiweAddress,
   getSiweToken,
   hasSession,
+  useWalletAuth,
 } from '../wallet-auth';
 
 beforeEach(() => localStorage.clear());
@@ -63,5 +65,12 @@ describe('getSiweToken (deprecated shim)', () => {
     expect(getSiweToken()).toBe('__httpOnly__');
     localStorage.setItem('siwe-expiry', String(Date.now() - 1));
     expect(getSiweToken()).toBeNull();
+  });
+});
+
+describe('useWalletAuth', () => {
+  it('gives an undefined address when signed out, because the API rejects null', () => {
+    const { result } = renderHook(() => useWalletAuth());
+    expect(result.current.address).toBeUndefined();
   });
 });
