@@ -1,12 +1,13 @@
 /**
- * /activity page: social activity feed, with a "Following" tab (people you
- * follow) and a "Global" tab (everyone).
+ * /activity page: a "Global" tab with generated items in the order they were
+ * generated, and a "Following" tab with social events from people you follow.
  */
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { trpc } from '@/utils/trpc';
 import { useWalletAuth } from '@/lib/wallet-auth';
+import { ActivityTab } from '@/components/wiki/ActivityTab';
 
 export const Route = createFileRoute('/activity')({
   component: ActivityPage,
@@ -33,24 +34,16 @@ const EVENT_ICONS: Record<string, string> = {
 
 function ActivityPage() {
   const { isAuthenticated } = useWalletAuth();
-  // The following feed is auth-only; signed-out visitors land on the public
-  // global feed instead of a "Failed to load" error.
-  const [pickedTab, setTab] = useState<'following' | 'global' | null>(null);
-  const tab = pickedTab ?? (isAuthenticated ? 'following' : 'global');
+  const [tab, setTab] = useState<'global' | 'following'>('global');
   const needsSignIn = tab === 'following' && !isAuthenticated;
 
-  const followingFeed = useQuery(
+  const feed = useQuery(
     trpc.social.getActivityFeed.queryOptions(
       { limit: 30 },
       { enabled: tab === 'following' && isAuthenticated }
     )
   );
 
-  const globalFeed = useQuery(
-    trpc.social.getGlobalFeed.queryOptions({ limit: 30 }, { enabled: tab === 'global' })
-  );
-
-  const feed = tab === 'following' ? followingFeed : globalFeed;
   const events = (feed.data as any)?.events || [];
 
   return (
@@ -60,7 +53,7 @@ function ActivityPage() {
 
         {/* Tabs */}
         <div className="flex gap-2 mb-6">
-          {(['following', 'global'] as const).map((t) => (
+          {(['global', 'following'] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -76,7 +69,9 @@ function ActivityPage() {
         </div>
 
         {/* Feed */}
-        {needsSignIn ? (
+        {tab === 'global' ? (
+          <ActivityTab />
+        ) : needsSignIn ? (
           <div className="text-center py-12">
             <p className="text-muted-foreground text-lg">
               Sign in to see activity from creators you follow
@@ -101,9 +96,7 @@ function ActivityPage() {
         ) : events.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-muted-foreground text-lg">
-              {tab === 'following'
-                ? 'Follow creators to see their activity here'
-                : 'No activity yet'}
+              Follow creators to see their activity here
             </p>
           </div>
         ) : (

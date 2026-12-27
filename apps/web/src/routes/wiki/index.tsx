@@ -1534,7 +1534,7 @@ function WikiPage() {
           ) : activeTab === 'az-index' ? (
             <AZIndexTab universeAddress={universeAddress} />
           ) : activeTab === 'activity' ? (
-            <ActivityTab />
+            <ActivityTab universeAddress={universeAddress} />
           ) : activeTab === 'stats' ? (
             <StatsTab universeAddress={universeAddress} />
           ) : activeTab === 'creators' ? (
