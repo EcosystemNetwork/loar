@@ -18,27 +18,43 @@ const situation = {
   description: 'What has happened in the game that this character knows about',
 };
 
+const language = {
+  type: 'string',
+  description: 'Language to speak, e.g. "French" or "pt-BR". Default: the language of the canon.',
+};
+
 interface Status {
   character: { id: string; name: string };
   ready: boolean;
   blockers: Array<{ reason: string; message: string }>;
   voice: { modelId: string; voiceId: string } | null;
+  greeting: string | null;
   storyPoints: Array<{ id: string; title: string }>;
 }
 
 /** What to do about each reason the server gives. */
 const FIXES: Record<string, string> = {
   NPC_UNAVAILABLE: 'A LOAR admin has to turn on the AI showrunner. Nothing you can do from here.',
+  NPC_NOT_OFFERED:
+    "The universe's team has to turn this character on. If the user runs the universe, offer to call loar_npc_configure with enabled: true. loar_npc_list shows the characters that are on.",
   NO_ASSET_ACCESS:
     'Call loar_universe_request_access, or show the user loar_universe_list_offers to buy a license.',
   TERMS_NOT_ACCEPTED:
     'Show the user the terms from loar_universe_access. If they agree, call loar_universe_accept_terms.',
 };
 
+const list: ToolDefinition = {
+  name: 'loar_npc_list',
+  description:
+    'Characters a universe offers to games as talking NPCs, with the IDs loar_npc_setup needs. Empty when its team has not turned any on.',
+  inputSchema: { type: 'object', properties: { universeId }, required: ['universeId'] },
+  handler: async (client, args) => client.query('universeApi.npcs', args),
+};
+
 const setup: ToolDefinition = {
   name: 'loar_npc_setup',
   description:
-    'Start here to put a LOAR character in a game as a talking NPC. Says whether the user may use the character and what is still missing, and returns its 3D model, voice, story points, and the files and steps to connect it for web (three.js and others), Unity, or another engine.',
+    'Put a LOAR character in a game as a talking NPC. Says whether the user may use the character and what is still missing, and returns its 3D model, voice, story points, and the files and steps to connect it for web (three.js and others), Unity, Godot, or another engine.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -47,7 +63,7 @@ const setup: ToolDefinition = {
       engine: {
         type: 'string',
         description: 'The game engine (default web)',
-        enum: ['web', 'unity', 'other'],
+        enum: ['web', 'unity', 'godot', 'other'],
       },
     },
     required: ['universeId', 'characterId'],
@@ -66,9 +82,10 @@ const setup: ToolDefinition = {
 
     const engine = args.engine ?? 'web';
     const connect: Record<string, string> = {
-      web: `Copy ${KIT}/loar-npc.js into the game. const npc = new LoarNpc({ relay: RELAY_URL, characterId: '${status.character.id}' }); await npc.say(playerText) returns { reply, mood } and plays the voice. For three.js: const mouth = mouthOf(model), then each frame after mixer.update() call mouth(npc.level()). Pass \`output\` (an AudioNode) to place the sound in the world. ${KIT}/example.html is a complete page.`,
-      unity: `Copy ${KIT}/LoarNpc.cs into Assets. Add it to the character with an AudioSource (spatial blend 1 for 3D sound), set relayUrl and characterId (${status.character.id}), and pick a mouth blend shape or jaw bone. Call Say(playerText) from the dialogue UI and connect OnLine to subtitles and OnMood to the Animator. Import the GLB with glTFast.`,
-      other: `POST RELAY_URL/talk with {"characterId":"${status.character.id}","message":"…","history":[{"who":"visitor","text":"…"},{"who":"character","text":"…"}]}. The answer is {"reply","mood","audio":{"contentType","base64"}|null}. Play the MP3 from the character's position and open the mouth with its loudness.`,
+      web: `Copy ${KIT}/loar-npc.js into the game. const npc = new LoarNpc({ relay: RELAY_URL, characterId: '${status.character.id}' }); await npc.greet() when the player walks up, and await npc.say(playerText) after that; both return { reply, mood } and plays the voice. For three.js: const mouth = mouthOf(model), then each frame after mixer.update() call mouth(npc.level()). Pass \`output\` (an AudioNode) to place the sound in the world. ${KIT}/example.html is a complete page.`,
+      unity: `Copy ${KIT}/LoarNpc.cs into Assets. Add it to the character with an AudioSource (spatial blend 1 for 3D sound), set relayUrl and characterId (${status.character.id}), and pick a mouth blend shape or jaw bone. Call Greet() when the player walks up and Say(playerText) from the dialogue UI and connect OnLine to subtitles and OnMood to the Animator. Import the GLB with glTFast.`,
+      godot: `Copy ${KIT}/loar_npc.gd into the project (Godot 4). Add it as a node under the character with an AudioStreamPlayer3D, set relay_url, character_id (${status.character.id}) and voice_player, and a mouth blend shape. Call greet() when the player walks up and say(text) from the dialogue UI, and connect the line, mood_changed, action and failed signals.`,
+      other: `POST RELAY_URL/talk with {"characterId":"${status.character.id}","message":"…","history":[{"who":"visitor","text":"…"},{"who":"character","text":"…"}]}. The answer is {"reply","mood","action","suggestions","trust","audio":{"contentType","base64"}|null}. Send "greet":true instead of a message to have them speak first. Play the MP3 from the character's position and open the mouth with its loudness.`,
     };
     return {
       ...status,
@@ -82,6 +99,9 @@ const setup: ToolDefinition = {
         "The user creates an API key on LOAR with the scopes universes.read and generation.audio, and stores it in their server's secrets. Do not ask them to paste it into this chat.",
         `Put ${KIT}/loar-npc-relay.mjs on their server (Node 18+, no dependencies). It reads LOAR_API_KEY, LOAR_UNIVERSE=${args.universeId}, LOAR_CHARACTERS=${status.character.id}, and optionally LOAR_STORY_POINT, LOAR_VOICE and ALLOW_ORIGIN (the page origin of a web game). For a real game, import createRelay and pass \`context\` to check the player's login and set the story point from their progress.`,
         connect[engine as string] ?? connect.other,
+        "To let the character act, pass `actions` to createRelay (what they can do in the game), and carry out `action` when an answer has one. Grant anything valuable in the relay's `onLine` on the server, never in the game client.",
+        "For memory between sessions, return a `player` id from the relay's `context`. Use an id of your own, not a name or email.",
+        'For lines that play all the time, generate them once with loar_npc_barks and loar_npc_scene and ship them with the game.',
         'Try a few lines with loar_npc_talk before shipping, especially about later events.',
       ],
     };
@@ -91,7 +111,7 @@ const setup: ToolDefinition = {
 const talk: ToolDefinition = {
   name: 'loar_npc_talk',
   description:
-    'Say something to a character and get their reply and mood, to try them out before connecting them to a game. Text only; the game gets the audio through its relay. No credits, but it counts toward the hourly NPC limit.',
+    'Say something to a character and get their reply and mood, or leave out the message to hear them speak first, to try them out before connecting them to a game. Text only; the game gets the audio through its relay. No credits, but it counts toward the hourly NPC limit.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -112,8 +132,32 @@ const talk: ToolDefinition = {
           required: ['who', 'text'],
         },
       },
+      language,
+      playerId: {
+        type: 'string',
+        description:
+          'A made-up player id, to try memory: the character then remembers this player between calls. Never a real name or email.',
+      },
+      actions: {
+        type: 'array',
+        description:
+          'What the character can do in the game now, e.g. {"name":"give_item","description":"Hand over something they carry","args":[{"name":"item","options":["lute","key"]}]}. The answer\'s `action` is the one they chose, or null.',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            description: { type: 'string' },
+            args: { type: 'array', items: { type: 'object' } },
+          },
+          required: ['name', 'description'],
+        },
+      },
+      suggestions: {
+        type: 'number',
+        description: 'Also suggest this many things the player could say next, 1 to 4',
+      },
     },
-    required: ['universeId', 'characterId', 'message'],
+    required: ['universeId', 'characterId'],
   },
   handler: async (client, args) => client.mutate('universeApi.npcDialogue', args),
 };
@@ -130,10 +174,54 @@ const quests: ToolDefinition = {
       count: { type: 'number', description: 'How many, 1 to 5 (default 3)' },
       storyPoint,
       situation,
+      language,
     },
     required: ['universeId', 'characterId'],
   },
   handler: async (client, args) => client.mutate('universeApi.npcQuests', args),
+};
+
+const barks: ToolDefinition = {
+  name: 'loar_npc_barks',
+  description:
+    'Up to 20 short lines a character mutters or calls out as players pass by. Save them in the game: playing them again needs no AI call and no hourly limit.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId,
+      characterId,
+      count: { type: 'number', description: 'How many, 1 to 20 (default 10)' },
+      storyPoint,
+      situation,
+      language,
+    },
+    required: ['universeId', 'characterId'],
+  },
+  handler: async (client, args) => client.mutate('universeApi.npcBarks', args),
+};
+
+const scene: ToolDefinition = {
+  name: 'loar_npc_scene',
+  description:
+    'A conversation between two to four characters for the player to overhear. Each speaks only from what they know themselves. Can take minutes. Generate it ahead of play and have the user review it.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId,
+      characterIds: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Entity IDs of two to four people, in the order they speak',
+      },
+      topic: { type: 'string', description: 'What they talk about' },
+      count: { type: 'number', description: 'Lines in all, 2 to 10 (default 6)' },
+      storyPoint,
+      situation,
+      language,
+    },
+    required: ['universeId', 'characterIds'],
+  },
+  handler: async (client, args) => client.mutate('universeApi.npcScene', args),
 };
 
 const voices: ToolDefinition = {
@@ -188,4 +276,44 @@ const setVoice: ToolDefinition = {
     client.mutate('showrunner.setVoice', { ...character, voice: { modelId, voiceId } }),
 };
 
-export const NPC_TOOLS: ToolDefinition[] = [setup, talk, quests, voices, setVoice];
+const configure: ToolDefinition = {
+  name: 'loar_npc_configure',
+  description:
+    "Set how a character behaves as an NPC, for LOAR's chat page and every game: whether games may use them, how they speak, topics they never discuss, and their greeting. Changes only the fields given and returns the result. Only the universe's own team can. Turning a character on lets everyone with asset access to the universe use them, so ask first.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId,
+      characterId,
+      enabled: { type: 'boolean', description: 'Games may use this character' },
+      style: {
+        type: 'string',
+        description: 'How they speak and behave, e.g. "Short, dry sentences." Max 600 characters.',
+      },
+      offLimits: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Topics they never discuss (max 20). Replaces the whole list.',
+      },
+      greeting: {
+        type: 'string',
+        description:
+          'What they say when a player walks up. Max 500 characters. Empty: written by AI each time.',
+      },
+    },
+    required: ['universeId', 'characterId'],
+  },
+  handler: async (client, args) => client.mutate('showrunner.setNpc', args),
+};
+
+export const NPC_TOOLS: ToolDefinition[] = [
+  list,
+  setup,
+  talk,
+  quests,
+  barks,
+  scene,
+  voices,
+  setVoice,
+  configure,
+];

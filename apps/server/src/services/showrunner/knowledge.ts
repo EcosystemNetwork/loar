@@ -34,19 +34,24 @@ const sentences = (text: string) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-export async function viewOf(opts: {
-  canon: Canon;
-  characterId: string;
-  at?: string;
-  userId: string;
-}): Promise<CharacterView> {
+/** The character and the moment, or NOT_FOUND. */
+export function placeCharacter(opts: { canon: Canon; characterId: string; at?: string }) {
   const character = opts.canon.sources.find(
     (s) => s.kind === 'wiki' && s.refId === opts.characterId && s.entityKind === 'person'
   );
   if (!character) throw new TRPCError({ code: 'NOT_FOUND', message: 'Character not found' });
   const now = canonAt(opts.canon, opts.at);
   if (!now) throw new TRPCError({ code: 'NOT_FOUND', message: 'Story point not found' });
-  const { point, past, future } = now;
+  return { character, ...now };
+}
+
+export async function viewOf(opts: {
+  canon: Canon;
+  characterId: string;
+  at?: string;
+  userId: string;
+}): Promise<CharacterView> {
+  const { character, point, past, future } = placeCharacter(opts);
 
   const lines = past.sources.flatMap((source) =>
     sentences(source.text).map((text) => ({ source, text }))
