@@ -14,7 +14,7 @@
 
 import { TRPCError } from '@trpc/server';
 import { getExcludedUniverseIds } from '../routers/universes/universes.handlers';
-import { isUniverseCollaborator } from './safe-admin';
+import { isUniverseCollaborator } from './universe-admin';
 import { isUniverseExcluded } from './universe-id';
 
 export async function canReadUniverse(

@@ -64,14 +64,13 @@ log "Waiting for services to become ready..."
 READY=0
 for i in $(seq 1 18); do
   SRV=$(curl -sf --max-time 5 http://localhost/health         >/dev/null 2>&1 && echo ok || echo no)
-  IDX=$(curl -sf --max-time 5 http://localhost:42069/health   >/dev/null 2>&1 && echo ok || echo no)
   RDS=$(docker compose -f docker-compose.prod.yml exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping' 2>/dev/null | grep -q PONG && echo ok || echo no)
-  if [ "$SRV" = "ok" ] && [ "$IDX" = "ok" ] && [ "$RDS" = "ok" ]; then
+  if [ "$SRV" = "ok" ] && [ "$RDS" = "ok" ]; then
     READY=1
     log "  All services responding after $((i * 5))s"
     break
   fi
-  log "  [$i/18] nginx=$SRV indexer=$IDX redis=$RDS — retrying in 5s..."
+  log "  [$i/18] nginx=$SRV redis=$RDS — retrying in 5s..."
   sleep 5
 done
 
@@ -104,7 +103,6 @@ cat <<EOF
   Commit   : $CURRENT_SHA
   App      : https://loar.fun
   API      : https://api.loar.fun
-  Indexer  : https://idx.loar.fun
   Servers  : $REPLICAS replicas
   Workers  : $WORKERS replicas
   Redis    : redis:6379

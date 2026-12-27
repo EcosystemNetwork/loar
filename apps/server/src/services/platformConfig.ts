@@ -25,22 +25,10 @@ import { resolvePurchaseEnabled } from '../lib/purchase-flag';
 
 export interface PlatformConfig extends Record<CartesiaConfigKey, boolean> {
   // ── Credit pricing ────────────────────────────────────────────────
-  /** Price multiplier on provider cost for card / ETH / crypto (1.35 = LOAR's 35% take) */
+  /** Price multiplier on provider cost for card payments (1.35 = LOAR's 35% take) */
   fiatMargin: number;
-  /** Price multiplier on provider cost for $LOAR payments (1.35 = 35%) */
+  /** Price multiplier behind each model's `loarPriceUsd` (1.35 = 35%) */
   loarMargin: number;
-  /** Bonus credits awarded on $LOAR purchases as a fraction of base (e.g. 0.1 = 10%) */
-  loarCreditBonusFraction: number;
-  /** Base cost per credit in USD (provider cost) */
-  baseCreditCostUsd: number;
-
-  // ── Universe mint fee ─────────────────────────────────────────────
-  /** ETH fee required to mint a universe — informational (enforced on-chain) */
-  universeMintFeeEth: number;
-  /** Fraction of mint fee sent to LP recipient (e.g. 0.5 = 50%) */
-  mintFeeLpFraction: number;
-  /** Credits awarded to the universe credit pool from the mint fee */
-  universeMintCredits: number;
 
   // ── Marketplace / digital products ───────────────────────────────
   /** Platform fee on all digital product sales in basis points (1500 = 15%) */
@@ -54,29 +42,21 @@ export interface PlatformConfig extends Record<CartesiaConfigKey, boolean> {
   /** Platform cut of subscription revenue in basis points (0 = creator keeps 100%) */
   subscriptionPlatformFeeBps: number;
 
-  // ── NFT / Episode mints ───────────────────────────────────────────
-  /** Platform cut of NFT mint revenue in basis points */
-  nftPlatformFeeBps: number;
-
-  // ── ETH pricing ───────────────────────────────────────────────────
-  /** Current ETH/USD price — used to compute expected wei for credit purchases */
-  ethPriceUsd: number;
-
   // ── Affiliates & quests ───────────────────────────────────────────
-  /** $LOAR awarded to referrer per successful referral */
+  /** Credits awarded to referrer per successful referral */
   affiliateReferrerLoar: number;
-  /** $LOAR awarded to new user on referral sign-up */
+  /** Credits awarded to new user on referral sign-up */
   affiliateNewUserLoar: number;
 
   // ── Feature kill switches ─────────────────────────────────────────
   // Flip any of these to `false` to instantly stop the matching action path
   // server-side. Circuit breakers handle *provider* failures; these are for
-  // *product* failures (abuse surge, billing incident, on-chain halt).
+  // *product* failures (abuse surge, billing incident).
   /** Allow new AI generation jobs to be queued or run. */
   generationEnabled: boolean;
-  /** Allow universe / episode / NFT mint writes. */
+  /** Allow new universes to be created. */
   mintingEnabled: boolean;
-  /** Allow credit purchases (card, ETH, $LOAR). */
+  /** Allow credit purchases by card. */
   purchaseEnabled: boolean;
   /** Allow new user profile creation. */
   registrationEnabled: boolean;
@@ -126,8 +106,6 @@ export interface PlatformConfig extends Record<CartesiaConfigKey, boolean> {
   featuredVideoContentIds: string[];
   /** Entity id that replaces the wiki front page's daily-rotating featured entry. '' = rotate. */
   featuredWikiEntityId: string;
-  /** Launchpad token address that replaces /tokens' King of the Hill. '' = highest market cap. */
-  featuredTokenAddress: string;
 
   // ── Metadata ─────────────────────────────────────────────────────
   updatedAt?: Date;
@@ -139,20 +117,11 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
   // platformConfig/fees overrides these.
   fiatMargin: PLATFORM_MARKUP,
   loarMargin: PLATFORM_MARKUP,
-  loarCreditBonusFraction: 0.1,
-  baseCreditCostUsd: 0.008,
-
-  universeMintFeeEth: 0.05,
-  mintFeeLpFraction: 0.5,
-  universeMintCredits: parseInt(process.env.UNIVERSE_MINT_CREDITS ?? '5000', 10),
 
   marketplacePlatformFeeBps: 1500, // 15%
 
   collabPlatformFeeBps: 500, // 5%
   subscriptionPlatformFeeBps: 0, // creators keep 100%
-  nftPlatformFeeBps: 1500, // 15%
-
-  ethPriceUsd: 3000,
 
   affiliateReferrerLoar: 100,
   affiliateNewUserLoar: 50,
@@ -187,7 +156,6 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
   featuredDiscoverContentIds: [],
   featuredVideoContentIds: [],
   featuredWikiEntityId: '',
-  featuredTokenAddress: '',
 };
 
 // ── Simple in-process cache (TTL: 60 s) ──────────────────────────────────
@@ -345,7 +313,6 @@ export type PublicFeatured = Pick<
   | 'featuredDiscoverContentIds'
   | 'featuredVideoContentIds'
   | 'featuredWikiEntityId'
-  | 'featuredTokenAddress'
 >;
 
 /** Admin-curated featured slots for every page — the only curation fields safe to expose publicly. */
@@ -356,7 +323,6 @@ export async function getPublicFeatured(): Promise<PublicFeatured> {
     featuredDiscoverContentIds: cfg.featuredDiscoverContentIds ?? [],
     featuredVideoContentIds: cfg.featuredVideoContentIds ?? [],
     featuredWikiEntityId: cfg.featuredWikiEntityId ?? '',
-    featuredTokenAddress: cfg.featuredTokenAddress ?? '',
   };
 }
 

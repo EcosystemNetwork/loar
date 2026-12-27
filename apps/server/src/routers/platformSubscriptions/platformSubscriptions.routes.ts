@@ -18,59 +18,21 @@ import { db } from '../../lib/firebase';
 import { getStripe } from '../credits/stripe.routes';
 import { getPlatformConfig } from '../../services/platformConfig';
 import { resolvePurchaseEnabled } from '../../lib/purchase-flag';
-import { createPublicClient, http, parseUnits, type Hash } from 'viem';
-import { mainnet, sepolia } from 'viem/chains';
-import { resolvePaymentChainId } from '../../lib/payment-chains';
-import { claimTxHash } from '../../services/tx-verify';
 import { readPaymentIntentClaim, writePaymentIntentClaim } from '../../lib/stripe-payment-claim';
 
-// ── $LOAR pricing ────────────────────────────────────────────────────
-// Each $LOAR = $0.0025 (0.25 cents)
-const LOAR_PRICE_USD = 0.0025;
-
-const LOAR_TOKEN_ADDRESS = (process.env.LOAR_TOKEN_ADDRESS ?? '') as `0x${string}`;
-const TREASURY_ADDRESS = (process.env.TREASURY_ADDRESS ?? '') as `0x${string}`;
-const TRANSFER_TOPIC =
-  '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef' as const;
-
-const LOAR_SUBSCRIPTION_MIN_CONFIRMATIONS = 6n;
-
-function getChainClient(chainId?: number) {
-  const id = resolvePaymentChainId(chainId);
-  if (id === mainnet.id) {
-    return createPublicClient({
-      chain: mainnet,
-      transport: http(process.env.RPC_URL_MAINNET ?? ''),
-    });
-  }
-  if (id !== sepolia.id) {
-    throw new Error(`No payment RPC client for chain ${id}.`);
-  }
-  return createPublicClient({
-    chain: sepolia,
-    transport: http(process.env.RPC_URL ?? process.env.PONDER_RPC_URL_2 ?? ''),
-  });
-}
-
 /** Annual price is the discounted per-month rate, so a year is that rate times 12. */
-export function platformSubscriptionLoarQuote(
+export function platformSubscriptionQuote(
   tier: Pick<SubscriptionTier, 'monthlyPriceUsd' | 'annualPriceUsd' | 'monthlyCredits'>,
   billing: 'monthly' | 'annual'
-): { periodMonths: number; priceUsd: number; expectedLoarTokens: number; credits: number } {
+): { periodMonths: number; priceUsd: number; credits: number } {
   const periodMonths = billing === 'annual' ? 12 : 1;
   const priceUsd =
     (billing === 'annual' ? tier.annualPriceUsd : tier.monthlyPriceUsd) * periodMonths;
   return {
     periodMonths,
     priceUsd,
-    expectedLoarTokens: usdToLoarTokens(priceUsd),
     credits: tier.monthlyCredits * periodMonths,
   };
-}
-
-/** Calculate $LOAR tokens needed for a USD price */
-function usdToLoarTokens(usd: number): number {
-  return Math.ceil(usd / LOAR_PRICE_USD);
 }
 
 // ── Tier definitions ─────────────────────────────────────────────────
@@ -264,15 +226,9 @@ async function getUserSubscription(uid: string) {
 // ── Router ───────────────────────────────────────────────────────────
 
 export const platformSubscriptionsRouter = router({
-  /** Get all subscription tiers with pricing (USD + $LOAR) */
+  /** Get all subscription tiers with pricing */
   getTiers: publicProcedure.query(async () => {
-    return PLATFORM_TIERS.map((tier) => ({
-      ...tier,
-      loarPriceUsd: LOAR_PRICE_USD,
-      // $LOAR token amounts needed
-      monthlyLoarTokens: usdToLoarTokens(tier.monthlyPriceUsd),
-      annualLoarTokens: usdToLoarTokens(tier.annualPriceUsd),
-    }));
+    return PLATFORM_TIERS;
   }),
 
   /** Get the current user's active subscription */
@@ -408,197 +364,6 @@ export const platformSubscriptionsRouter = router({
 
     return { ok: true };
   }),
-
-  /**
-   * Subscribe with $LOAR tokens — on-chain payment.
-   *
-   * User transfers $LOAR to treasury, then calls this with the txHash.
-   * Server verifies the transfer, creates a 30-day subscription, and issues credits.
-   *
-   * Each $LOAR = $0.0025 (0.25 cents).
-   */
-  subscribeWithLoar: sessionProcedure
-    .input(
-      z.object({
-        tierId: z.enum(['starter', 'plus', 'ultra', 'business']),
-        billing: z.enum(['monthly', 'annual']).default('monthly'),
-        txHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, 'Invalid transaction hash'),
-        loarAmount: z.string(), // $LOAR tokens transferred (wei/18-decimal string)
-        chainId: z.number().optional(),
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-      const tier = PLATFORM_TIERS.find((t) => t.id === input.tierId);
-      if (!tier) throw new Error('Invalid tier');
-
-      const quote = platformSubscriptionLoarQuote(tier, input.billing);
-      const expectedWei = parseUnits(quote.expectedLoarTokens.toString(), 18);
-      const chainId = resolvePaymentChainId(input.chainId);
-      const txHash = input.txHash.toLowerCase();
-      if (!ctx.user.address) {
-        throw new Error('A wallet address is required to pay with $LOAR.');
-      }
-
-      // Verify on-chain $LOAR transfer
-      if (!LOAR_TOKEN_ADDRESS || LOAR_TOKEN_ADDRESS === '0x') {
-        throw new Error('LOAR_TOKEN_ADDRESS is not configured');
-      }
-      if (!TREASURY_ADDRESS || TREASURY_ADDRESS === '0x') {
-        throw new Error('TREASURY_ADDRESS is not configured');
-      }
-
-      const client = getChainClient(chainId);
-
-      let receipt: Awaited<ReturnType<typeof client.getTransactionReceipt>>;
-      try {
-        receipt = await client.getTransactionReceipt({ hash: txHash as Hash });
-      } catch {
-        throw new Error('Transaction not found on-chain. Wait for confirmation and try again.');
-      }
-
-      if (receipt.status !== 'success') {
-        throw new Error('Transaction was reverted on-chain.');
-      }
-
-      let latestBlock: bigint;
-      try {
-        latestBlock = await client.getBlockNumber();
-      } catch {
-        throw new Error(
-          'Could not confirm transaction finality (RPC error reading latest block). Please retry shortly.'
-        );
-      }
-      const confirmations = latestBlock - receipt.blockNumber;
-      if (confirmations < LOAR_SUBSCRIPTION_MIN_CONFIRMATIONS) {
-        throw new Error(
-          `Transaction has only ${confirmations} confirmation(s); need ≥ ${LOAR_SUBSCRIPTION_MIN_CONFIRMATIONS}. Retry shortly.`
-        );
-      }
-
-      // Find $LOAR Transfer event from this user to the treasury.
-      const transferLog = receipt.logs.find((log) => {
-        if (
-          log.address.toLowerCase() !== LOAR_TOKEN_ADDRESS.toLowerCase() ||
-          log.topics[0] !== TRANSFER_TOPIC ||
-          !log.topics[1] ||
-          !log.topics[2]
-        ) {
-          return false;
-        }
-        const from = `0x${log.topics[1].slice(26)}`.toLowerCase();
-        const to = `0x${log.topics[2].slice(26)}`.toLowerCase();
-        return from === ctx.user.address!.toLowerCase() && to === TREASURY_ADDRESS.toLowerCase();
-      });
-
-      if (!transferLog) {
-        throw new Error(
-          'No $LOAR transfer from your wallet to the treasury found in this transaction.'
-        );
-      }
-
-      const transferredWei = BigInt(transferLog.data);
-      const minRequired = (expectedWei * 99n) / 100n; // 1% tolerance
-      if (transferredWei < minRequired) {
-        throw new Error(
-          `Insufficient $LOAR. Expected ${quote.expectedLoarTokens} LOAR, got ${(transferredWei / 10n ** 18n).toString()}.`
-        );
-      }
-
-      await claimTxHash({
-        txHash,
-        purpose: `platform-sub:${input.tierId}:${input.billing}`,
-        callerUid: ctx.user.uid,
-        chainId,
-        replay: 'reject',
-      });
-
-      const dedupKey = `sub-loar-${chainId}-${txHash}`;
-      const existingTx = await db.collection('creditTransactions').doc(dedupKey).get();
-      if (existingTx.exists) {
-        throw new Error('This transaction has already been used.');
-      }
-
-      // Calculate subscription period
-      const now = new Date();
-      const periodMonths = quote.periodMonths;
-      const periodEnd = new Date(now);
-      periodEnd.setMonth(periodEnd.getMonth() + periodMonths);
-
-      const uid = ctx.user.uid.toLowerCase();
-
-      // Create subscription + issue credits atomically
-      await db.runTransaction(async (tx) => {
-        const txDocRef = db.collection('creditTransactions').doc(dedupKey);
-        const txDoc = await tx.get(txDocRef);
-        if (txDoc.exists) return; // Double-check dedup
-
-        // Write subscription record
-        const subRef = subscriptionsCol().doc(uid);
-        tx.set(subRef, {
-          uid,
-          tierId: input.tierId,
-          stripeSubscriptionId: null, // $LOAR-paid, no Stripe
-          stripeCustomerId: null,
-          status: 'active',
-          paymentMethod: 'loar',
-          billing: input.billing,
-          currentPeriodStart: now,
-          currentPeriodEnd: periodEnd,
-          cancelAtPeriodEnd: false,
-          creditsRefreshedAt: now,
-          loarPaid: input.loarAmount,
-          txHash,
-          createdAt: now,
-          updatedAt: now,
-        });
-
-        // Issue credits
-        const creditsRef = db.collection('userCredits').doc(uid);
-        const creditsDoc = await tx.get(creditsRef);
-        const current = creditsDoc.data();
-        const currentBalance = current?.balance ?? 0;
-
-        // For annual, issue all 12 months up front
-        const totalCredits = quote.credits;
-
-        tx.set(
-          creditsRef,
-          {
-            balance: currentBalance + totalCredits,
-            totalPurchased: (current?.totalPurchased ?? 0) + totalCredits,
-            updatedAt: now,
-            ...(creditsDoc.exists ? {} : { createdAt: now, totalSpent: 0, totalBonusReceived: 0 }),
-          },
-          { merge: true }
-        );
-
-        tx.set(txDocRef, {
-          uid,
-          type: 'subscription_purchase',
-          tierId: input.tierId,
-          tierName: tier.name,
-          billing: input.billing,
-          credits: totalCredits,
-          bonusCredits: 0,
-          totalCredits,
-          paymentMethod: 'loar',
-          loarTokensPaid: input.loarAmount,
-          pricePaidUsd: quote.priceUsd,
-          txHash,
-          createdAt: now,
-        });
-      });
-
-      return {
-        ok: true,
-        tierId: input.tierId,
-        tierName: tier.name,
-        billing: input.billing,
-        creditsIssued: quote.credits,
-        periodEnd: periodEnd.toISOString(),
-        loarPaid: quote.expectedLoarTokens,
-      };
-    }),
 });
 
 // ── Webhook helpers (called from stripe-webhook.ts) ──────────────────
@@ -693,7 +458,7 @@ export async function fulfillStripeSubscriptionCheckout(session: {
   const tier = PLATFORM_TIERS.find((t) => t.id === tierId);
   if (!tier) return 'ignored';
   const billing = session.metadata?.billing === 'annual' ? 'annual' : 'monthly';
-  const quote = platformSubscriptionLoarQuote(tier, billing);
+  const quote = platformSubscriptionQuote(tier, billing);
   const customerId =
     typeof session.customer === 'string' ? session.customer : (session.customer?.id ?? null);
   const subscriptionId =

@@ -1,6 +1,4 @@
-/** Types for the home page: universes enriched with token and activity stats. */
-import type { Token } from '@/utils/ponder-api';
-
+/** A universe as the home page shows it. */
 export interface EnrichedUniverse {
   id: string;
   name: string;
@@ -8,12 +6,7 @@ export interface EnrichedUniverse {
   imageURL?: string;
   portraitImageURL?: string;
   creator?: string;
-  tokenAddress?: string | null;
-  governanceAddress?: string | null;
+  /** Published (canon) episodes. */
   nodeCount: number;
   createdAt: number;
-  tokenData?: Token;
-  swapVolume: number;
-  holderCount: number;
-  _rank?: number;
 }

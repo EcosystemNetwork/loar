@@ -28,7 +28,6 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { LoarIcon } from '@/components/loar-icons';
 import {
   Dialog,
   DialogContent,
@@ -97,12 +96,9 @@ interface FlowCreationPanelProps {
   negativePrompt: string;
   setNegativePrompt: (prompt: string) => void;
   handleGenerateVideo: () => void;
-  isSavingToContract: boolean;
-  contractSaved: boolean;
-  isSavingToFilecoin: boolean;
-  filecoinSaved: boolean;
-  pieceCid: string | null;
-  handleSaveToContract: () => void;
+  isSavingScene: boolean;
+  sceneSaved: boolean;
+  handleSaveScene: () => void;
   handleCreateEvent: () => void;
   previousEventVideoUrl?: string | null;
   previousEventDescription?: string | null;
@@ -159,12 +155,9 @@ export function FlowCreationPanel({
   selectedVideoDuration,
   setSelectedVideoDuration,
   handleGenerateVideo,
-  isSavingToContract,
-  contractSaved,
-  isSavingToFilecoin,
-  filecoinSaved,
-  pieceCid,
-  handleSaveToContract,
+  isSavingScene,
+  sceneSaved,
+  handleSaveScene,
   statusMessage,
   setStatusMessage,
   selectedImageCharacters: externalSelectedImageCharacters,
@@ -685,14 +678,14 @@ export function FlowCreationPanel({
 
                     // Call save after a short delay to ensure state is updated in parent
                     setTimeout(() => {
-                      handleSaveToContract();
+                      handleSaveScene();
                     }, 100);
                   }
                 }}
-                disabled={!videoTitle.trim() || !eventDescription.trim() || isSavingToContract}
+                disabled={!videoTitle.trim() || !eventDescription.trim() || isSavingScene}
                 className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700"
               >
-                {isSavingToContract ? (
+                {isSavingScene ? (
                   <>
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                     Creating...
@@ -1423,16 +1416,16 @@ export function FlowCreationPanel({
                 /* Show "Create Event" button when video is generated */
                 <Button
                   onClick={() => setShowSaveDialog(true)}
-                  disabled={isSavingToContract || contractSaved}
+                  disabled={isSavingScene || sceneSaved}
                   size="lg"
                   className="h-12 w-full bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white text-base font-semibold"
                 >
-                  {isSavingToContract ? (
+                  {isSavingScene ? (
                     <>
                       <Loader2 className="h-5 w-5 mr-2 animate-spin" />
                       Creating Event...
                     </>
-                  ) : contractSaved ? (
+                  ) : sceneSaved ? (
                     <>
                       <CheckCircle2 className="h-5 w-5 mr-2" />
                       Event Created
@@ -1444,14 +1437,6 @@ export function FlowCreationPanel({
                     </>
                   )}
                 </Button>
-              )}
-
-              {/* Success Footer */}
-              {contractSaved && filecoinSaved && pieceCid && (
-                <div className="text-xs text-center text-muted-foreground pt-2 border-t">
-                  <LoarIcon name="check" size={12} className="inline-block align-[-0.125em] mr-1" />
-                  Saved to blockchain & Filecoin • CID: {pieceCid.substring(0, 16)}...
-                </div>
               )}
             </div>
           </Card>

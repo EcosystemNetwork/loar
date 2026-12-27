@@ -86,7 +86,7 @@ function VoiceStudioPage() {
     return (
       <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="text-2xl font-bold">Voice Studio</h1>
-        <p className="text-muted-foreground mt-2">Connect a wallet to enter the studio.</p>
+        <p className="text-muted-foreground mt-2">Sign in to enter the studio.</p>
       </div>
     );
   }

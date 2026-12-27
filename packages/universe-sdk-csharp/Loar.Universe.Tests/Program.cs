@@ -150,9 +150,9 @@ static class Tests
     public static Task RealOffers()
     {
         var offers = JsonConvert.DeserializeObject<List<Offer>>(Fixture("sandbox-offers.json"))!;
-        var paid = offers.Single(o => o.PriceWei != "0");
-        Eq(500, paid.Terms.RoyaltyBps, "royalty");
-        Eq("SANDBOX-DO-NOT-PAY", paid.PayoutAddress, "payout");
+        var commercial = offers.Single(o => o.Terms.Commercial);
+        Eq(500, commercial.Terms.RoyaltyBps, "royalty");
+        Eq("SANDBOX-DO-NOT-PAY", commercial.PayoutAddress, "payout");
         True(offers.Any(o => o.DurationDays == 30), "duration");
         return Task.CompletedTask;
     }
@@ -185,7 +185,7 @@ static class Tests
         var (loar2, fake2) = Client(new Fake().Then(_ => Fake.Json(new { }, 503)));
         try
         {
-            await loar2.Universe("u1").BuyLicenseAsync(new BuyLicenseInput { OfferId = "o1", TxHash = "0x" + new string('a', 64) });
+            await loar2.Universe("u1").BuyLicenseAsync(new BuyLicenseInput { OfferId = "o1" });
             throw new Exception("expected LoarApiException");
         }
         catch (LoarApiException e)

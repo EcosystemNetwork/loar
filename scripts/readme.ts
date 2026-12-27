@@ -69,9 +69,6 @@ function liveModels(registry: object) {
   return models.filter((m) => m.isEnabled && m.isVisibleToUsers !== false);
 }
 
-const deployedContracts = (): Record<string, string> =>
-  JSON.parse(read('deployments/sepolia.json')).contracts;
-
 interface Count {
   noun: string;
   actual: number;
@@ -101,7 +98,6 @@ function counts(): Count[] {
     { noun: 'image models', actual: image.length, step: 10 },
     { noun: 'models', actual: models.length, step: 10 },
     { noun: 'providers', actual: providers.size, step: 1 },
-    { noun: 'contracts', actual: Object.keys(deployedContracts()).length, step: 1 },
     { noun: 'tools', actual: ALL_TOOLS.length, step: 10 },
     { noun: 'routes', actual: webRoutes().length, step: 10 },
     {
@@ -110,11 +106,6 @@ function counts(): Count[] {
       step: 10,
     },
     { noun: 'procedures', actual: procedureCount(), step: 100 },
-    {
-      noun: 'tables',
-      actual: matches(read('apps/indexer/ponder.schema.ts'), /(onchainTable)\(/g).length,
-      step: 1,
-    },
     {
       noun: 'docs',
       actual: lines(git('ls-files', 'docs')).filter((f) => f.endsWith('.md')).length,
@@ -169,15 +160,6 @@ function manualProblems(readme: string): string[] {
     if (!routes.has(normalizeRoute(route))) problems.push(`Page does not exist: ${route}`);
   }
 
-  for (const [name, address] of Object.entries(deployedContracts())) {
-    const row = new RegExp(`^\\| \\*\\*${name}\\*\\* +\\| \`(0x[0-9a-fA-F]{40})\``, 'gm');
-    for (const listed of matches(readme, row)) {
-      if (listed.toLowerCase() !== address.toLowerCase()) {
-        problems.push(`Wrong address for ${name}: ${listed} should be ${address}`);
-      }
-    }
-  }
-
   const scripts = JSON.parse(read('package.json')).scripts as Record<string, string>;
   const builtins = new Set(['install', 'exec', 'add', 'dlx', 'run', 'audit']);
   for (const cmd of new Set(matches(readme, /\bpnpm (?:run )?([a-z][\w:-]*)/g))) {
@@ -217,11 +199,6 @@ const AREAS: { title: string; section: string; test: RegExp }[] = [
     title: 'AI model registries',
     section: 'AI Models',
     test: /\tapps\/server\/src\/services\/[\w-]+-models\/registry\.ts$/m,
-  },
-  {
-    title: 'Contracts, programs and deployed addresses',
-    section: 'Smart Contracts, Multi-chain status',
-    test: /\t(?:apps\/contracts\/src\/|apps\/programs\/programs\/|deployments\/)/m,
   },
   {
     title: 'Environment variables',

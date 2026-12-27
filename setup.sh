@@ -69,15 +69,6 @@ fi
 # -------------------------------------------
 info "Checking optional tools..."
 
-if command -v forge &> /dev/null; then
-  ok "Foundry (forge) found — smart contract development enabled"
-  HAS_FORGE=true
-else
-  warn "Foundry not found — smart contract development disabled"
-  warn "Install: curl -L https://foundry.paradigm.xyz | bash && foundryup"
-  HAS_FORGE=false
-fi
-
 if command -v docker &> /dev/null && docker compose version &> /dev/null; then
   ok "Docker + Compose found — container deployment enabled"
   HAS_DOCKER=true
@@ -112,22 +103,7 @@ ok "Dependencies installed"
 echo ""
 
 # -------------------------------------------
-# 6. Build contracts (optional, interactive)
-# -------------------------------------------
-if [ "$HAS_FORGE" = true ]; then
-  read -r -p "$(echo -e "${BLUE}[?]${RESET}   Build smart contracts? [y/N] ")" build_contracts
-  if [[ "$build_contracts" =~ ^[Yy]$ ]]; then
-    info "Building contracts..."
-    (cd apps/contracts && forge build)
-    ok "Contracts built"
-
-    info "Generating wagmi hooks..."
-    pnpm exec wagmi generate 2>/dev/null && ok "Wagmi hooks generated" || warn "Wagmi generate failed (non-critical)"
-  fi
-fi
-
-# -------------------------------------------
-# 7. Docker build (optional, interactive)
+# 6. Docker build (optional, interactive)
 # -------------------------------------------
 if [ "$HAS_DOCKER" = true ]; then
   read -r -p "$(echo -e "${BLUE}[?]${RESET}   Build Docker containers? [y/N] ")" build_docker

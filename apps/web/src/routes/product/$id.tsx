@@ -24,33 +24,13 @@ import { ContentLaneBadge } from '@/components/ContentLaneBadge';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { trpc, trpcClient } from '@/utils/trpc';
-import { useWriteContract, useSendTransaction } from '@/hooks/useCircleWrite';
-import { useChainId } from 'wagmi';
-import { parseEther, parseUnits, type Address } from 'viem';
-import { BuyNFTDialog } from '@/components/BuyNFTDialog';
-import { useVocab } from '@/hooks/use-vocab';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getEvmAddresses, isZeroAddress } from '@/configs/addresses';
 import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 import { useResolvedIpfsUrl } from '@/hooks/useResolvedIpfsUrl';
 import { SmartImage } from '@/components/SmartImage';
-import { ListingPrice, usePriceText } from '@/components/Price';
+import { ListingPrice } from '@/components/Price';
+import { formatListingPrice, listingCost, productTypeLabel } from '@/lib/listings';
 import { requireSignIn } from '@/components/SignInPrompt';
-
-const TREASURY_ADDRESS = import.meta.env.VITE_TREASURY_ADDRESS as Address | undefined;
-
-const ERC20_ABI = [
-  {
-    name: 'transfer',
-    type: 'function' as const,
-    stateMutability: 'nonpayable' as const,
-    inputs: [
-      { name: 'to', type: 'address' },
-      { name: 'amount', type: 'uint256' },
-    ],
-    outputs: [{ name: '', type: 'bool' }],
-  },
-] as const;
 
 export const Route = createFileRoute('/product/$id')({
   component: ProductDetailPage,
@@ -68,17 +48,9 @@ function ProductDetailPage() {
   const { id } = useParams({ from: '/product/$id' });
   const navigate = useNavigate();
   const { isConnected } = useWalletAuth();
-  const v = useVocab();
   const { data: listing, isLoading } = useListing(id);
   const [buying, setBuying] = useState(false);
-  const priceText = usePriceText();
-  const [showNftBuy, setShowNftBuy] = useState(false);
-  const { writeContractAsync } = useWriteContract();
-  const { sendTransactionAsync } = useSendTransaction();
   const queryClient = useQueryClient();
-  const chainId = useChainId();
-  const LOAR_TOKEN_ADDRESS = getEvmAddresses(chainId)?.loarToken;
-  const hasLoarToken = !!LOAR_TOKEN_ADDRESS && !isZeroAddress(LOAR_TOKEN_ADDRESS);
   // Hooks must run unconditionally, before the isLoading/!listing early
   // returns below — hence the optional chaining on a not-yet-loaded listing.
   const posterUrl = useResolvedIpfsUrl((listing as any)?.thumbnailUrl);
@@ -158,6 +130,7 @@ function ProductDetailPage() {
   const l = listing as any;
   const isUnlimited = l.supply === 0;
   const soldOut = !isUnlimited && l.sold >= l.supply;
+  const cost = listingCost(l.price, l.currency);
   const supplyPct = isUnlimited ? 0 : Math.round((l.sold / l.supply) * 100);
 
   async function handleBuy() {
@@ -167,64 +140,13 @@ function ProductDetailPage() {
     }
     setBuying(true);
     try {
-      let txHash: string | undefined;
-
-      // Direct ETH/LOAR transfers to seller EOAs are disabled until
-      // an escrow or PaymentRouter contract is integrated. Only contract-
-      // based purchases (NFT mints) are allowed for paid listings.
-      if (
-        (l.currency === 'ETH' || l.currency === 'LOAR') &&
-        l.price !== '0' &&
-        !l.contractAddress
-      ) {
-        toast.error(
-          'Direct purchases are temporarily disabled. This listing needs smart contract integration before it can accept payments.'
-        );
-        return;
-      }
-
-      // For ETH listings routed through a contract, send ETH on-chain
-      if (l.currency === 'ETH' && l.price !== '0' && l.contractAddress) {
-        const recipient = l.contractAddress as Address;
-        toast.info('Confirm ETH payment in your wallet…');
-        txHash = await sendTransactionAsync({
-          to: recipient,
-          value: parseEther(l.price as string),
-          idempotencyKey: `ord_${l.id ?? ''}_${l.price}_${Math.floor(Date.now() / 300000)}`
-            .replace(/[^A-Za-z0-9_-]/g, '')
-            .slice(0, 80),
-        });
-        toast.info('ETH sent! Recording order…');
-      }
-
-      // For $LOAR listings routed through a contract
-      if (l.currency === 'LOAR' && l.price !== '0' && l.contractAddress) {
-        if (!hasLoarToken || !LOAR_TOKEN_ADDRESS) {
-          toast.error('$LOAR token is not deployed on this chain');
-          return;
-        }
-        const recipient = l.contractAddress as Address;
-        const loarAmount = parseUnits(l.price as string, 18);
-        toast.info('Confirm $LOAR transfer in your wallet…');
-        txHash = await writeContractAsync({
-          address: LOAR_TOKEN_ADDRESS,
-          abi: ERC20_ABI,
-          functionName: 'transfer',
-          args: [recipient, loarAmount],
-        });
-        toast.info('$LOAR sent! Recording order…');
-      }
-
       const result = await trpcClient.listings.purchase.mutate({
         listingId: id,
         quantity: 1,
-        txHash,
       });
       navigate({ to: '/order/$id', params: { id: result.orderId } });
     } catch (e: any) {
-      if (!(e instanceof Error && e.message.includes('rejected'))) {
-        toast.error(e?.message ?? 'Purchase failed');
-      }
+      toast.error(e?.message ?? 'Purchase failed');
     } finally {
       setBuying(false);
     }
@@ -304,7 +226,7 @@ function ProductDetailPage() {
             <div className="flex flex-wrap gap-2 mt-2">
               <Badge variant="secondary" className="gap-1">
                 {PRODUCT_TYPE_ICONS[l.productType]}
-                {l.productType?.replace(/_/g, ' ')}
+                {productTypeLabel(l.productType)}
               </Badge>
               <ContentLaneBadge
                 classification={l.rightsLane ?? 'original'}
@@ -323,7 +245,7 @@ function ProductDetailPage() {
                   </p>
                   {l.royaltyBps > 0 && (
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {(l.royaltyBps / 100).toFixed(1)}% creator royalty
+                      {(l.royaltyBps / 100).toFixed(1)}% creator share
                     </p>
                   )}
                 </div>
@@ -377,71 +299,30 @@ function ProductDetailPage() {
             <Button disabled className="w-full" size="lg">
               Sold Out
             </Button>
+          ) : cost.kind === 'unavailable' ? (
+            <Button disabled className="w-full" size="lg">
+              Not for sale
+            </Button>
           ) : !isConnected ? (
             <Link to="/login">
               <Button className="w-full" size="lg">
-                {v('connect-wallet-to-buy')}
+                Sign In to Buy
               </Button>
             </Link>
           ) : (
-            <Button
-              className="w-full"
-              size="lg"
-              onClick={() => {
-                const isNft = ['EPISODE_NFT', 'CHARACTER_NFT', 'ARTIFACT'].includes(l.productType);
-                if (isNft && l.contractAddress) {
-                  setShowNftBuy(true);
-                } else {
-                  handleBuy();
-                }
-              }}
-              disabled={buying}
-            >
+            <Button className="w-full" size="lg" onClick={handleBuy} disabled={buying}>
               {buying ? (
                 <Loader2 className="w-4 h-4 animate-spin mr-2" />
               ) : (
                 <CheckCircle className="w-4 h-4 mr-2" />
               )}
-              {l.price === '0'
-                ? 'Claim Free'
-                : (l.currency === 'ETH' || l.currency === 'LOAR') && !l.contractAddress
-                  ? 'Purchase Unavailable'
-                  : l.currency === 'ETH'
-                    ? `Pay ${priceText({ eth: parseFloat(l.price) }, { hideChain: true })}`
-                    : `Buy for ${l.price} ${l.currency}`}
+              {cost.kind === 'free'
+                ? 'Claim for free'
+                : `Buy for ${formatListingPrice(l.price, l.currency)}`}
             </Button>
           )}
         </div>
       </div>
-
-      {/* NFT Purchase Dialog */}
-      {showNftBuy && (
-        <BuyNFTDialog
-          listing={{
-            id: l.id,
-            contentId: l.contentId,
-            title: l.title,
-            description: l.description,
-            imageUrl: l.mediaUrl ?? l.thumbnailUrl,
-            mintPrice: l.price ?? '0',
-            maxSupply: l.supply ?? 0,
-            minted: l.sold ?? 0,
-            creator: l.sellerAddress ?? '',
-            creatorName: l.sellerName,
-            universeId: l.universeId,
-            universeName: l.universeName,
-            contentType: l.productType,
-            contractAddress: l.contractAddress,
-            episodeId: l.episodeId,
-            metadataUri: l.metadataUri,
-          }}
-          onClose={() => setShowNftBuy(false)}
-          onSuccess={() => {
-            setShowNftBuy(false);
-            navigate({ to: '/my-works' });
-          }}
-        />
-      )}
     </div>
   );
 }

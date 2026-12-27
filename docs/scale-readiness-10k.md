@@ -1,12 +1,12 @@
 # 10K-User Readiness Plan
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 **Created**: 2026-04-18
 **Scope**: What's required to safely support up to 10,000 concurrent/active users on LOAR.
 
 This document is a **scale-readiness** plan. It does not repeat content already tracked in:
 
-- [docs/audit-fix-tracker.md](./audit-fix-tracker.md) — contract/security findings (93/117 fixed)
-- [docs/pre-launch-checklist.md](./pre-launch-checklist.md) — Phase 1/2 launch checklist
 - [docs/disaster-recovery.md](./disaster-recovery.md) — DR runbook
 
 It identifies **only the gaps those docs don't cover** and sequences them alongside the remaining blockers.
@@ -17,7 +17,7 @@ It identifies **only the gaps those docs don't cover** and sequences them alongs
 
 ### What we have
 
-- Contract fixes: 93 of 117 findings resolved; only operational handoff + external audit remain ([tracker](./audit-fix-tracker.md))
+- Contract fixes: 93 of 117 findings resolved; only operational handoff + external audit remain (tracker)
 - Server-side rate limiting: 100/min IP, 20/min auth, 10/min uploads, **10/min per-wallet AI + 200/day ceiling** ([rate-limit.ts:181-260](../apps/server/src/middleware/rate-limit.ts#L181-L260))
 - Firestore: 51 composite indexes ([firestore.indexes.json](../firestore.indexes.json)) + deny-all default rules ([firestore.rules](../firestore.rules))
 - Circuit breakers per provider (FAL, Bytedance, ElevenLabs, Meshy, Pinata, Lighthouse, RPC) ([circuit-breaker.ts](../apps/server/src/lib/circuit-breaker.ts))
@@ -96,19 +96,9 @@ Why second: even a 100-user private beta can torch your AI budget if one account
 
 ---
 
-### Phase 3 — Contract governance handoff (Weeks 4–6)
+### Phase 3 — Contract governance handoff
 
-Directly from the tracker's "Remaining Mainnet Blockers." Not scale-specific but the hard gate before any user funds.
-
-| #   | Task                                                                                                                | Tracker ID      | Files                                                                                               |
-| --- | ------------------------------------------------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------- |
-| 3.1 | Deploy Gnosis Safe (3/5) on Base; collect signer keys in hardware wallets                                           | GOV-01          | —                                                                                                   |
-| 3.2 | Deploy OZ `TimelockController` (48h delay); wire Safe as PROPOSER + EXECUTOR                                        | GOV-01          | [apps/contracts/script/TransferToMultisig.s.sol](../apps/contracts/script/TransferToMultisig.s.sol) |
-| 3.3 | Run `TransferToMultisig.s.sol` dry-run → review → mainnet; verify `owner()` on every UUPS + beacon returns Timelock | GOV-01          | —                                                                                                   |
-| 3.4 | Rotate `SIWE_JWT_SECRET` into Doppler/Infisical/GCP Secret Manager; add 90-day rotation calendar reminder           | INFRA-02        | [apps/server/src/lib/siwe.ts](../apps/server/src/lib/siwe.ts)                                       |
-| 3.5 | Deploy a dedicated community-treasury address; call `UniverseTokenDeployerV3.setCommunityRecipient(addr)`           | TOKEN-04 config | —                                                                                                   |
-
-**Exit gate**: no contract is owned by the deployer EOA; Safe UI shows pending timelock operations; rotation runbook committed to [docs/](./).
+Dropped: LOAR no longer runs contracts.
 
 ---
 

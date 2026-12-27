@@ -306,13 +306,13 @@ export type Offer = {
   title: string;
   description: string;
   dealType: 'LICENSE' | 'BUY';
-  /** Price in wei, as a decimal string */
+  /** Always 0: offers are free */
   priceWei: string;
   /** null = perpetual */
   durationDays: number | null;
   terms: UsageTerms;
   termsSummary: string;
-  /** Send priceWei here from your own wallet */
+  /** The universe owner's account id */
   payoutAddress: string;
   active: boolean;
   totalSales: number;
@@ -581,18 +581,6 @@ export type SubmitInput = {
 /** Body of POST /v1/universes/{id}/licenses. */
 export type BuyLicenseInput = {
   offerId: string;
-  txHash?: string;
-};
-
-/** Body of POST /v1/universes/{id}/royalties. */
-export type ReportRoyaltyInput = {
-  periodStart: string;
-  periodEnd: string;
-  grossRevenue: string;
-  currency: string;
-  amountWei: string;
-  txHash: string;
-  notes?: string;
 };
 
 /** Body of POST /v1/universes/{id}/webhooks. */

@@ -288,7 +288,7 @@ namespace Loar.Universe
         public Task<QuestList> QuestsAsync(string characterId, NpcQuestsInput? input = null, CancellationToken ct = default) =>
             _c.JsonAsync<QuestList>(HttpMethod.Post, _base + "/characters/" + Seg(characterId) + "/quests", input ?? new NpcQuestsInput(), ct: ct);
 
-        /// <summary>Accept usage terms. Binding on your wallet: only accept what you agreed to.</summary>
+        /// <summary>Accept usage terms. Binding on your account: only accept what you agreed to.</summary>
         public Task<LicenseBlock> AcceptTermsAsync(string termsId, CancellationToken ct = default) =>
             _c.JsonAsync<LicenseBlock>(HttpMethod.Post, _base + "/terms/accept", new AcceptTermsInput { TermsId = termsId }, ct: ct);
 
@@ -343,20 +343,17 @@ namespace Loar.Universe
             return await SubmitAsync(input, ct).ConfigureAwait(false);
         }
 
-        // ── Licenses and royalties ───────────────────────────────────────
+        // ── Licenses ─────────────────────────────────────────────────────
 
         public Task<List<Offer>> OffersAsync(CancellationToken ct = default) =>
             _c.JsonAsync<List<Offer>>(HttpMethod.Get, _base + "/offers", ct: ct);
 
-        /// <summary>Pay the offer's PriceWei to its PayoutAddress first. Free offers need no TxHash.</summary>
+        /// <summary>Take up a free offer.</summary>
         public Task<License> BuyLicenseAsync(BuyLicenseInput input, CancellationToken ct = default) =>
             _c.JsonAsync<License>(HttpMethod.Post, _base + "/licenses", input, ct: ct);
 
         public Task<List<License>> LicensesAsync(CancellationToken ct = default) =>
             _c.JsonAsync<List<License>>(HttpMethod.Get, _base + "/licenses", ct: ct);
-
-        public Task<RoyaltyReport> ReportRoyaltyAsync(ReportRoyaltyInput input, CancellationToken ct = default) =>
-            _c.JsonAsync<RoyaltyReport>(HttpMethod.Post, _base + "/royalties", input, ct: ct);
 
         public Task<List<RoyaltyReport>> RoyaltiesAsync(CancellationToken ct = default) =>
             _c.JsonAsync<List<RoyaltyReport>>(HttpMethod.Get, _base + "/royalties", ct: ct);

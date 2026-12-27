@@ -8,8 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import './_real-firebase';
 
-// setup.ts stubs lib/safe-admin (every check -> false); sets need the REAL ownership logic.
-vi.unmock('../lib/safe-admin');
+// setup.ts stubs lib/universe-admin (every check -> false); sets need the REAL ownership logic.
+vi.unmock('../lib/universe-admin');
 
 const run = randomUUID().slice(0, 8);
 const ALICE = { uid: `alice-${run}`, address: `0x${'1'.repeat(32)}${run}` };

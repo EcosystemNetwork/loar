@@ -61,8 +61,8 @@ vi.mock('../../services/provider-keys', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/provider-keys')>()),
   getByokProviderSet: vi.fn(async () => new Set(Object.keys(state.keys))),
 }));
-vi.mock('../../lib/safe-admin', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../lib/safe-admin')>()),
+vi.mock('../../lib/universe-admin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/universe-admin')>()),
   isUniverseCollaborator: vi.fn(async () => state.collaborator),
 }));
 vi.mock('../../services/credits', async (importOriginal) => ({

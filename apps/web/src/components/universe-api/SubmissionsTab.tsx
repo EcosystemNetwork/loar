@@ -14,7 +14,13 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { UNIVERSE_API_KEY, errorMessage, formatDate, shortWallet, type Submission } from './shared';
+import {
+  UNIVERSE_API_KEY,
+  errorMessage,
+  formatDate,
+  shortAccount,
+  type Submission,
+} from './shared';
 
 const KIND_LABEL: Record<Submission['kind'], string> = {
   image: 'Image',
@@ -172,7 +178,7 @@ function SubmissionCard({ universeId, s }: { universeId: string; s: Submission }
           <p className="text-xs text-muted-foreground">
             From{' '}
             <span className="font-mono" title={s.submitter}>
-              {s.credit ?? shortWallet(s.submitter)}
+              {s.credit ?? shortAccount(s.submitter)}
             </span>{' '}
             · {s.submitterAccess} access · {formatDate(s.createdAt)}
           </p>
@@ -280,7 +286,7 @@ export function SubmissionsTab({ universeId }: { universeId: string }) {
       ) : !data?.length ? (
         <p className="py-8 text-center text-sm text-muted-foreground">
           {status === 'pending'
-            ? 'Nothing waiting. Submissions from your team and the wallets you grant show up here.'
+            ? 'Nothing waiting. Submissions from your team and the people you grant show up here.'
             : 'None yet.'}
         </p>
       ) : (

@@ -8,7 +8,7 @@ The gateway code serves:
 - `POST/GET/DELETE /mcp` — streamable HTTP, the URL to paste into Claude, Cursor, or ChatGPT
 - `GET /sse` and `POST /messages` — legacy SSE, kept for older clients
 - OAuth 2.1 discovery, PKCE, refresh tokens, dynamic client registration, and client-id metadata documents
-- `GET /grants` and `DELETE /grants/:id` — list and revoke connected apps for the signed-in wallet
+- `GET /grants` and `DELETE /grants/:id` — list and revoke connected apps for the signed-in account
 
 `https://mcp.loar.fun` currently resolves to Railway, presents a `*.up.railway.app` certificate, and returns `404 Application not found`. That hostname is not serving this app.
 
@@ -46,7 +46,7 @@ Gateway (`apps/mcp-gateway`):
 | `MCP_GATEWAY_SERVICE_KEY` | yes            | Same value on the API. 32+ characters                                                                                                                |
 | `MCP_KEY_CACHE_SECRET`    | yes            | Encrypts cached `loar_` keys. Must not equal `OAUTH_JWT_SECRET`                                                                                      |
 | `LOAR_SERVER_URL`         | yes            | `https://api.loar.fun`                                                                                                                               |
-| `LOAR_WEB_URL`            | yes            | `https://loar.fun` (SIWE consent page)                                                                                                               |
+| `LOAR_WEB_URL`            | yes            | `https://loar.fun` (consent page)                                                                                                                    |
 | `OAUTH_CLIENT_ALLOWLIST`  | recommended    | `client_id:https://redirect/prefix` entries, comma or newline separated. Still the strict path for pre-registered clients                            |
 | `REDIS_URL`               | yes            | Authorization codes, the key cache, grants, refresh tokens, and registered clients. With `NODE_ENV=production` the gateway will not start without it |
 | `TRUST_PROXY`             | behind Railway | Set to `1` so per-IP OAuth limits use `X-Forwarded-For`                                                                                              |
@@ -73,16 +73,16 @@ Dynamic registration and CIMD are additional. They do not weaken the allowlist: 
 
 ## 3. What the connector is allowed to do
 
-Hosted keys are minted with the creative scopes (reads, entity writes, generation, canon submit, collab propose). They do not get `mcp_server`, so they do not inherit payments.
+Hosted keys are created with the creative scopes (reads, entity writes, generation, canon submit, collab propose). They do not get `mcp_server`, so they do not inherit payments.
 
-`mcp_privileged` is opt-in on the authorize request. It adds `payments.arc`, `payments.swap`, and `marketplace.list`, and it is the only way the hosted tool list includes swaps, Arc pay, API-key minting, NFT mint, and listings.
+`mcp_privileged` is opt-in on the authorize request. It adds `marketplace.list`, and it is the only way the hosted tool list includes API-key creation and listings.
 
-A wallet's next sign-in revokes older hosted keys that were minted with `mcp_server`. Keys already cached in Redis under the old address-only key are not read back.
+An account's next sign-in revokes older hosted keys that were created with `mcp_server`. Keys already cached in Redis under the old address-only key are not read back.
 
 ## 4. Limits to know before calling it done
 
 - With `REDIS_URL` set, connected apps, refresh tokens, and dynamically registered clients are in Redis and survive restarts. Without it (local dev only) they live in the process and a restart signs everyone out. Live MCP streams are still per-instance, so more than one replica needs sticky sessions.
-- The consent screen is `https://loar.fun/oauth/siwe`. It names the client and the redirect, then POSTs the SIWE signature back to the gateway. Wallet sign-in is still the login. There is no separate password account.
+- The consent screen is `https://loar.fun/oauth/connect`. It names the client and the redirect, and the signed-in user approves it.
 - Per-IP limits: `/authorize` and `/callback` 30/minute, `/token` and `/revoke` 60/minute, `/register` 10/hour. Set `TRUST_PROXY=1` on Railway or every user shares the proxy address.
 - Upload grants accept only jpeg, png, webp, gif, mp4, webm, mpeg, and wav, with a size cap per type. The PUT handler checks the declared type against the file bytes and does not fetch a URL.
 

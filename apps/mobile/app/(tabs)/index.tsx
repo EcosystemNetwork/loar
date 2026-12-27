@@ -6,8 +6,8 @@
  * page; the visible one autoplays on loop, its neighbours are pre-mounted so
  * a swipe starts instantly, everything else is just a poster.
  *
- * Signed-out viewers get a "Sign in" pill; the wallet tabs (Portfolio,
- * Collection, Tokens, Earnings) only appear after sign-in.
+ * Signed-out viewers get a "Sign in" pill; the other tabs only
+ * appear after sign-in.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useFocusEffect, useRouter } from 'expo-router';

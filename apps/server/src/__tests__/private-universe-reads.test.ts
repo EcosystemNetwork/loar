@@ -1,4 +1,4 @@
-/** Bounties, ads and episode lists must not expose a private universe's records. */
+/** Episode lists must not expose a private universe's records. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const OWNER = '0x' + '11'.repeat(20);
@@ -23,8 +23,6 @@ const { db, store } = vi.hoisted(() => {
 });
 vi.mock('../lib/firebase', () => ({ db, firebaseAvailable: true }));
 
-const { bountiesRouter } = await import('../routers/bounties/bounties.routes');
-const { adsRouter } = await import('../routers/ads/ads.routes');
 const { episodesRouter } = await import('../routers/episodes/episodes.routes');
 
 const ctx = (address: string | null) =>
@@ -36,21 +34,6 @@ beforeEach(() => {
     cinematicUniverses: {
       priv: { creator: OWNER, isPrivate: true },
       pub: { creator: OWNER, isPrivate: false },
-    },
-    bounties: {
-      b1: { universeId: 'priv', status: 'open', createdAt },
-      b2: { universeId: 'pub', status: 'open', createdAt },
-      b3: { universeId: null, status: 'open', createdAt },
-    },
-    bountySubmissions: { s1: { bountyId: 'b1', createdAt }, s2: { bountyId: 'b2', createdAt } },
-    adSlots: {
-      a1: { universeId: 'priv', active: true, createdAt },
-      a2: { universeId: 'pub', active: true, createdAt },
-    },
-    adBids: { x1: { slotId: 'a1', createdAt }, x2: { slotId: 'a2', createdAt } },
-    sponsorships: {
-      p1: { universeId: 'priv', active: true },
-      p2: { universeId: 'pub', active: true },
     },
     episodes: {
       e1: { id: 'e1', universeId: 'priv', isCanon: true, createdAt },
@@ -65,40 +48,18 @@ describe.each([
   ['signed out', null],
   ['another user', STRANGER],
 ])('%s', (_name, who) => {
-  const bounties = bountiesRouter.createCaller(ctx(who));
-  const ads = adsRouter.createCaller(ctx(who));
   const episodes = episodesRouter.createCaller(ctx(who));
 
   it('cannot read a private universe', async () => {
-    expect(await bounties.list({ universeId: 'priv' })).toEqual([]);
-    expect((await bounties.list({})).map((b) => b.id)).toEqual(['b2', 'b3']);
-    expect(await bounties.get({ bountyId: 'b1' })).toBeNull();
-    expect(await bounties.submissions({ bountyId: 'b1' })).toEqual([]);
-    await expect(ads.getSlot({ slotId: 'a1' })).rejects.toMatchObject(NOT_FOUND);
-    await expect(ads.getBids({ slotId: 'a1' })).rejects.toMatchObject(NOT_FOUND);
-    await expect(ads.getSlotsByUniverse({ universeId: 'priv' })).rejects.toMatchObject(NOT_FOUND);
-    await expect(ads.getSponsorships({ universeId: 'priv' })).rejects.toMatchObject(NOT_FOUND);
     await expect(episodes.list({ universeId: 'priv' })).rejects.toMatchObject(NOT_FOUND);
   });
 
   it('can still read a public universe', async () => {
-    expect(await bounties.list({ universeId: 'pub' })).toHaveLength(1);
-    expect(await bounties.get({ bountyId: 'b2' })).toMatchObject({ id: 'b2' });
-    expect(await bounties.submissions({ bountyId: 'b2' })).toHaveLength(1);
-    expect(await ads.getSlot({ slotId: 'a2' })).toMatchObject({ id: 'a2' });
-    expect(await ads.getBids({ slotId: 'a2' })).toHaveLength(1);
-    expect(await ads.getSlotsByUniverse({ universeId: 'pub' })).toHaveLength(1);
-    expect(await ads.getSponsorships({ universeId: 'pub' })).toHaveLength(1);
     expect(await episodes.list({ universeId: 'pub' })).toHaveLength(1);
   });
 });
 
 it('keeps the owner’s access to their private universe', async () => {
-  const bounties = bountiesRouter.createCaller(ctx(OWNER));
-  const ads = adsRouter.createCaller(ctx(OWNER));
-  expect(await bounties.list({})).toHaveLength(3);
-  expect(await bounties.submissions({ bountyId: 'b1' })).toHaveLength(1);
-  expect(await ads.getBids({ slotId: 'a1' })).toHaveLength(1);
   expect(await episodesRouter.createCaller(ctx(OWNER)).list({ universeId: 'priv' })).toHaveLength(
     1
   );

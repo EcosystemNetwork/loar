@@ -10,16 +10,7 @@ import { createFileRoute, useParams, useNavigate } from '@tanstack/react-router'
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { UserText } from '@/components/user-text';
-import { Label } from '@/components/ui/label';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
 import {
   ArrowLeft,
   Loader2,
@@ -29,7 +20,6 @@ import {
   Film,
   ChevronLeft,
   ChevronRight,
-  Tag,
   Play,
   Plus,
   ListVideo,
@@ -38,9 +28,7 @@ import { LoarIcon } from '@/components/loar-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useState, useCallback } from 'react';
 import { trpcClient } from '@/utils/trpc';
-import { useUniverseBlockchain } from '@/hooks/useUniverseBlockchain';
-import { useCreateEpisodeListing } from '@/hooks/useRevenue';
-import { keccak256, toBytes } from 'viem';
+import { useUniverseGraph } from '@/hooks/useUniverseGraph';
 import { SegmentPlayer } from '@/components/segments/SegmentPlayer';
 import { VideoTimeline } from '@/components/segments/VideoTimeline';
 import {
@@ -97,21 +85,12 @@ function EventPage() {
   const navigate = useNavigate();
   const { generationEnabled } = useFeatureFlags();
 
-  const isBlockchainUniverse = universeId?.startsWith('0x');
-  const contractAddress = isBlockchainUniverse ? universeId : undefined;
-
-  // Fetch blockchain graph data with Ponder-resolved content (URLs + descriptions)
   const {
     graphData,
-    isLoadingAny: isLoadingGraph,
+    isLoading: isLoadingGraph,
     isError: isGraphError,
-    graphErrorReason,
-    refetchFullGraph,
-  } = useUniverseBlockchain({
-    universeId,
-    contractAddress,
-    isBlockchainUniverse: !!isBlockchainUniverse,
-  });
+    refetch: refetchGraph,
+  } = useUniverseGraph(universeId);
 
   // Helper to normalize node IDs to numbers
   const toNumericId = (id: string | number | bigint): number =>
@@ -414,14 +393,6 @@ function EventPage() {
     }
   }
 
-  // List as NFT dialog
-  const [listingOpen, setListingOpen] = useState(false);
-  const [mintPrice, setMintPrice] = useState('0.05');
-  const [maxSupply, setMaxSupply] = useState('0');
-  const [listingTitle, setListingTitle] = useState('');
-  const [listingDescription, setListingDescription] = useState('');
-  const createListing = useCreateEpisodeListing();
-
   if (!universeId || !eventId) {
     return (
       <div className="container mx-auto p-6">
@@ -441,10 +412,7 @@ function EventPage() {
     );
   }
 
-  // On-chain graph fetch failed (e.g. getFullGraph()/getGraphPage() both
-  // reverted) — surface it instead of falling through to "eventIndex === -1"
-  // below, which would otherwise read as a generic "event not found" even
-  // though the real cause is the whole graph never loaded.
+  // Without this a failed load reads as "event not found".
   if (isGraphError) {
     return (
       <div className="container mx-auto p-6">
@@ -452,16 +420,12 @@ function EventPage() {
           <CardContent className="p-8 text-center">
             <h2 className="text-2xl font-bold mb-4">Couldn&apos;t load this event</h2>
             <p className="text-muted-foreground mb-4">
-              {graphErrorReason === 'pagination-unsupported'
-                ? "This universe's story graph is too large for its deployed contract to serve, and it doesn't support the newer paginated reader either."
-                : 'The on-chain data provider returned an error — this is usually transient.'}
+              Something went wrong on our side. Try again in a moment.
             </p>
             <div className="flex items-center justify-center gap-3">
-              {graphErrorReason !== 'pagination-unsupported' && (
-                <Button variant="outline" onClick={() => refetchFullGraph()}>
-                  Retry
-                </Button>
-              )}
+              <Button variant="outline" onClick={() => refetchGraph()}>
+                Retry
+              </Button>
               <Button onClick={() => navigate({ to: `/universe/${universeId}/watch` })}>
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 Back to Universe
@@ -512,21 +476,6 @@ function EventPage() {
                 <Badge variant="secondary" className="text-xs">
                   AI Generated
                 </Badge>
-              )}
-              {eventVideoUrl && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => {
-                    setListingTitle(wiki?.title || `Event #${eventId}`);
-                    setListingDescription(eventDescription || '');
-                    setListingOpen(true);
-                  }}
-                >
-                  <Tag className="h-3.5 w-3.5" />
-                  List as NFT
-                </Button>
               )}
             </div>
           </div>
@@ -978,7 +927,7 @@ function EventPage() {
               <h3 className="text-2xl font-bold mb-3">No Wiki Available</h3>
               <p className="text-muted-foreground mb-6">
                 This event doesn't have a wiki entry yet. Wikis are automatically generated when
-                events are saved to the blockchain.
+                events are saved to the timeline.
               </p>
               {eventDescription && (
                 <div className="bg-muted rounded-lg p-4 mb-4">
@@ -989,100 +938,6 @@ function EventPage() {
           </Card>
         )}
       </div>
-
-      {/* List as NFT Dialog */}
-      <Dialog open={listingOpen} onOpenChange={setListingOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Tag className="h-5 w-5" /> List Episode
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="listingTitle">Title</Label>
-              <Input
-                id="listingTitle"
-                value={listingTitle}
-                onChange={(e) => setListingTitle(e.target.value)}
-                maxLength={200}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="listingDesc">Description</Label>
-              <Input
-                id="listingDesc"
-                value={listingDescription}
-                onChange={(e) => setListingDescription(e.target.value)}
-                maxLength={500}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="mintPrice">Mint Price (ETH)</Label>
-                <Input
-                  id="mintPrice"
-                  type="number"
-                  step="0.001"
-                  min="0"
-                  value={mintPrice}
-                  onChange={(e) => setMintPrice(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="maxSupply">Max Supply (0 = unlimited)</Label>
-                <Input
-                  id="maxSupply"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={maxSupply}
-                  onChange={(e) => setMaxSupply(e.target.value)}
-                />
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Listing fee: 5% royalty on secondary sales is set by default. By listing, you confirm
-              this is original content and you have rights to mint it.
-            </p>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setListingOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={createListing.isPending || !listingTitle || !mintPrice}
-              onClick={async () => {
-                const contentHash = keccak256(toBytes(eventVideoUrl));
-                await createListing.mutateAsync({
-                  universeId,
-                  nodeId: parseInt(eventId),
-                  contentHash,
-                  title: listingTitle,
-                  description: listingDescription,
-                  mediaUrl: eventVideoUrl,
-                  mintPrice,
-                  maxSupply: parseInt(maxSupply) || 0,
-                  royaltyBps: 500,
-                  metadataURI: `loar://universe/${universeId}/event/${eventId}`,
-                });
-                setListingOpen(false);
-              }}
-              className="gap-1.5"
-            >
-              {createListing.isPending ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Listing...
-                </>
-              ) : (
-                <>
-                  <Tag className="h-3.5 w-3.5" /> Create Listing
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

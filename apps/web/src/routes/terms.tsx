@@ -2,7 +2,7 @@
  * Terms of Service page.
  *
  * Covers: acceptance, eligibility, accounts, service description, user content & IP classification,
- * AI-generated content, blockchain transactions, marketplace & fees, prohibited conduct,
+ * AI-generated content, earlier blockchain records, marketplace & fees, prohibited conduct,
  * content moderation, DMCA, disclaimers, limitation of liability, indemnification,
  * termination, governing law, dispute resolution, changes, severability, and contact.
  */
@@ -17,7 +17,7 @@ function TermsPage() {
     <div className="min-h-screen bg-background">
       <div className="max-w-3xl mx-auto px-6 py-16">
         <h1 className="text-3xl font-bold mb-2">Terms of Service</h1>
-        <p className="text-sm text-muted-foreground mb-8">Last updated: August 29, 2026</p>
+        <p className="text-sm text-muted-foreground mb-8">Last updated: December 27, 2026</p>
 
         <div className="prose prose-invert max-w-none space-y-6 text-muted-foreground">
           <section>
@@ -45,30 +45,23 @@ function TermsPage() {
               You must be at least 18 years of age (or the age of majority in your jurisdiction,
               whichever is greater) to use the Platform. By using the Platform, you represent and
               warrant that: (a) you meet the minimum age requirement; (b) you have the legal
-              capacity to enter into a binding agreement; (c) you are not prohibited by applicable
-              law from using blockchain-based services, digital assets, or cryptocurrency; and (d)
-              you are not located in, or a citizen or resident of, any jurisdiction subject to
-              comprehensive sanctions by the United States, European Union, or United Nations.
+              capacity to enter into a binding agreement; and (c) you are not located in, or a
+              citizen or resident of, any jurisdiction subject to comprehensive sanctions by the
+              United States, European Union, or United Nations.
             </p>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-foreground">
-              3. Account &amp; Wallet Authentication
-            </h2>
+            <h2 className="text-xl font-semibold text-foreground">3. Accounts &amp; Sign-In</h2>
             <p>
-              Access to the Platform requires authentication via an Ethereum-compatible wallet using
-              Sign-In with Ethereum (SIWE). Your wallet address serves as your account identifier.
-              The Platform does not collect or store passwords, email addresses, or other
-              traditional account credentials.
+              Access to certain features requires an account. You sign in with a one-time code sent
+              to your email address or phone number, or with a Google account. The Platform does not
+              use or store passwords.
             </p>
             <p>
-              You are solely responsible for: (a) maintaining the security of your wallet private
-              keys and seed phrases; (b) all activity that occurs through your wallet on the
-              Platform; and (c) ensuring that no unauthorized person has access to your wallet. The
-              Company cannot recover lost wallet credentials, reset wallet access, or reverse
-              transactions initiated from your wallet. If you suspect unauthorized use of your
-              wallet on the Platform, notify us immediately at{' '}
+              You are solely responsible for: (a) keeping your email account, phone number and
+              Google account secure; and (b) all activity that occurs through your account on the
+              Platform. If you suspect unauthorized use of your account, notify us immediately at{' '}
               <a href="mailto:support@loar.fun" className="text-primary underline">
                 support@loar.fun
               </a>
@@ -79,12 +72,9 @@ function TermsPage() {
           <section>
             <h2 className="text-xl font-semibold text-foreground">4. Description of Service</h2>
             <p>
-              LOAR is a decentralized narrative control suite that enables the creation, ownership,
-              governance, and monetization of AI-generated and user-created content, including but
-              not limited to images, videos, 3D models, voice content, and story universes. The
-              Platform operates on the Ethereum network (Sepolia testnet, with mainnet planned) and
-              uses smart contracts deployed on-chain for content registration, intellectual property
-              management, governance token mechanics, and NFT minting and trading.
+              LOAR is a studio that enables the creation, organization, and sharing of AI-generated
+              and user-created content, including but not limited to images, videos, 3D models,
+              voice content, and story universes.
             </p>
             <p>
               The Platform integrates third-party AI model providers (including but not limited to
@@ -114,8 +104,8 @@ function TermsPage() {
               <li>
                 <strong>Creator-Owned (Original IP):</strong> Content that is wholly original to you
                 or for which you hold all necessary rights. You retain full ownership of your
-                original content. By publishing Creator-Owned content, you may sell, license, or
-                mint it as NFTs on the Platform.
+                original content. By publishing Creator-Owned content, you may sell or license it on
+                the Platform.
               </li>
               <li>
                 <strong>Rights-Cleared (Licensed):</strong> Content that incorporates third-party
@@ -167,9 +157,9 @@ function TermsPage() {
               different users may produce similar or identical outputs; (c) the Company does not
               guarantee the uniqueness, originality, or non-infringement of any AI-generated
               content; (d) you are solely responsible for reviewing, editing, and approving all
-              AI-generated content before publishing or minting it; and (e) AI model providers may
-              retain the right to use prompts and outputs for model improvement as described in
-              their respective terms of service.
+              AI-generated content before publishing it; and (e) AI model providers may retain the
+              right to use prompts and outputs for model improvement as described in their
+              respective terms of service.
             </p>
             <p>
               Generation parameters, prompts, and model selections are logged for moderation,
@@ -186,124 +176,37 @@ function TermsPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-foreground">
-              7. On-Chain Transactions &amp; Smart Contracts
-            </h2>
+            <h2 className="text-xl font-semibold text-foreground">7. Earlier Blockchain Records</h2>
             <p>
-              Certain Platform features involve interactions with smart contracts deployed on the
-              Ethereum blockchain network. You acknowledge and agree that:
+              Earlier versions of the Platform let users interact with smart contracts on public
+              test networks. The Platform no longer offers blockchain, token, or NFT features.
+              Records written to a public blockchain before that change are publicly visible, exist
+              outside the Company&apos;s control, and cannot be changed or removed by the Company.
             </p>
-            <ul className="list-disc pl-6 space-y-2">
-              <li>
-                <strong>Irreversibility:</strong> Blockchain transactions, once confirmed, are
-                permanent and cannot be reversed, cancelled, or modified by the Company or any third
-                party. This includes but is not limited to NFT mints, token transfers, governance
-                votes, and content hash registrations.
-              </li>
-              <li>
-                <strong>Gas Fees:</strong> You are responsible for paying all network gas fees
-                associated with on-chain transactions. Gas fees are paid to network validators, not
-                to the Company, and are non-refundable regardless of whether the transaction
-                succeeds or fails.
-              </li>
-              <li>
-                <strong>Smart Contract Risk:</strong> Smart contracts are experimental software that
-                may contain bugs, vulnerabilities, or unexpected behaviors. The Company has made
-                reasonable efforts to test and audit its contracts but does not guarantee their
-                flawless operation. You interact with smart contracts at your own risk.
-              </li>
-              <li>
-                <strong>On-Chain Data Permanence:</strong> Content hashes, NFT metadata, transaction
-                records, and governance actions recorded on-chain are publicly visible and
-                permanent. Even if content is removed from the Platform interface, on-chain records
-                will persist on the blockchain indefinitely.
-              </li>
-              <li>
-                <strong>Network Conditions:</strong> Transaction confirmation times, gas prices, and
-                network availability are determined by the underlying blockchain network and are
-                outside the Company&apos;s control. The Company is not liable for delayed, failed,
-                or stuck transactions due to network congestion or outages.
-              </li>
-            </ul>
           </section>
 
           <section>
             <h2 className="text-xl font-semibold text-foreground">
-              8. Marketplace, NFTs &amp; Platform Fees
+              8. Marketplace, Credits &amp; Fees
             </h2>
             <p>
-              The Platform provides marketplace features for listing, buying, selling, and trading
-              NFTs. When you engage in marketplace transactions, you agree that:
+              The Platform provides marketplace features for listing and obtaining content. Prices
+              are shown in Platform credits. Obtaining content does not confer intellectual property
+              rights in it unless explicitly stated in the associated license terms.
             </p>
-            <ul className="list-disc pl-6 space-y-2">
-              <li>
-                The Company charges a platform fee on marketplace transactions, which is deducted
-                automatically by the smart contract at the time of sale. Platform fees are
-                configurable and are capped at 50% as enforced by the smart contract. Current fee
-                rates are displayed at the time of each transaction.
-              </li>
-              <li>
-                NFT purchases are final. Due to the nature of blockchain transactions, the Company
-                cannot issue refunds for completed NFT purchases.
-              </li>
-              <li>
-                Ownership of an NFT does not necessarily confer intellectual property rights in the
-                underlying content unless explicitly stated in the associated license terms.
-              </li>
-              <li>
-                The Company does not guarantee the value, liquidity, or future marketability of any
-                NFT or token purchased or minted on the Platform.
-              </li>
-            </ul>
             <p>
               Credit purchases for AI generation features are non-refundable. Credits are consumed
               upon use of generation services regardless of whether you are satisfied with the
-              output. Payment methods include cryptocurrency (ETH, $LOAR tokens) and, when
-              available, card payments processed by third-party payment providers.
+              output.
             </p>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-foreground">9. $LOAR Token</h2>
+            <h2 className="text-xl font-semibold text-foreground">9. Payments</h2>
             <p>
-              The $LOAR token is a utility token used within the Platform for AI generation credits,
-              governance participation, marketplace transactions, and ecosystem incentives. $LOAR is{' '}
-              <strong>not a security, investment contract, or financial instrument</strong>. The
-              Company makes no representations regarding the future value, price appreciation, or
-              return on purchase of $LOAR tokens. Purchasing or holding $LOAR tokens does not
-              entitle you to equity, dividends, profit sharing, or any ownership interest in the
-              Company.
-            </p>
-            <p>You acknowledge and agree to the following token mechanics:</p>
-            <ul className="list-disc pl-6 space-y-2">
-              <li>
-                <strong>Fee-on-Transfer:</strong> $LOAR token transfers may include a protocol fee
-                that is automatically deducted by the smart contract on each transfer. This means
-                the amount received by the recipient may be less than the amount sent by the sender.
-                The fee rate is configurable by governance and is disclosed in the token contract.
-                You are responsible for accounting for this fee when initiating transfers.
-              </li>
-              <li>
-                <strong>Bonding Curve:</strong> $LOAR tokens may be bought and sold through an
-                automated bonding curve smart contract, where the token price increases with supply
-                and decreases with redemptions. Bonding curves carry inherent risk: early
-                participants may receive lower prices while later participants pay higher prices,
-                and large sell orders can significantly impact the price. The Company does not
-                guarantee liquidity, price stability, or the ability to sell tokens at any
-                particular price.
-              </li>
-              <li>
-                <strong>Governance:</strong> $LOAR token holders may participate in Platform
-                governance by voting on proposals. Governance votes are recorded on-chain and are
-                permanent. Governance rights are limited to Platform parameters and do not confer
-                corporate governance rights over the Company.
-              </li>
-            </ul>
-            <p>
-              Regulatory treatment of utility tokens varies by jurisdiction. You are solely
-              responsible for determining whether your purchase, possession, or use of $LOAR tokens
-              complies with applicable laws in your jurisdiction, including securities, tax, and
-              money transmission regulations.
+              Where paid features are available, card payments are processed by third-party payment
+              providers under their own terms. Platform credits can only be used on the Platform and
+              have no cash value.
             </p>
           </section>
 
@@ -329,12 +232,12 @@ function TermsPage() {
                 rights enforcement
               </li>
               <li>
-                Manipulate governance votes, token prices, marketplace rankings, or platform metrics
-                through sybil attacks, wash trading, or other fraudulent means
+                Manipulate votes, marketplace rankings, or platform metrics through sybil attacks,
+                wash trading, or other fraudulent means
               </li>
               <li>
-                Attempt to exploit, attack, or probe vulnerabilities in smart contracts, APIs, or
-                Platform infrastructure
+                Attempt to exploit, attack, or probe vulnerabilities in APIs or Platform
+                infrastructure
               </li>
               <li>
                 Circumvent rate limits, access controls, content filters, or moderation decisions
@@ -366,8 +269,7 @@ function TermsPage() {
               Platform that violates these Terms or applicable law. Content may be assigned one of
               the following moderation statuses: active, flagged, under review, hidden, removed, or
               reinstated. Content that is flagged, under review, or hidden may be temporarily or
-              permanently restricted from commercial transactions (including minting, listing, and
-              licensing).
+              permanently restricted from commercial transactions (including listing and licensing).
             </p>
             <p>
               Users may report content they believe violates these Terms by using the flag feature
@@ -403,10 +305,10 @@ function TermsPage() {
             </p>
             <p>
               Upon receipt of a valid takedown notice, the Company will remove or disable access to
-              the allegedly infringing content from the Platform interface. Please note that content
-              hashes recorded on the blockchain cannot be removed or modified, as they exist on a
-              decentralized public ledger outside the Company&apos;s control. This limitation is
-              disclosed in the takedown submission process.
+              the allegedly infringing content from the Platform interface. Please note that copies
+              held by others on decentralized storage networks, and records already written to a
+              public blockchain (Section 7), are outside the Company&apos;s control. This limitation
+              is disclosed in the takedown submission process.
             </p>
             <p>
               Repeat infringers will have their Platform access terminated in accordance with DMCA
@@ -422,16 +324,11 @@ function TermsPage() {
               IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE,
               NON-INFRINGEMENT, AND TITLE. THE COMPANY DOES NOT WARRANT THAT: (A) THE PLATFORM WILL
               BE UNINTERRUPTED, TIMELY, SECURE, OR ERROR-FREE; (B) THE RESULTS OBTAINED FROM USE OF
-              THE PLATFORM WILL BE ACCURATE OR RELIABLE; (C) SMART CONTRACTS WILL FUNCTION WITHOUT
-              BUGS OR VULNERABILITIES; (D) AI-GENERATED CONTENT WILL BE FREE FROM ERRORS, BIAS, OR
-              OFFENSIVE MATERIAL; OR (E) ANY DEFECTS IN THE PLATFORM WILL BE CORRECTED.
+              THE PLATFORM WILL BE ACCURATE OR RELIABLE; (C) AI-GENERATED CONTENT WILL BE FREE FROM
+              ERRORS, BIAS, OR OFFENSIVE MATERIAL; OR (D) ANY DEFECTS IN THE PLATFORM WILL BE
+              CORRECTED.
             </p>
-            <p>
-              THE COMPANY MAKES NO REPRESENTATIONS REGARDING THE VALUE, FUTURE VALUE, OR INVESTMENT
-              POTENTIAL OF ANY TOKEN, NFT, OR DIGITAL ASSET AVAILABLE ON THE PLATFORM. DIGITAL
-              ASSETS ARE INHERENTLY VOLATILE AND SPECULATIVE. NOTHING ON THE PLATFORM CONSTITUTES
-              FINANCIAL, INVESTMENT, LEGAL, OR TAX ADVICE.
-            </p>
+            <p>NOTHING ON THE PLATFORM CONSTITUTES FINANCIAL, INVESTMENT, LEGAL, OR TAX ADVICE.</p>
           </section>
 
           <section>
@@ -440,13 +337,9 @@ function TermsPage() {
               TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE COMPANY, ITS OFFICERS,
               DIRECTORS, EMPLOYEES, AGENTS, AND AFFILIATES SHALL NOT BE LIABLE FOR ANY INDIRECT,
               INCIDENTAL, SPECIAL, CONSEQUENTIAL, EXEMPLARY, OR PUNITIVE DAMAGES, INCLUDING BUT NOT
-              LIMITED TO: (A) LOSS OF FUNDS, TOKENS, OR DIGITAL ASSETS; (B) LOSS OF DATA OR CONTENT;
-              (C) LOSS OF REVENUE, PROFITS, OR BUSINESS OPPORTUNITIES; (D) DAMAGES ARISING FROM
-              SMART CONTRACT BUGS, EXPLOITS, OR VULNERABILITIES; (E) DAMAGES ARISING FROM BLOCKCHAIN
-              NETWORK FAILURES, FORKS, OR REORGANIZATIONS; (F) DAMAGES ARISING FROM UNAUTHORIZED
-              ACCESS TO YOUR WALLET; (G) DAMAGES ARISING FROM THE ACTIONS OR OMISSIONS OF
-              THIRD-PARTY SERVICE PROVIDERS; OR (H) DAMAGES ARISING FROM THE PERMANENT AND
-              IRREVOCABLE NATURE OF BLOCKCHAIN TRANSACTIONS.
+              LIMITED TO: (A) LOSS OF DATA OR CONTENT; (B) LOSS OF REVENUE, PROFITS, OR BUSINESS
+              OPPORTUNITIES; (C) DAMAGES ARISING FROM UNAUTHORIZED ACCESS TO YOUR ACCOUNT; OR (D)
+              DAMAGES ARISING FROM THE ACTIONS OR OMISSIONS OF THIRD-PARTY SERVICE PROVIDERS.
             </p>
             <p>
               IN NO EVENT SHALL THE COMPANY&apos;S TOTAL AGGREGATE LIABILITY TO YOU FOR ALL CLAIMS
@@ -469,9 +362,8 @@ function TermsPage() {
               liabilities, damages, losses, costs, and expenses (including reasonable
               attorneys&apos; fees) arising from or related to: (a) your use of the Platform; (b)
               your violation of these Terms; (c) your content, including any intellectual property
-              claims related to content you upload or generate; (d) your violation of any applicable
-              law or regulation; or (e) your interaction with smart contracts deployed on the
-              Platform.
+              claims related to content you upload or generate; or (d) your violation of any
+              applicable law or regulation.
             </p>
           </section>
 
@@ -484,12 +376,11 @@ function TermsPage() {
               any time.
             </p>
             <p>
-              Upon termination: (a) your license to use the Platform ceases immediately; (b)
-              on-chain assets, NFTs, and tokens in your wallet remain in your possession as they
-              exist on the blockchain independently of the Platform; (c) off-chain content may be
-              retained or deleted at the Company&apos;s discretion; (d) any accrued and unpaid fees
-              remain payable; and (e) provisions of these Terms that by their nature should survive
-              termination (including Sections 5, 6, 7, 9, 13, 14, 15, and 17) shall survive.
+              Upon termination: (a) your license to use the Platform ceases immediately; (b) content
+              may be retained or deleted at the Company&apos;s discretion; (c) any accrued and
+              unpaid fees remain payable; and (d) provisions of these Terms that by their nature
+              should survive termination (including Sections 5, 6, 7, 9, 13, 14, 15, and 17) shall
+              survive.
             </p>
           </section>
 

@@ -4,7 +4,7 @@
  * These verify that pages load, key UI renders, navigation works, and
  * partial-feature routes correctly redirect to "Coming Soon".
  *
- * Full wallet-auth flows require a mock SIWE provider and are out of
+ * Full sign-in flows need a real emailed code and are out of
  * scope for this initial suite.
  */
 
@@ -43,11 +43,11 @@ test.describe('Auth guards', () => {
     await expect(page).toHaveURL(/\/login/);
   });
 
-  test('login page renders wallet connect', async ({ page }) => {
+  test('login page renders sign-in', async ({ page }) => {
     await page.goto('/login');
     await expect(page).toHaveURL(/\/login/);
     // The page should contain some sign-in prompt
-    await expect(page.locator('body')).toContainText(/sign|connect|wallet/i);
+    await expect(page.locator('body')).toContainText(/sign in/i);
   });
 });
 
@@ -122,16 +122,7 @@ test.describe('Moderation & Legal', () => {
 // ---------------------------------------------------------------------------
 
 test.describe('Feature routes load', () => {
-  const featureRoutes = [
-    '/tokens',
-    '/licensing',
-    '/collabs',
-    '/ads',
-    '/market',
-    '/sell',
-    '/staking',
-    '/bounties',
-  ];
+  const featureRoutes = ['/market', '/sell'];
 
   for (const route of featureRoutes) {
     test(`${route} loads without crashing`, async ({ page }) => {

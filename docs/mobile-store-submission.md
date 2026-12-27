@@ -30,16 +30,16 @@ creating a new listing.
 
 ### Required listing fields
 
-| Field               | Value                                                                     |
-| ------------------- | ------------------------------------------------------------------------- |
-| App name            | LOAR Vault                                                                |
-| Subtitle (30 chars) | Co-create AI story universes                                              |
-| Primary category    | Entertainment                                                             |
-| Secondary category  | Graphics & Design                                                         |
-| Content rights      | Contains third-party content: no (or yes with license)                    |
-| Age rating          | 17+ (frequent/intense mature themes — user-generated AI content)          |
-| Price               | Free                                                                      |
-| Availability        | All countries **except** OFAC-sanctioned list (see compliance-kyc-aml.md) |
+| Field               | Value                                                            |
+| ------------------- | ---------------------------------------------------------------- |
+| App name            | LOAR Vault                                                       |
+| Subtitle (30 chars) | Co-create AI story universes                                     |
+| Primary category    | Entertainment                                                    |
+| Secondary category  | Graphics & Design                                                |
+| Content rights      | Contains third-party content: no (or yes with license)           |
+| Age rating          | 17+ (frequent/intense mature themes — user-generated AI content) |
+| Price               | Free                                                             |
+| Availability        | All countries **except** OFAC-sanctioned list                    |
 
 ### Screenshots (all required sizes)
 
@@ -49,7 +49,7 @@ creating a new listing.
 - iPad Pro 12.9" (if supportsTablet): 2048 × 2732 — currently `false`, skip
 
 Use the feature-highlight set: onboarding → universe view → generation →
-mint → wallet screen.
+profile screen.
 
 ### App Privacy manifest (required for new submissions since May 2024)
 
@@ -68,18 +68,6 @@ Expo typically generates this via `expo-build-properties`; verify after
   <array/>
   <key>NSPrivacyCollectedDataTypes</key>
   <array>
-    <dict>
-      <key>NSPrivacyCollectedDataType</key>
-      <string>NSPrivacyCollectedDataTypeCryptocurrencyWallet</string>
-      <key>NSPrivacyCollectedDataTypeLinked</key>
-      <true/>
-      <key>NSPrivacyCollectedDataTypeTracking</key>
-      <false/>
-      <key>NSPrivacyCollectedDataTypePurposes</key>
-      <array>
-        <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
-      </array>
-    </dict>
     <dict>
       <key>NSPrivacyCollectedDataType</key>
       <string>NSPrivacyCollectedDataTypeUserID</string>
@@ -159,17 +147,10 @@ If we add photo upload for user avatars / universe covers:
 
 ### Review notes for Apple
 
-The app uses crypto wallets but **does not offer exchange / fiat on-ramp**.
 Add this to "App Review Information → Notes":
 
-> LOAR Vault is a creator tool with an embedded Developer-Controlled
-> Wallet (provisioned via Circle) so users can sign in with email or
-> social login. We do not offer fiat on/off-ramps and do not act as a
-> broker. All token transactions happen on Ethereum and are signed by
-> Circle's KMS on the user's behalf. Crypto purchase flows link out to
-> third-party on-ramp providers in Safari, not in-app.
-
-Apple rejects crypto apps that obscure these boundaries. Spell it out.
+> LOAR is a creator tool for story universes. Users sign in with an email
+> code, a phone code or Google. The app has no cryptocurrency features.
 
 ## Android — Play Console
 
@@ -178,7 +159,7 @@ Apple rejects crypto apps that obscure these boundaries. Spell it out.
 | Field                   | Value                                                      |
 | ----------------------- | ---------------------------------------------------------- |
 | App name                | LOAR Vault                                                 |
-| Short description (80)  | Co-create AI story universes with crypto-native creators.  |
+| Short description (80)  | Co-create AI story universes with other creators.          |
 | Full description (4000) | TODO — copy from `ops/mobile-listing-copy.md` when written |
 | Category                | Entertainment                                              |
 | Content rating          | IARC questionnaire — likely Mature 17+                     |
@@ -187,8 +168,8 @@ Apple rejects crypto apps that obscure these boundaries. Spell it out.
 
 ### Data safety form
 
-- Collects wallet address (non-optional, for app functionality)
-- Collects email (optional, for notifications)
+- Collects an account ID (non-optional, for app functionality)
+- Collects email or phone number (for sign-in)
 - Collects device identifiers (crash reporting only, no tracking)
 - **No tracking** (no advertiser IDs, no cross-app profiling)
 - All transit is encrypted (HTTPS)
@@ -209,7 +190,6 @@ Apple rejects crypto apps that obscure these boundaries. Spell it out.
 
 - [ ] `apps/mobile` builds clean on both platforms (`eas build --profile production`)
 - [ ] Production API endpoint (`loar.fun/server`) is reachable from device
-- [ ] Circle DCW credentials point at the **production** project, not dev
 - [ ] Sentry DSN for mobile (`apps/mobile/src/lib/sentry.ts` per memory) is set
 - [ ] Deep links work: `loarvault://open?u=<test-universe-address>`
 - [ ] Sign-in → universe view → back → sign-out → sign-in cycle works 10×
@@ -219,8 +199,7 @@ Apple rejects crypto apps that obscure these boundaries. Spell it out.
 - [ ] Accessibility: VoiceOver reads the primary flow; minimum tap target
       44×44 pt; contrast ≥ 4.5:1 on body text
 - [ ] Reject review: confirm we have a response plan for the common
-      rejection reasons (crypto category, gas fees, in-app purchase of
-      digital assets — 3.1.1 guideline).
+      rejection reasons (in-app purchase of digital goods — 3.1.1 guideline).
 
 ## Common Apple rejection patterns to avoid
 
@@ -228,13 +207,10 @@ Apple rejects crypto apps that obscure these boundaries. Spell it out.
    "purchasing credits for AI generation" as a digital good. Credits MUST
    be sold via StoreKit IAP on iOS. On Android this is currently looser
    but Play is moving the same direction.
-2. **3.1.5 — Cryptocurrencies**. Mining on-device is disallowed; exchange
-   functionality requires you to be a regulated exchange. "Using" a wallet
-   is fine. We are fine.
-3. **4.3 — Spam**. Generative apps often get flagged as low-quality if
+2. **4.3 — Spam**. Generative apps often get flagged as low-quality if
    the UX looks templated. Show creator-owned IP in screenshots, not
    generic AI outputs.
-4. **5.1.1 — Data collection**. Every data type you collect MUST be in
+3. **5.1.1 — Data collection**. Every data type you collect MUST be in
    the privacy manifest AND the listing's privacy form.
 
 ## Handoff
@@ -247,6 +223,5 @@ Apple rejects crypto apps that obscure these boundaries. Spell it out.
 
 ## Related
 
-- [compliance-kyc-aml.md](compliance-kyc-aml.md) — geographic availability
-- [privacy-policy.md](privacy-policy.md) — linkable privacy policy
-- [terms-of-service.md](terms-of-service.md) — linkable ToS
+- [Privacy policy](../apps/web/src/routes/privacy.tsx) — linkable privacy policy
+- [Terms of service](../apps/web/src/routes/terms.tsx) — linkable ToS

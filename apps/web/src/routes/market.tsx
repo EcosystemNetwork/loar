@@ -15,7 +15,6 @@ import {
   Crown,
   Gavel,
   ShoppingBag,
-  Megaphone,
   FileText,
   SlidersHorizontal,
   Store,
@@ -51,7 +50,6 @@ const PRODUCT_TYPE_LABELS: Record<string, { label: string; icon: React.ReactNode
   SUBSCRIPTION_TIER: { label: 'Subscriptions', icon: <Crown className="w-4 h-4" /> },
   CANON_LICENSE: { label: 'Canon', icon: <Gavel className="w-4 h-4" /> },
   MERCH: { label: 'Merch', icon: <ShoppingBag className="w-4 h-4" /> },
-  SPONSORED_SLOT: { label: 'Ads', icon: <Megaphone className="w-4 h-4" /> },
   IP_LICENSE: { label: 'Licenses', icon: <FileText className="w-4 h-4" /> },
 };
 
@@ -81,10 +79,7 @@ function MarketPage() {
 
   const listings = listingsData?.listings ?? [];
 
-  const statChips = [
-    { label: 'universes', value: stats?.universeCount ?? 0 },
-    { label: 'mints', value: stats?.totalMints ?? 0 },
-  ];
+  const statChips = [{ label: 'universes', value: stats?.universeCount ?? 0 }];
 
   return (
     <div className="min-h-screen bg-background pb-bottom-nav md:pb-12">

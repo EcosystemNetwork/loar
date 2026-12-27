@@ -41,10 +41,9 @@ export function UniverseGenConfigForm({ universeAddress }: UniverseGenConfigForm
   const [newLoreType, setNewLoreType] = useState<'DO' | 'DONT'>('DO');
   const [creditMultiplier, setCreditMultiplier] = useState(1.0);
   const [minCreditsPerGen, setMinCreditsPerGen] = useState(0);
-  const [accessType, setAccessType] = useState<'PUBLIC' | 'HOLDERS' | 'WHITELISTED'>('PUBLIC');
+  const [accessType, setAccessType] = useState<'PUBLIC' | 'WHITELISTED'>('PUBLIC');
   const [whitelistedAddresses, setWhitelistedAddresses] = useState<string[]>([]);
   const [newWhitelistAddr, setNewWhitelistAddr] = useState('');
-  const [requiredTokenBalance, setRequiredTokenBalance] = useState(0);
   const [universeCreatorSplitBps, setUniverseCreatorSplitBps] = useState(2000);
 
   // Load existing config
@@ -58,9 +57,10 @@ export function UniverseGenConfigForm({ universeAddress }: UniverseGenConfigForm
       setLoreRules(cfg.loreRules || []);
       setCreditMultiplier(cfg.creditMultiplier || 1.0);
       setMinCreditsPerGen(cfg.minCreditsPerGen || 0);
-      setAccessType(cfg.accessType || 'PUBLIC');
+      // Universes once limited to token holders stay closed: only the people
+      // listed here (and the owner) can generate.
+      setAccessType(!cfg.accessType || cfg.accessType === 'PUBLIC' ? 'PUBLIC' : 'WHITELISTED');
       setWhitelistedAddresses(cfg.whitelistedAddresses || []);
-      setRequiredTokenBalance(cfg.requiredTokenBalance || 0);
       setUniverseCreatorSplitBps(cfg.universeCreatorSplitBps ?? 2000);
     }
   }, [existingConfig]);
@@ -77,7 +77,6 @@ export function UniverseGenConfigForm({ universeAddress }: UniverseGenConfigForm
       minCreditsPerGen,
       accessType,
       whitelistedAddresses,
-      requiredTokenBalance,
       universeCreatorSplitBps,
     });
   };
@@ -262,28 +261,14 @@ export function UniverseGenConfigForm({ universeAddress }: UniverseGenConfigForm
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="PUBLIC">Public (anyone)</SelectItem>
-                <SelectItem value="HOLDERS">Token Holders</SelectItem>
-                <SelectItem value="WHITELISTED">Whitelisted Addresses</SelectItem>
+                <SelectItem value="WHITELISTED">Only people I choose</SelectItem>
               </SelectContent>
             </Select>
           </div>
 
-          {accessType === 'HOLDERS' && (
-            <div>
-              <Label>Required Token Balance</Label>
-              <Input
-                type="number"
-                value={requiredTokenBalance}
-                onChange={(e) => setRequiredTokenBalance(Number(e.target.value))}
-                min={0}
-                className="mt-1"
-              />
-            </div>
-          )}
-
           {accessType === 'WHITELISTED' && (
             <div>
-              <Label>Whitelisted Addresses</Label>
+              <Label>Account IDs</Label>
               <div className="flex gap-2 mt-1">
                 <Input
                   value={newWhitelistAddr}

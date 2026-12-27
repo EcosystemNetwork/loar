@@ -41,16 +41,11 @@ export type TalentAgentProfile = z.infer<typeof talentAgentProfileSchema> & {
 // ── Agent contract ─────────────────────────────────────────────────────
 
 export const CONTRACT_SCOPES = [
-  'licensing', // LicensingRegistry.sol (legacy)
-  'contentLicensing', // ContentLicensing.sol (current)
-  'collabs', // CollabManager.sol
-  'marketplace', // CanonMarketplace.sol
-  'merch', // generic merch / shop listings (catch-all)
-  'bounties', // StoryBounties.sol
-  'ads', // AdPlacement.sol
+  'collabs',
+  'marketplace', // canon submissions
+  'merch',
   'listings', // unified listings router
-  'nft', // primary NFT mint + episode/character/edition mgmt
-  'subscriptions', // SubscriptionManager.sol
+  'subscriptions', // universe memberships
 ] as const;
 export type ContractScope = (typeof CONTRACT_SCOPES)[number];
 

@@ -1,5 +1,7 @@
 # PRD — VLM Subsystem (Vision-Language Model intelligence)
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 **Status:** Phase 1–5 implemented (testnet). Phase 6 drafted. Phase 7 deferred behind feature flag.
 **Scope:** Turn LOAR from a generation app into a story-intelligence platform by layering a Vision-Language Model understanding pipeline across upload, generation, canon, moderation, and governance.
 **Author:** Platform team · 2026-04-18

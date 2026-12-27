@@ -17,7 +17,6 @@ const EVENT_ICONS: Record<string, string> = {
   created_content: 'Published new content',
   created_character: 'Created a character',
   created_entity: 'Created an entity',
-  minted_nft: 'Minted an NFT',
   voted_proposal: 'Voted on a proposal',
   created_proposal: 'Created a proposal',
   executed_proposal: 'Executed a proposal',

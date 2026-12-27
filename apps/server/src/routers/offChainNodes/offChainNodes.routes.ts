@@ -28,11 +28,11 @@ import { TRPCError } from '@trpc/server';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { randomUUID } from 'crypto';
-import { keccak256, toBytes } from 'viem';
+import { hashText } from '../../lib/account-id';
 import { FieldValue } from 'firebase-admin/firestore';
 import { normalizeUniverseId } from '../../lib/universe-id';
 import { assertUniverseReadable } from '../../lib/universe-access';
-import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { isUniverseCollaborator } from '../../lib/universe-admin';
 import { findOffChainNode, highestOffChainNodeId } from '../../lib/offchain-nodes';
 
 const nodesCol = () => {
@@ -125,7 +125,7 @@ export const offChainNodesRouter = router({
     if (!creator) {
       throw new TRPCError({
         code: 'UNAUTHORIZED',
-        message: 'Wallet address or uid required to create node',
+        message: 'Sign in to create node',
       });
     }
     // EVM ids are stored lowercased (readers query that form); Solana PDAs verbatim.
@@ -143,8 +143,8 @@ export const offChainNodesRouter = router({
         message: `Parent node ${input.previousNodeId} not found`,
       });
     }
-    const contentHash = input.contentHash || keccak256(toBytes(input.videoUrl));
-    const plotHash = input.plotHash || keccak256(toBytes(input.plot));
+    const contentHash = input.contentHash || hashText(input.videoUrl);
+    const plotHash = input.plotHash || hashText(input.plot);
     const nodeId = await nextSequentialId(universeId);
 
     const doc = {
@@ -226,7 +226,7 @@ export const offChainNodesRouter = router({
       if (input.title !== undefined) updates.title = input.title;
       if (input.plot !== undefined) {
         updates.plot = input.plot;
-        updates.plotHash = keccak256(toBytes(input.plot));
+        updates.plotHash = hashText(input.plot);
       }
       if (input.canon !== undefined) updates.canon = input.canon;
 

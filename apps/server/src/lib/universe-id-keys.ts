@@ -6,7 +6,7 @@
  * a collection scan, which is why the same episodes show on `/` and not on
  * Watch.
  */
-import { getAddress } from 'viem';
+import { checksumAccountId } from './account-id';
 import { isEvmAddress } from './universe-id';
 
 export function universeIdQueryKeys(id: string): string[] {
@@ -17,7 +17,7 @@ export function universeIdQueryKeys(id: string): string[] {
   if (isEvmAddress(trimmed)) {
     keys.add(trimmed.toLowerCase());
     try {
-      keys.add(getAddress(trimmed));
+      keys.add(checksumAccountId(trimmed));
     } catch {
       /* not a checksummable address */
     }

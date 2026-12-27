@@ -1,13 +1,20 @@
 /**
- * Login Route — Email / Social Sign-In via Circle DCW
+ * Sign-in page: a code by email or phone, or Google.
  *
- * Users can sign in with email (OTP verification) or social providers.
- * After verification, a Circle wallet is auto-created and a JWT session is set.
+ * The server says which methods it has set up (`GET /auth/methods`), so the
+ * phone tab only shows where texts can be sent. The first sign-in creates the
+ * account.
  */
 
 import { createFileRoute, useNavigate, useSearch } from '@tanstack/react-router';
-import { useWalletAuth, requestEmailOTP } from '@/lib/wallet-auth';
-import { CHAIN_NAMES, SUPPORTED_CHAIN_IDS } from '@/configs/chains';
+import { useQuery } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
+import {
+  fetchAuthMethods,
+  requestEmailCode,
+  requestPhoneCode,
+  useWalletAuth,
+} from '@/lib/wallet-auth';
 import { useState, useEffect, useRef } from 'react';
 import { z } from 'zod';
 import { LoarLogo } from '@/components/LoarLogo';
@@ -31,12 +38,21 @@ function loadScript(src: string, id: string): Promise<void> {
   });
 }
 
+type CodeMethod = 'email' | 'phone';
+
+const METHOD_LABELS: Record<CodeMethod, string> = { email: 'Email', phone: 'Phone' };
+
+const inputClass =
+  'w-full px-4 py-3 bg-background/60 border border-border rounded-xl text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all';
+const submitClass =
+  'flex w-full items-center justify-center gap-2 py-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground';
+
 const loginSearchSchema = z.object({
   redirect: z.string().optional(),
 });
 
 export const Route = createFileRoute('/login')({
-  head: () => pageHead('Sign in', 'Sign in to LOAR to create and own cinematic universes.'),
+  head: () => pageHead('Sign in', 'Sign in to LOAR to create cinematic universes.'),
   component: LoginPage,
   validateSearch: loginSearchSchema,
 });
@@ -45,15 +61,34 @@ function LoginPage() {
   const {
     isAuthenticated,
     signInWithEmail,
-    signInWithSocial,
+    signInWithPhone,
+    signInWithGoogle,
     isAuthenticating,
     error: authError,
   } = useWalletAuth();
   const navigate = useNavigate();
   const { redirect } = useSearch({ from: '/login' });
 
-  const [step, setStep] = useState<'email' | 'otp'>('email');
+  // If this fails, email still works, so the page falls back to email alone.
+  const { data: methods } = useQuery({
+    queryKey: ['auth-methods'],
+    queryFn: fetchAuthMethods,
+    staleTime: Infinity,
+    meta: { silent: true },
+  });
+  const codeMethods: CodeMethod[] = methods?.phone
+    ? methods.email
+      ? ['email', 'phone']
+      : ['phone']
+    : ['email'];
+  const googleEnabled = !!GOOGLE_CLIENT_ID && methods?.google !== false;
+
+  const [step, setStep] = useState<'contact' | 'code'>('contact');
+  const [chosenMethod, setChosenMethod] = useState<CodeMethod>('email');
+  const method = codeMethods.includes(chosenMethod) ? chosenMethod : codeMethods[0]!;
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const contact = method === 'email' ? email : phone;
   const [otpCode, setOtpCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
@@ -87,29 +122,25 @@ function LoginPage() {
     navigate({ to: target });
   }, [isAuthenticated, navigate, redirect]);
 
-  const handleSendOTP = async (e: React.FormEvent) => {
+  const handleSendCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setIsSending(true);
 
     try {
-      const result = await requestEmailOTP(email);
+      const result = await (method === 'email' ? requestEmailCode : requestPhoneCode)(contact);
 
-      // Server returns 200 { ok, throttled: true } when the per-email
-      // issuance cap is hit, so the response can't double as an account
-      // existence oracle. Surface it as a normal error to the user instead
-      // of silently advancing to the OTP form.
+      // The server answers 200 { ok, throttled: true } when too many codes were
+      // sent, so the response can't reveal whether an account exists. No code
+      // went out, so stay on this step.
       if (result.throttled) {
-        setError('Too many codes requested for this email. Try again in a few minutes.');
+        setError(`Too many codes requested for this ${method}. Try again in a few minutes.`);
         return;
       }
 
-      setStep('otp');
-
-      // In dev mode, auto-fill the OTP for testing
-      if (result._devOtp) {
-        setOtpCode(result._devOtp);
-      }
+      setStep('code');
+      // Local development has no email or text provider, so fill the code in.
+      if (result._devOtp) setOtpCode(result._devOtp);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send code');
     } finally {
@@ -117,24 +148,24 @@ function LoginPage() {
     }
   };
 
-  const handleVerifyOTP = async (e: React.FormEvent) => {
+  const handleVerifyCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
     try {
-      await signInWithEmail(email, otpCode);
+      await (method === 'email' ? signInWithEmail : signInWithPhone)(contact, otpCode);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed');
     }
   };
 
   // ── Google Identity Services button ──────────────────────────────────────
-  // The host div is conditionally rendered (`step === 'email'`), so when the
-  // user goes email → otp → "use a different email", the original div is
+  // The host div is conditionally rendered (`step === 'contact'`), so when the
+  // user goes contact → code → back, the original div is
   // unmounted and a fresh one mounts. We need to re-render the GIS button
   // into the new node — hence `step` in the dep array.
   useEffect(() => {
-    if (!GOOGLE_CLIENT_ID || step !== 'email' || !googleBtnRef.current) return;
+    if (!googleEnabled || step !== 'contact' || !googleBtnRef.current) return;
     let cancelled = false;
 
     loadScript('https://accounts.google.com/gsi/client', 'google-identity-services')
@@ -148,7 +179,7 @@ function LoginPage() {
             if (!response.credential) return;
             try {
               setError(null);
-              await signInWithSocial('google', response.credential);
+              await signInWithGoogle(response.credential);
             } catch (err) {
               setError(err instanceof Error ? err.message : 'Google sign-in failed');
             }
@@ -171,7 +202,7 @@ function LoginPage() {
     return () => {
       cancelled = true;
     };
-  }, [signInWithSocial, step]);
+  }, [googleEnabled, signInWithGoogle, step]);
 
   return (
     <div className="relative isolate min-h-[calc(100svh-3.5rem)] bg-background flex items-center justify-center p-4">
@@ -191,102 +222,118 @@ function LoginPage() {
           <div className="text-center space-y-1.5">
             <h1 className="font-display text-3xl font-semibold tracking-tight">Sign in</h1>
             <p className="text-sm text-muted-foreground">
-              {step === 'email' ? 'Enter your email to get started' : `We sent a code to ${email}`}
+              {step === 'code'
+                ? `We sent a code to ${contact}`
+                : `Enter your ${method === 'email' ? 'email' : 'phone number'} to get started`}
             </p>
           </div>
 
-          {step === 'email' ? (
-            <form onSubmit={handleSendOTP} className="space-y-4">
-              <div>
+          {step === 'contact' && codeMethods.length > 1 && (
+            <div
+              role="group"
+              aria-label="Sign-in method"
+              className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1"
+            >
+              {codeMethods.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={m === method}
+                  onClick={() => {
+                    setChosenMethod(m);
+                    setError(null);
+                  }}
+                  className={`rounded-lg py-2 text-sm font-medium transition-colors ${
+                    m === method
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {METHOD_LABELS[m]}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {step === 'contact' ? (
+            <form onSubmit={handleSendCode} className="space-y-4">
+              {method === 'email' ? (
                 <input
+                  key="email"
                   id="login-email"
                   type="email"
+                  autoComplete="email"
+                  aria-label="Email address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   required
                   autoFocus
-                  className="w-full px-4 py-3 bg-background/60 border border-border rounded-xl text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all"
+                  className={inputClass}
                 />
-              </div>
-              <button
-                type="submit"
-                disabled={isSending || !email}
-                className="w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
-              >
-                {isSending ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                      <circle
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                        fill="none"
-                        strokeDasharray="32"
-                        strokeDashoffset="8"
-                      />
-                    </svg>
-                    Sending…
-                  </span>
-                ) : (
-                  'Continue with Email'
-                )}
+              ) : (
+                <div className="space-y-2">
+                  <input
+                    key="phone"
+                    id="login-phone"
+                    type="tel"
+                    autoComplete="tel"
+                    aria-label="Phone number"
+                    aria-describedby="login-phone-help"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+1 555 010 0000"
+                    required
+                    autoFocus
+                    className={inputClass}
+                  />
+                  <p id="login-phone-help" className="text-xs text-muted-foreground">
+                    Include your country code. We’ll text you a code.
+                  </p>
+                </div>
+              )}
+              <button type="submit" disabled={isSending || !contact} className={submitClass}>
+                {isSending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {isSending ? 'Sending…' : `Continue with ${METHOD_LABELS[method]}`}
               </button>
             </form>
           ) : (
-            <form onSubmit={handleVerifyOTP} className="space-y-4">
-              <div>
-                <input
-                  id="login-otp"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={6}
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="Enter 6-digit code"
-                  required
-                  autoFocus
-                  className="w-full px-4 py-3 bg-background/60 border border-border rounded-xl text-foreground text-center text-2xl tracking-[0.3em] font-mono placeholder:text-muted-foreground/60 placeholder:text-base placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all"
-                />
-              </div>
+            <form onSubmit={handleVerifyCode} className="space-y-4">
+              <input
+                id="login-otp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                aria-label="6-digit code"
+                pattern="[0-9]*"
+                maxLength={6}
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                placeholder="Enter 6-digit code"
+                required
+                autoFocus
+                className={`${inputClass} text-center text-2xl tracking-[0.3em] font-mono placeholder:text-base placeholder:tracking-normal`}
+              />
               <button
                 type="submit"
                 disabled={isAuthenticating || otpCode.length < 6}
-                className="w-full py-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground"
+                className={submitClass}
               >
-                {isAuthenticating ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
-                      <circle
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                        fill="none"
-                        strokeDasharray="32"
-                        strokeDashoffset="8"
-                      />
-                    </svg>
-                    Verifying…
-                  </span>
-                ) : (
-                  'Verify & Sign In'
+                {isAuthenticating && (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 )}
+                {isAuthenticating ? 'Verifying…' : 'Verify & Sign In'}
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setStep('email');
+                  setStep('contact');
                   setOtpCode('');
                   setError(null);
                 }}
                 className="w-full py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
               >
-                ← Use a different email
+                ← Go back
               </button>
             </form>
           )}
@@ -298,8 +345,8 @@ function LoginPage() {
             </div>
           )}
 
-          {/* Social sign-in — only when Google is configured */}
-          {GOOGLE_CLIENT_ID && step === 'email' && (
+          {/* Google, when it is set up */}
+          {googleEnabled && step === 'contact' && (
             <div className="space-y-3">
               <div className="flex items-center gap-3 text-xs text-muted-foreground/60">
                 <div className="flex-1 border-t border-border/50" />
@@ -309,17 +356,7 @@ function LoginPage() {
               <div ref={googleBtnRef} className="flex justify-center" />
             </div>
           )}
-
-          {/* Testnet disclosure — a human sentence, not a bare chain name. */}
-          {/testnet|sepolia|devnet/i.test(CHAIN_NAMES[SUPPORTED_CHAIN_IDS[0]] ?? '') && (
-            <p className="text-center text-xs text-muted-foreground">
-              You’re on testnet — nothing here is real money.
-            </p>
-          )}
         </div>
-
-        {/* Footer */}
-        <p className="text-center text-[11px] text-muted-foreground/60">Secured by Circle</p>
       </div>
     </div>
   );

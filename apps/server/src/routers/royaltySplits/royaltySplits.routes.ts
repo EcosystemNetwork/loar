@@ -16,7 +16,7 @@
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { router, publicProcedure, protectedProcedure, isAdminAddress } from '../../lib/trpc';
-import { isUniverseAdminStrict } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 import {
   resolveSplitsForAsset,
   previewSplit,
@@ -128,10 +128,9 @@ export const royaltySplitsRouter = router({
       }
       const address = ctx.user.address;
       if (!address) {
-        throw new TRPCError({ code: 'FORBIDDEN', message: 'A wallet address is required' });
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Sign in to continue' });
       }
-      const allowed =
-        isAdminAddress(address) || (await isUniverseAdminStrict(input.universeId, address));
+      const allowed = isAdminAddress(address) || (await isUniverseAdmin(input.universeId, address));
       if (!allowed) {
         throw new TRPCError({
           code: 'FORBIDDEN',

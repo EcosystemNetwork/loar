@@ -18,7 +18,7 @@ import { generateApiKey, hostedApiKeyPermissions, revokeLegacyHostedMcpKeys } fr
 import { db, firebaseAvailable } from '../lib/firebase';
 import { seal, unseal } from '../services/provider-keys/crypto';
 
-const ETH_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+const ACCOUNT_ID_RE = /^0x[0-9a-fA-F]{40}$/;
 
 /**
  * Constant-time service-key comparison.
@@ -133,7 +133,7 @@ async function saveCachedKey(input: {
 export const mcpGatewayRoutes = new Hono();
 
 const mintInputSchema = z.object({
-  walletAddress: z.string().regex(ETH_ADDRESS_RE, 'Invalid Ethereum address'),
+  walletAddress: z.string().regex(ACCOUNT_ID_RE, 'Invalid account ID'),
   /** OAuth scope string. `mcp` is the default creative set. `mcp_privileged` adds payments and listings. */
   scope: z.string().max(200).optional(),
 });

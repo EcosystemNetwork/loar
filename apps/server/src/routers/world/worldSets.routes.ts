@@ -14,7 +14,7 @@ import { TRPCError } from '@trpc/server';
 import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { assertUniverseReadable } from '../../lib/universe-access';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 import { normalizeUniverseId } from '../../lib/universe-id';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 

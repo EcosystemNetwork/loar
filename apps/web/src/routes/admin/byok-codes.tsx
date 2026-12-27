@@ -60,7 +60,7 @@ function ByokCodesPage() {
           <Shield className="h-12 w-12 mx-auto text-red-400" />
           <h2 className="text-xl font-bold">Unauthorized</h2>
           <p className="text-muted-foreground text-sm">
-            Your wallet is not in the admin allowlist.
+            Your account is not in the admin allowlist.
           </p>
         </div>
       </div>

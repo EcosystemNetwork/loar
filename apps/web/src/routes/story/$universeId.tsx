@@ -1,12 +1,10 @@
 /**
  * /story/:universeId: talk to a universe's characters, or branch its story.
- * Shown only while the admin's AI showrunner switch is on, behind the same
- * token gate as the player.
+ * Shown only while the admin's AI showrunner switch is on.
  */
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
-import { TokenGateGuard } from '@/components/governance/TokenGateGuard';
 import { BranchStory } from '@/components/story/BranchStory';
 import { CharacterChat } from '@/components/story/CharacterChat';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -24,9 +22,7 @@ function StoryPage() {
   const { universeId } = Route.useParams();
   return (
     <main className="mx-auto min-h-screen max-w-5xl px-4 py-8">
-      <TokenGateGuard universeId={universeId} target="play">
-        <Story key={universeId} universeId={universeId} />
-      </TokenGateGuard>
+      <Story key={universeId} universeId={universeId} />
     </main>
   );
 }

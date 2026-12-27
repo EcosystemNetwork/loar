@@ -20,7 +20,7 @@ info = sandbox.access()
 print(info["level"], info["license"]["summary"])
 
 # Assets are withheld until you accept the terms. Accepting binds your
-# wallet, so only do it for terms you have read and agreed to.
+# account, so only do it for terms you have read and agreed to.
 lic = info["license"]
 if lic["acceptRequired"] and not lic["accepted"]:
     sandbox.accept_terms(lic["termsId"])
@@ -51,23 +51,11 @@ print(sub["status"])               # sandbox reviews instantly
 
 Submission fields use the API's names (`entityId`, `proposedEntity`, `referenceSlot`, …), so they match the guide and the `SubmitInput` type.
 
-## Licenses and royalties
+## Licenses
 
 ```python
-offers = sandbox.offers()
-paid = next(o for o in offers if o["priceWei"] != "0")
-# Real universes: pay paid["priceWei"] to paid["payoutAddress"] first.
-# The sandbox accepts any well-formed hash; never send money to it.
-sandbox.buy_license(paid["id"], tx_hash="0x" + "ab" * 32)
-
-sandbox.report_royalty(
-    period_start="2026-10-01T00:00:00Z",
-    period_end="2026-11-01T00:00:00Z",
-    gross_revenue="1200.00",
-    currency="USD",
-    amount_wei="1000",
-    tx_hash="0x" + "cd" * 32,
-)
+offers = sandbox.offers()  # offers are free
+sandbox.buy_license(offers[0]["id"])
 ```
 
 ## Webhooks

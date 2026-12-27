@@ -1,12 +1,12 @@
 /**
  * Interactive "choose your path" video player for a universe. Loads the
- * story graph from the universe contract, plays each node's video (HLS when
+ * story graph, plays each node's video (HLS when
  * available), shows choice buttons at the end of a clip, and records the
  * viewer's session and choices on the server for branch analytics.
  */
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useUniverseBlockchain } from '../../hooks/useUniverseBlockchain';
+import { useUniverseGraph } from '../../hooks/useUniverseGraph';
 import { trpc } from '../../utils/trpc';
 import { ChoiceOverlay } from './ChoiceOverlay';
 import { PlayerControls } from './PlayerControls';
@@ -39,17 +39,7 @@ export function BranchingPlayer({ universeId }: { universeId: string }) {
   const [srcIndex, setSrcIndex] = useState(0);
   const [hasError, setHasError] = useState(false);
 
-  // Get the full graph from the blockchain — universeId IS the contract address
-  const {
-    graphData: fullGraph,
-    isError: isGraphError,
-    graphErrorReason,
-    refetchFullGraph,
-  } = useUniverseBlockchain({
-    universeId,
-    contractAddress: universeId.startsWith('0x') ? universeId : undefined,
-    isBlockchainUniverse: universeId.startsWith('0x'),
-  });
+  const { graphData: fullGraph, isError: isGraphError, refetch } = useUniverseGraph(universeId);
 
   // Session management
   const startSession = useMutation(trpc.player.startSession.mutationOptions());
@@ -69,7 +59,7 @@ export function BranchingPlayer({ universeId }: { universeId: string }) {
       for (let i = 0; i < data.nodeIds.length; i++) {
         const id = Number(data.nodeIds[i]);
 
-        // Resolve media URL: prefer resolved URLs from indexer, fall back to contentHash
+        // Resolve media URL: older nodes can carry a bare content hash instead
         const resolvedUrl = data.urls?.[i] || '';
         const contentHash = data.contentHashes?.[i] || '';
         const mediaUrl = resolvedUrl && !isBytes32Hash(resolvedUrl) ? resolvedUrl : '';
@@ -142,7 +132,7 @@ export function BranchingPlayer({ universeId }: { universeId: string }) {
   });
 
   // Prefer the HLS master playlist when the transcoder has finished for this
-  // node; otherwise fall back to the progressive mediaUrl from the chain.
+  // node; otherwise fall back to the progressive mediaUrl.
   const sourceUrl = useMemo(() => {
     const hash = String(currentNode?.contentHash || '')
       .replace(/^0x/, '')
@@ -309,11 +299,7 @@ export function BranchingPlayer({ universeId }: { universeId: string }) {
 
   const isLeaf = currentNode?.nextIds.length === 0;
 
-  // On-chain graph fetch failed — before this, a universe over
-  // getFullGraph()'s 500-node cap (or whose contract predates the
-  // getGraphPage() pagination fallback) would land here with an empty
-  // nodeMap and just... show a black screen with no video and no
-  // explanation. Surface it instead of silently falling through.
+  // Without this a failed load is just a black screen.
   if (isGraphError) {
     return (
       <div className="relative w-full h-screen bg-black flex items-center justify-center">
@@ -323,19 +309,15 @@ export function BranchingPlayer({ universeId }: { universeId: string }) {
             Couldn&apos;t load this story
           </h3>
           <p className="text-sm text-muted-foreground mb-5">
-            {graphErrorReason === 'pagination-unsupported'
-              ? "This universe's story graph is too large for its deployed contract to serve, and it doesn't support the newer paginated reader either."
-              : 'The on-chain data provider returned an error — this is usually transient.'}
+            Something went wrong on our side. Try again in a moment.
           </p>
           <div className="flex items-center justify-center gap-3">
-            {graphErrorReason !== 'pagination-unsupported' && (
-              <button
-                onClick={() => refetchFullGraph()}
-                className="px-5 py-2.5 bg-primary hover:bg-primary/90 rounded-xl text-primary-foreground font-medium transition-colors"
-              >
-                Retry
-              </button>
-            )}
+            <button
+              onClick={() => refetch()}
+              className="px-5 py-2.5 bg-primary hover:bg-primary/90 rounded-xl text-primary-foreground font-medium transition-colors"
+            >
+              Retry
+            </button>
             <Link
               to="/universe/$id/watch"
               params={{ id: universeId }}

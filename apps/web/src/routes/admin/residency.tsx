@@ -79,7 +79,7 @@ function AdminResidencyPage() {
         <div>
           <p className="font-medium">Admin only</p>
           <p className="text-sm text-muted-foreground">
-            Your wallet ({address}) is not on the ADMIN_ADDRESSES allowlist.
+            Your account ({address}) is not on the ADMIN_ADDRESSES allowlist.
           </p>
         </div>
       </div>

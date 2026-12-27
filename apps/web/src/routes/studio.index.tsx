@@ -1,7 +1,7 @@
 /**
  * Studio — Producer command center.
  *
- * The creator hub. Lists universes the connected wallet created, with quick
+ * The creator hub. Lists universes the signed-in account created, with quick
  * entry points into the editor, access settings, analytics, and the public
  * watch page — then every pro tool (Canvas, Notebook, Voice Studio, editors,
  * growth tools) grouped by job. Global nav links here instead of listing
@@ -10,19 +10,12 @@
 
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
 import { trpcClient } from '@/utils/trpc';
 import { useWalletAuth, awaitSessionValidation } from '@/lib/wallet-auth';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { SmartImage } from '@/components/SmartImage';
-import {
-  ponderGql,
-  ponderQueryDefaults,
-  type Universe as PonderUniverse,
-  type Token as PonderToken,
-} from '@/utils/ponder-api';
 import type { FirestoreUniverse } from '@/types/firestore';
 import { visibleStudioToolGroups } from '@/lib/navLinks';
 import { EmptyState } from '@/components/states';
@@ -34,7 +27,6 @@ import {
   Film,
   Loader2,
   Wand2,
-  Coins,
   Layers,
   GitBranch,
   Sparkles,
@@ -55,10 +47,7 @@ import {
   Megaphone,
   Library,
   ShoppingBag,
-  Tv,
-  Building2,
   Bot,
-  DollarSign,
   ArrowRight,
 } from 'lucide-react';
 
@@ -73,11 +62,7 @@ export const Route = createFileRoute('/studio/')({
   component: StudioPage,
 });
 
-type StudioUniverse = FirestoreUniverse & {
-  nodeCount?: number;
-  tokenSymbol?: string;
-  tokenAddress?: string;
-};
+type StudioUniverse = FirestoreUniverse & { nodeCount?: number | null };
 
 function StudioPage() {
   const { address, isAuthenticated, isAuthenticating } = useWalletAuth();
@@ -88,7 +73,7 @@ function StudioPage() {
     queryFn: () =>
       trpcClient.universes.getByCreator
         .query({ creator: address! })
-        .then((r: any) => (r?.data ?? r) as FirestoreUniverse[]),
+        .then((r: any) => (r?.data ?? r) as StudioUniverse[]),
     enabled: !!address && isAuthenticated,
     staleTime: 15_000,
   });
@@ -107,48 +92,7 @@ function StudioPage() {
   });
   const buildableList = ((buildable as any)?.data ?? buildable ?? []) as BuildableUniverse[];
 
-  const ids = useMemo(() => (mine || []).map((u) => u.id.toLowerCase()), [mine]);
-
-  const { data: ponderUniverses } = useQuery({
-    queryKey: ['studio', 'ponder-enrich', ids.join(',')],
-    queryFn: () =>
-      ponderGql<{ universes: { items: PonderUniverse[] } }>(`{
-        universes(limit: 200) {
-          items { id nodeCount tokenAddress }
-        }
-      }`).then((d) => d.universes.items),
-    ...ponderQueryDefaults,
-    enabled: ids.length > 0,
-  });
-
-  const { data: tokens } = useQuery({
-    queryKey: ['studio', 'tokens', ids.join(',')],
-    queryFn: () =>
-      ponderGql<{ tokens: { items: PonderToken[] } }>(`{
-        tokens(limit: 500) {
-          items { id universeAddress symbol name imageURL }
-        }
-      }`).then((d) => d.tokens.items),
-    ...ponderQueryDefaults,
-    enabled: ids.length > 0,
-  });
-
-  const enriched: StudioUniverse[] = useMemo(() => {
-    const byId = new Map<string, PonderUniverse>();
-    (ponderUniverses || []).forEach((u) => byId.set(u.id.toLowerCase(), u));
-    const tokenById = new Map<string, PonderToken>();
-    (tokens || []).forEach((t) => tokenById.set(t.universeAddress.toLowerCase(), t));
-    return (mine || []).map((u) => {
-      const p = byId.get(u.id.toLowerCase());
-      const t = tokenById.get(u.id.toLowerCase());
-      return {
-        ...u,
-        nodeCount: p?.nodeCount ?? 0,
-        tokenSymbol: t?.symbol,
-        tokenAddress: t?.id || u.tokenAddress,
-      };
-    });
-  }, [mine, ponderUniverses, tokens]);
+  const universes = mine ?? [];
 
   if (isAuthenticating || (isAuthenticated && (isLoading || isLoadingBuildable))) {
     return (
@@ -160,10 +104,7 @@ function StudioPage() {
 
   if (!isAuthenticated) return null;
 
-  const totalEpisodes = enriched.reduce((sum, u) => sum + (u.nodeCount || 0), 0);
-  const tokenized = enriched.filter(
-    (u) => u.tokenAddress && u.tokenAddress !== '0x0000000000000000000000000000000000000000'
-  ).length;
+  const totalEpisodes = universes.reduce((sum, u) => sum + (u.nodeCount || 0), 0);
 
   return (
     <div className="min-h-screen bg-background">
@@ -189,11 +130,10 @@ function StudioPage() {
             </Button>
           </div>
 
-          {enriched.length > 0 && (
-            <div className="mt-6 grid grid-cols-3 gap-4 max-w-md">
-              <Stat label="Universes" value={enriched.length} icon={Layers} />
+          {universes.length > 0 && (
+            <div className="mt-6 grid grid-cols-2 gap-4 max-w-xs">
+              <Stat label="Universes" value={universes.length} icon={Layers} />
               <Stat label="Episodes" value={totalEpisodes} icon={Film} />
-              <Stat label="Tokenized" value={tokenized} icon={Coins} />
             </div>
           )}
         </div>
@@ -202,11 +142,11 @@ function StudioPage() {
       {/* ── Body ──────────────────────────────────────── */}
       <div className="max-w-[1440px] mx-auto px-4 md:px-8 py-8">
         <BuildableUniverses list={buildableList} />
-        {enriched.length === 0 ? (
+        {universes.length === 0 ? (
           <NoUniverses onCreate={() => navigate({ to: '/cinematicUniverseCreate' })} />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-            {enriched.map((u) => (
+            {universes.map((u) => (
               <StudioCard key={u.id} universe={u} />
             ))}
           </div>
@@ -225,11 +165,11 @@ type BuildableUniverse = {
   imageURL?: string;
   portrait_image_url?: string;
   isPrivate?: boolean;
-  roles?: Array<'creator' | 'safe_signer' | 'team_member'>;
+  roles?: Array<'creator' | 'team_member'>;
 };
 
 /**
- * Universes the caller can author into — creator, Safe multi-sig signer, or
+ * Universes the caller can author into — creator or
  * team member. Relocated here from the old `/create` hub. Each tile jumps
  * into the generation console scoped to that wiki.
  *
@@ -243,7 +183,6 @@ function BuildableUniverses({ list }: { list: BuildableUniverse[] }) {
   const roleLabel = (roles: string[] | undefined): string | null => {
     if (!roles || roles.length === 0) return null;
     if (roles.includes('creator')) return null;
-    if (roles.includes('safe_signer')) return 'Multi-sig';
     if (roles.includes('team_member')) return 'Team';
     return null;
   };
@@ -359,8 +298,6 @@ function Stat({
 function StudioCard({ universe: u }: { universe: StudioUniverse }) {
   const cover = u.image_url || u.imageURL;
   const title = u.name || `Universe ${u.id.slice(0, 8)}`;
-  const hasToken =
-    u.tokenAddress && u.tokenAddress !== '0x0000000000000000000000000000000000000000';
 
   return (
     <Card className="overflow-hidden group bg-white/[0.02] border-white/5 hover:border-primary/40 transition-all">
@@ -384,11 +321,6 @@ function StudioCard({ universe: u }: { universe: StudioUniverse }) {
               {(u.nodeCount ?? 0) > 0 && (
                 <Badge className="bg-green-500/90 text-white text-[10px] border-0">
                   {u.nodeCount} EP
-                </Badge>
-              )}
-              {u.tokenSymbol && (
-                <Badge className="bg-primary/90 text-white text-[10px] border-0">
-                  ${u.tokenSymbol}
                 </Badge>
               )}
             </div>
@@ -432,22 +364,6 @@ function StudioCard({ universe: u }: { universe: StudioUniverse }) {
           </Button>
         </div>
       </div>
-
-      {hasToken && (
-        <Link
-          to="/tokens/$address"
-          params={{ address: u.tokenAddress! }}
-          className="block border-t border-white/5 px-4 py-2 text-[11px] text-muted-foreground hover:text-primary transition-colors flex items-center justify-between"
-        >
-          <span className="flex items-center gap-1.5">
-            <Coins className="h-3 w-3" />
-            Token page
-          </span>
-          <span className="font-mono">
-            {u.tokenAddress!.slice(0, 6)}…{u.tokenAddress!.slice(-4)}
-          </span>
-        </Link>
-      )}
     </Card>
   );
 }
@@ -457,7 +373,7 @@ function NoUniverses({ onCreate }: { onCreate: () => void }) {
     <EmptyState
       icon={Plus}
       title="No universes yet"
-      description="Launch your first universe to unlock the timeline editor, token launchpad and revenue tools. The tools below work without one."
+      description="Launch your first universe to unlock the timeline editor and revenue tools. The tools below work without one."
       actions={
         <Button onClick={onCreate}>
           <Plus className="h-4 w-4 mr-2" />
@@ -486,10 +402,7 @@ const TOOL_ICONS: Record<string, React.ComponentType<{ className?: string }>> = 
   '/marketing': Megaphone,
   '/ad-reference': Library,
   '/sell': ShoppingBag,
-  '/adplacements': Tv,
-  '/brand/dashboard': Building2,
   '/agents': Bot,
-  '/arc': DollarSign,
 };
 
 /** Every pro tool, grouped by job. Replaces the old global "More" lab index. */

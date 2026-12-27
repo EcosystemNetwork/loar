@@ -31,7 +31,7 @@ import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { readFileSync } from 'fs';
 import { randomUUID } from 'crypto';
-import { keccak256, toBytes } from 'viem';
+import { hashText } from '../apps/server/src/lib/account-id';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
@@ -458,8 +458,8 @@ async function main() {
   for (const ep of EPISODES) {
     const nodeId = previousNodeId + 1;
     const docId = randomUUID();
-    const plotHash = keccak256(toBytes(ep.plot));
-    const contentHash = keccak256(toBytes(''));
+    const plotHash = hashText(ep.plot);
+    const contentHash = hashText('');
     await db.collection('offChainNodes').doc(docId).set({
       id: docId,
       universeId,

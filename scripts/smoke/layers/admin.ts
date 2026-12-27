@@ -17,7 +17,7 @@ import { check, type CheckResult } from '../reporter.ts';
 export interface AdminLayerInput {
   /** Regular authenticated JWT (from auth layer). */
   userToken: string;
-  /** Admin JWT if the smoke wallet is in ADMIN_ADDRESSES server-side. */
+  /** Admin JWT if the smoke account is in ADMIN_ADDRESSES server-side. */
   adminToken?: string;
 }
 
@@ -91,7 +91,7 @@ export async function runAdminLayer(
       await check('admin.getConfig as non-admin user → denied', async () => {
         try {
           await tRPCQuery<unknown>(cfg, 'admin.getConfig', null, input.userToken);
-          // If an arbitrary smoke wallet has admin rights something is wrong,
+          // If an arbitrary smoke account has admin rights something is wrong,
           // but don't fail the smoke — just note it so the operator sees.
           return 'caller IS admin — verify this is intentional';
         } catch (err) {

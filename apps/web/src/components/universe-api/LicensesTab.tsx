@@ -1,11 +1,11 @@
 /**
- * Paid licenses: the owner's standing offers for using the universe in a game,
- * who bought them, royalty reports, and the record of accepted terms.
+ * Free licenses: the owner's standing offers for using the universe in a game,
+ * who took them, and the record of accepted terms.
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Copy, Loader2, Pencil, Plus } from 'lucide-react';
+import { Loader2, Pencil, Plus } from 'lucide-react';
 import { trpc } from '@/utils/trpc';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,12 +24,9 @@ import {
   TermsEditor,
   UNIVERSE_API_KEY,
   errorMessage,
-  ethToWei,
   formatDate,
-  formatEth,
-  shortWallet,
+  shortAccount,
   termsSummary,
-  weiToEthInput,
   type Offer,
   type UsageTerms,
 } from './shared';
@@ -48,7 +45,6 @@ function OfferForm({
   const [title, setTitle] = useState(offer?.title ?? '');
   const [description, setDescription] = useState(offer?.description ?? '');
   const [dealType, setDealType] = useState<'LICENSE' | 'BUY'>(offer?.dealType ?? 'LICENSE');
-  const [price, setPrice] = useState(offer ? weiToEthInput(offer.priceWei) : '');
   const [days, setDays] = useState(String(offer?.durationDays ?? 365));
   const [terms, setTerms] = useState<UsageTerms>(offer?.terms ?? DEFAULT_LICENSE_TERMS);
   // Shared success path: refresh all Universe API queries and close the form.
@@ -77,18 +73,13 @@ function OfferForm({
       className="space-y-4 rounded-md border bg-muted/30 p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        const priceWei = ethToWei(price || '0');
-        if (priceWei === null) {
-          toast.error('Enter the price in ETH, like 0.05 (use 0 for a free license)');
-          return;
-        }
         // A perpetual license (BUY) has no end date, so no duration.
         const durationDays = dealType === 'BUY' ? null : Number(days);
         if (dealType === 'LICENSE' && (!Number.isInteger(durationDays) || durationDays! < 1)) {
           toast.error('Enter how many days the license lasts');
           return;
         }
-        const body = { title, description, dealType, priceWei, durationDays, terms };
+        const body = { title, description, dealType, priceWei: '0', durationDays, terms };
         if (offer) update.mutate({ universeId, offerId: offer.id, ...body });
         else create.mutate({ universeId, ...body });
       }}
@@ -130,19 +121,6 @@ function OfferForm({
             />
           </div>
         )}
-        <div className="space-y-1">
-          <Label htmlFor={`${idPrefix}-price`}>Price (ETH)</Label>
-          <Input
-            id={`${idPrefix}-price`}
-            inputMode="decimal"
-            placeholder="0.05"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">
-            0 makes it free. Paid to your wallet directly.
-          </p>
-        </div>
         <div className="space-y-1 sm:col-span-2">
           <Label htmlFor={`${idPrefix}-desc`}>Description (optional)</Label>
           <Textarea
@@ -155,12 +133,12 @@ function OfferForm({
         </div>
       </div>
       <div>
-        <p className="mb-2 text-sm font-medium">What a buyer may do with the IP</p>
+        <p className="mb-2 text-sm font-medium">What a studio may do with the IP</p>
         <TermsEditor value={terms} onChange={setTerms} idPrefix={idPrefix} />
       </div>
       {offer && (
         <p className="text-xs text-muted-foreground">
-          Changes apply to new buyers. Anyone who already bought keeps the terms they bought.
+          Changes apply to new licenses. Anyone who already has one keeps the terms they accepted.
         </p>
       )}
       <div className="flex justify-end gap-2">
@@ -176,14 +154,14 @@ function OfferForm({
   );
 }
 
-/** One offer with its price, terms and sales, plus edit and pause/resume. */
+/** One offer with its terms and how often it was taken, plus edit and pause/resume. */
 function OfferRow({ universeId, offer }: { universeId: string; offer: Offer }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const toggle = useMutation(
     trpc.universeApi.updateOffer.mutationOptions({
       onSuccess: (o) => {
-        toast.success(o.active ? 'Offer is on sale' : 'Offer paused');
+        toast.success(o.active ? 'Offer is available' : 'Offer paused');
         queryClient.invalidateQueries({ queryKey: UNIVERSE_API_KEY });
       },
       onError: (err) => toast.error(errorMessage(err)),
@@ -196,13 +174,15 @@ function OfferRow({ universeId, offer }: { universeId: string; offer: Offer }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{offer.title}</span>
             <Badge variant={offer.active ? 'default' : 'outline'}>
-              {offer.active ? 'On sale' : 'Paused'}
+              {offer.active ? 'Available' : 'Paused'}
             </Badge>
           </div>
           <p className="text-sm">
-            {offer.priceWei === '0' ? 'Free' : formatEth(offer.priceWei)} ·{' '}
-            {offer.dealType === 'BUY' ? 'perpetual' : `${offer.durationDays} days`} ·{' '}
-            {offer.totalSales} sold
+            {offer.priceWei === '0'
+              ? 'Free'
+              : 'Paid license, not available. Edit it to make it free'}{' '}
+            · {offer.dealType === 'BUY' ? 'perpetual' : `${offer.durationDays} days`} ·{' '}
+            {offer.totalSales} taken
           </p>
           <p className="text-xs text-muted-foreground">{termsSummary(offer.terms)}</p>
         </div>
@@ -231,30 +211,11 @@ function OfferRow({ universeId, offer }: { universeId: string; offer: Offer }) {
   );
 }
 
-/** Shortened transaction hash with a copy button, or a dash when nothing was paid on-chain. */
-function TxLink({ hash }: { hash: string | null }) {
-  if (!hash) return <span className="text-muted-foreground">—</span>;
-  return (
-    <span className="inline-flex items-center gap-1 font-mono text-xs" title={hash}>
-      {hash.slice(0, 10)}…
-      <button
-        type="button"
-        className="text-muted-foreground hover:text-foreground"
-        aria-label="Copy transaction hash"
-        onClick={() => navigator.clipboard.writeText(hash).then(() => toast.success('Copied'))}
-      >
-        <Copy className="h-3 w-3" />
-      </button>
-    </span>
-  );
-}
-
-/** Licenses tab: offers for sale, licenses sold, and royalty reports. */
+/** Licenses tab: free offers and who took them. */
 export function LicensesTab({ universeId }: { universeId: string }) {
   const [creating, setCreating] = useState(false);
   const offers = useQuery(trpc.universeApi.listOffers.queryOptions({ universeId }));
   const sales = useQuery(trpc.universeApi.listLicenses.queryOptions({ universeId }));
-  const royalties = useQuery(trpc.universeApi.listRoyaltyReports.queryOptions({ universeId }));
   // Sales store only the offer id; fall back to it if the offer isn't in the list.
   const offerTitle = (id: string) => offers.data?.find((o) => o.id === id)?.title ?? id;
 
@@ -265,8 +226,7 @@ export function LicensesTab({ universeId }: { universeId: string }) {
           <div>
             <h3 className="text-base font-semibold">Offers</h3>
             <p className="text-sm text-muted-foreground">
-              What a game studio can buy without asking you first. Payment goes straight to your
-              wallet on-chain.
+              Free licenses a game studio can take without asking you first.
             </p>
           </div>
           {!creating && (
@@ -294,7 +254,7 @@ export function LicensesTab({ universeId }: { universeId: string }) {
       </section>
 
       <section>
-        <h3 className="text-base font-semibold">Licenses sold</h3>
+        <h3 className="text-base font-semibold">Licenses given</h3>
         {!sales.data?.length ? (
           <p className="py-3 text-sm text-muted-foreground">None yet.</p>
         ) : (
@@ -302,75 +262,20 @@ export function LicensesTab({ universeId }: { universeId: string }) {
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground">
                 <tr>
-                  <th className="py-2 pr-3 font-medium">Buyer</th>
+                  <th className="py-2 pr-3 font-medium">Studio</th>
                   <th className="py-2 pr-3 font-medium">Offer</th>
-                  <th className="py-2 pr-3 font-medium">Paid</th>
                   <th className="py-2 pr-3 font-medium">Runs</th>
-                  <th className="py-2 font-medium">Payment</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {sales.data.map((d) => (
                   <tr key={d.id}>
                     <td className="py-2 pr-3 font-mono text-xs" title={d.buyer}>
-                      {shortWallet(d.buyer)}
+                      {shortAccount(d.buyer)}
                     </td>
                     <td className="py-2 pr-3">{offerTitle(d.offerId)}</td>
                     <td className="py-2 pr-3">
-                      {d.pricePaid === '0' ? 'Free' : formatEth(d.pricePaid)}
-                    </td>
-                    <td className="py-2 pr-3">
                       {formatDate(d.startTime)} → {d.endTime ? formatDate(d.endTime) : 'no end'}
-                    </td>
-                    <td className="py-2">
-                      <TxLink hash={d.txHash} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section>
-        <h3 className="text-base font-semibold">Royalty reports</h3>
-        <p className="text-sm text-muted-foreground">
-          Licensees with a royalty report each period and pay you on-chain. LOAR checks the payment
-          reached your wallet. It cannot check their reported revenue.
-        </p>
-        {!royalties.data?.length ? (
-          <p className="py-3 text-sm text-muted-foreground">None yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="py-2 pr-3 font-medium">Licensee</th>
-                  <th className="py-2 pr-3 font-medium">Period</th>
-                  <th className="py-2 pr-3 font-medium">Reported revenue</th>
-                  <th className="py-2 pr-3 font-medium">Royalty paid</th>
-                  <th className="py-2 font-medium">Payment</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {royalties.data.map((r) => (
-                  <tr key={r.id}>
-                    <td className="py-2 pr-3 font-mono text-xs" title={r.licensee}>
-                      {shortWallet(r.licensee)}
-                    </td>
-                    <td className="py-2 pr-3">
-                      {formatDate(r.periodStart)} → {formatDate(r.periodEnd)}
-                    </td>
-                    <td className="py-2 pr-3">
-                      {r.grossRevenue} {r.currency}{' '}
-                      <span className="text-xs text-muted-foreground">
-                        ({r.royaltyBps / 100}% owed)
-                      </span>
-                    </td>
-                    <td className="py-2 pr-3">{formatEth(r.amountWei)}</td>
-                    <td className="py-2">
-                      <TxLink hash={r.txHash} />
                     </td>
                   </tr>
                 ))}
@@ -404,7 +309,7 @@ export function RecordsTab({ universeId }: { universeId: string }) {
             <li key={`${a.wallet}-${a.termsId}`} className="space-y-1 py-3">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-mono" title={a.wallet}>
-                  {shortWallet(a.wallet)}
+                  {shortAccount(a.wallet)}
                 </span>
                 <Badge variant="outline">{a.basis}</Badge>
                 <span className="text-muted-foreground">accepted {formatDate(a.acceptedAt)}</span>

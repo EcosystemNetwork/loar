@@ -5,11 +5,11 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
-import { useWalletAccount } from '@/hooks/useWalletAccount';
+import { useWalletAuth } from '@/lib/wallet-auth';
 import { trpcClient } from '@/utils/trpc';
 
 export function useCanPublishCanon(universeId: string | undefined): boolean {
-  const { address } = useWalletAccount();
+  const { address } = useWalletAuth();
   const { isAdmin, isLoading } = useIsUniverseAdmin(universeId);
   const { data } = useQuery({
     queryKey: ['universe-membership', universeId, address],

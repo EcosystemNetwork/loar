@@ -7,8 +7,7 @@
  *     sample models, so engine import code can be tested end to end.
  *   - Submissions are reviewed instantly: approved, or rejected when the title
  *     contains "reject". Canon never changes.
- *   - License offers are simulated: any well-formed txHash is accepted and no
- *     chain is checked. Nothing is ever paid. Royalty reports likewise.
+ *   - License offers are free, like real ones.
  *   - Uploads are checked and hashed but not stored.
  *   - Webhooks work as normal, so receivers can be tested with real deliveries.
  *
@@ -32,14 +31,7 @@ import {
 } from './access';
 import { UniverseApiError } from './errors';
 import { grantView } from './grants';
-import {
-  dealView,
-  offerView,
-  royaltyView,
-  validateRoyaltyReport,
-  type OfferView,
-  type RoyaltyReportInput,
-} from './licensing';
+import { dealView, offerView, royaltyView, type OfferView } from './licensing';
 import { buildManifest, toManifestEntity, isEntityVisible } from './manifest';
 import {
   MAX_INLINE_BYTES,
@@ -234,7 +226,7 @@ const OFFER_DOCS: Array<{ id: string; data: Record<string, unknown> }> = [
     data: {
       universeId: SANDBOX_UNIVERSE_ID,
       title: 'Evaluation license (free, sandbox)',
-      description: 'Free 30-day license. Buy it with no txHash.',
+      description: 'Free 30-day license.',
       dealType: 'LICENSE',
       priceWei: '0',
       durationDays: 30,
@@ -252,9 +244,9 @@ const OFFER_DOCS: Array<{ id: string; data: Record<string, unknown> }> = [
       universeId: SANDBOX_UNIVERSE_ID,
       title: 'Indie commercial license (simulated, sandbox)',
       description:
-        'Simulated paid license with a 5% royalty, for testing purchase and royalty code. Do not pay: send any well-formed txHash.',
+        'Free license whose terms allow commercial use with a 5% royalty, for testing how your code reads terms.',
       dealType: 'LICENSE',
-      priceWei: '10000000000000000',
+      priceWei: '0',
       durationDays: 365,
       terms: {
         ...SANDBOX_GRANT_TERMS,
@@ -529,16 +521,9 @@ export async function sandboxWithdraw(user: Caller, submissionId: string) {
 
 // ── Licenses and royalties ────────────────────────────────────────────
 
-export async function sandboxBuyLicense(user: Caller, input: { offerId: string; txHash?: string }) {
+export async function sandboxBuyLicense(user: Caller, input: { offerId: string }) {
   const offer = OFFER_DOCS.find((o) => o.id === input.offerId);
   if (!offer) throw new UniverseApiError('NOT_FOUND', 'Offer not found');
-  const priced = String(offer.data.priceWei) !== '0';
-  if (priced && !input.txHash) {
-    throw new UniverseApiError(
-      'BAD_REQUEST',
-      'This offer has a price: send a txHash. In the sandbox any well-formed 0x… hash works; do not pay.'
-    );
-  }
   const now = new Date();
   const days = offer.data.durationDays as number | null;
   const doc = {
@@ -546,8 +531,8 @@ export async function sandboxBuyLicense(user: Caller, input: { offerId: string; 
     offerId: offer.id,
     buyerUid: callerId(user),
     dealType: offer.data.dealType,
-    pricePaid: priced ? String(offer.data.priceWei) : '0',
-    txHash: input.txHash ?? null,
+    pricePaid: '0',
+    txHash: null,
     terms: offer.data.terms,
     startTime: now,
     endTime: days ? new Date(now.getTime() + days * DAY_MS) : null,
@@ -567,36 +552,6 @@ export async function sandboxListLicenses(user: Caller) {
   return snap.docs
     .map((d) => dealView(d.id, d.data()))
     .sort((a, b) => (b.startTime ?? '').localeCompare(a.startTime ?? ''));
-}
-
-export async function sandboxReportRoyalty(args: {
-  licensee: Caller;
-  basis: string;
-  royaltyBps: number;
-  input: RoyaltyReportInput;
-}) {
-  validateRoyaltyReport(args.input);
-  const now = new Date();
-  const doc = {
-    universeId: SANDBOX_UNIVERSE_ID,
-    licensee: callerId(args.licensee),
-    basis: args.basis,
-    royaltyBps: args.royaltyBps,
-    periodStart: new Date(args.input.periodStart),
-    periodEnd: new Date(args.input.periodEnd),
-    grossRevenue: args.input.grossRevenue,
-    currency: args.input.currency,
-    amountWei: args.input.amountWei,
-    txHash: args.input.txHash,
-    notes: args.input.notes ?? null,
-    simulated: true,
-    createdAt: now,
-    expiresAt: expiry(now),
-  };
-  const ref = await royaltiesCol().add(doc);
-  const report = royaltyView(ref.id, doc);
-  emitUniverseEvent(SANDBOX_UNIVERSE_ID, 'royalty.reported', report, report.licensee);
-  return report;
 }
 
 export async function sandboxListRoyalties(user: Caller) {

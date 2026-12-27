@@ -12,7 +12,6 @@ import {
   Crown,
   Gavel,
   ShoppingBag,
-  Megaphone,
   FileText,
   Loader2,
   CheckCircle,
@@ -30,8 +29,8 @@ import {
 } from '@/components/ui/select';
 import { useCreateListing } from '@/hooks/useListings';
 import { useWalletAuth } from '@/lib/wallet-auth';
+import { formatListingPrice, productTypeLabel } from '@/lib/listings';
 import { toast } from 'sonner';
-import { useVocab } from '@/hooks/use-vocab';
 import { requireSignIn, SignInPrompt } from '@/components/SignInPrompt';
 
 export const Route = createFileRoute('/sell/new')({
@@ -104,12 +103,6 @@ const PRODUCT_TYPES = [
     icon: <ShoppingBag className="w-6 h-6" />,
   },
   {
-    value: 'SPONSORED_SLOT',
-    label: 'Sponsored Slot',
-    description: 'Ad placement inventory',
-    icon: <Megaphone className="w-6 h-6" />,
-  },
-  {
     value: 'IP_LICENSE',
     label: 'IP License',
     description: 'Commercial rights to your IP',
@@ -124,7 +117,6 @@ interface FormData {
   title: string;
   description: string;
   price: string;
-  currency: 'ETH' | 'LOAR' | 'CREDITS' | 'USD';
   supply: string;
   rightsLane: 'fan' | 'original' | 'licensed';
   royaltyBps: string;
@@ -144,8 +136,6 @@ const STEP_LABELS: Record<Step, string> = {
 function CreateListingPage() {
   const navigate = useNavigate();
   const { isConnected, isAuthenticated, isAuthenticating } = useWalletAuth();
-  const isAutoConnecting = false; // Circle DCW session hydration is synchronous
-  const v = useVocab();
   const create = useCreateListing();
   const prefill = Route.useSearch();
   const prefillType = PRODUCT_TYPES.some((t) => t.value === prefill.productType)
@@ -164,7 +154,6 @@ function CreateListingPage() {
     title: prefill.title ?? '',
     description: (prefill.description ?? '').slice(0, 2000),
     price: '0',
-    currency: 'ETH',
     supply: '0',
     rightsLane: 'original',
     royaltyBps: '500',
@@ -173,7 +162,7 @@ function CreateListingPage() {
     universeId: prefill.universeId ?? '',
   });
 
-  if (isAuthenticating || isAutoConnecting) {
+  if (isAuthenticating) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -219,8 +208,8 @@ function CreateListingPage() {
         productType: form.productType as any,
         title: form.title,
         description: form.description,
-        price: form.price,
-        currency: form.currency as any,
+        price: String(Math.max(0, Math.floor(Number(form.price) || 0))),
+        currency: 'CREDITS',
         supply: parseInt(form.supply) || 0,
         rightsLane: form.rightsLane,
         royaltyBps: parseInt(form.royaltyBps) || 500,
@@ -235,14 +224,6 @@ function CreateListingPage() {
     } catch (e: any) {
       toast.error(e?.message ?? 'Failed to create listing');
     }
-  }
-
-  if (isAutoConnecting) {
-    return (
-      <div className="h-full flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
   }
 
   if (!isConnected) {
@@ -366,33 +347,17 @@ function CreateListingPage() {
         {step === 'pricing' && (
           <div className="space-y-4">
             <h2 className="text-lg font-bold mb-4">Set your price</h2>
-            <div className="flex gap-3">
-              <div className="flex-1 space-y-2">
-                <Label htmlFor="price">Price</Label>
-                <Input
-                  id="price"
-                  type="number"
-                  min="0"
-                  step="0.001"
-                  placeholder="0"
-                  value={form.price}
-                  onChange={(e) => update('price', e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Currency</Label>
-                <Select value={form.currency} onValueChange={(v) => update('currency', v)}>
-                  <SelectTrigger className="w-28">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ETH">ETH</SelectItem>
-                    <SelectItem value="LOAR">LOAR</SelectItem>
-                    <SelectItem value="CREDITS">Credits</SelectItem>
-                    <SelectItem value="USD">USD</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="price">Price in credits (0 = free)</Label>
+              <Input
+                id="price"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="0"
+                value={form.price}
+                onChange={(e) => update('price', e.target.value)}
+              />
             </div>
 
             <div className="space-y-2">
@@ -408,7 +373,7 @@ function CreateListingPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="royalty">{v('royalty')} (basis points, 500 = 5%)</Label>
+              <Label htmlFor="royalty">Revenue share (basis points, 500 = 5%)</Label>
               <Input
                 id="royalty"
                 type="number"
@@ -446,13 +411,13 @@ function CreateListingPage() {
 
             {/* Summary */}
             <div className="rounded-xl border p-4 space-y-2 text-sm">
-              <SummaryRow label="Type" value={form.productType.replace(/_/g, ' ')} />
+              <SummaryRow label="Type" value={productTypeLabel(form.productType)} />
               <SummaryRow label="Title" value={form.title} />
-              <SummaryRow label="Price" value={`${form.price || '0'} ${form.currency}`} />
+              <SummaryRow label="Price" value={formatListingPrice(form.price, 'CREDITS')} />
               <SummaryRow label="Supply" value={form.supply === '0' ? 'Unlimited' : form.supply} />
               <SummaryRow label="Rights" value={form.rightsLane} />
               <SummaryRow
-                label={v('royalty')}
+                label="Revenue share"
                 value={`${(parseInt(form.royaltyBps) / 100).toFixed(1)}%`}
               />
             </div>

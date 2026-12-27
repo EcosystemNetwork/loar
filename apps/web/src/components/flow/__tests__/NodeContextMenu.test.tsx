@@ -37,20 +37,11 @@ function setup(over: Partial<React.ComponentProps<typeof NodeContextMenu>> = {})
     onAssignToArc: vi.fn(),
     onCreateArc: vi.fn(),
     onPlay: vi.fn(),
-    onMarkForSwap: vi.fn(),
-    onSwapWithMarked: vi.fn(),
-    onClearSwapMark: vi.fn(),
   };
   const props: React.ComponentProps<typeof NodeContextMenu> = {
     state: { visible: true, x: 10, y: 10, nodeId: 'blockchain-node-5' },
     node: node(),
     arcs: [],
-    universeId: '0xuni',
-    chainId: 8453,
-    isOnChain: true,
-    swapMarkNodeId: null,
-    swapMarkLabel: null,
-    isSwapping: false,
     ...h,
     ...over,
   };
@@ -63,7 +54,6 @@ beforeEach(() => {
     value: { writeText: vi.fn(() => Promise.resolve()) },
     configurable: true,
   });
-  vi.spyOn(window, 'open').mockImplementation(() => null);
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -92,12 +82,6 @@ function defaultProps(): React.ComponentProps<typeof NodeContextMenu> {
     state: { visible: true, x: 10, y: 10, nodeId: 'blockchain-node-5' },
     node: node(),
     arcs: [],
-    universeId: '0xuni',
-    chainId: 8453,
-    isOnChain: true,
-    swapMarkNodeId: null,
-    swapMarkLabel: null,
-    isSwapping: false,
     onClose: vi.fn(),
     onEdit: vi.fn(),
     onDuplicate: vi.fn(),
@@ -107,9 +91,6 @@ function defaultProps(): React.ComponentProps<typeof NodeContextMenu> {
     onAssignToArc: vi.fn(),
     onCreateArc: vi.fn(),
     onPlay: vi.fn(),
-    onMarkForSwap: vi.fn(),
-    onSwapWithMarked: vi.fn(),
-    onClearSwapMark: vi.fn(),
   };
 }
 
@@ -177,79 +158,6 @@ describe('NodeContextMenu — canon toggle label', () => {
   });
 });
 
-describe('NodeContextMenu — swap section respects isOnChain, not just blockchainNodeId', () => {
-  // Regression: `blockchainNodeId` is set on every scene node regardless of
-  // data source (on-chain, off-chain/fun-mode, or Solana) — see
-  // timelineFlowGraph.ts's buildSceneFlowGraph. Gating swap/View-On-Chain on
-  // that field alone made them reachable (and broken, since swap always
-  // issues an EVM contract write) for an off-chain or Solana universe.
-  it('"Mark for Swap" is absent when isOnChain is false, even with a blockchainNodeId set', () => {
-    setup({ isOnChain: false });
-    expect(screen.queryByRole('button', { name: /Mark for Swap/i })).not.toBeInTheDocument();
-  });
-
-  it('"View On-Chain" is absent when isOnChain is false, even for a blockchain-node-* id', () => {
-    setup({ isOnChain: false });
-    expect(screen.queryByRole('button', { name: /View On-Chain/i })).not.toBeInTheDocument();
-  });
-
-  it('"Copy Node ID" still works when isOnChain is false — it is generically useful, not EVM-specific', async () => {
-    const u = userEvent.setup();
-    const writeText = vi.fn(() => Promise.resolve());
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    setup({ isOnChain: false });
-    await u.click(screen.getByRole('button', { name: /Copy Node ID/i }));
-    expect(writeText).toHaveBeenCalledWith('5');
-  });
-});
-
-describe('NodeContextMenu — swap section (on-chain only)', () => {
-  it('is absent for a draft node (no blockchainNodeId)', () => {
-    setup({ node: node({ id: 'draft-x', blockchainNodeId: undefined }) });
-    expect(screen.queryByRole('button', { name: /Swap/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Mark for Swap/i })).not.toBeInTheDocument();
-  });
-
-  it('default state offers "Mark for Swap"', async () => {
-    const u = userEvent.setup();
-    const h = setup();
-    await u.click(screen.getByRole('button', { name: /Mark for Swap/i }));
-    expect(h.onMarkForSwap).toHaveBeenCalledWith('blockchain-node-5');
-  });
-
-  it('this node is the marked one → "Clear Swap Mark"', async () => {
-    const u = userEvent.setup();
-    const h = setup({ swapMarkNodeId: 'blockchain-node-5' });
-    await u.click(screen.getByRole('button', { name: /Clear Swap Mark/i }));
-    expect(h.onClearSwapMark).toHaveBeenCalledOnce();
-  });
-
-  it('another node is marked → "Swap with <label>", disabled while swapping', () => {
-    const { rerender } = render(
-      <NodeContextMenu
-        {...({
-          ...defaultProps(),
-          swapMarkNodeId: 'blockchain-node-9',
-          swapMarkLabel: 'Scene 9',
-        } as any)}
-      />
-    );
-    expect(screen.getByRole('button', { name: /Swap with Scene 9/i })).toBeEnabled();
-
-    rerender(
-      <NodeContextMenu
-        {...({
-          ...defaultProps(),
-          swapMarkNodeId: 'blockchain-node-9',
-          swapMarkLabel: 'Scene 9',
-          isSwapping: true,
-        } as any)}
-      />
-    );
-    expect(screen.getByRole('button', { name: /Swapping/i })).toBeDisabled();
-  });
-});
-
 describe('NodeContextMenu — arcs', () => {
   const arcs: ArcDefinition[] = [
     { id: 'a1', name: 'Prologue', color: '#f00', nodeIds: [] },
@@ -270,19 +178,7 @@ describe('NodeContextMenu — arcs', () => {
   });
 });
 
-describe('NodeContextMenu — on-chain utilities', () => {
-  it('"View On-Chain" only for a blockchain-node-* id; opens a new tab', async () => {
-    const u = userEvent.setup();
-    setup();
-    await u.click(screen.getByRole('button', { name: /View On-Chain/i }));
-    expect(window.open).toHaveBeenCalledWith(expect.stringContaining('0xuni'), '_blank');
-  });
-
-  it('"View On-Chain" absent for an off-chain id', () => {
-    setup({ node: node({ id: 'draft-x', blockchainNodeId: undefined }) });
-    expect(screen.queryByRole('button', { name: /View On-Chain/i })).not.toBeInTheDocument();
-  });
-
+describe('NodeContextMenu — utilities', () => {
   it('"Copy Node ID" writes the blockchainNodeId to the clipboard', async () => {
     const u = userEvent.setup();
     // userEvent.setup() installs its own navigator.clipboard stub — override

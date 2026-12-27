@@ -2,11 +2,11 @@
  * tRPC context factory -- extracts the authenticated user (if any) from the
  * incoming request headers/cookies and makes it available to all tRPC procedures.
  *
- * Supports SIWE JWT (httpOnly cookie or Bearer header) and API key auth.
+ * Supports session tokens (httpOnly cookie or Bearer header) and API key auth.
  */
 import type { Context as HonoContext } from 'hono';
 import { getCookie } from 'hono/cookie';
-import { getAddress } from 'viem';
+import { checksumAccountId } from './account-id';
 import { verifyAuth, type AuthUser } from './auth';
 import { getClientKey } from '../middleware/rate-limit';
 
@@ -22,7 +22,7 @@ export async function createContext({ context }: CreateContextOptions) {
   // Normalize addresses to checksummed format for consistent comparisons
   if (user?.address) {
     try {
-      user.address = getAddress(user.address);
+      user.address = checksumAccountId(user.address);
       user.uid = user.address.toLowerCase();
     } catch {
       // Invalid address — leave as-is

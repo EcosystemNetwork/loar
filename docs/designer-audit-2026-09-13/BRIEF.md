@@ -1,5 +1,7 @@
 # LOAR.FUN — Designer Issue Brief
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 **Date:** 2026-09-13
 **Scope:** Live product at https://loar.fun (logged-out, desktop 1440 and mobile 390)
 **Goal:** Give design a punch list they can work, not a vibe dump.

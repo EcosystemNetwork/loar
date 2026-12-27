@@ -72,24 +72,3 @@ export function selectedVideoScenesInFlowOrder(
 export function nodeDisplayTitle(n: Node<TimelineNodeData>): string {
   return n.data.label || n.data.displayName || `Event ${n.data.eventId || n.id}`;
 }
-
-/**
- * Whether the current selection is exactly two distinct on-chain nodes — the
- * precondition for an on-chain content swap.
- */
-export function canSwapOnChain(
-  nodes: Node<TimelineNodeData>[],
-  selectedNodeIds: ReadonlySet<string>
-): boolean {
-  if (selectedNodeIds.size !== 2) return false;
-  const [a, b] = [...selectedNodeIds];
-  const nodeA = nodes.find((n) => n.id === a);
-  const nodeB = nodes.find((n) => n.id === b);
-  return (
-    !!nodeA &&
-    !!nodeB &&
-    nodeA.data.blockchainNodeId !== undefined &&
-    nodeB.data.blockchainNodeId !== undefined &&
-    nodeA.data.blockchainNodeId !== nodeB.data.blockchainNodeId
-  );
-}

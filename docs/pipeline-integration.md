@@ -4,7 +4,7 @@ LOAR is the canon wiki and generation studio at [loar.fun](https://loar.fun). Th
 
 One channel is one universe: ancient technology, what-if history, historical mysteries, ancient mythology. The bot creates that universe, fills it with canon, asks LOAR to compile each scene, generates the media itself (or optionally asks LOAR to), then writes the files back so the next episode inherits them.
 
-The new surface is the `pipeline` tRPC router. It does not mint a token, deploy a contract, or change the web app. Browser sessions keep working. A key that does not have the `pipeline.studio` scope cannot call it.
+The new surface is the `pipeline` tRPC router. It does not change the web app. Browser sessions keep working. A key that does not have the `pipeline.studio` scope cannot call it.
 
 ## How consistency actually works
 
@@ -34,13 +34,13 @@ Those pieces already existed. The pipeline compiler calls them instead of invent
 
 Media bytes are not copied into Firestore. The pipeline keeps an `https` URL (its own bucket, or a URL LOAR returned). When LOAR itself generates, the existing storage stack rehosts ephemeral provider URLs onto Pinata (IPFS), Lighthouse (Filecoin), or Firebase. Registering an asset through this API does not pin it and does not put it on the public gallery (`visibility: unlisted`).
 
-Studio universes are `chainNamespace: "offchain"`, `universeType: "fun"`, and `isPrivate: true`. They have no token and no governance contract. The public homepage hides them. The wallet that owns the API key can still open `/universe/<id>` while signed in. The same procedures also work on an on-chain universe that key's wallet already administers.
+Studio universes are `chainNamespace: "offchain"`, `universeType: "fun"`, and `isPrivate: true`. The public homepage hides them. The account that owns the API key can still open `/universe/<id>` while signed in. The same procedures also work on any universe that key's account already administers.
 
 Episodes created here stay drafts (`isCanon: false`) so they do not join the public episode rail. The timeline nodes inside the universe are marked canon, which only means "this is the main path of this private show," not "publish to the homepage."
 
 ## Auth
 
-Mint a key while signed in as the wallet that should own the channels:
+Create a key while signed in as the account that should own the channels:
 
 [loar.fun/settings/api-keys?tab=agents](https://loar.fun/settings/api-keys?tab=agents)
 
@@ -92,7 +92,7 @@ The browser uses batched calls (`POST /trpc/<procedure>?batch=1`). A headless cl
 | ------------------------- | -------- | ----------------------------------------------------------------------------------- |
 | `pipeline.createUniverse` | mutation | Private off-chain universe. Returns `id` and `canonStylePackEntityId` (null).       |
 | `pipeline.getUniverse`    | query    | One universe the caller administers.                                                |
-| `pipeline.listUniverses`  | query    | Universes whose creator is this key's wallet.                                       |
+| `pipeline.listUniverses`  | query    | Universes whose creator is this key's account.                                      |
 | `pipeline.upsertCanon`    | mutation | Bulk entities, relations, style pack, lore rules, seed.                             |
 | `pipeline.listCanon`      | query    | Entities, including `clientKey` when the pipeline created them, and reference URLs. |
 | `pipeline.createEpisode`  | mutation | Episode plus one timeline node per scene.                                           |
@@ -363,8 +363,6 @@ On the YouTube machine:
 | `LOAR_API_ORIGIN`    | `https://api.loar.fun`, or `http://127.0.0.1:3000` against a local server.                                      |
 | `XAI_API_KEY`        | The bot's own stills and 5s clips. Not read by LOAR.                                                            |
 | `ELEVENLABS_API_KEY` | The bot's own voice-over. Not read by LOAR unless you separately call LOAR's voice router.                      |
-
-No wallet seed, chain RPC, or token contract is required for this flow.
 
 ## What to deploy
 

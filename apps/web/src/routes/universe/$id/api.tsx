@@ -78,7 +78,7 @@ function UniverseApiPage() {
       <div className="container mx-auto max-w-4xl px-4 py-6">
         {header}
         <p className="text-sm text-muted-foreground">
-          Sign in with the wallet that owns this universe.
+          Sign in with the account that owns this universe.
         </p>
       </div>
     );

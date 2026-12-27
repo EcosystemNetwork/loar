@@ -23,7 +23,7 @@ function findTool(name: string): ToolDefinition {
 describe('MCP tools', () => {
   it('registers expected tools', () => {
     const names = ALL_TOOLS.map((t) => t.name);
-    expect(ALL_TOOLS).toHaveLength(80);
+    expect(ALL_TOOLS).toHaveLength(67);
     expect(names).toEqual(
       expect.arrayContaining([
         'loar_create_entity',
@@ -125,7 +125,6 @@ describe('MCP tools', () => {
         expect(tool.inputSchema.properties, `${tool.name} requires ${req}`).toHaveProperty(req);
       }
     }
-    expect(findTool('loar_arc_pay').annotations?.destructiveHint).toBe(true);
     expect(findTool('loar_get_credits').annotations?.readOnlyHint).toBe(true);
     expect(findTool('loar_generate_video').annotations?.destructiveHint).toBe(false);
     expect(findTool('loar_universe_buy_license').annotations?.destructiveHint).toBe(true);
@@ -346,30 +345,23 @@ describe('MCP tools', () => {
     expect(client.query).toHaveBeenCalledWith('editing.listModels', {});
   });
 
-  it('hides money and key tools from the default hosted connector', () => {
+  it('hides selling, licence and key tools from the default hosted connector', () => {
     const hosted = toolsForSession({ profile: 'hosted', scopes: ['mcp'] }).map((tool) => tool.name);
-    expect(hosted).not.toContain('loar_arc_pay');
-    expect(hosted).not.toContain('loar_uniswap_swap');
     expect(hosted).not.toContain('loar_create_api_key');
-    expect(hosted).not.toContain('loar_mint_content_nft');
     expect(hosted).not.toContain('loar_create_listing');
-    expect(hosted).not.toContain('loar_ens_claim_agent_subname');
     expect(hosted).not.toContain('loar_universe_buy_license');
     expect(hosted).not.toContain('loar_universe_create_webhook');
     expect(hosted).not.toContain('loar_universe_delete_webhook');
-    expect(hosted).not.toContain('loar_universe_report_royalty');
     expect(hosted).toContain('loar_generate_video');
     expect(hosted).toContain('loar_list_presets');
     const privileged = toolsForSession({ profile: 'hosted', scopes: ['mcp', 'mcp_privileged'] });
-    expect(privileged.map((tool) => tool.name)).toContain('loar_arc_pay');
-    expect(privileged.map((tool) => tool.name)).toContain('loar_ens_claim_agent_subname');
     expect(privileged.map((tool) => tool.name)).toContain('loar_universe_buy_license');
   });
 
   it('annotates reads and destructive calls', () => {
     expect(findTool('loar_list_models').annotations?.readOnlyHint).toBe(true);
     expect(findTool('loar_get_credits').annotations?.readOnlyHint).toBe(true);
-    expect(findTool('loar_arc_pay').annotations?.destructiveHint).toBe(true);
+    expect(findTool('loar_create_api_key').annotations?.destructiveHint).toBe(true);
     expect(findTool('loar_generate_video').annotations?.readOnlyHint).toBe(false);
   });
 

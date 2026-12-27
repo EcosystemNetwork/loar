@@ -107,14 +107,6 @@ vi.mock('../services/wikia', () => ({
   },
 }));
 
-// Stub Synapse service
-vi.mock('../services/synapse', () => ({
-  getSynapseService: vi.fn().mockResolvedValue({
-    uploadFromUrl: vi.fn().mockResolvedValue({ pieceCid: 'test-cid' }),
-    download: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
-  }),
-}));
-
 // Stub storage manager
 vi.mock('../services/storage', () => ({
   getStorageManager: vi.fn().mockReturnValue({
@@ -124,15 +116,12 @@ vi.mock('../services/storage', () => ({
   }),
 }));
 
-// Stub safe-admin (universe admin checks)
-vi.mock('../lib/safe-admin', () => ({
+// Stub universe-admin (universe admin checks)
+vi.mock('../lib/universe-admin', () => ({
   isUniverseAdmin: vi.fn().mockResolvedValue(false),
-  isUniverseAdminStrict: vi.fn().mockResolvedValue(false),
   isUniverseCollaborator: vi.fn().mockResolvedValue(false),
   canPublishCanon: vi.fn().mockResolvedValue(false),
-  getSafeInfo: vi.fn().mockResolvedValue(null),
   getUniverseAdminAddress: vi.fn().mockResolvedValue(null),
-  getChainClient: vi.fn(),
 }));
 
 // Stub universeTeam getMembership (used by universeTreasury routes)
@@ -156,20 +145,6 @@ vi.mock('../routers/credits/stripe.routes', async (importOriginal) => {
   };
 });
 
-// Stub viem createPublicClient (prevents real RPC calls in tests)
-vi.mock('viem', async (importOriginal) => {
-  const actual = (await importOriginal()) as any;
-  const mockClient = {
-    getTransaction: vi.fn().mockRejectedValue(new Error('RPC not available in tests')),
-    getTransactionReceipt: vi.fn().mockRejectedValue(new Error('RPC not available in tests')),
-    readContract: vi.fn().mockRejectedValue(new Error('RPC not available in tests')),
-  };
-  return {
-    ...actual,
-    createPublicClient: vi.fn().mockReturnValue(mockClient),
-  };
-});
-
 // Stub platformConfig
 class MockFeatureDisabledError extends Error {
   readonly code = 'FEATURE_DISABLED';
@@ -184,9 +159,6 @@ vi.mock('../services/platformConfig', () => ({
   getPlatformConfig: vi.fn().mockResolvedValue({
     fiatMargin: 1.35,
     loarMargin: 1.25,
-    loarCreditBonusFraction: 0.1,
-    baseCreditCostUsd: 0.008,
-    ethPriceUsd: 3000,
     generationEnabled: true,
     mintingEnabled: true,
     purchaseEnabled: true,
@@ -209,7 +181,6 @@ vi.mock('../services/platformConfig', () => ({
     featuredDiscoverContentIds: [],
     featuredVideoContentIds: [],
     featuredWikiEntityId: '',
-    featuredTokenAddress: '',
   }),
   FeatureDisabledError: MockFeatureDisabledError,
 }));

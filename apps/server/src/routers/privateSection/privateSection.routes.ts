@@ -84,7 +84,7 @@ export const privateSectionRouter = router({
     .input(z.object({ universeId: z.string().min(1) }))
     .query(async ({ ctx, input }) => {
       const id = input.universeId.toLowerCase();
-      const accessLevel = await resolveAccessLevel(id, ctx.user.uid, ctx.user.address);
+      const accessLevel = await resolveAccessLevel(id, ctx.user.uid);
 
       if (accessLevel === 'none') {
         return { accessLevel: 'none' as const, config: null };
@@ -110,7 +110,7 @@ export const privateSectionRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const id = input.universeId.toLowerCase();
-      const accessLevel = await resolveAccessLevel(id, ctx.user.uid, ctx.user.address);
+      const accessLevel = await resolveAccessLevel(id, ctx.user.uid);
 
       if (accessLevel !== 'admin') {
         throw new TRPCError({
@@ -135,7 +135,7 @@ export const privateSectionRouter = router({
    */
   createItem: protectedProcedure.input(createItemSchema).mutation(async ({ ctx, input }) => {
     const id = input.universeId.toLowerCase();
-    const accessLevel = await resolveAccessLevel(id, ctx.user.uid, ctx.user.address);
+    const accessLevel = await resolveAccessLevel(id, ctx.user.uid);
 
     if (!meetsAccessTier(accessLevel, 'team')) {
       throw new TRPCError({
@@ -180,7 +180,7 @@ export const privateSectionRouter = router({
     }
 
     const item = itemDoc.data()!;
-    const accessLevel = await resolveAccessLevel(item.universeId, ctx.user.uid, ctx.user.address);
+    const accessLevel = await resolveAccessLevel(item.universeId, ctx.user.uid);
 
     const isCreator = item.creatorUid === ctx.user.uid.toLowerCase();
     if (!isCreator && accessLevel !== 'admin') {
@@ -212,7 +212,7 @@ export const privateSectionRouter = router({
       }
 
       const item = itemDoc.data()!;
-      const accessLevel = await resolveAccessLevel(item.universeId, ctx.user.uid, ctx.user.address);
+      const accessLevel = await resolveAccessLevel(item.universeId, ctx.user.uid);
 
       const isCreator = item.creatorUid === ctx.user.uid.toLowerCase();
       if (!isCreator && accessLevel !== 'admin') {
@@ -237,7 +237,7 @@ export const privateSectionRouter = router({
    */
   listItems: protectedProcedure.input(listItemsSchema).query(async ({ ctx, input }) => {
     const id = input.universeId.toLowerCase();
-    const accessLevel = await resolveAccessLevel(id, ctx.user.uid, ctx.user.address);
+    const accessLevel = await resolveAccessLevel(id, ctx.user.uid);
 
     if (accessLevel === 'none') {
       return { items: [], accessLevel };
@@ -292,7 +292,7 @@ export const privateSectionRouter = router({
       }
 
       const item = itemDoc.data()!;
-      const accessLevel = await resolveAccessLevel(item.universeId, ctx.user.uid, ctx.user.address);
+      const accessLevel = await resolveAccessLevel(item.universeId, ctx.user.uid);
 
       if (!meetsAccessTier(accessLevel, item.accessTier)) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Insufficient access for this item' });
@@ -316,7 +316,7 @@ export const privateSectionRouter = router({
       }
 
       const item = itemDoc.data()!;
-      const accessLevel = await resolveAccessLevel(item.universeId, ctx.user.uid, ctx.user.address);
+      const accessLevel = await resolveAccessLevel(item.universeId, ctx.user.uid);
 
       if (!meetsAccessTier(accessLevel, 'team')) {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Team membership required to publish' });

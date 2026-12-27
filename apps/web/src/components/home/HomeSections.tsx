@@ -1,4 +1,3 @@
-import { tokenDescription } from '@/lib/token-metadata';
 import type { EnrichedUniverse } from './types';
 /**
  * Home / Landing Page — Netflix × Webtoons hybrid
@@ -22,7 +21,6 @@ import {
   Plus,
   Search,
   TrendingUp,
-  Users,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -30,23 +28,11 @@ import {
   X,
   Tv,
   BookOpen,
-  Zap,
 } from 'lucide-react';
 import { LoarIcon } from '@/components/loar-icons';
 import { GettingStartedPopup } from '@/components/GettingStartedBanner';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ponderGql,
-  ponderQueryDefaults,
-  type Universe,
-  type Token,
-  type Node,
-  type NodeContent,
-  type Swap,
-  type TokenHolder,
-} from '@/utils/ponder-api';
-import { trpc, trpcClient } from '@/utils/trpc';
-import type { FirestoreUniverse } from '@/types/firestore';
+import { trpcClient } from '@/utils/trpc';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
@@ -171,7 +157,7 @@ export function UniverseCard({
   /** Width classes — rows use fixed poster widths, the browse grid passes `w-full`. */
   className?: string;
 }) {
-  const art = universe.portraitImageURL || universe.imageURL || universe.tokenData?.imageURL;
+  const art = universe.portraitImageURL || universe.imageURL;
   const [artLoaded, setArtLoaded] = useState(false);
   return (
     <Link
@@ -188,7 +174,7 @@ export function UniverseCard({
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center bg-[radial-gradient(ellipse_at_30%_20%,color-mix(in_oklch,var(--primary)_35%,transparent),transparent_60%),linear-gradient(to_bottom_right,#1d1846,#0b0b14)]">
             <LoarIcon name="scroll" className="h-7 w-7 text-primary/70" />
             <span className="font-display text-lg font-semibold leading-tight text-foreground/90 line-clamp-3 text-balance">
-              {universe.name || universe.tokenData?.name || 'Untitled universe'}
+              {universe.name || 'Untitled universe'}
             </span>
           </div>
         )}
@@ -221,29 +207,16 @@ export function UniverseCard({
                 {universe.nodeCount} EP
               </span>
             )}
-            {universe.tokenData && universe.tokenData.symbol && (
-              <span className="text-[10px] font-semibold bg-primary/90 text-white px-1.5 py-0.5 rounded">
-                ${universe.tokenData.symbol}
-              </span>
-            )}
-            {universe.holderCount > 0 && (
-              <span className="text-[10px] font-semibold bg-primary/90 text-primary-foreground px-1.5 py-0.5 rounded">
-                <Users className="inline h-2.5 w-2.5 mr-0.5" />
-                {universe.holderCount}
-              </span>
-            )}
           </div>
         </div>
       </div>
 
       {/* Title below card */}
       <h3 className="font-semibold text-sm text-foreground truncate group-hover:text-primary transition-colors px-0.5">
-        {universe.name || universe.tokenData?.name || `Universe ${universe.id.slice(0, 8)}`}
+        {universe.name || `Universe ${universe.id.slice(0, 8)}`}
       </h3>
       <p className="text-xs text-muted-foreground truncate px-0.5">
-        {universe.description ||
-          tokenDescription(universe.tokenData?.metadata) ||
-          'Explore this universe'}
+        {universe.description || 'Explore this universe'}
       </p>
     </Link>
   );
@@ -261,9 +234,9 @@ function WideCard({ universe }: { universe: EnrichedUniverse }) {
       className="group flex-shrink-0 w-[320px] md:w-[400px] cursor-pointer"
     >
       <div className="relative aspect-video rounded-xl overflow-hidden bg-muted ring-1 ring-white/5 group-hover:ring-primary/60 transition-all duration-300 group-hover:scale-[1.02] group-hover:shadow-xl group-hover:shadow-primary/20">
-        {universe.imageURL || universe.tokenData?.imageURL ? (
+        {universe.imageURL ? (
           <SmartImage
-            src={universe.imageURL || universe.tokenData?.imageURL}
+            src={universe.imageURL}
             alt=""
             sizes="(max-width: 768px) 50vw, 320px"
             className="w-full h-full"
@@ -283,20 +256,15 @@ function WideCard({ universe }: { universe: EnrichedUniverse }) {
 
         <div className="absolute bottom-0 left-0 right-0 p-4">
           <h3 className="font-bold text-white text-base mb-1 truncate">
-            {universe.name || universe.tokenData?.name || `Universe ${universe.id.slice(0, 8)}`}
+            {universe.name || `Universe ${universe.id.slice(0, 8)}`}
           </h3>
           <p className="text-xs text-white/70 line-clamp-2 leading-relaxed mb-2">
-            {universe.description || tokenDescription(universe.tokenData?.metadata) || ''}
+            {universe.description || ''}
           </p>
           <div className="flex gap-2">
             {universe.nodeCount > 0 && (
               <Badge className="bg-white/20 text-white text-[10px] backdrop-blur-sm border-0">
                 {universe.nodeCount} Episodes
-              </Badge>
-            )}
-            {universe.holderCount > 0 && (
-              <Badge className="bg-white/20 text-white text-[10px] backdrop-blur-sm border-0">
-                {universe.holderCount} Fans
               </Badge>
             )}
           </div>
@@ -395,9 +363,8 @@ export function HeroBillboard({
   // `featured` can shrink under us (data refresh) — never index past the end.
   const activeIndex = currentIndex % featured.length;
   const current = featured[activeIndex];
-  const title = current.name || current.tokenData?.name || 'Untitled universe';
-  const description = current.description || tokenDescription(current.tokenData?.metadata);
-  const symbol = current.tokenData?.symbol;
+  const title = current.name || 'Untitled universe';
+  const description = current.description;
 
   const progressStyle = (i: number): React.CSSProperties =>
     i !== activeIndex
@@ -427,9 +394,9 @@ export function HeroBillboard({
           className="absolute inset-0 transition-opacity duration-1000"
           style={{ opacity: i === activeIndex ? 1 : 0 }}
         >
-          {u.imageURL || u.tokenData?.imageURL ? (
+          {u.imageURL ? (
             <SmartImage
-              src={u.imageURL || u.tokenData?.imageURL}
+              src={u.imageURL}
               alt=""
               sizes="100vw"
               priority={i === activeIndex}
@@ -471,12 +438,6 @@ export function HeroBillboard({
                   <span>{current.nodeCount} episodes</span>
                 </>
               )}
-              {current.holderCount > 0 && (
-                <>
-                  <span className="text-white/30">/</span>
-                  <span>{current.holderCount} holders</span>
-                </>
-              )}
             </div>
 
             <h1 className="font-display text-[2.6rem] sm:text-6xl lg:text-7xl font-semibold text-white leading-[0.98] tracking-tight text-balance mb-4 drop-shadow-[0_2px_24px_rgba(0,0,0,0.5)]">
@@ -511,17 +472,6 @@ export function HeroBillboard({
                   Read the wiki
                 </Link>
               </Button>
-              {symbol && (
-                <span className="hidden sm:inline-flex h-12 items-center gap-2 rounded-full px-4 bg-black/30 backdrop-blur-md ring-1 ring-white/10 text-sm">
-                  <Zap className="h-4 w-4 text-primary" />
-                  <span className="font-semibold text-white">${symbol}</span>
-                  {current.swapVolume > 0 && (
-                    <span className="text-white/50">
-                      Vol {(current.swapVolume / 1e18).toFixed(2)}
-                    </span>
-                  )}
-                </span>
-              )}
             </div>
           </div>
 
@@ -549,9 +499,9 @@ export function HeroBillboard({
                         i === activeIndex ? 'ring-white/60' : 'ring-white/10'
                       }`}
                     >
-                      {(u.imageURL || u.tokenData?.imageURL) && (
+                      {u.imageURL && (
                         <SmartImage
-                          src={u.imageURL || u.tokenData?.imageURL}
+                          src={u.imageURL}
                           alt=""
                           sizes="160px"
                           className="w-full h-full"
@@ -565,9 +515,7 @@ export function HeroBillboard({
                         onAnimationEnd={i === activeIndex ? advance : undefined}
                       />
                     </div>
-                    <p className="mt-1.5 truncate text-xs font-medium text-white/85">
-                      {u.name || u.tokenData?.name}
-                    </p>
+                    <p className="mt-1.5 truncate text-xs font-medium text-white/85">{u.name}</p>
                   </button>
                 ))}
               </div>
@@ -609,126 +557,19 @@ export function HeroBillboard({
 /* ──────────────────────────────────────────
  * Live Activity Ticker
  * ────────────────────────────────────────── */
-export function ActivityTicker({
-  featuredUniverseIds,
-}: {
-  /** Admin-curated universe addresses, in order — see `admin/ops` "Featured universes". */
-  featuredUniverseIds?: string[];
-} = {}) {
-  const { data: nodesData } = useQuery({
-    queryKey: ['ponder', 'nodes', 'recent-20'],
-    queryFn: () =>
-      ponderGql<{ nodes: { items: Node[] } }>(`{
-        nodes(orderBy: "createdAt", orderDirection: "desc", limit: 20) {
-          items { id universeAddress nodeId previousNodeId creator createdAt }
-        }
-      }`).then((d) => d.nodes.items),
-    ...ponderQueryDefaults,
-  });
-
-  const { data: nodeContentData } = useQuery({
-    queryKey: ['ponder', 'nodeContents'],
-    queryFn: () =>
-      ponderGql<{ nodeContents: { items: NodeContent[] } }>(`{
-        nodeContents(limit: 1000) {
-          items { id videoLink plot }
-        }
-      }`).then((d) => d.nodeContents.items),
-    ...ponderQueryDefaults,
-  });
-
-  const { data: universesData } = useQuery({
-    queryKey: ['ponder', 'universes', 'all'],
-    queryFn: () =>
-      ponderGql<{ universes: { items: Universe[] } }>(`{
-        universes(limit: 1000) {
-          items { id universeId creator createdAt name description imageURL tokenAddress governorAddress nodeCount }
-        }
-      }`).then((d) => d.universes.items),
-    ...ponderQueryDefaults,
-  });
-
-  // The app's own universe records. Ticker entries link to /universe/$id/watch,
-  // which resolves ids against these — the indexer also holds test universes
-  // and stale addresses from older contract deployments that 404 there.
-  // Shares the homepage's cache entry.
-  const { data: appUniverses } = useQuery({
-    queryKey: ['universes', 'all'],
-    queryFn: () => trpcClient.universes.getAll.query().then((r) => r.data as FirestoreUniverse[]),
-    staleTime: 30_000,
-  });
-
-  const activities = useMemo(() => {
-    if (!nodesData || !nodeContentData || !universesData || !appUniverses) {
-      return [];
-    }
-
-    // Only list featured universes the app can open, under the app's name for them.
-    const pinnedOrder = new Map((featuredUniverseIds ?? []).map((id, i) => [id.toLowerCase(), i]));
-    const appUniverseById = new Map<string, FirestoreUniverse>();
-    for (const u of appUniverses) {
-      const access = (u as { accessModel?: string }).accessModel;
-      if (access === 'private' || access === 'token_gate') continue;
-      if (!pinnedOrder.has(u.id.toLowerCase())) continue;
-      appUniverseById.set(u.id.toLowerCase(), u);
-    }
-
-    const contentMap = new Map<string, NodeContent>();
-    nodeContentData.forEach((c) => contentMap.set(c.id, c));
-
-    const orderOf = (id: string) => pinnedOrder.get(id.toLowerCase()) ?? Infinity;
-    const ranked = universesData
-      .filter((u) => appUniverseById.has(u.id.toLowerCase()))
-      .sort((a, b) => orderOf(a.id) - orderOf(b.id));
-
-    // Latest node per universe — drives the action label so each entry reads
-    // with its most recent activity instead of a generic "trending".
-    const latestNodeByUniverse = new Map<string, Node>();
-    for (const n of nodesData) {
-      const key = n.universeAddress.toLowerCase();
-      const existing = latestNodeByUniverse.get(key);
-      if (!existing || n.createdAt > existing.createdAt) {
-        latestNodeByUniverse.set(key, n);
-      }
-    }
-
-    const fromIndexer = ranked.map((u) => {
-      const key = u.id.toLowerCase();
-      const recentNode = latestNodeByUniverse.get(key);
-      let action: string;
-      if (recentNode) {
-        const content = contentMap.get(`${key}:${recentNode.nodeId}`);
-        action = content?.plot ? 'new episode' : 'minted a node';
-      } else if ((u.nodeCount || 0) > 0) {
-        action = `${u.nodeCount} episodes`;
-      } else {
-        action = 'launched';
-      }
-      return {
-        id: u.id,
-        universeName: appUniverseById.get(key)?.name || u.name || `Universe ${u.id.slice(0, 8)}`,
-        action,
-        universeId: appUniverseById.get(key)!.id,
-        createdAt: recentNode?.createdAt || u.createdAt,
-      };
-    });
-
-    // App universes the indexer doesn't know (off-chain, Solana, or indexed
-    // under an older address) still belong in the ticker.
-    const listed = new Set(fromIndexer.map((a) => a.universeId.toLowerCase()));
-    const unlisted = [...appUniverseById.values()]
-      .filter((u) => !listed.has(u.id.toLowerCase()))
-      .sort((a, b) => orderOf(a.id) - orderOf(b.id))
-      .map((u) => ({
+export function ActivityTicker({ universes }: { universes: EnrichedUniverse[] }) {
+  const activities = useMemo(
+    () =>
+      universes.map((u) => ({
         id: u.id,
         universeName: u.name || `Universe ${u.id.slice(0, 8)}`,
-        action: 'now streaming',
-        universeId: u.id,
-        createdAt: '',
-      }));
-
-    return [...fromIndexer, ...unlisted];
-  }, [nodesData, nodeContentData, universesData, appUniverses, featuredUniverseIds]);
+        action:
+          u.nodeCount > 0
+            ? `${u.nodeCount} ${u.nodeCount === 1 ? 'episode' : 'episodes'}`
+            : 'now streaming',
+      })),
+    [universes]
+  );
 
   // Marquee math: the `ticker` keyframe translates from 0 to -50%, so the
   // rendered list must be exactly 2 identical halves — when the first half
@@ -754,7 +595,7 @@ export function ActivityTicker({
           <Link
             key={`${a.id}-${i}`}
             to="/universe/$id/watch"
-            params={{ id: a.universeId }}
+            params={{ id: a.id }}
             // The marquee repeats the list to loop seamlessly; only the first
             // copy should be read out or tabbed through.
             aria-hidden={i >= activities.length || undefined}
@@ -775,7 +616,7 @@ export function ActivityTicker({
  * Recent Episodes Row — curated canon episodes from Firestore (cross-universe)
  *
  * Pulls from `episodes.feed`, which surfaces multi-clip episodes built by
- * grouping consecutive on-chain video nodes per creator. Falls back to nothing
+ * grouping consecutive video nodes per creator. Falls back to nothing
  * when no canon episodes exist yet — universes with raw nodes are still shown
  * via the universe-card rails below.
  * ────────────────────────────────────────── */
@@ -913,12 +754,8 @@ export function RecentEpisodes() {
 export function TrendingRow({ universes }: { universes: EnrichedUniverse[] }) {
   const trending = useMemo(() => {
     return [...universes]
-      .filter((u) => u.swapVolume > 0 || u.nodeCount > 0)
-      .sort((a, b) => {
-        const aAct = (a.swapVolume || 0) + (a.nodeCount || 0) * 1e18;
-        const bAct = (b.swapVolume || 0) + (b.nodeCount || 0) * 1e18;
-        return bAct - aAct;
-      })
+      .filter((u) => u.nodeCount > 0)
+      .sort((a, b) => b.nodeCount - a.nodeCount)
       .slice(0, 8);
   }, [universes]);
 
@@ -967,10 +804,7 @@ export function FeaturedUniversesRow({ universes }: { universes: EnrichedUnivers
  * ────────────────────────────────────────── */
 export function CreateBanner({ universes = [] }: { universes?: EnrichedUniverse[] }) {
   // One wide still as the band's backdrop: first universe with landscape art.
-  const backdrop = useMemo(
-    () => universes.map((u) => u.imageURL || u.tokenData?.imageURL).find(Boolean),
-    [universes]
-  );
+  const backdrop = useMemo(() => universes.map((u) => u.imageURL).find(Boolean), [universes]);
 
   return (
     <section className="relative isolate mt-12 overflow-hidden border-y border-border/60">
@@ -1025,17 +859,9 @@ export function SearchOverlay({
     const q = query.toLowerCase();
     return universes.filter((u: EnrichedUniverse) => {
       const name = u.name?.toLowerCase() || '';
-      const tokenName = u.tokenData?.name?.toLowerCase() || '';
-      const tokenSymbol = u.tokenData?.symbol?.toLowerCase() || '';
       const description = u.description?.toLowerCase() || '';
       const address = u.id?.toLowerCase() || '';
-      return (
-        name.includes(q) ||
-        tokenName.includes(q) ||
-        tokenSymbol.includes(q) ||
-        description.includes(q) ||
-        address.includes(q)
-      );
+      return name.includes(q) || description.includes(q) || address.includes(q);
     });
   }, [universes, query]);
 
@@ -1094,7 +920,7 @@ export function SearchOverlay({
             <Input
               ref={inputRef}
               type="text"
-              placeholder="Search universes, tokens, creators..."
+              placeholder="Search universes..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="flex-1 bg-transparent border-0 focus-visible:ring-0 text-base placeholder:text-muted-foreground/50"
@@ -1122,9 +948,9 @@ export function SearchOverlay({
                       className="w-full p-3 rounded-xl hover:bg-white/5 transition-colors text-left flex items-center gap-3"
                     >
                       <div className="w-10 h-14 rounded-lg overflow-hidden flex-shrink-0 bg-gradient-to-br from-violet-700 to-neutral-800">
-                        {(u.portraitImageURL || u.imageURL || u.tokenData?.imageURL) && (
+                        {(u.portraitImageURL || u.imageURL) && (
                           <SmartImage
-                            src={u.portraitImageURL || u.imageURL || u.tokenData?.imageURL}
+                            src={u.portraitImageURL || u.imageURL}
                             alt=""
                             sizes="40px"
                             className="w-full h-full"
@@ -1133,23 +959,16 @@ export function SearchOverlay({
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="font-semibold text-sm text-white truncate">
-                          {u.name || u.tokenData?.name || `Universe ${u.id?.slice(0, 8) ?? ''}`}
+                          {u.name || `Universe ${u.id?.slice(0, 8) ?? ''}`}
                         </div>
                         <div className="text-xs text-muted-foreground line-clamp-1">
-                          {u.description ||
-                            tokenDescription(u.tokenData?.metadata) ||
-                            'No description'}
+                          {u.description || 'No description'}
                         </div>
                       </div>
                       <div className="flex gap-1.5 flex-shrink-0">
                         {u.nodeCount > 0 && (
                           <span className="text-[10px] bg-white/10 text-white/70 px-1.5 py-0.5 rounded">
                             {u.nodeCount} EP
-                          </span>
-                        )}
-                        {u.tokenData?.symbol && (
-                          <span className="text-[10px] bg-primary/20 text-primary px-1.5 py-0.5 rounded">
-                            ${u.tokenData.symbol}
                           </span>
                         )}
                       </div>
@@ -1168,7 +987,7 @@ export function SearchOverlay({
                   Trending
                 </p>
                 {universes
-                  .filter((u) => u.tokenData || u.nodeCount > 0)
+                  .filter((u) => u.nodeCount > 0)
                   .slice(0, 5)
                   .map((u) => (
                     <button
@@ -1180,9 +999,9 @@ export function SearchOverlay({
                       className="w-full p-2.5 rounded-lg hover:bg-white/5 transition-colors text-left flex items-center gap-3"
                     >
                       <div className="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 bg-gradient-to-br from-violet-700 to-neutral-800">
-                        {(u.imageURL || u.tokenData?.imageURL) && (
+                        {u.imageURL && (
                           <SmartImage
-                            src={u.imageURL || u.tokenData?.imageURL}
+                            src={u.imageURL}
                             alt=""
                             sizes="32px"
                             className="w-full h-full"
@@ -1190,7 +1009,7 @@ export function SearchOverlay({
                         )}
                       </div>
                       <span className="text-sm font-medium text-white truncate">
-                        {u.name || u.tokenData?.name || `Universe ${u.id?.slice(0, 8) ?? ''}`}
+                        {u.name || `Universe ${u.id?.slice(0, 8) ?? ''}`}
                       </span>
                     </button>
                   ))}

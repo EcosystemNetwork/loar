@@ -34,7 +34,6 @@ Everything is at `/admin/gpu`.
 4. Creators can report a bad clip for 7 days. Refund it, or release the pay.
 5. After 7 days the amount shows as owed. Collect a W-9 or W-8BEN and run a
    sanctions check, tick both boxes, send the money yourself, then enter its
-   reference. See [compliance-kyc-aml.md](compliance-kyc-aml.md).
 
 "Mark as paid" only records a payment. It never sends one.
 

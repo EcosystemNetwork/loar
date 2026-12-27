@@ -45,8 +45,8 @@ test.describe('Moderation — Authenticated Access', () => {
     const url = page.url();
     if (url.includes('/admin/moderation')) {
       // The component renders one of:
-      //   - Tab navigation (admin wallet + valid server session)
-      //   - "Unauthorized" gate (non-admin wallet)
+      //   - Tab navigation (admin account + valid server session)
+      //   - "Unauthorized" gate (non-admin account)
       //   - Loading spinner / blank (server hasn't validated session yet)
       // All three are valid; assert the page chrome rendered.
       await expect(page.locator('header')).toBeVisible();
@@ -66,12 +66,9 @@ test.describe('DMCA Page — Public', () => {
     await expect(page.locator('header')).toBeVisible();
   });
 
-  test('DMCA page mentions on-chain data disclosure', async ({ page }) => {
+  test('DMCA page says what a takedown cannot reach', async ({ page }) => {
     await page.goto('/dmca');
-    // Should disclose that on-chain hashes cannot be deleted
-    await expect(page.locator('body')).toContainText(
-      /on-chain|blockchain|hash|cannot.*delete|permanent/i
-    );
+    await expect(page.locator('body')).toContainText(/outside our control/i);
   });
 
   test('DMCA form has input fields', async ({ page }) => {

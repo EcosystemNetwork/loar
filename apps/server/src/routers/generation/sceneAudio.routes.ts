@@ -51,7 +51,7 @@ import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import { TRPCError } from '@trpc/server';
 import { getPaidScope, withReservation } from '../../services/credits';
 import { assertUniverseReadable } from '../../lib/universe-access';
-import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { isUniverseCollaborator } from '../../lib/universe-admin';
 
 // ── Pricing ─────────────────────────────────────────────────────────────
 

@@ -174,37 +174,6 @@ services:
           memory: 512M
           cpus: '0.25'
 
-  # ── Ponder Indexer ──────────────────────────────────────────────────
-  indexer:
-    build:
-      context: .
-      dockerfile: apps/indexer/Dockerfile
-    container_name: loar-indexer
-    env_file:
-      - ./.env
-    environment:
-      - NODE_ENV=production
-    ports:
-      - '42069:42069'
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    cap_add:
-      - NET_BIND_SERVICE
-    read_only: true
-    tmpfs:
-      - /tmp
-    healthcheck:
-      test: ['CMD', 'curl', '-f', 'http://localhost:42069/health']
-      interval: 30s
-      timeout: 10s
-      start_period: 30s
-      retries: 3
-    networks:
-      - loar-network
-
   # ── Scheduled Firestore backup ─────────────────────────────────────
   backup:
     build:

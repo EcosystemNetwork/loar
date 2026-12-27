@@ -8,6 +8,10 @@ All notable changes to `@loar/mcp-server`.
 
 - Characters as NPCs in games: `loar_npc_setup`, `loar_npc_talk`, `loar_npc_quests`, `loar_npc_voices`, `loar_npc_set_voice`.
 
+### Removed
+
+- Every blockchain tool: Uniswap swaps, Arc payments, ENS names, ERC-8004 reputation, NFT minting, the governance agent and on-chain royalty reports. `loar_submit_to_canon` no longer takes `universeToken`, `loar_universe_buy_license` no longer takes `txHash`, and listings are priced in credits.
+
 ## 0.3.0 — 2026-12-12
 
 ### Fixed

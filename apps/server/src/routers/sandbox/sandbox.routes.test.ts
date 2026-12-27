@@ -15,7 +15,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 
 // The shared setup stubs universe-admin checks to `false`; this file wants the
 // real implementation reading real universe docs.
-vi.unmock('../../lib/safe-admin');
+vi.unmock('../../lib/universe-admin');
 
 const rand = () => Math.random().toString(16).slice(2).padEnd(40, '0').slice(0, 40);
 

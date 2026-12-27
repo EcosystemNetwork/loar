@@ -1,6 +1,6 @@
 ---
 name: loar-universe
-description: Use when the user wants to look up, list, organize, or edit the metadata of a LOAR story universe, its entities (characters, places, factions, lore, etc.), profiles, talent agents, or canon — without generating new media. Invokes the LOAR platform (loar.fun) read and metadata-write surfaces. Do NOT use for image/video/audio generation (use the `loar-video` skill instead) or for on-chain mint / list / canon-vote operations (those require explicit confirmation and are covered in `loar-video`'s ask-before-anchoring rules).
+description: Use when the user wants to look up, list, organize, or edit the metadata of a LOAR story universe, its entities (characters, places, factions, lore, etc.), profiles, talent agents, or canon — without generating new media. Invokes the LOAR platform (loar.fun) read and metadata-write surfaces. Do NOT use for image/video/audio generation (use the `loar-video` skill instead) or for listing or canon-vote operations (those require explicit confirmation and are covered in `loar-video`'s ask-before-publishing rules).
 version: 0.1.0
 requires_mcp_server: '@loar/mcp-server>=0.2.0'
 ---
@@ -26,7 +26,7 @@ Narrower sibling to the `loar-video` skill. Use this when the user is doing worl
 ### Do NOT use this skill for
 
 - Generating images, videos, voice, 3D, sound effects → `loar-video`.
-- Minting NFTs, creating listings, submitting to canon, proposing collabs → `loar-video` (ask-before-anchoring rules).
+- Creating listings, submitting to canon, proposing collabs → `loar-video` (ask-before-publishing rules).
 - Running AI agent pipelines that render media → `loar-video`.
 
 ---
@@ -52,11 +52,11 @@ The `kind` enum is: `person | place | thing | faction | event | lore | species |
 
 A "magic sword" is `thing`. A "king" is `person`. A "space navy" is `organization` or `faction` depending on scope. If the request is ambiguous ("add Skybreaker to my universe"), ask — one clarifying question beats a wrong kind.
 
-### 4. Universe-level ops require on-chain calls
+### 4. Universes are created in the web app
 
-Creating a universe itself involves smart contract deployment. That is NOT in this skill's scope. Direct the user to the web app:
+Direct the user there:
 
-> Creating a universe deploys a smart contract and tokenizes your IP. That flow is at https://loar.fun/create — I'll help with everything else once it exists.
+> Create the universe at https://loar.fun/cinematicUniverseCreate — I'll help with everything else once it exists.
 
 ### 5. Do not leak other users' private data
 

@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({ isAdmin: false, isMember: vi.fn() }));
 vi.mock('@/utils/trpc', () => ({
   trpcClient: { universeTeam: { isMember: { query: state.isMember } } },
 }));
-vi.mock('@/hooks/useWalletAccount', () => ({ useWalletAccount: () => ({ address: '0xbb' }) }));
+vi.mock('@/lib/wallet-auth', () => ({ useWalletAuth: () => ({ address: '0xbb' }) }));
 vi.mock('@/hooks/useIsUniverseAdmin', () => ({
   useIsUniverseAdmin: () => ({ isAdmin: state.isAdmin, isLoading: false }),
 }));

@@ -1,7 +1,7 @@
 {
   "name": "@loar/cli",
   "version": "0.1.0",
-  "description": "Agent-native CLI for LOAR (loar.fun): self-register an agent, call every LOAR tool, run an autonomous Claude agent, and run the ENS → x402/Arc → ERC-8004 agent-economy loop.",
+  "description": "Agent-native CLI for LOAR (loar.fun): call every LOAR tool, run an autonomous Claude agent, and render on your own GPU.",
   "private": false,
   "type": "module",
   "bin": {
@@ -21,8 +21,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
-    "@loar/mcp-server": "workspace:*",
-    "viem": "~2.47.6"
+    "@loar/mcp-server": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20.19.37",

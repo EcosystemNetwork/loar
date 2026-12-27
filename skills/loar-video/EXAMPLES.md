@@ -13,7 +13,7 @@ Few-shot dialogue patterns. Read these before the first tool call of a session.
 1. Check `loar://credits` — confirm ≥ 5 credits.
 2. Call `loar_generate_image` with the prompt, default aspect ratio `landscape_16_9`, `count: 1`, `clientToken: <hex>`.
 3. Return the generation ID and media URL.
-4. Do NOT auto-mint, auto-list, or auto-create-content.
+4. Do NOT auto-list, or auto-create-content.
 
 **You say (to user):**
 
@@ -46,30 +46,23 @@ Later, when user asks for status:
 
 ---
 
-## Example 3 — Ask-before-anchoring
+## Example 3 — Ask-before-publishing
 
-**User:** Make a scene of my character giving a speech and mint it.
+**User:** Make a scene of my character giving a speech and submit it to canon.
 
 **Your move:**
 
 1. Render the scene first (see Example 2 or the talking-scene pattern below).
 2. After the render completes, show the result.
-3. Ask about mint parameters BEFORE calling `loar_mint_content_nft`.
+3. Ask before calling `loar_submit_to_canon`.
 
 **You say (after render):**
 
 > Scene is ready: [media url] — generation `gen_ghi789`.
 >
-> Before I mint it as an NFT, I need to confirm:
->
-> - Classification: `fan` (default — you're creating inspired by something you don't own) or `original` (you own the IP)?
-> - Mint price in wei (e.g. `0` for free mint, `10000000000000000` for 0.01 ETH)?
-> - Max supply (`0` = unlimited)?
-> - Royalty basis points (default 500 = 5%)?
->
-> Should I proceed with those defaults, or do you want to change anything?
+> Before I submit it to canon: is this your own original work (`original`), or inspired by something you don't own (`fan`)? And should I submit it now?
 
-**Only after the user confirms** → call `loar_mint_content_nft`.
+**Only after the user confirms** → call `loar_submit_to_canon`.
 
 ---
 
@@ -88,7 +81,7 @@ Later, when user asks for status:
    - `loar_generate_voice({ text, voiceId: <from entity>, entityId, clientToken: <hex-a> })`
    - `loar_generate_video({ mode: "image_to_video", imageUrl: <portrait>, prompt: "subtle head movement, slight smirk, dramatic lighting", durationSec: 5, clientToken: <hex-b> })`
    - Lip-sync: if `lipsync.sync` is exposed as a tool, call it to combine.
-4. Return all generation IDs. Do NOT mint.
+4. Return all generation IDs. Do NOT list or submit.
 
 **You say:**
 

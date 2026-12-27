@@ -7,7 +7,7 @@
  * respond to tRPC requests against a live server. Covers:
  *
  *   public endpoints — readable without auth
- *   authenticated reads — require SIWE JWT, no side effects
+ *   authenticated reads — require a session, no side effects
  *   input validation — a NOT_FOUND or empty result is a pass; a 404 from
  *     tRPC ("No procedure found on path") is a fail.
  *
@@ -139,7 +139,7 @@ export async function runEditingLayer(cfg: SmokeConfig, token: string): Promise<
     )
   );
 
-  // ── Authenticated reads (need SIWE JWT) ────────────────────────────────
+  // ── Authenticated reads (need a session) ────────────────────────────────
   if (token) {
     // NOTE: PRD 9 workflows router was removed in commit 595c5ccb ("remove
     // workflow feature set"). If it ever comes back, re-add the check here.

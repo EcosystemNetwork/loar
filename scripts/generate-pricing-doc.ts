@@ -2,8 +2,8 @@
  * Generates `docs/pricing.md` from the live model registries.
  *
  * Single source of truth for every model's USD-per-unit cost (what we pay
- * the provider) + fiat price (what users pay in card/crypto) + credit
- * price (what users pay in $LOAR). Re-run anytime a registry changes:
+ * the provider) + fiat price (what users pay by card) + credit
+ * price. Re-run anytime a registry changes:
  *
  *   tsx scripts/generate-pricing-doc.ts
  *
@@ -21,11 +21,7 @@ import { TRANSCRIPTION_MODELS } from '../apps/server/src/services/transcription-
 import { THREED_MODELS } from '../apps/server/src/services/threed-models/registry';
 import { AUDIO_MODELS } from '../apps/server/src/services/audio-models/registry';
 import { EDITING_MODELS } from '../apps/server/src/services/editing-models/registry';
-import {
-  FIAT_MARGIN,
-  LOAR_MARGIN,
-  LOAR_TO_USD,
-} from '../apps/server/src/services/video-models/registry';
+import { FIAT_MARGIN, LOAR_TO_USD } from '../apps/server/src/services/video-models/registry';
 
 const OUT_PATH = path.resolve(__dirname, '..', 'docs', 'pricing.md');
 
@@ -113,7 +109,6 @@ function buildImageSection(): string {
       m.priceTier,
       `${fmtCents(m.providerCostUsd)}${bytedanceFlag(m.provider, m.providerCostUsd)}`,
       fmtCents(m.fiatPriceUsd),
-      fmtCents(m.loarPriceUsd),
       String(m.creditCostPerImage),
       statusBadge(m.isEnabled, m.isVisibleToUsers),
     ]);
@@ -130,7 +125,6 @@ function buildImageSection(): string {
         'Tier',
         'Provider $/img',
         'Fiat $/img',
-        'LOAR $/img',
         'Credits/img',
         'Status',
       ],
@@ -149,7 +143,6 @@ function buildVideoSection(): string {
       m.priceTier,
       `${fmtCents(m.providerCostUsd)}${bytedanceFlag(m.provider, m.providerCostUsd)}`,
       fmtCents(m.fiatPriceUsd),
-      fmtCents(m.loarPriceUsd),
       String(m.creditCost),
       statusBadge(m.isEnabled, m.isVisibleToUsers),
     ]);
@@ -166,7 +159,6 @@ function buildVideoSection(): string {
         'Tier',
         'Provider $/gen',
         'Fiat $/gen',
-        'LOAR $/gen',
         'Credits/gen',
         'Status',
       ],
@@ -185,7 +177,6 @@ function buildTtsSection(): string {
       m.priceTier,
       `$${m.providerCostUsdPerMillionChars}`,
       `$${m.fiatPriceUsdPerMillionChars}`,
-      `$${m.loarPriceUsdPerMillionChars}`,
       String(m.creditCostPer1kChars),
       statusBadge(m.isEnabled, m.isVisibleToUsers),
     ]);
@@ -202,7 +193,6 @@ function buildTtsSection(): string {
         'Tier',
         'Provider $/Mchar',
         'Fiat $/Mchar',
-        'LOAR $/Mchar',
         'Credits/1k chars',
         'Status',
       ],
@@ -221,7 +211,6 @@ function buildTranscriptionSection(): string {
       m.priceTier,
       `$${m.providerCostUsdPerMinute.toFixed(6).replace(/\.?0+$/, '')}`,
       `$${m.fiatPriceUsdPerMinute.toFixed(6).replace(/\.?0+$/, '')}`,
-      `$${m.loarPriceUsdPerMinute.toFixed(6).replace(/\.?0+$/, '')}`,
       String(m.creditCostPerMinute),
       statusBadge(m.isEnabled, m.isVisibleToUsers),
     ]);
@@ -238,7 +227,6 @@ function buildTranscriptionSection(): string {
         'Tier',
         'Provider $/min',
         'Fiat $/min',
-        'LOAR $/min',
         'Credits/min',
         'Status',
       ],
@@ -257,7 +245,6 @@ function buildThreedSection(): string {
       m.priceTier,
       fmtCents(m.providerCostUsd),
       fmtCents(m.fiatPriceUsd),
-      fmtCents(m.loarPriceUsd),
       String(m.creditCost),
       statusBadge(m.isEnabled, m.isVisibleToUsers),
     ]);
@@ -274,7 +261,6 @@ function buildThreedSection(): string {
         'Tier',
         'Provider $/gen',
         'Fiat $/gen',
-        'LOAR $/gen',
         'Credits/gen',
         'Status',
       ],
@@ -293,7 +279,6 @@ function buildAudioSection(): string {
       m.priceTier,
       fmtCents(m.providerCostUsd),
       fmtCents(m.fiatPriceUsd),
-      fmtCents(m.loarPriceUsd),
       String(m.creditCost),
       statusBadge(m.isEnabled, m.isVisibleToUsers),
     ]);
@@ -310,7 +295,6 @@ function buildAudioSection(): string {
         'Tier',
         'Provider $/gen',
         'Fiat $/gen',
-        'LOAR $/gen',
         'Credits/gen',
         'Status',
       ],
@@ -329,7 +313,6 @@ function buildEditingSection(): string {
       m.provider,
       fmtCents(m.providerCostUsd),
       fmtCents(m.fiatPriceUsd),
-      fmtCents(m.loarPriceUsd),
       String(m.creditCost),
       statusBadge(m.isEnabled, m.isVisibleToUsers),
     ]);
@@ -338,10 +321,7 @@ function buildEditingSection(): string {
     '',
     `**Unit:** USD per operation. Routing here is task-based (no tier columns).`,
     '',
-    table(
-      ['Model ID', 'Provider', 'Provider $/op', 'Fiat $/op', 'LOAR $/op', 'Credits/op', 'Status'],
-      rows
-    ),
+    table(['Model ID', 'Provider', 'Provider $/op', 'Fiat $/op', 'Credits/op', 'Status'], rows),
   ].join('\n');
 }
 
@@ -361,8 +341,7 @@ function buildDoc(): string {
     '## How to read this',
     '',
     `- **Provider $** — what LOAR pays the upstream provider (OpenAI, Google, ByteDance, etc.) per unit.`,
-    `- **Fiat $** — what end-users pay when settling in card/crypto. Computed as \`provider × FIAT_MARGIN\`.`,
-    `- **LOAR $** — what end-users pay in $LOAR token. Computed as \`provider × LOAR_MARGIN\`.`,
+    `- **Fiat $** — what end-users pay when settling by card. Computed as \`provider × FIAT_MARGIN\`.`,
     `- **Credits** — internal credit units consumed for the call. Conversion: \`1 credit = $${LOAR_TO_USD}\`.`,
     `- **Quality** — registry-declared tier: \`draft\` < \`standard\` < \`premium\`. The router's \`qualityTarget\` floor uses this.`,
     `- **Tier** (priceTier) — relative cost bucket the router uses when \`costBudget: 'low' | 'medium' | 'any'\`. Within a tier, the router tiebreaks by exact \`Provider $/Mtok in\`.`,
@@ -372,9 +351,8 @@ function buildDoc(): string {
     '',
     `| Constant | Value | Meaning |`,
     `| --- | --- | --- |`,
-    `| \`FIAT_MARGIN\` | ${FIAT_MARGIN} | Multiplier applied to provider cost for card/crypto pricing |`,
-    `| \`LOAR_MARGIN\` | ${LOAR_MARGIN} | Multiplier applied to provider cost for $LOAR pricing (cheaper to incentivize token use) |`,
-    `| \`LOAR_TO_USD\` | $${LOAR_TO_USD} | Implied USD value of one credit, used when computing credit costs from USD |`,
+    `| \`FIAT_MARGIN\` | ${FIAT_MARGIN} | Multiplier applied to provider cost for card pricing |`,
+    `| \`LOAR_TO_USD\` | $${LOAR_TO_USD} | USD value of one credit, used when computing credit costs from USD |`,
     '',
     '## ByteDance $0-cost warning',
     '',

@@ -805,7 +805,7 @@ namespace Loar.Universe
         [JsonProperty("dealType")]
         public string DealType { get; set; } = null!;
 
-        /// <summary>Price in wei, as a decimal string</summary>
+        /// <summary>Always 0: offers are free</summary>
         [JsonProperty("priceWei")]
         public string PriceWei { get; set; } = null!;
 
@@ -819,7 +819,7 @@ namespace Loar.Universe
         [JsonProperty("termsSummary")]
         public string TermsSummary { get; set; } = null!;
 
-        /// <summary>Send priceWei here from your own wallet</summary>
+        /// <summary>The universe owner's account id</summary>
         [JsonProperty("payoutAddress")]
         public string PayoutAddress { get; set; } = null!;
 
@@ -1451,33 +1451,6 @@ namespace Loar.Universe
     {
         [JsonProperty("offerId")]
         public string OfferId { get; set; } = null!;
-
-        [JsonProperty("txHash", NullValueHandling = NullValueHandling.Ignore)]
-        public string? TxHash { get; set; }
-    }
-
-    public sealed class ReportRoyaltyInput
-    {
-        [JsonProperty("periodStart")]
-        public string PeriodStart { get; set; } = null!;
-
-        [JsonProperty("periodEnd")]
-        public string PeriodEnd { get; set; } = null!;
-
-        [JsonProperty("grossRevenue")]
-        public string GrossRevenue { get; set; } = null!;
-
-        [JsonProperty("currency")]
-        public string Currency { get; set; } = null!;
-
-        [JsonProperty("amountWei")]
-        public string AmountWei { get; set; } = null!;
-
-        [JsonProperty("txHash")]
-        public string TxHash { get; set; } = null!;
-
-        [JsonProperty("notes", NullValueHandling = NullValueHandling.Ignore)]
-        public string? Notes { get; set; }
     }
 
     public sealed class CreateWebhookInput

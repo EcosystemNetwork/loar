@@ -1,26 +1,19 @@
 /**
- * Paid (or free) universe-wide licenses for game developers, and royalty
- * reporting against them.
+ * Universe-wide licenses for game developers.
  *
- * An offer is the owner's standing price for using the universe's IP in a
- * game: a price in wei, a duration (or none for BUY), and usage terms. A dev
- * buys by sending the price on-chain to the owner and passing the txHash; the
- * server checks the tx against the OFFER's price and payout address (never a
- * client-supplied amount), sets the end date from the offer, and writes a
+ * An offer is the owner's standing permission to use the universe's IP in a
+ * game: a duration (or none for BUY) and usage terms. Taking one up writes a
  * `contentDeals` row tagged `offerKind: 'universe_api'` with a frozen copy of
  * the terms. Only those rows count as a universe license in access.ts, so a
- * license bought for one clip elsewhere in contentLicensing never unlocks the
- * whole universe.
+ * license for one clip never unlocks the whole universe.
  *
- * Royalties happen off-platform (the game earns money elsewhere), so the
- * licensee reports a period and pays the royalty on-chain; the server verifies
- * that payment went from their wallet to the owner and records it.
+ * Offers are free. LOAR has no way to collect a license fee, so `priceWei`
+ * must be '0'; the field stays in the API so existing clients keep working.
+ * Offers that were priced before this can still be read but not taken up.
  */
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
-import { isEvmAddress, normalizeUniverseId } from '../../lib/universe-id';
-import { verifyAndClaimTx } from '../tx-verify';
-import { recordRevenueEvent } from '../revenue-recorder';
+import { normalizeUniverseId } from '../../lib/universe-id';
 import { callerId, normalizeWallet, toDate, type Caller } from './access';
 import { UniverseApiError } from './errors';
 import {
@@ -80,20 +73,9 @@ export function offerView(id: string, d: Record<string, any>): OfferView {
   };
 }
 
-/**
- * Where license fees and royalties go: the Safe for a multi-sig universe,
- * otherwise the creator. EVM only, because payment proof is an EVM tx.
- */
+/** The universe's owner, who a license is granted by. */
 export function payoutAddressFor(universe: Record<string, unknown>): string {
-  const safe = universe.isMultiSig ? universe.multiSigAddress : null;
-  const addr = typeof safe === 'string' && safe ? safe : universe.creator;
-  if (typeof addr !== 'string' || !isEvmAddress(addr)) {
-    throw new UniverseApiError(
-      'PRECONDITION_FAILED',
-      'Paid licenses need an EVM owner wallet to receive payment. This universe does not have one.'
-    );
-  }
-  return addr.toLowerCase();
+  return normalizeWallet(String(universe.creator ?? ''));
 }
 
 export interface OfferInput {
@@ -108,6 +90,12 @@ export interface OfferInput {
 export function validateOfferInput(input: OfferInput): void {
   if (!WEI.test(input.priceWei)) {
     throw new UniverseApiError('BAD_REQUEST', 'priceWei must be a whole number of wei');
+  }
+  if (!/^0+$/.test(input.priceWei)) {
+    throw new UniverseApiError(
+      'BAD_REQUEST',
+      'Paid licenses are not available: priceWei must be 0'
+    );
   }
   if (input.dealType === 'LICENSE' && !input.durationDays) {
     throw new UniverseApiError('BAD_REQUEST', 'A LICENSE offer needs durationDays');
@@ -142,7 +130,7 @@ export async function createOffer(
   return offerView(id, doc);
 }
 
-/** Price and terms changes apply to future buyers only; past deals keep their copy. */
+/** Terms changes apply to future licensees only; past deals keep their copy. */
 export async function updateOffer(
   universeId: string,
   offerId: string,
@@ -161,7 +149,8 @@ export async function updateOffer(
     priceWei: patch.priceWei ?? prior.priceWei,
     durationDays: patch.durationDays !== undefined ? patch.durationDays : prior.durationDays,
   };
-  validateOfferInput(merged);
+  // A priced offer from before licenses became free can still be switched off.
+  if (patch.active !== false) validateOfferInput(merged);
   const update: Record<string, unknown> = {
     title: merged.title,
     description: merged.description ?? '',
@@ -219,15 +208,11 @@ export function dealView(id: string, d: Record<string, any>): DealView {
   };
 }
 
-/**
- * Buy an offer. For a priced offer, `txHash` must be a confirmed transfer of
- * at least the offer price from the caller's wallet to the offer's payout
- * address. A free offer needs no tx.
- */
+/** Take up a free offer. */
 export async function buyLicense(
   universeId: string,
   buyer: Caller,
-  input: { offerId: string; txHash?: string }
+  input: { offerId: string }
 ): Promise<DealView> {
   const id = normalizeUniverseId(universeId);
   const offerDoc = await offersCol().doc(input.offerId).get();
@@ -243,45 +228,21 @@ export async function buyLicense(
     throw new UniverseApiError('BAD_REQUEST', 'You cannot buy a license from yourself');
   }
 
-  const price = String(offer.priceWei ?? '0');
-  let txHash: string | null = null;
-  if (price !== '0') {
-    if (!buyer.address || !isEvmAddress(buyer.address)) {
-      throw new UniverseApiError('UNAUTHORIZED', 'A connected EVM wallet is required to pay');
-    }
-    if (!input.txHash) {
-      throw new UniverseApiError(
-        'BAD_REQUEST',
-        `Send ${price} wei to ${offer.payoutAddress} from your wallet, then pass the txHash`
-      );
-    }
-    try {
-      await verifyAndClaimTx(input.txHash, `universe-license:${input.offerId}`, buyer.uid, {
-        expectedFrom: buyer.address,
-        expectedTo: String(offer.payoutAddress),
-        minValueWei: price,
-      });
-    } catch (err) {
-      throw new UniverseApiError(
-        'BAD_REQUEST',
-        err instanceof Error ? err.message : 'Payment could not be verified'
-      );
-    }
-    txHash = input.txHash;
-  } else {
-    // Free offers: one live deal per buyer, so the list of licensees stays clean.
-    const mine = await dealsCol()
-      .where('offerId', '==', input.offerId)
-      .where('buyerUid', '==', buyerId)
-      .limit(20)
-      .get();
-    const live = mine.docs.find((d) => {
-      const data = d.data();
-      const end = toDate(data.endTime);
-      return data.status === 'ACTIVE' && (!end || end > new Date());
-    });
-    if (live) return dealView(live.id, live.data());
+  if (!/^0+$/.test(String(offer.priceWei ?? '0'))) {
+    throw new UniverseApiError('PRECONDITION_FAILED', 'Paid licenses are not available right now');
   }
+  // One live deal per buyer, so the list of licensees stays clean.
+  const mine = await dealsCol()
+    .where('offerId', '==', input.offerId)
+    .where('buyerUid', '==', buyerId)
+    .limit(20)
+    .get();
+  const live = mine.docs.find((d) => {
+    const data = d.data();
+    const end = toDate(data.endTime);
+    return data.status === 'ACTIVE' && (!end || end > new Date());
+  });
+  if (live) return dealView(live.id, live.data());
 
   const now = new Date();
   const durationDays = offer.dealType === 'BUY' ? null : Number(offer.durationDays ?? 0) || null;
@@ -294,8 +255,8 @@ export async function buyLicense(
     contentId: null,
     registrationId: null,
     dealType: offer.dealType === 'BUY' ? 'BUY' : 'LICENSE',
-    pricePaid: price,
-    txHash,
+    pricePaid: '0',
+    txHash: null,
     buyerUid: buyerId,
     buyerAddress: buyer.address ?? null,
     sellerUid: String(offer.payoutAddress),
@@ -309,16 +270,6 @@ export async function buyLicense(
   await offersCol()
     .doc(input.offerId)
     .update({ totalSales: Number(offer.totalSales ?? 0) + 1, updatedAt: now });
-  if (price !== '0') {
-    recordRevenueEvent({
-      creatorUid: String(offer.createdBy ?? offer.payoutAddress),
-      creatorAddress: String(offer.payoutAddress),
-      source: 'licensing',
-      amountWei: price,
-      universeId: id,
-      metadata: { kind: 'universe_api_license', offerId: input.offerId },
-    }).catch((err) => console.error('[universe-api] license revenue recording failed:', err));
-  }
   return dealView(ref.id, deal);
 }
 
@@ -335,18 +286,6 @@ export async function listDeals(universeId: string, opts: { buyer?: string }) {
 
 // ── Royalties ─────────────────────────────────────────────────────────
 
-export interface RoyaltyReportInput {
-  periodStart: string;
-  periodEnd: string;
-  /** What the work earned in the period, in `currency`. For the record. */
-  grossRevenue: string;
-  currency: string;
-  /** Royalty paid, in wei. Must match the on-chain transfer. */
-  amountWei: string;
-  txHash: string;
-  notes?: string;
-}
-
 export interface RoyaltyReportView {
   id: string;
   universeId: string;
@@ -361,78 +300,6 @@ export interface RoyaltyReportView {
   txHash: string;
   notes: string | null;
   createdAt: string | null;
-}
-
-export function validateRoyaltyReport(input: RoyaltyReportInput): void {
-  const start = new Date(input.periodStart);
-  const end = new Date(input.periodEnd);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
-    throw new UniverseApiError('BAD_REQUEST', 'periodEnd must be after periodStart');
-  }
-  if (end.getTime() > Date.now() + 86_400_000) {
-    throw new UniverseApiError('BAD_REQUEST', 'periodEnd cannot be in the future');
-  }
-  if (!WEI.test(input.amountWei) || input.amountWei === '0') {
-    throw new UniverseApiError('BAD_REQUEST', 'amountWei must be a positive whole number of wei');
-  }
-  if (!/^\d+(\.\d{1,6})?$/.test(input.grossRevenue)) {
-    throw new UniverseApiError('BAD_REQUEST', 'grossRevenue must be a plain number like 1250.00');
-  }
-}
-
-/** Caller must already be checked: has access and terms with a royalty. */
-export async function reportRoyalty(args: {
-  universeId: string;
-  universe: Record<string, unknown>;
-  licensee: Caller;
-  basis: string;
-  royaltyBps: number;
-  input: RoyaltyReportInput;
-}): Promise<RoyaltyReportView> {
-  validateRoyaltyReport(args.input);
-  const { licensee, input } = args;
-  if (!licensee.address || !isEvmAddress(licensee.address)) {
-    throw new UniverseApiError('UNAUTHORIZED', 'A connected EVM wallet is required to pay');
-  }
-  const payout = payoutAddressFor(args.universe);
-  try {
-    await verifyAndClaimTx(input.txHash, `universe-royalty:${args.universeId}`, licensee.uid, {
-      expectedFrom: licensee.address,
-      expectedTo: payout,
-      minValueWei: input.amountWei,
-    });
-  } catch (err) {
-    throw new UniverseApiError(
-      'BAD_REQUEST',
-      err instanceof Error ? err.message : 'Payment could not be verified'
-    );
-  }
-  const id = randomUUID();
-  const now = new Date();
-  const doc = {
-    universeId: normalizeUniverseId(args.universeId),
-    licensee: callerId(licensee),
-    basis: args.basis,
-    royaltyBps: args.royaltyBps,
-    periodStart: new Date(input.periodStart),
-    periodEnd: new Date(input.periodEnd),
-    grossRevenue: input.grossRevenue,
-    currency: input.currency.toUpperCase().slice(0, 10),
-    amountWei: input.amountWei,
-    txHash: input.txHash,
-    notes: input.notes?.slice(0, 2000) ?? null,
-    createdAt: now,
-  };
-  await royaltiesCol().doc(id).set(doc);
-  recordRevenueEvent({
-    creatorUid: String(args.universe.creator ?? payout),
-    creatorAddress: payout,
-    source: 'licensing',
-    amountWei: input.amountWei,
-    universeId: doc.universeId,
-    metadata: { kind: 'universe_api_royalty', reportId: id },
-  }).catch((err) => console.error('[universe-api] royalty revenue recording failed:', err));
-  return royaltyView(id, doc);
 }
 
 export function royaltyView(id: string, d: Record<string, any>): RoyaltyReportView {

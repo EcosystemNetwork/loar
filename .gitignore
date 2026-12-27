@@ -8,11 +8,9 @@ coverage/
 scripts/.backups/
 
 # Built TypeScript output for server-side packages — never commit; CI builds these.
-# packages/abis/dist is intentionally committed (consumed as a published-style
-# package by other apps). apps/mobile/dist is Expo bundle output kept for now.
+# apps/mobile/dist is Expo bundle output kept for now.
 apps/mcp-gateway/dist/
 apps/mcp/dist/
-apps/solana-indexer/dist/
 
 .env
 .env.local
@@ -24,7 +22,6 @@ firebase-sa-key-*.json
 build.log
 .gitnexus
 .firebase
-apps/contracts/broadcast/
 
 # Playwright
 test-results/

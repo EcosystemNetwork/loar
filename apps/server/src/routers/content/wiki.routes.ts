@@ -11,7 +11,7 @@ import { throwApiError, wrapError } from '../../lib/errors';
 import { wikiaService } from '../../services/wikia';
 import { resolveProviderKey } from '../../lib/byok';
 import { geminiService } from '../../services/gemini';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 import { isUniverseExcluded, normalizeUniverseId } from '../../lib/universe-id';
 import { universeAddressSchema } from '../../lib/universe-address-schema';
 import { getExcludedUniverseIds } from '../universes/universes.handlers';

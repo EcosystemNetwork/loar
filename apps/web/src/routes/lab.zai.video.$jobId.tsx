@@ -37,7 +37,7 @@ function VideoJobPage() {
     return (
       <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="text-2xl font-bold">Video job</h1>
-        <p className="text-muted-foreground mt-2">Connect a wallet to view your jobs.</p>
+        <p className="text-muted-foreground mt-2">Sign in to view your jobs.</p>
       </div>
     );
   }

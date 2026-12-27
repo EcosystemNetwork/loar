@@ -370,7 +370,7 @@ export function aiRateLimiter(tiers: AiRateTier[]) {
       let wallet = '';
       try {
         // Cryptographic verification so a forged token can't pick its wallet bucket.
-        const { verifySessionToken } = await import('../lib/siwe');
+        const { verifySessionToken } = await import('../lib/session');
         const payload = await verifySessionToken(tokenSource);
         wallet = (payload?.sub || '').toLowerCase();
       } catch {
@@ -386,7 +386,7 @@ export function aiRateLimiter(tiers: AiRateTier[]) {
           if (walletResult.blocked) {
             return aiLimitResponse(
               c,
-              'Per-wallet AI generation rate limit exceeded. Please wait before trying again.',
+              'Per-account AI generation rate limit exceeded. Please wait before trying again.',
               60
             );
           }

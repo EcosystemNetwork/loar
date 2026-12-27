@@ -19,7 +19,7 @@ vi.mock('../lib/firebase', async () => {
   };
   return mod;
 });
-vi.unmock('../lib/safe-admin');
+vi.unmock('../lib/universe-admin');
 vi.mock('../services/canon-check', () => ({
   runEpisodeCanonCheck: vi.fn().mockResolvedValue(null),
   shouldBlockCanonPublish: () => false,

@@ -12,7 +12,6 @@ export type ActivityEventType =
   | 'created_content'
   | 'created_character'
   | 'created_entity'
-  | 'minted_nft'
   | 'voted_proposal'
   | 'created_proposal'
   | 'executed_proposal'

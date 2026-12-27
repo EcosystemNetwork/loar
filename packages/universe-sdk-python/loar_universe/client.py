@@ -333,7 +333,7 @@ class Universe:
         )
 
     def accept_terms(self, terms_id: str) -> LicenseBlock:
-        """Accept usage terms. Binding on your wallet: only accept what you agreed to."""
+        """Accept usage terms. Binding on your account: only accept what you agreed to."""
         return cast(
             LicenseBlock,
             self._c._json("POST", f"{self._base}/terms/accept", json_body={"termsId": terms_id}),
@@ -409,54 +409,24 @@ class Universe:
         up = self.upload(data, filename)
         return self.submit(**fields, url=up["url"], mimeType=up["mimeType"])
 
-    # ── Licenses and royalties ────────────────────────────────────────
+    # ── Licenses ──────────────────────────────────────────────────────
 
     def offers(self) -> List[Offer]:
         return cast(List[Offer], self._c._json("GET", f"{self._base}/offers"))
 
-    def buy_license(self, offer_id: str, tx_hash: Optional[str] = None) -> License:
-        """Pay the offer's priceWei to its payoutAddress first. Free offers need no tx_hash."""
+    def buy_license(self, offer_id: str) -> License:
+        """Take up a free offer."""
         return cast(
             License,
             self._c._json(
                 "POST",
                 f"{self._base}/licenses",
-                json_body=_drop_none({"offerId": offer_id, "txHash": tx_hash}),
+                json_body={"offerId": offer_id},
             ),
         )
 
     def licenses(self) -> List[License]:
         return cast(List[License], self._c._json("GET", f"{self._base}/licenses"))
-
-    def report_royalty(
-        self,
-        *,
-        period_start: str,
-        period_end: str,
-        gross_revenue: str,
-        currency: str,
-        amount_wei: str,
-        tx_hash: str,
-        notes: Optional[str] = None,
-    ) -> RoyaltyReport:
-        return cast(
-            RoyaltyReport,
-            self._c._json(
-                "POST",
-                f"{self._base}/royalties",
-                json_body=_drop_none(
-                    {
-                        "periodStart": period_start,
-                        "periodEnd": period_end,
-                        "grossRevenue": gross_revenue,
-                        "currency": currency,
-                        "amountWei": amount_wei,
-                        "txHash": tx_hash,
-                        "notes": notes,
-                    }
-                ),
-            ),
-        )
 
     def royalties(self) -> List[RoyaltyReport]:
         return cast(List[RoyaltyReport], self._c._json("GET", f"{self._base}/royalties"))

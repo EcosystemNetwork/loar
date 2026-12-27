@@ -2,7 +2,7 @@
  * Shared Playwright fixtures and helpers for LOAR E2E tests.
  *
  * Provides:
- * - Mock auth session injection (SIWE cookie + localStorage)
+ * - Mock auth session injection (session cookie + localStorage)
  * - Common page-object helpers for repeated UI patterns
  * - Test data constants
  */
@@ -18,7 +18,7 @@ export const TEST_WALLET_SHORT = '0xDead…beeF';
 export const TEST_ADMIN_WALLET = '0xAdm1Nadm1Nadm1Nadm1Nadm1Nadm1Nadm1Nadm1N';
 
 /**
- * Routes that require wallet authentication.
+ * Routes that require sign-in.
  * Visiting these while unauthenticated should redirect to /login.
  */
 export const PROTECTED_ROUTES = [
@@ -49,15 +49,9 @@ export const PUBLIC_ROUTES = [
   '/coming-soon',
   '/activity',
   '/videos',
-  '/tokens',
   '/market',
-  '/staking',
-  '/bounties',
   '/agents',
   '/sell',
-  '/licensing',
-  '/collabs',
-  '/ads',
 ] as const;
 
 /* -------------------------------------------------------------------------- */
@@ -65,7 +59,7 @@ export const PUBLIC_ROUTES = [
 /* -------------------------------------------------------------------------- */
 
 /**
- * Inject a mock SIWE session so the app thinks a wallet is connected.
+ * Inject a mock session so the app thinks someone is signed in.
  * This sets the localStorage keys that wallet-auth.ts checks.
  *
  * Call BEFORE page.goto() in tests that need authentication.
@@ -82,7 +76,6 @@ export async function injectMockSession(page: Page, address = TEST_WALLET) {
       body: JSON.stringify({
         authenticated: true,
         address,
-        provider: 'siwe',
         expiresAt: Date.now() + 86_400_000,
       }),
     })
@@ -102,7 +95,6 @@ export async function injectMockSession(page: Page, address = TEST_WALLET) {
       // Keys must match apps/web/src/lib/wallet-auth.ts ADDRESS_KEY / EXPIRY_KEY.
       localStorage.setItem('siwe-address', addr);
       localStorage.setItem('siwe-expiry', String(Date.now() + 86_400_000));
-      localStorage.setItem('auth-provider', 'siwe');
     },
     { addr: address }
   );
@@ -115,7 +107,6 @@ export async function clearMockSession(page: Page) {
   await page.evaluate(() => {
     localStorage.removeItem('siwe-address');
     localStorage.removeItem('siwe-expiry');
-    localStorage.removeItem('auth-provider');
   });
 }
 

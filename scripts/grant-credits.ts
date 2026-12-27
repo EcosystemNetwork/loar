@@ -1,12 +1,11 @@
 /**
- * Grant credits to the deployer wallet for testing.
+ * Grant 10,000 test credits to one account.
  * Directly writes to Firestore userCredits collection.
  *
- * Usage: pnpm tsx scripts/grant-credits.ts
+ * Usage: pnpm tsx scripts/grant-credits.ts <account ID>
  */
 import dotenv from 'dotenv';
 import path from 'path';
-import { privateKeyToAccount } from 'viem/accounts';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
@@ -15,10 +14,8 @@ async function main() {
   initFirebase();
   const { db } = await import('../apps/server/src/lib/firebase.js');
 
-  const rawKey = process.env.PRIVATE_KEY ?? '';
-  const WALLET = (rawKey.startsWith('0x') ? rawKey : `0x${rawKey}`) as `0x${string}`;
-  const account = privateKeyToAccount(WALLET);
-  const uid = account.address.toLowerCase();
+  const uid = (process.argv[2] ?? '').toLowerCase();
+  if (!/^0x[0-9a-f]{40}$/.test(uid)) throw new Error('Pass the account ID to credit');
 
   const CREDITS_TO_GRANT = 10000;
 
@@ -43,7 +40,6 @@ async function main() {
       totalPurchased: 0,
       totalSpent: 0,
       totalBonusReceived: CREDITS_TO_GRANT,
-      totalLoarPurchases: 0,
       totalFiatPurchases: 0,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -56,7 +52,7 @@ async function main() {
     type: 'grant',
     source: 'admin',
     credits: CREDITS_TO_GRANT,
-    reason: 'Test credits for stress testing entity mint pipeline',
+    reason: 'Test credits',
     createdAt: new Date(),
   });
   console.log(`✓ Grant transaction logged`);
