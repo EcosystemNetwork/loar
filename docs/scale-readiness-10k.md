@@ -27,7 +27,7 @@ It identifies **only the gaps those docs don't cover** and sequences them alongs
 - Moderation queue live ([PRD 10](./prd-moderation-rights-ops.md))
 - Disaster recovery runbook ([docs/disaster-recovery.md](./disaster-recovery.md))
 - Sentry SDK installed on server (DSN-conditional) ([apps/server/src/lib/sentry.ts](../apps/server/src/lib/sentry.ts))
-- **Phase 0 additions (2026-04-18)**: web Sentry ([apps/web/src/lib/sentry.ts](../apps/web/src/lib/sentry.ts)), Prometheus `/metrics` endpoint + HTTP middleware ([apps/server/src/lib/metrics.ts](../apps/server/src/lib/metrics.ts), [apps/server/src/middleware/metrics.ts](../apps/server/src/middleware/metrics.ts)), pino structured logger ([apps/server/src/lib/logger.ts](../apps/server/src/lib/logger.ts)), mobile Sentry scaffold ([apps/mobile/src/lib/sentry.ts](../apps/mobile/src/lib/sentry.ts), side-effect imported from [apps/mobile/app/\_layout.tsx](../apps/mobile/app/_layout.tsx)).
+- **Phase 0 additions (2026-04-18)**: web Sentry ([apps/web/src/lib/sentry.ts](../apps/web/src/lib/sentry.ts)), Prometheus `/metrics` endpoint + HTTP middleware ([apps/server/src/lib/metrics.ts](../apps/server/src/lib/metrics.ts), [apps/server/src/middleware/metrics.ts](../apps/server/src/middleware/metrics.ts)), mobile Sentry scaffold ([apps/mobile/src/lib/sentry.ts](../apps/mobile/src/lib/sentry.ts), side-effect imported from [apps/mobile/app/\_layout.tsx](../apps/mobile/app/_layout.tsx)).
 
 ### Remaining scale-specific gaps
 
@@ -59,7 +59,7 @@ Why first: you can't manage 10K users on a system where you can't see what's hap
 | 0.3 | Prometheus `/metrics` endpoint with HTTP + AI + storage + credits counters, live queue/breaker gauges, optional `METRICS_AUTH_TOKEN`     | BE     | DONE                                                                                | [apps/server/src/lib/metrics.ts](../apps/server/src/lib/metrics.ts), [apps/server/src/middleware/metrics.ts](../apps/server/src/middleware/metrics.ts), [apps/server/src/index.ts](../apps/server/src/index.ts) |
 | 0.4 | Grafana Cloud (free tier) or Datadog trial; Board 1 RPS + p95 latency, Board 2 AI $ spend, Board 3 Firestore reads + breaker state       | DevOps | DONE (dashboard-as-code shipped; ops needs to import + configure Prometheus scrape) | [ops/grafana/dashboards/loar-platform.json](../ops/grafana/dashboards/loar-platform.json), [ops/grafana/README.md](../ops/grafana/README.md)                                                                    |
 | 0.5 | Wire `SENTRY_DSN` / `VITE_SENTRY_DSN` / `LOG_LEVEL` / `METRICS_AUTH_TOKEN` into `.env.example` + [docs/environment.md](./environment.md) | DevOps | DONE                                                                                | —                                                                                                                                                                                                               |
-| 0.6 | Structured logging via pino; JSON to stdout in prod, pretty-print in dev; redact secret fields                                           | BE     | DONE (module) / follow-up needed to migrate existing `console.log` call sites       | [apps/server/src/lib/logger.ts](../apps/server/src/lib/logger.ts)                                                                                                                                               |
+| 0.6 | Structured logging via pino; JSON to stdout in prod, pretty-print in dev; redact secret fields                                           | BE     | NOT DONE — the unused logger module was removed; the server logs with `console`     | —                                                                                                                                                                                                               |
 
 **Exit gate**: front-end errors appear in Sentry; a Grafana board shows server p95 latency and today's AI spend; paging on `api_error_rate > 5%` fires a test alert to Slack/PagerDuty.
 
@@ -84,13 +84,13 @@ Why second: even a 100-user private beta can torch your AI budget if one account
 
 ### Phase 2 — Load test and tune (Weeks 3–4, parallel with Phase 1)
 
-| #   | Task                                                                                                                                                                                    | Owner  | Files                                                 |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------- |
-| 2.1 | Author [k6](https://k6.io) scenarios: (a) 1K concurrent wiki browsers, (b) 500 concurrent AI generation queue, (c) 200 concurrent SIWE auths. Target: p95 < 500ms read, < 2s tRPC write | BE     | `scripts/loadtest/` (new)                             |
-| 2.2 | Run against staging; identify top 3 slow queries via Firestore usage dashboard; add missing composite indexes to [firestore.indexes.json](../firestore.indexes.json)                    | BE     | —                                                     |
-| 2.3 | Add `rollup-plugin-visualizer` to [apps/web/vite.config.ts](../apps/web/vite.config.ts); commit baseline bundle report; set CI threshold: fail if main chunk > 1.5MB gzipped            | FE     | vite.config.ts                                        |
-| 2.4 | Code-split the wallet/wagmi chunks per route (they only need to load on `/create`, `/universe/*`, `/mint` — not on marketing pages)                                                     | FE     | [apps/web/src/router.tsx](../apps/web/src/router.tsx) |
-| 2.5 | Verify Redis is not the bottleneck — rate-limit uses Redis; at 10K users peak is ~500 RPS; ensure Redis is not on a single small instance                                               | DevOps | Railway `Redis` service                               |
+| #   | Task                                                                                                                                                                                    | Owner  | Files                                             |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------- |
+| 2.1 | Author [k6](https://k6.io) scenarios: (a) 1K concurrent wiki browsers, (b) 500 concurrent AI generation queue, (c) 200 concurrent SIWE auths. Target: p95 < 500ms read, < 2s tRPC write | BE     | `scripts/loadtest/` (new)                         |
+| 2.2 | Run against staging; identify top 3 slow queries via Firestore usage dashboard; add missing composite indexes to [firestore.indexes.json](../firestore.indexes.json)                    | BE     | —                                                 |
+| 2.3 | Add `rollup-plugin-visualizer` to [apps/web/vite.config.ts](../apps/web/vite.config.ts); commit baseline bundle report; set CI threshold: fail if main chunk > 1.5MB gzipped            | FE     | vite.config.ts                                    |
+| 2.4 | Code-split the wallet/wagmi chunks per route (they only need to load on `/create`, `/universe/*`, `/mint` — not on marketing pages)                                                     | FE     | [apps/web/src/main.tsx](../apps/web/src/main.tsx) |
+| 2.5 | Verify Redis is not the bottleneck — rate-limit uses Redis; at 10K users peak is ~500 RPS; ensure Redis is not on a single small instance                                               | DevOps | Railway `Redis` service                           |
 
 **Exit gate**: k6 run sustains 1K virtual users for 5 min with p95 < 500ms on read paths and zero 5xx. Web landing page LCP < 2.5s on mid-tier mobile (Moto G).
 
@@ -163,7 +163,7 @@ Directly from the tracker's "Remaining Mainnet Blockers." Not scale-specific but
 | 7.3 | Gate each wave on: zero SEV1 in the preceding 72h, p95 < target, breaker opens ≤ 3, spend per active user within 20% of forecast            |
 | 7.4 | Post-mortem doc on every wave — what broke, what scaled, what needs tuning                                                                  |
 
-**Exit gate**: 10K active users, 7-day rolling window with zero SEV1, p95 within target, cost per active user within business-model forecast ([project_model_routing.md](../../../.claude/projects/-home-god-Desktop-LOAR-loar/memory/project_model_routing.md)).
+**Exit gate**: 10K active users, 7-day rolling window with zero SEV1, p95 within target, cost per active user within business-model forecast.
 
 ---
 
@@ -193,7 +193,7 @@ These are **not** implementation choices — they are product / business calls t
 
 1. **Beta vs mainnet scope for "10K users"** — do we need 10K on mainnet (Phase 5 required, ~12 weeks) or 10K on testnet beta (Phase 4 complete, ~4 weeks)?
 2. **Audit budget** — 2-firm pass + contest + bounty is realistically $80-150K. If budget is tighter, do 1 firm + contest, accept higher residual risk.
-3. **NYSE:LOAR ticker** — rename is disruptive (marketing, contract redeploy consideration, memory already notes [project_launch_audit_2026_04_16.md]). C&D risk is real but historically enforcement has been slow for unrelated Web3 tickers. Need counsel view.
+3. **NYSE:LOAR ticker** — rename is disruptive (marketing, contract redeploy consideration). C&D risk is real but historically enforcement has been slow for unrelated Web3 tickers. Need counsel view.
 4. **Observability spend** — Datadog for the full stack at 10K users is ~$500-1500/mo. Grafana Cloud free tier covers most of it. Decision: eat the vendor cost or self-host Prometheus + Loki.
 
 ---
