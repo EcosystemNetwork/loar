@@ -145,7 +145,7 @@ function DiscoverPage() {
                 <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-primary mb-2">
                   Discover
                 </p>
-                <h1 className="font-lore text-3xl sm:text-4xl md:text-5xl font-semibold tracking-[-0.02em] leading-[1.05] text-balance">
+                <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-semibold tracking-[-0.02em] leading-[1.05] text-balance">
                   Worlds worth getting lost in
                 </h1>
                 <p className="text-muted-foreground text-sm sm:text-base mt-2">
@@ -168,7 +168,7 @@ function DiscoverPage() {
 
             {(trendingLoading || trendingItems.length > 0) && (
               <div className="flex items-baseline justify-between mb-4">
-                <h2 className="font-lore text-xl sm:text-2xl font-semibold tracking-tight">
+                <h2 className="font-display text-xl sm:text-2xl font-semibold tracking-tight">
                   Trending now
                 </h2>
                 <Link
@@ -533,7 +533,7 @@ function UniverseCard({ universe }: { universe: any }) {
         </div>
 
         <div className="absolute bottom-0 inset-x-0 p-4">
-          <h3 className="font-lore text-white font-semibold text-lg sm:text-xl leading-tight line-clamp-2">
+          <h3 className="font-display text-white font-semibold text-lg sm:text-xl leading-tight line-clamp-2">
             {universe.name || 'Untitled Universe'}
           </h3>
           {universe.description && (
@@ -1260,8 +1260,8 @@ function ContentFeedCard({ item }: { item: any }) {
 
   const cubeFallback = (
     <div className="w-full h-full flex items-center justify-center relative">
-      <div className="absolute inset-0 bg-gradient-to-br from-amber-500/15 to-rose-500/15" />
-      <Box className="relative h-10 w-10 text-amber-200/70" />
+      <div className="absolute inset-0 bg-gradient-to-br from-violet-500/15 to-rose-500/15" />
+      <Box className="relative h-10 w-10 text-violet-200/70" />
     </div>
   );
 
@@ -1402,15 +1402,15 @@ function TrendingCard({ item, rank }: { item: any; rank: number }) {
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             fallback={
               <div className="w-full h-full flex items-center justify-center relative">
-                <div className="absolute inset-0 bg-gradient-to-br from-amber-500/15 to-rose-500/15" />
-                <Box className="relative h-8 w-8 text-amber-200/70" />
+                <div className="absolute inset-0 bg-gradient-to-br from-violet-500/15 to-rose-500/15" />
+                <Box className="relative h-8 w-8 text-violet-200/70" />
               </div>
             }
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center relative">
-            <div className="absolute inset-0 bg-gradient-to-br from-amber-500/15 to-rose-500/15" />
-            <Box className="relative h-8 w-8 text-amber-200/70" />
+            <div className="absolute inset-0 bg-gradient-to-br from-violet-500/15 to-rose-500/15" />
+            <Box className="relative h-8 w-8 text-violet-200/70" />
           </div>
         )
       ) : stillUrl(item.thumbnailUrl) || stillUrl(item.mediaUrl) ? (
@@ -1438,8 +1438,8 @@ function TrendingCard({ item, rank }: { item: any; rank: number }) {
       <div className="absolute bottom-0 inset-x-0 p-2.5">
         {item.pinned ? (
           <div className="flex items-center gap-1 mb-1">
-            <Star className="h-3 w-3 fill-amber-300 text-amber-300" />
-            <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300">
+            <Star className="h-3 w-3 fill-violet-300 text-violet-300" />
+            <span className="text-[10px] font-bold uppercase tracking-wide text-violet-300">
               Featured
             </span>
           </div>

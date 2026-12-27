@@ -354,7 +354,7 @@ function SwapPage() {
                 </div>
               </div>
               {slippage > 5 && (
-                <p className="text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                <p className="text-[11px] text-violet-600 dark:text-violet-400 flex items-center gap-1">
                   <AlertTriangle className="h-3 w-3" />
                   High slippage may result in unfavorable trades
                 </p>
@@ -517,7 +517,7 @@ function SwapPage() {
                       {impactSeverity !== 'low' && (
                         <AlertTriangle
                           className={`h-3 w-3 ${
-                            impactSeverity === 'high' ? 'text-red-500' : 'text-amber-500'
+                            impactSeverity === 'high' ? 'text-red-500' : 'text-violet-500'
                           }`}
                         />
                       )}
@@ -527,7 +527,7 @@ function SwapPage() {
                         impactSeverity === 'high'
                           ? 'text-red-500'
                           : impactSeverity === 'medium'
-                            ? 'text-amber-500'
+                            ? 'text-violet-500'
                             : 'text-green-500'
                       }`}
                     >
@@ -583,9 +583,9 @@ function SwapPage() {
               </div>
             )}
             {impactSeverity === 'medium' && (
-              <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg flex items-start gap-2">
-                <AlertTriangle className="h-4 w-4 text-amber-500 flex-shrink-0 mt-0.5" />
-                <p className="text-xs text-amber-600 dark:text-amber-400">
+              <div className="p-3 bg-violet-500/10 border border-violet-500/20 rounded-lg flex items-start gap-2">
+                <AlertTriangle className="h-4 w-4 text-yellow-500 flex-shrink-0 mt-0.5" />
+                <p className="text-xs text-violet-600 dark:text-violet-400">
                   Moderate price impact (~{priceImpact?.toFixed(2)}%). You may receive fewer tokens
                   than expected.
                 </p>

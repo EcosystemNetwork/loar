@@ -116,7 +116,7 @@ export function AdminModelAnalytics() {
             onClick={() => setDays(d)}
             className={`px-2 py-0.5 rounded text-[10px] ${
               days === d
-                ? 'bg-amber-600 text-white'
+                ? 'bg-violet-600 text-white'
                 : 'bg-muted text-muted-foreground hover:bg-foreground/10'
             }`}
           >
@@ -151,7 +151,7 @@ export function AdminModelAnalytics() {
             </div>
             <div className="bg-card rounded p-2">
               <div className="text-muted-foreground">$LOAR Charged</div>
-              <div className="text-amber-400 font-mono font-bold">
+              <div className="text-violet-400 font-mono font-bold">
                 {a.financials.totalCreditsCharged.toLocaleString()}
               </div>
             </div>
@@ -204,10 +204,10 @@ export function AdminModelAnalytics() {
                         <td className="text-right px-1 text-green-400">
                           {formatUsd(s.totalUserPriceUsd)}
                         </td>
-                        <td className="text-right px-1 text-amber-400">
+                        <td className="text-right px-1 text-violet-400">
                           {formatUsd(s.totalMarginUsd)}
                         </td>
-                        <td className="text-right px-1 text-amber-400">{s.totalCreditsCharged}</td>
+                        <td className="text-right px-1 text-violet-400">{s.totalCreditsCharged}</td>
                         <td className="text-right pl-1 text-muted-foreground">
                           {s.avgLatencyMs}ms
                         </td>
@@ -255,7 +255,7 @@ export function AdminModelAnalytics() {
                 <span className="text-muted-foreground text-[10px]">
                   {formatUsd(m.providerCostUsd)} {'\u2192'} {formatUsd(m.fiatPriceUsd)}
                 </span>
-                <span className="text-amber-400 text-[10px]">{m.creditCost} $LOAR</span>
+                <span className="text-violet-400 text-[10px]">{m.creditCost} $LOAR</span>
               </div>
               <div className="flex items-center gap-1">
                 <button

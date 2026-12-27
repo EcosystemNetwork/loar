@@ -789,7 +789,7 @@ function EpisodeStudioPage() {
               (saveStatus.tone === 'error'
                 ? 'text-destructive'
                 : saveStatus.tone === 'warn'
-                  ? 'text-amber-600 dark:text-amber-400'
+                  ? 'text-violet-600 dark:text-violet-400'
                   : 'text-muted-foreground')
             }
           >
@@ -823,7 +823,7 @@ function EpisodeStudioPage() {
         </div>
 
         {recoverable && (
-          <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 border-amber-500/40 bg-amber-500/10 p-3">
+          <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 border-violet-500/40 bg-violet-500/10 p-3">
             <p className="text-sm">
               <strong>Unsaved changes found.</strong> This device has a newer copy of this episode
               from {new Date(recoverable.savedAt).toLocaleString()} that never reached the server.
@@ -839,7 +839,7 @@ function EpisodeStudioPage() {
           </Card>
         )}
         {readOnly && (
-          <Card className="mb-4 border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <Card className="mb-4 border-violet-500/40 bg-violet-500/10 p-3 text-sm">
             You aren’t this episode’s creator, so your edits can’t be saved. You can still explore
             the editor and preview changes.
           </Card>

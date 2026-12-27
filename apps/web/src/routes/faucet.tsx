@@ -333,7 +333,7 @@ function FaucetPage() {
             {isConnected && (
               <div className="flex items-center justify-between bg-card/60 rounded-lg px-4 py-3 border border-border">
                 <div className="flex items-center gap-2.5">
-                  <Coins className="w-5 h-5 text-amber-400" />
+                  <Coins className="w-5 h-5 text-violet-400" />
                   <span className="text-sm text-muted-foreground">Your $LOAR Balance</span>
                 </div>
                 <span className="text-lg font-bold text-emerald-400">
@@ -363,10 +363,10 @@ function FaucetPage() {
             <div className="space-y-2.5">
               <Link
                 to="/credits"
-                className="flex items-center justify-between p-3 rounded-lg bg-card/50 border border-border hover:border-amber-700/40 hover:bg-amber-950/20 transition-colors group"
+                className="flex items-center justify-between p-3 rounded-lg bg-card/50 border border-border hover:border-violet-700/40 hover:bg-violet-950/20 transition-colors group"
               >
                 <div className="flex items-center gap-3">
-                  <Coins className="w-5 h-5 text-amber-400" />
+                  <Coins className="w-5 h-5 text-violet-400" />
                   <div>
                     <p className="text-sm font-medium text-foreground">Buy Credits</p>
                     <p className="text-xs text-muted-foreground">
@@ -374,7 +374,7 @@ function FaucetPage() {
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="w-4 h-4 text-muted-foreground/70 group-hover:text-amber-400 transition-colors" />
+                <ArrowRight className="w-4 h-4 text-muted-foreground/70 group-hover:text-violet-400 transition-colors" />
               </Link>
               <Link
                 to="/tokens"

@@ -62,7 +62,7 @@ interface ModelSelectorProps {
 const TIER_COLORS: Record<string, string> = {
   draft: 'bg-gray-500/20 text-gray-400',
   standard: 'bg-blue-500/20 text-blue-400',
-  premium: 'bg-amber-500/20 text-amber-400',
+  premium: 'bg-violet-500/20 text-violet-400',
   free: 'bg-green-500/20 text-green-400',
 };
 

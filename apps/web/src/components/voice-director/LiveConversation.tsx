@@ -60,7 +60,7 @@ export function LiveConversation({
   else if (state.status === 'live') {
     if (state.botSpeaking) {
       statusText = `${speakerLabel} is speaking…`;
-      statusTone = 'text-amber-400';
+      statusTone = 'text-violet-400';
     } else if (state.userSpeaking) {
       statusText = '● Listening…';
       statusTone = 'text-red-400';
@@ -82,7 +82,7 @@ export function LiveConversation({
         {state.status === 'live' && (
           <span className="h-1.5 w-20 overflow-hidden rounded bg-muted" aria-hidden>
             <span
-              className="block h-full bg-amber-400 transition-[width] duration-100"
+              className="block h-full bg-violet-400 transition-[width] duration-100"
               style={{ width: `${Math.min(100, micLevel * 400)}%` }}
             />
           </span>
@@ -106,7 +106,7 @@ export function LiveConversation({
               className={
                 entry.role === 'user'
                   ? `text-foreground/80 ${entry.final ? '' : 'opacity-60'}`
-                  : 'text-amber-300'
+                  : 'text-violet-300'
               }
             >
               <span className="font-medium">
@@ -156,7 +156,7 @@ export function LiveConversation({
             </Button>
           </>
         ) : (
-          <Button className="bg-amber-500 text-black hover:bg-amber-600" onClick={handleStart}>
+          <Button className="bg-violet-500 text-black hover:bg-violet-600" onClick={handleStart}>
             <Mic className="mr-1.5 size-4" />
             {state.status === 'idle' ? 'Start live conversation' : 'Start a new conversation'}
           </Button>

@@ -630,8 +630,8 @@ function StoryboardCard({ creator }: { creator: string }) {
         </div>
 
         {/* Style lock */}
-        <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-medium text-amber-300">
+        <div className="rounded-lg border border-violet-500/20 bg-violet-500/5 p-3 space-y-3">
+          <div className="flex items-center gap-2 text-sm font-medium text-violet-300">
             <UserCircle2 className="h-4 w-4" />
             Style lock
           </div>

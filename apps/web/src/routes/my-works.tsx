@@ -337,7 +337,7 @@ function ContentCard({
         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
           <button
             onClick={onMint}
-            className="p-2 rounded-full bg-amber-600 text-white hover:bg-amber-500 transition-colors"
+            className="p-2 rounded-full bg-violet-600 text-white hover:bg-violet-500 transition-colors"
             title={v('mint-as-nft')}
           >
             <Sparkles className="h-4 w-4" />
@@ -449,7 +449,7 @@ function ContentRow({
         </div>
         <button
           onClick={onMint}
-          className="p-2 rounded-md text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10 transition-colors flex-shrink-0"
+          className="p-2 rounded-md text-muted-foreground hover:text-violet-500 hover:bg-violet-500/10 transition-colors flex-shrink-0"
           title="Mint as NFT"
         >
           <Sparkles className="h-4 w-4" />

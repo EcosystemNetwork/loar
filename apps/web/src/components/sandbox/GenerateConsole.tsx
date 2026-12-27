@@ -2316,7 +2316,7 @@ export function GenerateConsole({
               {isConsole ? 'Studio' : 'Lab'}
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-lore text-3xl font-semibold tracking-tight sm:text-4xl">
+              <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
                 {isConsole ? 'Create anything' : 'Generation lab'}
               </h1>
               {activeCount > 0 && (
@@ -2413,7 +2413,7 @@ export function GenerateConsole({
                     onChange={setAutoSendClassification}
                   />
                   {autoSendClassification === 'licensed' && (
-                    <p className="text-[10px] leading-snug text-amber-600 dark:text-amber-500">
+                    <p className="text-[10px] leading-snug text-violet-600 dark:text-violet-500">
                       Licensed content enters pending review before it appears publicly.
                     </p>
                   )}
@@ -2457,7 +2457,7 @@ export function GenerateConsole({
             <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,color-mix(in_oklch,var(--primary)_14%,transparent),transparent_60%)]" />
             <div className="mx-auto flex max-w-2xl flex-col items-center gap-8 text-center">
               <div className="space-y-3">
-                <h2 className="font-lore text-3xl font-semibold tracking-[-0.015em] sm:text-5xl">
+                <h2 className="font-display text-3xl font-semibold tracking-[-0.015em] sm:text-5xl">
                   What do you want to make?
                 </h2>
                 <p className="text-sm text-muted-foreground sm:text-base">
@@ -2644,7 +2644,7 @@ export function GenerateConsole({
                         />
                       </PromptSurface>
                       {(autoSendTarget === '__off__' || autoSendTarget === '__gallery__') && (
-                        <p className="flex items-start gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-600 dark:text-amber-500">
+                        <p className="flex items-start gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/5 px-3 py-2 text-[11px] text-violet-600 dark:text-violet-500">
                           <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                           <span>
                             {autoSendUniversesResult && autoSendUniverses.length === 0 ? (
@@ -3508,7 +3508,7 @@ export function GenerateConsole({
               <section className="mt-4 flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-baseline gap-3">
-                    <h2 className="font-lore text-xl font-semibold">Your feed</h2>
+                    <h2 className="font-display text-xl font-semibold">Your feed</h2>
                     {generations.length > 0 && (
                       <span className="text-xs text-muted-foreground">
                         {activeCount > 0

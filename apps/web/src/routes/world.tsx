@@ -78,7 +78,9 @@ function WorldLanding() {
           <Globe2 className="h-4 w-4" />
           3D World
         </div>
-        <h1 className="font-lore text-3xl font-semibold sm:text-4xl">Build your universe in 3D</h1>
+        <h1 className="font-display text-3xl font-semibold sm:text-4xl">
+          Build your universe in 3D
+        </h1>
         <p className="max-w-2xl text-muted-foreground">
           Pick a universe below. Its World page shows every character, prop and place, what already
           exists in 3D, and the buttons to build the rest.

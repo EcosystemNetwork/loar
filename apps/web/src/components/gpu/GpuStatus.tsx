@@ -10,7 +10,7 @@ type Gpu = Awaited<ReturnType<typeof trpcClient.gpu.list.query>>[number];
 
 function statusOf(gpu: Gpu, stale: boolean) {
   // A failed refresh keeps the old answer in cache; do not present it as current.
-  if (stale) return { label: "Can't check right now", dot: 'bg-amber-400' };
+  if (stale) return { label: "Can't check right now", dot: 'bg-violet-400' };
   if (gpu.online) return { label: 'Running', dot: 'bg-green-500' };
   if (!gpu.lastSeenAt) return { label: 'Not started yet', dot: 'bg-muted-foreground' };
   const seen = new Date(gpu.lastSeenAt).toLocaleString(undefined, {
@@ -34,7 +34,7 @@ export function GpuStatus() {
     <section>
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-lg font-semibold flex items-center gap-2">
-          <Cpu className="h-5 w-5 text-amber-400" />
+          <Cpu className="h-5 w-5 text-violet-400" />
           My GPU
         </h2>
         <Link to="/compute" className="text-sm text-muted-foreground hover:text-foreground">

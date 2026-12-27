@@ -52,7 +52,7 @@ const STATUS_STYLE: Record<
   { label: string; dot: string; text: string; icon: typeof CheckCircle2 }
 > = {
   active: { label: 'Active', dot: 'bg-emerald-400', text: 'text-emerald-300', icon: CheckCircle2 },
-  disabled: { label: 'Disabled', dot: 'bg-amber-400', text: 'text-amber-300', icon: PauseCircle },
+  disabled: { label: 'Disabled', dot: 'bg-violet-400', text: 'text-violet-300', icon: PauseCircle },
   rejected: { label: 'Rejected', dot: 'bg-red-400', text: 'text-red-300', icon: AlertTriangle },
   locked: { label: 'No key', dot: 'bg-foreground/20', text: 'text-muted-foreground', icon: Lock },
 };
@@ -234,7 +234,7 @@ export function ProviderKeysPanel({ onAgentKeysClick }: { onAgentKeysClick?: () 
           <button
             type="button"
             onClick={onAgentKeysClick}
-            className="text-amber-300 hover:text-amber-200 underline underline-offset-2"
+            className="text-violet-300 hover:text-violet-200 underline underline-offset-2"
           >
             Agent API keys
           </button>
@@ -415,7 +415,7 @@ function ProviderRow({
             </p>
           )}
           {status === 'disabled' && (
-            <p className="text-xs text-amber-300">
+            <p className="text-xs text-violet-300">
               Disabled — models on this provider stay locked until you enable it again.
             </p>
           )}

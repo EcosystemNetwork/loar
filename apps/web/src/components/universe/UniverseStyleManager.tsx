@@ -596,7 +596,7 @@ export function UniverseStyleManager({ universeAddress, isOwner }: UniverseStyle
               </Badge>
             )}
             {form.lightingPreset && (
-              <Badge className="bg-amber-600/20 text-amber-300 border-amber-500/30">
+              <Badge className="bg-violet-600/20 text-violet-300 border-violet-500/30">
                 <Sun className="h-3 w-3 mr-1" />
                 {form.lightingPreset}
               </Badge>

@@ -76,7 +76,7 @@ const SOURCE_CONFIG: Record<string, { icon: typeof DollarSign; color: string; bg
   'NFT Sales': { icon: ShoppingBag, color: 'text-violet-400', bg: 'bg-violet-500' },
   Subscriptions: { icon: CreditCard, color: 'text-blue-400', bg: 'bg-blue-500' },
   Licensing: { icon: FileText, color: 'text-emerald-400', bg: 'bg-emerald-500' },
-  Ads: { icon: Megaphone, color: 'text-amber-400', bg: 'bg-amber-500' },
+  Ads: { icon: Megaphone, color: 'text-violet-400', bg: 'bg-violet-500' },
   Tips: { icon: Heart, color: 'text-pink-400', bg: 'bg-pink-500' },
   'Canon Marketplace': { icon: Store, color: 'text-green-400', bg: 'bg-green-500' },
 };
@@ -390,7 +390,7 @@ function RevenueDashboardPage() {
             <div className="bg-card border border-border rounded-xl p-6">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-sm text-muted-foreground">Period</span>
-                <Calendar className="h-5 w-5 text-amber-400" />
+                <Calendar className="h-5 w-5 text-violet-400" />
               </div>
               <p className="text-2xl font-bold text-foreground">
                 {period === 'day'

@@ -26,7 +26,7 @@ const TYPE_CONFIG: Record<string, { label: string; color: string; icon: typeof A
     },
     revenue_deposit: {
       label: 'Revenue',
-      color: 'bg-amber-900/50 text-amber-300 border-amber-700',
+      color: 'bg-violet-900/50 text-violet-300 border-violet-700',
       icon: Banknote,
     },
   };

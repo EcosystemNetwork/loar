@@ -135,7 +135,7 @@ export function CompareCard() {
           {running ? 'Running both…' : 'Compare'}
         </Button>
         {modelA === modelB && (
-          <p className="text-xs text-amber-400/80">Pick two different models to compare.</p>
+          <p className="text-xs text-violet-400/80">Pick two different models to compare.</p>
         )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <CompareSlot label="A" model={modelA} result={resultA} error={errorA} />
@@ -339,7 +339,7 @@ export function ScriptCard() {
           {running ? 'Writing both scripts (~30s)…' : 'Write both scripts'}
         </Button>
         {modelA === modelB && (
-          <p className="text-xs text-amber-400/80">Pick two different models to compare.</p>
+          <p className="text-xs text-violet-400/80">Pick two different models to compare.</p>
         )}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <ScriptSlot label="A" model={modelA} result={resultA} error={errorA} />
@@ -419,7 +419,7 @@ function ScriptSlot({
                 {s.action && <p className="text-foreground/90 whitespace-pre-wrap">{s.action}</p>}
                 {s.dialogue?.map((d, j) => (
                   <div key={j} className="ml-6 mt-1.5">
-                    <div className="font-bold uppercase tracking-wider text-amber-200/90">
+                    <div className="font-bold uppercase tracking-wider text-violet-200/90">
                       {d.character}
                     </div>
                     {d.parenthetical && (

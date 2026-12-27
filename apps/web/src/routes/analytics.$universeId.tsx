@@ -51,7 +51,7 @@ const TIER_META: Record<string, { label: string; color: string; icon: typeof Use
   FREE: { label: 'Free', color: 'bg-foreground/20', icon: UserCheck },
   BASIC: { label: 'Basic', color: 'bg-blue-600', icon: Shield },
   PREMIUM: { label: 'Premium', color: 'bg-violet-600', icon: Star },
-  VIP: { label: 'VIP', color: 'bg-amber-500', icon: Crown },
+  VIP: { label: 'VIP', color: 'bg-violet-500', icon: Crown },
 };
 
 // ---------------------------------------------------------------------------
@@ -207,7 +207,7 @@ function AnalyticsDashboardPage() {
       label: 'Total Revenue',
       value: formatRevenue((metrics as any)?.revenue),
       icon: TrendingUp,
-      accent: 'text-amber-400',
+      accent: 'text-violet-400',
     },
   ];
 
@@ -322,7 +322,7 @@ function AnalyticsDashboardPage() {
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center justify-between gap-2 text-base">
               <div className="flex items-center gap-2">
-                <Filter className="h-4 w-4 text-amber-400" />
+                <Filter className="h-4 w-4 text-violet-400" />
                 Conversion Funnel
               </div>
               <div className="flex gap-1">
@@ -476,7 +476,7 @@ function FunnelStages({ funnel }: { funnel: FunnelData }) {
                 <div className="flex items-center gap-3">
                   {convPct !== null && (
                     <span className="text-muted-foreground">
-                      → <span className="text-amber-400 font-mono">{convPct}%</span>
+                      → <span className="text-violet-400 font-mono">{convPct}%</span>
                     </span>
                   )}
                   <span className="font-mono text-foreground/80">

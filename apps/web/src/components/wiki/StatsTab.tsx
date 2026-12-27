@@ -36,7 +36,7 @@ const CREATOR_KINDS: {
 }[] = [
   { kind: 'person', label: 'People', icon: Users, color: 'bg-violet-500' },
   { kind: 'place', label: 'Places', icon: MapPin, color: 'bg-emerald-500' },
-  { kind: 'thing', label: 'Things', icon: Package, color: 'bg-amber-500' },
+  { kind: 'thing', label: 'Things', icon: Package, color: 'bg-violet-500' },
   { kind: 'faction', label: 'Factions', icon: Swords, color: 'bg-rose-500' },
   { kind: 'event', label: 'Events', icon: Zap, color: 'bg-yellow-500' },
   { kind: 'lore', label: 'Lore', icon: BookOpen, color: 'bg-blue-500' },
@@ -110,7 +110,7 @@ export function StatsTab({ universeAddress }: StatsTabProps) {
         <p className="text-xs font-medium mb-3">Rights breakdown</p>
         <div className="flex h-3 w-full rounded-full overflow-hidden bg-muted">
           <div
-            className="bg-amber-500"
+            className="bg-violet-500"
             style={{ width: `${total ? (fan / total) * 100 : 0}%` }}
             title={`Fan / non-commercial: ${fan}`}
           />
@@ -127,7 +127,7 @@ export function StatsTab({ universeAddress }: StatsTabProps) {
         </div>
         <div className="flex gap-4 text-[10px] text-muted-foreground mt-2 flex-wrap">
           <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-sm bg-amber-500" /> Fan / non-commercial ({fan})
+            <span className="h-2 w-2 rounded-sm bg-violet-500" /> Fan / non-commercial ({fan})
           </span>
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-sm bg-blue-600" /> Creator-owned ({original})

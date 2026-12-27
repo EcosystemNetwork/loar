@@ -157,7 +157,7 @@ export function LPYieldManager({
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Coins className="h-5 w-5 text-amber-500" />
+            <Coins className="h-5 w-5 text-violet-500" />
             <CardTitle className="text-base">LP Yield & Fees</CardTitle>
           </div>
           <Badge variant="outline" className="text-xs">
@@ -167,14 +167,14 @@ export function LPYieldManager({
       </CardHeader>
       <CardContent className="space-y-4">
         {/* LP Lock Terms — disclosure (#12) */}
-        <div className="rounded-lg border border-amber-500/20 bg-amber-500/5">
+        <div className="rounded-lg border border-violet-500/20 bg-violet-500/5">
           <button
             type="button"
             onClick={() => setShowLockTerms((v) => !v)}
             className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left"
           >
             <div className="flex items-center gap-2 min-w-0">
-              <Lock className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+              <Lock className="h-4 w-4 text-violet-600 dark:text-violet-400 flex-shrink-0" />
               <span className="text-xs font-medium">
                 LP lock terms — read before accepting fees
               </span>
@@ -186,7 +186,7 @@ export function LPYieldManager({
             )}
           </button>
           {showLockTerms && (
-            <div className="px-3 pb-3 space-y-2 text-xs text-muted-foreground border-t border-amber-500/10">
+            <div className="px-3 pb-3 space-y-2 text-xs text-muted-foreground border-t border-violet-500/10">
               <p className="pt-2">
                 <span className="font-medium text-foreground">Permanent lock:</span> the universe LP
                 position is held by <code className="text-[10px]">LoarLpLockerMultiple</code> with{' '}
@@ -196,7 +196,7 @@ export function LPYieldManager({
               </p>
               <p>
                 <span className="font-medium text-foreground">
-                  <AlertTriangle className="inline h-3 w-3 mr-0.5 text-amber-600" />
+                  <AlertTriangle className="inline h-3 w-3 mr-0.5 text-yellow-600" />
                   Owner emergency withdraw:
                 </span>{' '}
                 the locker contract retains <code className="text-[10px]">

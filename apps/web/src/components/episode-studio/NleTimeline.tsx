@@ -624,7 +624,7 @@ export function NleTimeline({
         {/* Caption lane */}
         <div className="flex">
           <HeaderShell height={OVERLAY_LANE_H} className="!flex-row items-center gap-1 !py-0">
-            <Type className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+            <Type className="h-3.5 w-3.5 shrink-0 text-violet-500" />
             <span className="text-xs font-medium">Captions</span>
           </HeaderShell>
           <div
@@ -657,8 +657,8 @@ export function NleTimeline({
                   aria-label={`Caption: ${o.text}`}
                   title={`${o.text} · ${o.start.toFixed(1)}s–${o.end.toFixed(1)}s`}
                   className={cn(
-                    'absolute top-0.5 flex cursor-grab items-center overflow-hidden rounded border bg-amber-500/30 outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
-                    selected ? 'border-amber-500 ring-1 ring-amber-500' : 'border-amber-500/50'
+                    'absolute top-0.5 flex cursor-grab items-center overflow-hidden rounded border bg-violet-500/30 outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
+                    selected ? 'border-violet-500 ring-1 ring-violet-500' : 'border-violet-500/50'
                   )}
                   style={{
                     left: o.start * pxPerSec,
@@ -676,13 +676,13 @@ export function NleTimeline({
                   </span>
                   <div
                     aria-hidden
-                    className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-amber-500/60 [@media(pointer:coarse)]:w-3"
+                    className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize bg-violet-500/60 [@media(pointer:coarse)]:w-3"
                     style={{ touchAction: 'none' }}
                     onPointerDown={(e) => onOverlayDown(e, o, 'start')}
                   />
                   <div
                     aria-hidden
-                    className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-amber-500/60 [@media(pointer:coarse)]:w-3"
+                    className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize bg-violet-500/60 [@media(pointer:coarse)]:w-3"
                     style={{ touchAction: 'none' }}
                     onPointerDown={(e) => onOverlayDown(e, o, 'end')}
                   />

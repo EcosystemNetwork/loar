@@ -82,8 +82,8 @@ const STAGE_META: Record<TokenStage, { label: string; dot: string; text: string 
   bonding: { label: 'Bonding', dot: 'bg-primary', text: 'text-primary' },
   graduating: {
     label: 'Graduating',
-    dot: 'bg-amber-500 animate-pulse',
-    text: 'text-amber-600 dark:text-amber-400',
+    dot: 'bg-violet-500 animate-pulse',
+    text: 'text-violet-600 dark:text-violet-400',
   },
   graduated: { label: 'Graduated', dot: 'bg-emerald-500', text: UP },
   halted: { label: 'Halted', dot: 'bg-red-500', text: DOWN },
@@ -122,7 +122,7 @@ export function GraduationBar({
       : stage === 'graduated'
         ? 'bg-emerald-500'
         : stage === 'graduating'
-          ? 'bg-amber-500'
+          ? 'bg-violet-500'
           : 'bg-primary';
   return (
     <div

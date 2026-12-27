@@ -318,7 +318,7 @@ export function BranchingPlayer({ universeId }: { universeId: string }) {
     return (
       <div className="relative w-full h-screen bg-black flex items-center justify-center">
         <div className="text-center max-w-sm px-6">
-          <AlertTriangle className="w-10 h-10 text-amber-400 mx-auto mb-4" />
+          <AlertTriangle className="w-10 h-10 text-yellow-400 mx-auto mb-4" />
           <h3 className="text-lg font-semibold text-foreground mb-1">
             Couldn&apos;t load this story
           </h3>
@@ -403,7 +403,7 @@ export function BranchingPlayer({ universeId }: { universeId: string }) {
       {hasError && (
         <div className="absolute inset-0 z-20 bg-black/80 flex items-center justify-center">
           <div className="text-center max-w-sm px-6">
-            <AlertTriangle className="w-10 h-10 text-amber-400 mx-auto mb-4" />
+            <AlertTriangle className="w-10 h-10 text-yellow-400 mx-auto mb-4" />
             <h3 className="text-lg font-semibold text-foreground mb-1">Playback failed</h3>
             <p className="text-sm text-muted-foreground mb-5">
               Couldn't reach any IPFS gateway for this clip.

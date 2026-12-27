@@ -107,8 +107,8 @@ function MyBountiesPage() {
           </Card>
           <Card>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-amber-500/10">
-                <Coins className="h-5 w-5 text-amber-500" />
+              <div className="p-2 rounded-lg bg-violet-500/10">
+                <Coins className="h-5 w-5 text-violet-500" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{totalPosted.toLocaleString()}</p>
@@ -230,7 +230,7 @@ function MyBountiesPage() {
                                 {sub.status}
                               </Badge>
                               {sub.status === 'accepted' && (
-                                <Trophy className="h-4 w-4 text-amber-500" />
+                                <Trophy className="h-4 w-4 text-violet-500" />
                               )}
                             </div>
                             <p className="text-sm text-muted-foreground line-clamp-2 mb-1">

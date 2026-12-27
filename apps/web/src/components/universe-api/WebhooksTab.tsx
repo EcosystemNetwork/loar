@@ -38,7 +38,7 @@ const OWNER_EVENTS = Object.keys(EVENT_LABEL).slice(0, 6) as WebhookEvent[];
 function SecretOnce({ secret, onDone }: { secret: string; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4">
+    <div className="space-y-2 rounded-lg border border-violet-500/40 bg-violet-500/5 p-4">
       <p className="text-sm font-medium">Signing secret: copy it now, it is shown only once.</p>
       <div className="flex gap-2">
         <Input readOnly value={secret} className="font-mono text-xs" aria-label="Signing secret" />

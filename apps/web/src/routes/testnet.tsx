@@ -70,7 +70,7 @@ function StatusBadge({ status }: { status: StatusRow['status'] }) {
   const styles: Record<StatusRow['status'], string> = {
     live: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
     beta: 'bg-violet-500/15 text-violet-400 border-violet-500/30',
-    limited: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+    limited: 'bg-violet-500/15 text-violet-400 border-violet-500/30',
     planned: 'bg-white/5 text-muted-foreground border-white/10',
   };
   const label: Record<StatusRow['status'], string> = {
@@ -93,8 +93,8 @@ function TestnetPage() {
     <div className="min-h-screen bg-background">
       <div className="max-w-3xl mx-auto px-6 py-12">
         <div className="flex items-center gap-3 mb-3">
-          <div className="h-10 w-10 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
-            <Beaker className="h-5 w-5 text-amber-400" />
+          <div className="h-10 w-10 rounded-lg bg-violet-500/15 border border-violet-500/30 flex items-center justify-center">
+            <Beaker className="h-5 w-5 text-violet-400" />
           </div>
           <div>
             <h1 className="text-3xl font-bold">You're on testnet</h1>
@@ -104,11 +104,11 @@ function TestnetPage() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 my-6">
+        <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-4 my-6">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 text-amber-400 flex-shrink-0 mt-0.5" />
-            <div className="text-sm text-amber-200/90">
-              <p className="font-semibold text-amber-300 mb-1">No real value</p>
+            <AlertTriangle className="h-5 w-5 text-yellow-400 flex-shrink-0 mt-0.5" />
+            <div className="text-sm text-violet-200/90">
+              <p className="font-semibold text-violet-300 mb-1">No real value</p>
               <p>
                 ETH and $LOAR on this deployment are testnet tokens. They have no monetary value and
                 cannot be moved to mainnet. Anything you mint, buy, or trade here is for testing

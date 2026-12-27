@@ -32,7 +32,7 @@ export function HostEarnings({ data }: { data: Sharing }) {
         </p>
       )}
       {earnings.ready > 0 && host && !(host.taxForm && host.sanctionsCheck) && (
-        <p className="text-amber-400">
+        <p className="text-violet-400">
           Before we can pay you we need your tax form. We will write to {host.contact}.
         </p>
       )}

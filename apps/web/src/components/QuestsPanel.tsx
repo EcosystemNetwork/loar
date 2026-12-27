@@ -98,7 +98,7 @@ const categoryColors: Record<string, string> = {
   onboarding: 'border-l-blue-600',
   engagement: 'border-l-green-600',
   social: 'border-l-purple-600',
-  power_user: 'border-l-amber-600',
+  power_user: 'border-l-violet-600',
 };
 
 /** Steps the Grand Tour counts: one-off onboarding and tour quests. */
@@ -155,7 +155,7 @@ function QuestCard({
     <div
       className={`bg-zinc-900 rounded-lg p-3 border-l-2 ${
         quest.isClaimable
-          ? 'border-l-amber-500 ring-1 ring-amber-500/20'
+          ? 'border-l-violet-500 ring-1 ring-violet-500/20'
           : quest.claimed || (quest.isCompleted && !quest.isClaimable)
             ? 'border-l-green-600 opacity-60'
             : categoryColors[quest.category] || 'border-l-zinc-700'
@@ -188,7 +188,7 @@ function QuestCard({
                 <div className="h-1.5 bg-muted rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all ${
-                      quest.isClaimable ? 'bg-amber-500' : done ? 'bg-green-600' : 'bg-blue-600'
+                      quest.isClaimable ? 'bg-violet-500' : done ? 'bg-green-600' : 'bg-blue-600'
                     }`}
                     style={{ width: `${quest.progressPercent}%` }}
                   />
@@ -199,14 +199,14 @@ function QuestCard({
         </div>
 
         <div className="flex flex-col items-end gap-1 shrink-0">
-          <span className="text-amber-400 text-xs font-bold whitespace-nowrap">
+          <span className="text-violet-400 text-xs font-bold whitespace-nowrap">
             +{quest.loarReward}
           </span>
           {quest.isClaimable && (
             <button
               onClick={() => onClaim(quest.id)}
               disabled={claimingId !== null}
-              className="px-2 py-1 bg-amber-600 hover:bg-amber-500 text-white text-[10px] rounded font-medium transition-colors disabled:opacity-50"
+              className="px-2 py-1 bg-violet-600 hover:bg-violet-500 text-white text-[10px] rounded font-medium transition-colors disabled:opacity-50"
             >
               {claimingId === quest.id ? 'Claiming...' : 'Claim'}
             </button>
@@ -278,8 +278,8 @@ function AffiliateSection() {
       <div className="bg-card rounded-lg p-3">
         <div className="text-sm font-medium text-foreground mb-1">Your Referral Link</div>
         <p className="text-xs text-muted-foreground mb-2">
-          Earn <span className="text-amber-400 font-bold">100 credits</span> per friend who joins
-          and makes a purchase. They get <span className="text-amber-400 font-bold">50</span> right
+          Earn <span className="text-violet-400 font-bold">100 credits</span> per friend who joins
+          and makes a purchase. They get <span className="text-violet-400 font-bold">50</span> right
           away.
         </p>
         <div className="flex items-center gap-2">
@@ -294,7 +294,7 @@ function AffiliateSection() {
               navigator.clipboard.writeText(affiliate.link);
               toast.success('Referral link copied!');
             }}
-            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs rounded font-medium"
+            className="px-3 py-1.5 bg-violet-600 hover:bg-violet-500 text-white text-xs rounded font-medium"
           >
             Copy
           </button>
@@ -307,7 +307,7 @@ function AffiliateSection() {
             Referrals: <span className="text-foreground">{affiliate.totalReferrals}</span>
           </span>
           <span>
-            Earned: <span className="text-amber-400">{affiliate.totalEarned}</span>
+            Earned: <span className="text-violet-400">{affiliate.totalEarned}</span>
           </span>
         </div>
       </div>
@@ -337,7 +337,7 @@ function AffiliateSection() {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-muted-foreground">{entry.totalReferrals} refs</span>
-                    <span className="text-amber-400 font-bold">{entry.totalEarned}</span>
+                    <span className="text-violet-400 font-bold">{entry.totalEarned}</span>
                   </div>
                 </div>
               )
@@ -370,7 +370,7 @@ function CompactQuests() {
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold text-foreground">Quests</h2>
         {claimable.length > 0 && (
-          <span className="text-amber-400 text-xs font-bold">
+          <span className="text-violet-400 text-xs font-bold">
             {claimable.length} to claim · +{claimableTotal}
           </span>
         )}
@@ -423,7 +423,7 @@ function FullQuests() {
         </div>
         {claimableCount > 0 && (
           <div className="text-right">
-            <div className="text-amber-400 text-sm font-bold">{claimableCount} claimable</div>
+            <div className="text-violet-400 text-sm font-bold">{claimableCount} claimable</div>
             <div className="text-xs text-muted-foreground">+{totalEarnable} credits</div>
           </div>
         )}
@@ -442,13 +442,13 @@ function FullQuests() {
               onClick={() => setActiveCategory(cat)}
               className={`px-2 py-1 rounded text-xs flex items-center gap-1 ${
                 activeCategory === cat
-                  ? 'bg-amber-600 text-white'
+                  ? 'bg-violet-600 text-white'
                   : 'bg-muted text-muted-foreground hover:bg-foreground/10'
               }`}
             >
               {categoryLabels[cat]}
               {catCount > 0 && (
-                <span className="bg-amber-500 text-white text-[9px] w-4 h-4 rounded-full flex items-center justify-center">
+                <span className="bg-violet-500 text-white text-[9px] w-4 h-4 rounded-full flex items-center justify-center">
                   {catCount}
                 </span>
               )}

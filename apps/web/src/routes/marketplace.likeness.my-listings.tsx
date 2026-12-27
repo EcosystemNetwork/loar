@@ -277,7 +277,7 @@ function ListingsTab({ onCreate }: { onCreate: () => void }) {
                   {listing.pendingVerification ? (
                     <Badge
                       variant="outline"
-                      className="text-[10px] border-amber-500 text-amber-600"
+                      className="text-[10px] border-violet-500 text-violet-600"
                     >
                       <ShieldAlert className="size-2.5 mr-1" />
                       Verification pending
@@ -416,7 +416,7 @@ function EditListingCard({
     <Card>
       <CardContent className="p-4 space-y-3">
         {isOnChain && (
-          <p className="text-xs text-amber-600 flex items-center gap-1.5">
+          <p className="text-xs text-violet-600 flex items-center gap-1.5">
             <AlertTriangle className="size-3.5" />
             Published on-chain — prices are fixed in ContentLicensing.sol and can't be edited here.
           </p>

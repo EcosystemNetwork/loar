@@ -282,7 +282,7 @@ export function MediaLightbox({ content, onClose, onNavigate }: MediaLightboxPro
                       // 3D with no rendered thumbnail: `mediaUrl` is a
                       // .glb/.fbx binary, not a decodable image.
                       <div className="w-16 h-10 rounded bg-white/5 flex items-center justify-center flex-shrink-0">
-                        <Box className="h-4 w-4 text-amber-200/70" />
+                        <Box className="h-4 w-4 text-violet-200/70" />
                       </div>
                     ) : (
                       <SmartImage
@@ -344,7 +344,7 @@ export function MediaLightbox({ content, onClose, onNavigate }: MediaLightboxPro
                     >
                       {d.mediaType === '3d' && !d.thumbnailUrl ? (
                         <div className="w-full h-full flex items-center justify-center">
-                          <Box className="h-4 w-4 text-amber-200/70" />
+                          <Box className="h-4 w-4 text-violet-200/70" />
                         </div>
                       ) : (
                         <SmartImage

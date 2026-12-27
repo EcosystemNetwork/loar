@@ -5,80 +5,80 @@
 /* ── Typography ─────────────────────────────────────────────────── */
 @theme inline {
   --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Sora', 'DM Sans', ui-sans-serif, system-ui, sans-serif;
   /* Serif for wiki article titles — the "series bible" voice. */
   --font-lore: 'Fraunces', ui-serif, Georgia, serif;
 }
 
 :root {
-  --background: oklch(0.985 0.005 75); /* Warm ivory, not pure white */
-  --foreground: oklch(0.22 0.015 60); /* Deep warm charcoal */
-  --card: oklch(0.97 0.008 75); /* Warm cream */
-  --card-foreground: oklch(0.22 0.015 60);
-  --popover: oklch(0.985 0.005 75);
-  --popover-foreground: oklch(0.22 0.015 60);
-  --primary: oklch(0.62 0.16 45); /* Rich amber */
-  --primary-foreground: oklch(0.985 0.005 75);
-  --secondary: oklch(0.35 0.12 250); /* Navy */
-  --secondary-foreground: oklch(0.985 0.005 75);
-  --muted: oklch(0.95 0.008 75); /* Warm light muted */
-  --muted-foreground: oklch(0.48 0.015 60); /* Warm mid gray */
-  --accent: oklch(0.35 0.12 250);
-  --accent-foreground: oklch(0.985 0.005 75);
-  --destructive: oklch(0.55 0.2 25);
-  --destructive-foreground: oklch(0.985 0.005 75);
-  --border: oklch(0.9 0.008 75); /* Warm border */
-  --input: oklch(0.96 0.006 75);
-  --ring: oklch(0.62 0.16 45 / 0.3);
-  --chart-1: oklch(0.62 0.16 45);
-  --chart-2: oklch(0.35 0.12 250);
-  --chart-3: oklch(0.55 0.2 25);
-  --chart-4: oklch(0.7 0.12 65);
-  --chart-5: oklch(0.95 0.008 75);
-  --radius: 0.5rem;
-  --sidebar: oklch(0.97 0.008 75);
-  --sidebar-foreground: oklch(0.22 0.015 60);
-  --sidebar-primary: oklch(0.62 0.16 45);
-  --sidebar-primary-foreground: oklch(0.985 0.005 75);
-  --sidebar-accent: oklch(0.35 0.12 250);
-  --sidebar-accent-foreground: oklch(0.985 0.005 75);
-  --sidebar-border: oklch(0.9 0.008 75);
-  --sidebar-ring: oklch(0.62 0.16 45 / 0.3);
+  --background: oklch(0.985 0.004 285); /* Cool near-white with a violet cast */
+  --foreground: oklch(0.2 0.03 285); /* Ink violet-black */
+  --card: oklch(0.97 0.008 285);
+  --card-foreground: oklch(0.2 0.03 285);
+  --popover: oklch(0.985 0.004 285);
+  --popover-foreground: oklch(0.2 0.03 285);
+  --primary: oklch(0.55 0.2 285); /* LOAR violet */
+  --primary-foreground: oklch(0.99 0.003 285);
+  --secondary: oklch(0.94 0.02 285);
+  --secondary-foreground: oklch(0.3 0.08 285);
+  --muted: oklch(0.95 0.01 285);
+  --muted-foreground: oklch(0.5 0.03 285);
+  --accent: oklch(0.93 0.035 285);
+  --accent-foreground: oklch(0.3 0.1 285);
+  --destructive: oklch(0.58 0.22 22);
+  --destructive-foreground: oklch(0.99 0.003 285);
+  --border: oklch(0.9 0.015 285);
+  --input: oklch(0.95 0.01 285);
+  --ring: oklch(0.55 0.2 285 / 0.35);
+  --chart-1: oklch(0.55 0.2 285);
+  --chart-2: oklch(0.65 0.12 185);
+  --chart-3: oklch(0.62 0.2 350);
+  --chart-4: oklch(0.6 0.14 235);
+  --chart-5: oklch(0.85 0.03 285);
+  --radius: 0.75rem;
+  --sidebar: oklch(0.97 0.008 285);
+  --sidebar-foreground: oklch(0.2 0.03 285);
+  --sidebar-primary: oklch(0.55 0.2 285);
+  --sidebar-primary-foreground: oklch(0.99 0.003 285);
+  --sidebar-accent: oklch(0.93 0.035 285);
+  --sidebar-accent-foreground: oklch(0.3 0.1 285);
+  --sidebar-border: oklch(0.9 0.015 285);
+  --sidebar-ring: oklch(0.55 0.2 285 / 0.35);
 }
 
 .dark {
-  --background: oklch(0.14 0.008 60); /* Warm near-black with amber undertone */
-  --foreground: oklch(0.93 0.01 75); /* Warm off-white, never pure */
-  --card: oklch(0.17 0.01 60); /* Slightly lifted, warm */
-  --card-foreground: oklch(0.93 0.01 75);
-  --popover: oklch(0.16 0.01 60);
-  --popover-foreground: oklch(0.93 0.01 75);
-  --primary: oklch(0.72 0.16 50); /* Amber, slightly warmer */
-  --primary-foreground: oklch(0.14 0.008 60);
-  --secondary: oklch(0.38 0.1 250);
-  --secondary-foreground: oklch(0.93 0.01 75);
-  --muted: oklch(0.22 0.01 60); /* Warm muted, not dead gray */
-  --muted-foreground: oklch(0.58 0.02 60); /* Warm mid-tone */
-  --accent: oklch(0.38 0.1 250);
-  --accent-foreground: oklch(0.93 0.01 75);
-  --destructive: oklch(0.6 0.2 25);
-  --destructive-foreground: oklch(0.93 0.01 75);
-  --border: oklch(0.24 0.012 60); /* Warm border */
-  --input: oklch(0.22 0.012 60);
-  --ring: oklch(0.72 0.16 50 / 0.3);
-  --chart-1: oklch(0.72 0.16 50);
-  --chart-2: oklch(0.38 0.1 250);
-  --chart-3: oklch(0.6 0.2 25);
-  --chart-4: oklch(0.75 0.12 65);
-  --chart-5: oklch(0.22 0.01 60);
-  --sidebar: oklch(0.12 0.008 60); /* Deeper sidebar */
-  --sidebar-foreground: oklch(0.93 0.01 75);
-  --sidebar-primary: oklch(0.72 0.16 50);
-  --sidebar-primary-foreground: oklch(0.14 0.008 60);
-  --sidebar-accent: oklch(0.38 0.1 250);
-  --sidebar-accent-foreground: oklch(0.93 0.01 75);
-  --sidebar-border: oklch(0.22 0.012 60);
-  --sidebar-ring: oklch(0.72 0.16 50 / 0.3);
+  --background: oklch(0.15 0.02 285); /* #0b0b14 cool violet-black */
+  --foreground: oklch(0.94 0.012 285); /* #ececf6 */
+  --card: oklch(0.185 0.024 285); /* #12121f */
+  --card-foreground: oklch(0.94 0.012 285);
+  --popover: oklch(0.2 0.026 285);
+  --popover-foreground: oklch(0.94 0.012 285);
+  --primary: oklch(0.68 0.17 285); /* LOAR violet, from the logo's #6c6fbe, lifted for dark */
+  --primary-foreground: oklch(0.99 0.003 285);
+  --secondary: oklch(0.25 0.035 285);
+  --secondary-foreground: oklch(0.94 0.012 285);
+  --muted: oklch(0.22 0.028 285); /* #1a1a2b */
+  --muted-foreground: oklch(0.69 0.035 285); /* #9a9ab5 */
+  --accent: oklch(0.27 0.05 285);
+  --accent-foreground: oklch(0.94 0.012 285);
+  --destructive: oklch(0.64 0.21 22);
+  --destructive-foreground: oklch(0.99 0.003 285);
+  --border: oklch(0.28 0.03 285); /* #26263a */
+  --input: oklch(0.24 0.03 285);
+  --ring: oklch(0.68 0.17 285 / 0.4);
+  --chart-1: oklch(0.68 0.17 285);
+  --chart-2: oklch(0.8 0.12 180);
+  --chart-3: oklch(0.7 0.19 350);
+  --chart-4: oklch(0.74 0.12 235);
+  --chart-5: oklch(0.4 0.04 285);
+  --sidebar: oklch(0.13 0.018 285);
+  --sidebar-foreground: oklch(0.94 0.012 285);
+  --sidebar-primary: oklch(0.68 0.17 285);
+  --sidebar-primary-foreground: oklch(0.99 0.003 285);
+  --sidebar-accent: oklch(0.27 0.05 285);
+  --sidebar-accent-foreground: oklch(0.94 0.012 285);
+  --sidebar-border: oklch(0.25 0.028 285);
+  --sidebar-ring: oklch(0.68 0.17 285 / 0.4);
 }
 
 @theme inline {
@@ -136,11 +136,11 @@
     font-family: var(--font-display);
     letter-spacing: -0.01em;
   }
-  /* Page titles use the editorial serif everywhere (Stitch "LOAR Ember"
-     direction). Base layer, so a route can still opt out with `font-sans`. */
+  /* Page titles: Sora, tight (Stitch "LOAR Violet"). A route can opt out
+     with `font-sans`. */
   main h1 {
-    font-family: var(--font-lore);
-    letter-spacing: -0.015em;
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
   }
 }
 
@@ -336,14 +336,14 @@
 
 /* ── MiniMap enhancements ──────────────────────────────────────────── */
 
-/* Viewport indicator — glowing amber rectangle */
+/* Viewport indicator — glowing violet rectangle */
 .react-flow__minimap-mask {
   fill: rgba(0, 0, 0, 0.5);
-  stroke: #eab308;
+  stroke: #8b7cf6;
   stroke-width: 2px;
   rx: 3;
   ry: 3;
-  filter: drop-shadow(0 0 4px rgba(234, 179, 8, 0.4));
+  filter: drop-shadow(0 0 4px rgba(139, 124, 246, 0.45));
 }
 
 /* Node shapes — branch nodes get diamond via transform, root nodes get circle */

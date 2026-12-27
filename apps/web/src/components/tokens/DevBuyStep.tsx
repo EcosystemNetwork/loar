@@ -95,7 +95,7 @@ export function DevBuyStep({
         </p>
       )}
       {!curve && waitedTooLong && (
-        <p className="text-xs text-amber-600 dark:text-amber-400">
+        <p className="text-xs text-violet-600 dark:text-violet-400">
           The indexer is taking longer than usual. Your token is live — open its page and buy from
           there.
         </p>

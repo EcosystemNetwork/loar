@@ -107,7 +107,7 @@ function ToggleButton({
         'h-5 w-5 rounded text-[10px] font-bold leading-none transition-colors',
         on
           ? tone === 'amber'
-            ? 'bg-amber-500 text-black'
+            ? 'bg-violet-500 text-black'
             : 'bg-green-500 text-black'
           : 'bg-foreground/10 text-muted-foreground hover:bg-foreground/20'
       )}

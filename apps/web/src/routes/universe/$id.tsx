@@ -3578,7 +3578,7 @@ function UniverseTimelineEditorInner() {
                             {canonCount > 0 && (
                               <>
                                 <span className="text-[9px] text-muted-foreground/70">·</span>
-                                <span className="text-[9px] font-mono text-amber-400">
+                                <span className="text-[9px] font-mono text-violet-400">
                                   {canonCount}
                                 </span>
                               </>
@@ -3598,7 +3598,7 @@ function UniverseTimelineEditorInner() {
                         <div className="absolute top-1 right-1 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                           <button
                             onClick={() => setMiniMapShowLegend((v) => !v)}
-                            className={`p-1 rounded transition-colors ${miniMapShowLegend ? 'bg-amber-500/20 text-amber-400' : 'bg-muted/80 hover:bg-foreground/10 text-muted-foreground hover:text-foreground'}`}
+                            className={`p-1 rounded transition-colors ${miniMapShowLegend ? 'bg-violet-500/20 text-violet-400' : 'bg-muted/80 hover:bg-foreground/10 text-muted-foreground hover:text-foreground'}`}
                             title="Toggle legend"
                           >
                             <Eye className="h-3 w-3" />
@@ -3778,7 +3778,7 @@ function UniverseTimelineEditorInner() {
                                     type="checkbox"
                                     checked={miniMapAutoCollapse}
                                     onChange={(e) => setMiniMapAutoCollapse(e.target.checked)}
-                                    className="w-3 h-3 rounded border-muted-foreground/30 bg-muted accent-amber-500"
+                                    className="w-3 h-3 rounded border-muted-foreground/30 bg-muted accent-violet-500"
                                   />
                                   <span className="text-[11px] text-foreground/80">
                                     Auto-collapse when idle
@@ -3791,7 +3791,7 @@ function UniverseTimelineEditorInner() {
                                     type="checkbox"
                                     checked={miniMapShowLegend}
                                     onChange={(e) => setMiniMapShowLegend(e.target.checked)}
-                                    className="w-3 h-3 rounded border-muted-foreground/30 bg-muted accent-amber-500"
+                                    className="w-3 h-3 rounded border-muted-foreground/30 bg-muted accent-violet-500"
                                   />
                                   <span className="text-[11px] text-foreground/80">
                                     Show legend
@@ -3804,7 +3804,7 @@ function UniverseTimelineEditorInner() {
                                     type="checkbox"
                                     checked={miniMapShowEdges}
                                     onChange={(e) => setMiniMapShowEdges(e.target.checked)}
-                                    className="w-3 h-3 rounded border-muted-foreground/30 bg-muted accent-amber-500"
+                                    className="w-3 h-3 rounded border-muted-foreground/30 bg-muted accent-violet-500"
                                   />
                                   <span className="text-[11px] text-foreground/80">
                                     Show connections
@@ -3832,7 +3832,7 @@ function UniverseTimelineEditorInner() {
                                     onClick={() => setMiniMapPosition(pos)}
                                     className={`text-[11px] px-2 py-1 rounded transition-colors ${
                                       miniMapPosition === pos
-                                        ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                                        ? 'bg-violet-500/20 text-violet-400 border border-violet-500/40'
                                         : 'bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground border border-border'
                                     }`}
                                   >
@@ -3892,7 +3892,7 @@ function UniverseTimelineEditorInner() {
               <Panel position="top-left" className="z-40">
                 <button
                   onClick={handleAddSceneFromToolbar}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 text-background font-medium rounded-lg hover:bg-amber-400 transition-colors text-sm shadow-lg"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-500 text-background font-medium rounded-lg hover:bg-violet-400 transition-colors text-sm shadow-lg"
                   title="Add a new node (N) — continues after the selected node"
                 >
                   <Plus className="h-4 w-4" />
@@ -3927,14 +3927,14 @@ function UniverseTimelineEditorInner() {
                   <div className="flex bg-card/80 backdrop-blur-sm border border-border rounded-lg overflow-hidden">
                     <button
                       onClick={() => setCanvasTool('hand')}
-                      className={`p-1.5 transition-colors ${canvasTool === 'hand' ? 'bg-amber-500/20 text-amber-400' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}
+                      className={`p-1.5 transition-colors ${canvasTool === 'hand' ? 'bg-violet-500/20 text-violet-400' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}
                       title="Hand tool — drag to pan (H)"
                     >
                       <Hand className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() => setCanvasTool('select')}
-                      className={`p-1.5 transition-colors ${canvasTool === 'select' ? 'bg-amber-500/20 text-amber-400' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}
+                      className={`p-1.5 transition-colors ${canvasTool === 'select' ? 'bg-violet-500/20 text-violet-400' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}
                       title="Select tool — drag to select multiple (V)"
                     >
                       <MousePointer2 className="h-4 w-4" />
@@ -3980,21 +3980,21 @@ function UniverseTimelineEditorInner() {
                     </button>
                     <button
                       onClick={() => setShowMiniMap((v) => !v)}
-                      className={`p-1.5 hover:bg-foreground/10 transition-colors ${showMiniMap ? 'text-amber-400' : 'text-muted-foreground hover:text-foreground'}`}
+                      className={`p-1.5 hover:bg-foreground/10 transition-colors ${showMiniMap ? 'text-violet-400' : 'text-muted-foreground hover:text-foreground'}`}
                       title={showMiniMap ? 'Hide minimap (M)' : 'Show minimap (M)'}
                     >
                       <Map className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() => setShowOutlinePanel((v) => !v)}
-                      className={`p-1.5 hover:bg-foreground/10 transition-colors ${showOutlinePanel ? 'text-amber-400' : 'text-muted-foreground hover:text-foreground'}`}
+                      className={`p-1.5 hover:bg-foreground/10 transition-colors ${showOutlinePanel ? 'text-violet-400' : 'text-muted-foreground hover:text-foreground'}`}
                       title="Node outline (O)"
                     >
                       <List className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() => setShowVoiceDirector(true)}
-                      className={`p-1.5 hover:bg-foreground/10 transition-colors ${showVoiceDirector ? 'text-amber-400' : 'text-muted-foreground hover:text-foreground'}`}
+                      className={`p-1.5 hover:bg-foreground/10 transition-colors ${showVoiceDirector ? 'text-violet-400' : 'text-muted-foreground hover:text-foreground'}`}
                       title="Voice Director"
                     >
                       <Mic className="h-4 w-4" />
@@ -4051,7 +4051,7 @@ function UniverseTimelineEditorInner() {
                       setShowCreatorsRoom(!showCreatorsRoom);
                       if (!showCreatorsRoom) setShowGovernanceSidebar(false);
                     }}
-                    className="hover:bg-amber-500/10 hover:text-amber-400 transition-all duration-300"
+                    className="hover:bg-violet-500/10 hover:text-violet-400 transition-all duration-300"
                   >
                     <svg
                       className="h-4 w-4 mr-2"
@@ -4353,7 +4353,7 @@ function UniverseTimelineEditorInner() {
           <div className="w-[360px] border-l border-border bg-background overflow-y-auto flex flex-col shrink-0">
             <div className="flex items-center justify-between px-3 py-2 border-b border-border">
               <span className="text-sm font-medium flex items-center gap-2">
-                <Music className="h-4 w-4 text-amber-500" />
+                <Music className="h-4 w-4 text-violet-500" />
                 Music Studio
               </span>
               <Button

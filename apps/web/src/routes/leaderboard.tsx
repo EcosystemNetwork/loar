@@ -54,7 +54,7 @@ function Leaderboard() {
     <div className="container mx-auto px-4 py-10 max-w-5xl">
       <div className="mb-8">
         <div className="flex items-center gap-2 mb-2">
-          <Trophy className="w-6 h-6 text-amber-400" />
+          <Trophy className="w-6 h-6 text-violet-400" />
           <h1 className="text-3xl font-bold tracking-tight">Leaderboard</h1>
         </div>
         <p className="text-muted-foreground max-w-2xl">
@@ -121,7 +121,7 @@ function Leaderboard() {
                   <div className="font-mono text-sm truncate">{e.targetId}</div>
                 </div>
                 <div className="flex items-center gap-3 text-sm">
-                  <span className="inline-flex items-center gap-1 text-amber-300">
+                  <span className="inline-flex items-center gap-1 text-violet-300">
                     <Sparkles className="w-3 h-3" />
                     <span className="font-semibold">{e.score}</span>
                   </span>

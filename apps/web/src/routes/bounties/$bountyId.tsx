@@ -383,7 +383,7 @@ function BountyDetailPage() {
               {/* Winner badge */}
               {bounty.status === 'claimed' && bounty.claimedBy && (
                 <div className="text-center">
-                  <Trophy className="h-6 w-6 text-amber-500 mx-auto mb-1" />
+                  <Trophy className="h-6 w-6 text-violet-500 mx-auto mb-1" />
                   <p className="text-sm font-medium">Awarded to</p>
                   <p className="font-mono text-xs text-muted-foreground">
                     {bounty.claimedBy.slice(0, 6)}...{bounty.claimedBy.slice(-4)}
@@ -421,7 +421,7 @@ function BountyDetailPage() {
                 return (
                   <Card
                     key={sub.id}
-                    className={isWinner ? 'border-amber-500/50 bg-amber-500/5' : ''}
+                    className={isWinner ? 'border-violet-500/50 bg-violet-500/5' : ''}
                   >
                     <CardContent className="p-4">
                       <div className="flex items-start gap-4">
@@ -431,7 +431,7 @@ function BountyDetailPage() {
                               {sub.submitter?.slice(0, 6)}...{sub.submitter?.slice(-4)}
                             </span>
                             {isWinner && (
-                              <Badge className="bg-amber-500/10 text-amber-600 border-amber-500/20 text-[10px]">
+                              <Badge className="bg-violet-500/10 text-violet-600 border-violet-500/20 text-[10px]">
                                 <Trophy className="h-3 w-3 mr-1" /> Winner
                               </Badge>
                             )}

@@ -126,8 +126,8 @@ export function CutdownPanel({ videoUrl, onVideoReplaced }: CutdownPanelProps) {
   return (
     <div className="space-y-3">
       {!videoUrl && (
-        <Card className="p-3 border-amber-500/30 bg-amber-500/5">
-          <p className="text-xs text-amber-400 flex items-center gap-1.5">
+        <Card className="p-3 border-violet-500/30 bg-violet-500/5">
+          <p className="text-xs text-violet-400 flex items-center gap-1.5">
             <AlertTriangle className="w-3 h-3" />
             Load a video in the Input tab to cut it down.
           </p>

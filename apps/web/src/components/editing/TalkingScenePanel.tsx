@@ -100,8 +100,8 @@ export function TalkingScenePanel({ imageUrl, onComplete }: TalkingScenePanelPro
   return (
     <div className="space-y-3">
       {!imageUrl && (
-        <Card className="p-3 border-amber-500/30 bg-amber-500/5">
-          <p className="text-xs text-amber-400">
+        <Card className="p-3 border-violet-500/30 bg-violet-500/5">
+          <p className="text-xs text-violet-400">
             Load a portrait image in the Input tab to bring it to life.
           </p>
         </Card>

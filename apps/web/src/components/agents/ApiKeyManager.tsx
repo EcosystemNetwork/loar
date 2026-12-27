@@ -165,7 +165,7 @@ export function ApiKeyManager({ aiAgentId }: Props) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-          <Key className="h-5 w-5 text-amber-400" />
+          <Key className="h-5 w-5 text-violet-400" />
           API Keys
         </h3>
         <div className="flex items-center gap-2">
@@ -190,8 +190,8 @@ export function ApiKeyManager({ aiAgentId }: Props) {
 
       {/* New key reveal */}
       {newKey && (
-        <Card className="border-amber-500/50 bg-amber-500/5 p-4">
-          <p className="mb-2 text-sm font-medium text-amber-400">
+        <Card className="border-violet-500/50 bg-violet-500/5 p-4">
+          <p className="mb-2 text-sm font-medium text-violet-400">
             Save this key now — it won't be shown again
           </p>
           <div className="flex items-center gap-2">
@@ -201,7 +201,7 @@ export function ApiKeyManager({ aiAgentId }: Props) {
               value={newKey}
               onFocusCapture={(e) => e.currentTarget.select()}
               onClick={(e) => e.currentTarget.select()}
-              className="flex-1 rounded bg-muted px-3 py-2 font-mono text-sm text-foreground select-all outline-none ring-1 ring-amber-500/30 focus:ring-amber-500/60"
+              className="flex-1 rounded bg-muted px-3 py-2 font-mono text-sm text-foreground select-all outline-none ring-1 ring-violet-500/30 focus:ring-violet-500/60"
               aria-label="Your new API key"
             />
             <Button size="sm" variant="outline" onClick={() => copyKey(newKey)}>
@@ -209,9 +209,9 @@ export function ApiKeyManager({ aiAgentId }: Props) {
               Copy
             </Button>
           </div>
-          <div className="mt-4 border-t border-amber-500/20 pt-3">
+          <div className="mt-4 border-t border-violet-500/20 pt-3">
             <div className="mb-2 flex items-center justify-between">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-amber-400">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-violet-400">
                 <Terminal className="h-3.5 w-3.5" />
                 Connect to Hermes (MCP)
               </p>
@@ -255,7 +255,7 @@ export function ApiKeyManager({ aiAgentId }: Props) {
                 type="button"
                 onClick={toggleSelectAll}
                 disabled={allPermissionValues.length === 0}
-                className="text-xs font-medium text-amber-400 hover:text-amber-300 disabled:opacity-40"
+                className="text-xs font-medium text-violet-400 hover:text-violet-300 disabled:opacity-40"
               >
                 {allSelected ? 'Clear all' : 'Select all'}
               </button>

@@ -74,7 +74,7 @@ export function CostAlertsFeed() {
                     className={`text-[9px] ${
                       a.severity === 'page'
                         ? 'text-rose-300 border-rose-500/40'
-                        : 'text-amber-300 border-amber-500/40'
+                        : 'text-yellow-300 border-yellow-500/40'
                     }`}
                   >
                     {a.kind}

@@ -190,7 +190,7 @@ function UniverseLineagePage() {
       </div>
 
       {(creditsForbidden || perfForbidden) && (
-        <Card className="p-4 mb-6 border-amber-700 bg-amber-950/30 text-amber-200 text-sm">
+        <Card className="p-4 mb-6 border-violet-700 bg-violet-950/30 text-violet-200 text-sm">
           Aggregate credit & performance stats are visible to the universe creator only. You can
           still browse public events below.
         </Card>

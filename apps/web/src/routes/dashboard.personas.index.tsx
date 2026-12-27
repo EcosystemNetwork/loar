@@ -191,7 +191,7 @@ function DashboardPersonasPage() {
 function OriginBadge({ origin }: { origin: 'self' | 'parody' | 'fictional' }) {
   if (origin === 'parody') {
     return (
-      <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700">
+      <Badge variant="outline" className="border-violet-500/40 bg-violet-500/10 text-violet-700">
         <AlertTriangle className="mr-1 h-3 w-3" />
         Parody
       </Badge>
@@ -220,7 +220,7 @@ function ModerationBadge({
 }) {
   if (status === 'pending_review') {
     return (
-      <Badge variant="outline" className="border-amber-500/40 text-amber-700">
+      <Badge variant="outline" className="border-violet-500/40 text-violet-700">
         Pending review
       </Badge>
     );

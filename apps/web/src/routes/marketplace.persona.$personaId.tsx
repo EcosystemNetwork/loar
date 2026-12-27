@@ -225,14 +225,14 @@ function PersonaDetailPage() {
 
       {/* ── Parody disclaimer banner ──────────────────────────────── */}
       {meta.origin === 'parody' && meta.parodyDisclaimer && (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
-          <AlertTriangle className="mr-1 inline h-4 w-4 text-amber-500" />
+        <div className="rounded-md border border-violet-500/30 bg-violet-500/5 p-3 text-sm">
+          <AlertTriangle className="mr-1 inline h-4 w-4 text-yellow-500" />
           {meta.parodyDisclaimer}
         </div>
       )}
       {meta.moderationStatus === 'pending_review' && isOwner && (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
-          <Loader2 className="mr-1 inline h-4 w-4 animate-spin text-amber-500" />
+        <div className="rounded-md border border-violet-500/30 bg-violet-500/5 p-3 text-sm">
+          <Loader2 className="mr-1 inline h-4 w-4 animate-spin text-violet-500" />
           This persona is awaiting admin moderation. Listings cannot go live yet.
         </div>
       )}
@@ -398,7 +398,7 @@ function PersonaDetailPage() {
 function OriginBadge({ origin }: { origin: 'self' | 'parody' | 'fictional' }) {
   if (origin === 'parody') {
     return (
-      <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-700">
+      <Badge variant="outline" className="border-violet-500/40 bg-violet-500/10 text-violet-700">
         <AlertTriangle className="mr-1 h-3 w-3" />
         Parody
       </Badge>

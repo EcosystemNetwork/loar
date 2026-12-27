@@ -42,7 +42,7 @@ export interface PollCardProps {
 const TYPE_STYLES: Record<string, { bg: string; text: string; label: string }> = {
   story_direction: { bg: 'bg-violet-500/20', text: 'text-violet-400', label: 'Story Direction' },
   character_fate: { bg: 'bg-red-500/20', text: 'text-red-400', label: 'Character Fate' },
-  world_event: { bg: 'bg-amber-500/20', text: 'text-amber-400', label: 'World Event' },
+  world_event: { bg: 'bg-violet-500/20', text: 'text-violet-400', label: 'World Event' },
   general: { bg: 'bg-muted-foreground/20', text: 'text-muted-foreground', label: 'General' },
   canon_submission: { bg: 'bg-green-500/20', text: 'text-green-400', label: 'Canon Submission' },
 };
@@ -161,14 +161,14 @@ export function PollCard({ poll, universeAddress, onVote }: PollCardProps) {
                 w-full relative rounded-lg border p-3 text-left transition-all
                 ${canVote ? 'cursor-pointer hover:border-violet-500/50' : 'cursor-default'}
                 ${isSelected ? 'border-violet-500 bg-violet-500/10' : 'border-border bg-muted/50'}
-                ${isWinner ? 'border-amber-500/50 bg-amber-500/5' : ''}
+                ${isWinner ? 'border-violet-500/50 bg-violet-500/5' : ''}
                 ${isUserVote ? 'border-violet-500/30' : ''}
               `}
             >
               {/* Bar background */}
               <div
                 className={`absolute inset-0 rounded-lg transition-all duration-500 ${
-                  isWinner ? 'bg-amber-500/10' : 'bg-violet-500/10'
+                  isWinner ? 'bg-violet-500/10' : 'bg-violet-500/10'
                 }`}
                 style={{ width: `${percentage}%` }}
               />
@@ -177,7 +177,7 @@ export function PollCard({ poll, universeAddress, onVote }: PollCardProps) {
               <div className="relative flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   {isUserVote && <Check className="w-4 h-4 text-violet-400 shrink-0" />}
-                  {isWinner && <Trophy className="w-4 h-4 text-amber-400 shrink-0" />}
+                  {isWinner && <Trophy className="w-4 h-4 text-violet-400 shrink-0" />}
                   <span className="text-sm text-foreground truncate">{option.text}</span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">

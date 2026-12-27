@@ -193,10 +193,10 @@ function VideosPage() {
         {featuredItems.length > 0 && (
           <section>
             <SectionHeader
-              icon={<Star className="h-5 w-5 fill-amber-400 text-amber-400" />}
+              icon={<Star className="h-5 w-5 fill-violet-400 text-violet-400" />}
               label="Featured"
               sublabel="Picked by the LOAR team"
-              accentClass="text-amber-400"
+              accentClass="text-violet-400"
               count={featuredItems.length}
             />
             <HorizontalScrollRow>

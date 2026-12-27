@@ -154,7 +154,7 @@ export function EpisodeList({ universeId, onClose }: EpisodeListProps) {
                           Canon
                         </Badge>
                       ) : (
-                        <Badge className="text-[10px] bg-amber-500/20 text-amber-600 border-amber-500/40">
+                        <Badge className="text-[10px] bg-violet-500/20 text-violet-600 border-violet-500/40">
                           Draft
                         </Badge>
                       )}

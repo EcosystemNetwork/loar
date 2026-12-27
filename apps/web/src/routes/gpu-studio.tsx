@@ -55,7 +55,7 @@ function GpuStudioPage() {
   const header = (
     <div>
       <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-        <Cpu className="h-7 w-7 text-amber-400" />
+        <Cpu className="h-7 w-7 text-violet-400" />
         Shared GPU studio
       </h1>
       <p className="text-muted-foreground text-sm mt-2">
@@ -202,7 +202,7 @@ function OrderForm({ models }: { models: Model[] }) {
             aria-checked={model?.id === m.id}
             onClick={() => setPicked(m.id)}
             className={`rounded-lg border p-4 text-left transition-colors ${
-              model?.id === m.id ? 'border-amber-400 bg-amber-400/5' : 'border-border'
+              model?.id === m.id ? 'border-violet-400 bg-violet-400/5' : 'border-border'
             }`}
           >
             <div className="flex items-center justify-between gap-2">

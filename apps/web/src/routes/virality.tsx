@@ -52,7 +52,7 @@ interface EpisodeRow {
 function tintForIndex(idx: number): string {
   if (idx >= 80) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40';
   if (idx >= 60) return 'bg-green-500/15 text-green-300 border-green-500/40';
-  if (idx >= 40) return 'bg-amber-500/15 text-amber-300 border-amber-500/40';
+  if (idx >= 40) return 'bg-violet-500/15 text-violet-300 border-violet-500/40';
   if (idx >= 20) return 'bg-orange-500/15 text-orange-300 border-orange-500/40';
   return 'bg-red-500/15 text-red-300 border-red-500/40';
 }
@@ -77,7 +77,7 @@ function SignalBar({
       </div>
       <div className="h-1.5 rounded-full bg-muted overflow-hidden">
         <div
-          className="h-full bg-gradient-to-r from-orange-500 to-amber-500 transition-all"
+          className="h-full bg-gradient-to-r from-fuchsia-500 to-violet-500 transition-all"
           style={{ width: `${value}%` }}
         />
       </div>

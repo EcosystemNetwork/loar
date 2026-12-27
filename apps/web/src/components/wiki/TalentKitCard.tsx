@@ -131,7 +131,7 @@ export function TalentKitCard({ name, metadata: md }: Props) {
           </div>
         )}
         {disclosure && (
-          <p className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-200/90">
+          <p className="flex items-start gap-2 rounded-md border border-violet-500/30 bg-violet-500/5 px-3 py-2 text-xs text-violet-200/90">
             <Bot className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <UserText>{disclosure}</UserText>
           </p>

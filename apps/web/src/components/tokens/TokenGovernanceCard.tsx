@@ -30,7 +30,7 @@ interface ProposalRow {
 }
 
 const STATE_STYLE: Record<string, string> = {
-  Pending: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  Pending: 'bg-yellow-500/15 text-yellow-600 dark:text-yellow-400',
   Active: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
   Succeeded: 'bg-green-500/15 text-green-600 dark:text-green-400',
   Defeated: 'bg-red-500/15 text-red-600 dark:text-red-400',
@@ -135,7 +135,7 @@ export function TokenGovernanceCard({
           </span>
         </div>
         {needsDelegation && (
-          <p className="text-[11px] text-amber-600 dark:text-amber-400">
+          <p className="text-[11px] text-violet-600 dark:text-violet-400">
             You hold ${tokenSymbol} but haven't delegated — activate voting power on the governance
             page.
           </p>

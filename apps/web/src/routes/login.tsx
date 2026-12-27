@@ -189,7 +189,7 @@ function LoginPage() {
         {/* Sign In Form */}
         <div className="space-y-6 rounded-2xl border border-border bg-card/70 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-8">
           <div className="text-center space-y-1.5">
-            <h1 className="font-lore text-3xl font-semibold tracking-tight">Sign in</h1>
+            <h1 className="font-display text-3xl font-semibold tracking-tight">Sign in</h1>
             <p className="text-sm text-muted-foreground">
               {step === 'email' ? 'Enter your email to get started' : `We sent a code to ${email}`}
             </p>

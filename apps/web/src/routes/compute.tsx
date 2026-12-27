@@ -55,7 +55,7 @@ function ComputePage() {
   const header = (
     <div>
       <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
-        <Cpu className="h-7 w-7 text-amber-400" />
+        <Cpu className="h-7 w-7 text-violet-400" />
         Compute
       </h1>
       <p className="text-muted-foreground text-sm mt-2">
@@ -152,7 +152,7 @@ function DownloadCard() {
           <div>
             <p className="font-semibold">
               LOAR GPU for Windows{' '}
-              <span className="ml-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-400">
+              <span className="ml-1 rounded bg-violet-500/15 px-1.5 py-0.5 text-xs text-violet-400">
                 Beta
               </span>
             </p>

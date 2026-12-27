@@ -433,7 +433,7 @@ export function VideoEditingToolbar({
                 />
               </div>
               {!maskUrl && (
-                <p className="text-xs text-amber-500">
+                <p className="text-xs text-violet-500">
                   Use the brush tool on the canvas to paint the area you want to replace.
                 </p>
               )}
