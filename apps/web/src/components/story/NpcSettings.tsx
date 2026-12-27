@@ -91,7 +91,15 @@ function ConnectGame({ universeId, character }: { universeId: string; character:
   );
 }
 
-export function NpcSettings({ universeId, cast }: { universeId: string; cast: Cast }) {
+export function NpcSettings({
+  universeId,
+  cast,
+  initialCharacterId,
+}: {
+  universeId: string;
+  cast: Cast;
+  initialCharacterId?: string;
+}) {
   const queryClient = useQueryClient();
   const settingsKey = ['npc-settings', universeId];
   const { data: settings, error } = useQuery({
@@ -106,7 +114,9 @@ export function NpcSettings({ universeId, cast }: { universeId: string; cast: Ca
     queryKey: ['tts-models'],
     queryFn: () => trpcClient.tts.listModels.query(),
   });
-  const [characterId, setCharacterId] = useState(cast.characters[0]?.id);
+  const [characterId, setCharacterId] = useState(
+    (cast.characters.find((c) => c.id === initialCharacterId) ?? cast.characters[0])?.id
+  );
   /** Unsaved changes by character, so switching between them loses nothing. */
   const [drafts, setDrafts] = useState<Record<string, Form>>({});
   const [at, setAt] = useState(cast.storyPoints.at(-1)!.id);

@@ -104,13 +104,27 @@ async function loadEpisodes(universeId: string): Promise<Omit<CanonSource, 'id'>
     }));
 }
 
-export async function loadCanon(universeId: string): Promise<Canon> {
-  // Solana ids are case-sensitive, but the wiki has stored them both ways.
+/** Solana ids are case-sensitive, but the wiki has stored them both ways. */
+export function wikiKeys(universeId: string): string[] {
   const key = normalizeUniverseId(universeId);
-  const entityKeys = [...new Set([key, key.toLowerCase()])];
+  return [...new Set([key, key.toLowerCase()])];
+}
+
+/** A person with something written about them, so there is someone to talk to. */
+export const isCharacter = (e: Entity) =>
+  e.kind === 'person' &&
+  isEntityVisible(e as unknown as Record<string, unknown>) &&
+  entityText(e).trim() !== '';
+
+export async function loadCanon(universeId: string): Promise<Canon> {
+  const key = normalizeUniverseId(universeId);
   const [universeDoc, entitySnap, episodes] = await Promise.all([
     db.collection('cinematicUniverses').doc(key).get(),
-    db.collection('entities').where('universeAddress', 'in', entityKeys).limit(MAX_ENTITIES).get(),
+    db
+      .collection('entities')
+      .where('universeAddress', 'in', wikiKeys(universeId))
+      .limit(MAX_ENTITIES)
+      .get(),
     loadEpisodes(universeId),
   ]);
   const universe = universeDoc.data() ?? {};

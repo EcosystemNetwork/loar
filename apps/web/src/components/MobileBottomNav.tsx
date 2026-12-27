@@ -11,7 +11,18 @@
  */
 
 import { Link, useMatchRoute } from '@tanstack/react-router';
-import { Home, Compass, Plus, BookOpen, Clapperboard, Rocket, Globe, Circle } from 'lucide-react';
+import {
+  Home,
+  Compass,
+  Plus,
+  BookOpen,
+  Clapperboard,
+  Rocket,
+  Globe,
+  MessageCircle,
+  Circle,
+} from 'lucide-react';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { mobileTabs } from '@/lib/navLinks';
 import type { ComponentType, SVGProps } from 'react';
@@ -25,6 +36,7 @@ const ICONS: Record<string, IconType> = {
   '/studio': Clapperboard,
   '/tokens': Rocket,
   '/wiki': BookOpen,
+  '/npcs': MessageCircle,
   '/world': Globe,
 };
 
@@ -38,7 +50,8 @@ const HIDE_ON_ROUTES = [{ to: '/play/$universeId' as const }, { to: '/login' as 
 export default function MobileBottomNav() {
   const matchRoute = useMatchRoute();
   const { address } = useWalletAuth();
-  const tabs = mobileTabs(!!address);
+  const { showrunnerEnabled } = useFeatureFlags();
+  const tabs = mobileTabs(!!address, { npcs: showrunnerEnabled });
 
   // Hide on immersive routes (video player, fullscreen flows).
   if (HIDE_ON_ROUTES.some((r) => matchRoute(r))) {

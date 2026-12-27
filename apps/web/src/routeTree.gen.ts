@@ -28,6 +28,7 @@ import { Route as QuestsRouteImport } from './routes/quests'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PointsLeaderboardRouteImport } from './routes/points-leaderboard'
+import { Route as NpcsRouteImport } from './routes/npcs'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as MyWorksRouteImport } from './routes/my-works'
 import { Route as MarketingRouteImport } from './routes/marketing'
@@ -222,6 +223,11 @@ const PricingRoute = PricingRouteImport.update({
 const PointsLeaderboardRoute = PointsLeaderboardRouteImport.update({
   id: '/points-leaderboard',
   path: '/points-leaderboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NpcsRoute = NpcsRouteImport.update({
+  id: '/npcs',
+  path: '/npcs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotificationsRoute = NotificationsRouteImport.update({
@@ -751,6 +757,7 @@ export interface FileRoutesByFullPath {
   '/marketing': typeof MarketingRoute
   '/my-works': typeof MyWorksRoute
   '/notifications': typeof NotificationsRoute
+  '/npcs': typeof NpcsRoute
   '/points-leaderboard': typeof PointsLeaderboardRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -872,6 +879,7 @@ export interface FileRoutesByTo {
   '/marketing': typeof MarketingRoute
   '/my-works': typeof MyWorksRoute
   '/notifications': typeof NotificationsRoute
+  '/npcs': typeof NpcsRoute
   '/points-leaderboard': typeof PointsLeaderboardRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -994,6 +1002,7 @@ export interface FileRoutesById {
   '/marketing': typeof MarketingRoute
   '/my-works': typeof MyWorksRoute
   '/notifications': typeof NotificationsRoute
+  '/npcs': typeof NpcsRoute
   '/points-leaderboard': typeof PointsLeaderboardRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -1117,6 +1126,7 @@ export interface FileRouteTypes {
     | '/marketing'
     | '/my-works'
     | '/notifications'
+    | '/npcs'
     | '/points-leaderboard'
     | '/pricing'
     | '/privacy'
@@ -1238,6 +1248,7 @@ export interface FileRouteTypes {
     | '/marketing'
     | '/my-works'
     | '/notifications'
+    | '/npcs'
     | '/points-leaderboard'
     | '/pricing'
     | '/privacy'
@@ -1359,6 +1370,7 @@ export interface FileRouteTypes {
     | '/marketing'
     | '/my-works'
     | '/notifications'
+    | '/npcs'
     | '/points-leaderboard'
     | '/pricing'
     | '/privacy'
@@ -1481,6 +1493,7 @@ export interface RootRouteChildren {
   MarketingRoute: typeof MarketingRoute
   MyWorksRoute: typeof MyWorksRoute
   NotificationsRoute: typeof NotificationsRoute
+  NpcsRoute: typeof NpcsRoute
   PointsLeaderboardRoute: typeof PointsLeaderboardRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -1703,6 +1716,13 @@ declare module '@tanstack/react-router' {
       path: '/points-leaderboard'
       fullPath: '/points-leaderboard'
       preLoaderRoute: typeof PointsLeaderboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/npcs': {
+      id: '/npcs'
+      path: '/npcs'
+      fullPath: '/npcs'
+      preLoaderRoute: typeof NpcsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notifications': {
@@ -2461,6 +2481,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketingRoute: MarketingRoute,
   MyWorksRoute: MyWorksRoute,
   NotificationsRoute: NotificationsRoute,
+  NpcsRoute: NpcsRoute,
   PointsLeaderboardRoute: PointsLeaderboardRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,

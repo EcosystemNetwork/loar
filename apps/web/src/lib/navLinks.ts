@@ -7,7 +7,7 @@
  *
  * Information architecture — the product has four jobs:
  *
- *   Watch   → Discover, Wiki, 3D World           (primary nav / Explore)
+ *   Watch   → Discover, Wiki, NPCs, 3D World     (primary nav / Explore)
  *   Create  → the one-prompt generation console  (primary nav)
  *   Studio  → your universes + every pro tool    (primary nav → /studio hub)
  *   Own     → Marketplace, credits, revenue   (primary nav / Explore)
@@ -46,6 +46,7 @@ export const signedInLinks = [
   { to: '/create', label: 'Create' },
   { to: '/studio', label: 'Studio' },
   { to: '/wiki', label: 'Wiki' },
+  { to: '/npcs', label: 'NPCs' },
 ] as const satisfies readonly NavLink[];
 
 /** "Explore" dropdown (signed in) — community + markets beyond Discover. */
@@ -190,9 +191,14 @@ export const studioToolGroups: StudioToolGroup[] = [
 const visible = <T extends NavLink>(links: readonly T[]): T[] =>
   links.filter((l) => !HIDDEN_ROUTES.has(l.to));
 
-/** Inline header links for the current auth state. */
-export function primaryLinks(signedIn: boolean): NavLink[] {
-  return visible<NavLink>(signedIn ? signedInLinks : signedOutLinks);
+/**
+ * Inline header links for the current auth state. NPCs are left out unless
+ * `npcs` is set: an admin can switch them off (`showrunnerEnabled`).
+ */
+export function primaryLinks(signedIn: boolean, { npcs = false } = {}): NavLink[] {
+  return visible<NavLink>(signedIn ? signedInLinks : signedOutLinks).filter(
+    (l) => npcs || l.to !== '/npcs'
+  );
 }
 
 /** Explore dropdown — signed-in only. */
@@ -215,8 +221,8 @@ export function visibleStudioToolGroups(): StudioToolGroup[] {
 }
 
 /** Mobile tab bar: Home + the first four primary links — same order as desktop. */
-export function mobileTabs(signedIn: boolean): NavLink[] {
-  return [{ to: '/', label: 'Home' }, ...primaryLinks(signedIn)].slice(0, 5);
+export function mobileTabs(signedIn: boolean, options?: { npcs?: boolean }): NavLink[] {
+  return [{ to: '/', label: 'Home' }, ...primaryLinks(signedIn, options)].slice(0, 5);
 }
 
 /**

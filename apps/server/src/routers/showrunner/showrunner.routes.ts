@@ -28,21 +28,25 @@ import {
   voiceSchema,
   writeEpisode,
 } from '../../services/showrunner';
+import { listCharacters } from '../../services/showrunner/directory';
 import { assertMayGenerate, loadGenRules } from '../../services/universe-gen-rules';
 
 const universeInput = z.object({ universeId: z.string().min(1).max(200) });
 
-/** Anyone who can read the universe: viewers talk to characters and branch stories. */
-const viewerProcedure = protectedProcedure
+const enabledProcedure = protectedProcedure
   .use(requirePermission('universes.read'))
-  .input(universeInput)
   .use(async (opts) => {
     if (!(await isShowrunnerEnabled())) {
       throw new TRPCError({ code: 'FORBIDDEN', message: 'The AI showrunner is turned off' });
     }
-    await assertUniverseReadable(opts.input.universeId, opts.ctx.user);
     return opts.next();
   });
+
+/** Anyone who can read the universe: viewers talk to characters and branch stories. */
+const viewerProcedure = enabledProcedure.input(universeInput).use(async (opts) => {
+  await assertUniverseReadable(opts.input.universeId, opts.ctx.user);
+  return opts.next();
+});
 
 /** People who may also generate in the universe. */
 const showrunnerProcedure = viewerProcedure.use(async (opts) => {
@@ -132,6 +136,9 @@ export const showrunnerRouter = router({
     .mutation(({ input, ctx }) => reviewScript({ ...input, userId: ctx.user.uid })),
 
   // ── Talk to characters ──────────────────────────────────────────────
+
+  /** The NPCs page: the caller's own characters, and approved ones from other universes. */
+  characters: enabledProcedure.query(({ ctx }) => listCharacters(ctx.user.address ?? ctx.user.uid)),
 
   cast: viewerProcedure.query(async ({ input, ctx }) => ({
     ...(await loadCast(input.universeId)),
