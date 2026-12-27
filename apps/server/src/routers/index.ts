@@ -8,6 +8,7 @@
  *   image          — Image generation (smart routing + billing + history)
  *   voice          — TTS, sound effects, voice design, voice cloning (ElevenLabs)
  *   threed         — 3D generation text-to-3D / image-to-3D (Meshy)
+ *   storyboard3d   — Prompt → 3D storyboard panels + .blend (Blender worker)
  *   studio         — Entity asset pack orchestrator (fan-out across all modalities)
  *   marketplace    — Canon submissions, voting, NFT listings
  *   credits        — Credit packages, balances, spend/purchase
@@ -69,6 +70,7 @@ import { ttsRouter } from './generation/tts.routes';
 import { threedRouter } from './generation/threed.routes';
 import { tripoRouter } from './generation/tripo.routes';
 import { worldSetsRouter } from './world/worldSets.routes';
+import { storyboard3dRouter } from './storyboard3d/storyboard3d.routes';
 import { audioRouter } from './generation/audio.routes';
 import { editingRouter } from './generation/editing.routes';
 import { editJobsRouter } from './editJobs/editJobs.index';
@@ -209,6 +211,7 @@ export const appRouter = router({
   threed: threedRouter,
   tripo: tripoRouter,
   worldSets: worldSetsRouter,
+  storyboard3d: storyboard3dRouter,
   characterPipeline: characterPipelineRouter,
   editing: editingRouter,
   editJobs: editJobsRouter,

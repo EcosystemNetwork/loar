@@ -224,6 +224,9 @@ function getCsamProvider(): CsamProvider | null {
   return null;
 }
 
+/** Is a scanner set up? Changes nothing about what gets scanned. */
+export const csamScannerConfigured = (): boolean => getCsamProvider() !== null;
+
 /**
  * Pre-flight scan helper — returns `null` when disabled, a `CsamOutcome`
  * otherwise. Callers that handle user-uploaded paths MUST treat `null` as

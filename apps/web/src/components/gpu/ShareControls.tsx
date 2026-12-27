@@ -54,15 +54,17 @@ export function ShareControls({ gpu, canShare }: { gpu: Gpu; canShare: boolean }
           disabled={setShared.isPending}
           onChange={(e) => setShared.mutate(e.target.checked)}
         />
-        Render other people's clips for pay
+        Render other people's clips and storyboards for pay
       </label>
 
       {gpu.shared && (
         <>
           {gpu.online && !gpu.workflows.includes(SHARED_WORKFLOW) && (
             <p className="text-violet-400">
-              Not getting shared clips yet: this machine is missing the fast model. Run{' '}
-              <code>loar gpu check</code> to see which file to add.
+              {gpu.workflows.includes('blender-storyboard')
+                ? 'Getting storyboards only. To get clips too, this machine needs the fast model.'
+                : 'Not getting shared clips yet: this machine is missing the fast model.'}{' '}
+              Run <code>loar gpu check</code> to see which file to add.
             </p>
           )}
           {gpu.idle && (

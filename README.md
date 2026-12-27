@@ -18,6 +18,8 @@
 
 </div>
 
+<!-- readme-reviewed: b4518d32 -->
+
 > **Last updated:** September 10, 2026 | **Status:** Testnet Alpha. LOAR is a **multi-modal AI creation suite** — video, image, audio, 3D, and language models (~70 model IDs, 9 providers) — wrapped in an on-chain ownership, governance, and revenue layer. The protocol's canonical rights/revenue layer runs on **Ethereum Sepolia** today (contracts live + verified; Mainnet wired for swaps/auth), with a parallel **Solana devnet** stack live for wallet provisioning, universe creation, and a custodial bridge (token launchpad still EVM-only). Chain details: [Smart Contracts](#smart-contracts-sepolia) · [multi-chain status](#-multi-chain-status--solana-live-base-not-yet).
 
 ---
@@ -177,7 +179,7 @@ We classify every feature by what actually works end-to-end today, not what has 
 | **Cast Management**                    | Universe-wide cast member registry with reference images for character consistency across scenes                                                                                                                                                                                                                                                         |
 | **Worldbuilding Studio**               | `/create` hub with per-kind forms (person, place, thing, faction, event, lore, species, vehicle, technology, organization). Tabbed wiki encyclopedia at `/wiki`                                                                                                                                                                                          |
 | **Social Features**                    | Follow/unfollow, activity feed (Following + Global tabs), notification center, like system, threaded comments on episodes/universes/content, token-gated discussions                                                                                                                                                                                     |
-| **AI Agent System**                    | AI agent creation with budget allocation, multi-step pipelines, API key management, MCP server with 25 tools for external AI agents                                                                                                                                                                                                                      |
+| **AI Agent System**                    | AI agent creation with budget allocation, multi-step pipelines, API key management, MCP server with 70+ tools for external AI agents                                                                                                                                                                                                                     |
 | **Private Creator's Room**             | Per-universe private workspace: plot notes, lore vault, draft workspace. Token-gated access                                                                                                                                                                                                                                                              |
 | **Narrative Player**                   | Interactive branching narrative playback with choice overlays, player controls, and branch stats                                                                                                                                                                                                                                                         |
 | **Error Toast Notifications**          | Real-time toast feedback on all mutation successes and failures via Sonner                                                                                                                                                                                                                                                                               |
@@ -247,7 +249,7 @@ These features have working smart contracts, backend APIs, AND frontend UIs, but
               ┌─────────────────────┐  ┌──────────────────────┐
               │   API Server        │  │  Ethereum (EVM)      │
               │   Hono + tRPC       │  │  69 contracts        │
-              │   111+ routers      │  │  (proxied +          │
+              │   110+ routers      │  │  (proxied +          │
               │   900+ procedures   │  │  upgradeable)        │
               │   Port 3000         │  └──────────┬───────────┘
               │                     │             │ events
@@ -264,18 +266,25 @@ These features have working smart contracts, backend APIs, AND frontend UIs, but
 
 _Diagram shows the Ethereum path. Solana runs a parallel devnet stack (`apps/programs` + `apps/solana-indexer`) — see [multi-chain status](#-multi-chain-status--solana-live-base-not-yet)._
 
-| App                   | Stack                                                    | Description                                                                            |
-| --------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `apps/web`            | React 18, Vite, TanStack Router/Query, wagmi, Circle DCW | Frontend SPA (139 routes)                                                              |
-| `apps/server`         | Hono, tRPC, Firebase Admin (Firestore)                   | API server (111+ routers, 900+ procedures)                                             |
-| `apps/indexer`        | Ponder v0.15, GraphQL                                    | Ethereum event indexer (37 tables)                                                     |
-| `apps/contracts`      | Foundry, Solidity ^0.8.30                                | EVM smart contracts (Ethereum Sepolia, 69 contracts)                                   |
-| `apps/programs`       | Anchor 0.31.1, Rust                                      | Solana programs — `universe` (PDA container) + `episode` (Bubblegum cNFT), devnet-live |
-| `apps/solana-indexer` | Helius webhooks, Firestore                               | Solana event indexer for the Anchor programs + cNFT mints                              |
-| `apps/mcp`            | MCP Server                                               | AI agent gateway (25 tools for MCP-compatible agents)                                  |
-| `apps/mcp-gateway`    | OAuth 2.1, SSE                                           | Hosted MCP gateway at `mcp.loar.fun` — bridges browser agents to per-user MCP sessions |
-| `apps/mobile`         | Expo 52, React Native, NativeWind                        | iOS + Android app (Circle DCW auth; Android adds Solana SIWS)                          |
-| `packages/abis`       | Auto-generated wagmi hooks + Anchor IDL types            | Shared EVM + Solana contract bindings                                                  |
+| App                            | Stack                                                    | Description                                                                            |
+| ------------------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `apps/web`                     | React 18, Vite, TanStack Router/Query, wagmi, Circle DCW | Frontend SPA (150+ routes)                                                             |
+| `apps/server`                  | Hono, tRPC, Firebase Admin (Firestore)                   | API server (110+ routers, 900+ procedures)                                             |
+| `apps/indexer`                 | Ponder v0.15, GraphQL                                    | Ethereum event indexer (37 tables)                                                     |
+| `apps/contracts`               | Foundry, Solidity ^0.8.30                                | EVM smart contracts (Ethereum Sepolia, 69 contracts)                                   |
+| `apps/programs`                | Anchor 0.31.1, Rust                                      | Solana programs — `universe` (PDA container) + `episode` (Bubblegum cNFT), devnet-live |
+| `apps/solana-indexer`          | Helius webhooks, Firestore                               | Solana event indexer for the Anchor programs + cNFT mints                              |
+| `apps/mcp`                     | MCP Server                                               | AI agent gateway (70+ tools for MCP-compatible agents)                                 |
+| `apps/mcp-gateway`             | OAuth 2.1, SSE                                           | Hosted MCP gateway at `mcp.loar.fun` — bridges browser agents to per-user MCP sessions |
+| `apps/mobile`                  | Expo 52, React Native, NativeWind                        | iOS + Android app (Circle DCW auth; Android adds Solana SIWS)                          |
+| `apps/cli`                     | Node.js, TypeScript                                      | Agent-native CLI (`@loar/cli`): agent sign-up, every MCP tool, own-GPU worker          |
+| `apps/gpu-desktop`             | Electron, ComfyUI                                        | Renders LOAR clips on the user's own graphics card                                     |
+| `apps/voice-pipeline`          | Python, Pipecat                                          | Real-time voice for the LOAR Voice Director                                            |
+| `packages/abis`                | Auto-generated wagmi hooks + Anchor IDL types            | Shared EVM + Solana contract bindings                                                  |
+| `packages/shared`              | TypeScript                                               | Code shared between apps                                                               |
+| `packages/universe-sdk`        | TypeScript                                               | Universe API client                                                                    |
+| `packages/universe-sdk-python` | Python                                                   | Universe API client                                                                    |
+| `packages/universe-sdk-csharp` | C#                                                       | Universe API client                                                                    |
 
 > `apps/event-listener` (a Firestore-based indexer meant to eventually replace Ponder/Neon, see [docs/prd-indexer-firestore-migration.md](docs/prd-indexer-firestore-migration.md)) exists in the workspace but isn't deployed — Ponder remains the live Ethereum indexer today.
 
@@ -648,7 +657,9 @@ Required GitHub secrets: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`, `WORK_DIR`.
 
 ---
 
-## Web App Routes (65 pages)
+## Web App Routes
+
+The main pages. The full list is in [`apps/web/src/routes`](apps/web/src/routes).
 
 ### Core
 
@@ -692,10 +703,9 @@ Required GitHub secrets: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`, `WORK_DIR`.
 | -------------------------- | --------------------------------------------------------- |
 | `/tokens/`                 | Token dashboard                                           |
 | `/tokens/$address`         | Token details                                             |
-| `/tokens/creator.$address` | Creator token info                                        |
+| `/tokens/creator/$address` | Creator token info                                        |
 | `/tokens/portfolio`        | Token portfolio                                           |
 | `/tokens/swap`             | Token swap widget                                         |
-| `/staking`                 | $LOAR staking interface                                   |
 | `/governance/$universeId`  | Governance voting (proposals, votes, timelock)            |
 | `/treasury/$universeId`    | Treasury management                                       |
 | `/analytics/$universeId`   | Creator analytics dashboard (views, mints, subs, revenue) |
@@ -744,20 +754,16 @@ Required GitHub secrets: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`, `WORK_DIR`.
 
 ### Revenue & Licensing
 
-| Route                | Description                                |
-| -------------------- | ------------------------------------------ |
-| `/licensing/`        | IP licensing hub                           |
-| `/licensing/new`     | Create license agreement                   |
-| `/collabs/`          | Collaboration hub                          |
-| `/collabs/new`       | Create collaboration                       |
-| `/ads/`              | Ad management                              |
-| `/ads/new`           | Create ad placement                        |
-| `/ads/$slotId`       | Ad detail + bidding                        |
-| `/ads/seeds/`        | Seed Dance hub (browse, my seeds, my gigs) |
-| `/ads/seeds/new`     | Plant a new ad seed                        |
-| `/ads/seeds/$seedId` | Seed detail + submit/approve placements    |
-| `/canon/$universeId` | Canon marketplace (submit, vote)           |
-| `/order/$id`         | Order details                              |
+| Route                         | Description                                |
+| ----------------------------- | ------------------------------------------ |
+| `/adplacements/`              | Ad management                              |
+| `/adplacements/new`           | Create ad placement                        |
+| `/adplacements/$slotId`       | Ad detail + bidding                        |
+| `/adplacements/seeds/`        | Seed Dance hub (browse, my seeds, my gigs) |
+| `/adplacements/seeds/new`     | Plant a new ad seed                        |
+| `/adplacements/seeds/$seedId` | Seed detail + submit/approve placements    |
+| `/canon/$universeId`          | Canon marketplace (submit, vote)           |
+| `/order/$id`                  | Order details                              |
 
 ### Admin & Legal
 
@@ -778,17 +784,23 @@ Required GitHub secrets: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`, `WORK_DIR`.
 ```
 loar/
 ├── apps/
-│   ├── web/             # React 18 SPA (Vite + TanStack Router, 139 routes)
-│   ├── server/          # Hono + tRPC API (111+ routers, 900+ procedures)
+│   ├── web/             # React 18 SPA (Vite + TanStack Router, 150+ routes)
+│   ├── server/          # Hono + tRPC API (110+ routers, 900+ procedures)
 │   ├── indexer/         # Ponder v0.15 Ethereum indexer (37 tables)
 │   ├── contracts/       # Foundry/Solidity EVM (69 contracts, upgradeable, Ethereum Sepolia)
 │   ├── programs/        # Anchor Solana programs — universe + episode (devnet)
 │   ├── solana-indexer/  # Helius-webhook Solana indexer → Firestore
-│   ├── mcp/             # MCP server — AI agent gateway (25+ tools)
+│   ├── mcp/             # MCP server — AI agent gateway (70+ tools)
 │   ├── mcp-gateway/     # Hosted OAuth 2.1 MCP gateway (mcp.loar.fun)
-│   └── mobile/          # Expo 52 / React Native (iOS + Android, Circle DCW + Solana SIWS)
+│   ├── mobile/          # Expo 52 / React Native (iOS + Android, Circle DCW + Solana SIWS)
+│   ├── cli/             # Agent-native CLI (@loar/cli)
+│   ├── gpu-desktop/     # Desktop app for rendering on your own GPU
+│   ├── voice-pipeline/  # Real-time voice for the Voice Director (Pipecat)
+│   └── event-listener/  # Firestore indexer, not deployed
 ├── packages/
-│   └── abis/            # Generated wagmi hooks + Anchor IDL types + addresses
+│   ├── abis/            # Generated wagmi hooks + Anchor IDL types + addresses
+│   ├── shared/          # Code shared between apps
+│   └── universe-sdk*/   # Universe API clients (TypeScript, Python, C#)
 ├── docs/                # Product + technical documentation (80+ docs)
 ├── scripts/             # Ops scripts (smoke harness, reattribution, recovery)
 ├── .env.example         # Environment variable template
@@ -809,6 +821,7 @@ loar/
 | `make codegen`         | Generate wagmi hooks from ABIs                             |
 | `pnpm smoke`           | Full 7-layer testnet smoke harness (seeded wallets)        |
 | `pnpm smoke:voice`     | Voice Studio smoke layer (clone → script → dub → captions) |
+| `pnpm docs:readme`     | Update README counts and list anything else out of date    |
 | `npx gitnexus analyze` | Re-index the codebase for GitNexus MCP                     |
 
 ## License
