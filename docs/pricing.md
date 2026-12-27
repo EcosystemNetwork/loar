@@ -252,6 +252,7 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `glm-asr-2512-zai` | zai | premium | low | $0.002 | $0 | 1 | 🚫 disabled |
 | `gemini-2-5-flash-transcribe-google` | google | standard | low | $0.0024 | $0 | 1 | ✅ live |
 | `gpt-4o-mini-transcribe-openai` | openai | standard | low | $0.003 | $0 | 1 | ✅ live |
+| `scribe-v2-elevenlabs` | elevenlabs | premium | low | $0.0037 | $0 | 1 | ✅ live |
 | `nova-3-deepgram` | deepgram | premium | low | $0.0043 | $0.01 | 1 | ✅ live |
 | `nova-2-deepgram` | deepgram | standard | low | $0.0043 | $0.01 | 1 | 🔒 hidden |
 | `slam-1-assemblyai` | assemblyai | premium | medium | $0.0045 | $0.01 | 1 | ✅ live |
@@ -376,10 +377,10 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | Image | 46 | 43 |
 | Video | 74 | 67 |
 | TTS | 18 | 18 |
-| Transcription | 22 | 21 |
+| Transcription | 23 | 22 |
 | 3D | 21 | 21 |
 | Audio | 21 | 21 |
 | Editing | 37 | 37 |
-| **TOTAL** | **271** | **252** |
+| **TOTAL** | **272** | **253** |
 
 _End of generated document._

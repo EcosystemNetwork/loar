@@ -1,8 +1,9 @@
 /** Cartesia Ink transcription: word timings, no speaker labels. */
 import type { CaptionSegment } from '../../lib/captions-format';
-import { readResponseCapped, safeFetch } from '../../lib/url-validator';
+import { readResponseCapped } from '../../lib/url-validator';
 import { cartesiaService, type CartesiaTranscript } from '../cartesia';
 import type { CaptionBackend } from './types';
+import { openAudio } from './audio';
 
 const MAX_WORDS_PER_CAPTION = 14;
 const MAX_BYTES = 100 * 1024 * 1024;
@@ -34,7 +35,7 @@ export const cartesiaInkBackend: CaptionBackend = {
   provider: 'cartesia',
   async transcribe(input) {
     try {
-      const res = await safeFetch(input.audioUrl, { signal: AbortSignal.timeout(120_000) });
+      const res = await openAudio(input);
       if (!res.ok) throw new Error(`Audio fetch failed (${res.status})`);
       const audio = await readResponseCapped(res, MAX_BYTES);
       const heard = await cartesiaService.transcribe({

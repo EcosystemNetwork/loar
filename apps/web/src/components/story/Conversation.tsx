@@ -4,12 +4,13 @@
  * this component: give it a new `key` to start over.
  */
 import { useEffect, useRef, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { AlertCircle, Loader2, Send, Volume2 } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { AlertCircle, Loader2, Mic, Send, Square, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { trpcClient } from '@/utils/trpc';
 import type { Cast } from './CharacterChat';
+import { canListen, useListen } from './useListen';
 import { canUseDeviceVoice, useSpeech, type SpeechMode } from './useSpeech';
 
 interface Line {
@@ -51,6 +52,53 @@ export function SpeechSelect({
   );
 }
 
+const LISTEN_KEY = 'loar:listen-with';
+function savedListenWith(): string {
+  try {
+    return localStorage.getItem(LISTEN_KEY) ?? 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+/** Which speech provider writes down what the user says. */
+function ListenSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { data: options = [] } = useQuery({
+    queryKey: ['listen-options'],
+    queryFn: () => trpcClient.voice.listenOptions.query(),
+  });
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-3 pb-3 text-xs text-muted-foreground">
+      <label className="flex items-center gap-2">
+        Microphone
+        <select
+          value={options.some((o) => o.modelId === value) ? value : 'auto'}
+          onChange={(e) => {
+            onChange(e.target.value);
+            try {
+              localStorage.setItem(LISTEN_KEY, e.target.value);
+            } catch {
+              // Private browsing: it lasts until the page is closed.
+            }
+          }}
+          className={cn(field, 'h-8 text-xs')}
+        >
+          <option value="auto">Automatic</option>
+          {options.map((o) => (
+            <option key={o.modelId} value={o.modelId} disabled={!o.usable}>
+              {o.name}
+              {!o.usable && ' (add your key)'}
+            </option>
+          ))}
+        </select>
+      </label>
+      <a href="/settings/api-keys" className="text-violet-500 underline">
+        Add a key
+      </a>
+    </div>
+  );
+}
+
 export function Conversation({
   universeId,
   character,
@@ -80,6 +128,9 @@ export function Conversation({
         history: lines.slice(-HISTORY),
       }),
   });
+
+  const [listenWith, setListenWith] = useState(savedListenWith);
+  const mic = useListen((text) => send(text.slice(0, 1_000)), listenWith);
 
   function send(message: string) {
     stop();
@@ -152,16 +203,16 @@ export function Conversation({
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             {!started
-              ? `Working out what ${character.name} knows by now. This can take a minute…`
+              ? `Working out what ${character.name} knows by now. This takes a few seconds…`
               : `${character.name} is thinking…`}
           </p>
         )}
         <div ref={end} />
       </div>
-      {(talk.error || speechError) && (
+      {(talk.error || mic.error || speechError) && (
         <p role="alert" className="flex items-start gap-2 px-4 pb-2 text-xs text-destructive">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          {talk.error?.message ?? speechError}
+          {talk.error?.message ?? mic.error ?? speechError}
         </p>
       )}
       <form
@@ -170,17 +221,47 @@ export function Conversation({
           e.preventDefault();
           const message = draft.trim();
           if (!message || talk.isPending) return;
+          mic.cancel();
           send(message);
         }}
       >
         <input
           aria-label={`Say something to ${character.name}`}
-          placeholder={`Say something to ${character.name}`}
+          placeholder={
+            mic.status === 'listening'
+              ? 'Listening…'
+              : mic.status === 'writing'
+                ? 'Writing down what you said…'
+                : `Say something to ${character.name}`
+          }
           value={draft}
           maxLength={1000}
           onChange={(e) => setDraft(e.target.value)}
           className={cn(field, 'h-10 min-w-0 flex-1 px-3')}
         />
+        {canListen() && (
+          <Button
+            type="button"
+            variant="outline"
+            aria-label={mic.status === 'listening' ? 'Stop and send' : `Talk to ${character.name}`}
+            aria-pressed={mic.status === 'listening'}
+            disabled={talk.isPending || mic.status === 'writing'}
+            onClick={() => {
+              if (mic.status === 'listening') return mic.finish();
+              // Or the microphone would hear the character.
+              stop();
+              void mic.start();
+            }}
+          >
+            {mic.status === 'listening' ? (
+              <Square className="h-4 w-4 text-destructive" />
+            ) : mic.status === 'writing' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </Button>
+        )}
         <Button
           type="submit"
           aria-label="Send"
@@ -190,6 +271,7 @@ export function Conversation({
           <Send className="h-4 w-4" />
         </Button>
       </form>
+      {canListen() && <ListenSelect value={listenWith} onChange={setListenWith} />}
     </div>
   );
 }
