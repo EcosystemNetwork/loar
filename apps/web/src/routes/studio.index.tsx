@@ -60,6 +60,8 @@ import {
   Bot,
   DollarSign,
   ArrowRight,
+  Box,
+  Palette,
 } from 'lucide-react';
 
 export const Route = createFileRoute('/studio/')({
@@ -469,6 +471,8 @@ function NoUniverses({ onCreate }: { onCreate: () => void }) {
 }
 
 const TOOL_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  '/studio/characters/2d': Palette,
+  '/studio/characters/3d': Box,
   '/canvas': LayoutGrid,
   '/notebook': NotebookPen,
   '/series': ListVideo,

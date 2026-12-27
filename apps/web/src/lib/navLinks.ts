@@ -105,9 +105,14 @@ export const studioToolGroups: StudioToolGroup[] = [
     label: 'Make',
     tools: [
       {
-        to: '/studio/characters',
-        label: 'Character Studio',
-        description: 'Wiki characters to 3D: model, rig and animate.',
+        to: '/studio/characters/2d',
+        label: '2D Character Studio',
+        description: 'Portraits, turnarounds, expressions, poses and outfits.',
+      },
+      {
+        to: '/studio/characters/3d',
+        label: '3D Character Studio',
+        description: 'Turn character art into a rigged, animated 3D model.',
       },
       { to: '/canvas', label: 'Canvas', description: 'Node-based board for chaining generations.' },
       {

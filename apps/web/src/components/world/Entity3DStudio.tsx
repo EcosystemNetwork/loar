@@ -6,7 +6,7 @@
  * actions that build it: generate, puppet, rig, add animations, export —
  * plus, while world-building is enabled (lib/features.ts), parts kit,
  * restyle, stylize and environments. The Character Studio
- * (/studio/characters) runs the same character actions in a full-page
+ * (/studio/characters/3d) runs the same character actions in a full-page
  * workspace. Jobs run server-side; progress streams in here.
  */
 import { useState } from 'react';
@@ -541,11 +541,11 @@ export function Entity3DStudio({ entity, isOwner }: { entity: EntityLike; isOwne
             {puppetable && (
               <Button asChild size="sm" variant="ghost" className="px-0 text-xs">
                 <Link
-                  to="/studio/characters"
+                  to="/studio/characters/3d"
                   search={{ universe: entity.universeAddress ?? undefined, entity: entity.id }}
                 >
                   <PersonStanding className="mr-1 h-3.5 w-3.5" />
-                  Open in Character Studio
+                  Open in 3D Character Studio
                 </Link>
               </Button>
             )}

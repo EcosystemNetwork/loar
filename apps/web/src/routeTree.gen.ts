@@ -77,7 +77,6 @@ import { Route as TokensLaunchRouteImport } from './routes/tokens/launch'
 import { Route as TokensHoldersRouteImport } from './routes/tokens/holders'
 import { Route as TokensAlertsRouteImport } from './routes/tokens/alerts'
 import { Route as TokensAddressRouteImport } from './routes/tokens/$address'
-import { Route as StudioCharactersRouteImport } from './routes/studio.characters'
 import { Route as ShopUniverseIdRouteImport } from './routes/shop/$universeId'
 import { Route as SettingsWalletsRouteImport } from './routes/settings.wallets'
 import { Route as SettingsUsageRouteImport } from './routes/settings.usage'
@@ -131,6 +130,7 @@ import { Route as AdminFeaturedRouteImport } from './routes/admin/featured'
 import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
 import { Route as AdminCostRouteImport } from './routes/admin/cost'
 import { Route as AdminByokCodesRouteImport } from './routes/admin/byok-codes'
+import { Route as StudioCharactersIndexRouteImport } from './routes/studio.characters.index'
 import { Route as MarketplaceLikenessIndexRouteImport } from './routes/marketplace.likeness.index'
 import { Route as LabZaiIndexRouteImport } from './routes/lab.zai.index'
 import { Route as DashboardPersonasIndexRouteImport } from './routes/dashboard.personas.index'
@@ -149,6 +149,8 @@ import { Route as UniverseAddressPollsRouteImport } from './routes/universe.$add
 import { Route as UniverseAddressPhysicsRouteImport } from './routes/universe.$address.physics'
 import { Route as TokensCreatorAddressRouteImport } from './routes/tokens/creator.$address'
 import { Route as StudioEditAssetIdRouteImport } from './routes/studio.edit.$assetId'
+import { Route as StudioCharacters3dRouteImport } from './routes/studio.characters.3d'
+import { Route as StudioCharacters2dRouteImport } from './routes/studio.characters.2d'
 import { Route as MarketplacePersonaPersonaIdRouteImport } from './routes/marketplace.persona.$personaId'
 import { Route as MarketplaceLikenessMyListingsRouteImport } from './routes/marketplace.likeness.my-listings'
 import { Route as MarketplaceLikenessListingIdRouteImport } from './routes/marketplace.likeness.$listingId'
@@ -502,11 +504,6 @@ const TokensAddressRoute = TokensAddressRouteImport.update({
   path: '/tokens/$address',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StudioCharactersRoute = StudioCharactersRouteImport.update({
-  id: '/studio/characters',
-  path: '/studio/characters',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ShopUniverseIdRoute = ShopUniverseIdRouteImport.update({
   id: '/shop/$universeId',
   path: '/shop/$universeId',
@@ -772,6 +769,11 @@ const AdminByokCodesRoute = AdminByokCodesRouteImport.update({
   path: '/admin/byok-codes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StudioCharactersIndexRoute = StudioCharactersIndexRouteImport.update({
+  id: '/studio/characters/',
+  path: '/studio/characters/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MarketplaceLikenessIndexRoute =
   MarketplaceLikenessIndexRouteImport.update({
     id: '/marketplace/likeness/',
@@ -861,6 +863,16 @@ const TokensCreatorAddressRoute = TokensCreatorAddressRouteImport.update({
 const StudioEditAssetIdRoute = StudioEditAssetIdRouteImport.update({
   id: '/studio/edit/$assetId',
   path: '/studio/edit/$assetId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudioCharacters3dRoute = StudioCharacters3dRouteImport.update({
+  id: '/studio/characters/3d',
+  path: '/studio/characters/3d',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudioCharacters2dRoute = StudioCharacters2dRouteImport.update({
+  id: '/studio/characters/2d',
+  path: '/studio/characters/2d',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MarketplacePersonaPersonaIdRoute =
@@ -1029,7 +1041,6 @@ export interface FileRoutesByFullPath {
   '/settings/usage': typeof SettingsUsageRoute
   '/settings/wallets': typeof SettingsWalletsRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
-  '/studio/characters': typeof StudioCharactersRoute
   '/tokens/$address': typeof TokensAddressRoute
   '/tokens/alerts': typeof TokensAlertsRoute
   '/tokens/holders': typeof TokensHoldersRoute
@@ -1059,6 +1070,8 @@ export interface FileRoutesByFullPath {
   '/marketplace/likeness/$listingId': typeof MarketplaceLikenessListingIdRoute
   '/marketplace/likeness/my-listings': typeof MarketplaceLikenessMyListingsRoute
   '/marketplace/persona/$personaId': typeof MarketplacePersonaPersonaIdRoute
+  '/studio/characters/2d': typeof StudioCharacters2dRoute
+  '/studio/characters/3d': typeof StudioCharacters3dRoute
   '/studio/edit/$assetId': typeof StudioEditAssetIdRoute
   '/tokens/creator/$address': typeof TokensCreatorAddressRoute
   '/universe/$address/physics': typeof UniverseAddressPhysicsRoute
@@ -1077,6 +1090,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/personas/': typeof DashboardPersonasIndexRoute
   '/lab/zai/': typeof LabZaiIndexRoute
   '/marketplace/likeness/': typeof MarketplaceLikenessIndexRoute
+  '/studio/characters/': typeof StudioCharactersIndexRoute
   '/dashboard/personas/$personaId/edit': typeof DashboardPersonasPersonaIdEditRoute
   '/lab/zai/video/$jobId': typeof LabZaiVideoJobIdRoute
   '/universe/$id/world/$setId': typeof UniverseIdWorldSetIdRoute
@@ -1183,7 +1197,6 @@ export interface FileRoutesByTo {
   '/settings/usage': typeof SettingsUsageRoute
   '/settings/wallets': typeof SettingsWalletsRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
-  '/studio/characters': typeof StudioCharactersRoute
   '/tokens/$address': typeof TokensAddressRoute
   '/tokens/alerts': typeof TokensAlertsRoute
   '/tokens/holders': typeof TokensHoldersRoute
@@ -1213,6 +1226,8 @@ export interface FileRoutesByTo {
   '/marketplace/likeness/$listingId': typeof MarketplaceLikenessListingIdRoute
   '/marketplace/likeness/my-listings': typeof MarketplaceLikenessMyListingsRoute
   '/marketplace/persona/$personaId': typeof MarketplacePersonaPersonaIdRoute
+  '/studio/characters/2d': typeof StudioCharacters2dRoute
+  '/studio/characters/3d': typeof StudioCharacters3dRoute
   '/studio/edit/$assetId': typeof StudioEditAssetIdRoute
   '/tokens/creator/$address': typeof TokensCreatorAddressRoute
   '/universe/$address/physics': typeof UniverseAddressPhysicsRoute
@@ -1231,6 +1246,7 @@ export interface FileRoutesByTo {
   '/dashboard/personas': typeof DashboardPersonasIndexRoute
   '/lab/zai': typeof LabZaiIndexRoute
   '/marketplace/likeness': typeof MarketplaceLikenessIndexRoute
+  '/studio/characters': typeof StudioCharactersIndexRoute
   '/dashboard/personas/$personaId/edit': typeof DashboardPersonasPersonaIdEditRoute
   '/lab/zai/video/$jobId': typeof LabZaiVideoJobIdRoute
   '/universe/$id/world/$setId': typeof UniverseIdWorldSetIdRoute
@@ -1338,7 +1354,6 @@ export interface FileRoutesById {
   '/settings/usage': typeof SettingsUsageRoute
   '/settings/wallets': typeof SettingsWalletsRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
-  '/studio/characters': typeof StudioCharactersRoute
   '/tokens/$address': typeof TokensAddressRoute
   '/tokens/alerts': typeof TokensAlertsRoute
   '/tokens/holders': typeof TokensHoldersRoute
@@ -1368,6 +1383,8 @@ export interface FileRoutesById {
   '/marketplace/likeness/$listingId': typeof MarketplaceLikenessListingIdRoute
   '/marketplace/likeness/my-listings': typeof MarketplaceLikenessMyListingsRoute
   '/marketplace/persona/$personaId': typeof MarketplacePersonaPersonaIdRoute
+  '/studio/characters/2d': typeof StudioCharacters2dRoute
+  '/studio/characters/3d': typeof StudioCharacters3dRoute
   '/studio/edit/$assetId': typeof StudioEditAssetIdRoute
   '/tokens/creator/$address': typeof TokensCreatorAddressRoute
   '/universe/$address/physics': typeof UniverseAddressPhysicsRoute
@@ -1386,6 +1403,7 @@ export interface FileRoutesById {
   '/dashboard/personas/': typeof DashboardPersonasIndexRoute
   '/lab/zai/': typeof LabZaiIndexRoute
   '/marketplace/likeness/': typeof MarketplaceLikenessIndexRoute
+  '/studio/characters/': typeof StudioCharactersIndexRoute
   '/dashboard/personas/$personaId/edit': typeof DashboardPersonasPersonaIdEditRoute
   '/lab/zai/video/$jobId': typeof LabZaiVideoJobIdRoute
   '/universe/$id/world/$setId': typeof UniverseIdWorldSetIdRoute
@@ -1494,7 +1512,6 @@ export interface FileRouteTypes {
     | '/settings/usage'
     | '/settings/wallets'
     | '/shop/$universeId'
-    | '/studio/characters'
     | '/tokens/$address'
     | '/tokens/alerts'
     | '/tokens/holders'
@@ -1524,6 +1541,8 @@ export interface FileRouteTypes {
     | '/marketplace/likeness/$listingId'
     | '/marketplace/likeness/my-listings'
     | '/marketplace/persona/$personaId'
+    | '/studio/characters/2d'
+    | '/studio/characters/3d'
     | '/studio/edit/$assetId'
     | '/tokens/creator/$address'
     | '/universe/$address/physics'
@@ -1542,6 +1561,7 @@ export interface FileRouteTypes {
     | '/dashboard/personas/'
     | '/lab/zai/'
     | '/marketplace/likeness/'
+    | '/studio/characters/'
     | '/dashboard/personas/$personaId/edit'
     | '/lab/zai/video/$jobId'
     | '/universe/$id/world/$setId'
@@ -1648,7 +1668,6 @@ export interface FileRouteTypes {
     | '/settings/usage'
     | '/settings/wallets'
     | '/shop/$universeId'
-    | '/studio/characters'
     | '/tokens/$address'
     | '/tokens/alerts'
     | '/tokens/holders'
@@ -1678,6 +1697,8 @@ export interface FileRouteTypes {
     | '/marketplace/likeness/$listingId'
     | '/marketplace/likeness/my-listings'
     | '/marketplace/persona/$personaId'
+    | '/studio/characters/2d'
+    | '/studio/characters/3d'
     | '/studio/edit/$assetId'
     | '/tokens/creator/$address'
     | '/universe/$address/physics'
@@ -1696,6 +1717,7 @@ export interface FileRouteTypes {
     | '/dashboard/personas'
     | '/lab/zai'
     | '/marketplace/likeness'
+    | '/studio/characters'
     | '/dashboard/personas/$personaId/edit'
     | '/lab/zai/video/$jobId'
     | '/universe/$id/world/$setId'
@@ -1802,7 +1824,6 @@ export interface FileRouteTypes {
     | '/settings/usage'
     | '/settings/wallets'
     | '/shop/$universeId'
-    | '/studio/characters'
     | '/tokens/$address'
     | '/tokens/alerts'
     | '/tokens/holders'
@@ -1832,6 +1853,8 @@ export interface FileRouteTypes {
     | '/marketplace/likeness/$listingId'
     | '/marketplace/likeness/my-listings'
     | '/marketplace/persona/$personaId'
+    | '/studio/characters/2d'
+    | '/studio/characters/3d'
     | '/studio/edit/$assetId'
     | '/tokens/creator/$address'
     | '/universe/$address/physics'
@@ -1850,6 +1873,7 @@ export interface FileRouteTypes {
     | '/dashboard/personas/'
     | '/lab/zai/'
     | '/marketplace/likeness/'
+    | '/studio/characters/'
     | '/dashboard/personas/$personaId/edit'
     | '/lab/zai/video/$jobId'
     | '/universe/$id/world/$setId'
@@ -1957,7 +1981,6 @@ export interface RootRouteChildren {
   SettingsUsageRoute: typeof SettingsUsageRoute
   SettingsWalletsRoute: typeof SettingsWalletsRoute
   ShopUniverseIdRoute: typeof ShopUniverseIdRoute
-  StudioCharactersRoute: typeof StudioCharactersRoute
   TokensAddressRoute: typeof TokensAddressRoute
   TokensAlertsRoute: typeof TokensAlertsRoute
   TokensHoldersRoute: typeof TokensHoldersRoute
@@ -1987,6 +2010,8 @@ export interface RootRouteChildren {
   MarketplaceLikenessListingIdRoute: typeof MarketplaceLikenessListingIdRoute
   MarketplaceLikenessMyListingsRoute: typeof MarketplaceLikenessMyListingsRoute
   MarketplacePersonaPersonaIdRoute: typeof MarketplacePersonaPersonaIdRoute
+  StudioCharacters2dRoute: typeof StudioCharacters2dRoute
+  StudioCharacters3dRoute: typeof StudioCharacters3dRoute
   StudioEditAssetIdRoute: typeof StudioEditAssetIdRoute
   TokensCreatorAddressRoute: typeof TokensCreatorAddressRoute
   UniverseAddressPhysicsRoute: typeof UniverseAddressPhysicsRoute
@@ -1997,6 +2022,7 @@ export interface RootRouteChildren {
   DashboardPersonasIndexRoute: typeof DashboardPersonasIndexRoute
   LabZaiIndexRoute: typeof LabZaiIndexRoute
   MarketplaceLikenessIndexRoute: typeof MarketplaceLikenessIndexRoute
+  StudioCharactersIndexRoute: typeof StudioCharactersIndexRoute
   DashboardPersonasPersonaIdEditRoute: typeof DashboardPersonasPersonaIdEditRoute
   LabZaiVideoJobIdRoute: typeof LabZaiVideoJobIdRoute
 }
@@ -2479,13 +2505,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TokensAddressRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/studio/characters': {
-      id: '/studio/characters'
-      path: '/studio/characters'
-      fullPath: '/studio/characters'
-      preLoaderRoute: typeof StudioCharactersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/shop/$universeId': {
       id: '/shop/$universeId'
       path: '/shop/$universeId'
@@ -2857,6 +2876,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminByokCodesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/studio/characters/': {
+      id: '/studio/characters/'
+      path: '/studio/characters'
+      fullPath: '/studio/characters/'
+      preLoaderRoute: typeof StudioCharactersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/marketplace/likeness/': {
       id: '/marketplace/likeness/'
       path: '/marketplace/likeness'
@@ -2981,6 +3007,20 @@ declare module '@tanstack/react-router' {
       path: '/studio/edit/$assetId'
       fullPath: '/studio/edit/$assetId'
       preLoaderRoute: typeof StudioEditAssetIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/studio/characters/3d': {
+      id: '/studio/characters/3d'
+      path: '/studio/characters/3d'
+      fullPath: '/studio/characters/3d'
+      preLoaderRoute: typeof StudioCharacters3dRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/studio/characters/2d': {
+      id: '/studio/characters/2d'
+      path: '/studio/characters/2d'
+      fullPath: '/studio/characters/2d'
+      preLoaderRoute: typeof StudioCharacters2dRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/marketplace/persona/$personaId': {
@@ -3202,7 +3242,6 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsUsageRoute: SettingsUsageRoute,
   SettingsWalletsRoute: SettingsWalletsRoute,
   ShopUniverseIdRoute: ShopUniverseIdRoute,
-  StudioCharactersRoute: StudioCharactersRoute,
   TokensAddressRoute: TokensAddressRoute,
   TokensAlertsRoute: TokensAlertsRoute,
   TokensHoldersRoute: TokensHoldersRoute,
@@ -3232,6 +3271,8 @@ const rootRouteChildren: RootRouteChildren = {
   MarketplaceLikenessListingIdRoute: MarketplaceLikenessListingIdRoute,
   MarketplaceLikenessMyListingsRoute: MarketplaceLikenessMyListingsRoute,
   MarketplacePersonaPersonaIdRoute: MarketplacePersonaPersonaIdRoute,
+  StudioCharacters2dRoute: StudioCharacters2dRoute,
+  StudioCharacters3dRoute: StudioCharacters3dRoute,
   StudioEditAssetIdRoute: StudioEditAssetIdRoute,
   TokensCreatorAddressRoute: TokensCreatorAddressRoute,
   UniverseAddressPhysicsRoute: UniverseAddressPhysicsRoute,
@@ -3242,6 +3283,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardPersonasIndexRoute: DashboardPersonasIndexRoute,
   LabZaiIndexRoute: LabZaiIndexRoute,
   MarketplaceLikenessIndexRoute: MarketplaceLikenessIndexRoute,
+  StudioCharactersIndexRoute: StudioCharactersIndexRoute,
   DashboardPersonasPersonaIdEditRoute: DashboardPersonasPersonaIdEditRoute,
   LabZaiVideoJobIdRoute: LabZaiVideoJobIdRoute,
 }

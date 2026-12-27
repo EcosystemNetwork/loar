@@ -16,7 +16,7 @@ import { SmartImage } from '@/components/SmartImage';
 export const Route = createFileRoute('/world')({
   // World-building is shelved (lib/features.ts) — send visitors to characters.
   beforeLoad: () => {
-    if (!WORLD_BUILD_ENABLED) throw redirect({ to: '/studio/characters', search: {} });
+    if (!WORLD_BUILD_ENABLED) throw redirect({ to: '/studio/characters/3d', search: {} });
   },
   component: WorldLanding,
 });

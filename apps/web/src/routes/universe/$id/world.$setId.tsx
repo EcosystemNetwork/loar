@@ -73,7 +73,7 @@ export const Route = createFileRoute('/universe/$id/world/$setId')({
   // World-building is shelved (lib/features.ts) — send visitors to characters.
   beforeLoad: ({ params }) => {
     if (!WORLD_BUILD_ENABLED)
-      throw redirect({ to: '/studio/characters', search: { universe: params.id } });
+      throw redirect({ to: '/studio/characters/3d', search: { universe: params.id } });
   },
   component: SetPage,
   validateSearch: searchSchema,

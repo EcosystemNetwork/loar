@@ -137,7 +137,7 @@ export const QUESTS: QuestDefinition[] = [
     targetCount: 1,
     icon: 'cube',
     repeatable: false,
-    cta: { label: 'Character Studio', href: '/studio/characters' },
+    cta: { label: '3D Character Studio', href: '/studio/characters/3d' },
   },
 
   // ── Feature Tour: Edit ──────────────────────────────────────────

@@ -68,6 +68,7 @@ import { voiceRouter } from './generation/voice.routes';
 import { ttsRouter } from './generation/tts.routes';
 import { threedRouter } from './generation/threed.routes';
 import { tripoRouter } from './generation/tripo.routes';
+import { characterArtRouter } from './generation/character-art.routes';
 import { worldSetsRouter } from './world/worldSets.routes';
 import { audioRouter } from './generation/audio.routes';
 import { editingRouter } from './generation/editing.routes';
@@ -210,6 +211,7 @@ export const appRouter = router({
   tripo: tripoRouter,
   worldSets: worldSetsRouter,
   characterPipeline: characterPipelineRouter,
+  characterArt: characterArtRouter,
   editing: editingRouter,
   editJobs: editJobsRouter,
   outpaint: outpaintRouter,
