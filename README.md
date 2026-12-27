@@ -803,7 +803,7 @@ loar/
 │   ├── abis/            # Generated wagmi hooks + Anchor IDL types + addresses
 │   ├── shared/          # Code shared between apps
 │   └── universe-sdk*/   # Universe API clients (TypeScript, Python, C#)
-├── docs/                # Product + technical documentation (90+ docs)
+├── docs/                # Product + technical documentation (80+ docs)
 ├── scripts/             # Ops scripts (smoke harness, reattribution, recovery)
 ├── .env.example         # Environment variable template
 ├── setup.sh             # First-time setup script
