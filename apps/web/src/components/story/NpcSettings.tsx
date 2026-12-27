@@ -12,7 +12,7 @@ import { trpcClient } from '@/utils/trpc';
 import type { Cast } from './CharacterChat';
 import { Conversation, field, SpeechSelect } from './Conversation';
 import { StoryPointSelect } from './StoryPointSelect';
-import type { SpeechMode } from './useSpeech';
+import { canUseDeviceVoice, type SpeechMode } from './useSpeech';
 
 type Character = Cast['characters'][number];
 
@@ -110,10 +110,11 @@ export function NpcSettings({ universeId, cast }: { universeId: string; cast: Ca
   /** Unsaved changes by character, so switching between them loses nothing. */
   const [drafts, setDrafts] = useState<Record<string, Form>>({});
   const [at, setAt] = useState(cast.storyPoints.at(-1)!.id);
-  const [mode, setMode] = useState<SpeechMode>('off');
+  const [mode, setMode] = useState<SpeechMode>(canUseDeviceVoice() ? 'device' : 'off');
   const [saves, setSaves] = useState(0);
 
   const character = cast.characters.find((c) => c.id === characterId);
+  const effectiveMode = mode === 'character' && !character?.voice ? 'device' : mode;
   const current = settings?.find((s) => s.characterId === characterId);
   const saved: Form | undefined = current &&
     character && {
@@ -145,12 +146,14 @@ export function NpcSettings({ universeId, cast }: { universeId: string; cast: Ca
         greeting: form.greeting,
       });
     },
-    onSuccess: async (_result, { id }) => {
+    onSuccess: async (_result, { id, form, voice }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: settingsKey }),
         queryClient.invalidateQueries({ queryKey: ['showrunner-cast', universeId] }),
       ]);
       setDrafts(({ [id]: _saved, ...rest }) => rest);
+      // They just picked this voice, so let them hear it.
+      if (voice && form.voice) setMode('character');
       setSaves((n) => n + 1);
     },
   });
@@ -200,7 +203,6 @@ export function NpcSettings({ universeId, cast }: { universeId: string; cast: Ca
             disabled={save.isPending}
             onChange={(e) => {
               save.reset();
-              setMode('off');
               setCharacterId(e.target.value);
             }}
           >
@@ -324,7 +326,7 @@ export function NpcSettings({ universeId, cast }: { universeId: string; cast: Ca
             value={at}
             onChange={setAt}
           />
-          <SpeechSelect character={character} mode={mode} onChange={setMode} />
+          <SpeechSelect character={character} mode={effectiveMode} onChange={setMode} />
         </div>
         {changed && (
           <p className="text-xs text-muted-foreground">Save to try your changes in this chat.</p>
@@ -334,7 +336,7 @@ export function NpcSettings({ universeId, cast }: { universeId: string; cast: Ca
           universeId={universeId}
           character={character}
           at={at}
-          mode={mode}
+          mode={effectiveMode}
         />
         {saved.enabled && <ConnectGame universeId={universeId} character={character} />}
       </section>

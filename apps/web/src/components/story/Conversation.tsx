@@ -5,11 +5,12 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { AlertCircle, Loader2, Send, Volume2 } from 'lucide-react';
+import { AlertCircle, Loader2, Mic, Send, Square, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { trpcClient } from '@/utils/trpc';
 import type { Cast } from './CharacterChat';
+import { canListen, useListen } from './useListen';
 import { canUseDeviceVoice, useSpeech, type SpeechMode } from './useSpeech';
 
 interface Line {
@@ -80,6 +81,8 @@ export function Conversation({
         history: lines.slice(-HISTORY),
       }),
   });
+
+  const mic = useListen((text) => send(text.slice(0, 1_000)));
 
   function send(message: string) {
     stop();
@@ -152,16 +155,16 @@ export function Conversation({
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             {!started
-              ? `Working out what ${character.name} knows by now. This can take a minute…`
+              ? `Working out what ${character.name} knows by now. This takes a few seconds…`
               : `${character.name} is thinking…`}
           </p>
         )}
         <div ref={end} />
       </div>
-      {(talk.error || speechError) && (
+      {(talk.error || mic.error || speechError) && (
         <p role="alert" className="flex items-start gap-2 px-4 pb-2 text-xs text-destructive">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          {talk.error?.message ?? speechError}
+          {talk.error?.message ?? mic.error ?? speechError}
         </p>
       )}
       <form
@@ -170,17 +173,47 @@ export function Conversation({
           e.preventDefault();
           const message = draft.trim();
           if (!message || talk.isPending) return;
+          mic.cancel();
           send(message);
         }}
       >
         <input
           aria-label={`Say something to ${character.name}`}
-          placeholder={`Say something to ${character.name}`}
+          placeholder={
+            mic.status === 'listening'
+              ? 'Listening…'
+              : mic.status === 'writing'
+                ? 'Writing down what you said…'
+                : `Say something to ${character.name}`
+          }
           value={draft}
           maxLength={1000}
           onChange={(e) => setDraft(e.target.value)}
           className={cn(field, 'h-10 min-w-0 flex-1 px-3')}
         />
+        {canListen() && (
+          <Button
+            type="button"
+            variant="outline"
+            aria-label={mic.status === 'listening' ? 'Stop and send' : `Talk to ${character.name}`}
+            aria-pressed={mic.status === 'listening'}
+            disabled={talk.isPending || mic.status === 'writing'}
+            onClick={() => {
+              if (mic.status === 'listening') return mic.finish();
+              // Or the microphone would hear the character.
+              stop();
+              void mic.start();
+            }}
+          >
+            {mic.status === 'listening' ? (
+              <Square className="h-4 w-4 text-destructive" />
+            ) : mic.status === 'writing' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </Button>
+        )}
         <Button
           type="submit"
           aria-label="Send"

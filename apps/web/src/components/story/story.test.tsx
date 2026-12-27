@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   setVoice: vi.fn(),
   npcSettings: vi.fn(),
   setNpc: vi.fn(),
+  transcribe: vi.fn(),
 }));
 vi.mock('@/utils/trpc', () => ({
   trpcClient: {
@@ -26,6 +27,7 @@ vi.mock('@/utils/trpc', () => ({
       },
       setNpc: { mutate: api.setNpc },
     },
+    voice: { transcribe: { mutate: api.transcribe } },
     tts: {
       synthesize: { mutate: api.synthesize },
       listModels: {
@@ -49,6 +51,8 @@ import { CharacterChat, type Cast } from './CharacterChat';
 import { NpcSettings } from './NpcSettings';
 
 const spoken: string[] = [];
+let voices: object[] = [];
+let played = '';
 const play = vi.fn(async () => {});
 beforeEach(() => {
   vi.resetAllMocks();
@@ -57,7 +61,10 @@ beforeEach(() => {
   vi.stubGlobal('speechSynthesis', {
     speak: (u: { text: string }) => spoken.push(u.text),
     cancel: () => {},
+    getVoices: () => voices,
+    addEventListener: () => {},
   });
+  voices = [{}];
   vi.stubGlobal(
     'SpeechSynthesisUtterance',
     class {
@@ -67,6 +74,9 @@ beforeEach(() => {
   vi.stubGlobal(
     'Audio',
     class {
+      constructor(src: string) {
+        played = src;
+      }
       play = play;
       pause() {}
     }
@@ -143,11 +153,92 @@ it("uses the character's voice when picked, and the device's if that fails", asy
   say('One');
   await waitFor(() => expect(play).toHaveBeenCalledTimes(1));
   expect(api.synthesize.mock.calls[0][0]).toMatchObject({ modelId: 'm', voiceId: 'v' });
+  // The site's content security policy blocks data: audio.
+  expect(played).toMatch(/^blob:/);
   expect(spoken).toEqual([]);
   say('Two');
   expect((await screen.findByRole('alert')).textContent).toContain('Not enough credits');
   expect(spoken).toEqual(['Aye.']);
 });
+
+it('says so when the browser has no voice, instead of staying silent', async () => {
+  voices = [];
+  api.talk.mockResolvedValue({ reply: 'Aye.' });
+  show(<CharacterChat universeId="u1" cast={cast} />);
+  say('One');
+  expect((await screen.findByRole('alert', {}, { timeout: 3_000 })).textContent).toContain(
+    'no voice of its own'
+  );
+  expect(spoken).toEqual([]);
+});
+
+it('sends what is said, recording it when the browser cannot recognize speech', async () => {
+  let level = 0;
+  const stopTrack = vi.fn();
+  // Has the API, but the service behind it is blocked.
+  vi.stubGlobal(
+    'SpeechRecognition',
+    class {
+      onerror = (_: { error: string }) => {};
+      onend = () => {};
+      start() {
+        setTimeout(() => (this.onerror({ error: 'network' }), this.onend()));
+      }
+      abort() {}
+    }
+  );
+  vi.stubGlobal(
+    'MediaRecorder',
+    class {
+      static isTypeSupported = () => true;
+      state = 'inactive';
+      mimeType = 'audio/webm;codecs=opus';
+      ondataavailable = (_: { data: Blob }) => {};
+      onstop = () => {};
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable({ data: new Blob(['sound']) });
+        this.onstop();
+      }
+    }
+  );
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      createAnalyser = () => ({
+        fftSize: 0,
+        getFloatTimeDomainData: (a: Float32Array) => void a.fill(level),
+      });
+      createMediaStreamSource = () => ({ connect: () => {} });
+      close = async () => {};
+    }
+  );
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: { getUserMedia: async () => ({ getTracks: () => [{ stop: stopTrack }] }) },
+  });
+  api.transcribe.mockResolvedValue({ text: ' Who are you? ' });
+  api.talk.mockResolvedValue({ reply: 'Mira.' });
+  show(<CharacterChat universeId="u1" cast={cast} />);
+  fireEvent.click(screen.getByLabelText('Talk to Mira'));
+  await screen.findByLabelText('Stop and send');
+  // Speak, then go quiet: it sends by itself.
+  await new Promise((r) => setTimeout(r, 200));
+  level = 0.5;
+  await new Promise((r) => setTimeout(r, 400));
+  level = 0;
+  await screen.findByText('Mira.', { selector: 'p' }, { timeout: 4_000 });
+  expect(api.transcribe).toHaveBeenCalledWith({
+    audioBase64: btoa('sound'),
+    mimeType: 'audio/webm',
+  });
+  expect(api.talk.mock.calls[0][0].message).toBe('Who are you?');
+  expect(stopTrack).toHaveBeenCalled();
+  Reflect.deleteProperty(navigator, 'mediaDevices');
+}, 10_000);
 
 it('gives the message back when sending fails', async () => {
   api.talk.mockRejectedValue(new Error('hourly limit'));
