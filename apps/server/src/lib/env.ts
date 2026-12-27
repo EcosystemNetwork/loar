@@ -84,10 +84,11 @@ const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
 
   // ── Platform config ───────────────────────────────────────────────────────
-  UNIVERSE_MINT_CREDITS: z
-    .string()
-    .default('5000')
-    .transform((v) => parseInt(v, 10)),
+  // Credit spend limits per UTC day (services/credits/funds.ts, docs/credits.md)
+  CREDITS_DAILY_NEW_BUYER_CAP: z.string().optional(),
+  CREDITS_DAILY_USER_CAP: z.string().optional(),
+  CREDITS_DAILY_PLATFORM_CAP: z.string().optional(),
+  CREDITS_DAILY_FREE_CAP: z.string().optional(),
 
   // ── Uniswap Trading API (swap-to-buy-credits, agent-to-agent swaps) ──────
   // Developer Platform key (x-api-key). https://developers.uniswap.org

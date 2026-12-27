@@ -16,6 +16,7 @@
 
 import { canonicalOnchainRef } from '../lib/payment-chains';
 import { db } from '../lib/firebase';
+import { addPaidPatch } from './credits/funds';
 import { createPublicClient, http, type Hash } from 'viem';
 import { mainnet, sepolia } from 'viem/chains';
 
@@ -239,7 +240,7 @@ export async function reconcileSingleOrder(
         userRef,
         {
           uid: order.uid,
-          balance: (prev.balance || 0) + totalCredits,
+          ...addPaidPatch(prev, totalCredits),
           totalPurchased: (prev.totalPurchased || 0) + (order.credits || 0),
           totalBonusReceived: (prev.totalBonusReceived || 0) + (order.bonusCredits || 0),
           totalLoarPurchases: (prev.totalLoarPurchases || 0) + (isLoar ? 1 : 0),

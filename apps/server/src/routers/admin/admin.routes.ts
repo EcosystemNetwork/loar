@@ -54,7 +54,6 @@ const configPatchSchema = z.object({
 
   universeMintFeeEth: z.number().min(0).optional(),
   mintFeeLpFraction: z.number().min(0).max(1).optional(),
-  universeMintCredits: z.number().min(0).optional(),
 
   marketplacePlatformFeeBps: z.number().int().min(0).max(5000).optional(), // max 50%
 

@@ -15,13 +15,14 @@ import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { publicProcedure, sessionProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
-import { getStripe } from '../credits/stripe.routes';
+import { cardCheckFor, getStripe } from '../credits/stripe.routes';
 import { getPlatformConfig } from '../../services/platformConfig';
 import { resolvePurchaseEnabled } from '../../lib/purchase-flag';
 import { createPublicClient, http, parseUnits, type Hash } from 'viem';
 import { mainnet, sepolia } from 'viem/chains';
 import { resolvePaymentChainId } from '../../lib/payment-chains';
 import { claimTxHash } from '../../services/tx-verify';
+import { addPaidPatch } from '../../services/credits/funds';
 import { readPaymentIntentClaim, writePaymentIntentClaim } from '../../lib/stripe-payment-claim';
 
 // ── $LOAR pricing ────────────────────────────────────────────────────
@@ -343,8 +344,10 @@ export const platformSubscriptionsRouter = router({
         customerOptions.customer_email = ctx.user.email || undefined;
       }
 
+      const cardCheck = await cardCheckFor(ctx.user.uid);
       const session = await stripeClient.checkout.sessions.create({
         mode: 'subscription',
+        ...cardCheck,
         line_items: [{ price: priceId, quantity: 1 }],
         ...customerOptions,
         success_url: input.successUrl,
@@ -556,7 +559,6 @@ export const platformSubscriptionsRouter = router({
         const creditsRef = db.collection('userCredits').doc(uid);
         const creditsDoc = await tx.get(creditsRef);
         const current = creditsDoc.data();
-        const currentBalance = current?.balance ?? 0;
 
         // For annual, issue all 12 months up front
         const totalCredits = quote.credits;
@@ -564,7 +566,7 @@ export const platformSubscriptionsRouter = router({
         tx.set(
           creditsRef,
           {
-            balance: currentBalance + totalCredits,
+            ...addPaidPatch(current, totalCredits),
             totalPurchased: (current?.totalPurchased ?? 0) + totalCredits,
             updatedAt: now,
             ...(creditsDoc.exists ? {} : { createdAt: now, totalSpent: 0, totalBonusReceived: 0 }),
@@ -626,13 +628,12 @@ async function issueSubscriptionCredits(userId: string, tier: SubscriptionTier, 
 
     const creditsDoc = await tx.get(creditsRef);
     const current = creditsDoc.data();
-    const currentBalance = current?.balance ?? 0;
 
     const now = new Date();
     tx.set(
       creditsRef,
       {
-        balance: currentBalance + tier.monthlyCredits,
+        ...addPaidPatch(current, tier.monthlyCredits),
         totalPurchased: (current?.totalPurchased ?? 0) + tier.monthlyCredits,
         updatedAt: now,
         ...(creditsDoc.exists ? {} : { createdAt: now, totalSpent: 0, totalBonusReceived: 0 }),
@@ -764,7 +765,7 @@ export async function fulfillStripeSubscriptionCheckout(session: {
     tx.set(
       creditsRef,
       {
-        balance: (current?.balance ?? 0) + quote.credits,
+        ...addPaidPatch(current, quote.credits),
         totalPurchased: (current?.totalPurchased ?? 0) + quote.credits,
         updatedAt: now,
         ...(creditsDoc.exists ? {} : { createdAt: now, totalSpent: 0, totalBonusReceived: 0 }),

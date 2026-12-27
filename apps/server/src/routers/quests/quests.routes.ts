@@ -95,6 +95,18 @@ async function assertHumanAccount(uid: string): Promise<void> {
   }
 }
 
+/**
+ * Quests, check-ins and referrals pay no credits: credits come from the signup
+ * gift, plans and credit packs. REWARD_CREDITS_ENABLED=true brings payouts back.
+ */
+function rewardsOn(): boolean {
+  return (process.env.REWARD_CREDITS_ENABLED ?? '').toLowerCase() === 'true';
+}
+const REWARDS_OFF = 'Quests, check-ins and referrals no longer pay credits.';
+function assertRewardsOn(): void {
+  if (!rewardsOn()) throw new TRPCError({ code: 'FORBIDDEN', message: REWARDS_OFF });
+}
+
 // ── Router ────────────────────────────────────────────────────────────
 
 export const questsRouter = router({
@@ -120,7 +132,9 @@ export const questsRouter = router({
 
     const tourStepsDone = countTourStepsDone(progressMap);
 
-    return QUESTS.map((quest) => {
+    // Invite quests only advance through referral payouts.
+    const shown = rewardsOn() ? QUESTS : QUESTS.filter((q) => !q.id.startsWith('invite_'));
+    return shown.map((quest) => {
       const progress = progressMap.get(quest.id);
       const currentCount = quest.id === GRAND_TOUR_ID ? tourStepsDone : progress?.currentCount || 0;
       const isCompleted = currentCount >= quest.targetCount;
@@ -134,12 +148,16 @@ export const questsRouter = router({
 
       return {
         ...quest,
+        loarReward: rewardsOn() ? quest.loarReward : 0,
         // Display value: some trackers fire on every use (first_connect on
         // each login), so the raw count can run far past the target.
         currentCount: Math.min(currentCount, quest.targetCount),
         claimed: !quest.repeatable && !!progress?.lastRewardAt,
         isCompleted: isCompleted && (!quest.repeatable || !availableAgain),
-        isClaimable: isCompleted && (quest.repeatable ? availableAgain : !progress?.lastRewardAt),
+        isClaimable:
+          rewardsOn() &&
+          isCompleted &&
+          (quest.repeatable ? availableAgain : !progress?.lastRewardAt),
         progressPercent: Math.min(100, Math.round((currentCount / quest.targetCount) * 100)),
       };
     });
@@ -193,6 +211,7 @@ export const questsRouter = router({
     .input(z.object({ questId: z.string() }))
     .mutation(async ({ input, ctx }) => {
       await assertHumanAccount(ctx.user.uid);
+      assertRewardsOn();
       const quest = questsById.get(input.questId);
       if (!quest) throw new Error('Quest not found');
 
@@ -362,6 +381,7 @@ export const questsRouter = router({
     .input(z.object({ referralCode: z.string() }))
     .mutation(async ({ input, ctx }) => {
       await assertHumanAccount(ctx.user.uid);
+      if (!rewardsOn()) return { ok: false, reason: REWARDS_OFF };
       // Find the referrer
       const referrerSnap = await affiliatesCol()
         .where('code', '==', input.referralCode)
@@ -498,6 +518,7 @@ export const questsRouter = router({
     .input(z.object({ referredUserId: z.string() }))
     .mutation(async ({ input, ctx }) => {
       await assertHumanAccount(ctx.user.uid);
+      if (!rewardsOn()) return { ok: false, reason: REWARDS_OFF };
       // Only the referred user themselves can trigger reward unlock
       // (called when they perform a gated action like purchase or mint)
       if (input.referredUserId !== ctx.user.uid) {
@@ -523,11 +544,13 @@ export const questsRouter = router({
 
       const buyerDoc = await db.collection('userCredits').doc(ctx.user.uid).get();
       const buyer = buyerDoc.exists ? buyerDoc.data()! : {};
+      // firstPaidAt is only written when money arrives (services/credits/funds.ts).
+      // totalPurchased is not proof: older balance swaps raised it for free.
       const paid =
-        (buyer.totalPurchased || 0) +
-        (buyer.totalFiatPurchases || 0) +
-        (buyer.totalLoarPurchases || 0);
-      if (paid <= 0) {
+        !!buyer.firstPaidAt ||
+        (buyer.totalFiatPurchases || 0) > 0 ||
+        (buyer.totalLoarPurchases || 0) > 0;
+      if (!paid) {
         return { ok: false, reason: 'Referral reward unlocks after a paid purchase' };
       }
 
@@ -639,6 +662,7 @@ export const questsRouter = router({
    */
   dailyCheckin: sessionProcedure.mutation(async ({ ctx }) => {
     await assertHumanAccount(ctx.user.uid);
+    assertRewardsOn();
     const DAY_REWARDS = [5, 10, 20, 35, 50, 75, 150];
     const streakRef = db.collection('dailyCheckins').doc(ctx.user.uid);
     const userRef = db.collection('userCredits').doc(ctx.user.uid);

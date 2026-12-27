@@ -33,8 +33,6 @@ export interface PlatformConfig {
   universeMintFeeEth: number;
   /** Fraction of mint fee sent to LP recipient (e.g. 0.5 = 50%) */
   mintFeeLpFraction: number;
-  /** Credits awarded to the universe credit pool from the mint fee */
-  universeMintCredits: number;
 
   // ── Marketplace / digital products ───────────────────────────────
   /** Platform fee on all digital product sales in basis points (1500 = 15%) */
@@ -121,7 +119,6 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
 
   universeMintFeeEth: 0.05,
   mintFeeLpFraction: 0.5,
-  universeMintCredits: parseInt(process.env.UNIVERSE_MINT_CREDITS ?? '5000', 10),
 
   marketplacePlatformFeeBps: 1500, // 15%
 

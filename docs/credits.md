@@ -18,6 +18,47 @@ Off by default. Nothing changes until `CREDITS_ENABLED=true` is set.
 3. Set `STRIPE_SECRET_KEY` (and the webhook) so users can buy credits at
    `/credits`. Buying with LOAR works without Stripe.
 
+4. Run `pnpm tsx scripts/backfill-paid-credits.ts` (dry run), then again with
+   `WRITE=1`. Without it, credits bought earlier count as free ones.
+5. In the Stripe Dashboard, add `radar.early_fraud_warning.created`,
+   `charge.refunded` and `charge.dispute.created` to the webhook's events.
+
+## Abuse limits
+
+Credits come from three places only: 100 free ones per new account
+(`SIGNUP_CREDIT_GRANT`), plans, and credit packs. Rules live in
+`apps/server/src/services/credits/funds.ts` and `spend.ts`.
+
+- **Free and bought credits are tracked apart.** `userCredits.paidBalance` is the
+  bought part of `balance`. Both can pay for generations and free ones go first,
+  but all accounts together may only spend `CREDITS_DAILY_FREE_CAP` free credits
+  a day, so throwaway accounts can't run up the provider bill. Any new code that
+  adds bought credits must use `addPaidPatch`; any new debit must use
+  `debitPatch` or `planPlatformSpend`.
+- **Quests, check-ins and referrals pay nothing** (`REWARD_CREDITS_ENABLED=true`
+  brings the payouts back; those credits count as free).
+- **Universes have no credits.** Minting grants none, and pool funding, revenue
+  deposits and member transfers are closed (`UNIVERSE_POOLS_ENABLED=true`
+  reopens the API; pool credits count as free).
+- **Daily limits**, checked in the same transaction as the debit, per UTC day:
+
+  | Env var                       | Default | Applies to                          |
+  | ----------------------------- | ------- | ----------------------------------- |
+  | `CREDITS_DAILY_NEW_BUYER_CAP` | 2,500   | an account's first 7 days of buying |
+  | `CREDITS_DAILY_USER_CAP`      | 10,000  | every other account                 |
+  | `CREDITS_DAILY_PLATFORM_CAP`  | 20,000  | all accounts together               |
+  | `CREDITS_DAILY_FREE_CAP`      | 2,000   | free credits, all accounts together |
+
+  `CREDITS_DAILY_PLATFORM_CAP=0` stops all credit-paid work at once. BYOK is
+  not affected by any of these.
+
+- **Holds.** A chargeback or Stripe fraud warning freezes the account's credits,
+  as does a refund of credits already spent (`creditDebt` records how many).
+  A held account cannot spend or buy; its own keys still work. Admins release it
+  with `credits.setHold`.
+- **3D Secure** is requested on card payments until 7 days after the first
+  purchase.
+
 ## Pricing: LOAR takes 35%
 
 All in `apps/server/src/services/credits/pricing.ts`:

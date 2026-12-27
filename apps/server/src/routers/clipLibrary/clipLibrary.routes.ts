@@ -67,16 +67,16 @@ const renderClipInputSchema = z.object({
 const RENDER_BASE_CREDITS = 3;
 const RENDER_PER_CLIP_CREDITS = 1;
 
-async function deductCredits(uid: string, credits: number): Promise<void> {
+async function deductCredits(uid: string, credits: number): Promise<number> {
   const { assertGenerationAllowed } = await import('../../lib/generation-guards');
   await assertGenerationAllowed(uid, credits);
   const { deductCredits: debit } = await import('../../lib/credits-ledger');
-  await debit(uid, credits);
+  return debit(uid, credits);
 }
 
-async function refundCredits(uid: string, credits: number): Promise<void> {
+async function refundCredits(uid: string, credits: number, paid: number): Promise<void> {
   const { refundCredits: credit } = await import('../../lib/credits-ledger');
-  await credit(uid, credits);
+  await credit(uid, credits, paid);
 }
 
 async function requireCollaborator(
@@ -100,6 +100,8 @@ async function runClipRender(
     label: string;
     sourceType: 'merged' | 'trimmed';
     sourceClipIds?: string[];
+    /** Paid part of the charge, returned as paid credits if the render fails. */
+    paidCredits: number;
   }
 ) {
   const jobRef = renderJobsCol().doc(jobId);
@@ -180,7 +182,7 @@ async function runClipRender(
 
     const credits = RENDER_BASE_CREDITS + clips.length * RENDER_PER_CLIP_CREDITS;
     try {
-      await refundCredits(opts.ownerId, credits);
+      await refundCredits(opts.ownerId, credits, opts.paidCredits);
     } catch (refundErr) {
       console.error(`[clip-render] Refund failed for ${opts.ownerId}:`, refundErr);
     }
@@ -251,7 +253,7 @@ export const clipLibraryRouter = router({
       await requireCollaborator(input.universeId, ctx);
 
       const credits = RENDER_BASE_CREDITS + input.clips.length * RENDER_PER_CLIP_CREDITS;
-      await deductCredits(ctx.user.uid, credits);
+      const paidCredits = await deductCredits(ctx.user.uid, credits);
 
       const jobId = randomUUID();
       try {
@@ -267,7 +269,7 @@ export const clipLibraryRouter = router({
           createdAt: new Date().toISOString(),
         });
       } catch (err) {
-        await refundCredits(ctx.user.uid, credits);
+        await refundCredits(ctx.user.uid, credits, paidCredits);
         throw err;
       }
 
@@ -276,6 +278,7 @@ export const clipLibraryRouter = router({
         ownerId: ctx.user.uid,
         label: input.label,
         sourceType: 'merged',
+        paidCredits,
         sourceClipIds: input.sourceClipIds,
       }).catch((err) => console.error(`[clip-render] Uncaught error in job ${jobId}:`, err));
 
@@ -298,7 +301,7 @@ export const clipLibraryRouter = router({
       }
 
       const credits = RENDER_BASE_CREDITS + RENDER_PER_CLIP_CREDITS;
-      await deductCredits(ctx.user.uid, credits);
+      const paidCredits = await deductCredits(ctx.user.uid, credits);
 
       const jobId = randomUUID();
       try {
@@ -314,7 +317,7 @@ export const clipLibraryRouter = router({
           createdAt: new Date().toISOString(),
         });
       } catch (err) {
-        await refundCredits(ctx.user.uid, credits);
+        await refundCredits(ctx.user.uid, credits, paidCredits);
         throw err;
       }
 
@@ -323,6 +326,7 @@ export const clipLibraryRouter = router({
         ownerId: ctx.user.uid,
         label: input.label,
         sourceType: 'trimmed',
+        paidCredits,
       }).catch((err) => console.error(`[clip-render] Uncaught error in job ${jobId}:`, err));
 
       return { jobId, credits };

@@ -5,8 +5,8 @@
  *     (`creditsPayable`), or the job can't be paid in credits (see
  *     `poolProviderFor`): nothing is charged. Returns a synthetic
  *     `byok_` reservation id with `paid: false`; reconcile/cancel ignore it.
- *   - Otherwise the estimated credits are debited from `userCredits/{uid}` in a
- *     transaction, a pending `creditReservations/{id}` doc is written, and a
+ *   - Otherwise the estimated credits are debited in a transaction that also
+ *     enforces the account hold and the daily limits (spend.ts), a pending `creditReservations/{id}` doc is written, and a
  *     `creditTransactions` spend row is added (spend caps sum those). Throws
  *     `InsufficientCreditsError` (wrapped in a FORBIDDEN TRPCError whose
  *     message contains "credits", which the MCP client maps to
@@ -22,6 +22,8 @@ import { db } from '../../lib/firebase';
 import { assertGenerationAllowed } from '../../lib/generation-guards';
 import { hasUsableByokKey } from '../provider-keys/dispatcher';
 import { poolProviderFor } from './config';
+import { DailyCreditLimitError } from './funds';
+import { planPlatformSpend } from './spend';
 import { InsufficientCreditsError, type ReserveInput, type ReserveResult } from './types';
 
 export const BYOK_RESERVATION_PREFIX = 'byok_';
@@ -59,26 +61,14 @@ export async function reserve(input: ReserveInput): Promise<ReserveResult> {
   const firestore = db;
 
   const reservationId = randomUUID();
-  const creditsRef = firestore.collection('userCredits').doc(input.userId);
   const resRef = firestore.collection('creditReservations').doc(reservationId);
   const txRef = firestore.collection('creditTransactions').doc();
 
   let balanceAfter: number;
   try {
     balanceAfter = await firestore.runTransaction(async (tx: Transaction) => {
-      const snap = await tx.get(creditsRef);
-      const balance = (snap.data()?.balance as number) ?? 0;
-      if (balance < credits) throw new InsufficientCreditsError(credits, balance);
-      const newBalance = balance - credits;
-      tx.set(
-        creditsRef,
-        {
-          balance: newBalance,
-          totalSpent: ((snap.data()?.totalSpent as number) ?? 0) + credits,
-          updatedAt: new Date(),
-        },
-        { merge: true }
-      );
+      const spend = await planPlatformSpend(tx, input.userId, credits);
+      spend.commit();
       tx.set(resRef, {
         id: reservationId,
         userId: input.userId,
@@ -89,6 +79,8 @@ export async function reserve(input: ReserveInput): Promise<ReserveResult> {
         actualCredits: null,
         reconciledDelta: null,
         status: 'pending',
+        spendDay: spend.day,
+        freeCredits: spend.free,
         meta: input.meta ?? {},
         createdAt: FieldValue.serverTimestamp(),
         reconciledAt: null,
@@ -103,7 +95,7 @@ export async function reserve(input: ReserveInput): Promise<ReserveResult> {
         provider: input.provider,
         createdAt: new Date(),
       });
-      return newBalance;
+      return spend.balanceAfter;
     });
   } catch (err) {
     if (err instanceof InsufficientCreditsError) {
@@ -112,6 +104,12 @@ export async function reserve(input: ReserveInput): Promise<ReserveResult> {
         message: `${err.message} Buy credits at /credits or add your own ${input.provider} key at /settings/api-keys.`,
         cause: err,
       });
+    }
+    if (err instanceof DailyCreditLimitError) {
+      if (err.scope !== 'user') {
+        console.error(`[credits] ${err.scope} daily limit of ${err.limit} credits reached`);
+      }
+      throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: err.message, cause: err });
     }
     throw err;
   }

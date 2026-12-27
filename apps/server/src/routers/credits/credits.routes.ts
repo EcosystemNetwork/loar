@@ -12,6 +12,13 @@
 import type { Transaction } from 'firebase-admin/firestore';
 import { packagePriceUsd } from '../../services/credits/pricing';
 import {
+  addPaidPatch,
+  debitPatch,
+  holdPatch,
+  isHeld,
+  paidBalanceOf,
+} from '../../services/credits/funds';
+import {
   adminProcedure,
   protectedProcedure,
   publicProcedure,
@@ -441,6 +448,8 @@ export const creditsRouter = router({
     if (!doc.exists) {
       return {
         balance: 0,
+        paidBalance: 0,
+        onHold: false,
         totalPurchased: 0,
         totalSpent: 0,
         totalBonusReceived: 0,
@@ -451,6 +460,9 @@ export const creditsRouter = router({
     const data = doc.data()!;
     return {
       balance: data.balance || 0,
+      /** The part of the balance that was bought. */
+      paidBalance: paidBalanceOf(data),
+      onHold: isHeld(data),
       totalPurchased: data.totalPurchased || 0,
       totalSpent: data.totalSpent || 0,
       totalBonusReceived: data.totalBonusReceived || 0,
@@ -581,7 +593,7 @@ export const creditsRouter = router({
 
         const updated: Record<string, any> = {
           uid: ctx.user.uid,
-          balance: (prev.balance || 0) + totalCredits,
+          ...addPaidPatch(prev, totalCredits),
           totalPurchased: (prev.totalPurchased || 0) + pkg.credits,
           totalBonusReceived: (prev.totalBonusReceived || 0) + pkg.bonusCredits,
           totalFiatPurchases: (prev.totalFiatPurchases || 0) + 1,
@@ -707,9 +719,9 @@ export const creditsRouter = router({
           userRef,
           {
             uid: ctx.user.uid,
-            balance: currentBalance + netChange,
-            totalPurchased: (prev.totalPurchased || 0) + pkg.credits,
-            totalBonusReceived: (prev.totalBonusReceived || 0) + pkg.bonusCredits,
+            // Never raises paidBalance or totalPurchased: no money came in.
+            // Counting it as a purchase unlocked referral rewards for free.
+            ...debitPatch(prev, -netChange),
             totalSpent: prev.totalSpent || 0,
             updatedAt: new Date(),
           },
@@ -893,7 +905,7 @@ export const creditsRouter = router({
         tx.set(
           userRef,
           {
-            balance: Math.max(0, balance - cost),
+            ...debitPatch(data, cost),
             totalSpent: (data.totalSpent || 0) + cost,
             updatedAt: new Date(),
           },
@@ -942,6 +954,26 @@ export const creditsRouter = router({
       await db.runTransaction((tx) =>
         grantCreditsInTxn(tx, input.targetUid, input.credits, input.source, input.reason)
       );
+      return { ok: true };
+    }),
+
+  /** Freeze an account's credits, or release them after a payment problem is settled. */
+  setHold: adminProcedure
+    .input(z.object({ targetUid: z.string().min(1), hold: z.boolean() }))
+    .mutation(async ({ input }) => {
+      await creditsCol()
+        .doc(input.targetUid)
+        .set(
+          input.hold
+            ? holdPatch('admin')
+            : {
+                creditHold: false,
+                creditHoldReason: null,
+                creditDebt: 0,
+                creditHoldReleasedAt: new Date(),
+              },
+          { merge: true }
+        );
       return { ok: true };
     }),
 

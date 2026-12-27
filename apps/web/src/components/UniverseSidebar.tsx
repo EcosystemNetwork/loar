@@ -27,7 +27,6 @@ import {
   PanelLeftClose,
   X,
   Target,
-  Vault,
   BookPlus,
   Pin,
   PinOff,
@@ -600,25 +599,6 @@ export function UniverseSidebar({
                       >
                         <GitBranch className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-violet-600 dark:text-violet-400" />
                         Lineage
-                      </Button>
-                    </Link>
-                  </div>
-                )}
-
-                {/* Treasury button */}
-                {isBlockchain && (
-                  <div>
-                    <Link
-                      to="/treasury/$universeId"
-                      params={{ universeId: universeIdOrAddress || '' }}
-                    >
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full bg-gradient-to-r from-emerald-50 to-green-50 dark:from-emerald-950/30 dark:to-green-950/30 hover:from-emerald-100 hover:to-green-100 dark:hover:from-emerald-950/50 dark:hover:to-green-950/50 border-emerald-200 dark:border-emerald-800 transition-all duration-300 group/btn h-10"
-                      >
-                        <Vault className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-emerald-600 dark:text-emerald-400" />
-                        Treasury
                       </Button>
                     </Link>
                   </div>

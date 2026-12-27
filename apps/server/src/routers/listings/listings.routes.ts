@@ -21,6 +21,7 @@ import {
   parseCreditsListingCost,
 } from '../../lib/listings-purchase-payment';
 import { trackQuests } from '../../services/quest-tracker';
+import { debitPatch } from '../../services/credits/funds';
 
 const ALLOWED_CHAIN_IDS: Set<number> = new Set([sepolia.id, mainnet.id]);
 
@@ -386,7 +387,7 @@ export const listingsRouter = router({
                 creditsRef,
                 {
                   uid: ctx.user.uid,
-                  balance: balance - creditsCost,
+                  ...debitPatch(creditsDoc.data(), creditsCost),
                   totalSpent: Number(creditsDoc.data()?.totalSpent ?? 0) + creditsCost,
                   updatedAt: now,
                 },

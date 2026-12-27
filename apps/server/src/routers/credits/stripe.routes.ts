@@ -14,6 +14,23 @@ import Stripe from 'stripe';
 import { sessionProcedure, publicProcedure, router } from '../../lib/trpc';
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { buildPackagesFromConfig } from './credits.routes';
+import { db } from '../../lib/firebase';
+import { assertNotHeld, isNewBuyer } from '../../services/credits/funds';
+
+/**
+ * Checks before taking a card payment. An account on hold cannot buy more.
+ * New buyers must pass 3D Secure where their bank supports it: that blocks
+ * most stolen cards and usually makes the bank, not LOAR, liable for fraud.
+ */
+export async function cardCheckFor(uid: string): Promise<{
+  payment_method_options?: { card: { request_three_d_secure: 'any' } };
+}> {
+  const doc = (await db.collection('userCredits').doc(uid).get()).data();
+  assertNotHeld(doc);
+  return isNewBuyer(doc)
+    ? { payment_method_options: { card: { request_three_d_secure: 'any' } } }
+    : {};
+}
 
 /**
  * The quote the webhook grants against. Only this server (secret key) can
@@ -77,7 +94,9 @@ export const stripeRouter = router({
         throw new Error('Package price is below Stripe minimum.');
       }
 
+      const cardCheck = await cardCheckFor(ctx.user.uid);
       const intent = await stripeClient.paymentIntents.create({
+        ...cardCheck,
         amount: amountCents,
         currency: 'usd',
         metadata: {
@@ -120,7 +139,9 @@ export const stripeRouter = router({
       const amountCents = Math.round(pkg.fiatPriceUsd * 100);
       if (amountCents < 50) throw new Error('Package price is below Stripe minimum.');
 
+      const cardCheck = await cardCheckFor(ctx.user.uid);
       const session = await stripeClient.checkout.sessions.create({
+        ...cardCheck,
         mode: 'payment',
         line_items: [
           {

@@ -11,10 +11,8 @@ import { randomUUID } from 'crypto';
 import { getSafeInfo } from '../../lib/safe-admin';
 import { TRPCError } from '@trpc/server';
 import { isEvmAddress, normalizeUniverseId } from '../../lib/universe-id';
-import { paidMintFeeWei } from './mint-fee';
 
 // ── Credits granted for a mint whose mainnet fee is verified (see mint-fee.ts) ──
-const UNIVERSE_MINT_CREDITS = parseInt(process.env.UNIVERSE_MINT_CREDITS ?? '333', 10);
 
 interface CreateUniverseInput {
   address: string;
@@ -105,18 +103,6 @@ export async function createUniverse(input: CreateUniverseInput) {
     // Surface errors so callers know credits/config may need manual intervention.
     const seedingErrors: string[] = [];
 
-    let mintCreditsAwarded = 0;
-    try {
-      const feeWei = await paidMintFeeWei(input);
-      if (feeWei > 0n) {
-        await seedUniverseCreditPool(id, input.creator, feeWei, input.mintTxHash);
-        mintCreditsAwarded = UNIVERSE_MINT_CREDITS;
-      }
-    } catch (err) {
-      console.error(`[createUniverse] Credit seeding failed for ${id}:`, err);
-      seedingErrors.push('credit_pool');
-    }
-
     try {
       await seedPrivateSectionConfig(id);
     } catch (err) {
@@ -130,7 +116,8 @@ export async function createUniverse(input: CreateUniverseInput) {
       message: seedingErrors.length
         ? `Universe created but seeding failed for: ${seedingErrors.join(', ')}`
         : 'Universe created successfully',
-      mintCreditsAwarded,
+      // Universes come with no credits: those come from plans and credit packs.
+      mintCreditsAwarded: 0,
       seedingErrors: seedingErrors.length ? seedingErrors : undefined,
     };
   } catch (error) {
@@ -752,60 +739,5 @@ async function seedPrivateSectionConfig(universeId: string) {
     holderMinPercentage: 1, // default 1% token ownership for vault access
     createdAt: now,
     updatedAt: now,
-  });
-}
-
-// ── Internal: seed universe credit pool from mint fee ────────────────────
-
-async function seedUniverseCreditPool(
-  universeId: string,
-  creatorUid: string,
-  feeWei: bigint,
-  mintTxHash?: string | null
-) {
-  const poolRef = db.collection('universeCredits').doc(universeId);
-
-  await db.runTransaction(async (tx) => {
-    const existing = await tx.get(poolRef);
-
-    if (
-      existing.exists &&
-      (existing.data()?.seedTxHash === mintTxHash || existing.data()?.balance > 0)
-    ) {
-      return; // Already seeded
-    }
-
-    const now = new Date();
-
-    tx.set(
-      poolRef,
-      {
-        universeId,
-        balance: UNIVERSE_MINT_CREDITS,
-        totalPurchased: UNIVERSE_MINT_CREDITS,
-        totalSpent: 0,
-        seedTxHash: mintTxHash ?? null,
-        seedSource: 'mint_fee',
-        lastFundedAt: now,
-        updatedAt: now,
-        createdAt: now,
-      },
-      { merge: true }
-    );
-
-    const txRef = db.collection('universeCreditTransactions').doc();
-    tx.set(txRef, {
-      id: randomUUID(),
-      universeId,
-      type: 'fund',
-      fundedByUid: creatorUid.toLowerCase(),
-      paymentMethod: 'eth',
-      paymentRef: mintTxHash ?? 'genesis',
-      credits: UNIVERSE_MINT_CREDITS,
-      ethAmountWei: feeWei.toString(),
-      source: 'mint_fee',
-      note: 'Team credits for a paid universe mint',
-      createdAt: now,
-    });
   });
 }

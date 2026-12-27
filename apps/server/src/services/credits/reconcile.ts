@@ -16,6 +16,7 @@
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { db } from '../../lib/firebase';
 import { logFailedRefund } from '../../lib/refund-audit';
+import { balanceOf, debitPatch, refundPatch, spendDay, userSpentToday } from './funds';
 import { isPaidReservationId } from './reserve';
 import {
   ReservationNotFoundError,
@@ -26,6 +27,33 @@ import {
 
 function isTerminal(status: string): boolean {
   return status === 'reconciled' || status === 'cancelled' || status === 'overrun_blocked';
+}
+
+/**
+ * User fields after returning `credits` of a reservation: paid credits first,
+ * since the job used the free ones first. Also takes them back out of the
+ * daily counters.
+ */
+function giveBack(
+  tx: Transaction,
+  res: CreditReservation,
+  user: Record<string, unknown> | undefined,
+  credits: number
+) {
+  const paid = Math.min(credits, res.reservedCredits - (res.freeCredits ?? 0));
+  const fields = refundPatch(user, credits, paid);
+  if (!res.spendDay || !db) return fields;
+  tx.set(
+    db.collection('creditDailySpend').doc(res.spendDay),
+    {
+      credits: FieldValue.increment(-credits),
+      freeCredits: FieldValue.increment(paid - credits),
+      updatedAt: new Date(),
+    },
+    { merge: true }
+  );
+  if (res.spendDay !== spendDay()) return fields;
+  return { ...fields, spendDayCredits: Math.max(0, userSpentToday(user) - credits) };
 }
 
 function refundRow(uid: string, credits: number, reservationId: string, reason: string) {
@@ -55,8 +83,9 @@ export async function reconcile(input: ReconcileInput): Promise<ReconcileResult>
     const res = snap.data() as CreditReservation;
     const credRef = firestore.collection('userCredits').doc(res.userId);
     const credSnap = await tx.get(credRef);
-    const balance = (credSnap.data()?.balance as number) ?? 0;
-    const totalSpent = (credSnap.data()?.totalSpent as number) ?? 0;
+    const user = credSnap.data();
+    const balance = balanceOf(user);
+    const totalSpent = (user?.totalSpent as number) ?? 0;
 
     if (isTerminal(res.status)) {
       return { status: 'already_reconciled', refunded: 0, charged: 0, balanceAfter: balance };
@@ -67,7 +96,11 @@ export async function reconcile(input: ReconcileInput): Promise<ReconcileResult>
       if (delta > 0) {
         tx.set(
           credRef,
-          { balance: balance + delta, totalSpent: totalSpent - delta, updatedAt: new Date() },
+          {
+            ...giveBack(tx, res, user, delta),
+            totalSpent: totalSpent - delta,
+            updatedAt: new Date(),
+          },
           { merge: true }
         );
         tx.set(
@@ -88,7 +121,11 @@ export async function reconcile(input: ReconcileInput): Promise<ReconcileResult>
     if (balance >= overrun) {
       tx.set(
         credRef,
-        { balance: balance - overrun, totalSpent: totalSpent + overrun, updatedAt: new Date() },
+        {
+          ...debitPatch(user, overrun),
+          totalSpent: totalSpent + overrun,
+          updatedAt: new Date(),
+        },
         { merge: true }
       );
       tx.set(firestore.collection('creditTransactions').doc(), {
@@ -140,12 +177,12 @@ export async function cancel(reservationId: string, reason: string): Promise<voi
       if (isTerminal(res.status)) return;
       const credRef = firestore.collection('userCredits').doc(res.userId);
       const credSnap = await tx.get(credRef);
-      const balance = (credSnap.data()?.balance as number) ?? 0;
-      const totalSpent = (credSnap.data()?.totalSpent as number) ?? 0;
+      const user = credSnap.data();
+      const totalSpent = (user?.totalSpent as number) ?? 0;
       tx.set(
         credRef,
         {
-          balance: balance + res.reservedCredits,
+          ...giveBack(tx, res, user, res.reservedCredits),
           totalSpent: totalSpent - res.reservedCredits,
           updatedAt: new Date(),
         },

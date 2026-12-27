@@ -37,7 +37,6 @@ import { useQuery } from '@tanstack/react-query';
 import { QuestsPanel } from '@/components/QuestsPanel';
 import { GpuStatus } from '@/components/gpu/GpuStatus';
 import { UserText } from '@/components/user-text';
-import { DailyCheckin } from '@/components/DailyCheckin';
 import { ContentLaneBadge } from '@/components/ContentLaneBadge';
 import { FaucetBanner } from '@/components/FaucetBanner';
 import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
@@ -388,7 +387,6 @@ function RouteComponent() {
               </Card>
             )}
             <NotificationsWidget />
-            <DailyCheckin />
             <QuestsPanel />
           </div>
         </aside>

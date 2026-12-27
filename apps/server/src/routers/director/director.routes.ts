@@ -15,7 +15,7 @@ import { buildDirectorContext } from '../../services/director-context';
 import { assertUniverseReadable } from '../../lib/universe-access';
 import { mintVoiceSessionToken, VOICE_SESSION_CREDITS } from '../../services/voice-session';
 import { consumeRateLimit } from '../../middleware/rate-limit';
-import { deductCredits, getCreditBalance } from '../../lib/credits-ledger';
+import { deductCredits } from '../../lib/credits-ledger';
 import {
   classifyDirectorIntent,
   answerCanonQuery,
@@ -347,14 +347,8 @@ export const directorRouter = router({
           message: 'Voice session rate limit exceeded (max 5 per hour)',
         });
       }
-      const balance = await getCreditBalance(ctx.user.uid);
-      if (balance < VOICE_SESSION_CREDITS) {
-        throw new TRPCError({
-          code: 'PRECONDITION_FAILED',
-          message: `Insufficient credits. Need ${VOICE_SESSION_CREDITS}, have ${balance}.`,
-        });
-      }
-      await deductCredits(ctx.user.uid, VOICE_SESSION_CREDITS);
+      // Throws when the balance is short.
+      await deductCredits(ctx.user.uid, VOICE_SESSION_CREDITS, { platformKey: true });
 
       const { token, expiresAt } = mintVoiceSessionToken(
         {

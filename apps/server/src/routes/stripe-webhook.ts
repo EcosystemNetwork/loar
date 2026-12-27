@@ -24,7 +24,8 @@
  *
  * Requires: STRIPE_SECRET_KEY + STRIPE_WEBHOOK_SECRET env vars. The
  * `identity.verification_session.*` events must be added to this endpoint's
- * event subscription in the Stripe Dashboard — same endpoint, same secret,
+ * event subscription in the Stripe Dashboard, and so must
+ * `radar.early_fraud_warning.created` — same endpoint, same secret,
  * no new env var.
  */
 import { Hono } from 'hono';
@@ -40,9 +41,10 @@ import {
 import { readVerificationSessionMetadata } from '../services/stripe-identity';
 import { gpuStore } from '../services/gpu-agent';
 import { captureServerEvent } from '../lib/analytics';
+import { sendSlackAlert } from '../lib/slack';
+import { addPaidPatch, clawbackPatch, holdPatch } from '../services/credits/funds';
 import { readPaymentIntentClaim, writePaymentIntentClaim } from '../lib/stripe-payment-claim';
 import {
-  clawbackDebit,
   subscriptionGrantCredits,
   subscriptionGrantMatchesPayment,
 } from '../lib/subscription-clawback';
@@ -79,6 +81,32 @@ export function quotedPackage<T extends PackageQuote>(
     credits,
     bonusCredits: Number.isInteger(bonus) && bonus >= 0 ? bonus : 0,
   };
+}
+
+/** Tell operators an account's credits were frozen. Never fails the webhook. */
+async function alertHold(
+  held: { uid: string; shortfall: number } | null,
+  eventType: string,
+  paymentIntentId: string
+): Promise<void> {
+  if (!held) return;
+  console.error(
+    `[Stripe Webhook] Credits on hold for ${held.uid}: ${eventType} on ${paymentIntentId}, ` +
+      `${held.shortfall} credits already spent.`
+  );
+  try {
+    await sendSlackAlert({
+      title: 'Credits on hold',
+      body: `\`${held.uid}\` was frozen after ${eventType}. Release with credits.setHold.`,
+      severity: 'warn',
+      fields: [
+        { label: 'payment', value: paymentIntentId },
+        { label: 'already spent', value: String(held.shortfall) },
+      ],
+    });
+  } catch (err) {
+    console.error('[Stripe Webhook] hold alert failed:', err);
+  }
 }
 
 stripeWebhookRoutes.post('/webhook', async (c) => {
@@ -271,7 +299,7 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
           userRef,
           {
             uid: userId,
-            balance: (prev.balance || 0) + totalCredits,
+            ...addPaidPatch(prev, totalCredits),
             totalPurchased: (prev.totalPurchased || 0) + pkg.credits,
             totalBonusReceived: (prev.totalBonusReceived || 0) + pkg.bonusCredits,
             totalFiatPurchases: (prev.totalFiatPurchases || 0) + 1,
@@ -323,6 +351,39 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
     }
   }
 
+  // The card network says this charge is probably stolen-card fraud. It comes
+  // days before the chargeback, so freeze what is left of the credits now.
+  if (event.type === 'radar.early_fraud_warning.created') {
+    const warning = event.data.object;
+    const paymentIntentId: string | null =
+      typeof warning.payment_intent === 'string'
+        ? warning.payment_intent
+        : (warning.payment_intent?.id ?? null);
+    if (!paymentIntentId) return c.json({ received: true });
+    try {
+      const txCol = db.collection('creditTransactions');
+      const pack = await txCol.doc(`fiat-${paymentIntentId}`).get();
+      let uid = pack.data()?.uid as string | undefined;
+      if (!uid) {
+        const sub = await txCol
+          .where('stripePaymentIntentId', '==', paymentIntentId)
+          .limit(1)
+          .get();
+        uid = sub.docs[0]?.data()?.uid as string | undefined;
+      }
+      if (uid) {
+        await db
+          .collection('userCredits')
+          .doc(uid)
+          .set({ ...holdPatch('fraud_warning'), updatedAt: new Date() }, { merge: true });
+        await alertHold({ uid, shortfall: 0 }, event.type, paymentIntentId);
+      }
+    } catch (err) {
+      console.error('[Stripe Webhook] Failed to process fraud warning:', err);
+      return c.json({ error: 'Failed to process' }, 500);
+    }
+  }
+
   if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
     // Both event payloads carry the originating PaymentIntent ID: `charge.refunded`'s
     // object is the Charge itself, `charge.dispute.created`'s object is a Dispute
@@ -344,11 +405,12 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
     }
 
     try {
-      // Best-effort clawback, best-effort logged: claw back whichever grant(s)
-      // this PaymentIntent funded. Debit is clamped at 0 (never goes negative)
-      // since credits may have already been spent — that shortfall is logged
-      // for manual reconciliation rather than blocking the webhook.
+      // Claw back whichever grant(s) this PaymentIntent funded. The balance is
+      // clamped at 0. Credits already spent become `creditDebt` and put the
+      // account on hold; a chargeback always does (services/credits/funds.ts).
       let clawedBack = false;
+      const isDispute = event.type === 'charge.dispute.created';
+      let held: { uid: string; shortfall: number } | null = null;
 
       // 0. Shared-GPU balance. A partial refund only takes back what was refunded.
       const gpuTopup = await gpuStore().money.clawbackTopup(
@@ -375,27 +437,25 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
 
         const userRef = db.collection('userCredits').doc(uid);
         const userDoc = await tx.get(userRef);
-        const prevBalance = (userDoc.data()?.balance as number) || 0;
-        const newBalance = Math.max(0, prevBalance - totalCredits);
+        const {
+          patch,
+          clawedBack: taken,
+          shortfall,
+        } = clawbackPatch(userDoc.data(), totalCredits, isDispute);
 
-        tx.set(userRef, { balance: newBalance, updatedAt: new Date() }, { merge: true });
+        tx.set(userRef, { ...patch, updatedAt: new Date() }, { merge: true });
         tx.set(
           personalTxRef,
           {
             refunded: true,
             refundedAt: new Date(),
             refundEventType: event.type,
-            creditsClawedBack: prevBalance - newBalance,
+            creditsClawedBack: taken,
           },
           { merge: true }
         );
         clawedBack = true;
-        if (newBalance === 0 && prevBalance < totalCredits) {
-          console.error(
-            `[Stripe Webhook] Refund clawback for ${paymentIntentId}: user ${uid} balance was insufficient ` +
-              `to fully claw back ${totalCredits} credits (only had ${prevBalance}). Flagged for manual review.`
-          );
-        }
+        if (isDispute || shortfall > 0) held = { uid, shortfall };
       });
 
       // 2. Universe shared-pool funding (fundPool writes fund-{universeId}-{paymentRef}).
@@ -501,10 +561,13 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
 
             const userRef = db.collection('userCredits').doc(uid);
             const userDoc = await tx.get(userRef);
-            const prevBalance = (userDoc.data()?.balance as number) || 0;
-            const { newBalance, clawedBack: taken } = clawbackDebit(prevBalance, credits);
+            const {
+              patch,
+              clawedBack: taken,
+              shortfall,
+            } = clawbackPatch(userDoc.data(), credits, isDispute);
 
-            tx.set(userRef, { balance: newBalance, updatedAt: new Date() }, { merge: true });
+            tx.set(userRef, { ...patch, updatedAt: new Date() }, { merge: true });
             tx.set(
               doc.ref,
               {
@@ -516,15 +579,12 @@ stripeWebhookRoutes.post('/webhook', async (c) => {
               { merge: true }
             );
             clawedBack = true;
-            if (newBalance === 0 && prevBalance < credits) {
-              console.error(
-                `[Stripe Webhook] Subscription refund clawback for ${paymentIntentId}: user ${uid} balance was insufficient ` +
-                  `to fully claw back ${credits} credits (only had ${prevBalance}). Flagged for manual review.`
-              );
-            }
+            if (isDispute || shortfall > 0) held = { uid, shortfall };
           });
         }
       }
+
+      await alertHold(held, event.type, paymentIntentId);
 
       console.log(
         `[Stripe Webhook] Processed ${event.type} for ${paymentIntentId}: clawedBack=${clawedBack}`
