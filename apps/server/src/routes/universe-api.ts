@@ -16,6 +16,11 @@
  *   GET    /v1/universes/:id/submissions/:sid   one submission (poll for review)
  *   DELETE /v1/universes/:id/submissions/:sid   withdraw your own pending submission
  *
+ *   GET    /v1/universes/:id/story-points       moments an NPC can be placed at
+ *   GET    /v1/universes/:id/characters/:cid/npc   what is missing before a game can use them
+ *   POST   /v1/universes/:id/characters/:cid/dialogue  { message, history?, storyPoint?, situation? }
+ *   POST   /v1/universes/:id/characters/:cid/quests    { count?, storyPoint?, situation? }
+ *
  *   GET    /v1/universes/:id/offers             license offers you can buy
  *   POST   /v1/universes/:id/licenses           { offerId, txHash? }  buy an offer
  *   GET    /v1/universes/:id/licenses           your licenses (all, for the owner)
@@ -267,11 +272,16 @@ universeApiRoutes.delete('/:id/submissions/:submissionId', async (c) => {
 
 function getRoute(
   path: string,
-  pick: (api: Awaited<ReturnType<typeof callerFor>>, id: string) => Promise<unknown>
+  pick: (
+    api: Awaited<ReturnType<typeof callerFor>>,
+    id: string,
+    param: (name: string) => string
+  ) => Promise<unknown>
 ) {
   universeApiRoutes.get(path, async (c) => {
     try {
-      return c.json(await pick(await callerFor(c), c.req.param('id') as string));
+      const param = (name: string) => c.req.param(name) as string;
+      return c.json(await pick(await callerFor(c), param('id'), param));
     } catch (err) {
       return fail(c, err);
     }
@@ -289,6 +299,30 @@ function postRoute(
     try {
       const body = { ...(await jsonBody(c)), universeId: c.req.param('id') };
       return c.json(await pick(await callerFor(c), body), 201);
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+}
+
+getRoute('/:id/story-points', (api, universeId) => api.storyPoints({ universeId }));
+
+getRoute('/:id/characters/:characterId/npc', (api, universeId, param) =>
+  api.npcStatus({ universeId, characterId: param('characterId') })
+);
+
+for (const [path, procedure] of [
+  ['/:id/characters/:characterId/dialogue', 'npcDialogue'],
+  ['/:id/characters/:characterId/quests', 'npcQuests'],
+] as const) {
+  universeApiRoutes.post(path, async (c) => {
+    try {
+      const body = {
+        ...(await jsonBody(c)),
+        universeId: c.req.param('id'),
+        characterId: c.req.param('characterId'),
+      };
+      return c.json(await (await callerFor(c))[procedure](body as never));
     } catch (err) {
       return fail(c, err);
     }

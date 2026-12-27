@@ -18,6 +18,7 @@ import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
 import { toast } from 'sonner';
 import { UserText } from '@/components/user-text';
 import { trpcClient } from '@/utils/trpc';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { requireProviderKey } from '@/lib/apiKeyGate';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -33,6 +34,7 @@ import {
   Circle,
   XCircle,
   Box,
+  MessagesSquare,
   ShieldCheck,
   Plus,
   Trash2,
@@ -679,6 +681,7 @@ function EntityPage() {
   const { address } = useAccount();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { showrunnerEnabled } = useFeatureFlags();
   const [generating, setGenerating] = useState(false);
   const [showMusicPanel, setShowMusicPanel] = useState(false);
   const [collaborativeMode, setCollaborativeMode] = useState(false);
@@ -1013,6 +1016,22 @@ function EntityPage() {
               universeAddress={entity.universeAddress ?? null}
               variant="inline"
             />
+            {showrunnerEnabled && entity.kind === 'person' && !isTalent && scopeUniverse && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="bg-background/60 backdrop-blur"
+              >
+                <Link
+                  to="/story/$universeId"
+                  params={{ universeId: scopeUniverse }}
+                  search={{ character: entity.id }}
+                >
+                  <MessagesSquare className="mr-2 h-4 w-4" /> Talk to {entity.name}
+                </Link>
+              </Button>
+            )}
             {canMint && (
               <Button
                 variant="default"

@@ -7,6 +7,7 @@
  */
 import type { LoarClient } from './loar-client';
 import { CREATION_TOOLS } from './creation-tools.js';
+import { NPC_TOOLS } from './npc-tools.js';
 
 // ── Tool Definition Type ───────────────────────────────────────────────
 
@@ -1680,6 +1681,8 @@ const READ_ONLY = new Set([
   'loar_universe_list_submissions',
   'loar_universe_list_offers',
   'loar_universe_list_webhooks',
+  'loar_npc_setup',
+  'loar_npc_voices',
 ]);
 
 const DESTRUCTIVE = new Set([
@@ -1716,6 +1719,7 @@ const OPEN_WORLD = new Set([
 ]);
 
 const IDEMPOTENT = new Set([
+  'loar_npc_set_voice',
   'loar_cancel_generation',
   'loar_universe_accept_terms',
   'loar_universe_delete_webhook',
@@ -1730,6 +1734,7 @@ function titleFromName(name: string): string {
     .replace(/\bapi\b/g, 'API')
     .replace(/\bnft\b/g, 'NFT')
     .replace(/\bens\b/g, 'ENS')
+    .replace(/\bnpc\b/g, 'NPC')
     .replace(/\bzai\b/g, 'Z.AI')
     .replace(/\b3d\b/g, '3D');
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -1836,6 +1841,8 @@ const TOOLS: ToolDefinition[] = [
   universeCreateWebhook,
   universeListWebhooks,
   universeDeleteWebhook,
+  // Characters as NPCs in games
+  ...NPC_TOOLS,
   // Creation (genre presets, editing, episodes, music)
   ...CREATION_TOOLS,
 ];

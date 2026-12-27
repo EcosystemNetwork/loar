@@ -80,6 +80,10 @@ import {
   type SceneModelLimits,
   type SceneModelOptions,
 } from './script-scenes';
+import { pickBestTake, type ShotCheck, type Take } from './shot-check';
+import { extractVideoThumbnail } from '../../services/video-thumbnail';
+import { isShowrunnerEnabled } from '../../services/platformConfig';
+import { loadCanon, rememberEpisode, reviewShot } from '../../services/showrunner';
 import { trackQuests } from '../../services/quest-tracker';
 
 /**
@@ -469,6 +473,15 @@ const scriptToEpisodeInputSchema = z.object({
   qualityTarget: z.enum(['draft', 'standard', 'premium']).optional(),
   /** Generate sound with the picture (dialogue, ambience, effects) where the model can. */
   audio: z.boolean().default(false),
+  /** Set for showrunner episodes. Ignored while the admin switch is off. */
+  showrunner: z
+    .object({
+      /** Compare each finished shot with canon. */
+      shotCheck: z.boolean().default(false),
+      /** Extra takes allowed per scene when the check finds a problem. Each one is paid for. */
+      maxReshoots: z.number().int().min(0).max(2).default(0),
+    })
+    .optional(),
 });
 
 // ── Script splitting ───────────────────────────────────────────────────
@@ -654,6 +667,15 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
         })
       : null;
 
+    const showrunner = job.showrunner as { shotCheck: boolean; maxReshoots: number } | null;
+    const canon =
+      showrunner?.shotCheck && (await isShowrunnerEnabled())
+        ? await loadCanon(job.universeId as string).catch((err) => {
+            console.warn(`[script-to-episode] ${jobId}: canon for shot checks failed:`, err);
+            return null;
+          })
+        : null;
+
     let previousLastFrameUrl: string | null = null;
     let aborted = false;
 
@@ -680,11 +702,7 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
         });
       }
 
-      const generateOnce = async (): Promise<{
-        videoUrl: string;
-        generationId: string;
-        modelId: string;
-      }> => {
+      const generateOnce = async (scenePrompt: string, takeTag: string): Promise<Take> => {
         const generationId = randomUUID();
         // A start frame already shows the cast, and ByteDance drops it when
         // identity references are sent too. So references are only for scenes
@@ -701,7 +719,7 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
         if (!startFrameUrl && useWikiContext && takesIdentityRefs(model)) {
           const wikiRefs = await resolveWikiReferences({
             universeId: job.universeId as string,
-            prompt: scene.prompt,
+            prompt: scenePrompt,
           }).catch((err) => {
             console.warn(`[script-to-episode] ${jobId}: wiki references failed:`, err);
             return [];
@@ -712,7 +730,7 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
         referenceUrls = referenceUrls.slice(0, 5);
 
         const mode = startFrameUrl ? 'image_to_video' : 'text_to_video';
-        const ruled = applyPromptRules(genRules, scene.prompt);
+        const ruled = applyPromptRules(genRules, scenePrompt);
         const input: any = {
           prompt: wikiContext ? `${wikiContext}\n\n${ruled.prompt}` : ruled.prompt,
           negativePrompt: ruled.negativePrompt,
@@ -754,7 +772,7 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
           finalModelId: model.id,
           provider: model.provider,
           status: 'completed',
-          prompt: scene.prompt,
+          prompt: scenePrompt,
           mode,
           durationSec: clipDurationSec,
           resolution: job.resolution as string,
@@ -778,10 +796,57 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
           videoUrl: result.videoUrl,
           userId,
           modelId: model.id,
-          prompt: scene.prompt,
+          prompt: scenePrompt,
         });
-        return { videoUrl: permanentUrl ?? result.videoUrl, generationId, modelId: model.id };
+        if ((await jobRef.get()).data()?.runId !== runId) throw new JobTakenOverError();
+        const videoUrl = permanentUrl ?? result.videoUrl;
+        const lastFrameUrl = await extractLastFrame(videoUrl, `${jobId}-scene-${i}${takeTag}`);
+        return { videoUrl, generationId, modelId: model.id, lastFrameUrl };
       };
+
+      const checkShot = (first: Take) =>
+        pickBestTake({
+          first,
+          maxReshoots: showrunner?.maxReshoots ?? 0,
+          review: async (take) => {
+            try {
+              const middle = await extractVideoThumbnail(
+                take.videoUrl,
+                `shot-check-${take.generationId}`,
+                { seekSeconds: clipDurationSec / 2, width: 768, uploaderUid: userId }
+              );
+              const frameUrls = [middle, take.lastFrameUrl].filter((u): u is string => Boolean(u));
+              if (!canon || frameUrls.length === 0) return null;
+              return await reviewShot({ canon, userId, scene: scene.prompt, frameUrls });
+            } catch (err) {
+              console.warn(
+                `[script-to-episode] ${jobId}: shot check failed for scene ${i}:`,
+                (err as Error).message
+              );
+              return null;
+            }
+          },
+          reshoot: async (prompt, attempt) => {
+            try {
+              return await generateOnce(prompt, `-take-${attempt + 1}`);
+            } catch (err) {
+              if (err instanceof JobTakenOverError) throw err;
+              console.warn(
+                `[script-to-episode] ${jobId}: reshoot failed for scene ${i}:`,
+                (err as Error).message
+              );
+              return null;
+            }
+          },
+          // Left in place for the loop to act on; this only avoids more spending.
+          shouldStop: async () => Boolean((await jobRef.get()).data()?.controlSignal),
+          onProgress: async (check) => {
+            await jobRef.update({
+              [`clipResults.${i}.shotCheck`]: check,
+              updatedAt: new Date().toISOString(),
+            });
+          },
+        });
 
       // ── Retry loop ──────────────────────────────────────────────────
       //
@@ -851,10 +916,10 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
             });
           }
 
-          const { videoUrl, generationId, modelId } = await generateOnce();
-          if ((await jobRef.get()).data()?.runId !== runId) throw new JobTakenOverError();
-
-          const lastFrameUrl = await extractLastFrame(videoUrl, `${jobId}-scene-${i}`);
+          let take = await generateOnce(scene.prompt, '');
+          let shotCheck: ShotCheck | null = null;
+          if (canon) ({ take, check: shotCheck } = await checkShot(take));
+          const { videoUrl, generationId, modelId, lastFrameUrl } = take;
           // No frame means the next scene starts fresh, never from a stale one.
           if (mode === 'continuity') previousLastFrameUrl = lastFrameUrl;
 
@@ -882,6 +947,7 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
               retried,
               retryAttempt: attempt,
               retryStatus: null,
+              shotCheck,
             },
             updatedAt: new Date().toISOString(),
           });
@@ -986,15 +1052,17 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
     await jobRef.update({ status: 'assembling', updatedAt: new Date().toISOString() });
 
     const finalSnap = await jobRef.get();
-    const completedClips = listClipResults(finalSnap.data()!.clipResults, scenes.length)
-      .filter((r) => r.status === 'completed' && r.videoUrl)
-      .map((r) => ({
-        nodeId: r.generationId || `scene-${r.index}`,
-        label: (scenes[r.index]?.prompt || `Scene ${r.index + 1}`).slice(0, 80),
-        videoUrl: r.videoUrl as string,
-        trimStart: 0,
-        trimEnd: 0,
-      }));
+    const completedResults = listClipResults(finalSnap.data()!.clipResults, scenes.length).filter(
+      (r) => r.status === 'completed' && r.videoUrl
+    );
+    const completedScenes = completedResults.map((r) => scenes[r.index].prompt);
+    const completedClips = completedResults.map((r) => ({
+      nodeId: r.generationId || `scene-${r.index}`,
+      label: (scenes[r.index]?.prompt || `Scene ${r.index + 1}`).slice(0, 80),
+      videoUrl: r.videoUrl as string,
+      trimStart: 0,
+      trimEnd: 0,
+    }));
 
     if (completedClips.length > 0) {
       // Derived from the job, so assembling again after a restart can't duplicate it.
@@ -1023,6 +1091,17 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
         completedAt: now,
         updatedAt: now,
       });
+      if (showrunner && (await isShowrunnerEnabled())) {
+        void rememberEpisode({
+          universeId: job.universeId as string,
+          uid: userId,
+          episodeId,
+          title: job.title as string,
+          scenes: completedScenes,
+        }).catch((err) =>
+          console.warn(`[script-to-episode] ${jobId}: story memory failed:`, (err as Error).message)
+        );
+      }
       trackQuests(userId, [{ questId: 'script_to_episode' }, { questId: 'first_episode' }]);
 
       void captureServerEvent('episode:generated', {
@@ -2385,6 +2464,7 @@ export const episodesRouter = router({
           creditsRefunded: 0,
           currentSceneIndex: 0,
           audio: input.audio,
+          showrunner: input.showrunner ?? null,
           clipResults: initialClipResults(scenes.length),
           runId,
           heartbeatAt: Date.now(),

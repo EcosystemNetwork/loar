@@ -1,0 +1,240 @@
+/**
+ * LOAR NPC relay: the small server between your game and LOAR.
+ *
+ * A LOAR API key must never be inside a shipped game: players could take it out
+ * and spend your credits. The game talks to this relay, and only the relay
+ * holds the key. It answers for the characters you list and nothing else.
+ *
+ * Run it (Node 18+):
+ *
+ *   LOAR_API_KEY=loar_… LOAR_UNIVERSE=0x… LOAR_CHARACTERS=ent_a,ent_b \
+ *     node loar-npc-relay.mjs
+ *
+ * and open http://localhost:8787 to talk to the first character. Or import
+ * `createRelay` and mount it on any server that speaks Request/Response:
+ *
+ *   const relay = createRelay({
+ *     apiKey, universe, characters: ['ent_a'],
+ *     // Your own login check and game state. Return null to refuse.
+ *     context: async (request) => {
+ *       const player = await playerFrom(request);
+ *       return player && { player: player.id, storyPoint: player.chapter,
+ *                          situation: 'The player just returned her lute.' };
+ *     },
+ *   });
+ */
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const MAX_BODY = 64_000;
+const MAX_HISTORY = 20;
+
+/**
+ * @param {object} options
+ * @param {string} options.apiKey LOAR key with `universes.read` and `generation.audio`
+ * @param {string} options.universe
+ * @param {string[]} options.characters the only characters players may talk to
+ * @param {string} [options.storyPoint] where in the story they are; default: the latest episode
+ * @param {{modelId: string, voiceId: string}} [options.voice] default: the voice picked on LOAR
+ * @param {boolean} [options.speak] return audio too; default true
+ * @param {string} [options.allowOrigin] web page origin allowed to call this
+ * @param {number} [options.perPlayerPerMinute] default 6
+ * @param {number} [options.perHour] all players together; default 250, below LOAR's own limit
+ * @param {(request: Request) => Promise<null | {player?: string, storyPoint?: string, situation?: string}>} [options.context]
+ * @param {string} [options.baseUrl]
+ * @param {typeof fetch} [options.fetch]
+ * @returns {(request: Request, ip?: string) => Promise<Response>}
+ */
+export function createRelay(options) {
+  const {
+    apiKey,
+    universe,
+    characters,
+    storyPoint,
+    voice,
+    speak = true,
+    allowOrigin,
+    perPlayerPerMinute = 6,
+    perHour = 250,
+    context,
+    baseUrl = 'https://api.loar.fun',
+    fetch: fetchImpl = globalThis.fetch,
+  } = options;
+  if (!apiKey || !universe || !characters?.length) {
+    throw new Error('The relay needs apiKey, universe and characters');
+  }
+  const base = `${baseUrl.replace(/\/+$/, '')}/v1/universes/${encodeURIComponent(universe)}`;
+  const auth = { Authorization: `Bearer ${apiKey}` };
+  const allowed = new Set(characters);
+  const windows = new Map();
+
+  function overLimit(key, max, ms) {
+    const now = Date.now();
+    if (windows.size > 10_000) {
+      for (const [k, w] of windows) if (w.until <= now) windows.delete(k);
+    }
+    let w = windows.get(key);
+    if (!w || w.until <= now) windows.set(key, (w = { count: 0, until: now + ms }));
+    return ++w.count > max;
+  }
+
+  const cors = allowOrigin
+    ? {
+        'Access-Control-Allow-Origin': allowOrigin,
+        'Access-Control-Allow-Headers': 'content-type, authorization',
+        Vary: 'Origin',
+      }
+    : {};
+  const json = (status, body) => Response.json(body, { status, headers: cors });
+  const refuse = (status, error) => json(status, { error });
+
+  return async function relay(request, ip = 'unknown') {
+    const { pathname, searchParams } = new URL(request.url);
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+    if (request.method === 'GET' && pathname.endsWith('/character')) {
+      // The model and clips, so a web game can load the body it is about to talk to.
+      const id = searchParams.get('id') || characters[0];
+      if (!allowed.has(id)) return refuse(404, 'Unknown character');
+      if (overLimit(`load:${ip}`, 60, 60_000)) return refuse(429, 'Slow down');
+      const res = await fetchImpl(`${base}/entities/${encodeURIComponent(id)}`, { headers: auth });
+      if (!res.ok) return refuse(502, 'The character could not be loaded');
+      const entity = await res.json();
+      const model = entity.assets?.model;
+      return json(200, {
+        id,
+        name: entity.name,
+        modelUrl: model?.webGlbUrl ?? model?.glbUrl ?? null,
+        animations: (model?.animations ?? []).map((a) => ({
+          name: a.name,
+          url: a.webUrl ?? a.url,
+        })),
+      });
+    }
+
+    if (request.method !== 'POST' || !pathname.endsWith('/talk')) return refuse(404, 'Not found');
+    const raw = await request.text();
+    if (raw.length > MAX_BODY) return refuse(413, 'Too long');
+    let body;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      return refuse(400, 'Send JSON');
+    }
+    const characterId = body?.characterId || characters[0];
+    const message = typeof body?.message === 'string' ? body.message.trim().slice(0, 1000) : '';
+    if (!allowed.has(characterId)) return refuse(404, 'Unknown character');
+    if (!message) return refuse(400, 'Say something');
+    const history = (Array.isArray(body.history) ? body.history : [])
+      .filter((l) => (l?.who === 'visitor' || l?.who === 'character') && typeof l.text === 'string')
+      .slice(-MAX_HISTORY)
+      .map((l) => ({ who: l.who, text: l.text.slice(0, 1500) }));
+
+    // Story point and situation come from your server, never from the player:
+    // a player could otherwise jump ahead in the story.
+    const ctx = context ? await context(request) : {};
+    if (!ctx) return refuse(401, 'Not signed in');
+    if (overLimit(`player:${ctx.player ?? ip}`, perPlayerPerMinute, 60_000)) {
+      return refuse(429, 'Slow down');
+    }
+    if (overLimit('all', perHour, 3_600_000)) return refuse(503, 'Busy, try again later');
+
+    let res;
+    try {
+      res = await fetchImpl(`${base}/characters/${encodeURIComponent(characterId)}/dialogue`, {
+        method: 'POST',
+        headers: { ...auth, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message,
+          history,
+          speak,
+          voice,
+          storyPoint: ctx.storyPoint ?? storyPoint,
+          situation: ctx.situation,
+        }),
+        signal: AbortSignal.timeout(300_000),
+      });
+    } catch (err) {
+      console.error('[loar-npc] LOAR could not be reached:', err.message);
+      return refuse(502, 'No answer');
+    }
+    if (!res.ok) {
+      // The reason is for you, not for players.
+      console.error(`[loar-npc] LOAR answered ${res.status}:`, (await res.text()).slice(0, 500));
+      return refuse(res.status === 429 ? 503 : 502, 'No answer');
+    }
+    const line = await res.json();
+    if (line.audioError) console.warn('[loar-npc] no audio:', line.audioError);
+    return json(200, { reply: line.reply, mood: line.mood, audio: line.audio ?? null });
+  };
+}
+
+const PAGES = {
+  '/': ['example.html', 'text/html; charset=utf-8'],
+  '/loar-npc.js': ['loar-npc.js', 'text/javascript; charset=utf-8'],
+};
+
+/** Run as a program: the relay, plus the example page. */
+export function serve(relay, port) {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const server = createServer(async (req, res) => {
+    try {
+      const path = req.url.split('?')[0];
+      if (req.method === 'GET' && Object.hasOwn(PAGES, path)) {
+        const [file, type] = PAGES[path];
+        res.writeHead(200, { 'Content-Type': type }).end(await readFile(join(here, file)));
+        return;
+      }
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > MAX_BODY * 4) return void res.writeHead(413).end();
+        chunks.push(chunk);
+      }
+      const answer = await relay(
+        new Request(`http://relay${req.url}`, {
+          method: req.method,
+          headers: Object.entries(req.headers).filter(([, v]) => typeof v === 'string'),
+          body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
+        }),
+        // Behind a proxy this is the proxy: pass a `player` from `context` instead.
+        req.socket.remoteAddress
+      );
+      res.writeHead(answer.status, Object.fromEntries(answer.headers));
+      res.end(Buffer.from(await answer.arrayBuffer()));
+    } catch (err) {
+      console.error('[loar-npc]', err);
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    }
+  });
+  return server.listen(port);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const env = process.env;
+  const [modelId, voiceId] = (env.LOAR_VOICE ?? '').split(/:(.*)/);
+  const port = Number(env.PORT ?? 8787);
+  try {
+    serve(
+      createRelay({
+        apiKey: env.LOAR_API_KEY,
+        universe: env.LOAR_UNIVERSE,
+        characters: (env.LOAR_CHARACTERS ?? '').split(',').filter(Boolean),
+        storyPoint: env.LOAR_STORY_POINT || undefined,
+        voice: modelId && voiceId ? { modelId, voiceId } : undefined,
+        speak: env.LOAR_SPEAK !== '0',
+        allowOrigin: env.ALLOW_ORIGIN || undefined,
+        baseUrl: env.LOAR_API_URL || undefined,
+      }),
+      port
+    );
+    console.log(`LOAR NPC relay on http://localhost:${port}`);
+  } catch (err) {
+    console.error(`${err.message}. Set LOAR_API_KEY, LOAR_UNIVERSE and LOAR_CHARACTERS.`);
+    process.exitCode = 1;
+  }
+}

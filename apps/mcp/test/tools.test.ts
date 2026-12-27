@@ -23,7 +23,7 @@ function findTool(name: string): ToolDefinition {
 describe('MCP tools', () => {
   it('registers expected tools', () => {
     const names = ALL_TOOLS.map((t) => t.name);
-    expect(ALL_TOOLS).toHaveLength(75);
+    expect(ALL_TOOLS).toHaveLength(80);
     expect(names).toEqual(
       expect.arrayContaining([
         'loar_create_entity',
@@ -61,6 +61,57 @@ describe('MCP tools', () => {
     expect(client.mutate).toHaveBeenCalledWith('universeApi.createWebhook', hook);
     await findTool('loar_universe_list_webhooks').handler(client as any, { universeId: 'u1' });
     expect(client.query).toHaveBeenCalledWith('universeApi.listWebhooks', { universeId: 'u1' });
+  });
+
+  it('npc setup says what is missing and never leaks a key into the game', async () => {
+    const client = createClient();
+    client.query.mockImplementation(async (path: string) =>
+      path === 'universeApi.npcStatus'
+        ? {
+            character: { id: 'ent_a', name: 'Ari' },
+            ready: false,
+            blockers: [{ reason: 'TERMS_NOT_ACCEPTED', message: 'Accept the terms' }],
+            voice: null,
+            storyPoints: [],
+          }
+        : { assets: null }
+    );
+    const args = { universeId: 'u1', characterId: 'ent_a', engine: 'unity' };
+    const result = (await findTool('loar_npc_setup').handler(client as any, args)) as any;
+    expect(result.blockers[0].fix).toContain('loar_universe_accept_terms');
+    expect(result.model).toBeNull();
+    expect(result.voiceNote).toContain('LOAR_VOICE');
+    expect(result.steps.join(' ')).toContain('LoarNpc.cs');
+    expect(result.steps[0]).toContain('Never put a LOAR API key in the game');
+  });
+
+  it('npc tools call the routes that exist, and voices drop unusable models', async () => {
+    const client = createClient();
+    const line = { universeId: 'u1', characterId: 'a', message: 'Hi' };
+    await findTool('loar_npc_talk').handler(client as any, line);
+    expect(client.mutate).toHaveBeenLastCalledWith('universeApi.npcDialogue', line);
+    await findTool('loar_npc_set_voice').handler(client as any, {
+      universeId: 'u1',
+      characterId: 'a',
+      modelId: 'm',
+      voiceId: 'v',
+    });
+    expect(client.mutate).toHaveBeenLastCalledWith('showrunner.setVoice', {
+      universeId: 'u1',
+      characterId: 'a',
+      voice: { modelId: 'm', voiceId: 'v' },
+    });
+    const model = (id: string, usableByMe: boolean) => ({
+      id,
+      displayName: id,
+      usableByMe,
+      unusableReason: usableByMe ? null : 'Add a key',
+      voices: [{ id: 'v', name: 'V' }],
+    });
+    client.query.mockResolvedValue([model('yes', true), model('no', false)]);
+    const voices = (await findTool('loar_npc_voices').handler(client as any, {})) as any;
+    expect(voices.usable.map((m: any) => m.modelId)).toEqual(['yes']);
+    expect(voices.needsKey).toEqual([{ modelId: 'no', name: 'no', reason: 'Add a key' }]);
   });
 
   it('every tool has annotations and array schemas carry items', () => {

@@ -10,6 +10,7 @@ import {
 } from '../../services/video-models';
 import type { VideoModelConfig } from '../../services/video-models/types';
 import { isKnownProvider } from '../../services/provider-keys';
+import type { ShotCheck } from './shot-check';
 
 const QUALITY_ORDER = ['draft', 'standard', 'premium'];
 
@@ -24,6 +25,8 @@ export interface ClipResult {
   retryAttempt?: number;
   retryStatus?: 'retrying' | 'backing_off' | 'awaiting_intervention' | 'skipped' | null;
   retryAt?: string;
+  /** Set when the showrunner checks this scene's shot. */
+  shotCheck?: ShotCheck | null;
 }
 
 /**
