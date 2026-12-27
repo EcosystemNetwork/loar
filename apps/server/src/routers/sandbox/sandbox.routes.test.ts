@@ -59,6 +59,41 @@ async function createUniverse(creator: string) {
   return id;
 }
 
+describe('one content record per generation', () => {
+  it.each(['gallery first', 'draft first'])(
+    'the gallery publish and the draft save share a record (%s)',
+    async (order) => {
+      const { publishToGallery } = await import('../../lib/gallery-publish');
+      const url = `https://media.loar.fun/${rand()}.png`;
+      const publish = () =>
+        publishToGallery({
+          creatorUid: ME.uid,
+          mediaUrl: url,
+          thumbnailUrl: url,
+          mediaType: 'ai-image',
+          title: 'gen',
+          description: 'gen',
+          generationId: 'g1',
+          generationModel: 'comfy-flux',
+        });
+      const save = async () =>
+        (await caller()).saveDraft({ title: 't', prompt: 'p', imageUrl: url, kind: 'image' });
+
+      if (order === 'gallery first') {
+        await publish();
+        await save();
+      } else {
+        await save();
+        await publish();
+      }
+
+      const docs = await myContent();
+      expect(docs).toHaveLength(1);
+      expect(docs[0].data()).toMatchObject({ mediaUrl: url, generationId: 'g1' });
+    }
+  );
+});
+
 describe('saveDraft media selection', () => {
   it('mirrors an audio draft into content with the audio url', async () => {
     const c = await caller();

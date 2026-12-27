@@ -11,6 +11,7 @@ import { useWalletAuth } from '@/lib/wallet-auth';
 import { trpcClient } from '@/utils/trpc';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { GenerationHistory } from '@/components/GenerationHistory';
 import { ShareControls } from '@/components/gpu/ShareControls';
 import { SharedGpuSection } from '@/components/gpu/SharedGpuSection';
 import { GPU_APP_VERSION, GPU_WINDOWS_URL } from '@/lib/gpu-download';
@@ -118,6 +119,11 @@ function ComputePage() {
             </CardContent>
           </Card>
         ))}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Your GPU clips</h2>
+        <GenerationHistory ownGpuOnly />
       </section>
 
       <section className="space-y-2 text-sm">
