@@ -10,10 +10,11 @@
 # any other diff, and an operator can run the same script manually for
 # disaster recovery.
 #
-# Called from .github/workflows/deploy.yml via:
-#   ssh $SSH_USER@$SSH_HOST 'cd $WORK_DIR && ./scripts/deploy-server.sh'
+# For self-hosted Docker only. The deploy.yml workflow that called this is
+# gone and production runs on Railway (docs/deployment.md), so run it by hand
+# from the repo folder on the server.
 #
-# Preconditions (set by CI env):
+# Preconditions:
 #   - cwd is the deploy checkout (a git working tree tracking origin/main).
 #   - docker-compose.prod.yml + scripts/smoke-test.sh + scripts/rollback.sh
 #     are present (checked in at repo root).
