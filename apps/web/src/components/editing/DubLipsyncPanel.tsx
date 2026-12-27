@@ -157,6 +157,8 @@ export function DubLipsyncPanel({
     onError: (err: unknown) => toast.error(err instanceof Error ? err.message : 'Lipsync failed'),
   });
 
+  const activeDub = dubTracks.find((t) => t.langCode === activeDubLang);
+
   function toggleLang(code: LangCode) {
     setSelectedLangs((prev) =>
       prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
@@ -259,6 +261,16 @@ export function DubLipsyncPanel({
       {/* E3: lipsync action */}
       {activeDubLang && (
         <div>
+          {activeDub?.outputVideoUrl && (
+            <Button
+              variant="outline"
+              className="w-full mb-2"
+              onClick={() => onVideoReplaced(activeDub.outputVideoUrl!)}
+            >
+              <Check className="w-3 h-3 mr-1.5" />
+              Use dubbed video as is
+            </Button>
+          )}
           <Button
             className="w-full"
             onClick={() => lipsyncMutation.mutate()}

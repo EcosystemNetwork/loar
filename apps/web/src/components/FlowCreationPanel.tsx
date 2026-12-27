@@ -200,6 +200,14 @@ export function FlowCreationPanel({
   // Image source selection: 'last-frame' or 'create-frame'
   const [imageSource, setImageSource] = useState<'last-frame' | 'create-frame'>('create-frame');
 
+  // A frame can arrive from outside this panel (AI tools → "Animate as next
+  // scene"). Text mode would hide it, so switch to the mode that uses it.
+  useEffect(() => {
+    if (!generatedImageUrl || generationMode !== 'text-to-video') return;
+    setImageSource('create-frame');
+    setGenerationMode('image-to-video');
+  }, [generatedImageUrl, generationMode]);
+
   // Local state for image-to-video character selection (1-2 characters max)
   // Use external state if provided, otherwise use local state
   const [internalSelectedImageCharacters, setInternalSelectedImageCharacters] = useState<string[]>(

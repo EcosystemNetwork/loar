@@ -14,6 +14,7 @@ import {
   Sparkles,
   Tag,
   Trash2,
+  Wand2,
   ExternalLink,
   Hash,
   Plus,
@@ -43,6 +44,7 @@ interface NodeContextMenuProps {
   isSwapping: boolean;
   onClose: () => void;
   onEdit: (eventId: string) => void;
+  onOpenTools: (eventId: string) => void;
   onDuplicate: (nodeId: string) => void;
   onBranch: (nodeId: string) => void;
   onToggleCanon: (nodeId: string) => void;
@@ -107,6 +109,7 @@ function NodeContextMenuImpl({
   isSwapping,
   onClose,
   onEdit,
+  onOpenTools,
   onDuplicate,
   onBranch,
   onToggleCanon,
@@ -188,6 +191,15 @@ function NodeContextMenuImpl({
           shortcut="E"
           onClick={() => {
             onEdit(eventId);
+            onClose();
+          }}
+        />
+        <MenuItem
+          icon={<Wand2 className="h-3.5 w-3.5" />}
+          label="AI Tools"
+          shortcut="T"
+          onClick={() => {
+            onOpenTools(eventId);
             onClose();
           }}
         />

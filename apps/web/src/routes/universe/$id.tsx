@@ -55,6 +55,7 @@ import {
   ExternalLink,
   Mic,
   Plus,
+  Wand2,
 } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import { MusicGenerationPanel } from '@/components/MusicGenerationPanel';
@@ -157,6 +158,10 @@ import { NodeFilterBar } from '@/components/flow/NodeFilterBar';
 import { BulkOperationsToolbar } from '@/components/flow/BulkOperationsToolbar';
 import { NodeContextMenu } from '@/components/flow/NodeContextMenu';
 import { ShortcutsHelpDialog } from '@/components/flow/ShortcutsHelpDialog';
+import { SceneToolsPanel, type SceneToolResult } from '@/components/flow/SceneToolsPanel';
+import { CommandPalette } from '@/components/flow/CommandPalette';
+import { buildPageCommands, type EditorCommand } from '@/lib/editorCommands';
+import { replaceSceneVideo } from '@/lib/sceneVersions';
 import { NodeArcOverlay } from '@/components/flow/NodeArcOverlay';
 import { NodeCountChip } from '@/components/flow/NodeCountChip';
 import { EpisodeBuilder } from '@/components/episodes/EpisodeBuilder';
@@ -528,6 +533,10 @@ function UniverseTimelineEditorInner() {
   // Node Management state
   const [showOutlinePanel, setShowOutlinePanel] = useState(false);
   const [showVoiceDirector, setShowVoiceDirector] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  // AI tools stay on the scene they were opened for, whatever is selected since.
+  const [toolsEventId, setToolsEventId] = useState<string | null>(null);
+  const [toolResults, setToolResults] = useState<SceneToolResult[]>([]);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({
     visible: false,
     x: 0,
@@ -1580,6 +1589,15 @@ function UniverseTimelineEditorInner() {
     setShowVideoDialog(true);
   }, []);
 
+  // Open the AI tools dock on a scene, in place of the other right-hand panels.
+  const openSceneTools = useCallback((eventId: string | undefined) => {
+    if (!eventId) return;
+    setToolsEventId(eventId);
+    setShowGovernanceSidebar(false);
+    setShowCreatorsRoom(false);
+    setShowCastManager(false);
+  }, []);
+
   // Toolbar / hotkey entry point for "add a node". Continues after the single
   // selected scene when there is one, otherwise after the last scene (or starts
   // the timeline on an empty canvas) — handleCreateEvent falls back to that.
@@ -1872,6 +1890,7 @@ function UniverseTimelineEditorInner() {
             videoRemoved: undefined,
             videoVersions: versions,
             currentVersionIndex: -1, // -1 = latest
+            createdAt: eventData.createdAt ?? eventData.timestamp,
             timestamp: Date.now(),
           };
           setStoredEvents(eventsData);
@@ -2376,6 +2395,21 @@ function UniverseTimelineEditorInner() {
         return;
       }
 
+      // / — all tools
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setShowCommandPalette(true);
+        return;
+      }
+
+      // T — AI tools for the selected scene
+      if (e.key === 't' && !e.metaKey && !e.ctrlKey && selectedNodeIds.size === 1) {
+        e.preventDefault();
+        const nodeId = [...selectedNodeIds][0];
+        openSceneTools(nodesRef.current.find((n) => n.id === nodeId)?.data.eventId);
+        return;
+      }
+
       // O — toggle outline panel
       if (e.key === 'o' && !e.metaKey && !e.ctrlKey) {
         setShowOutlinePanel((v) => !v);
@@ -2495,6 +2529,7 @@ function UniverseTimelineEditorInner() {
     handleDuplicateSelected,
     handleToggleCanon,
     handleEditScene,
+    openSceneTools,
     handleAddSceneFromToolbar,
     handleDeleteSelected,
     selectedNodeIds,
@@ -2520,6 +2555,97 @@ function UniverseTimelineEditorInner() {
     setEditVideoPreview(URL.createObjectURL(file));
     setEditVideoUrl(''); // Clear URL input when file is selected
   }, []);
+
+  // Give a scene a new video: the old clip becomes a version, and both the
+  // stored event and the canvas node are updated.
+  const applySceneVideo = useCallback(
+    (eventId: string, newVideoUrl: string, opts: { model?: string; resetTrim?: boolean } = {}) => {
+      const isTarget = (n: any) =>
+        n.data.eventId === eventId || n.data.blockchainNodeId?.toString() === eventId;
+      const eventsData = getStoredEvents();
+      const next = replaceSceneVideo({
+        eventId,
+        existing: eventsData[eventId],
+        newVideoUrl,
+        currentVideoUrl: nodesRef.current.find(isTarget)?.data.videoUrl,
+        ...opts,
+      });
+      eventsData[eventId] = next;
+      setStoredEvents(eventsData);
+
+      const videoVersions = next.videoVersions.map((v) => ({
+        videoUrl: v.videoUrl,
+        versionNumber: v.versionNumber,
+        generatedAt: v.generatedAt,
+        model: v.model,
+      }));
+      setNodes((nds: any) =>
+        nds.map((node: any) =>
+          isTarget(node)
+            ? {
+                ...node,
+                data: {
+                  ...node.data,
+                  videoUrl: newVideoUrl,
+                  videoVersions: videoVersions.length > 0 ? videoVersions : undefined,
+                  currentVersionIndex: -1,
+                  ...(opts.resetTrim ? { trimStart: undefined, trimEnd: undefined } : {}),
+                },
+              }
+            : node
+        )
+      );
+    },
+    [getStoredEvents, setStoredEvents, setNodes]
+  );
+
+  // ── AI tools ──────────────────────────────────────────────────────
+
+  const showSceneTools =
+    !!toolsEventId && !showGovernanceSidebar && !showCreatorsRoom && !showCastManager;
+  const visibleToolsEventIdRef = useRef<string | null>(null);
+  visibleToolsEventIdRef.current = showSceneTools ? toolsEventId : null;
+
+  const handleToolResult = useCallback(
+    (result: Omit<SceneToolResult, 'id'>) => {
+      const full = { ...result, id: crypto.randomUUID() };
+      setToolResults((prev) => [full, ...prev]);
+      // The panel may have been closed, covered or moved to another scene meanwhile.
+      if (visibleToolsEventIdRef.current !== result.eventId) {
+        toast.success(`${result.label} is ready`, {
+          action: { label: 'Show', onClick: () => openSceneTools(result.eventId) },
+        });
+      }
+    },
+    [openSceneTools]
+  );
+
+  const dismissToolResult = useCallback((resultId: string) => {
+    setToolResults((prev) => prev.filter((r) => r.id !== resultId));
+  }, []);
+
+  const handleToolReplaceVideo = useCallback(
+    (result: SceneToolResult) => {
+      applySceneVideo(result.eventId, result.url, { model: result.label, resetTrim: true });
+      dismissToolResult(result.id);
+      toast.success('Scene video replaced', {
+        description: 'The previous video is still in this scene’s versions.',
+      });
+    },
+    [applySceneVideo, dismissToolResult]
+  );
+
+  // Hand the result to the create panel, so the new scene gets a title and
+  // goes through the same save path as any other scene.
+  const handleToolAddAsNextScene = useCallback(
+    (result: SceneToolResult) => {
+      handleAddEvent('after', result.eventId);
+      if (result.kind === 'video') setGeneratedVideoUrl(result.url);
+      else setGeneratedImageUrl(result.url);
+      setShowVideoStep(true);
+    },
+    [handleAddEvent]
+  );
 
   // Save edited video — upload file if needed, then update localStorage + node
   const handleSaveEditVideo = useCallback(async () => {
@@ -2571,72 +2697,7 @@ function UniverseTimelineEditorInner() {
       return;
     }
 
-    // Update localStorage — save old video as a version if it exists
-    const eventsData = getStoredEvents();
-    const existingEvent = eventsData[editingEventId];
-
-    if (existingEvent) {
-      // If there's an existing video URL and it's different, save as version
-      const oldVideoUrl = existingEvent.latestVideoUrl || existingEvent.videoUrl;
-      if (oldVideoUrl && oldVideoUrl !== finalUrl) {
-        const versions = existingEvent.videoVersions || [];
-        versions.push({
-          videoUrl: oldVideoUrl,
-          generatedAt: existingEvent.timestamp || Date.now(),
-          model: existingEvent.videoModel || 'manual',
-          prompt: existingEvent.videoPrompt || existingEvent.description || '',
-          duration: existingEvent.videoDuration || 0,
-          aspectRatio: existingEvent.videoRatio || '16:9',
-          negativePrompt: existingEvent.negativePrompt || '',
-          imageUrl: existingEvent.imageUrl || null,
-          versionNumber: versions.length + 1,
-        });
-        existingEvent.videoVersions = versions;
-      }
-      existingEvent.videoUrl = finalUrl;
-      existingEvent.latestVideoUrl = finalUrl;
-      delete existingEvent.videoRemoved;
-      existingEvent.currentVersionIndex = -1;
-      eventsData[editingEventId] = existingEvent;
-    } else {
-      eventsData[editingEventId] = {
-        eventId: editingEventId,
-        videoUrl: finalUrl,
-        latestVideoUrl: finalUrl,
-        currentVersionIndex: -1,
-        timestamp: Date.now(),
-      };
-    }
-    setStoredEvents(eventsData);
-
-    // Build version data for the node
-    const versions = eventsData[editingEventId]?.videoVersions || [];
-    const versionData = versions.map((v: any) => ({
-      videoUrl: v.videoUrl,
-      versionNumber: v.versionNumber,
-      generatedAt: v.generatedAt,
-      model: v.model,
-    }));
-
-    // Update the node in the flow
-    setNodes((nds: any) =>
-      nds.map((node: any) => {
-        const nodeEventId = node.data.eventId;
-        const nodeBlockchainId = node.data.blockchainNodeId?.toString();
-        if (nodeEventId === editingEventId || nodeBlockchainId === editingEventId) {
-          return {
-            ...node,
-            data: {
-              ...node.data,
-              videoUrl: finalUrl,
-              videoVersions: versionData.length > 0 ? versionData : undefined,
-              currentVersionIndex: -1,
-            },
-          };
-        }
-        return node;
-      })
-    );
+    applySceneVideo(editingEventId, finalUrl);
 
     // Close dialog
     setEditVideoDialogOpen(false);
@@ -2644,7 +2705,7 @@ function UniverseTimelineEditorInner() {
     setEditVideoUrl('');
     setEditVideoFile(null);
     setEditVideoPreview(null);
-  }, [editingEventId, editVideoUrl, editVideoFile, getStoredEvents, setStoredEvents, setNodes]);
+  }, [editingEventId, editVideoUrl, editVideoFile, applySceneVideo]);
 
   // Remove video from a node without deleting the node itself
   const handleRemoveVideo = useCallback(() => {
@@ -3422,6 +3483,253 @@ function UniverseTimelineEditorInner() {
     );
   }
 
+  const toolsNode = toolsEventId
+    ? nodes.find((n) => n.data.eventId === toolsEventId && n.data.nodeType === 'scene')
+    : undefined;
+
+  // Everything the editor can do, for the command palette. Only built while
+  // the palette is open.
+  const buildCommands = (): EditorCommand[] => {
+    const only = selectedNodeIds.size === 1 ? [...selectedNodeIds][0] : null;
+    const scene = only ? nodes.find((n) => n.id === only) : undefined;
+    const eventId = scene?.data.eventId;
+    const needsOne = eventId ? undefined : 'Select one scene';
+    const needsAny = selectedNodeIds.size > 0 ? undefined : 'Select a scene';
+    const needsVideo = selectedClips.length > 0 ? undefined : 'Select a scene with video';
+
+    const sceneCommands: EditorCommand[] = [
+      {
+        id: 'scene:tools',
+        label: 'AI tools for this scene',
+        group: 'Selected scene',
+        keywords:
+          'restyle extend slow-mo interpolate upscale remove background relight inpaint outpaint dub lipsync talk captions subtitles translate',
+        shortcut: 'T',
+        disabledReason: needsOne,
+        run: () => openSceneTools(eventId),
+      },
+      {
+        id: 'scene:edit',
+        label: 'Change or trim video',
+        group: 'Selected scene',
+        keywords: 'edit upload replace cut',
+        shortcut: 'E',
+        disabledReason: needsOne,
+        run: () => handleEditScene(eventId!),
+      },
+      {
+        id: 'scene:regenerate',
+        label: 'Regenerate video',
+        group: 'Selected scene',
+        keywords: 'redo again',
+        disabledReason: needsOne ?? (regeneratingEventId ? 'Already regenerating' : undefined),
+        run: () => void handleRegenerateScene(eventId!),
+      },
+      {
+        id: 'scene:branch',
+        label: 'Branch from this scene',
+        group: 'Selected scene',
+        keywords: 'alternate story fork',
+        disabledReason: needsOne,
+        run: () => handleAddEvent('branch', eventId),
+      },
+      {
+        id: 'scene:page',
+        label: 'Open scene page',
+        group: 'Selected scene',
+        keywords: 'event details segments',
+        disabledReason: needsOne,
+        run: () => scene && openSelectedNodeEventPage(scene),
+      },
+      {
+        id: 'scene:play',
+        label: 'Play selected scenes',
+        group: 'Selected scene',
+        keywords: 'watch preview',
+        disabledReason: needsVideo,
+        run: handlePlaySelected,
+      },
+      {
+        id: 'scene:audio',
+        label: 'Add music, sound effects or lip sync',
+        group: 'Selected scene',
+        keywords: 'sfx audio score',
+        disabledReason: needsVideo,
+        run: () => setShowAudioToolbar(true),
+      },
+      {
+        id: 'scene:episode',
+        label: 'Build an episode from selected scenes',
+        group: 'Selected scene',
+        keywords: 'export assemble',
+        disabledReason: needsVideo,
+        run: () => setShowEpisodeBuilder(true),
+      },
+      {
+        id: 'scene:duplicate',
+        label: 'Duplicate selected',
+        group: 'Selected scene',
+        keywords: 'copy',
+        shortcut: 'D',
+        disabledReason: needsAny,
+        run: handleDuplicateSelected,
+      },
+      {
+        id: 'scene:canon',
+        label: 'Toggle canon on selected',
+        group: 'Selected scene',
+        keywords: 'official',
+        shortcut: 'C',
+        disabledReason: needsAny,
+        run: handleToggleCanon,
+      },
+    ];
+
+    const otherCommands: EditorCommand[] = [
+      {
+        id: 'create:scene',
+        label: 'New scene',
+        group: 'Create',
+        keywords: 'add node generate video',
+        shortcut: 'N',
+        run: handleAddSceneFromToolbar,
+      },
+      {
+        id: 'create:script',
+        label: 'Episode from a script',
+        group: 'Create',
+        keywords: 'write generate screenplay',
+        run: () => setShowScriptToEpisode(true),
+      },
+
+      {
+        id: 'panel:cast',
+        label: 'Cast',
+        group: 'Panels',
+        keywords: 'characters consistency actors',
+        run: () => setShowCastManager(true),
+      },
+      {
+        id: 'panel:voice',
+        label: 'Voice director',
+        group: 'Panels',
+        keywords: 'dialogue speech',
+        run: () => setShowVoiceDirector(true),
+      },
+      {
+        id: 'panel:music',
+        label: 'Music studio',
+        group: 'Panels',
+        keywords: 'soundtrack score',
+        run: () => setShowMusicStudio(true),
+      },
+      {
+        id: 'panel:generations',
+        label: 'Past generations',
+        group: 'Panels',
+        keywords: 'library history videos',
+        run: () => setShowGenerationsPanel(true),
+      },
+      {
+        id: 'panel:episodes',
+        label: 'Saved episodes',
+        group: 'Panels',
+        keywords: 'export browse',
+        run: () => setShowEpisodeList(true),
+      },
+      {
+        id: 'panel:outline',
+        label: 'Scene outline',
+        group: 'Panels',
+        keywords: 'list tree',
+        shortcut: 'O',
+        run: () => setShowOutlinePanel(true),
+      },
+      {
+        id: 'panel:room',
+        label: "Creator's room",
+        group: 'Panels',
+        keywords: 'private section',
+        run: () => {
+          setShowGovernanceSidebar(false);
+          setShowCreatorsRoom(true);
+        },
+      },
+
+      {
+        id: 'canvas:search',
+        label: 'Search & filter scenes',
+        group: 'Canvas',
+        keywords: 'find arc canon',
+        shortcut: 'Ctrl+K',
+        run: () => setShowSearch(true),
+      },
+      {
+        id: 'canvas:layout',
+        label: 'Auto-arrange scenes',
+        group: 'Canvas',
+        keywords: 'layout tidy align',
+        run: handleAutoLayout,
+      },
+      {
+        id: 'canvas:fit',
+        label: 'Fit to view',
+        group: 'Canvas',
+        keywords: 'zoom center',
+        shortcut: 'F',
+        run: fitSelectionOrAll,
+      },
+      {
+        id: 'canvas:all',
+        label: 'Select all scenes',
+        group: 'Canvas',
+        shortcut: 'Ctrl+A',
+        run: handleSelectAll,
+      },
+      {
+        id: 'canvas:undo',
+        label: 'Undo',
+        group: 'Canvas',
+        shortcut: 'Ctrl+Z',
+        disabledReason: canUndo ? undefined : 'Nothing to undo',
+        run: handleUndo,
+      },
+      {
+        id: 'canvas:redo',
+        label: 'Redo',
+        group: 'Canvas',
+        shortcut: 'Ctrl+Shift+Z',
+        disabledReason: canRedo ? undefined : 'Nothing to redo',
+        run: handleRedo,
+      },
+      {
+        id: 'canvas:refresh',
+        label: 'Refresh timeline',
+        group: 'Canvas',
+        keywords: 'reload sync',
+        run: () => void handleRefreshTimeline(),
+      },
+      {
+        id: 'canvas:shortcuts',
+        label: 'Keyboard shortcuts',
+        group: 'Canvas',
+        keywords: 'help keys',
+        shortcut: '?',
+        run: () => setShowShortcutsHelp(true),
+      },
+
+      ...buildPageCommands(id, {
+        hasAddress: isBlockchainUniverse,
+        isOnChain: isOnChain === true,
+      }),
+    ];
+
+    // With nothing selected, don't open on a screenful of unavailable actions.
+    return selectedNodeIds.size > 0
+      ? [...sceneCommands, ...otherCommands]
+      : [...otherCommands, ...sceneCommands];
+  };
+
   return (
     <div className="flex h-[calc(100svh-57px)] bg-background overflow-hidden">
       {/* Left Sidebar Component */}
@@ -3898,6 +4206,14 @@ function UniverseTimelineEditorInner() {
                   <Plus className="h-4 w-4" />
                   Add node
                 </button>
+                <button
+                  onClick={() => setShowCommandPalette(true)}
+                  className="mt-2 flex items-center gap-1.5 px-3 py-1.5 bg-card/80 backdrop-blur-sm border border-border rounded-lg text-foreground/80 hover:bg-violet-500/10 hover:text-violet-300 transition-colors text-sm"
+                  title="Search everything you can do here (/)"
+                >
+                  <Wand2 className="h-4 w-4" />
+                  All tools
+                </button>
               </Panel>
 
               <Panel position="top-right" className="max-w-[calc(100%-9rem)]">
@@ -4157,6 +4473,9 @@ function UniverseTimelineEditorInner() {
                     onShowAudioToolbar={() => setShowAudioToolbar(true)}
                     onBuildEpisode={() => setShowEpisodeBuilder(true)}
                     onScriptToEpisode={() => setShowScriptToEpisode(true)}
+                    onOpenTools={() =>
+                      openSceneTools(nodes.find((n) => selectedNodeIds.has(n.id))?.data.eventId)
+                    }
                   />
                 </Panel>
               )}
@@ -4193,6 +4512,7 @@ function UniverseTimelineEditorInner() {
               isSwapping={isSwapping}
               onClose={() => setContextMenu((c) => ({ ...c, visible: false }))}
               onEdit={handleEditScene}
+              onOpenTools={openSceneTools}
               onDuplicate={handleDuplicateSingle}
               onBranch={(eventId) => handleAddEvent('branch', eventId)}
               onToggleCanon={handleToggleCanonSingle}
@@ -4390,7 +4710,8 @@ function UniverseTimelineEditorInner() {
           selectedNode.data.nodeType === 'scene' &&
           !showGovernanceSidebar &&
           !showCreatorsRoom &&
-          !showCastManager && (
+          !showCastManager &&
+          !toolsEventId && (
             <div className="w-[320px] border-l border-border bg-background overflow-hidden flex flex-col shrink-0">
               {/* Identity row */}
               <div className="flex items-center justify-between px-3 py-2 border-b border-border">
@@ -4444,6 +4765,16 @@ function UniverseTimelineEditorInner() {
                     }`}
                   />
                   Regenerate
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => openSceneTools(selectedNode.data.eventId)}
+                  className="h-7 px-2 text-xs text-foreground/80 hover:text-foreground gap-1.5"
+                  title="Restyle, extend, dub, relight and more (T)"
+                >
+                  <Wand2 className="h-3.5 w-3.5" />
+                  AI tools
                 </Button>
                 <div className="flex-1" />
                 <Button
@@ -4500,6 +4831,25 @@ function UniverseTimelineEditorInner() {
               </div>
             </div>
           )}
+
+        {/* AI tools — finishing tools for one scene */}
+        {showSceneTools && (
+          <SceneToolsPanel
+            key={toolsEventId}
+            universeId={id}
+            eventId={toolsEventId}
+            title={toolsNode ? nodeDisplayTitle(toolsNode) : `Event ${toolsEventId}`}
+            videoUrl={toolsNode?.data.videoUrl ?? null}
+            sceneImageUrl={getStoredEvents()[toolsEventId]?.imageUrl ?? null}
+            results={toolResults.filter((r) => r.eventId === toolsEventId)}
+            generationEnabled={generationEnabled}
+            onResult={handleToolResult}
+            onReplaceVideo={handleToolReplaceVideo}
+            onAddAsNextScene={handleToolAddAsNextScene}
+            onDismissResult={dismissToolResult}
+            onClose={() => setToolsEventId(null)}
+          />
+        )}
 
         {/* Cast Manager Sidebar (Feature 3) */}
         <CastManager
@@ -4923,6 +5273,12 @@ function UniverseTimelineEditorInner() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <CommandPalette
+        open={showCommandPalette}
+        onOpenChange={setShowCommandPalette}
+        commands={showCommandPalette ? buildCommands() : []}
+      />
 
       {/* Selection Playlist Player */}
       {showSelectionPlayer && selectionVideos.length > 0 && (

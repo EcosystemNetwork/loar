@@ -24,6 +24,7 @@ function setup(overrides: Partial<React.ComponentProps<typeof BulkOperationsTool
     onShowAudioToolbar: vi.fn(),
     onBuildEpisode: vi.fn(),
     onScriptToEpisode: vi.fn(),
+    onOpenTools: vi.fn(),
   };
   const props: React.ComponentProps<typeof BulkOperationsToolbar> = {
     selectedNodeIds: new Set(['a', 'b']),
@@ -51,6 +52,7 @@ describe('BulkOperationsToolbar', () => {
         selectedClipsCount={0}
         canSwapSelected={false}
         isSwapping={false}
+        onOpenTools={vi.fn()}
         onPlaySelected={vi.fn()}
         onDuplicateSelected={vi.fn()}
         onDeleteSelected={vi.fn()}
@@ -122,6 +124,7 @@ describe('BulkOperationsToolbar', () => {
           onShowAudioToolbar: vi.fn(),
           onBuildEpisode: vi.fn(),
           onScriptToEpisode: vi.fn(),
+          onOpenTools: vi.fn(),
         } as React.ComponentProps<typeof BulkOperationsToolbar>)}
       />
     );
