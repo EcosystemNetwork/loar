@@ -20,7 +20,7 @@
 
 <!-- readme-reviewed: 1d2ca1286af3 -->
 
-> **Last updated:** December 26, 2026 | **Status:** Testnet Alpha. LOAR is a **multi-modal AI creation suite** — video, image, audio, 3D, and language models (230+ models, 14 providers) — wrapped in an on-chain ownership, governance, and revenue layer. The protocol's canonical rights/revenue layer runs on **Ethereum Sepolia** today (contracts live + verified; Mainnet wired for swaps/auth), with a parallel **Solana devnet** stack live for wallet provisioning, universe creation, and a custodial bridge (token launchpad still EVM-only). Chain details: [Smart Contracts](#smart-contracts-sepolia) · [multi-chain status](#-multi-chain-status--solana-live-base-not-yet).
+> **Last updated:** December 26, 2026 | **Status:** Testnet Alpha. LOAR is a **multi-modal AI creation suite** — video, image, audio, 3D, and language models (230+ models, 15 providers) — wrapped in an on-chain ownership, governance, and revenue layer. The protocol's canonical rights/revenue layer runs on **Ethereum Sepolia** today (contracts live + verified; Mainnet wired for swaps/auth), with a parallel **Solana devnet** stack live for wallet provisioning, universe creation, and a custodial bridge (token launchpad still EVM-only). Chain details: [Smart Contracts](#smart-contracts-sepolia) · [multi-chain status](#-multi-chain-status--solana-live-base-not-yet).
 
 ---
 
@@ -47,7 +47,7 @@ LOAR is a platform where creators build cinematic universes with a **full multi-
 - **3D** — Meshy 4/5/6 (text/image-to-3D, auto-rig, animation), Tripo3D
 - **Language** — Gemini 2.5, Claude, GPT-4o-mini, GLM (wiki, lore, storyline, agents, VLM continuity)
 
-**Smart Auto** routes each generation across **230+ models from 14 providers** by quality / speed / cost, with deterministic fallback and a manual model dropdown on every form. No single model is the default — see the full [AI Models](#ai-models) catalog.
+**Smart Auto** routes each generation across **230+ models from 15 providers** by quality / speed / cost, with deterministic fallback and a manual model dropdown on every form. No single model is the default — see the full [AI Models](#ai-models) catalog.
 
 On top of that: deploy each universe as a smart contract, build branching narratives, and wire up multiple revenue streams — all governed by token holders.
 
@@ -79,7 +79,7 @@ LOAR uses a **hybrid architecture** by design. Here's what lives where and why:
 
 ## AI Models
 
-LOAR routes **230+ models from 14 providers** — fal AI (the bulk), Google, OpenAI, ByteDance, ElevenLabs, Deepgram, Groq, AssemblyAI, Z.AI (BYOK), MiniMax, Pollo, Meshy, Tripo3D, SambaNova — spanning video, image, audio, 3D, editing, and language. Creators can also run some models free on [their own GPU](docs/own-gpu.md). The counts cover models that are switched on in the registries; the tables below list the main families. **Smart Auto** picks a model per generation by quality / speed / cost preference with deterministic fallback; every generation form also exposes a manual model dropdown. BYOK models appear once the user adds their own provider key at [/settings/api-keys](apps/web/src/routes/settings.api-keys.tsx).
+LOAR routes **230+ models from 15 providers** — fal AI (the bulk), Google, OpenAI, ByteDance, ElevenLabs, Deepgram, Cartesia, Groq, AssemblyAI, Z.AI (BYOK), MiniMax, Pollo, Meshy, Tripo3D, SambaNova — spanning video, image, audio, 3D, editing, and language. Creators can also run some models free on [their own GPU](docs/own-gpu.md). The counts cover models that are switched on in the registries; the tables below list the main families. **Smart Auto** picks a model per generation by quality / speed / cost preference with deterministic fallback; every generation form also exposes a manual model dropdown. BYOK models appear once the user adds their own provider key at [/settings/api-keys](apps/web/src/routes/settings.api-keys.tsx).
 
 Full call-site inventory: [docs/ai-models.md](docs/ai-models.md). Per-model USD cost, fiat / $LOAR price, and credit cost: [docs/pricing.md](docs/pricing.md).
 
@@ -120,15 +120,16 @@ Full call-site inventory: [docs/ai-models.md](docs/ai-models.md). Per-model USD 
 
 ### Audio
 
-| Model                             | Provider          | Purpose                                              |
-| --------------------------------- | ----------------- | ---------------------------------------------------- |
-| **stable-audio**                  | Stability via fal | Episode theme / ambient music                        |
-| **MusicGen Large + Stereo Large** | Meta via fal      | Long-form music generation                           |
-| **ElevenLabs voices**             | ElevenLabs        | Dialogue, voice cloning (IVC), voice design, dubbing |
-| **Deepgram Aura-2 / Nova-3**      | Deepgram          | Default Standard voice (TTS) and default captions    |
-| **Kokoro TTS**                    | Kokoro via fal    | Cheap, consistent character voice samples            |
-| **seed-tts-1.0**                  | ByteDance         | Alternate TTS path                                   |
-| **Whisper**                       | OpenAI via fal    | Alternate caption transcription (SRT / VTT)          |
+| Model                             | Provider          | Purpose                                                             |
+| --------------------------------- | ----------------- | ------------------------------------------------------------------- |
+| **stable-audio**                  | Stability via fal | Episode theme / ambient music                                       |
+| **MusicGen Large + Stereo Large** | Meta via fal      | Long-form music generation                                          |
+| **ElevenLabs voices**             | ElevenLabs        | Dialogue, voice cloning (IVC), voice design, dubbing                |
+| **Deepgram Aura-2 / Nova-3**      | Deepgram          | Default Standard voice (TTS) and default captions                   |
+| **Cartesia Sonic / Ink**          | Cartesia (BYOK)   | Voices, dubbing and captions; off until switched on at `/admin/ops` |
+| **Kokoro TTS**                    | Kokoro via fal    | Cheap, consistent character voice samples                           |
+| **seed-tts-1.0**                  | ByteDance         | Alternate TTS path                                                  |
+| **Whisper**                       | OpenAI via fal    | Alternate caption transcription (SRT / VTT)                         |
 
 ### 3D
 
