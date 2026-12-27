@@ -45,6 +45,7 @@ import {
   type VoiceTier,
 } from '../../services/voice-provider';
 import { transcribeWithDeepgram } from '../../services/voice-transcribe';
+import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { getStorageManager } from '../../services/storage';
 import { trackQuests } from '../../services/quest-tracker';
 import { validateUploadUrl, safeFetch } from '../../lib/url-validator';
@@ -1297,6 +1298,7 @@ export const voiceRouter = router({
         })
     )
     .mutation(async ({ input, ctx }) => {
+      if (input.purpose === 'prompt') await assertFeatureEnabledOrForbidden('voiceDictation');
       const previewCredits = quoteVoiceSttCredits(1, false);
       return withReservation(
         {
@@ -1304,6 +1306,7 @@ export const voiceRouter = router({
           modelId: input.model === 'nova-2' ? 'nova-2-deepgram' : 'nova-3-deepgram',
           provider: 'deepgram',
           estimatedCredits: previewCredits,
+          creditsPayable: true,
           byok: false,
           meta: { purpose: input.purpose },
         },

@@ -7,15 +7,17 @@
  */
 import { TRPCError } from '@trpc/server';
 import { resolveProviderKey } from '../lib/byok';
+import { creditsEnabled, getPaidScope } from './credits';
+import { isFeatureEnabled } from './platformConfig';
 import { getTtsModelById, quoteTtsCredits } from './tts-models';
 import { quoteCredits } from './transcription-models';
 import {
   auraVoiceForGender,
   deepgramClient,
-  isDeepgramConfigured,
   platformDeepgramKey,
   type DeepgramTtsResult,
 } from './deepgram';
+import { recordProviderCost } from './cost-tracker';
 import { elevenLabsService, type ElevenLabsVoiceModel } from './elevenlabs';
 
 export type VoiceTier = 'standard' | 'pro';
@@ -38,10 +40,32 @@ export interface VoiceRoute {
   fallback: boolean;
 }
 
+/**
+ * LOAR's own Deepgram key. Never free: it exists only while credits are on
+ * (`CREDITS_ENABLED`), so every job run on it is paid for, and an admin can
+ * restrict Deepgram to BYOK entirely.
+ */
+export async function sharedDeepgramKey(): Promise<string | undefined> {
+  const key = creditsEnabled() ? platformDeepgramKey() : undefined;
+  return key && (await isFeatureEnabled('sharedDeepgramKey')) ? key : undefined;
+}
+
+/**
+ * Last check before LOAR's key is spent: the caller must be inside a
+ * credit-paid reservation. Catches a route that forgot `creditsPayable`.
+ */
+export function assertPaidFor(byok: boolean): void {
+  if (byok || getPaidScope()) return;
+  throw new TRPCError({
+    code: 'FORBIDDEN',
+    message: 'This needs credits, or your own Deepgram key in Settings.',
+  });
+}
+
 export async function resolveDeepgramKey(userId: string): Promise<ResolvedVoiceKey | null> {
   const byok = await resolveProviderKey(userId, 'deepgram');
   if (byok) return { apiKey: byok, byok: true };
-  const platform = platformDeepgramKey();
+  const platform = await sharedDeepgramKey();
   if (platform) return { apiKey: platform, byok: false };
   return null;
 }
@@ -57,7 +81,7 @@ export async function voiceProviderAvailability(userId: string | null | undefine
   elevenlabs: boolean;
   defaultTier: VoiceTier | null;
 }> {
-  const deepgram = userId ? !!(await resolveDeepgramKey(userId)) : isDeepgramConfigured();
+  const deepgram = userId ? !!(await resolveDeepgramKey(userId)) : !!(await sharedDeepgramKey());
   const elevenlabs = userId
     ? !!(await resolveElevenLabsKey(userId))
     : !!process.env.ELEVENLABS_API_KEY;
@@ -121,7 +145,7 @@ export async function resolveVoiceRoute(
   throw new TRPCError({
     code: 'BAD_REQUEST',
     message:
-      'No voice provider is configured. Set DEEPGRAM_API_KEY for Standard voice, or add an ElevenLabs key for Pro Voice.',
+      'No voice provider is configured. Add your own Deepgram key for Standard voice, or an ElevenLabs key for Pro Voice, in Settings.',
   });
 }
 
@@ -151,6 +175,7 @@ export async function synthesizeWithRoute(opts: {
   style?: number;
 }): Promise<{ audioBuffer: Buffer; contentType: string; modelId: string; provider: string }> {
   if (opts.route.provider === 'deepgram') {
+    assertPaidFor(opts.route.byok);
     const model =
       opts.voiceId && opts.voiceId.startsWith('aura')
         ? opts.voiceId
@@ -160,6 +185,17 @@ export async function synthesizeWithRoute(opts: {
       model,
       apiKey: opts.route.apiKey,
     });
+    if (!opts.route.byok) {
+      recordProviderCost({
+        provider: 'deepgram',
+        kind: 'audio_gen',
+        model: result.model,
+        costUsd:
+          (opts.text.length / 1_000_000) *
+          (getTtsModelById(STANDARD_TTS_MODEL_ID)?.providerCostUsdPerMillionChars ?? 30),
+        extra: { characterCount: opts.text.length },
+      }).catch((err) => console.warn('[voice] recordProviderCost(deepgram) failed:', err));
+    }
     return {
       audioBuffer: result.audioBuffer,
       contentType: result.contentType,

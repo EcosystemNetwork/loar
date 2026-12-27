@@ -23,6 +23,8 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
+import { SpeakPromptButton } from '@/components/voice/SpeakPromptButton';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { trpcClient } from '@/utils/trpc';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -60,6 +62,7 @@ interface ScriptEditorProps {
 
 export function ScriptEditor({ episodeId, initialProjectId }: ScriptEditorProps) {
   const queryClient = useQueryClient();
+  const { draftVoicesEnabled } = useFeatureFlags();
   const [projectId, setProjectId] = useState<string | undefined>(initialProjectId);
   const [draftText, setDraftText] = useState('');
   const [draftVoiceId, setDraftVoiceId] = useState('');
@@ -160,9 +163,12 @@ export function ScriptEditor({ episodeId, initialProjectId }: ScriptEditorProps)
   });
 
   const genAll = useMutation({
-    mutationFn: () => trpcClient.dubbing.generateAll.mutate({ jobId: projectId! }),
-    onSuccess: (res) => {
-      toast.success(`Generated ${res.generated} line(s), ${res.failed} failed`);
+    mutationFn: (draft: boolean) =>
+      trpcClient.dubbing.generateAll.mutate({ jobId: projectId!, draft }),
+    onSuccess: (res, draft) => {
+      const what = `${res.generated} ${draft ? 'draft' : 'line'}${res.generated === 1 ? '' : 's'}`;
+      if (res.failed > 0) toast.error(`Generated ${what}, ${res.failed} failed`);
+      else toast.success(`Generated ${what}`);
       refetchProject();
     },
     onError: (err: Error) => toast.error(err.message),
@@ -233,12 +239,32 @@ export function ScriptEditor({ episodeId, initialProjectId }: ScriptEditorProps)
             />
           </div>
           <div className="flex items-center gap-2">
+            {draftVoicesEnabled && (
+              <Button
+                variant="outline"
+                onClick={() => genAll.mutate(true)}
+                disabled={genAll.isPending || lines.length === 0}
+                title="Quick stand-in voices to check the writing and timing"
+              >
+                {genAll.isPending && genAll.variables ? (
+                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                ) : (
+                  <FileText className="mr-1.5 size-3.5" />
+                )}
+                Draft all
+              </Button>
+            )}
             <Button
               variant="outline"
-              onClick={() => genAll.mutate()}
+              onClick={() => genAll.mutate(false)}
               disabled={genAll.isPending || lines.length === 0}
+              title={
+                lines.some((l) => l.draft)
+                  ? 'Generates missing lines and replaces drafts with the cast voices'
+                  : undefined
+              }
             >
-              {genAll.isPending ? (
+              {genAll.isPending && !genAll.variables ? (
                 <Loader2 className="mr-1.5 size-3.5 animate-spin" />
               ) : (
                 <Sparkles className="mr-1.5 size-3.5" />
@@ -312,7 +338,13 @@ export function ScriptEditor({ episodeId, initialProjectId }: ScriptEditorProps)
             placeholder="Line of dialogue…"
             rows={2}
           />
-          <div className="flex justify-end">
+          <div className="flex items-center justify-end gap-2">
+            <SpeakPromptButton
+              idleLabel="Speak line"
+              onTranscript={(text) =>
+                setDraftText((prev) => (prev.trim() ? `${prev.trimEnd()} ${text}` : text))
+              }
+            />
             <Button
               size="sm"
               onClick={() =>
@@ -441,6 +473,11 @@ function LineRow({
               {voicePool.find((v) => v.voiceId === line.voiceId)?.name ?? line.voiceId.slice(0, 8)}
             </Badge>
             <StatusBadge status={line.status} />
+            {line.draft && line.audioUrl ? (
+              <Badge variant="secondary" className="text-[10px]">
+                draft voice
+              </Badge>
+            ) : null}
             {line.error ? <span className="text-[10px] text-destructive">{line.error}</span> : null}
           </div>
           {editing ? (
