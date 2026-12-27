@@ -419,16 +419,116 @@ export type Upload = {
   mimeType: string;
 };
 
+export type StoryPoint = {
+  /** `start`, or the id of the episode that has just happened */
+  id: string;
+  title: string;
+};
+
+export type EntityRef = {
+  id: string;
+  name: string;
+};
+
+export type NpcStatus = {
+  character: EntityRef;
+  /** Dialogue and quests will work for you now */
+  ready: boolean;
+  blockers: Array<{
+    reason: 'NPC_UNAVAILABLE' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED';
+    message: string;
+  }>;
+  /** The voice the universe's team picked, used by `speak` */
+  voice: {
+    modelId: string;
+    voiceId: string;
+  } | null;
+  storyPoints: Array<StoryPoint>;
+};
+
+export type NpcReply = {
+  reply: string;
+  mood: 'neutral' | 'happy' | 'sad' | 'angry' | 'afraid' | 'surprised';
+  character: EntityRef;
+  storyPoint: StoryPoint;
+  /** The spoken reply, when you asked for it with `speak` */
+  audio: {
+    contentType: string;
+    base64: string;
+  } | null;
+  /** Why there is no audio. The reply is still good. */
+  audioError: string | null;
+};
+
+export type Quest = {
+  title: string;
+  summary: string;
+  /** Spoken by the giver */
+  offerLine: string;
+  /** Spoken by the giver */
+  completeLine: string;
+  reward: string;
+  objectives: Array<{
+    type: 'talk' | 'go' | 'find' | 'deliver' | 'defeat' | 'other';
+    description: string;
+    /** An entity in the manifest */
+    target: EntityRef | null;
+    count: number;
+  }>;
+  /** Canon passages the quest grows out of, verbatim */
+  canonBasis: Array<string>;
+};
+
+export type QuestList = {
+  giver: EntityRef;
+  storyPoint: StoryPoint;
+  /** May be fewer than asked for, or empty */
+  quests: Array<Quest>;
+  /** Drafts dropped because they did not hold up against canon */
+  rejected: number;
+};
+
 export type Error = {
   error: {
     /** tRPC error code, e.g. FORBIDDEN, NOT_FOUND, CONFLICT */
     code: string;
     /** Which rule failed, when there is a specific one. Branch on this, not on message. */
-    reason?: 'MISSING_SCOPE' | 'NO_SUBMIT_ACCESS' | 'ENTITY_NOT_FOUND' | 'URL_NOT_FETCHABLE' | 'FILE_TOO_LARGE' | 'UNSUPPORTED_FORMAT' | 'TOO_MANY_PENDING' | 'IDEMPOTENCY_KEY_REUSED' | 'METADATA_TOO_LARGE';
+    reason?: 'MISSING_SCOPE' | 'NO_SUBMIT_ACCESS' | 'ENTITY_NOT_FOUND' | 'URL_NOT_FETCHABLE' | 'FILE_TOO_LARGE' | 'UNSUPPORTED_FORMAT' | 'TOO_MANY_PENDING' | 'IDEMPOTENCY_KEY_REUSED' | 'METADATA_TOO_LARGE' | 'NPC_UNAVAILABLE' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED';
     message: string;
     /** Validation problems, if any */
     issues?: Array<unknown>;
   };
+};
+
+/** Body of POST /v1/universes/{id}/characters/{characterId}/dialogue. */
+export type NpcDialogueInput = {
+  /** From GET /story-points. The character knows nothing later. Default: the latest. */
+  storyPoint?: string;
+  /** What has happened in your game that this character knows about */
+  situation?: string;
+  /** What the player says */
+  message: string;
+  /** Earlier lines, oldest first. The player is `visitor`. */
+  history?: Array<{
+    who: 'visitor' | 'character';
+    text: string;
+  }>;
+  /** Also return MP3 audio. Uses your own voice provider key or your credits. */
+  speak?: boolean;
+  /** A stock voice to speak with. Default: the one the universe's team picked. */
+  voice?: {
+    modelId: string;
+    voiceId: string;
+  };
+};
+
+/** Body of POST /v1/universes/{id}/characters/{characterId}/quests. */
+export type NpcQuestsInput = {
+  /** From GET /story-points. The character knows nothing later. Default: the latest. */
+  storyPoint?: string;
+  /** What has happened in your game that this character knows about */
+  situation?: string;
+  count?: number;
 };
 
 /** Body of POST /v1/universes/{id}/terms/accept. */

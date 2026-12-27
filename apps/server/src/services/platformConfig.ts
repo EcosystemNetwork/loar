@@ -73,6 +73,13 @@ export interface PlatformConfig {
   /** Allow new user profile creation. */
   registrationEnabled: boolean;
 
+  // ── Optional integrations ─────────────────────────────────────────
+  /**
+   * Master switch for the AI showrunner (plot holes, episode writing, shot
+   * checks), which runs on Nebius Token Factory. Also needs `NEBIUS_API_KEY`.
+   */
+  showrunnerEnabled: boolean;
+
   // ── Per-user spend caps ───────────────────────────────────────────
   /** Enforce the monthly spend cap — turn off for load tests / internal runs. */
   monthlySpendCapEnabled: boolean;
@@ -137,6 +144,8 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
   // stay wired up for in-flight orders; admins can re-enable if needed.
   purchaseEnabled: false,
   registrationEnabled: true,
+
+  showrunnerEnabled: false,
 
   // Credits/points retired (BYOK) — spend caps no longer apply. Kept in the
   // config shape so admin tooling and `assertSpendAllowed` still compile;
@@ -219,6 +228,15 @@ function resolvedPurchaseEnabled(cfg: PlatformConfig): boolean {
   });
 }
 
+/** Fails closed: off unless an admin turned it on and the server has a key. */
+function showrunnerAvailable(cfg: PlatformConfig): boolean {
+  return cfg.showrunnerEnabled === true && Boolean(process.env.NEBIUS_API_KEY);
+}
+
+export async function isShowrunnerEnabled(): Promise<boolean> {
+  return showrunnerAvailable(await getPlatformConfig());
+}
+
 export async function isFeatureEnabled(feature: FeatureKey): Promise<boolean> {
   const cfg = await getPlatformConfig();
   // Purchasing follows the same resolution the client sees in
@@ -252,6 +270,8 @@ export async function getPublicFeatureFlags(): Promise<
   > & {
     /** Hybrid credits on (`CREDITS_ENABLED`): users without a key can pay in credits. */
     creditsEnabled: boolean;
+    /** AI showrunner is switched on and has a key. */
+    showrunnerEnabled: boolean;
   }
 > {
   const cfg = await getPlatformConfig();
@@ -263,6 +283,7 @@ export async function getPublicFeatureFlags(): Promise<
     // checkout on without a code change. PURCHASE_ENABLED=false still kills it.
     purchaseEnabled: resolvedPurchaseEnabled(cfg),
     registrationEnabled: cfg.registrationEnabled,
+    showrunnerEnabled: showrunnerAvailable(cfg),
   };
 }
 

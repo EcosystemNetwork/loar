@@ -9,6 +9,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -28,6 +29,7 @@ import {
   X,
   Target,
   BookPlus,
+  MessagesSquare,
   Pin,
   PinOff,
   Image as ImageIcon,
@@ -147,6 +149,7 @@ export function UniverseSidebar({
   // for such a universe to a mixed-case URL that off-chain lookups
   // (exact-match Firestore queries) wouldn't match.
   const universeIdOrAddress = finalUniverse?.id || finalUniverse?.address;
+  const { showrunnerEnabled } = useFeatureFlags();
   const explorerName = getExplorerName(chainId);
 
   // Close mobile sidebar on escape key
@@ -443,6 +446,15 @@ export function UniverseSidebar({
                       </Button>
                     </Link>
                   </div>
+                )}
+
+                {showrunnerEnabled && universeIdOrAddress && (
+                  <Button asChild variant="outline" size="sm" className="h-10 w-full">
+                    <Link to="/story/$universeId" params={{ universeId: universeIdOrAddress }}>
+                      <MessagesSquare className="mr-2 h-4 w-4 text-violet-600 dark:text-violet-400" />
+                      Talk to characters & branch
+                    </Link>
+                  </Button>
                 )}
 
                 {/* Build World — open full create hub scoped to this universe */}

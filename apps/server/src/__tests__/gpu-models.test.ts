@@ -24,7 +24,7 @@ describe('shared-GPU models', () => {
   });
 
   it('matches the agent catalog: ids, kinds and tested flags', () => {
-    // Voice engines run outside ComfyUI and only on the caller's own GPU.
+    // Engines outside ComfyUI (voice, storyboards) run only on the caller's own GPU.
     const shareable = MODELS.filter((m: any) => !m.engine);
     const agent = shareable.map((m: any) => ({ id: m.id, kind: m.kind, tested: m.tested }));
     const server = SHARED_MODELS.map((m) => ({ id: m.id, kind: m.kind, tested: m.tested }));
@@ -37,7 +37,7 @@ describe('shared-GPU models', () => {
     expect(LOCAL_MODELS.map((m) => ({ id: m.id, kind: m.kind }))).toEqual(local);
     for (const m of LOCAL_MODELS) {
       expect(GPU_WORKFLOWS).toContain(m.id);
-      expect(kindOfWorkflow(m.id)).toBe('voice');
+      expect(kindOfWorkflow(m.id)).toBe(m.kind);
       expect(SHARED_MODELS.map((s) => s.id)).not.toContain(m.id);
     }
   });

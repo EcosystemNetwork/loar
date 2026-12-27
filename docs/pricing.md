@@ -30,8 +30,8 @@ Entries marked ⚠️ have `providerCostUsd: 0` in the registry. Since ByteDance
 Provider list prices change ~quarterly (OpenAI/Google/Anthropic) to ~monthly (ByteDance/Z.AI). Rather than scraping their pricing pages, we reconcile against the real bill:
 
 1. **Boot audit** — `apps/server/src/lib/pricing-audit.ts` flags any `isEnabled && providerCostUsd: 0` model on every server boot. Loudest for ByteDance.
-2. **Daily cost-drift detector** — `.github/workflows/cost-drift.yml` compares trailing-7d per-model `$/1k-token` (or `$/call` for non-token providers) against the prior 7d. Opens a GitHub issue when any model drifts beyond ±5%. Catches provider rate changes within 24h of impact. Run locally: `pnpm cost:check-drift`.
-3. **Weekly staleness check** — every Monday `.github/workflows/pricing-staleness.yml` opens a GitHub issue for any registry untouched for >90 days (configurable). Issue auto-closes when all are fresh. Run locally: `pnpm registry:check-staleness`.
+2. **Daily cost-drift detector** — `.github/workflows/cost-drift.yml` compares trailing-7d per-model `$/1k-token` (or `$/call` for non-token providers) against the prior 7d. Fails and lists the models on its run summary when any drifts beyond ±5%. Skipped until the `FIREBASE_SERVICE_ACCOUNT_JSON` secret is set. Catches provider rate changes within 24h of impact. Run locally: `pnpm cost:check-drift`.
+3. **Weekly staleness check** — every Monday `.github/workflows/pricing-staleness.yml` fails and lists any registry untouched for >90 days (configurable) on its run summary. It passes again when all are fresh. Run locally: `pnpm registry:check-staleness`.
 4. **Monthly spend reconciliation** — `pnpm reconcile:spend --invoice=./invoices/YYYY-MM.json` reads the `costLedger` aggregates for the period, compares them to actual invoiced amounts (from each provider's dashboard), and exits non-zero if any provider drifts beyond ±3%. Invoice template: [`scripts/invoice-template.json`](../scripts/invoice-template.json).
 5. **CI doc-drift gate** — the `quality` job in `.github/workflows/ci.yml` regenerates this doc and fails the build if a registry change wasn't accompanied by `pnpm docs:pricing`.
 
@@ -62,6 +62,7 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `gemini-3-1-flash-lite` | google | standard | low | $0.2500 | $0.0250 | $1.5 | $0.3400 | $2.03 | 1 | 1 | ✅ live |
 | `qwen-3-32b-groq` | groq | standard | low | $0.2900 | $0.1450 | $0.5900 | $0.3900 | $0.8000 | 1 | 1 | ✅ live |
 | `gemini-2-5-flash` | google | standard | low | $0.3000 | $0.0300 | $2.5 | $0.4100 | $3.38 | 1 | 1 | ✅ live |
+| `nemotron-3-5-super-vl-nebius` | nebius | standard | low | $0.3000 | $0.0600 | $0.9000 | $0.4100 | $1.22 | 1 | 1 | 🔒 hidden |
 | `gpt-4-1-mini` | openai | standard | low | $0.4000 | $0.1000 | $1.6 | $0.5400 | $2.16 | 1 | 1 | ✅ live |
 | `glm-4-7` | zai | standard | low | $0.4000 | $0.1000 | $1.75 | $0.5400 | $2.36 | 1 | 1 | 🚫 disabled |
 | `doubao-seed-1-6-vision` | bytedance | premium | low | $0.4000 | $0.1000 | $1.2 | $0.5400 | $1.62 | 1 | 1 | ✅ live |
@@ -371,7 +372,7 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 
 | Registry | Total models | Enabled |
 | --- | --- | --- |
-| LLM | 31 | 23 |
+| LLM | 32 | 24 |
 | Image | 46 | 43 |
 | Video | 74 | 67 |
 | TTS | 17 | 17 |
@@ -379,6 +380,6 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | 3D | 21 | 21 |
 | Audio | 21 | 21 |
 | Editing | 37 | 37 |
-| **TOTAL** | **268** | **249** |
+| **TOTAL** | **269** | **250** |
 
 _End of generated document._

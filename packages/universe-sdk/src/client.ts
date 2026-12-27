@@ -14,11 +14,17 @@ import type {
   Manifest,
   ManifestEntity,
   Offer,
+  NpcDialogueInput,
+  NpcQuestsInput,
+  NpcReply,
+  NpcStatus,
   ProductionReport,
+  QuestList,
   ReportRoyaltyInput,
   RequestAccessInput,
   RoyaltyReport,
   Grant,
+  StoryPoint,
   Submission,
   SubmitInput,
   UpdateWebhookInput,
@@ -29,6 +35,9 @@ import type {
 } from './types.gen';
 
 export const DEFAULT_BASE_URL = 'https://api.loar.fun';
+
+/** AI calls can take minutes. */
+const SLOW_MS = 300_000;
 
 export interface LoarClientOptions {
   /** A LOAR API key (`loar_…`). Keep it out of player builds and repos. */
@@ -72,6 +81,8 @@ export type UploadBody = Blob | ArrayBuffer | Uint8Array | ReadableStream<Uint8A
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 interface RequestOptions {
+  /** Wait at least this long, for calls that are slower than usual. */
+  minTimeoutMs?: number;
   query?: Record<string, string | undefined>;
   json?: unknown;
   body?: BodyInit;
@@ -137,7 +148,10 @@ export class LoarClient {
     let last: Response | null = null;
     for (let attempt = 0; attempt < attempts; attempt++) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+      const timer = setTimeout(
+        () => controller.abort(),
+        Math.max(this.timeoutMs, opts.minTimeoutMs ?? 0)
+      );
       try {
         last = await this.fetchImpl(url, {
           method,
@@ -251,6 +265,40 @@ export class UniverseHandle {
 
   entity(entityId: string): Promise<ManifestEntity> {
     return this.client.json('GET', `${this.base}/entities/${encodeURIComponent(entityId)}`);
+  }
+
+  /** Moments a character can be placed at, in story order. */
+  storyPoints(): Promise<StoryPoint[]> {
+    return this.client.json('GET', `${this.base}/story-points`);
+  }
+
+  /** Whether you can use a character as an NPC, and what is missing. */
+  npcStatus(characterId: string): Promise<NpcStatus> {
+    return this.client.json(
+      'GET',
+      `${this.base}/characters/${encodeURIComponent(characterId)}/npc`
+    );
+  }
+
+  /**
+   * What a character says back. They know only what they would know at
+   * `storyPoint`. Nothing is stored: pass `history` each time.
+   */
+  dialogue(characterId: string, input: NpcDialogueInput): Promise<NpcReply> {
+    return this.client.json(
+      'POST',
+      `${this.base}/characters/${encodeURIComponent(characterId)}/dialogue`,
+      { json: input, minTimeoutMs: SLOW_MS }
+    );
+  }
+
+  /** Quests a character would give, checked against canon. Generate them ahead of play. */
+  quests(characterId: string, input: NpcQuestsInput = {}): Promise<QuestList> {
+    return this.client.json(
+      'POST',
+      `${this.base}/characters/${encodeURIComponent(characterId)}/quests`,
+      { json: input, minTimeoutMs: SLOW_MS }
+    );
   }
 
   /** Accept usage terms. Binding on your wallet: only accept what you agreed to. */

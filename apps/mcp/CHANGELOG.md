@@ -2,6 +2,12 @@
 
 All notable changes to `@loar/mcp-server`.
 
+## Unreleased
+
+### Added
+
+- Characters as NPCs in games: `loar_npc_setup`, `loar_npc_talk`, `loar_npc_quests`, `loar_npc_voices`, `loar_npc_set_voice`.
+
 ## 0.3.0 — 2026-12-12
 
 ### Fixed

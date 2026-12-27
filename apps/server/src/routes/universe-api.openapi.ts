@@ -16,6 +16,7 @@ import { COVERED_KINDS } from '../services/universe-api/terms';
 import { WEBHOOK_EVENTS } from '../services/universe-api/webhooks';
 import { GEAR_SLOTS } from '../services/universe-api/gear';
 import { PIPELINES, PRODUCTION_STAGES, STAGE_STATUSES } from '../services/universe-api/production';
+import { MOODS, OBJECTIVE_TYPES } from '../services/showrunner/characters';
 import { ERROR_REASONS } from '../services/universe-api/errors';
 import {
   DAILY_UPLOAD_BYTES,
@@ -466,6 +467,78 @@ export const ApiError = z
 
 // ── Routes ────────────────────────────────────────────────────────────
 
+export const StoryPoint = z
+  .object({
+    id: z.string().describe('`start`, or the id of the episode that has just happened'),
+    title: z.string(),
+  })
+  .meta({ id: 'StoryPoint' });
+
+const EntityRef = z.object({ id: z.string(), name: z.string() }).meta({ id: 'EntityRef' });
+
+export const NpcStatus = z
+  .object({
+    character: EntityRef,
+    ready: z.boolean().describe('Dialogue and quests will work for you now'),
+    blockers: z.array(
+      z.object({
+        reason: z.enum(['NPC_UNAVAILABLE', 'NO_ASSET_ACCESS', 'TERMS_NOT_ACCEPTED']),
+        message: z.string(),
+      })
+    ),
+    voice: z
+      .object({ modelId: z.string(), voiceId: z.string() })
+      .nullable()
+      .describe("The voice the universe's team picked, used by `speak`"),
+    storyPoints: z.array(StoryPoint),
+  })
+  .meta({ id: 'NpcStatus' });
+
+export const NpcReply = z
+  .object({
+    reply: z.string(),
+    mood: z.enum(MOODS),
+    character: EntityRef,
+    storyPoint: StoryPoint,
+    audio: z
+      .object({ contentType: z.string(), base64: z.string() })
+      .nullable()
+      .describe('The spoken reply, when you asked for it with `speak`'),
+    audioError: z.string().nullable().describe('Why there is no audio. The reply is still good.'),
+  })
+  .meta({ id: 'NpcReply' });
+
+const Quest = z
+  .object({
+    title: z.string(),
+    summary: z.string(),
+    offerLine: z.string().describe('Spoken by the giver'),
+    completeLine: z.string().describe('Spoken by the giver'),
+    reward: z.string(),
+    objectives: z.array(
+      z.object({
+        type: z.enum(OBJECTIVE_TYPES),
+        description: z.string(),
+        target: EntityRef.nullable().describe('An entity in the manifest'),
+        count: z.number().int(),
+      })
+    ),
+    canonBasis: z.array(z.string()).describe('Canon passages the quest grows out of, verbatim'),
+  })
+  .meta({ id: 'Quest' });
+
+export const QuestList = z
+  .object({
+    giver: EntityRef,
+    storyPoint: StoryPoint,
+    quests: z.array(Quest).describe('May be fewer than asked for, or empty'),
+    rejected: z
+      .number()
+      .int()
+      .describe('Drafts dropped because they did not hold up against canon'),
+  })
+  .meta({ id: 'QuestList' });
+
 type Procedure = keyof typeof universeApiRouter._def.procedures;
 
 export interface RouteSpec {
@@ -494,6 +567,7 @@ export interface RouteSpec {
 const PATH_PARAMS: Record<string, { field: string; description: string }> = {
   id: { field: 'universeId', description: 'Universe ID or contract address' },
   entityId: { field: 'entityId', description: 'Entity ID' },
+  characterId: { field: 'characterId', description: 'Entity ID of a `person`' },
   submissionId: { field: 'submissionId', description: 'Submission ID' },
   webhookId: { field: 'webhookId', description: 'Webhook ID (whk_…)' },
 };
@@ -572,6 +646,61 @@ export const ROUTES: RouteSpec[] = [
     tag: 'Read',
     status: 200,
     response: ManifestEntity,
+  },
+  {
+    method: 'get',
+    path: '/:id/story-points',
+    operationId: 'listStoryPoints',
+    summary: 'Moments an NPC can be placed at, in story order',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    status: 200,
+    response: StoryPoint,
+    array: true,
+  },
+  {
+    method: 'get',
+    path: '/:id/characters/:characterId/npc',
+    operationId: 'getNpcStatus',
+    summary: 'Whether you can use a character as an NPC, and what is missing',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    status: 200,
+    response: NpcStatus,
+  },
+  {
+    method: 'post',
+    path: '/:id/characters/:characterId/dialogue',
+    operationId: 'npcDialogue',
+    summary: 'What a character says back',
+    description:
+      'The character knows only what they would know at `storyPoint`. Nothing is stored: send `history` with each call. AI generated, so expect a few seconds, more the first time for each character and story point.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcDialogue',
+    status: 200,
+    response: NpcReply,
+    extra: {
+      '403': 'No asset access, or the usage terms are not accepted',
+      '412': 'NPCs are not enabled on this server',
+    },
+  },
+  {
+    method: 'post',
+    path: '/:id/characters/:characterId/quests',
+    operationId: 'npcQuests',
+    summary: 'Quests a character would give',
+    description:
+      'Every named target is an entity in the manifest, and every quest quotes the canon it grows out of. Slow (it is checked against canon): generate ahead of play and review before shipping.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcQuests',
+    status: 200,
+    response: QuestList,
+    extra: {
+      '403': 'No asset access, or the usage terms are not accepted',
+      '412': 'NPCs are not enabled on this server',
+    },
   },
   {
     method: 'post',
@@ -841,6 +970,12 @@ const COMPONENTS: z.ZodType[] = [
   WebhookWithSecret,
   WebhookUpdated,
   Upload,
+  StoryPoint,
+  EntityRef,
+  NpcStatus,
+  NpcReply,
+  Quest,
+  QuestList,
   ApiError,
 ];
 
@@ -980,6 +1115,7 @@ export function buildOpenApiDocument(): Json {
     security: [{ bearer: [] }, { apiKey: [] }],
     tags: [
       { name: 'Read' },
+      { name: 'NPCs' },
       { name: 'Terms & licenses' },
       { name: 'Access' },
       { name: 'Submissions' },
@@ -1024,6 +1160,10 @@ export type _DriftChecks = [
   Check<Same<z.infer<typeof Webhook>[], Out['listWebhooks']>>,
   Check<Same<z.infer<typeof WebhookWithSecret>, Out['createWebhook']>>,
   Check<Same<z.infer<typeof WebhookUpdated>, Out['updateWebhook']>>,
+  Check<Same<z.infer<typeof StoryPoint>[], Out['storyPoints']>>,
+  Check<Same<z.infer<typeof NpcStatus>, Out['npcStatus']>>,
+  Check<Same<z.infer<typeof NpcReply>, Out['npcDialogue']>>,
+  Check<Same<z.infer<typeof QuestList>, Out['npcQuests']>>,
   Check<Same<{ id: string; deleted: boolean }, Out['deleteWebhook']>>,
   Check<Same<{ queued: boolean; eventId: string }, Out['testWebhook']>>,
 ];
