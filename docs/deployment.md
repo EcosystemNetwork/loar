@@ -2,24 +2,30 @@
 
 ## Canonical Deployment Path
 
-The stack is split across two deployment targets by design:
+| Layer                    | Platform       | How it deploys                                                                                                   |
+| ------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **Web frontend**         | **Netlify**    | Push to `main`, through Netlify's own Git integration                                                            |
+| **Server + MCP gateway** | **Railway**    | Push to `main`, through [`deploy-railway.yml`](../.github/workflows/deploy-railway.yml), when their files change |
+| **Other services**       | **Railway**    | Not deployed by GitHub Actions. Deploy them from Railway                                                         |
+| **Mobile**               | **Expo (EAS)** | `eas build` / `eas submit`                                                                                       |
 
-| Layer                | Platform                          | Why                                                                                                |
-| -------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------- |
-| **Web frontend**     | **Netlify**                       | Static SPA — global CDN, automatic HTTPS, git-push deploys, `VITE_*` env vars managed in dashboard |
-| **Server + Indexer** | **Railway** or **Docker Compose** | Stateful persistent processes — need direct chain access, Firebase Admin, restart policies         |
-| **Mobile**           | **Expo (EAS)**                    | iOS + Android builds via `eas build` / `eas submit`                                                |
+You can also run the server and indexer yourself with [Docker Compose](#docker-deployment-self-hosted). Production does not use it.
 
 ## Architecture
 
-| Service   | Dockerfile                | Port  | Health Check  | Platform      |
-| --------- | ------------------------- | ----- | ------------- | ------------- |
-| `server`  | `apps/server/Dockerfile`  | 3000  | `GET /health` | Docker (VPS)  |
-| `worker`  | `apps/server/Dockerfile`  | —     | Process state | Docker (VPS)  |
-| `indexer` | `apps/indexer/Dockerfile` | 42069 | `GET /health` | Docker (VPS)  |
-| `web`     | —                         | —     | —             | Netlify (CDN) |
+What runs in production:
 
-The server, generation worker, and indexer connect via the `loar-network` bridge network. The API exposes Redis and queue status through `GET /health`; the standalone worker is supervised by its container process.
+| Service             | Source                   | Address          | Health check   | Platform |
+| ------------------- | ------------------------ | ---------------- | -------------- | -------- |
+| `loar` (server)     | `apps/server`            | `api.loar.fun`   | `GET /health`  | Railway  |
+| `mcp-gateway`       | `apps/mcp-gateway`       | `mcp.loar.fun`   | `GET /health`  | Railway  |
+| `loar-indexer`      | `apps/indexer`           | `idx.loar.fun`   | `GET /health`  | Railway  |
+| `solana-indexer`    | `apps/solana-indexer`    | no custom domain | `GET /healthz` | Railway  |
+| `storyboard-worker` | `apps/storyboard-worker` | no custom domain | `GET /health`  | Railway  |
+| `Redis`             | `redis` image            | private          | —              | Railway  |
+| Web                 | `apps/web`               | `loar.fun`       | —              | Netlify  |
+
+Production has no separate generation worker. The server runs generation jobs itself, up to `WORKER_CONCURRENCY` (default 5) at a time. `GET /health` on the server reports Redis and queue status. See [adding a worker](#service-2-optional-loar-generation-worker) for splitting jobs out.
 
 ## Quick Start (Local Development)
 
@@ -40,17 +46,17 @@ pnpm dev
 #   make dev-indexer  (port 42069)
 ```
 
-## Railway Deployment (Recommended)
+## Railway Deployment (Production)
 
-Railway auto-deploys from GitHub and manages containers, networking, and HTTPS for you.
+Railway manages containers, networking, and HTTPS. Pushes to `main` reach it through [GitHub Actions](#deploy-workflow-githubworkflowsdeploy-railwayyml), not through Railway's own GitHub trigger. This section is for setting up a new project.
 
 ### Setup
 
 1. Create a [Railway](https://railway.com) project and connect your GitHub repo
 2. Add a **Redis** database: "+ New" → "Database" → "Add Redis". Railway exposes it as reference variable `${{Redis.REDIS_URL}}`.
-3. Add three services from the same repo:
+3. Add these services from the same repo:
 
-**Service 1: loar-server**
+#### Service 1: loar-server
 
 - Root directory: `apps/server`
 - Railway reads `apps/server/railway.toml` automatically
@@ -67,10 +73,12 @@ Railway auto-deploys from GitHub and manages containers, networking, and HTTPS f
 | `LOAR_TOKEN_ADDRESS`         | Yes      | Token contract address                                                                         |
 | `TREASURY_ADDRESS`           | Yes      | Treasury wallet address                                                                        |
 | `REDIS_URL`                  | Yes      | Set to `${{Redis.REDIS_URL}}` (reference). Without it, generation jobs run inline and time out |
-| `GENERATION_WORKER_DISABLED` | Yes      | `true`; generation jobs are consumed by the dedicated worker service                           |
+| `GENERATION_WORKER_DISABLED` | Optional | Set to `true` only if you add the worker service below. With no worker, jobs would never run   |
 | AI keys, storage keys        | Optional | Features degrade gracefully without these                                                      |
 
-**Service 2: loar-generation-worker**
+#### Service 2 (optional): loar-generation-worker
+
+Only needed to scale generation separately from the API. Add it first, then set `GENERATION_WORKER_DISABLED=true` on the server.
 
 - Root directory: `apps/server`
 - Config file: `apps/server/railway.worker.toml`
@@ -80,7 +88,7 @@ Railway auto-deploys from GitHub and manages containers, networking, and HTTPS f
 - Set `WORKER_CONCURRENCY` to the number of generation jobs this replica may process concurrently (default `5`)
 - Scale this service independently; total concurrency is replicas × `WORKER_CONCURRENCY`
 
-**Service 3: loar-indexer**
+#### Service 3: loar-indexer
 
 - Root directory: `apps/indexer`
 - Railway reads `apps/indexer/railway.toml` automatically
@@ -105,7 +113,9 @@ Then update Netlify env vars:
 
 ---
 
-## Docker Deployment (Staging & Production)
+## Docker Deployment (Self-Hosted)
+
+An alternative to Railway for running the server, worker and indexer on your own machine. Nothing deploys to it automatically: pull and rebuild by hand. Here, unlike on Railway, generation runs in a separate `worker` container.
 
 ### Prerequisites
 
@@ -137,7 +147,7 @@ make docker-logs
 make docker-down
 make docker-restart   # rebuild + restart
 make smoke-test       # run 5 smoke tests against localhost
-make rollback         # roll back to previous SHA (reads .loar-deploy)
+make rollback         # roll back to previous SHA (see Rollback below)
 ```
 
 ### Environment Variables in Docker
@@ -173,52 +183,37 @@ curl http://localhost:42069/health  # Indexer — returns JSON with status
 
 ## CI/CD (GitHub Actions)
 
-### Deploy Workflow (`.github/workflows/deploy.yml`)
+### Deploy Workflow (`.github/workflows/deploy-railway.yml`)
 
-**Trigger:** Push to `main`
+**Trigger:** push to `main`, or run it by hand from the Actions tab (choose `loar`, `mcp-gateway` or `both`).
 
 **Process:**
 
-1. SSH into deployment server
-2. Record current git SHA as the rollback point (saved to `.loar-deploy`)
-3. Pull latest code (`git pull origin main`)
-4. Build and restart Docker containers
-5. Poll `GET /health` on both services — retries every 5s for up to 90s
-6. Run `scripts/smoke-test.sh` (5 checks across server + indexer)
-7. **On failure:** auto-rollback to previous SHA, rebuild, re-run smoke tests, exit non-zero
-8. On success: print deploy summary (commit SHA, URLs, test results)
+1. Compare the push with the previous commit to see what changed:
+   - Server: `apps/server/`
+   - MCP gateway: `apps/mcp/` or `apps/mcp-gateway/`
+   - Both: `packages/`, `package.json`, `pnpm-lock.yaml` or `patches/`
+2. Deploy each one that changed. If neither did, nothing is deployed.
+3. Wait for Railway to report success.
+4. Check `/health` on `api.loar.fun` or `mcp.loar.fun`. The run fails if it is not healthy.
 
-A broken deploy is automatically detected and rolled back — no SSH required.
+It does not wait for CI and does not roll back. If a run fails, see [Rollback](#rollback).
 
-### Deploy State File
-
-The workflow writes `.loar-deploy` at the repo root on every deploy:
-
-```
-PREV_SHA=<git sha before this deploy>
-CURRENT_SHA=<git sha that was deployed>
-DEPLOY_TIME=<ISO-8601 UTC timestamp>
-DEPLOY_STATUS=ok | failed_smoke | failed_timeout | rolled_back
-```
-
-`scripts/rollback.sh` reads `PREV_SHA` from this file.
+The indexers, storyboard worker and voice pipeline are not part of this workflow.
 
 ### Required GitHub Secrets
 
-| Secret            | Description                        |
-| ----------------- | ---------------------------------- |
-| `SSH_HOST`        | Deployment server hostname/IP      |
-| `SSH_USER`        | SSH username                       |
-| `SSH_PRIVATE_KEY` | SSH private key (full PEM content) |
-| `WORK_DIR`        | Path to the repo on the server     |
+| Secret          | Description                                                        |
+| --------------- | ------------------------------------------------------------------ |
+| `RAILWAY_TOKEN` | Railway **project** token for the project's production environment |
+
+If deploys start failing at "Start deployment of this commit", the token was probably revoked or rotated.
 
 ### CI Workflow (`.github/workflows/ci.yml`)
 
-Runs on every push/PR to `main`:
+Runs on pushes and PRs to `main`. Code Quality (formatting, lint, types, generated docs) runs first, and the other jobs only run if it passes: build, web app, server tests, address registry, indexer validation, smart contracts and a model matrix smoke test.
 
-1. **Quality**: format check → lint → type check
-2. **Build**: full Turbo build
-3. **Contracts**: Foundry fmt → build → test
+A newer push to `main` cancels the CI run still in progress for the previous one.
 
 ## Netlify (Web Frontend Only)
 
@@ -228,7 +223,7 @@ Runs on every push/PR to `main`:
 - Security headers (HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`)
 - Immutable caching for content-hashed files under `/assets`, and no-cache for `/index.html`
 
-Netlify handles the web frontend. The server and indexer must be deployed separately (Docker on a VPS, Railway, Fly.io, etc.).
+Netlify handles the web frontend. The server and indexer are deployed separately, on [Railway](#railway-deployment-production).
 
 Set `VITE_SERVER_URL` and `VITE_PONDER_URL` in Netlify's environment variables to point at your deployed server and indexer.
 
@@ -336,9 +331,9 @@ Set these in **Netlify → Site configuration → Environment variables**. All a
 
 > ⚠ Never add `FIREBASE_SERVICE_ACCOUNT` or any server secret to Netlify — those belong on the server only.
 
-### Docker / VPS (server)
+### Server
 
-Inject via `env_file` in `docker-compose.yml` or runtime environment. Only the server container receives these.
+On Railway, set these in the `loar` service's variables. With Docker, use `env_file` in `docker-compose.yml`. Only the server receives these.
 
 | Variable                                   | Required                 | Notes                                                       |
 | ------------------------------------------ | ------------------------ | ----------------------------------------------------------- |
@@ -355,7 +350,7 @@ Inject via `env_file` in `docker-compose.yml` or runtime environment. Only the s
 
 See `apps/server/.env.example` for the complete list.
 
-### Docker / VPS (indexer)
+### Indexer
 
 The indexer needs exactly one secret:
 
@@ -389,7 +384,7 @@ Rotating one secret does **not** require rebuilding unrelated services:
 
 ## Production Checklist
 
-**Server (Docker / VPS)**
+**Server**
 
 - [ ] `NODE_ENV=production`
 - [ ] `SIWE_JWT_SECRET` is a secure random 256-bit hex string (`openssl rand -hex 32`)
@@ -399,7 +394,7 @@ Rotating one secret does **not** require rebuilding unrelated services:
 - [ ] Storage provider keys configured (`PINATA_JWT`, `LIGHTHOUSE_API_KEY`, etc.)
 - [ ] Server starts cleanly — no `❌ Environment validation failed` in logs
 
-**Indexer (Docker / VPS)**
+**Indexer**
 
 - [ ] `PONDER_RPC_URL_2` uses a production-grade RPC endpoint (paid tier)
 - [ ] Indexer starts cleanly — no `❌ Indexer environment validation failed` in logs
@@ -413,43 +408,36 @@ Rotating one secret does **not** require rebuilding unrelated services:
 **Infrastructure**
 
 - [ ] Firestore security rules are locked down (not test mode)
-- [ ] Docker containers running with `restart: unless-stopped`
-- [ ] SSL/TLS termination configured for server + indexer
+- [ ] Railway services show a successful deployment, with custom domains and certificates active
+- [ ] Self-hosted only: containers run with `restart: unless-stopped`, and SSL/TLS is configured for server + indexer
 - [ ] Server and indexer health checks return healthy (`/health` on both)
 
 ## Rollback
 
-### Automatic (deploy pipeline)
+Nothing rolls back automatically. Railway checks `/health` before it switches traffic to a new deployment, so one that never becomes healthy should not replace the running version. A deployment that is healthy but wrong has to be rolled back by hand.
 
-Rollback is triggered automatically when smoke tests fail during a deploy. The pipeline resets to the previous SHA, rebuilds, and verifies before marking the deploy as failed.
+### Server and MCP gateway (Railway)
 
-### Manual (operator)
+1. **Fastest:** in Railway, open the service, go to **Deployments**, and choose **Rollback** on the last good deployment.
+2. **Then make it stick:** revert the bad PR on `main`. Otherwise the next push that touches the service deploys the bad code again.
 
-If you need to roll back outside the pipeline:
+Check the result with:
 
 ```bash
-# SSH into server
-cd $WORK_DIR
+SERVER_URL=https://api.loar.fun INDEXER_URL=https://idx.loar.fun bash scripts/smoke-test.sh
+```
 
-# Option A — use the rollback script (reads .loar-deploy for the previous SHA)
-bash scripts/rollback.sh
+### Web (Netlify)
 
-# Option B — explicit SHA
+In Netlify, open **Deploys**, choose the last good deploy and select **Publish deploy**. Then revert the bad PR on `main`.
+
+### Self-hosted Docker
+
+`scripts/rollback.sh` resets the checkout to an earlier commit, rebuilds the containers and runs the smoke tests. It runs `git reset --hard`, so uncommitted changes on that machine are lost.
+
+```bash
+# On the server, in the repo folder
 ROLLBACK_SHA=<git-sha> bash scripts/rollback.sh
-
-# Option C — manual steps
-git log --oneline -5            # find target commit
-git reset --hard <good-commit>
-docker compose build && docker compose up -d
-bash scripts/smoke-test.sh      # verify
 ```
 
-The rollback script runs smoke tests after restoring the previous image and exits non-zero if they still fail, so you know immediately if the previous state is also broken.
-
-To restore from a specific tag/branch:
-
-```bash
-git checkout main
-git reset --hard <good-commit>
-docker compose build && docker compose up -d
-```
+Without `ROLLBACK_SHA` it uses the previous commit saved in `.loar-deploy`, which only exists if you deployed with `scripts/deploy-server.sh`. It exits non-zero if the smoke tests still fail afterwards.

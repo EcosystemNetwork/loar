@@ -120,11 +120,16 @@ This is a capacity problem, not a bug — workers aren't consuming as fast as jo
 Response:
 
 1. Check `loar_circuit_breaker_state` on Grafana (or `/status` → External providers). If a provider is in `open` or `half_open` state, cause #2 is it — flip the relevant generation model off in admin config or wait for the breaker to close.
-2. If all breakers are green, it's demand. Scale workers horizontally without a full redeploy:
+2. If all breakers are green, it's demand. In production the `loar` service on Railway runs the jobs itself, so raise its `WORKER_CONCURRENCY` (default 5) and let it redeploy. Watch its CPU and memory, because jobs share them with the API. If that isn't enough, add a separate worker service.
+
+   Self-hosted with Docker, add workers instead:
+
    ```bash
    docker compose -f docker-compose.prod.yml up -d --scale worker=10 --no-recreate
    ```
+
    See [scale-readiness-10k.md § Horizontal Scaling Playbook](./scale-readiness-10k.md#horizontal-scaling-playbook) for sizing math.
+
 3. If the queue is >500 deep AND you have no headroom for more workers: flip `generationEnabled=false` in [`/admin/ops`](../apps/web/src/routes/admin/ops.tsx) to stop new admission, then let existing jobs drain before re-enabling. The BullMQ admission gate (`MAX_QUEUED_GENERATIONS`) should have caught this earlier — check it's not set too high.
 4. After mitigation: note the peak queue depth + duration in the post-mortem. This calibrates the next worker-count default.
 
