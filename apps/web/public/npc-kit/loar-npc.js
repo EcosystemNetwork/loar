@@ -42,6 +42,9 @@ export class LoarNpc {
     this._output = output ?? null;
     this._turn = 0;
     this._utterance = null;
+    this._finish = null;
+    this._cancel = null;
+    this._noRecognition = false;
   }
 
   /** Browsers only allow sound after a click or key press: call this from one. */
@@ -105,27 +108,176 @@ export class LoarNpc {
 
   /**
    * Hear the player through the microphone and resolve with what they said, or
-   * null if nothing was. Uses the browser's own speech recognition (free, not in
-   * Firefox; Chrome sends the sound to Google). Call it from a click or key press.
+   * null if nothing was. Call it from a click or key press. It ends by itself
+   * when they stop talking; `doneListening()` ends it sooner.
+   *
+   * Uses the browser's own speech recognition where that works (free; Chrome
+   * sends the sound to Google). Elsewhere, as in Firefox and Brave, or with a
+   * chosen microphone, it records and has your relay write it down.
+   *
+   * @param {object} [options]
+   * @param {string} [options.deviceId] a microphone from `microphones()`; default: the system's
    */
-  listen() {
-    const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
-    if (!Recognition) return Promise.reject(new Error("This browser can't listen"));
+  async listen({ deviceId } = {}) {
     this.unlock();
     this.stop();
-    return new Promise((resolve, reject) => {
+    const turn = this._turn;
+    const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
+    // Brave has it but blocks the service behind it.
+    if (Recognition && !deviceId && !this._noRecognition && !('brave' in navigator)) {
+      const { text, error } = await this._recognize(Recognition);
+      if (turn !== this._turn) return null;
+      if (!error) return text;
+      if (error !== 'network' && error !== 'service-not-allowed') {
+        throw new Error(`The microphone didn't work: ${error}`);
+      }
+      this._noRecognition = true;
+    }
+    return this._record(deviceId, turn);
+  }
+
+  /** The player finished talking. */
+  doneListening() {
+    this._finish?.();
+  }
+
+  /** `[{ deviceId, label }]`. Browsers hide them until the player has allowed the microphone once. */
+  async microphones() {
+    const devices = (await navigator.mediaDevices?.enumerateDevices()) ?? [];
+    return devices
+      .filter((d) => d.kind === 'audioinput' && d.label)
+      .filter((d) => d.deviceId !== 'default' && d.deviceId !== 'communications')
+      .map(({ deviceId, label }) => ({ deviceId, label }));
+  }
+
+  _recognize(Recognition) {
+    return new Promise((resolve) => {
       const recognition = new Recognition();
       if (this.language && /^[a-z]{2,3}(-|$)/i.test(this.language))
         recognition.lang = this.language;
-      let heard = null;
-      recognition.onresult = (e) => (heard = e.results[0][0].transcript.trim() || null);
-      recognition.onerror = (e) =>
-        e.error === 'no-speech' || e.error === 'aborted'
-          ? resolve(null)
-          : reject(new Error(`The microphone didn't work: ${e.error}`));
-      recognition.onend = () => resolve(heard);
+      let text = null;
+      let error = null;
+      recognition.onresult = (e) => (text = e.results[0][0].transcript.trim() || null);
+      recognition.onerror = (e) => {
+        if (e.error !== 'no-speech' && e.error !== 'aborted') error = e.error;
+      };
+      recognition.onend = () => {
+        this._finish = this._cancel = null;
+        resolve({ text, error });
+      };
+      this._finish = () => recognition.stop();
+      this._cancel = () => recognition.abort();
       recognition.start();
     });
+  }
+
+  async _record(deviceId, turn) {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      throw new Error("This browser can't listen");
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        // `ideal`: if it was unplugged, the default is used instead.
+        deviceId: deviceId ? { ideal: deviceId } : undefined,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    });
+    const release = () => stream.getTracks().forEach((t) => t.stop());
+    if (turn !== this._turn) {
+      release();
+      return null;
+    }
+    let blob;
+    let stopWatching = () => {};
+    try {
+      const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+      const recorder = new MediaRecorder(stream, {
+        mimeType: types.find((t) => MediaRecorder.isTypeSupported(t)),
+        audioBitsPerSecond: 48_000,
+      });
+      const chunks = [];
+      recorder.ondataavailable = (e) => chunks.push(e.data);
+      const stopped = new Promise((resolve) => (recorder.onstop = resolve));
+      const finish = () => {
+        if (recorder.state !== 'inactive') recorder.stop();
+      };
+      this._finish = this._cancel = finish;
+      stream.getAudioTracks().forEach((t) => (t.onended = finish));
+      recorder.start();
+      stopWatching = this._whenQuiet(stream, finish);
+      await stopped;
+      blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+    } finally {
+      stopWatching();
+      release();
+      if (turn === this._turn) this._finish = this._cancel = null;
+    }
+    if (turn !== this._turn || blob.size === 0) return null;
+
+    const url = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('The recording could not be read'));
+      reader.readAsDataURL(blob);
+    });
+    const res = await fetch(`${this.relay}/hear`, {
+      method: 'POST',
+      headers: { ...this.headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audio: url.split(',').pop(), mimeType: blob.type.split(';')[0] }),
+    });
+    const heard = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(heard.error ?? 'The relay could not listen');
+    return turn === this._turn ? heard.text || null : null;
+  }
+
+  /** Calls `done` about a second after they stop talking, and after 45 seconds in any case. */
+  _whenQuiet(stream, done) {
+    const startedAt = performance.now();
+    let source = null;
+    let analyser = null;
+    try {
+      analyser = this._ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      source = this._ctx.createMediaStreamSource(stream);
+      source.connect(analyser);
+    } catch {
+      // Firefox can't measure a microphone with another sample rate. The player
+      // then ends it with `doneListening`, or the time limit does.
+      source = null;
+    }
+    const samples = new Float32Array(1024);
+    let loudness = 0;
+    let loudFor = 0;
+    let loudSince = 0;
+    let quietSince = null;
+    const timer = setInterval(() => {
+      const now = performance.now();
+      if (now - startedAt > 45_000) return done();
+      if (!source) return;
+      analyser.getFloatTimeDomainData(samples);
+      const level = Math.sqrt(samples.reduce((sum, s) => sum + s * s, 0) / samples.length);
+      loudness = Math.max(loudness * 0.99, loudness * 0.7 + level * 0.3);
+      // Against how loud they talk, so it works with faint and hissing microphones.
+      if (level > Math.max(0.005, loudness * 0.2)) {
+        if (loudFor === 0) loudSince = now;
+        loudFor += 50;
+        quietSince = null;
+      } else {
+        quietSince ??= now;
+        if (loudFor < 150) loudFor = 0;
+        else if (now - quietSince > 1100) {
+          // Faint, short and from the start: hiss, until the browser's noise filter settled.
+          if (loudSince - startedAt < 300 && loudFor < 1200 && loudness < 0.05) loudFor = 0;
+          else done();
+        }
+      }
+    }, 50);
+    return () => {
+      clearInterval(timer);
+      source?.disconnect();
+    };
   }
 
   async _speak({ reply, audio }, turn) {
@@ -181,6 +333,8 @@ export class LoarNpc {
   stop() {
     this._turn++;
     this.thinking = false;
+    this._cancel?.();
+    this._finish = this._cancel = null;
     const source = this._source;
     this._source = null;
     source?.stop();

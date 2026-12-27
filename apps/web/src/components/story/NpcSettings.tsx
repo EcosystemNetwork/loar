@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import { trpcClient } from '@/utils/trpc';
 import type { Cast } from './CharacterChat';
-import { Conversation, field, SpeechSelect } from './Conversation';
+import { Conversation, field, SpeechSelect, voiceProvider } from './Conversation';
 import { StoryPointSelect } from './StoryPointSelect';
 import { canUseDeviceVoice, type SpeechMode } from './useSpeech';
 
@@ -295,7 +295,7 @@ export function NpcSettings({ universeId, cast }: { universeId: string; cast: Ca
                   >
                     {m.voices.map((v) => (
                       <option key={v.id} value={JSON.stringify([m.id, v.id])}>
-                        {v.name}
+                        {v.name} · {voiceProvider(m.provider)}
                       </option>
                     ))}
                   </optgroup>

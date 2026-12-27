@@ -41,6 +41,35 @@ describe('TurnDetector', () => {
     expect(run(d, 0.12, 6000, 500)).toEqual(['speech']);
   });
 
+  it('hears a faint microphone when told to', () => {
+    expect(run(new TurnDetector(0), 0.008, 0, 1000)).toEqual([]);
+    const d = new TurnDetector(0, 0.005);
+    expect(run(d, 0.008, 0, 1000)).toEqual(['speech']);
+    expect(run(d, 0.001, 1000, 1500)).toEqual(['end']);
+  });
+
+  it('ends the turn on a microphone that hisses louder than the threshold', () => {
+    const d = new TurnDetector(0, 0.005);
+    run(d, 0.013, 0, 2000);
+    run(d, 0.12, 2000, 1500);
+    expect(run(d, 0.013, 3500, 2000)).toEqual(['end']);
+  });
+
+  it('ignores hiss from before the noise filter settled', () => {
+    const d = new TurnDetector(0, 0.005);
+    run(d, 0.02, 0, 700);
+    expect(run(d, 0.001, 700, 2000)).toEqual([]);
+    expect(run(d, 0.1, 2700, 1000)).toEqual(['speech']);
+    expect(run(d, 0.001, 3700, 1500)).toEqual(['end']);
+  });
+
+  it('is not thrown off by a bump before quiet speech', () => {
+    const d = new TurnDetector(0, 0.005);
+    run(d, 0.1, 0, 300);
+    d.push(0.9, 300);
+    expect(run(d, 0.1, 350, 3000)).toEqual([]);
+  });
+
   it('caps very long turns', () => {
     const d = new TurnDetector(0);
     expect(run(d, 0.1, 0, 60_000)).toEqual(['speech', 'end']);

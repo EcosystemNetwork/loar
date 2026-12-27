@@ -17,6 +17,8 @@ export type TurnEvent =
 
 const MIN_THRESHOLD = 0.015;
 const NOISE_MULTIPLIER = 3;
+/** Below this share of how loud they were just talking, they have stopped. */
+const QUIET_SHARE = 0.2;
 /** Shorter bursts are clicks and bumps, not words. */
 const SPEECH_MS = 150;
 const SILENCE_MS = 1100;
@@ -31,17 +33,40 @@ export class TurnDetector {
   private lastLoudAt = 0;
   private speechStartedAt = 0;
   private trimmedAt: number;
+  /** How loud the speech has been lately. Rises over a few ticks, so a bump doesn't set it. */
+  private loudness = 0;
 
-  constructor(private readonly startedAt: number) {
+  /** `minThreshold` is the quietest level taken for speech: lower it for faint microphones. */
+  constructor(
+    private readonly startedAt: number,
+    private readonly minThreshold = MIN_THRESHOLD
+  ) {
     this.trimmedAt = startedAt;
+    this.noise = Math.min(this.noise, minThreshold / NOISE_MULTIPLIER);
+  }
+
+  /** A hissing microphone, until the browser's noise filter settled: faint, short, from the start. */
+  private wasStartupHiss(): boolean {
+    return (
+      this.speechStartedAt - this.startedAt < 300 &&
+      this.lastLoudAt - this.speechStartedAt < 1200 &&
+      this.loudness < 0.05
+    );
   }
 
   push(level: number, now: number): TurnEvent {
-    const loud = level > Math.max(MIN_THRESHOLD, this.noise * NOISE_MULTIPLIER);
+    const loud = level > Math.max(this.minThreshold, this.noise * NOISE_MULTIPLIER);
 
     if (this.speaking) {
-      if (loud) this.lastLoudAt = now;
+      this.loudness = Math.max(this.loudness * 0.99, this.loudness * 0.7 + level * 0.3);
+      // The second test is for microphones that hiss louder than the threshold.
+      if (loud && level > this.loudness * QUIET_SHARE) this.lastLoudAt = now;
       const done = now - this.lastLoudAt >= SILENCE_MS || now - this.speechStartedAt >= MAX_TURN_MS;
+      if (done && this.wasStartupHiss()) {
+        this.speaking = false;
+        this.loudSince = null;
+        return 'none';
+      }
       return done ? 'end' : 'none';
     }
 
@@ -51,6 +76,7 @@ export class TurnDetector {
         this.speaking = true;
         this.speechStartedAt = this.loudSince;
         this.lastLoudAt = now;
+        this.loudness = level;
         return 'speech';
       }
       return 'none';
