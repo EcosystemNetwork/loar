@@ -127,6 +127,8 @@ gcloud firestore databases create --region=us-central1 --project=loar-db
 
 Cost drift and pricing staleness both **fail their run** and list what they
 found on the run's summary page. They pass again when the check is clean.
+The repository is public, so cost drift only reports how many models drifted.
+Run `pnpm cost:check-drift` locally to see which ones and by how much.
 Cost drift is skipped, and still shows as passed, until the
 `FIREBASE_SERVICE_ACCOUNT_JSON` secret is set.
 
@@ -135,6 +137,8 @@ Cost drift is skipped, and still shows as passed, until the
 ### Cost-drift run failed
 
 A model's realized $/1k-tok or $/call shifted beyond threshold week-over-week.
+The run shows only the number of models. Run `pnpm cost:check-drift` with
+Firebase credentials to list them; the run's summary has the command.
 
 **Triage order**:
 

@@ -29,6 +29,7 @@ import {
   StopCircle,
   PauseCircle,
 } from 'lucide-react';
+import { SpeakPromptButton } from '@/components/voice/SpeakPromptButton';
 import { trpcClient } from '@/utils/trpc';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
@@ -249,6 +250,12 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                   className="w-full rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500/50 resize-y min-h-[120px]"
                 />
                 <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground">
+                  <SpeakPromptButton
+                    idleLabel="Speak a scene"
+                    onTranscript={(text) =>
+                      setScript((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text))
+                    }
+                  />
                   <span>
                     {isMultiScene
                       ? `${parsedScenes.length} scenes detected`

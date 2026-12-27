@@ -52,6 +52,7 @@ import { SimilarCreators } from '@/components/wiki/SimilarCreators';
 import { ShortlistButton } from '@/components/wiki/Shortlist';
 import { formatDollars, toRosterEntry } from '@/components/wiki/roster';
 import type { WikiEntity } from '@/components/wiki/types';
+import { TalkToCharacterButton } from '@/components/voice/CharacterTalk';
 import { TALENT_EXTRA_LABELS, isTalentProfile } from '@/components/wiki/talentKit';
 import {
   ArticleSection,
@@ -1003,6 +1004,13 @@ function EntityPage() {
         universeName={universeName}
         actions={
           <>
+            {entity.kind === 'person' && !isTalent && entity.universeAddress && (
+              <TalkToCharacterButton
+                universeId={entity.universeAddress}
+                entityId={entity.id}
+                name={entity.name}
+              />
+            )}
             {isTalent && entity.universeAddress && (
               <ShortlistButton
                 universeAddress={entity.universeAddress}

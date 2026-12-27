@@ -77,6 +77,11 @@ const configPatchSchema = z.object({
   purchaseEnabled: z.boolean().optional(),
   registrationEnabled: z.boolean().optional(),
 
+  // Deepgram voice features — see PlatformConfig.
+  voiceDictationEnabled: z.boolean().optional(),
+  characterTalkEnabled: z.boolean().optional(),
+  draftVoicesEnabled: z.boolean().optional(),
+  sharedDeepgramKeyEnabled: z.boolean().optional(),
   // AI showrunner on Nebius Token Factory.
   showrunnerEnabled: z.boolean().optional(),
 

@@ -75,6 +75,16 @@ export interface PlatformConfig {
   /** Allow new user profile creation. */
   registrationEnabled: boolean;
 
+  // ── Deepgram voice features ───────────────────────────────────────
+  /** "Speak" buttons that dictate prompts and scripts. */
+  voiceDictationEnabled: boolean;
+  /** Hands-free spoken conversations with characters, charged per turn. */
+  characterTalkEnabled: boolean;
+  /** Draft (Deepgram) takes for script lines in Voice Studio. */
+  draftVoicesEnabled: boolean;
+  /** Let users pay credits to run on LOAR's Deepgram key. Off = BYOK only. */
+  sharedDeepgramKeyEnabled: boolean;
+
   // ── Optional integrations ─────────────────────────────────────────
   /**
    * Master switch for the AI showrunner (plot holes, episode writing, shot
@@ -148,6 +158,10 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
   purchaseEnabled: false,
   registrationEnabled: true,
 
+  voiceDictationEnabled: false,
+  characterTalkEnabled: false,
+  draftVoicesEnabled: false,
+  sharedDeepgramKeyEnabled: true,
   showrunnerEnabled: false,
 
   // Credits/points retired (BYOK) — spend caps no longer apply. Kept in the
@@ -209,13 +223,25 @@ export function calcPlatformFee(totalWei: bigint, feeBps: number): bigint {
 
 // ── Kill switches ────────────────────────────────────────────────────────
 
-export type FeatureKey = 'generation' | 'minting' | 'purchase' | 'registration';
+export type FeatureKey =
+  | 'generation'
+  | 'minting'
+  | 'purchase'
+  | 'registration'
+  | 'voiceDictation'
+  | 'characterTalk'
+  | 'draftVoices'
+  | 'sharedDeepgramKey';
 
 const FEATURE_KEY_MAP: Record<FeatureKey, keyof PlatformConfig> = {
   generation: 'generationEnabled',
   minting: 'mintingEnabled',
   purchase: 'purchaseEnabled',
   registration: 'registrationEnabled',
+  voiceDictation: 'voiceDictationEnabled',
+  characterTalk: 'characterTalkEnabled',
+  draftVoices: 'draftVoicesEnabled',
+  sharedDeepgramKey: 'sharedDeepgramKeyEnabled',
 };
 
 /**
@@ -269,7 +295,13 @@ export async function assertFeatureEnabled(feature: FeatureKey): Promise<void> {
 export async function getPublicFeatureFlags(): Promise<
   Pick<
     PlatformConfig,
-    'generationEnabled' | 'mintingEnabled' | 'purchaseEnabled' | 'registrationEnabled'
+    | 'generationEnabled'
+    | 'mintingEnabled'
+    | 'purchaseEnabled'
+    | 'registrationEnabled'
+    | 'voiceDictationEnabled'
+    | 'characterTalkEnabled'
+    | 'draftVoicesEnabled'
   > & {
     /** Hybrid credits on (`CREDITS_ENABLED`): users without a key can pay in credits. */
     creditsEnabled: boolean;
@@ -286,6 +318,9 @@ export async function getPublicFeatureFlags(): Promise<
     // checkout on without a code change. PURCHASE_ENABLED=false still kills it.
     purchaseEnabled: resolvedPurchaseEnabled(cfg),
     registrationEnabled: cfg.registrationEnabled,
+    voiceDictationEnabled: cfg.voiceDictationEnabled,
+    characterTalkEnabled: cfg.characterTalkEnabled,
+    draftVoicesEnabled: cfg.draftVoicesEnabled,
     showrunnerEnabled: showrunnerAvailable(cfg),
   };
 }
