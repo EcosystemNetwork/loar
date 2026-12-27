@@ -21,7 +21,7 @@
  */
 import type { CaptionSegment } from '../../lib/captions-format';
 import type { CaptionBackend, CaptionBackendInput, CaptionBackendResult } from './types';
-import { safeFetch } from '../../lib/url-validator';
+import { openAudio } from './audio';
 import { redactSecrets } from '../../lib/redact-secrets';
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -102,8 +102,7 @@ function buildBackend(spec: GeminiBackendSpec): CaptionBackend {
       let audioBuf: ArrayBuffer;
       let mimeType: string;
       try {
-        // safeFetch: SSRF validation + IP pinning (no DNS-rebinding window).
-        const audioRes = await safeFetch(input.audioUrl, { signal: AbortSignal.timeout(120_000) });
+        const audioRes = await openAudio(input);
         if (!audioRes.ok) {
           return {
             status: 'failed',
