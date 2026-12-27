@@ -1681,6 +1681,7 @@ const READ_ONLY = new Set([
   'loar_universe_list_submissions',
   'loar_universe_list_offers',
   'loar_universe_list_webhooks',
+  'loar_npc_list',
   'loar_npc_setup',
   'loar_npc_voices',
 ]);
@@ -1720,6 +1721,7 @@ const OPEN_WORLD = new Set([
 
 const IDEMPOTENT = new Set([
   'loar_npc_set_voice',
+  'loar_npc_configure',
   'loar_cancel_generation',
   'loar_universe_accept_terms',
   'loar_universe_delete_webhook',

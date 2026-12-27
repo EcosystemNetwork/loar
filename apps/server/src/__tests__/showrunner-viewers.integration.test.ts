@@ -65,6 +65,8 @@ const viewer = () => createAuthCaller({ uid: 'story-viewer', address: '0xbbbb' }
 const stranger = () => createAuthCaller({ uid: 'story-stranger', address: '0xcccc' });
 
 const STEPS: Record<string, string> = {
+  'while people pass by': 'barks',
+  ', talking with ': 'scene-line',
   'Decide what the character': 'know',
   'talking to a visitor': 'talk',
   'interactive story': 'scene',
@@ -148,6 +150,7 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     await entity('st-tomas', 'Tomas', 'Tomas is secretly the king.');
     await entity('st-hidden', 'Vex', 'Vex is the unannounced villain.', { isHidden: true });
     await entity('st-vault', 'The Vault', 'A sealed door under the sea.', { kind: 'place' });
+    await set('npcSettings/st-mira', { enabled: true });
     const episode = (id: string, title: string, description: string, day: number) =>
       set(`episodes/${id}`, {
         universeId,
@@ -172,6 +175,8 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
       () => api.startBranch({ universeId }),
       () => api.choose({ universeId, nodeId: 'x', choice: 'Go' }),
       () => owner().showrunner.setVoice({ universeId, characterId: 'st-mira', voice: null }),
+      () => owner().showrunner.npcSettings({ universeId }),
+      () => owner().showrunner.setNpc({ universeId, characterId: 'st-mira', enabled: true }),
     ]) {
       await expect(call()).rejects.toMatchObject({ code: 'FORBIDDEN' });
     }
@@ -207,7 +212,7 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     const cast = await viewer().showrunner.cast({ universeId });
     expect(cast.characters.map((c) => c.name).sort()).toEqual(['Mira', 'Tomas']);
     expect(cast.storyPoints.map((p) => p.id)).toEqual(['start', 'st-ep1', 'st-ep2']);
-    expect(cast.canSetVoices).toBe(false);
+    expect(cast.canEditNpcs).toBe(false);
   });
 
   it('gives a character only what they know at that point, sorted once', async () => {
@@ -278,6 +283,245 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     await owner().showrunner.setVoice(input);
     const { characters } = await viewer().showrunner.cast({ universeId });
     expect(characters.find((c) => c.id === 'st-mira')?.voice).toEqual(voice);
+  });
+
+  it("lets only the universe's team see and change how its NPCs behave", async () => {
+    const change = {
+      universeId,
+      characterId: 'st-tomas',
+      style: 'Gruff.',
+      offLimits: ['The crown'],
+    };
+    for (const call of [
+      () => viewer().showrunner.npcSettings({ universeId }),
+      () => viewer().showrunner.setNpc(change),
+    ]) {
+      await expect(call()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    }
+    // Hidden people, places and other universes' characters aren't the team's to change here.
+    await db!
+      .doc('entities/st-foreign')
+      .set({ universeAddress: 'other', kind: 'person', name: 'X', description: 'X.' });
+    for (const characterId of ['st-hidden', 'st-vault', 'st-foreign']) {
+      await expect(owner().showrunner.setNpc({ ...change, characterId })).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      });
+    }
+    await owner().showrunner.setNpc(change);
+    // Only the fields given change.
+    expect(
+      await owner().showrunner.setNpc({ universeId, characterId: 'st-tomas', greeting: ' Halt! ' })
+    ).toEqual({ enabled: false, style: 'Gruff.', offLimits: ['The crown'], greeting: 'Halt!' });
+    const all = await owner().showrunner.npcSettings({ universeId });
+    expect(all.find((c) => c.characterId === 'st-mira')).toMatchObject({
+      enabled: true,
+      style: '',
+    });
+
+    // Everyone else gets the greeting, and nothing about the off-limits topics.
+    const cast = await viewer().showrunner.cast({ universeId });
+    expect(cast.characters.find((c) => c.id === 'st-tomas')?.greeting).toBe('Halt!');
+    const seen = JSON.stringify([
+      cast,
+      await viewer().universeApi.npcStatus({ universeId, characterId: 'st-tomas' }),
+      await viewer().universeApi.manifest({ universeId }),
+    ]);
+    expect(seen).not.toContain('crown');
+    expect(seen).not.toContain('Gruff');
+  });
+
+  it('offers games only the characters the team turned on', async () => {
+    const api = viewer().universeApi;
+    const id = { universeId, characterId: 'st-tomas' };
+    expect(await api.npcs({ universeId })).toEqual([{ id: 'st-mira', name: 'Mira' }]);
+    expect((await api.npcStatus(id)).blockers).toMatchObject([{ reason: 'NPC_NOT_OFFERED' }]);
+    await expect(api.npcDialogue({ ...id, message: 'Hi' })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(api.npcQuests(id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(h.calls).toHaveLength(0);
+    await owner().showrunner.setNpc({ ...id, enabled: true });
+    expect(await api.npcStatus(id)).toMatchObject({ ready: true, blockers: [] });
+    // Turned on, then hidden from the wiki.
+    await db!.doc('entities/st-mira').update({ isHidden: true });
+    expect(await api.npcs({ universeId })).toEqual([{ id: 'st-tomas', name: 'Tomas' }]);
+  });
+
+  it("follows the team's direction, and can speak first", async () => {
+    const api = viewer().universeApi;
+    const id = { universeId, characterId: 'st-mira' };
+    h.replies.know = [keep('plays the lute')];
+    h.replies.talk = [
+      { reply: 'Oh! A visitor.', mood: 'surprised' },
+      { reply: 'No.', mood: 'sad' },
+    ];
+    h.replies.quests = [{ quests: [] }];
+    expect(await api.npcDialogue(id)).toMatchObject({ reply: 'Oh! A visitor.' });
+    expect(callsFor('talk')[0].system).toContain('Speak first');
+
+    await owner().showrunner.setNpc({
+      ...id,
+      style: 'Speaks in rhyme.',
+      offLimits: ['Her brother'],
+      greeting: 'Well met.',
+    });
+    await api.npcDialogue({ ...id, message: 'Tell me about him.' });
+    await api.npcQuests(id);
+    for (const step of ['talk', 'quests']) {
+      const { system } = callsFor(step).at(-1)!;
+      expect(system).toContain('Speaks in rhyme.');
+      expect(system).toContain('- Her brother');
+    }
+
+    // Their own greeting costs no AI call, but only at a real moment.
+    const before = h.calls.length;
+    expect(await api.npcDialogue({ ...id, storyPoint: 'start' })).toMatchObject({
+      reply: 'Well met.',
+      storyPoint: { id: 'start' },
+      audio: null,
+    });
+    await expect(api.npcDialogue({ ...id, storyPoint: 'nope' })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect(h.calls).toHaveLength(before);
+  });
+
+  it('acts only in ways the game offered', async () => {
+    const api = viewer().universeApi;
+    const say = (extra: object = {}) =>
+      api.npcDialogue({
+        universeId,
+        characterId: 'st-mira',
+        message: 'May I have it?',
+        actions: [
+          {
+            name: 'give_item',
+            description: 'Hand over',
+            args: [{ name: 'item', options: ['lute'] }],
+          },
+          { name: 'wave', description: 'Wave' },
+        ],
+        ...extra,
+      });
+    const chose = (name: string, args: unknown = []) => ({
+      reply: 'Here.',
+      mood: 'happy',
+      action: { name, args },
+      suggestions: ['Thanks', '', 'Bye', 'More'],
+    });
+    h.replies.know = [keep('plays the lute')];
+    h.replies.talk = [
+      chose('give_item', [
+        { name: 'item', value: 'lute' },
+        { name: 'admin', value: 'yes' },
+      ]),
+      chose('give_item', [{ name: 'item', value: 'crown' }]),
+      chose('give_item'),
+      chose('delete_world'),
+      chose('wave'),
+    ];
+    expect(await say({ suggestions: 2 })).toMatchObject({
+      action: { name: 'give_item', args: [{ name: 'item', value: 'lute' }] },
+      suggestions: ['Thanks', 'Bye'],
+      trust: null,
+    });
+    expect(callsFor('talk')[0].text).toContain('one of: lute');
+    // Something they don't have, a missing argument, and an invented action.
+    for (let i = 0; i < 3; i++) expect((await say()).action).toBeNull();
+    // Not offered this time.
+    expect(await say({ actions: undefined })).toMatchObject({ action: null, suggestions: [] });
+  });
+
+  it('remembers each player of each developer, and forgets on request', async () => {
+    const api = viewer().universeApi;
+    const id = { universeId, characterId: 'st-mira', playerId: 'save-1' };
+    await api.npcForget(id);
+    await owner().showrunner.setNpc({ ...id, greeting: 'Well met.' });
+    h.replies.know = [keep('plays the lute')];
+    h.replies.talk = [
+      { reply: 'Thank you.', mood: 'happy', remember: ['Found my lute', 'x', 'y'], trust: 500 },
+      { reply: 'You again!', mood: 'happy' },
+      { reply: 'Who?', mood: 'neutral' },
+    ];
+    // First meeting: the team's greeting.
+    expect(await api.npcDialogue(id)).toMatchObject({ reply: 'Well met.', trust: 50 });
+    // One exchange can't win someone over.
+    expect(await api.npcDialogue({ ...id, message: 'Your lute.' })).toMatchObject({ trust: 60 });
+    expect(
+      await api.npcRemember({ ...id, facts: ['Saved my brother'], trustChange: 25 })
+    ).toMatchObject({
+      trust: 85,
+      facts: ['Found my lute', 'x', 'Saved my brother'],
+      lines: 2,
+    });
+    // Next session, they know the player and say so in their own words.
+    expect((await api.npcDialogue(id)).reply).toBe('You again!');
+    const told = callsFor('talk')[1].text;
+    expect(told).toContain('Saved my brother');
+    expect(told).toContain('devoted');
+
+    // Another save game, and the same id used by another developer, are strangers.
+    await api.npcDialogue({ ...id, playerId: 'save-2', message: 'Hi' });
+    expect(callsFor('talk')[2].text).toContain('never met');
+    expect((await stranger().universeApi.npcPlayer(id)).facts).toEqual([]);
+    await stranger().universeApi.npcForget(id);
+    expect((await api.npcPlayer(id)).facts).toHaveLength(3);
+    await expect(
+      api.npcRemember({ ...id, characterId: 'st-tomas', trustChange: 1 })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+    await api.npcForget(id);
+    expect(await api.npcPlayer(id)).toMatchObject({ trust: 50, facts: [], lines: 0 });
+  });
+
+  it('writes barks, and conversations where nobody knows too much', async () => {
+    const api = viewer().universeApi;
+    const id = { universeId, characterId: 'st-mira' };
+    h.replies.know = [keep('plays the lute'), keep('secretly the king')];
+    h.replies.barks = [
+      {
+        lines: ['La la.', 'la la.', 'Rain again.', 'Hm.'].map((text) => ({ text, mood: 'happy' })),
+      },
+    ];
+    const barks = await api.npcBarks({ ...id, count: 2, language: 'French' });
+    expect(barks.lines.map((l) => l.text)).toEqual(['la la.', 'Rain again.']);
+    expect(callsFor('barks')[0].system).toContain('French');
+
+    const both = { universeId, characterIds: ['st-mira', 'st-tomas'], count: 3 };
+    await expect(api.npcScene(both)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await owner().showrunner.setNpc({ universeId, characterId: 'st-tomas', enabled: true });
+    h.replies['scene-line'] = ['One.', 'Two.', 'Three.'].map((text) => ({ text, mood: 'sad' }));
+    const scene = await api.npcScene(both);
+    expect(scene.lines.map((l) => `${l.character.name}: ${l.text}`)).toEqual([
+      'Mira: One.',
+      'Tomas: Two.',
+      'Mira: Three.',
+    ]);
+    const [first, second, third] = callsFor('scene-line').map((c) => c.text);
+    expect(second).toContain('secretly the king');
+    expect(second).toContain('Mira: One.');
+    for (const mira of [first, third]) expect(mira).not.toContain('secretly the king');
+
+    await expect(
+      api.npcScene({ ...both, characterIds: ['st-mira', 'st-mira'] })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('shows the team how much games use its characters, not who they are', async () => {
+    const id = { universeId, characterId: 'st-mira' };
+    const month = new Date().toISOString().slice(0, 7);
+    await db!.doc(`npcUsage/${universeId}_${month}`).delete();
+    await owner().showrunner.setNpc({ ...id, greeting: 'Well met.' });
+    await viewer().universeApi.npcDialogue(id);
+    await viewer().universeApi.npcDialogue(id);
+    expect(await owner().showrunner.npcUsage({ universeId })).toEqual({
+      month,
+      calls: { 'st-mira': 2 },
+      developers: 1,
+    });
+    await expect(viewer().showrunner.npcUsage({ universeId })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
   });
 
   it('writes a branch from its own past only, and never twice', async () => {

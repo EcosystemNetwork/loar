@@ -1,8 +1,18 @@
 import { TRPCError } from '@trpc/server';
 import { consumeRateLimit } from '../../middleware/rate-limit';
 
-/** Requests per user per hour. The platform pays for every one of them. */
-const HOURLY = { write: 40, talk: 120, branch: 60, npc: 300, quests: 40 } as const;
+/** Requests per user per hour. The platform pays for nearly all of them. */
+const HOURLY = {
+  write: 40,
+  talk: 120,
+  branch: 60,
+  npc: 300,
+  quests: 40,
+  /** Barks, and characters talking to each other. */
+  ambient: 40,
+  /** No AI call, only storage. */
+  remember: 1_000,
+} as const;
 
 export async function useQuota(uid: string, bucket: keyof typeof HOURLY): Promise<void> {
   const { blocked } = await consumeRateLimit(

@@ -17,9 +17,15 @@
  *   DELETE /v1/universes/:id/submissions/:sid   withdraw your own pending submission
  *
  *   GET    /v1/universes/:id/story-points       moments an NPC can be placed at
+ *   GET    /v1/universes/:id/npcs               characters the owner offers to games
  *   GET    /v1/universes/:id/characters/:cid/npc   what is missing before a game can use them
- *   POST   /v1/universes/:id/characters/:cid/dialogue  { message, history?, storyPoint?, situation? }
+ *   POST   /v1/universes/:id/characters/:cid/dialogue  { message?, history?, storyPoint?, situation?, playerId?, actions?, … }
  *   POST   /v1/universes/:id/characters/:cid/quests    { count?, storyPoint?, situation? }
+ *   POST   /v1/universes/:id/characters/:cid/barks     { count?, storyPoint?, situation? }
+ *   POST   /v1/universes/:id/scenes             { characterIds, topic?, count? }  NPCs talking
+ *   GET    /v1/universes/:id/characters/:cid/players/:pid   what they remember of your player
+ *   PATCH  /v1/universes/:id/characters/:cid/players/:pid   { facts?, trustChange? }
+ *   DELETE /v1/universes/:id/characters/:cid/players/:pid   forget them
  *
  *   GET    /v1/universes/:id/offers             license offers you can buy
  *   POST   /v1/universes/:id/licenses           { offerId, txHash? }  buy an offer
@@ -305,6 +311,8 @@ function postRoute(
 
 getRoute('/:id/story-points', (api, universeId) => api.storyPoints({ universeId }));
 
+getRoute('/:id/npcs', (api, universeId) => api.npcs({ universeId }));
+
 getRoute('/:id/characters/:characterId/npc', (api, universeId, param) =>
   api.npcStatus({ universeId, characterId: param('characterId') })
 );
@@ -312,15 +320,38 @@ getRoute('/:id/characters/:characterId/npc', (api, universeId, param) =>
 for (const [path, procedure] of [
   ['/:id/characters/:characterId/dialogue', 'npcDialogue'],
   ['/:id/characters/:characterId/quests', 'npcQuests'],
+  ['/:id/characters/:characterId/barks', 'npcBarks'],
+  ['/:id/scenes', 'npcScene'],
 ] as const) {
   universeApiRoutes.post(path, async (c) => {
     try {
       const body = {
         ...(await jsonBody(c)),
         universeId: c.req.param('id'),
-        characterId: c.req.param('characterId'),
+        ...(path.includes(':characterId') ? { characterId: c.req.param('characterId') } : {}),
       };
       return c.json(await (await callerFor(c))[procedure](body as never));
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+}
+
+const PLAYER = '/:id/characters/:characterId/players/:playerId';
+for (const [method, procedure] of [
+  ['get', 'npcPlayer'],
+  ['patch', 'npcRemember'],
+  ['delete', 'npcForget'],
+] as const) {
+  universeApiRoutes[method](PLAYER, async (c) => {
+    try {
+      const input = {
+        ...(method === 'patch' ? await jsonBody(c) : {}),
+        universeId: c.req.param('id'),
+        characterId: c.req.param('characterId'),
+        playerId: c.req.param('playerId'),
+      };
+      return c.json(await (await callerFor(c))[procedure](input as never));
     } catch (err) {
       return fail(c, err);
     }

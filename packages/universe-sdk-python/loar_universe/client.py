@@ -15,10 +15,14 @@ from .types import (
     AccessSummary,
     Grant,
     License,
+    EntityRef,
     LicenseBlock,
     Manifest,
     ManifestEntity,
+    BarkList,
+    NpcPlayer,
     NpcReply,
+    NpcScene,
     NpcStatus,
     Offer,
     ProductionReport,
@@ -268,6 +272,10 @@ class Universe:
         """Moments a character can be placed at, in story order."""
         return cast(List[StoryPoint], self._c._json("GET", f"{self._base}/story-points"))
 
+    def npcs(self) -> List[EntityRef]:
+        """Characters the universe offers to games."""
+        return cast(List[EntityRef], self._c._json("GET", f"{self._base}/npcs"))
+
     def npc_status(self, character_id: str) -> NpcStatus:
         """Whether you can use a character as an NPC, and what is missing."""
         return cast(
@@ -278,18 +286,25 @@ class Universe:
     def dialogue(
         self,
         character_id: str,
-        message: str,
+        message: Optional[str] = None,
         *,
         history: Optional[List[Dict[str, str]]] = None,
         story_point: Optional[str] = None,
         situation: Optional[str] = None,
         speak: Optional[bool] = None,
         voice: Optional[Dict[str, str]] = None,
+        language: Optional[str] = None,
+        player_id: Optional[str] = None,
+        actions: Optional[List[Dict[str, Any]]] = None,
+        suggestions: Optional[int] = None,
     ) -> NpcReply:
-        """What a character says back.
+        """What a character says back. Without a message they speak first.
 
         They know only what they would know at ``story_point``. Nothing is
         stored: pass ``history`` (``[{"who": "visitor", "text": ...}]``) each time.
+        With ``player_id`` (your own id, not a name) they remember that player.
+        ``actions`` is what they can do in your game, as ``name``, ``description``
+        and optional ``args``; the reply's ``action`` is the one they chose.
         ``speak=True`` also returns MP3 audio, paid by your own key or credits.
         """
         return cast(
@@ -305,6 +320,10 @@ class Universe:
                         "situation": situation,
                         "speak": speak,
                         "voice": voice,
+                        "language": language,
+                        "playerId": player_id,
+                        "actions": actions,
+                        "suggestions": suggestions,
                     }
                 ),
                 min_timeout=SLOW_SECONDS,
@@ -331,6 +350,78 @@ class Universe:
                 min_timeout=SLOW_SECONDS,
             ),
         )
+
+    def barks(
+        self,
+        character_id: str,
+        *,
+        count: Optional[int] = None,
+        story_point: Optional[str] = None,
+        situation: Optional[str] = None,
+        language: Optional[str] = None,
+    ) -> BarkList:
+        """Short lines a character says as players pass by. Generate them ahead of play."""
+        body = {"count": count, "storyPoint": story_point, "situation": situation, "language": language}
+        return cast(
+            BarkList,
+            self._c._json(
+                "POST",
+                f"{self._base}/characters/{_quote(character_id)}/barks",
+                json_body=_drop_none(body),
+            ),
+        )
+
+    def scene(
+        self,
+        character_ids: List[str],
+        *,
+        topic: Optional[str] = None,
+        count: Optional[int] = None,
+        story_point: Optional[str] = None,
+        situation: Optional[str] = None,
+        language: Optional[str] = None,
+    ) -> NpcScene:
+        """Two to four characters talking to each other. Generate it ahead of play."""
+        body = {
+            "characterIds": character_ids,
+            "topic": topic,
+            "count": count,
+            "storyPoint": story_point,
+            "situation": situation,
+            "language": language,
+        }
+        return cast(
+            NpcScene, self._c._json("POST", f"{self._base}/scenes", json_body=_drop_none(body))
+        )
+
+    def _player(self, character_id: str, player_id: str) -> str:
+        return f"{self._base}/characters/{_quote(character_id)}/players/{_quote(player_id)}"
+
+    def player(self, character_id: str, player_id: str) -> NpcPlayer:
+        """What a character remembers about one of your players."""
+        return cast(NpcPlayer, self._c._json("GET", self._player(character_id, player_id)))
+
+    def remember_player(
+        self,
+        character_id: str,
+        player_id: str,
+        *,
+        facts: Optional[List[str]] = None,
+        trust_change: Optional[int] = None,
+    ) -> NpcPlayer:
+        """Tell a character what a player did in your game."""
+        return cast(
+            NpcPlayer,
+            self._c._json(
+                "PATCH",
+                self._player(character_id, player_id),
+                json_body=_drop_none({"facts": facts, "trustChange": trust_change}),
+            ),
+        )
+
+    def forget_player(self, character_id: str, player_id: str) -> Dict[str, Any]:
+        """Delete what a character remembers about a player."""
+        return cast(Dict[str, Any], self._c._json("DELETE", self._player(character_id, player_id)))
 
     def accept_terms(self, terms_id: str) -> LicenseBlock:
         """Accept usage terms. Binding on your wallet: only accept what you agreed to."""

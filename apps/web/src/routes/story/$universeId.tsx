@@ -1,5 +1,6 @@
 /**
- * /story/:universeId: talk to a universe's characters, or branch its story.
+ * /story/:universeId: talk to a universe's characters, or branch its story. Its
+ * team also sets up characters as NPCs here.
  * Shown only while the admin's AI showrunner switch is on, behind the same
  * token gate as the player.
  */
@@ -9,6 +10,7 @@ import { Loader2 } from 'lucide-react';
 import { TokenGateGuard } from '@/components/governance/TokenGateGuard';
 import { BranchStory } from '@/components/story/BranchStory';
 import { CharacterChat } from '@/components/story/CharacterChat';
+import { NpcSettings } from '@/components/story/NpcSettings';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { useWalletAuth } from '@/lib/wallet-auth';
@@ -70,11 +72,12 @@ function Story({ universeId }: { universeId: string }) {
       <p className="mb-6 text-sm text-muted-foreground">
         Written by AI from this universe's canon. It can get things wrong.
       </p>
-      {/* Both stay mounted, so switching tabs keeps the conversation and the open branch. */}
+      {/* All stay mounted, so switching tabs keeps conversations, unsaved settings and the open branch. */}
       <Tabs defaultValue="talk">
         <TabsList className="mb-4">
           <TabsTrigger value="talk">Talk to characters</TabsTrigger>
           <TabsTrigger value="branch">Branch the story</TabsTrigger>
+          {cast.canEditNpcs && <TabsTrigger value="npcs">NPC settings</TabsTrigger>}
         </TabsList>
         <TabsContent value="talk" forceMount className="data-[state=inactive]:hidden">
           <CharacterChat universeId={universeId} cast={cast} initialCharacterId={character} />
@@ -82,6 +85,11 @@ function Story({ universeId }: { universeId: string }) {
         <TabsContent value="branch" forceMount className="data-[state=inactive]:hidden">
           <BranchStory universeId={universeId} storyPoints={cast.storyPoints} />
         </TabsContent>
+        {cast.canEditNpcs && (
+          <TabsContent value="npcs" forceMount className="data-[state=inactive]:hidden">
+            <NpcSettings universeId={universeId} cast={cast} />
+          </TabsContent>
+        )}
       </Tabs>
     </>
   );

@@ -1,6 +1,14 @@
 /** NPC dialogue and quests over REST, against the sandbox. */
 import { beforeEach, expect, it, vi } from 'vitest';
-import { NpcReply, NpcStatus, QuestList, StoryPoint } from './universe-api.openapi';
+import {
+  BarkList,
+  NpcPlayer,
+  NpcReply,
+  NpcScene,
+  NpcStatus,
+  QuestList,
+  StoryPoint,
+} from './universe-api.openapi';
 
 const who = vi.hoisted(() => ({ perms: ['universes.read'] as string[] | null }));
 vi.mock('../lib/context', () => ({
@@ -21,6 +29,11 @@ const post = (path: string, body: object) =>
     body: JSON.stringify(body),
   });
 
+const npcsOf = async () => {
+  const res = await universeApiRoutes.request('/sandbox/npcs');
+  return ((await res.json()) as Array<{ id: string }>).map((n) => n.id);
+};
+
 beforeEach(() => {
   who.perms = ['universes.read'];
 });
@@ -30,6 +43,7 @@ it('answers in the documented shapes', async () => {
   StoryPoint.array()
     .min(1)
     .parse(await points.json());
+  expect(await npcsOf()).toContain('ent_sbx_ember');
   const status = await universeApiRoutes.request(`${ember}/npc`);
   expect(NpcStatus.strict().parse(await status.json()).ready).toBe(true);
   const reply = await post(`${ember}/dialogue`, { message: 'Hello' });
@@ -38,6 +52,14 @@ it('answers in the documented shapes', async () => {
   const quests = await post(`${ember}/quests`, {});
   expect(quests.status).toBe(200);
   expect(QuestList.strict().parse(await quests.json()).quests).toHaveLength(1);
+  BarkList.strict().parse(await (await post(`${ember}/barks`, {})).json());
+  const people = (await npcsOf()).slice(0, 2);
+  const scene = await post('/sandbox/scenes', { characterIds: people });
+  NpcScene.strict().parse(await scene.json());
+  const player = await universeApiRoutes.request(`${ember}/players/p%2F1`);
+  expect(NpcPlayer.strict().parse(await player.json()).playerId).toBe('p/1');
+  const forgotten = await universeApiRoutes.request(`${ember}/players/p1`, { method: 'DELETE' });
+  expect(await forgotten.json()).toEqual({ playerId: 'p1', deleted: true });
 });
 
 it('takes the character from the path, not the body', async () => {
@@ -51,6 +73,7 @@ it('takes the character from the path, not the body', async () => {
 
 it('rejects bad input, unknown characters and keys without read access', async () => {
   expect((await post(`${ember}/dialogue`, { message: ' ' })).status).toBe(400);
+  expect((await post(`${ember}/dialogue`, {})).status).toBe(200);
   expect((await post('/sandbox/characters/nope/dialogue', { message: 'Hi' })).status).toBe(404);
   who.perms = ['universes.submit'];
   expect((await post(`${ember}/dialogue`, { message: 'Hi' })).status).toBe(403);
