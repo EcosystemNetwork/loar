@@ -29,6 +29,8 @@ import {
   Megaphone,
 } from 'lucide-react';
 import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
+import { DeliveryControls, type CartesiaDelivery } from '@/components/cartesia/DeliveryControls';
+import { useCartesiaFeatures } from '@/hooks/useCartesiaFeatures';
 import { VoiceTierSelector, type VoiceTier } from '@/components/voice/VoiceTierSelector';
 
 export interface SelectedClip {
@@ -163,6 +165,8 @@ export function AudioToolbar({
   const [dialogueText, setDialogueText] = useState('');
   const [selectedVoiceId, setSelectedVoiceId] = useState('');
   const [voiceTier, setVoiceTier] = useState<VoiceTier>('standard');
+  const [delivery, setDelivery] = useState<CartesiaDelivery>({});
+  const cartesia = useCartesiaFeatures();
 
   // Result state
   const [lastResult, setLastResult] = useState<{
@@ -177,6 +181,10 @@ export function AudioToolbar({
     queryFn: () => trpcClient.sceneAudio.getVoiceProfiles.query({ universeId }),
     enabled: activePanel === 'lipsync',
   });
+
+  const selectedProfile = (voiceProfiles as any[]).find((p) => p.id === selectedVoiceId);
+  const canUseCartesia = cartesia.sceneVoices && !!selectedProfile?.cartesiaVoiceId;
+  const useCartesia = voiceTier === 'cartesia' && canUseCartesia;
 
   // Fetch existing sound nodes
   const { data: soundNodes = [] } = useQuery({
@@ -246,9 +254,10 @@ export function AudioToolbar({
             speaker: 'character',
             text: dialogueText,
             voiceProfileId: selectedVoiceId,
+            ...(useCartesia && cartesia.delivery ? { delivery } : {}),
           },
         ],
-        voiceTier,
+        voiceTier: useCartesia ? 'cartesia' : voiceTier === 'cartesia' ? 'standard' : voiceTier,
       });
 
       // Run lip-sync
@@ -538,14 +547,21 @@ export function AudioToolbar({
                     <option value="">Select a voice...</option>
                     {(voiceProfiles as any[]).map((p: any) => (
                       <option key={p.id} value={p.id}>
-                        {p.characterName} ({p.gender} / {p.accent})
+                        {p.characterName} ({[p.gender, p.accent].filter(Boolean).join(' / ')})
                       </option>
                     ))}
                   </select>
                 )}
               </div>
 
-              <VoiceTierSelector value={voiceTier} onChange={setVoiceTier} />
+              <VoiceTierSelector
+                value={voiceTier}
+                onChange={setVoiceTier}
+                cartesiaAvailable={cartesia.sceneVoices ? canUseCartesia : undefined}
+              />
+              {useCartesia && cartesia.delivery && (
+                <DeliveryControls value={delivery} onChange={setDelivery} />
+              )}
 
               {/* Dialogue text */}
               <div className="space-y-1">

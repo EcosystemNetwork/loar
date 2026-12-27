@@ -14,6 +14,7 @@ import { randomUUID } from 'crypto';
 import { firebaseStorageService } from '../../services/firebase-storage';
 import { dispatchTts, getVisibleTtsModels, getTtsModelById } from '../../services/tts-models';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
+import { getCartesiaFeatures } from '../../services/cartesia-features';
 import { withReservation } from '../../services/credits';
 import { TRPCError } from '@trpc/server';
 import { getByokProviderSet, computeModelUsability } from '../../services/provider-keys';
@@ -52,7 +53,9 @@ export const ttsRouter = router({
   // ── Discoverable model list (public — no key required to browse) ────
   listModels: publicProcedure.query(async ({ ctx }) => {
     const byokProviders = await getByokProviderSet(ctx.user?.uid);
-    return getVisibleTtsModels().map((m) => ({
+    const { voices: cartesiaOn } = await getCartesiaFeatures();
+    const models = getVisibleTtsModels().filter((m) => m.provider !== 'cartesia' || cartesiaOn);
+    return models.map((m) => ({
       id: m.id,
       provider: m.provider,
       displayName: m.displayName,

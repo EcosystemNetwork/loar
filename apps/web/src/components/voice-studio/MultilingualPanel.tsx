@@ -17,6 +17,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
+import { CartesiaDubCard } from '@/components/cartesia/CartesiaDubCard';
+import { useCartesiaFeatures } from '@/hooks/useCartesiaFeatures';
 import { LANG_NAMES, type MultilingualDubJob } from './voice-studio.types';
 
 interface MultilingualPanelProps {
@@ -27,6 +29,7 @@ const POPULAR_TARGETS = ['es', 'fr', 'de', 'pt', 'it', 'ja', 'zh', 'ko', 'hi', '
 
 export function MultilingualPanel({ episodeId }: MultilingualPanelProps) {
   const queryClient = useQueryClient();
+  const { dubbing: cartesiaDubbing } = useCartesiaFeatures();
   const [sourceUrl, setSourceUrl] = useState('');
   const [sourceLang, setSourceLang] = useState('en');
   const [durationSec, setDurationSec] = useState(60);
@@ -210,6 +213,8 @@ export function MultilingualPanel({ episodeId }: MultilingualPanelProps) {
           </Button>
         </CardContent>
       </Card>
+
+      {cartesiaDubbing && <CartesiaDubCard episodeId={episodeId} />}
 
       <Card>
         <CardHeader>

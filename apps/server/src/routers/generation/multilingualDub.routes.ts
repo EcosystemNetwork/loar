@@ -12,6 +12,7 @@
  *
  * Procedures:
  *   create   — kick off dubbing jobs for N target languages
+ *   createWithCartesia — voice-only dubs built from a caption project (admin switch)
  *   status   — poll one job, transition to complete/failed, return audio URL
  *   list     — by user / episode
  *   get      — one job
@@ -31,6 +32,18 @@ import { TRPCError } from '@trpc/server';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import { getPlatformConfig } from '../../services/platformConfig';
 import { withReservation } from '../../services/credits';
+import type { CaptionSegment } from '../../lib/captions-format';
+import { cartesiaVoiceIdSchema } from '../../lib/cartesia-schemas';
+import { assertCartesiaFeature } from '../../services/cartesia-features';
+import {
+  CARTESIA_DUB_LANGS,
+  DUB_STALE_MS,
+  MAX_DUB_CHARS,
+  MAX_DUB_SECONDS,
+  runCartesiaDubs,
+} from '../../services/cartesia-dub-job';
+import { NoKeyAvailableError } from '../../services/provider-keys';
+import { resolveVoiceRoute } from '../../services/voice-provider';
 
 // ── Pricing ──────────────────────────────────────────────────────────
 
@@ -250,6 +263,108 @@ export const multilingualDubRouter = router({
     }),
 
   /**
+   * Dub from captions: translate them with the user's Google AI key, then speak
+   * them with Cartesia on the original timing. Produces an audio track per
+   * language (no music or effects, no new video). Runs in the background.
+   */
+  createWithCartesia: expensiveProcedure
+    .use(requirePermission('generation.voice'))
+    .input(
+      z.object({
+        captionProjectId: z
+          .string()
+          .min(1)
+          .max(128)
+          .regex(/^[^/]+$/),
+        targetLangs: z.array(z.enum(CARTESIA_DUB_LANGS)).min(1).max(5),
+        voiceId: cartesiaVoiceIdSchema,
+        speakerVoices: z.record(z.string().max(64), cartesiaVoiceIdSchema).default({}),
+        episodeId: z.string().min(1).max(128).optional(),
+      })
+    )
+    .mutation(async ({ input, ctx }) => {
+      await assertCartesiaFeature('dubbing');
+      const uid = ctx.user.uid;
+      const snap = await db.collection('captionProjects').doc(input.captionProjectId).get();
+      const project = snap.data();
+      if (!project || project.userId !== uid) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Caption project not found' });
+      }
+      const segments = (project.segments as CaptionSegment[] | undefined) ?? [];
+      if (segments.length === 0) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Make the captions first' });
+      }
+      const durationSec = Math.max(...segments.map((s) => s.end));
+      const chars = segments.reduce((n, s) => n + s.text.length, 0);
+      if (durationSec > MAX_DUB_SECONDS || chars > MAX_DUB_CHARS) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Cartesia dubs work on videos up to 10 minutes long',
+        });
+      }
+      const sourceLang = String(project.detectedLanguage ?? project.language ?? 'en');
+      const targets = [...new Set(input.targetLangs)].filter(
+        (l) => l !== sourceLang.split('-')[0].toLowerCase()
+      );
+      if (targets.length === 0) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Pick a language other than the original',
+        });
+      }
+
+      const { resolveProviderKey } = await import('../../lib/byok');
+      const googleKey = await resolveProviderKey(uid, 'google');
+      if (!googleKey) {
+        const cause = new NoKeyAvailableError(
+          'google',
+          'Dubbing translates your captions with Google AI. Add a Google AI key at /settings/api-keys.'
+        );
+        throw new TRPCError({ code: 'FORBIDDEN', message: cause.message, cause });
+      }
+      const route = await resolveVoiceRoute(uid, 'cartesia');
+
+      const jobs = targets.map((lang) => ({ id: randomUUID(), lang }));
+      const batch = db.batch();
+      for (const job of jobs) {
+        batch.set(multilingualDubsCol().doc(job.id), {
+          id: job.id,
+          userId: uid,
+          provider: 'cartesia',
+          episodeId: input.episodeId ?? project.episodeId ?? null,
+          universeId: null,
+          captionProjectId: input.captionProjectId,
+          sourceVideoUrl: project.sourceUrl ?? null,
+          sourceLang,
+          targetLang: job.lang,
+          elevenLabsDubbingId: null,
+          durationSec,
+          status: 'dubbing',
+          creditsCharged: 0,
+          outputVideoUrl: null,
+          outputAudioUrl: null,
+          publishedToEpisode: false,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+      }
+      await batch.commit();
+
+      void runCartesiaDubs({
+        userId: uid,
+        jobs,
+        segments,
+        sourceLang,
+        durationSec,
+        route,
+        googleKey,
+        voiceId: input.voiceId,
+        speakerVoices: input.speakerVoices,
+      });
+      return { jobs: jobs.map(({ id, lang }) => ({ id, targetLang: lang })) };
+    }),
+
+  /**
    * Poll a single job. Promotes status `dubbing → dubbed` (then fetches the
    * output) or `dubbing → failed` (then refunds credits).
    */
@@ -267,6 +382,17 @@ export const multilingualDubRouter = router({
       // Already terminal — return as-is.
       if (data.status === 'complete' || data.status === 'failed') {
         return data;
+      }
+
+      // Cartesia jobs report their own progress; only a stuck one needs closing.
+      if (data.provider === 'cartesia') {
+        const updated = data.updatedAt as { toMillis?: () => number } | Date | undefined;
+        const updatedMs =
+          updated instanceof Date ? updated.getTime() : (updated?.toMillis?.() ?? Date.now());
+        if (Date.now() - updatedMs < DUB_STALE_MS) return data;
+        const failed = { status: 'failed', failureReason: 'The dub was interrupted. Try again.' };
+        await ref.update({ ...failed, updatedAt: new Date() });
+        return { ...data, ...failed };
       }
 
       const { resolveProviderKey } = await import('../../lib/byok');
@@ -445,6 +571,7 @@ export const multilingualDubRouter = router({
 
   supportedLanguages: protectedProcedure.query(() => ({
     languages: SUPPORTED_LANGS,
+    cartesiaLanguages: CARTESIA_DUB_LANGS,
   })),
 
   estimateCost: protectedProcedure

@@ -218,8 +218,8 @@ function PrivacyPage() {
             </p>
             <ul className="list-disc pl-6 space-y-2">
               <li>
-                <strong>AI generation providers</strong> (FAL, OpenAI, ElevenLabs, Meshy, and
-                others): Receive your prompts, input media, and generation parameters to produce
+                <strong>AI generation providers</strong> (FAL, OpenAI, ElevenLabs, Cartesia, Meshy,
+                and others): Receive your prompts, input media, and generation parameters to produce
                 AI-generated content. These providers may retain prompt and output data in
                 accordance with their own terms and privacy policies.
               </li>

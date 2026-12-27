@@ -98,6 +98,65 @@ const FEATURES: FeatureSwitch[] = [
   },
 ];
 
+type CartesiaKey = Extract<
+  keyof Awaited<ReturnType<typeof trpcClient.admin.getConfig.query>>,
+  `cartesia${string}`
+>;
+
+const CARTESIA_MASTER: CartesiaKey = 'cartesiaVoicesEnabled';
+const CARTESIA_SWITCHES: Array<{ key: CartesiaKey; label: string; hint: string }> = [
+  {
+    key: CARTESIA_MASTER,
+    label: 'Cartesia voices',
+    hint: 'Master switch, and the Cartesia option for speech. Everything below needs this on.',
+  },
+  {
+    key: 'cartesiaSceneVoicesEnabled',
+    label: 'Character voices in scenes',
+    hint: 'Give a character a Cartesia voice and use it for scene dialogue.',
+  },
+  {
+    key: 'cartesiaDeliveryEnabled',
+    label: 'Emotion, speed and volume',
+    hint: 'Choose how each line is performed.',
+  },
+  {
+    key: 'cartesiaCloningEnabled',
+    label: 'Voice cloning',
+    hint: "Clone a voice from one recording. Needs the user's own key and their consent.",
+  },
+  {
+    key: 'cartesiaAccentsEnabled',
+    label: 'Accents',
+    hint: "Make a version of a voice with another accent. Needs the user's own key.",
+  },
+  {
+    key: 'cartesiaDubbingEnabled',
+    label: 'Dubbing',
+    hint: 'Turn captions into voice tracks in other languages. Needs a Google AI key to translate.',
+  },
+  {
+    key: 'cartesiaPronunciationEnabled',
+    label: 'Pronunciation',
+    hint: "Teach voices how to say a universe's names.",
+  },
+  {
+    key: 'cartesiaCharacterChatEnabled',
+    label: 'Talk to characters (Cartesia)',
+    hint: 'Anyone signed in can talk to a character on its wiki page and hear it answer.',
+  },
+  {
+    key: 'cartesiaCaptionsEnabled',
+    label: 'Captions',
+    hint: 'Adds Cartesia Ink to the caption models.',
+  },
+  {
+    key: 'cartesiaRepairEnabled',
+    label: 'Audio repair',
+    hint: 'Re-record part of a clip in the same voice.',
+  },
+];
+
 function OpsDashboard() {
   const { isAuthenticated, address } = useWalletAuth();
   const queryClient = useQueryClient();
@@ -174,7 +233,7 @@ function OpsDashboard() {
     effectiveCap !== cfg.monthlySpendCapCredits ||
     effectiveCapEnabled !== cfg.monthlySpendCapEnabled;
 
-  async function flip(key: FeatureKey) {
+  async function flip(key: FeatureKey | CartesiaKey) {
     if (!cfg) return;
     const nextValue = !cfg[key];
     const verb = nextValue ? 'ENABLE' : 'DISABLE';
@@ -250,6 +309,43 @@ function OpsDashboard() {
           <CardTitle>Voice features (Deepgram)</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">{VOICE_FEATURES.map(renderSwitch)}</CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Cartesia voice features</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {CARTESIA_SWITCHES.map(({ key, label, hint }) => {
+            const enabled = cfg[key];
+            const waiting = key !== CARTESIA_MASTER && !cfg[CARTESIA_MASTER];
+            return (
+              <div
+                key={key}
+                className="flex items-center justify-between gap-4 rounded-md border p-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{label}</span>
+                    <Badge variant={enabled && !waiting ? 'default' : 'outline'}>
+                      {enabled ? (waiting ? 'ON, BUT CARTESIA IS OFF' : 'ON') : 'OFF'}
+                    </Badge>
+                  </div>
+                  <p className="text-muted-foreground mt-1 text-sm">{hint}</p>
+                </div>
+                <Button
+                  variant={enabled ? 'outline' : 'default'}
+                  onClick={() => flip(key)}
+                  disabled={updateMutation.isPending || waiting}
+                  aria-label={`${enabled ? 'Turn off' : 'Turn on'} ${label}`}
+                  className="shrink-0"
+                >
+                  {enabled ? 'Turn off' : 'Turn on'}
+                </Button>
+              </div>
+            );
+          })}
+        </CardContent>
       </Card>
 
       {/* AI showrunner: one switch for every Nebius-backed feature */}

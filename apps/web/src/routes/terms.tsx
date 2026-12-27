@@ -88,10 +88,10 @@ function TermsPage() {
             </p>
             <p>
               The Platform integrates third-party AI model providers (including but not limited to
-              FAL, OpenAI, ElevenLabs, and Meshy) to generate content based on user prompts and
-              parameters. Content is stored using a combination of centralized infrastructure
-              (Firebase/Google Cloud) and decentralized storage networks (Pinata/IPFS,
-              Lighthouse/Filecoin).
+              FAL, OpenAI, ElevenLabs, Cartesia, and Meshy) to generate content based on user
+              prompts and parameters. Content is stored using a combination of centralized
+              infrastructure (Firebase/Google Cloud) and decentralized storage networks
+              (Pinata/IPFS, Lighthouse/Filecoin).
             </p>
           </section>
 

@@ -160,6 +160,8 @@ import {
 import { ModelSelector } from '@/components/ModelSelector';
 import { VoiceModifyPanel } from '@/components/editing/VoiceModifyPanel';
 import { SpeakPromptButton } from '@/components/voice/SpeakPromptButton';
+import { DeliveryControls, type CartesiaDelivery } from '@/components/cartesia/DeliveryControls';
+import { useCartesiaFeatures } from '@/hooks/useCartesiaFeatures';
 import { VoiceTierSelector, type VoiceTier } from '@/components/voice/VoiceTierSelector';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { resolveIpfsUrl } from '@/utils/ipfs-url';
@@ -632,9 +634,13 @@ export function GenerateConsole({
     enabled: isAuthenticated,
     staleTime: 60 * 1000,
   });
+  const cartesiaFeatures = useCartesiaFeatures();
+  const [delivery, setDelivery] = useState<CartesiaDelivery>({});
+  // Talking scenes always speak through ElevenLabs, whatever the speech tab uses.
+  const listTier: VoiceTier = mode === 'talking' ? 'pro' : voiceTier;
   const { data: voicesList } = useQuery({
-    queryKey: ['sandbox-voices', voiceTier],
-    queryFn: () => trpcClient.voice.listVoices.query({ tier: voiceTier }),
+    queryKey: ['sandbox-voices', listTier],
+    queryFn: () => trpcClient.voice.listVoices.query({ tier: listTier }),
     enabled: isAuthenticated && (mode === 'voice' || mode === 'talking'),
     staleTime: 5 * 60 * 1000,
   });
@@ -652,6 +658,9 @@ export function GenerateConsole({
       if (!voiceId || !ids.includes(voiceId)) {
         setVoiceId(ids[0] || '');
       }
+    } else if (Array.isArray(voicesList) && voiceId) {
+      // Empty catalog: don't send a voice id left over from another provider.
+      setVoiceId('');
     }
   }, [voicesList, voiceId]);
 
@@ -698,6 +707,17 @@ export function GenerateConsole({
         characterCount: Math.max(1, prompt.length),
       }),
     enabled: mode === 'voice' && voiceMode === 'tts',
+  });
+  const { data: cartesiaCost } = useQuery({
+    queryKey: ['voice-cost', 'cartesia', prompt.length],
+    queryFn: () =>
+      trpcClient.voice.estimateCost.query({
+        type: 'tts',
+        tier: 'cartesia',
+        characterCount: Math.max(1, prompt.length),
+      }),
+    enabled: mode === 'voice' && voiceMode === 'tts' && voiceCaps?.cartesia === true,
+    staleTime: 15_000,
   });
   const { data: proCost } = useQuery({
     queryKey: ['voice-cost', 'pro', prompt.length],
@@ -1154,6 +1174,7 @@ export function GenerateConsole({
         flavor: 'tts' | 'sfx';
         sfxDurationSec?: number;
         tier?: VoiceTier;
+        delivery?: CartesiaDelivery;
         local?: LocalVoiceState;
       }
     ) => {
@@ -1194,6 +1215,7 @@ export function GenerateConsole({
             text,
             voiceId: opts.voiceId,
             tier: opts.tier ?? 'standard',
+            ...(opts.tier === 'cartesia' && opts.delivery ? { delivery: opts.delivery } : {}),
           });
           outUrl = r?.audioUrl ?? null;
           if (!outUrl) throw new Error('TTS returned no audio (try again)');
@@ -2101,6 +2123,8 @@ export function GenerateConsole({
         voiceId,
         flavor: voiceMode,
         sfxDurationSec: voiceMode === 'sfx' ? sfxDuration : undefined,
+        tier: voiceTier,
+        delivery: cartesiaFeatures.delivery ? delivery : undefined,
         local: localVoice,
       });
       setPrompt('');
@@ -2172,6 +2196,9 @@ export function GenerateConsole({
     ttsBlocked,
     sfxDuration,
     runVoiceGen,
+    voiceTier,
+    delivery,
+    cartesiaFeatures.delivery,
     audioDuration,
     audioGenre,
     audioOnMyGpu,
@@ -3219,8 +3246,18 @@ export function GenerateConsole({
                           proCredits={proCost?.credits}
                           deepgramAvailable={voiceCaps?.deepgram}
                           elevenLabsAvailable={voiceCaps?.elevenlabs}
+                          cartesiaCredits={cartesiaCost?.credits}
+                          cartesiaAvailable={
+                            cartesiaFeatures.voices ? voiceCaps?.cartesia : undefined
+                          }
                         />
                       )}
+                      {voiceMode === 'tts' &&
+                        !ttsLocal &&
+                        voiceTier === 'cartesia' &&
+                        cartesiaFeatures.delivery && (
+                          <DeliveryControls value={delivery} onChange={setDelivery} />
+                        )}
                       <PromptSurface
                         onSpeakTranscript={appendSpokenPrompt}
                         toolbar={
@@ -3234,8 +3271,9 @@ export function GenerateConsole({
                               {ttsLocal ? null : Array.isArray(voicesList) &&
                                 voicesList.length === 0 ? (
                                 <p className="text-[11px] text-destructive">
-                                  No voices available — set DEEPGRAM_API_KEY for Standard voice or
-                                  add an ElevenLabs key for Pro Voice.
+                                  {voiceTier === 'cartesia'
+                                    ? 'Could not load Cartesia voices — check your key in Settings → API keys.'
+                                    : 'No voices available — set DEEPGRAM_API_KEY for Standard voice or add an ElevenLabs key for Pro Voice.'}
                                 </p>
                               ) : (
                                 <Select value={voiceId} onValueChange={setVoiceId}>
@@ -3286,6 +3324,7 @@ export function GenerateConsole({
                                 flavor: voiceMode,
                                 sfxDurationSec: voiceMode === 'sfx' ? sfxDuration : undefined,
                                 tier: voiceTier,
+                                delivery: cartesiaFeatures.delivery ? delivery : undefined,
                                 local: localVoice,
                               });
                               setPrompt('');

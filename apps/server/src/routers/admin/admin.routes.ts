@@ -16,6 +16,7 @@ import {
   DEFAULT_PLATFORM_CONFIG,
   type PlatformConfig,
 } from '../../services/platformConfig';
+import { CARTESIA_FLAGS, type CartesiaConfigKey } from '../../lib/cartesia-flags';
 import { sendSlackAlert } from '../../lib/slack';
 import { adminCostRouter } from './cost.routes';
 import { adminMcpUsageRouter } from './mcpUsage.routes';
@@ -77,6 +78,10 @@ const configPatchSchema = z.object({
   purchaseEnabled: z.boolean().optional(),
   registrationEnabled: z.boolean().optional(),
 
+  // Cartesia voice features (lib/cartesia-flags.ts), all off by default.
+  ...(Object.fromEntries(
+    Object.values(CARTESIA_FLAGS).map((key) => [key, z.boolean().optional()])
+  ) as Record<CartesiaConfigKey, z.ZodOptional<z.ZodBoolean>>),
   // Deepgram voice features — see PlatformConfig.
   voiceDictationEnabled: z.boolean().optional(),
   characterTalkEnabled: z.boolean().optional(),

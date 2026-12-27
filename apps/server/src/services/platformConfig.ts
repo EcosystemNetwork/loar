@@ -12,12 +12,18 @@
  */
 
 import { db } from '../lib/firebase';
+import {
+  CARTESIA_FLAGS,
+  resolveCartesiaFeatures,
+  type CartesiaConfigKey,
+  type CartesiaFeatures,
+} from '../lib/cartesia-flags';
 import { PLATFORM_MARKUP } from './credits/pricing';
 import { resolvePurchaseEnabled } from '../lib/purchase-flag';
 
 // ── Default values ────────────────────────────────────────────────────────
 
-export interface PlatformConfig {
+export interface PlatformConfig extends Record<CartesiaConfigKey, boolean> {
   // ── Credit pricing ────────────────────────────────────────────────
   /** Price multiplier on provider cost for card / ETH / crypto (1.35 = LOAR's 35% take) */
   fiatMargin: number;
@@ -158,6 +164,11 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
   purchaseEnabled: false,
   registrationEnabled: true,
 
+  // Cartesia voice features: off until an admin turns them on in /admin/ops.
+  ...(Object.fromEntries(Object.values(CARTESIA_FLAGS).map((key) => [key, false])) as Record<
+    CartesiaConfigKey,
+    boolean
+  >),
   voiceDictationEnabled: false,
   characterTalkEnabled: false,
   draftVoicesEnabled: false,
@@ -305,6 +316,8 @@ export async function getPublicFeatureFlags(): Promise<
   > & {
     /** Hybrid credits on (`CREDITS_ENABLED`): users without a key can pay in credits. */
     creditsEnabled: boolean;
+    /** Which Cartesia voice features the admin has turned on. */
+    cartesia: CartesiaFeatures;
     /** AI showrunner is switched on and has a key. */
     showrunnerEnabled: boolean;
   }
@@ -318,6 +331,7 @@ export async function getPublicFeatureFlags(): Promise<
     // checkout on without a code change. PURCHASE_ENABLED=false still kills it.
     purchaseEnabled: resolvedPurchaseEnabled(cfg),
     registrationEnabled: cfg.registrationEnabled,
+    cartesia: resolveCartesiaFeatures(cfg),
     voiceDictationEnabled: cfg.voiceDictationEnabled,
     characterTalkEnabled: cfg.characterTalkEnabled,
     draftVoicesEnabled: cfg.draftVoicesEnabled,
