@@ -230,8 +230,9 @@ type BuildableUniverse = {
 
 /**
  * Universes the caller can author into — creator, Safe multi-sig signer, or
- * team member. Relocated here from the old `/create` hub. Each tile jumps
- * into the generation console scoped to that wiki.
+ * team member. Relocated here from the old `/create` hub. Clicking a tile opens
+ * the universe profile; its Generate button jumps into the generation console
+ * scoped to that wiki.
  *
  * `list` is fetched by the parent and folded into its own loading gate so
  * this section is present (or absent) on first paint rather than popping in
@@ -254,7 +255,7 @@ function BuildableUniverses({ list }: { list: BuildableUniverse[] }) {
         <div>
           <h2 className="text-xl font-semibold tracking-tight">Generate into</h2>
           <p className="text-sm text-muted-foreground">
-            Universes you own or co-author. Pick one to generate into.
+            Universes you own or co-author. Open one, or hit Generate to create in it.
           </p>
         </div>
       </div>
@@ -268,8 +269,8 @@ function BuildableUniverses({ list }: { list: BuildableUniverse[] }) {
               className="group flex flex-col rounded-xl border border-white/10 bg-white/[0.03] hover:bg-white/[0.06] hover:border-primary/40 transition-all overflow-hidden"
             >
               <Link
-                to="/create"
-                search={{ universe: u.id }}
+                to="/universe/$id/profile"
+                params={{ id: u.id }}
                 className="flex items-center gap-3 p-3"
               >
                 {img ? (
@@ -364,7 +365,7 @@ function StudioCard({ universe: u }: { universe: StudioUniverse }) {
 
   return (
     <Card className="overflow-hidden group bg-white/[0.02] border-white/5 hover:border-primary/40 transition-all">
-      {/* Art — clicking the cover opens the public profile so creators see
+      {/* Art + description — clicking either opens the public profile so creators see
           what fans see first. The "Edit" button below jumps into the editor. */}
       <Link to="/universe/$id/profile" params={{ id: u.id }} className="block">
         <div className="relative aspect-video bg-muted overflow-hidden">
@@ -394,12 +395,10 @@ function StudioCard({ universe: u }: { universe: StudioUniverse }) {
             </div>
           </div>
         </div>
+        {u.description && (
+          <p className="text-xs text-muted-foreground line-clamp-2 mx-4 mt-3">{u.description}</p>
+        )}
       </Link>
-
-      {/* Description */}
-      {u.description && (
-        <p className="text-xs text-muted-foreground line-clamp-2 px-4 pt-3">{u.description}</p>
-      )}
 
       {/* Actions — Open Editor is the primary CTA: full-width, large, primary
           color, so creators can't miss the entry point to the React Flow

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const OWNER = '0x' + '11'.repeat(20);
 const STRANGER = '0x' + '22'.repeat(20);
+const TEAMMATE = '0x' + '33'.repeat(20);
+const SIGNER = '0x' + '44'.repeat(20);
 
 const { db, store } = vi.hoisted(() => {
   const store: Record<string, Record<string, any>> = {};
@@ -22,10 +24,13 @@ const { db, store } = vi.hoisted(() => {
   return { store, db: { collection: (name: string) => query(name) } };
 });
 vi.mock('../lib/firebase', () => ({ db, firebaseAvailable: true }));
+// setup.ts stubs this globally; these tests are about the real access rules.
+vi.unmock('../lib/safe-admin');
 
 const { bountiesRouter } = await import('../routers/bounties/bounties.routes');
 const { adsRouter } = await import('../routers/ads/ads.routes');
 const { episodesRouter } = await import('../routers/episodes/episodes.routes');
+const { universesRouter } = await import('../routers/universes/universes.routes');
 
 const ctx = (address: string | null) =>
   ({ user: address && { uid: address, address }, clientIp: '127.0.0.1' }) as never;
@@ -34,8 +39,14 @@ const createdAt = new Date(0);
 beforeEach(() => {
   Object.assign(store, {
     cinematicUniverses: {
-      priv: { creator: OWNER, isPrivate: true },
+      priv: { creator: OWNER, isPrivate: true, multiSigOwners: [SIGNER] },
       pub: { creator: OWNER, isPrivate: false },
+      hidden: { creator: OWNER, isPrivate: true, isHidden: true },
+    },
+    universeTeamMembers: {
+      [`priv-${TEAMMATE}`]: { status: 'active' },
+      [`hidden-${TEAMMATE}`]: { status: 'active' },
+      [`priv-${STRANGER}`]: { status: 'removed' },
     },
     bounties: {
       b1: { universeId: 'priv', status: 'open', createdAt },
@@ -102,4 +113,24 @@ it('keeps the owner’s access to their private universe', async () => {
   expect(await episodesRouter.createCaller(ctx(OWNER)).list({ universeId: 'priv' })).toHaveLength(
     1
   );
+});
+
+describe('universes.get', () => {
+  const get = (who: string | null, id: string) =>
+    universesRouter.createCaller(ctx(who)).get({ id });
+
+  it('opens a private universe for its owner, Safe signers and active team members', async () => {
+    await expect(get(OWNER, 'priv')).resolves.toBeTruthy();
+    await expect(get(SIGNER, 'priv')).resolves.toBeTruthy();
+    await expect(get(TEAMMATE, 'priv')).resolves.toBeTruthy();
+  });
+
+  it('hides it from signed-out visitors, strangers and removed members', async () => {
+    await expect(get(null, 'priv')).rejects.toMatchObject(NOT_FOUND);
+    await expect(get(STRANGER, 'priv')).rejects.toMatchObject(NOT_FOUND);
+  });
+
+  it('keeps admin-hidden universes closed to team members', async () => {
+    await expect(get(TEAMMATE, 'hidden')).rejects.toMatchObject(NOT_FOUND);
+  });
 });

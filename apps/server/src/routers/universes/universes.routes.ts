@@ -27,7 +27,12 @@ import {
   deleteUniverse,
   withNodeCounts,
 } from './universes.handlers';
-import { isUniverseAdmin, isUniverseAdminStrict, getSafeInfo } from '../../lib/safe-admin';
+import {
+  isUniverseAdmin,
+  isUniverseAdminStrict,
+  isUniverseCollaborator,
+  getSafeInfo,
+} from '../../lib/safe-admin';
 import { isEvmAddress, normalizeUniverseId } from '../../lib/universe-id';
 import { getUserSolanaWallet } from '../../lib/circle-solana';
 import { db } from '../../lib/firebase';
@@ -292,7 +297,14 @@ export const universesRouter = router({
     const isOwner = !!viewer && !!creator && viewer === creator;
     // Platform admins (ADMIN_ADDRESSES) can open any universe, private or hidden.
     if (!isOwner && !isAdminAddress(viewer) && (data.isHidden || data.isPrivate)) {
-      throw new TRPCError({ code: 'NOT_FOUND', message: 'Universe not found' });
+      // Safe signers and team members can open a private universe, not a hidden one —
+      // the same people getEditableByMe lists it for. Any listed signer may read,
+      // though isUniverseAdmin won't let one signer of an N-of-M Safe act alone.
+      const isSigner = !!viewer && !!data.multiSigOwners?.includes(viewer);
+      const caller = ctx.user?.address ?? ctx.user?.uid;
+      if (data.isHidden || !(isSigner || (await isUniverseCollaborator(input.id, caller)))) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Universe not found' });
+      }
     }
     return result;
   }),
