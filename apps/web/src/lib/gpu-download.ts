@@ -3,7 +3,7 @@
  * .github/workflows/gpu-desktop.yml and attached to a GitHub pre-release.
  * Set VITE_GPU_WINDOWS_URL to move it without a code change.
  */
-export const GPU_APP_VERSION = '0.1.2';
+export const GPU_APP_VERSION = '0.1.3';
 
 export const GPU_WINDOWS_URL: string =
   import.meta.env.VITE_GPU_WINDOWS_URL ||

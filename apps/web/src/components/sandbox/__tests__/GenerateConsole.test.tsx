@@ -1,15 +1,27 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: any) => <a>{children}</a>,
   useNavigate: () => vi.fn(),
 }));
+const generateImage = vi.hoisted(() => vi.fn());
 vi.mock('@/utils/trpc', () => ({
   trpcClient: new Proxy(
     {},
-    { get: () => new Proxy({}, { get: () => ({ query: vi.fn(), mutate: vi.fn() }) }) }
+    {
+      get: (_t, ns) =>
+        new Proxy(
+          {},
+          {
+            get: (_u, proc) =>
+              ns === 'image' && proc === 'generate'
+                ? { mutate: generateImage }
+                : { query: vi.fn(), mutate: vi.fn() },
+          }
+        ),
+    }
   ),
 }));
 vi.mock('@/lib/wallet-auth', () => ({
@@ -20,17 +32,22 @@ vi.mock('@/hooks/useFeatureFlags', () => ({
 }));
 vi.mock('@/components/wallet-connect-button', () => ({ WalletConnectButton: () => null }));
 vi.mock('@/components/ModelSelector', () => ({
-  ModelSelector: () => <div>image-model-selector</div>,
+  ModelSelector: ({ value, task, onChange }: any) => (
+    <button data-testid="model" data-task={task} onClick={() => onChange('local-flux2-klein')}>
+      {value || 'auto'}
+    </button>
+  ),
 }));
 vi.mock('@/components/editing/VoiceModifyPanel', () => ({ VoiceModifyPanel: () => null }));
 
+import { EFFECT_TEMPLATES } from '@/lib/effect-templates';
 import { GenerateConsole } from '../GenerateConsole';
 
-function renderConsole() {
+function renderConsole(props: Partial<React.ComponentProps<typeof GenerateConsole>> = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <GenerateConsole variant="console" enableWorldKinds />
+      <GenerateConsole variant="console" enableWorldKinds {...props} />
     </QueryClientProvider>
   );
 }
@@ -123,5 +140,50 @@ describe('GenerateConsole workspaces', () => {
     expect(cinematic.querySelector('img')).toBeNull();
     expect(cinematic.className).toContain('from-slate-700');
     expect(cinematic.className).toContain('ring-primary');
+  });
+});
+
+describe('GenerateConsole effect models', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    generateImage.mockReset().mockResolvedValue({ imageUrls: ['https://x.test/out.png'] });
+  });
+  const model = () => screen.getByTestId('model');
+  const send = () => fireEvent.click(screen.getByRole('button', { name: /generate image/i }));
+  const pickEffect = () => fireEvent.click(screen.getByText(EFFECT.name));
+  const EFFECT = EFFECT_TEMPLATES.find((e) => e.modelId === 'flux-kontext-pro')!;
+
+  it('keeps the chosen GPU model when an effect is picked without a photo', async () => {
+    renderConsole();
+    fireEvent.click(model());
+    pickEffect();
+    expect(model().textContent).toBe('local-flux2-klein');
+    send();
+    await waitFor(() => expect(generateImage).toHaveBeenCalledTimes(1));
+    expect(generateImage.mock.calls[0][0]).toMatchObject({
+      task: 'text_to_image',
+      selectedModelId: 'local-flux2-klein',
+    });
+  });
+
+  it("uses the effect's model for the photo only, then goes back", async () => {
+    renderConsole({ initialImageUrl: 'https://x.test/me.png' });
+    pickEffect();
+    expect(model().dataset.task).toBe('image_to_image');
+    send();
+    await waitFor(() => expect(generateImage).toHaveBeenCalledTimes(1));
+    expect(generateImage.mock.calls[0][0]).toMatchObject({
+      task: 'image_to_image',
+      selectedModelId: 'flux-kontext-pro',
+    });
+
+    fireEvent.change(promptBox(), { target: { value: 'a samurai' } });
+    expect(model().textContent).toBe('auto');
+    send();
+    await waitFor(() => expect(generateImage).toHaveBeenCalledTimes(2));
+    expect(generateImage.mock.calls[1][0]).toMatchObject({
+      task: 'text_to_image',
+      routingMode: 'auto',
+    });
   });
 });
