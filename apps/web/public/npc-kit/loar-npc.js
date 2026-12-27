@@ -268,8 +268,8 @@ export class LoarNpc {
         quietSince ??= now;
         if (loudFor < 150) loudFor = 0;
         else if (now - quietSince > 1100) {
-          // Faint, short and from the start: hiss, until the browser's noise filter settled.
-          if (loudSince - startedAt < 300 && loudFor < 1200 && loudness < 0.05) loudFor = 0;
+          // Faint, short and there before anyone could start talking: hiss, until the browser's noise filter settled.
+          if (loudSince - startedAt < 150 && loudFor < 1200 && loudness < 0.05) loudFor = 0;
           else done();
         }
       }

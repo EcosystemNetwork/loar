@@ -44,8 +44,9 @@ describe('TurnDetector', () => {
   it('hears a faint microphone when told to', () => {
     expect(run(new TurnDetector(0), 0.008, 0, 1000)).toEqual([]);
     const d = new TurnDetector(0, 0.005);
-    expect(run(d, 0.008, 0, 1000)).toEqual(['speech']);
-    expect(run(d, 0.001, 1000, 1500)).toEqual(['end']);
+    run(d, 0.001, 0, 200);
+    expect(run(d, 0.008, 200, 400)).toEqual(['speech']);
+    expect(run(d, 0.001, 600, 1500)).toEqual(['end']);
   });
 
   it('ends the turn on a microphone that hisses louder than the threshold', () => {

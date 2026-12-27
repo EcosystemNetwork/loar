@@ -45,10 +45,10 @@ export class TurnDetector {
     this.noise = Math.min(this.noise, minThreshold / NOISE_MULTIPLIER);
   }
 
-  /** A hissing microphone, until the browser's noise filter settled: faint, short, from the start. */
+  /** A hissing microphone, until the browser's noise filter settled: faint, short, and there before anyone could start talking. */
   private wasStartupHiss(): boolean {
     return (
-      this.speechStartedAt - this.startedAt < 300 &&
+      this.speechStartedAt - this.startedAt < 150 &&
       this.lastLoudAt - this.speechStartedAt < 1200 &&
       this.loudness < 0.05
     );

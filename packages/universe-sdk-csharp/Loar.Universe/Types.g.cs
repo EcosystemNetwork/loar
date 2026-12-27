@@ -1219,6 +1219,13 @@ namespace Loar.Universe
         public string Base64 { get; set; } = null!;
     }
 
+    public sealed class Heard
+    {
+        /// <summary>Empty when no words were heard</summary>
+        [JsonProperty("text")]
+        public string Text { get; set; } = null!;
+    }
+
     public sealed class Quest
     {
         [JsonProperty("title")]
@@ -1520,6 +1527,21 @@ namespace Loar.Universe
         /// <summary>Lines in all. Default 6.</summary>
         [JsonProperty("count", NullValueHandling = NullValueHandling.Ignore)]
         public int? Count { get; set; }
+    }
+
+    public sealed class NpcHearInput
+    {
+        /// <summary>One recording, up to 1 MB: about a minute</summary>
+        [JsonProperty("audioBase64")]
+        public string AudioBase64 { get; set; } = null!;
+
+        /// <summary>Its type, e.g. `audio/webm` or `audio/mp4`</summary>
+        [JsonProperty("mimeType")]
+        public string MimeType { get; set; } = null!;
+
+        /// <summary>Speech-to-text model. Default: the fastest one your keys or credits cover.</summary>
+        [JsonProperty("modelId", NullValueHandling = NullValueHandling.Ignore)]
+        public string? ModelId { get; set; }
     }
 
     public sealed class NpcRememberInput

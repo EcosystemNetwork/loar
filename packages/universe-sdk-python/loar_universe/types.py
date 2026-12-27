@@ -544,6 +544,11 @@ class NpcReplyAudio(TypedDict):
     base64: str
 
 
+class Heard(TypedDict):
+    #: Empty when no words were heard
+    text: str
+
+
 class Quest(TypedDict):
     title: str
     summary: str
@@ -716,6 +721,18 @@ class NpcSceneInput(_NpcSceneInputRequired, total=False):
     topic: str
     #: Lines in all. Default 6.
     count: int
+
+
+class _NpcHearInputRequired(TypedDict):
+    #: One recording, up to 1 MB: about a minute
+    audioBase64: str
+    #: Its type, e.g. `audio/webm` or `audio/mp4`
+    mimeType: str
+
+
+class NpcHearInput(_NpcHearInputRequired, total=False):
+    #: Speech-to-text model. Default: the fastest one your keys or credits cover.
+    modelId: str
 
 
 class NpcRememberInput(TypedDict, total=False):
