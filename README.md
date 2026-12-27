@@ -280,6 +280,7 @@ _Diagram shows the Ethereum path. Solana runs a parallel devnet stack (`apps/pro
 | `apps/cli`                     | Node.js, TypeScript                                      | Agent-native CLI (`@loar/cli`): agent sign-up, every MCP tool, own-GPU worker          |
 | `apps/gpu-desktop`             | Electron, ComfyUI                                        | Renders LOAR clips on the user's own graphics card                                     |
 | `apps/voice-pipeline`          | Python, Pipecat                                          | Real-time voice for the LOAR Voice Director                                            |
+| `apps/storyboard-worker`       | Python, Blender                                          | Renders the 3D storyboards at `/storyboard`                                            |
 | `packages/abis`                | Auto-generated wagmi hooks + Anchor IDL types            | Shared EVM + Solana contract bindings                                                  |
 | `packages/shared`              | TypeScript                                               | Code shared between apps                                                               |
 | `packages/universe-sdk`        | TypeScript                                               | Universe API client                                                                    |
@@ -795,6 +796,7 @@ loar/
 │   ├── mobile/          # Expo 52 / React Native (iOS + Android, Circle DCW + Solana SIWS)
 │   ├── cli/             # Agent-native CLI (@loar/cli)
 │   ├── gpu-desktop/     # Desktop app for rendering on your own GPU
+│   ├── storyboard-worker/  # Renders 3D storyboards with headless Blender
 │   ├── voice-pipeline/  # Real-time voice for the Voice Director (Pipecat)
 │   └── event-listener/  # Firestore indexer, not deployed
 ├── packages/
