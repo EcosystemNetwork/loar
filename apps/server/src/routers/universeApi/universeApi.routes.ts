@@ -123,6 +123,7 @@ import {
 } from '../../services/showrunner';
 
 import { getTtsModelById } from '../../services/tts-models';
+import { clipInput, hear } from '../../services/voice-listen';
 import { ttsRouter } from '../generation/tts.routes';
 
 const creatorKinds = CREATOR_KINDS as unknown as [EntityKind, ...EntityKind[]];
@@ -609,6 +610,36 @@ export const universeApiRouter = router({
         } catch (err) {
           return { ...line, audio: null, audioError: (err as Error).message };
         }
+      })
+    ),
+
+  /**
+   * What a player said into their microphone. Reads nothing from the universe and
+   * the caller pays for it, so it needs no asset access.
+   */
+  npcHear: readProcedure
+    .use(requirePermission('generation.audio'))
+    .input(
+      z.object({
+        universeId,
+        audioBase64: clipInput.audioBase64.describe('One recording, up to 1 MB: about a minute'),
+        mimeType: clipInput.mimeType.describe('Its type, e.g. `audio/webm` or `audio/mp4`'),
+        modelId: clipInput.modelId.describe(
+          'Speech-to-text model. Default: the fastest one your keys or credits cover.'
+        ),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      run(async (): Promise<{ text: string }> => {
+        if (isSandbox(input.universeId)) return { text: 'Hello there.' };
+        await useQuota(ctx.user.uid, 'hear');
+        const { text } = await hear({
+          userId: ctx.user.uid,
+          audio: Buffer.from(input.audioBase64, 'base64'),
+          mimeType: input.mimeType,
+          modelId: input.modelId,
+        });
+        return { text };
       })
     ),
 

@@ -42,6 +42,7 @@ vi.mock('@/utils/trpc', () => ({
         query: async () => [
           {
             id: 'm',
+            provider: 'google',
             displayName: 'M',
             voices: [
               { id: 'v', name: 'V' },
@@ -221,12 +222,22 @@ it('sends what is said, recording it when the browser cannot recognize speech', 
         getFloatTimeDomainData: (a: Float32Array) => void a.fill(level),
       });
       createMediaStreamSource = () => ({ connect: () => {} });
+      resume = async () => {};
       close = async () => {};
     }
   );
+  const getUserMedia = vi.fn(async (_: MediaStreamConstraints) => ({
+    getTracks: () => [{ stop: stopTrack }],
+    getAudioTracks: () => [{}],
+  }));
+  const enumerateDevices = async () => [
+    { kind: 'audioinput', deviceId: 'default', label: 'Default - USB' },
+    { kind: 'audioinput', deviceId: 'usb', label: 'USB microphone' },
+    { kind: 'videoinput', deviceId: 'cam', label: 'Camera' },
+  ];
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
-    value: { getUserMedia: async () => ({ getTracks: () => [{ stop: stopTrack }] }) },
+    value: { getUserMedia, enumerateDevices },
   });
   api.hear.mockResolvedValue({ text: ' Who are you? ' });
   api.talk.mockResolvedValue({ reply: 'Mira.' });
@@ -235,7 +246,8 @@ it('sends what is said, recording it when the browser cannot recognize speech', 
   await screen.findByLabelText('Stop and send');
   // Speak, then go quiet: it sends by itself.
   await new Promise((r) => setTimeout(r, 200));
-  level = 0.5;
+  // A faint microphone.
+  level = 0.008;
   await new Promise((r) => setTimeout(r, 400));
   level = 0;
   await screen.findByText('Mira.', { selector: 'p' }, { timeout: 4_000 });
@@ -248,13 +260,18 @@ it('sends what is said, recording it when the browser cannot recognize speech', 
 
   // Providers without a key are listed but can't be picked. The choice is remembered.
   expect((await screen.findByText<HTMLOptionElement>(/Deepgram/)).disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText('Microphone'), { target: { value: 'oai' } });
+  fireEvent.change(screen.getByLabelText('Speech to text'), { target: { value: 'oai' } });
+  const microphones = screen.getByLabelText<HTMLSelectElement>('Microphone');
+  expect([...microphones.options].map((o) => o.text)).toEqual(['System default', 'USB microphone']);
+  fireEvent.change(microphones, { target: { value: 'usb' } });
   level = 0;
   fireEvent.click(screen.getByLabelText('Talk to Mira'));
   fireEvent.click(await screen.findByLabelText('Stop and send'));
   await new Promise((r) => setTimeout(r, 100));
   if (api.hear.mock.calls.length < 2) fireEvent.click(screen.getByLabelText('Stop and send'));
   await waitFor(() => expect(api.hear.mock.calls[1]?.[0].modelId).toBe('oai'));
+  expect(getUserMedia.mock.lastCall?.[0].audio).toMatchObject({ deviceId: { ideal: 'usb' } });
+  expect(localStorage.getItem('loar:microphone')).toBe('usb');
   expect(localStorage.getItem('loar:listen-with')).toBe('oai');
   localStorage.clear();
   Reflect.deleteProperty(navigator, 'mediaDevices');
@@ -326,6 +343,17 @@ it("saves a character's NPC settings, and keeps drafts of the others", async () 
   );
   // The voice didn't change, so it isn't sent.
   expect(api.setVoice).not.toHaveBeenCalled();
+});
+
+it('says which provider each voice is from', async () => {
+  api.npcSettings.mockResolvedValue([
+    { characterId: 'mira', name: 'Mira', enabled: false, style: '', offLimits: [], greeting: '' },
+  ]);
+  show(<NpcSettings universeId="u1" cast={cast} />);
+  expect(await screen.findByRole('option', { name: 'V · Google AI' })).toBeTruthy();
+  expect(
+    screen.getByRole('option', { name: "Mira's voice · Google AI (your key or credits)" })
+  ).toBeTruthy();
 });
 
 it('starts a branch, follows a choice and goes back', async () => {

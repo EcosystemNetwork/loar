@@ -7,6 +7,8 @@ const HOURLY = {
   talk: 120,
   branch: 60,
   npc: 300,
+  /** Players' microphone clips. Their provider key or credits pay. */
+  hear: 300,
   quests: 40,
   /** Barks, and characters talking to each other. */
   ambient: 40,

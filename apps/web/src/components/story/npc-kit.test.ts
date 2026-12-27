@@ -146,3 +146,26 @@ it("keeps LOAR's reasons and the key out of what players see", async () => {
   expect(await res.text()).toBe('{"error":"No answer"}');
   expect(log.mock.calls.flat().join(' ')).toContain('Accept the terms');
 });
+
+it('writes down what a player said, within its limits', async () => {
+  const { calls, relay } = relayWith({ perPlayerPerMinute: 1, listenWith: 'fast' }, () =>
+    Response.json({ text: 'Who are you?' })
+  );
+  const hear = (body: object) =>
+    relay(new Request('http://r/hear', { method: 'POST', body: JSON.stringify(body) }));
+  expect((await hear({ audio: 'AAAA', mimeType: 'text/html' })).status).toBe(400);
+  // Longer than any `talk` may be.
+  const audio = 'A'.repeat(200_000);
+  const res = await hear({ audio, mimeType: 'audio/webm', modelId: 'expensive' });
+  expect(await res.json()).toEqual({ text: 'Who are you?' });
+  expect(calls[0].url).toBe('https://api.loar.fun/v1/universes/u%2F1/hear');
+  expect(calls[0].body).toEqual({ audioBase64: audio, mimeType: 'audio/webm', modelId: 'fast' });
+  expect((await hear({ audio, mimeType: 'audio/webm' })).status).toBe(429);
+  const closed = relayWith({ context: async () => null });
+  const refused = new Request('http://r/hear', {
+    method: 'POST',
+    body: JSON.stringify({ audio, mimeType: 'audio/webm' }),
+  });
+  expect((await closed.relay(refused)).status).toBe(401);
+  expect(closed.calls).toHaveLength(0);
+});

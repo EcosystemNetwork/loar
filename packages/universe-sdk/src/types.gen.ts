@@ -474,6 +474,11 @@ export type NpcReply = {
   audioError: string | null;
 };
 
+export type Heard = {
+  /** Empty when no words were heard */
+  text: string;
+};
+
 export type Quest = {
   title: string;
   summary: string;
@@ -622,6 +627,16 @@ export type NpcSceneInput = {
   topic?: string;
   /** Lines in all. Default 6. */
   count?: number;
+};
+
+/** Body of POST /v1/universes/{id}/hear. */
+export type NpcHearInput = {
+  /** One recording, up to 1 MB: about a minute */
+  audioBase64: string;
+  /** Its type, e.g. `audio/webm` or `audio/mp4` */
+  mimeType: string;
+  /** Speech-to-text model. Default: the fastest one your keys or credits cover. */
+  modelId?: string;
 };
 
 /** Body of PATCH /v1/universes/{id}/characters/{characterId}/players/{playerId}. */

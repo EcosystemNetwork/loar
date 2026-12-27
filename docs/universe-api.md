@@ -130,6 +130,7 @@ If you build with an AI agent, have it show you the summary and accept only what
 | `POST`   | `/v1/universes/:id/characters/:characterId/quests`            | `universes.read`    |
 | `POST`   | `/v1/universes/:id/characters/:characterId/barks`             | `universes.read`    |
 | `POST`   | `/v1/universes/:id/scenes`                                    | `universes.read`    |
+| `POST`   | `/v1/universes/:id/hear`                                      | `universes.read`    |
 | `GET`    | `/v1/universes/:id/characters/:characterId/players/:playerId` | `universes.read`    |
 | `PATCH`  | `/v1/universes/:id/characters/:characterId/players/:playerId` | `universes.read`    |
 | `DELETE` | `/v1/universes/:id/characters/:characterId/players/:playerId` | `universes.read`    |
@@ -171,7 +172,7 @@ Errors come back as `{"error":{"code":"FORBIDDEN","reason":"MISSING_SCOPE","mess
 
 Each key gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE).
 
-Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `production`, `entity`, `storyPoints`, `npcs`, `npcStatus`, `npcDialogue`, `npcQuests`, `npcBarks`, `npcScene`, `npcPlayer`, `npcRemember`, `npcForget`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
+Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `production`, `entity`, `storyPoints`, `npcs`, `npcStatus`, `npcDialogue`, `npcQuests`, `npcBarks`, `npcScene`, `npcHear`, `npcPlayer`, `npcRemember`, `npcForget`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
 
 ## The manifest
 
@@ -450,7 +451,7 @@ An API key must never be inside a shipped game. The NPC kit puts a small relay b
 
    In Godot, add `loar_npc.gd` as a node under the character, set `relay_url`, `character_id` and `voice_player`, call `greet()` and `say(text)`, and connect the `line`, `mood_changed`, `action` and `suggested` signals.
 
-   To let players talk through the microphone in a web game: `const words = await npc.listen(); if (words) await npc.say(words);`. It uses the browser's own speech recognition, which Firefox doesn't have and which in Chrome sends the sound to Google.
+   To let players talk through the microphone in a web game: `const words = await npc.listen(); if (words) await npc.say(words);`. It ends when they stop talking, or when you call `npc.doneListening()`. To let them choose a microphone, fill a list from `await npc.microphones()` and pass the `deviceId` to `listen`. Where the browser has its own speech recognition it is used, free (Chrome sends the sound to Google). In Firefox and Brave, or with a chosen microphone, the relay sends the recording to `POST …/hear`, which also needs the `generation.audio` scope and uses your speech provider key or credits. Set `LOAR_LISTEN_WITH` to pick the speech-to-text model.
 
 For a real game, import `createRelay` and pass `context`. It checks the player's login and takes the story point from their saved progress. The `player` id it returns also gives the character a memory of that player. Pass `actions` to let characters act, and do anything valuable, such as adding an item to an inventory, in `onLine`: it runs on your server with the player and the chosen action, and if it fails the game isn't told to carry the action out.
 

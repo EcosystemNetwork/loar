@@ -23,6 +23,7 @@
  *   POST   /v1/universes/:id/characters/:cid/quests    { count?, storyPoint?, situation? }
  *   POST   /v1/universes/:id/characters/:cid/barks     { count?, storyPoint?, situation? }
  *   POST   /v1/universes/:id/scenes             { characterIds, topic?, count? }  NPCs talking
+ *   POST   /v1/universes/:id/hear               { audioBase64, mimeType, modelId? }  a player's words
  *   GET    /v1/universes/:id/characters/:cid/players/:pid   what they remember of your player
  *   PATCH  /v1/universes/:id/characters/:cid/players/:pid   { facts?, trustChange? }
  *   DELETE /v1/universes/:id/characters/:cid/players/:pid   forget them
@@ -321,6 +322,7 @@ for (const [path, procedure] of [
   ['/:id/characters/:characterId/quests', 'npcQuests'],
   ['/:id/characters/:characterId/barks', 'npcBarks'],
   ['/:id/scenes', 'npcScene'],
+  ['/:id/hear', 'npcHear'],
 ] as const) {
   universeApiRoutes.post(path, async (c) => {
     try {

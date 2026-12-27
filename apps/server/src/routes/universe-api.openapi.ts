@@ -527,6 +527,10 @@ export const NpcReply = z
   })
   .meta({ id: 'NpcReply' });
 
+export const Heard = z
+  .object({ text: z.string().describe('Empty when no words were heard') })
+  .meta({ id: 'Heard' });
+
 const Quest = z
   .object({
     title: z.string(),
@@ -793,6 +797,19 @@ export const ROUTES: RouteSpec[] = [
       '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
       '412': 'NPCs are not enabled on this server',
     },
+  },
+  {
+    method: 'post',
+    path: '/:id/hear',
+    operationId: 'npcHear',
+    summary: 'What a player said into their microphone',
+    description:
+      'Speech to text for browsers and engines without their own. Also needs the `generation.audio` scope. Uses your own speech provider key or your credits. The recording is not stored.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcHear',
+    status: 200,
+    response: Heard,
   },
   {
     method: 'get',
@@ -1088,6 +1105,7 @@ const COMPONENTS: z.ZodType[] = [
   EntityRef,
   NpcStatus,
   NpcReply,
+  Heard,
   Quest,
   QuestList,
   NpcLine,
@@ -1281,6 +1299,7 @@ export type _DriftChecks = [
   Check<Same<z.infer<typeof EntityRef>[], Out['npcs']>>,
   Check<Same<z.infer<typeof NpcStatus>, Out['npcStatus']>>,
   Check<Same<z.infer<typeof NpcReply>, Out['npcDialogue']>>,
+  Check<Same<z.infer<typeof Heard>, Out['npcHear']>>,
   Check<Same<z.infer<typeof QuestList>, Out['npcQuests']>>,
   Check<Same<z.infer<typeof BarkList>, Out['npcBarks']>>,
   Check<Same<z.infer<typeof NpcScene>, Out['npcScene']>>,

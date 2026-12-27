@@ -72,7 +72,9 @@
           autocomplete="off"
         />
         <button>Talk</button>
+        <button type="button" id="mic">Speak</button>
       </form>
+      <select id="mics" aria-label="Microphone" hidden></select>
     </div>
     <script type="module">
       import * as THREE from 'three';
@@ -139,9 +141,7 @@
         line.textContent = err.message;
       }
 
-      document.querySelector('form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const message = input.value.trim();
+      const talk = async (message) => {
         if (!message || npc.thinking) return;
         input.value = '';
         line.textContent = `${character.name} is thinking…`;
@@ -152,6 +152,40 @@
           line.textContent = err.message;
           input.value = message;
         }
+      };
+      document.querySelector('form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        void talk(input.value.trim());
+      });
+
+      const mic = document.querySelector('#mic');
+      const mics = document.querySelector('#mics');
+      let listening = false;
+      mic.addEventListener('click', async () => {
+        if (listening) return npc.doneListening();
+        if (npc.thinking) return;
+        listening = true;
+        mic.textContent = 'Done';
+        line.textContent = 'Listening…';
+        let words = null;
+        try {
+          words = await npc.listen({ deviceId: mics.value || undefined });
+          if (!words) line.textContent = "Didn't catch that. Try again.";
+        } catch (err) {
+          line.textContent = err.message;
+        }
+        listening = false;
+        mic.textContent = 'Speak';
+        // Known only once the microphone was allowed.
+        const chosen = mics.value;
+        const found = await npc.microphones();
+        mics.replaceChildren(
+          new Option('Default microphone', ''),
+          ...found.map((m) => new Option(m.label, m.deviceId))
+        );
+        mics.value = found.some((m) => m.deviceId === chosen) ? chosen : '';
+        mics.hidden = found.length < 2;
+        if (words) await talk(words);
       });
 
       const clock = new THREE.Clock();
