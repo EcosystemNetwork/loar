@@ -1,5 +1,7 @@
 # PRD: Verified Likeness Licensing Marketplace
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 > Status: Spec
 > Date: 2026-03-28
 

@@ -1,7 +1,7 @@
 /**
  * Bottom tab navigator.
  *
- * Watch is public — anyone can open the app and start watching. The wallet
+ * Watch is public — anyone can open the app and start watching. The other
  * tabs need a session: signed out, they are hidden and `redirect` bounces any
  * deep link to them back to Watch (which shows a "Sign in" pill).
  */
@@ -19,7 +19,7 @@ export default function TabsLayout() {
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) return <LoadingSpinner />;
-  const walletOnly = !isAuthenticated;
+  const signedOut = !isAuthenticated;
 
   return (
     <Tabs
@@ -50,40 +50,16 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="portfolio"
-        redirect={walletOnly}
+        redirect={signedOut}
         options={{
-          title: 'Portfolio',
+          title: 'My stuff',
           tabBarIcon: ({ focused }) => <TabIcon emoji="⬡" focused={focused} />,
-          headerTitle: 'Portfolio',
-        }}
-      />
-      <Tabs.Screen
-        name="collections"
-        redirect={walletOnly}
-        options={{
-          title: 'Collection',
-          tabBarIcon: ({ focused }) => <TabIcon emoji="🖼" focused={focused} />,
-        }}
-      />
-      <Tabs.Screen
-        name="tokens"
-        redirect={walletOnly}
-        options={{
-          title: 'Tokens',
-          tabBarIcon: ({ focused }) => <TabIcon emoji="💎" focused={focused} />,
-        }}
-      />
-      <Tabs.Screen
-        name="earnings"
-        redirect={walletOnly}
-        options={{
-          title: 'Earnings',
-          tabBarIcon: ({ focused }) => <TabIcon emoji="💰" focused={focused} />,
+          headerTitle: 'My stuff',
         }}
       />
       <Tabs.Screen
         name="profile"
-        redirect={walletOnly}
+        redirect={signedOut}
         options={{
           title: 'Profile',
           tabBarIcon: ({ focused }) => <TabIcon emoji="👤" focused={focused} />,

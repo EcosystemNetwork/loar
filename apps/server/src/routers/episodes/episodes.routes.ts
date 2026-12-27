@@ -32,18 +32,12 @@ import {
   saveGenerationRecord,
 } from '../generation/generation.routes';
 import { publishToGallery } from '../../lib/gallery-publish';
-import {
-  canPublishCanon,
-  isUniverseCollaborator,
-  isUniverseAdmin,
-  getChainClient,
-} from '../../lib/safe-admin';
+import { canPublishCanon, isUniverseCollaborator, isUniverseAdmin } from '../../lib/universe-admin';
 import { assertCanPublishCanon } from '../../lib/canon-permissions';
 import { getPublicFeatured } from '../../services/platformConfig';
 import { approvedUniverses } from '../../services/showcase';
 import { validateAgainstLaws } from '../physics/physics.handlers';
 import { runEpisodeCanonCheck, shouldBlockCanonPublish } from '../../services/canon-check';
-import { decodeEventLog, getAddress, keccak256, toBytes } from 'viem';
 import type { ExportSettings, Soundtrack, TextOverlay } from '../../services/ffmpeg/episode-render';
 import { decideVersion, stableJson, VERSIONS_KEEP } from './episode-versions';
 import {
@@ -79,23 +73,6 @@ import { extractVideoThumbnail } from '../../services/video-thumbnail';
 import { isShowrunnerEnabled } from '../../services/platformConfig';
 import { loadCanon, rememberEpisode, reviewShot } from '../../services/showrunner';
 import { trackQuests } from '../../services/quest-tracker';
-
-/**
- * Minimal ABI for the EpisodeCanonized event so we can decode receipts
- * without depending on the full wagmi-generated universeAbi (which may be
- * stale until forge + wagmi generate is re-run).
- */
-const EPISODE_CANONIZED_EVENT_ABI = [
-  {
-    type: 'event',
-    name: 'EpisodeCanonized',
-    inputs: [
-      { name: 'episodeHash', type: 'bytes32', indexed: true },
-      { name: 'tipNodeId', type: 'uint256', indexed: true },
-      { name: 'canonizer', type: 'address', indexed: false },
-    ],
-  },
-] as const;
 
 // ── Collections ─────────────────────────────────────────────────────────
 
@@ -245,13 +222,6 @@ const versionsCol = (episodeId: string) => episodesCol().doc(episodeId).collecti
 
 const EXPORT_BASE_CREDITS = 5; // base cost
 const EXPORT_PER_CLIP_CREDITS = 1; // per clip in the episode
-
-// ── Backfill grouping ───────────────────────────────────────────────────
-
-/** Max clips concatenated into a single auto-grouped episode. */
-const BACKFILL_MAX_CLIPS = 6;
-/** Time gap (ms) that breaks a contiguous run between same-creator nodes. */
-const BACKFILL_GAP_MS = 24 * 60 * 60 * 1000;
 
 // ── Helpers ─────────────────────────────────────────────────────────────
 
@@ -1609,7 +1579,7 @@ export const episodesRouter = router({
   /**
    * Top universes ranked by canon-episode count. Used by the home page
    * "Binge-Worthy" rail so we can rank by real episodes (multi-clip groups
-   * count once each) rather than raw on-chain node count.
+   * count once each) rather than raw node count.
    */
   topUniverses: publicProcedure
     .input(z.object({ limit: z.number().min(1).max(50).default(15) }))
@@ -1631,24 +1601,13 @@ export const episodesRouter = router({
   /**
    * Promote an episode to canon. **One-way** — cannot be reversed.
    *
-   * For `fun` universes, canon is a Firestore flag only (off-chain).
-   * For `monetized` universes, canon is an on-chain concept. The client must
-   * first sign `Universe.setCanonForEpisode(tipNodeId, episodeHash)` and pass
-   * the resulting txHash + tipNodeId here; we verify the `EpisodeCanonized`
-   * event in the receipt matches and then mirror `isCanon: true` to Firestore.
-   * The on-chain event remains the source of truth.
    */
   publishAsCanon: protectedProcedure
     .input(
       z.object({
         episodeId: z.string().min(1),
-        /** Required for monetized universes; ignored for fun. */
-        txHash: z
-          .string()
-          .regex(/^0x[a-fA-F0-9]{64}$/)
-          .optional(),
-        /** On-chain canon tip node id at the moment of canonization. Recorded
-         *  for forward-compat with a future multi-branch canon model. */
+        /** Canon tip node id at the moment of canonization. Recorded for a
+         *  future multi-branch canon model. */
         canonTipNodeId: z.string().optional(),
         /** Skip the Z.AI vision-based canon-consistency advisory. Use when
          *  the creator has already reviewed the score from the preview
@@ -1734,124 +1693,12 @@ export const episodesRouter = router({
 
       const now = new Date().toISOString();
 
-      if (universeType === 'fun') {
-        const batch = db.batch();
-        batch.update(ref, {
-          isCanon: true,
-          canonizedAt: data.canonizedAt ?? now,
-          canonizedBy: ctx.user.address ?? ctx.user.uid,
-          canonTipNodeId: input.canonTipNodeId ?? null,
-          updatedAt: now,
-        });
-        batch.set(db.collection('contentAuditLog').doc(), {
-          action: 'episode_canonized',
-          universeId,
-          episodeId: input.episodeId,
-          universeType,
-          actorUid: ctx.user.uid,
-          actorAddress: ctx.user.address ?? null,
-          canonAdvisory: canonAdvisory
-            ? {
-                score: canonAdvisory.score,
-                verdict: canonAdvisory.verdict,
-                contradictionCount: canonAdvisory.contradictions.length,
-                bypassed: !!input.bypassCanonCheck,
-              }
-            : null,
-          createdAt: now,
-        });
-        await batch.commit();
-        return {
-          ok: true,
-          isCanon: true,
-          universeType,
-          canonAdvisory: canonAdvisory ?? null,
-        };
-      }
-
-      // Monetized: on-chain canon required. The creator must have already
-      // called `Universe.setCanonForEpisode(tipNodeId, episodeHash)` and passes
-      // the resulting txHash here. We fetch the receipt, verify the
-      // `EpisodeCanonized` event matches this episode, then flip the Firestore
-      // mirror. The on-chain event is the source of truth; this mirror exists
-      // only for fast listing queries.
-      if (!input.txHash || !input.canonTipNodeId) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message:
-            'Monetized universes require txHash + canonTipNodeId from a signed setCanonForEpisode transaction',
-        });
-      }
-
-      const chainId = universeDoc.data()?.chainId as number | undefined;
-      const client = getChainClient(chainId);
-      const receipt = await client.getTransactionReceipt({
-        hash: input.txHash as `0x${string}`,
-      });
-      if (receipt.status !== 'success') {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'Transaction did not succeed on-chain',
-        });
-      }
-
-      const expectedAddress = getAddress(universeId);
-      const expectedEpisodeHash = keccak256(toBytes(input.episodeId));
-      let expectedTipNodeId: bigint;
-      try {
-        expectedTipNodeId = BigInt(input.canonTipNodeId);
-      } catch {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'canonTipNodeId is not a valid integer',
-        });
-      }
-
-      let matched = false;
-      let canonizer: string | null = null;
-      for (const log of receipt.logs) {
-        if (getAddress(log.address) !== expectedAddress) continue;
-        try {
-          const decoded = decodeEventLog({
-            abi: EPISODE_CANONIZED_EVENT_ABI,
-            data: log.data,
-            topics: log.topics,
-          });
-          if (decoded.eventName !== 'EpisodeCanonized') continue;
-          const args = decoded.args as {
-            episodeHash: `0x${string}`;
-            tipNodeId: bigint;
-            canonizer: `0x${string}`;
-          };
-          if (
-            args.episodeHash.toLowerCase() === expectedEpisodeHash.toLowerCase() &&
-            args.tipNodeId === expectedTipNodeId
-          ) {
-            matched = true;
-            canonizer = args.canonizer.toLowerCase();
-            break;
-          }
-        } catch {
-          // Not an EpisodeCanonized log; keep scanning.
-        }
-      }
-
-      if (!matched) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message:
-            'Receipt did not contain an EpisodeCanonized event matching this episode and tip node',
-        });
-      }
-
       const batch = db.batch();
       batch.update(ref, {
         isCanon: true,
-        canonizedAt: now,
+        canonizedAt: data.canonizedAt ?? now,
         canonizedBy: ctx.user.address ?? ctx.user.uid,
-        canonTipNodeId: input.canonTipNodeId,
-        canonTxHash: input.txHash,
-        canonizer,
+        canonTipNodeId: input.canonTipNodeId ?? null,
         updatedAt: now,
       });
       batch.set(db.collection('contentAuditLog').doc(), {
@@ -1859,9 +1706,6 @@ export const episodesRouter = router({
         universeId,
         episodeId: input.episodeId,
         universeType,
-        txHash: input.txHash,
-        canonTipNodeId: input.canonTipNodeId,
-        canonizer,
         actorUid: ctx.user.uid,
         actorAddress: ctx.user.address ?? null,
         canonAdvisory: canonAdvisory
@@ -1875,12 +1719,10 @@ export const episodesRouter = router({
         createdAt: now,
       });
       await batch.commit();
-
       return {
         ok: true,
         isCanon: true,
         universeType,
-        txHash: input.txHash,
         canonAdvisory: canonAdvisory ?? null,
       };
     }),
@@ -1896,357 +1738,6 @@ export const episodesRouter = router({
       }
       await episodesCol().doc(input.episodeId).delete();
       return { ok: true };
-    }),
-
-  /**
-   * Backfill canon episodes from on-chain video nodes.
-   *
-   * Walks the input nodes in chronological order and groups consecutive
-   * nodes from the same creator into a single multi-clip episode. A new
-   * episode starts whenever the creator changes, the gap between two
-   * adjacent nodes exceeds {@link BACKFILL_GAP_MS}, or the running group
-   * already holds {@link BACKFILL_MAX_CLIPS} clips. Nodes already claimed
-   * by an existing Firestore episode are skipped (and act as a group
-   * boundary, since they break the contiguous run).
-   *
-   * For `fun` universes the new episodes are auto-canoned (off-chain
-   * flag). For `monetized` universes they stay as drafts — canon requires
-   * the on-chain `setCanonForEpisode` gesture.
-   *
-   * Admin-only: caller must be the universe creator or a Safe signer.
-   */
-  backfillFromNodes: protectedProcedure
-    .input(
-      z.object({
-        universeId: z.string().min(1),
-        nodes: z
-          .array(
-            z.object({
-              nodeId: z.string().min(1),
-              videoUrl: z.string().url(),
-              plot: z.string().default(''),
-              creator: z.string().optional(),
-              createdAt: z.number().optional(),
-            })
-          )
-          .min(1)
-          .max(500),
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-      const universeId = input.universeId.toLowerCase();
-
-      const isAdmin = await isUniverseAdmin(universeId, ctx.user.uid);
-      if (!isAdmin) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Only the universe admin can backfill episodes',
-        });
-      }
-
-      const uDoc = await db.collection('cinematicUniverses').doc(universeId).get();
-      const universeType =
-        (uDoc.data()?.universeType as 'fun' | 'monetized' | undefined) ?? 'monetized';
-
-      // Index existing episodes by nodeId so we don't duplicate. Episodes
-      // can hold multiple clips; we dedup on any clip that already points to
-      // a given on-chain node.
-      const existing = await episodesCol().where('universeId', '==', universeId).get();
-      const claimed = new Set<string>();
-      for (const doc of existing.docs) {
-        const clips = (doc.data().clips || []) as Array<{ nodeId?: string }>;
-        for (const c of clips) {
-          if (c?.nodeId) claimed.add(String(c.nodeId));
-        }
-      }
-
-      // Sort chronologically so chain-walk grouping is deterministic. Nodes
-      // without `createdAt` sink to the end (treated as newest).
-      const sorted = [...input.nodes].sort((a, b) => {
-        const ta = a.createdAt ?? Number.MAX_SAFE_INTEGER;
-        const tb = b.createdAt ?? Number.MAX_SAFE_INTEGER;
-        if (ta !== tb) return ta - tb;
-        return Number(a.nodeId) - Number(b.nodeId);
-      });
-
-      type Group = {
-        creator: string | null;
-        nodes: typeof sorted;
-      };
-      const groups: Group[] = [];
-      let skippedClaimed = 0;
-
-      for (const n of sorted) {
-        if (claimed.has(String(n.nodeId))) {
-          skippedClaimed++;
-          continue;
-        }
-        const creator = (n.creator ?? '').toLowerCase() || null;
-        const last = groups[groups.length - 1];
-        const lastNode = last?.nodes[last.nodes.length - 1];
-        const gapMs =
-          last && lastNode && n.createdAt && lastNode.createdAt
-            ? (n.createdAt - lastNode.createdAt) * 1000
-            : 0;
-        const startNew =
-          !last ||
-          last.creator !== creator ||
-          last.nodes.length >= BACKFILL_MAX_CLIPS ||
-          gapMs > BACKFILL_GAP_MS;
-        if (startNew) {
-          groups.push({ creator, nodes: [n] });
-        } else {
-          last.nodes.push(n);
-        }
-      }
-
-      const now = new Date().toISOString();
-      const batch = db.batch();
-      let created = 0;
-
-      for (const group of groups) {
-        const head = group.nodes[0];
-        const plot = (head.plot || '').trim();
-        const firstLine =
-          plot
-            .split(/[\n.!?]/)[0]
-            ?.trim()
-            .slice(0, 120) || '';
-        const baseTitle = firstLine || `Episode ${head.nodeId}`;
-        const title =
-          group.nodes.length > 1 ? `${baseTitle} (${group.nodes.length} parts)` : baseTitle;
-
-        const episodeId = randomUUID();
-        const ref = episodesCol().doc(episodeId);
-        const isFun = universeType === 'fun';
-
-        const clips = group.nodes.map((n, i) => {
-          const nPlot = (n.plot || '').trim();
-          const nFirst =
-            nPlot
-              .split(/[\n.!?]/)[0]
-              ?.trim()
-              .slice(0, 120) || '';
-          return {
-            nodeId: String(n.nodeId),
-            label: nFirst || `Part ${i + 1}`,
-            videoUrl: n.videoUrl,
-            trimStart: 0,
-            trimEnd: 0,
-          };
-        });
-
-        const description =
-          group.nodes
-            .map((n) => (n.plot || '').trim())
-            .filter(Boolean)
-            .join('\n\n') || plot;
-
-        batch.set(ref, {
-          id: episodeId,
-          universeId,
-          title,
-          description,
-          clips,
-          clipCount: clips.length,
-          creatorId: ctx.user.uid,
-          createdAt: now,
-          updatedAt: now,
-          exportUrl: null,
-          isCanon: isFun,
-          canonizedAt: isFun ? now : null,
-          canonTipNodeId: null,
-          canonTxHash: null,
-          sourceNodeId: String(head.nodeId),
-          sourceNodeIds: group.nodes.map((n) => String(n.nodeId)),
-          sourceCreator: head.creator ?? null,
-          sourceCreatedAt: head.createdAt ?? null,
-        });
-        for (const n of group.nodes) claimed.add(String(n.nodeId));
-        created++;
-      }
-
-      if (created > 0) await batch.commit();
-
-      return {
-        created,
-        skipped: skippedClaimed,
-        universeType,
-        autoCanoned: universeType === 'fun' ? created : 0,
-        clipsTotal: groups.reduce((acc, g) => acc + g.nodes.length, 0),
-      };
-    }),
-
-  /**
-   * One-shot retro-canon for fun universes. Mirrors the auto-canon path the
-   * event-listener now runs on every new `NodeCreated`, but applied to every
-   * pre-existing on-chain node we missed before that handler shipped.
-   *
-   * Idempotent — uses the same deterministic episode ID as the event-listener
-   * (`auto-{universe}-{nodeId}`), so re-running just overwrites with the same
-   * payload and never double-creates. Honors existing manually-created
-   * episodes too (those nodes are already "claimed" via `clips[].nodeId` and
-   * are skipped).
-   *
-   * Platform-admin only (ADMIN_ADDRESSES). Does NOT touch monetized universes.
-   */
-  retroBackfillFunUniverses: adminProcedure
-    .input(
-      z.object({
-        universeId: z.string().optional(),
-        maxNodesPerUniverse: z.number().int().min(1).max(50000).default(10000),
-      })
-    )
-    .mutation(async ({ input }) => {
-      // 1. Resolve target set: a single fun universe (if specified) or all of them.
-      let funUniverseIds: string[] = [];
-      if (input.universeId) {
-        const lc = input.universeId.toLowerCase();
-        const doc = await db.collection('cinematicUniverses').doc(lc).get();
-        const data = doc.data();
-        if (!doc.exists || (data?.universeType as string | undefined) !== 'fun') {
-          throw new TRPCError({
-            code: 'BAD_REQUEST',
-            message: 'Universe is not a fun universe',
-          });
-        }
-        funUniverseIds = [lc];
-      } else {
-        const snap = await db
-          .collection('cinematicUniverses')
-          .where('universeType', '==', 'fun')
-          .get();
-        funUniverseIds = snap.docs.map((d) => d.id);
-      }
-
-      let totalCreated = 0;
-      let totalSkipped = 0;
-      const perUniverse: Array<{ id: string; created: number; skipped: number }> = [];
-
-      for (const universeId of funUniverseIds) {
-        // 2. Build the "claimed" node-id set from any existing episodes for this
-        // universe. Both manual `backfillFromNodes` and the event-listener
-        // auto-canon land here, so this picks up either source.
-        const existing = await episodesCol().where('universeId', '==', universeId).get();
-        const claimed = new Set<string>();
-        for (const d of existing.docs) {
-          const clips = (d.data().clips || []) as Array<{ nodeId?: string }>;
-          for (const c of clips) {
-            if (c?.nodeId) claimed.add(String(c.nodeId));
-          }
-        }
-
-        // 3. Pull on-chain nodes for this universe from the indexer mirror.
-        const nodesSnap = await db
-          .collection('indexer_nodes')
-          .where('universeAddress', '==', universeId)
-          .get();
-        const nodes = nodesSnap.docs.map(
-          (d) => d.data() as { nodeId: number; creator: string | null; createdAt: number }
-        );
-        if (nodes.length === 0) {
-          perUniverse.push({ id: universeId, created: 0, skipped: 0 });
-          continue;
-        }
-
-        // 4. Bulk-fetch matching content docs in chunks (Firestore getAll cap).
-        const contentMap = new Map<string, { videoLink: string | null; plot: string | null }>();
-        for (let i = 0; i < nodes.length; i += 300) {
-          const slice = nodes.slice(i, i + 300);
-          const refs = slice.map((n) =>
-            db.collection('indexer_nodeContents').doc(`${universeId}:${n.nodeId}`)
-          );
-          const docs = await db.getAll(...refs);
-          for (const d of docs) {
-            if (!d.exists) continue;
-            const cd = d.data() as { videoLink?: string | null; plot?: string | null };
-            contentMap.set(d.id, { videoLink: cd.videoLink ?? null, plot: cd.plot ?? null });
-          }
-        }
-
-        // 5. Write auto-canon episodes in batches of 400 (Firestore batch cap is 500).
-        let batch = db.batch();
-        let batchCount = 0;
-        let created = 0;
-        let skipped = 0;
-        let processed = 0;
-
-        for (const n of nodes) {
-          if (processed >= input.maxNodesPerUniverse) break;
-          processed++;
-          const nodeId = String(n.nodeId);
-          if (claimed.has(nodeId)) {
-            skipped++;
-            continue;
-          }
-          const content = contentMap.get(`${universeId}:${nodeId}`);
-          if (!content?.videoLink) {
-            skipped++;
-            continue;
-          }
-          const plot = (content.plot || '').trim();
-          const firstLine =
-            plot
-              .split(/[\n.!?]/)[0]
-              ?.trim()
-              .slice(0, 120) || '';
-          const title = firstLine || `Episode ${nodeId}`;
-          const createdAtIso = new Date(Number(n.createdAt || 0) * 1000).toISOString();
-          const episodeId = `auto-${universeId}-${nodeId}`;
-          const creator = (n.creator || '').toLowerCase() || null;
-
-          batch.set(episodesCol().doc(episodeId), {
-            id: episodeId,
-            universeId,
-            title,
-            description: plot,
-            clips: [
-              {
-                nodeId,
-                label: title,
-                videoUrl: content.videoLink,
-                trimStart: 0,
-                trimEnd: 0,
-              },
-            ],
-            clipCount: 1,
-            creatorId: creator,
-            createdAt: createdAtIso,
-            updatedAt: createdAtIso,
-            exportUrl: null,
-            isCanon: true,
-            canonizedAt: createdAtIso,
-            canonTipNodeId: null,
-            canonTxHash: null,
-            sourceNodeId: nodeId,
-            sourceNodeIds: [nodeId],
-            sourceCreator: creator,
-            sourceCreatedAt: Number(n.createdAt || 0),
-            autoCanon: true,
-            autoCanonRetro: true,
-          });
-          batchCount++;
-          created++;
-
-          if (batchCount >= 400) {
-            await batch.commit();
-            batch = db.batch();
-            batchCount = 0;
-          }
-        }
-        if (batchCount > 0) await batch.commit();
-
-        totalCreated += created;
-        totalSkipped += skipped;
-        perUniverse.push({ id: universeId, created, skipped });
-      }
-
-      return {
-        universesProcessed: funUniverseIds.length,
-        totalCreated,
-        totalSkipped,
-        perUniverse,
-      };
     }),
 
   /** Kick off a background export job — concat all clips into one MP4 */

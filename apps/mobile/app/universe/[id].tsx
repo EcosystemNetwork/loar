@@ -3,7 +3,6 @@
  *
  * Shows:
  *  - Universe image, name, description
- *  - Token & governance info
  *  - Subscription stats
  *  - Team member count
  *  - Quick actions
@@ -61,7 +60,6 @@ export default function UniverseDetailScreen() {
   }
 
   const u = universe as any;
-  const shortAddr = (addr: string) => (addr ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : '–');
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['bottom']}>
@@ -107,25 +105,6 @@ export default function UniverseDetailScreen() {
               accent="text-primary-light"
             />
           </View>
-
-          {/* Addresses */}
-          <Card>
-            <Text className="text-text-primary font-semibold mb-3">On-Chain</Text>
-            {[
-              { label: 'Universe Contract', value: shortAddr(u.address) },
-              { label: 'Token', value: shortAddr(u.tokenAddress) },
-              { label: 'Governor', value: shortAddr(u.governanceAddress) },
-              { label: 'Creator', value: shortAddr(u.creator) },
-            ].map((row) => (
-              <View
-                key={row.label}
-                className="flex-row justify-between py-1.5 border-b border-border last:border-0"
-              >
-                <Text className="text-text-tertiary text-xs">{row.label}</Text>
-                <Text className="text-text-secondary text-xs font-mono">{row.value}</Text>
-              </View>
-            ))}
-          </Card>
 
           {/* Subscription tiers */}
           {subStats?.availableTiers && subStats.availableTiers.length > 0 ? (

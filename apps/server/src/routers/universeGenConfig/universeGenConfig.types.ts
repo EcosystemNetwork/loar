@@ -9,7 +9,7 @@ const loreRuleSchema = z.object({
   type: z.enum(['DO', 'DONT']),
 });
 
-const accessTypeEnum = z.enum(['PUBLIC', 'HOLDERS', 'WHITELISTED']);
+const accessTypeEnum = z.enum(['PUBLIC', 'WHITELISTED']);
 
 export const universeGenConfigSchema = z.object({
   universeAddress: z.string(),
@@ -37,7 +37,6 @@ export const universeGenConfigSchema = z.object({
   // Access control
   accessType: accessTypeEnum.default('PUBLIC'),
   whitelistedAddresses: z.array(z.string()).default([]),
-  requiredTokenBalance: z.number().min(0).default(0),
 
   // Revenue split (links to Phase 1)
   universeCreatorSplitBps: z.number().int().min(0).max(4000).default(2000),

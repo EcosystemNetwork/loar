@@ -35,9 +35,8 @@ export function useUpsertGenConfig() {
       loreRules?: Array<{ rule: string; type: 'DO' | 'DONT' }>;
       creditMultiplier?: number;
       minCreditsPerGen?: number;
-      accessType?: 'PUBLIC' | 'HOLDERS' | 'WHITELISTED';
+      accessType?: 'PUBLIC' | 'WHITELISTED';
       whitelistedAddresses?: string[];
-      requiredTokenBalance?: number;
       universeCreatorSplitBps?: number;
     }) => trpcClient.universeGenConfig.upsert.mutate(input),
     onSuccess: (_data, variables) => {

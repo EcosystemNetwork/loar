@@ -7,7 +7,5 @@ export interface FirestoreUniverse {
   imageURL?: string;
   portrait_image_url?: string;
   creator?: string;
-  tokenAddress?: string;
-  governanceAddress?: string;
   created_at?: { _seconds: number };
 }

@@ -7,22 +7,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import {
-  Play,
-  Pause,
-  Trash2,
-  BookOpen,
-  UserCircle,
-  Wand2,
-  Mic,
-  ArrowRight,
-  Tag,
-} from 'lucide-react';
+import { Play, Pause, Trash2, BookOpen, UserCircle, Wand2, Mic, ArrowRight } from 'lucide-react';
 import { trpcClient } from '@/utils/trpc';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ListVoiceForSaleDialog } from '@/components/likeness-marketplace/ListVoiceForSaleDialog';
 import type { MyVoice } from './voice-studio.types';
 
 interface MyVoicesProps {
@@ -39,7 +28,6 @@ export function MyVoices({ onCast }: MyVoicesProps) {
   const queryClient = useQueryClient();
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [audioEl, setAudioEl] = useState<HTMLAudioElement | null>(null);
-  const [listingVoice, setListingVoice] = useState<MyVoice | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['voiceLibrary', 'myVoices'],
@@ -155,17 +143,6 @@ export function MyVoices({ onCast }: MyVoicesProps) {
                     Cast
                   </Button>
                 ) : null}
-                {voice.source !== 'library' && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setListingVoice(voice)}
-                    title="List on the Likeness Marketplace"
-                  >
-                    <Tag className="size-3.5 mr-1" />
-                    Sell
-                  </Button>
-                )}
                 <Button
                   size="sm"
                   variant="ghost"
@@ -179,9 +156,6 @@ export function MyVoices({ onCast }: MyVoicesProps) {
           </Card>
         );
       })}
-      {listingVoice && (
-        <ListVoiceForSaleDialog voice={listingVoice} onClose={() => setListingVoice(null)} />
-      )}
     </div>
   );
 }

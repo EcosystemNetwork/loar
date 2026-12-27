@@ -46,7 +46,7 @@ function ApiKeysPage() {
     return (
       <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="text-2xl font-bold">API Keys</h1>
-        <p className="text-muted-foreground mt-2">Connect a wallet to manage your API keys.</p>
+        <p className="text-muted-foreground mt-2">Sign in to manage your API keys.</p>
       </div>
     );
   }
@@ -102,9 +102,9 @@ function ApiKeysPage() {
         <TabsContent value="agents" className="space-y-4 mt-0">
           <p className="text-sm text-muted-foreground">
             Hand a <code className="text-violet-300">loar_</code> key to an agent (a Hermes agent,
-            the MCP server, a script) so it can create entities, generate media, mint and submit
-            canon on your behalf. Each key is scoped to the permissions and rate limit you pick; the
-            secret is shown <strong className="text-foreground">once</strong> at creation.
+            the MCP server, a script) so it can create entities, generate media and submit canon on
+            your behalf. Each key is scoped to the permissions and rate limit you pick; the secret
+            is shown <strong className="text-foreground">once</strong> at creation.
           </p>
           <ApiKeyManager />
         </TabsContent>

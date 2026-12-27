@@ -121,7 +121,7 @@ class ClientTests(unittest.TestCase):
 
         loar, fake = client(ok({}, 503), max_retries=2)
         with self.assertRaises(LoarApiError):
-            loar.universe("u1").buy_license("o1", tx_hash="0x" + "ab" * 32)
+            loar.universe("u1").buy_license("o1")
         self.assertEqual(len(fake.calls), 1)
 
     def test_buy_license_drops_missing_tx(self):

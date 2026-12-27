@@ -21,7 +21,7 @@ import {
   mergeDraftNodes,
   resolveArchivedNodeIds,
 } from '../timelineFlowGraph';
-import { buildOffChainGraphData } from '@/hooks/universeGraphData';
+import { buildGraphData } from '@/hooks/universeGraphData';
 
 const HASH = '0x' + 'a'.repeat(64);
 
@@ -284,7 +284,7 @@ const mergeDrafts = (
     nodes: [sceneNode('blockchain-node-1', 100, 100)],
     edges: [] as Edge[],
     localEvents,
-    onChainNodeIds: new Set(['1']),
+    savedNodeIds: new Set(['1']),
     universeId: '0xuni',
     timelineId: 'timeline-0xuni',
     ...over,
@@ -298,7 +298,7 @@ describe('mergeDraftNodes', () => {
       nodes,
       edges,
       localEvents: {},
-      onChainNodeIds: new Set(['1']),
+      savedNodeIds: new Set(['1']),
       universeId: '0xuni',
       timelineId: 't',
     });
@@ -349,7 +349,7 @@ describe('mergeDraftNodes', () => {
   it('skips an entry whose id is already on-chain', () => {
     const { nodes } = mergeDrafts(
       { '1': { videoUrl: 'https://v.mp4', timestamp: 1 } },
-      { onChainNodeIds: new Set(['1']) }
+      { savedNodeIds: new Set(['1']) }
     );
     expect(nodes).toHaveLength(1); // just the original scene node
   });
@@ -411,7 +411,7 @@ describe('mergeDraftNodes', () => {
       nodes: [],
       edges: [],
       localEvents: { d: { videoUrl: 'https://v.mp4', timestamp: 1 } },
-      onChainNodeIds: new Set(),
+      savedNodeIds: new Set(),
       universeId: '0xuni',
       timelineId: 't',
     });
@@ -427,7 +427,7 @@ describe('mergeDraftNodes', () => {
       nodes,
       edges,
       localEvents: { d: { videoUrl: 'https://v.mp4', timestamp: 1 } },
-      onChainNodeIds: new Set(),
+      savedNodeIds: new Set(),
       universeId: '0xuni',
       timelineId: 't',
     });
@@ -539,7 +539,7 @@ describe('draft merge + add node — full pipeline parity', () => {
       nodes: scene.nodes,
       edges: scene.edges,
       localEvents: { d1: { videoUrl: 'https://d1.mp4', timestamp: 10 } },
-      onChainNodeIds: new Set(['1', '2']),
+      savedNodeIds: new Set(['1', '2']),
       universeId: '0xuni',
       timelineId: 'timeline-0xuni',
     });
@@ -685,7 +685,7 @@ describe('end-to-end: an offChainNodes chain renders as a full canvas', () => {
   }));
 
   it('7 offChainNodes → 7 timeline scene nodes + 6 chain edges + a trailing add node', () => {
-    const graphData = buildOffChainGraphData(offChainDocs);
+    const graphData = buildGraphData(offChainDocs);
     const { nodes, edges } = buildTimelineFlowGraph({
       graphData,
       archivedNodeIds: new Set<string>(),
@@ -716,7 +716,7 @@ describe('end-to-end: an offChainNodes chain renders as a full canvas', () => {
   });
 
   it('the root node is flagged isRoot and the canon node is styled with the canon colour', () => {
-    const graphData = buildOffChainGraphData(offChainDocs);
+    const graphData = buildGraphData(offChainDocs);
     const { nodes } = buildTimelineFlowGraph({
       graphData,
       archivedNodeIds: new Set<string>(),
@@ -729,7 +729,7 @@ describe('end-to-end: an offChainNodes chain renders as a full canvas', () => {
   });
 
   it('every scene node carries its video url and a human label from the title', () => {
-    const graphData = buildOffChainGraphData(offChainDocs);
+    const graphData = buildGraphData(offChainDocs);
     const { nodes } = buildTimelineFlowGraph({
       graphData,
       archivedNodeIds: new Set<string>(),
@@ -741,7 +741,7 @@ describe('end-to-end: an offChainNodes chain renders as a full canvas', () => {
   });
 
   it('archiving the middle of the chain leaves the ends on the canvas (the reported symptom)', () => {
-    const graphData = buildOffChainGraphData(offChainDocs);
+    const graphData = buildGraphData(offChainDocs);
     const { archivedNodeIds } = resolveArchivedNodeIds({
       storedArchivedNodeIds: new Set(['3', '4', '5']),
       allNodeIds: graphData.nodeIds,
@@ -767,7 +767,7 @@ describe('mergeDraftNodes — remove-video tombstone', () => {
       nodes: [],
       edges: [],
       localEvents: { '5': { eventId: '5', title: 'x', videoRemoved: true, timestamp: 1 } },
-      onChainNodeIds: new Set(),
+      savedNodeIds: new Set(),
       universeId: 'u',
       timelineId: 't',
     });
@@ -780,7 +780,7 @@ describe('mergeDraftNodes — remove-video tombstone', () => {
       nodes: [],
       edges: [],
       localEvents: { '5': { eventId: '5', title: 'x' } },
-      onChainNodeIds: new Set(),
+      savedNodeIds: new Set(),
       universeId: 'u',
       timelineId: 't',
     });

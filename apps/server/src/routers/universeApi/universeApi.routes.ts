@@ -57,7 +57,6 @@ import {
   listDeals,
   listOffers,
   listRoyaltyReports,
-  reportRoyalty,
   updateOffer,
 } from '../../services/universe-api/licensing';
 import {
@@ -90,7 +89,6 @@ import {
   sandboxListSubmissions,
   sandboxManifest,
   sandboxOffers,
-  sandboxReportRoyalty,
   sandboxRequestAccess,
   sandboxSubmit,
   sandboxWithdraw,
@@ -1088,9 +1086,9 @@ export const universeApiRouter = router({
       })
     ),
 
-  // ── Paid licenses ────────────────────────────────────────────────────
+  // ── Licenses ────────────────────────────────────────────────────
 
-  /** License offers a dev can buy. Owners also see inactive ones. */
+  /** License offers a dev can take up. Owners also see inactive ones. */
   listOffers: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>
     run(async () => {
       const r = await peekUniverseAccess(input.universeId, asCaller(ctx.user));
@@ -1133,19 +1131,12 @@ export const universeApiRouter = router({
       })
     ),
 
-  /**
-   * Buy an offer. Pay the offer's priceWei to its payoutAddress from your
-   * wallet first, then pass the txHash. Free offers need no txHash.
-   */
+  /** Take up an offer. Every offer is free: there is no way to charge for one. */
   buyLicense: licenseProcedure
     .input(
       z.object({
         universeId,
         offerId: z.string().min(1).max(200),
-        txHash: z
-          .string()
-          .regex(/^0x[0-9a-fA-F]{64}$/)
-          .optional(),
       })
     )
     .mutation(({ ctx, input }) =>
@@ -1153,12 +1144,9 @@ export const universeApiRouter = router({
         const user = asCaller(ctx.user);
         const r = await peekUniverseAccess(input.universeId, user);
         if (isSandbox(r.id)) {
-          return sandboxBuyLicense(user, { offerId: input.offerId, txHash: input.txHash });
+          return sandboxBuyLicense(user, { offerId: input.offerId });
         }
-        const deal = await buyLicense(r.id, user, {
-          offerId: input.offerId,
-          txHash: input.txHash,
-        });
+        const deal = await buyLicense(r.id, user, { offerId: input.offerId });
         emitUniverseEvent(r.id, 'license.purchased', deal);
         return deal;
       })
@@ -1175,57 +1163,6 @@ export const universeApiRouter = router({
       return listDeals(r.id, { buyer: reviewer ? undefined : callerId(user) });
     })
   ),
-
-  /**
-   * Report a royalty period and the on-chain payment for it. Only for callers
-   * whose terms carry a royalty. The tx must go from your wallet to the
-   * universe's payout address for at least amountWei.
-   */
-  reportRoyalty: licenseProcedure
-    .input(
-      z.object({
-        universeId,
-        periodStart: z.string().datetime(),
-        periodEnd: z.string().datetime(),
-        grossRevenue: z.string().max(30),
-        currency: z.string().min(2).max(10),
-        amountWei: wei,
-        txHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
-        notes: z.string().max(2000).optional(),
-      })
-    )
-    .mutation(({ ctx, input }) =>
-      run(async () => {
-        const user = asCaller(ctx.user);
-        const r = await resolveUniverseAccess(input.universeId, user);
-        const license = await licenseFor(r, user);
-        if (!license.terms || license.terms.royaltyBps <= 0) {
-          throw new UniverseApiError(
-            'BAD_REQUEST',
-            'Your terms for this universe carry no royalty'
-          );
-        }
-        const { universeId: _u, ...report } = input;
-        if (isSandbox(r.id)) {
-          return sandboxReportRoyalty({
-            licensee: user,
-            basis: r.access.level,
-            royaltyBps: license.terms.royaltyBps,
-            input: report,
-          });
-        }
-        const filed = await reportRoyalty({
-          universeId: r.id,
-          universe: r.data,
-          licensee: user,
-          basis: r.access.level,
-          royaltyBps: license.terms.royaltyBps,
-          input: report,
-        });
-        emitUniverseEvent(r.id, 'royalty.reported', filed);
-        return filed;
-      })
-    ),
 
   /** Owners see every royalty report; licensees see their own. */
   listRoyaltyReports: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>

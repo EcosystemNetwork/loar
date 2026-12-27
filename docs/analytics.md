@@ -61,7 +61,7 @@ Any of the three env vars can be unset — that surface becomes a silent no-op, 
 
 **Server (PostHog Node SDK):**
 
-- `auth:siwe_verified` — successful sign-in, distinctId = wallet
+- `auth:login_succeeded` — successful sign-in, distinctId = account ID
 - `generation:admitted` — credits deducted, job about to run
 - `generation:blocked` — kill switch OR monthly cap fired; `reason` prop
 - (Extend as needed in `apps/server/src/lib/analytics.ts`)
@@ -75,23 +75,22 @@ Any of the three env vars can be unset — that surface becomes a silent no-op, 
 - `credits:purchase_started`, `credits:purchase_completed`
 - `admin:kill_switch_flipped`
 - `universe:created`, `universe:published`
-- `content:minted`
 
 Lowercase-snake_case for everything. Matches PostHog's autocaptured event prefixes (`$pageview`, `$click`) without collision.
 
 ## User identity
 
-On SIWE login, web + mobile call `identifyUser(address)` and PostHog stitches the anonymous pre-login session to the wallet-scoped user. Subsequent events carry `distinct_id = <wallet-address-lowercased>`.
+On sign-in, web + mobile call `identifyUser(address)` and PostHog stitches the anonymous pre-login session to the account. Subsequent events carry `distinct_id = <account-id-lowercased>`.
 
 On logout, `resetUser()` breaks the link so the next anonymous user doesn't inherit the previous one's identity.
 
-Server events use the authenticated wallet as `distinctId` so they stitch into the same user history.
+Server events use the account ID as `distinctId` so they stitch into the same user history.
 
 ## Privacy posture
 
 **What we send:**
 
-- Public, on-chain identifiers (wallet addresses)
+- Account IDs (random identifiers, not an email or phone number)
 - URL path (no query strings — PostHog strips `?foo=bar` by default)
 - Element text content of clicked elements (button labels, link text)
 - Screen names on mobile
@@ -142,7 +141,7 @@ PostHog's autocapture UI → pick the element → "Trend" → scope to authentic
 PostHog → Funnels → steps:
 
 1. `$pageview` where `$current_url` = `/`
-2. `auth:siwe_verified`
+2. `auth:login_succeeded`
 3. `generation:admitted`
 
 Show conversion rate + time-between-steps.
@@ -173,11 +172,11 @@ At 10K MAU with normal engagement, 1M events/mo is plenty. Past that, PostHog pr
 
 ## Launch funnel (server events)
 
-Sent from the server, so ad blockers and closed tabs don't drop them. All use the wallet address as `distinctId`.
+Sent from the server, so ad blockers and closed tabs don't drop them. All use the account ID as `distinctId`.
 
 | Step | Event                                                              | Sent from                                              |
 | ---- | ------------------------------------------------------------------ | ------------------------------------------------------ |
-| 1    | `user:signed_up`                                                   | `lib/record-login.ts`, once per wallet                 |
+| 1    | `user:signed_up`                                                   | `lib/record-login.ts`, once per account                |
 | 2    | `universe:created`                                                 | `routers/universes/universes.handlers.ts`              |
 | 3    | `episode:exported` (and `episode:generated` for Script to Episode) | `routers/episodes/episodes.routes.ts`                  |
 | 4    | `credits:purchase_completed` or `subscription:started`             | `credits.purchaseWithFiat`, `routes/stripe-webhook.ts` |

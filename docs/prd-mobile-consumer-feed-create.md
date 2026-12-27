@@ -1,5 +1,7 @@
 # PRD: LOAR Mobile — Workstream 1: Consumer Feed, World Discovery, and Quick Create
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 **Product:** LOAR Mobile Core
 **Workstream:** 1 of 3
 **Status:** Draft

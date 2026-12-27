@@ -357,13 +357,13 @@ class Offer(TypedDict):
     title: str
     description: str
     dealType: Literal["LICENSE", "BUY"]
-    #: Price in wei, as a decimal string
+    #: Always 0: offers are free
     priceWei: str
     #: null = perpetual
     durationDays: Optional[float]
     terms: UsageTerms
     termsSummary: str
-    #: Send priceWei here from your own wallet
+    #: The universe owner's account id
     payoutAddress: str
     active: bool
     totalSales: float
@@ -781,25 +781,8 @@ class SubmitInputMetadataFitCheck(_SubmitInputMetadataFitCheckKw, total=False):
     reportUrl: str
 
 
-class _BuyLicenseInputRequired(TypedDict):
+class BuyLicenseInput(TypedDict):
     offerId: str
-
-
-class BuyLicenseInput(_BuyLicenseInputRequired, total=False):
-    txHash: str
-
-
-class _ReportRoyaltyInputRequired(TypedDict):
-    periodStart: str
-    periodEnd: str
-    grossRevenue: str
-    currency: str
-    amountWei: str
-    txHash: str
-
-
-class ReportRoyaltyInput(_ReportRoyaltyInputRequired, total=False):
-    notes: str
 
 
 class _CreateWebhookInputRequired(TypedDict):

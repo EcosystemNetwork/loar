@@ -24,20 +24,6 @@ export function usePoolHistory(universeId: string, limit = 50) {
   });
 }
 
-// ---- Fund Pool (admin) ----
-
-export function useFundPool() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: Parameters<typeof trpcClient.universeTreasury.fundPool.mutate>[0]) =>
-      trpcClient.universeTreasury.fundPool.mutate(input),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['treasury-pool'] });
-      qc.invalidateQueries({ queryKey: ['treasury-history'] });
-    },
-  });
-}
-
 // ---- Allocate Credits to Member (admin) ----
 
 export function useAllocateToMember() {
@@ -46,20 +32,6 @@ export function useAllocateToMember() {
     mutationFn: (
       input: Parameters<typeof trpcClient.universeTreasury.allocateToMember.mutate>[0]
     ) => trpcClient.universeTreasury.allocateToMember.mutate(input),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['treasury-pool'] });
-      qc.invalidateQueries({ queryKey: ['treasury-history'] });
-    },
-  });
-}
-
-// ---- Deposit Revenue (admin) ----
-
-export function useDepositRevenue() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: Parameters<typeof trpcClient.universeTreasury.depositRevenue.mutate>[0]) =>
-      trpcClient.universeTreasury.depositRevenue.mutate(input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['treasury-pool'] });
       qc.invalidateQueries({ queryKey: ['treasury-history'] });

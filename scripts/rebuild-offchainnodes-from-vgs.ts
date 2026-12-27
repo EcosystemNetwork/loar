@@ -14,7 +14,7 @@
 import { initializeApp, applicationDefault, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { randomUUID } from 'crypto';
-import { keccak256, toBytes } from 'viem';
+import { hashText } from '../apps/server/src/lib/account-id';
 
 const APPLY = process.argv.includes('--apply');
 const ONLY_UNIVERSE = process.argv.find((a) => a.startsWith('--universe='))?.split('=')[1];
@@ -218,8 +218,8 @@ async function main() {
     const batch = db.batch();
     for (const p of slice) {
       const docRef = db.collection('offChainNodes').doc();
-      const contentHash = keccak256(toBytes(p.videoUrl));
-      const plotHash = keccak256(toBytes(p.plot));
+      const contentHash = hashText(p.videoUrl);
+      const plotHash = hashText(p.plot);
       batch.set(docRef, {
         id: randomUUID(),
         universeId: p.universeKey,

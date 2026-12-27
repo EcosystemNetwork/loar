@@ -1,5 +1,7 @@
 # Decision: how LOAR runs agents
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 Status: proposed · 2026-11-30
 
 ## Decision

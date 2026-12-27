@@ -6,7 +6,6 @@
  */
 import { useWalletAuth } from '../../lib/wallet-auth';
 import { usePrivateAccess, type AccessLevel } from '../../hooks/usePrivateAccess';
-import { useVocab } from '../../hooks/use-vocab';
 
 interface PrivateSectionGuardProps {
   universeId: string;
@@ -15,8 +14,7 @@ interface PrivateSectionGuardProps {
 
 export function PrivateSectionGuard({ universeId, children }: PrivateSectionGuardProps) {
   const { isAuthenticated, isConnected } = useWalletAuth();
-  const { accessLevel, config, isLoading, hasAccess } = usePrivateAccess(universeId);
-  const v = useVocab();
+  const { isLoading, hasAccess } = usePrivateAccess(universeId);
 
   if (isLoading) {
     return (
@@ -69,17 +67,13 @@ export function PrivateSectionGuard({ universeId, children }: PrivateSectionGuar
 
           <div className="space-y-3 text-left">
             {!isConnected && (
-              <AccessOption
-                icon="wallet"
-                title={v('connect-wallet')}
-                description={`${v('connect-wallet')} to check access.`}
-              />
+              <AccessOption icon="key" title="Sign In" description="Sign in to check access." />
             )}
             {isConnected && !isAuthenticated && (
               <AccessOption
                 icon="key"
                 title="Sign In"
-                description="Complete SIWE authentication to verify your identity."
+                description="Sign in again to confirm it is you."
               />
             )}
             <AccessOption
@@ -87,13 +81,6 @@ export function PrivateSectionGuard({ universeId, children }: PrivateSectionGuar
               title="Join the Team"
               description="Ask the universe creator to add you as a team member."
             />
-            {config?.holderMinPercentage !== undefined && (
-              <AccessOption
-                icon="coins"
-                title={`Hold ${config.holderMinPercentage}% Tokens`}
-                description="Own enough governance tokens to unlock the vault."
-              />
-            )}
           </div>
         </div>
       </div>
@@ -106,18 +93,11 @@ function AccessOption({
   title,
   description,
 }: {
-  icon: 'wallet' | 'key' | 'users' | 'coins';
+  icon: 'key' | 'users';
   title: string;
   description: string;
 }) {
   const icons = {
-    wallet: (
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M21 12a2.25 2.25 0 0 0-2.25-2.25H15a3 3 0 1 1 0-6h5.25A2.25 2.25 0 0 1 22.5 6v12a2.25 2.25 0 0 1-2.25 2.25H3.75A2.25 2.25 0 0 1 1.5 18V6a2.25 2.25 0 0 1 2.25-2.25h16.5"
-      />
-    ),
     key: (
       <path
         strokeLinecap="round"
@@ -130,13 +110,6 @@ function AccessOption({
         strokeLinecap="round"
         strokeLinejoin="round"
         d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"
-      />
-    ),
-    coins: (
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"
       />
     ),
   };

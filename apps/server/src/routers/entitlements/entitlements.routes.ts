@@ -2,8 +2,8 @@
  * BYOK Fee-Waiver Entitlement Routes
  *
  * Once unlocked, generations made with a user-supplied provider key
- * (`provider-keys` BYOK) skip the platform credit charge. Three acquisition
- * paths, all gated by SIWE auth:
+ * (`provider-keys` BYOK) skip the platform credit charge. Two acquisition
+ * paths, both for signed-in users:
  *
  *   - `unlockWithStripe`     — confirms a Stripe PaymentIntent ($25 USD by
  *                              default; auto_payment_methods enables card,
@@ -12,9 +12,6 @@
  *                              side).
  *   - `createStripeIntent`   — server-priced PaymentIntent creation; the
  *                              client never gets to set the amount.
- *   - `unlockWithEthTx`      — verifies an on-chain native ETH transfer to
- *                              the platform treasury for ≥ ($25 / ethUsd).
- *                              Sepolia + Ethereum mainnet supported.
  *   - `redeemCode`           — admin-minted code, single- or multi-use.
  *
  * Admin sub-router exposes `mintCode`, `listCodes`, `revokeCode`.
@@ -23,14 +20,9 @@
  * a confirm dialog stating that before payment.
  */
 import { z } from 'zod';
-import { createPublicClient, http, type Hash } from 'viem';
-import { sepolia, mainnet } from 'viem/chains';
 import { adminProcedure, protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { firebaseAvailable } from '../../lib/firebase';
 import { getStripe } from '../credits/stripe.routes';
-import { getPlatformConfig } from '../../services/platformConfig';
-import { claimTxHash } from '../../services/tx-verify';
-import { allowedPaymentChainIds, resolvePaymentChainId } from '../../lib/payment-chains';
 import {
   EntitlementAlreadyActiveError,
   getEntitlement,
@@ -54,110 +46,19 @@ function getUnlockPriceCents(): number {
   return 2500; // $25 default
 }
 
-// ── EVM verification (native ETH) ─────────────────────────────────────
-
-function getEvmClient(chainId: number) {
-  const id = resolvePaymentChainId(chainId);
-  if (id === mainnet.id) {
-    return createPublicClient({
-      chain: mainnet,
-      transport: http(process.env.RPC_URL_MAINNET || undefined),
-    });
-  }
-  if (id !== sepolia.id) {
-    throw new Error(`No payment RPC client for chain ${id}.`);
-  }
-  return createPublicClient({
-    chain: sepolia,
-    transport: http(process.env.RPC_URL || process.env.PONDER_RPC_URL_2 || undefined),
-  });
-}
-
-const TREASURY_ADDRESS = (process.env.TREASURY_ADDRESS ?? '').toLowerCase();
-const MAX_TX_AGE_SECONDS = 24 * 60 * 60;
-/** Minimum block confirmations before an unlock tx can be claimed. Roughly
- *  60s on Sepolia / mainnet — well outside the typical reorg depth. */
-const MIN_CONFIRMATIONS = 6n;
-
-async function verifyEvmNativePayment(args: {
-  txHash: string;
-  chainId: number;
-  expectedSender: string;
-  expectedMinWei: bigint;
-}): Promise<void> {
-  if (!TREASURY_ADDRESS || TREASURY_ADDRESS === '0x') {
-    throw new Error('TREASURY_ADDRESS is not configured on the server.');
-  }
-  const client = getEvmClient(args.chainId);
-  const tx = await client.getTransaction({ hash: args.txHash as Hash }).catch(() => {
-    throw new Error('Transaction not found on the specified chain.');
-  });
-  const receipt = await client.getTransactionReceipt({ hash: args.txHash as Hash });
-  if (receipt.status !== 'success') {
-    throw new Error('Transaction reverted on-chain.');
-  }
-  if (tx.to?.toLowerCase() !== TREASURY_ADDRESS) {
-    throw new Error('Transaction recipient is not the platform treasury address.');
-  }
-  if (tx.from?.toLowerCase() !== args.expectedSender.toLowerCase()) {
-    throw new Error('Transaction sender does not match your wallet address.');
-  }
-  if (tx.value < args.expectedMinWei) {
-    throw new Error(
-      `Insufficient amount. Expected ≥ ${args.expectedMinWei.toString()} wei, got ${tx.value.toString()}.`
-    );
-  }
-  // Confirmations + age: reject txs that are too fresh (reorg risk) or too
-  // stale (reuse of an ancient payment). Both checks share the block lookup.
-  try {
-    const [block, latest] = await Promise.all([
-      client.getBlock({ blockNumber: receipt.blockNumber }),
-      client.getBlockNumber(),
-    ]);
-    const confirmations = latest - receipt.blockNumber;
-    if (confirmations < MIN_CONFIRMATIONS) {
-      throw new Error(
-        `Transaction has only ${confirmations} confirmation(s); need ≥ ${MIN_CONFIRMATIONS}. Retry shortly.`
-      );
-    }
-    const age = Math.floor(Date.now() / 1000) - Number(block.timestamp);
-    if (age > MAX_TX_AGE_SECONDS) {
-      throw new Error(`Transaction too old (${age}s). Claim within 24h of confirmation.`);
-    }
-  } catch (err: any) {
-    if (
-      err?.message?.startsWith('Transaction too old') ||
-      err?.message?.startsWith('Transaction has only')
-    )
-      throw err;
-    // Block / latest-block lookup failure is not fatal — sender + recipient +
-    // amount checks remain. Don't punish legitimate payers for an RPC hiccup.
-  }
-}
-
 // ── Router ─────────────────────────────────────────────────────────────
 
 export const entitlementsRouter = router({
   /** Public price + acceptance config — UI uses this to render the unlock card. */
   config: publicProcedure.query(async () => {
     const cents = getUnlockPriceCents();
-    const cfg = await getPlatformConfig().catch(() => ({ ethPriceUsd: 3000 }));
-    const ethPriceUsd = cfg.ethPriceUsd || 3000;
-    const usd = cents / 100;
-    const expectedEth = ethPriceUsd > 0 ? usd / ethPriceUsd : 0;
     return {
-      priceUsd: usd,
+      priceUsd: cents / 100,
       priceCents: cents,
       paymentMethods: {
         stripe: Boolean(process.env.STRIPE_SECRET_KEY),
-        eth: Boolean(process.env.TREASURY_ADDRESS),
         code: true,
       },
-      ethPriceUsd,
-      /** Approximate ETH amount user must transfer (display only — server enforces wei). */
-      expectedEth,
-      treasuryAddress: process.env.TREASURY_ADDRESS ?? null,
-      acceptedChainIds: [...allowedPaymentChainIds()],
     };
   }),
 
@@ -268,67 +169,6 @@ export const entitlementsRouter = router({
           unlockedVia: 'stripe',
           sourceRef: input.paymentIntentId,
           amountPaid: String(intent.amount ?? expectedCents),
-        });
-      } catch (err) {
-        if (err instanceof EntitlementAlreadyActiveError) {
-          return { ok: true, alreadyActive: true as const };
-        }
-        throw err;
-      }
-      return { ok: true, alreadyActive: false as const };
-    }),
-
-  // ── Native ETH ────────────────────────────────────────────────────
-
-  /** Verify an on-chain native ETH transfer + grant the waiver. */
-  unlockWithEthTx: protectedProcedure
-    .input(
-      z.object({
-        txHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/, 'Invalid tx hash'),
-        chainId: z.number().int(),
-      })
-    )
-    .mutation(async ({ ctx, input }) => {
-      if (!ctx.user.address) {
-        throw new Error('Your account does not have a wallet address bound.');
-      }
-      const cfg = await getPlatformConfig();
-      const ethPriceUsd = cfg.ethPriceUsd || 3000;
-      // Exact BigInt math — `Number * 1e18` loses precision past 2^53 wei
-      // (~$0.009 at $3000/ETH but blows up at low ETH prices), and would
-      // either over- or under-charge by tens of wei. Compute in cents:
-      //   minWei = (priceCents * 1e18) / ethPriceCents
-      const usdCents = BigInt(getUnlockPriceCents());
-      const ethPriceCents = BigInt(Math.round(ethPriceUsd * 100));
-      if (ethPriceCents <= 0n) {
-        throw new Error('Platform ETH price is not configured.');
-      }
-      const expectedMinWei = (usdCents * 10n ** 18n) / ethPriceCents;
-
-      await verifyEvmNativePayment({
-        txHash: input.txHash,
-        chainId: input.chainId,
-        expectedSender: ctx.user.address,
-        expectedMinWei,
-      });
-
-      // Cross-flow dedup (PAY-01): one on-chain payment funds exactly one
-      // product. Burns the txHash in the shared ledger so it can't also be
-      // redeemed for credits / treasury. Idempotent for the same user+purpose.
-      await claimTxHash({
-        txHash: input.txHash,
-        purpose: 'byok-unlock:eth',
-        callerUid: ctx.user.uid,
-        chainId: input.chainId,
-        replay: 'reject',
-      });
-
-      try {
-        await grantFeeWaiver({
-          uid: ctx.user.uid,
-          unlockedVia: 'eth',
-          sourceRef: `${input.chainId}:${input.txHash}`,
-          amountPaid: expectedMinWei.toString(),
         });
       } catch (err) {
         if (err instanceof EntitlementAlreadyActiveError) {

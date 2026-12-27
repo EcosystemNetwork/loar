@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { expensiveProcedure, protectedProcedure, router } from '../../lib/trpc';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
-import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { isUniverseCollaborator } from '../../lib/universe-admin';
 import { buildDirectorContext } from '../../services/director-context';
 import { assertUniverseReadable } from '../../lib/universe-access';
 import { mintVoiceSessionToken, VOICE_SESSION_CREDITS } from '../../services/voice-session';

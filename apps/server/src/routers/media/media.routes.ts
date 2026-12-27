@@ -28,7 +28,7 @@ import {
   reorderAttachments,
   deleteAttachment,
 } from './media.handlers';
-import { isUniverseAdmin, isUniverseCollaborator } from '../../lib/safe-admin';
+import { isUniverseAdmin, isUniverseCollaborator } from '../../lib/universe-admin';
 import { db } from '../../lib/firebase';
 import { assertAttachableMediaUrl } from '../../lib/attach-media-url';
 import { TRPCError } from '@trpc/server';
@@ -61,7 +61,7 @@ export const mediaRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       if (!ctx.user.address) {
-        throw new Error('Wallet address is required to attach media');
+        throw new Error('Sign in to attach media');
       }
       const caller = ctx.user.address.toLowerCase();
       if (input.targetType === 'universe') {
@@ -105,7 +105,7 @@ export const mediaRouter = router({
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       if (!ctx.user.address) {
-        throw new Error('Wallet address is required to detach media');
+        throw new Error('Sign in to detach media');
       }
 
       // Look up attachment to check universe admin status
@@ -181,7 +181,7 @@ export const mediaRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       if (!ctx.user.address) {
-        throw new Error('Wallet address is required to update media');
+        throw new Error('Sign in to update media');
       }
       return updateAttachment(ctx.user.address, input);
     }),
@@ -200,7 +200,7 @@ export const mediaRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       if (!ctx.user.address) {
-        throw new Error('Wallet address is required to reorder media');
+        throw new Error('Sign in to reorder media');
       }
       await reorderAttachments(ctx.user.address, input.items);
       return { ok: true };

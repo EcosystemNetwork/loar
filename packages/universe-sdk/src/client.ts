@@ -2,7 +2,7 @@
  * TypeScript client for the LOAR Universe API (default https://api.loar.fun).
  * LoarClient handles auth and requests; UniverseHandle scopes calls to one
  * universe (manifest, access requests, terms, licenses, uploads, submissions,
- * royalty reports, webhooks). Errors are thrown as LoarApiError.
+ * webhooks). Errors are thrown as LoarApiError.
  */
 import type {
   AccessSummary,
@@ -27,7 +27,6 @@ import type {
   NpcStatus,
   ProductionReport,
   QuestList,
-  ReportRoyaltyInput,
   RequestAccessInput,
   RoyaltyReport,
   Grant,
@@ -353,7 +352,7 @@ export class UniverseHandle {
     return `${this.base}/characters/${encodeURIComponent(characterId)}/players/${encodeURIComponent(playerId)}`;
   }
 
-  /** Accept usage terms. Binding on your wallet: only accept what you agreed to. */
+  /** Accept usage terms. Binding on your account: only accept what you agreed to. */
   acceptTerms(termsId: AcceptTermsInput['termsId']): Promise<LicenseBlock> {
     return this.client.json('POST', `${this.base}/terms/accept`, { json: { termsId } });
   }
@@ -411,15 +410,13 @@ export class UniverseHandle {
 
   readonly licenses = {
     list: () => this.client.json<License[]>('GET', `${this.base}/licenses`),
-    /** Pay the offer's priceWei to its payoutAddress first; free offers need no txHash. */
+    /** Take up a free offer. */
     buy: (input: BuyLicenseInput) =>
       this.client.json<License>('POST', `${this.base}/licenses`, { json: input }),
   };
 
   readonly royalties = {
     list: () => this.client.json<RoyaltyReport[]>('GET', `${this.base}/royalties`),
-    report: (input: ReportRoyaltyInput) =>
-      this.client.json<RoyaltyReport>('POST', `${this.base}/royalties`, { json: input }),
   };
 
   readonly webhooks = {

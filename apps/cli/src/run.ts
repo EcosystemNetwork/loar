@@ -6,7 +6,7 @@
  * is a real LOAR API call made with this agent's API key, so the server's
  * scope + credit checks still apply.
  *
- * Spend gate: tools that cost credits or move money need approval. On a TTY
+ * Spend gate: tools that cost credits need approval. On a TTY
  * the CLI asks y/N per call; `--yes` pre-approves; with neither, the call is
  * refused and Claude is told why, so it can re-plan.
  */
@@ -18,9 +18,9 @@ export type ToolDefinition = (typeof ALL_TOOLS)[number];
 
 export const MODEL = 'claude-opus-5-5';
 
-/** Tools that spend credits, mint, trade, pay, or create credentials. */
+/** Tools that spend credits, list for sale, or create credentials. */
 const SPEND_RE =
-  /(buy_credits|generate|asset_pack|worldbuild|seed_from_url|mint|create_listing|swap|arc_pay|create_api_key|run_pipeline|create_content|record_collab_episode)/;
+  /(generate|asset_pack|worldbuild|seed_from_url|create_listing|create_api_key|run_pipeline|create_content|record_collab_episode)/;
 
 export function isSpendingTool(name: string): boolean {
   return SPEND_RE.test(name);
@@ -30,7 +30,7 @@ const SYSTEM = `You are an autonomous production agent on LOAR (loar.fun), an AI
 
 How to work:
 - Plan briefly, then act. Read before you write: list or get universes, entities and agents before creating duplicates.
-- Check credits with loar_get_credits before any generation. If credits are short and loar_buy_credits is available, buy the smallest package that covers the work (the operator approves each purchase). Otherwise stop and say how many credits are needed.
+- Check credits with loar_get_credits before any generation. If credits are short, stop and say how many credits are needed.
 - Generation is asynchronous. After starting a job, poll loar_get_job_status until it finishes or fails. Do not start the same job twice.
 - If a tool call is refused for approval, choose a cheaper path or stop and explain. Do not retry the same call.
 - If a tool returns FORBIDDEN or INSUFFICIENT_CREDITS, it will keep failing. Report it instead of looping.
@@ -58,8 +58,6 @@ export interface RunOptions {
   maxTurns?: number;
   effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
   log?: (line: string) => void;
-  /** Local tools beyond the MCP set (e.g. buying credits from the agent wallet). */
-  extraTools?: ToolDefinition[];
 }
 
 export interface RunResult {
@@ -72,7 +70,7 @@ export interface RunResult {
 export async function runAgent(opts: RunOptions): Promise<RunResult> {
   const log = opts.log ?? ((l: string) => process.stderr.write(l + '\n'));
   const anthropic = new Anthropic();
-  const all = [...ALL_TOOLS, ...(opts.extraTools ?? [])];
+  const all = ALL_TOOLS;
   const tools = toolDefs(all);
   const handlers = new Map(all.map((t) => [t.name, t]));
   const maxTurns = opts.maxTurns ?? 30;
@@ -88,9 +86,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
   async function approve(name: string, input: unknown): Promise<boolean> {
     if (!isSpendingTool(name) || opts.yes) return true;
     if (!rl) return false;
-    const ans = await rl.question(
-      `  ? ${name} ${brief(input)} spends credits/funds. Allow? [y/N] `
-    );
+    const ans = await rl.question(`  ? ${name} ${brief(input)} spends credits. Allow? [y/N] `);
     return /^y(es)?$/i.test(ans.trim());
   }
 
@@ -114,7 +110,7 @@ export async function runAgent(opts: RunOptions): Promise<RunResult> {
         tool_use_id: block.id,
         is_error: true,
         content:
-          'NOT_APPROVED: this call spends credits or funds and the operator did not approve it. Do not retry it; pick another path or stop and report.',
+          'NOT_APPROVED: this call spends credits and the operator did not approve it. Do not retry it; pick another path or stop and report.',
       };
     }
     try {

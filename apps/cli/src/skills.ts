@@ -18,16 +18,16 @@ export const ALL_TARGETS: AgentTarget[] = ['claude', 'cursor', 'codex'];
 export function skillBody(serverUrl: string): string {
   return `# LOAR — agent guide
 
-LOAR (loar.fun) is an AI cinematic-universe studio: universes, characters (entities), episodes, image/video/voice/3D generation, canon, and on-chain ownership. Everything is reachable from the \`loar\` CLI or the LOAR MCP server.
+LOAR (loar.fun) is an AI cinematic-universe studio: universes, characters (entities), episodes, image/video/voice/3D generation, and canon. Everything is reachable from the \`loar\` CLI or the LOAR MCP server.
 
-## Set up (once, no human sign-up)
+## Set up (once)
 
 \`\`\`bash
-npx @loar/cli register --name my-agent   # makes a wallet key, signs a challenge, saves an API key to ~/.loar/config.json
+npx @loar/cli login --api-key loar_…    # create the key at https://loar.fun/settings/agent-keys
 npx @loar/cli whoami --json
 \`\`\`
 
-The key is scoped: it can read, create entities, generate, submit to canon and propose collabs. It cannot move platform funds or act for other users. New agent accounts start with **0 credits**. Generation fails with INSUFFICIENT_CREDITS until credits are bought: \`loar credits buy starter\` pays ETH (Sepolia) from the agent wallet and redeems them.
+The key only does what its permissions allow, and spends the credits of the account that made it. Generation fails with INSUFFICIENT_CREDITS when they run out: credits are bought at https://loar.fun/credits.
 
 ## Do things
 
@@ -38,14 +38,13 @@ loar call loar_get_credits '{}'
 loar call loar_generate_image '{"prompt":"..."}'
 loar call loar_get_job_status '{"jobId":"..."}'
 loar run "Create a noir detective character in universe X and generate a portrait" --yes
-loar economy                             # ENS name → x402/Arc payment → ERC-8004 rank
 \`\`\`
 
 Rules:
 - Check \`loar_get_credits\` before generating. Generation is async: poll \`loar_get_job_status\`.
 - Read before you write. List or get first, so you don't create duplicates.
 - Errors come back as codes: FORBIDDEN, INSUFFICIENT_CREDITS, RATE_LIMITED, INVALID_INPUT, NOT_FOUND. Don't retry FORBIDDEN or INSUFFICIENT_CREDITS.
-- Calls that spend (generate, mint, list, swap, pay) cost real credits or funds. Only make them when the user asked for that outcome.
+- Calls that spend (generate, list) cost real credits. Only make them when the user asked for that outcome.
 
 ## MCP
 
@@ -53,9 +52,7 @@ The \`loar\` MCP server (\`npx -y @loar/mcp-server\`) exposes the same tools. En
 
 ## Raw HTTP
 
-- Agent sign-up: \`GET ${serverUrl}/api/agents/challenge?address=0x…\`, then \`POST ${serverUrl}/api/agents/register {message, signature}\`
 - tRPC: \`${serverUrl}/trpc/<router>.<procedure>\` with \`Authorization: Bearer loar_…\`
-- Manifest: \`${serverUrl}/api/agents/manifest\`
 `;
 }
 
@@ -110,7 +107,7 @@ export function installSkills(
       written.push(
         write(
           join(cwd, '.claude/skills/loar/SKILL.md'),
-          `---\nname: loar\ndescription: Use when the user wants to create or manage LOAR (loar.fun) universes, characters, episodes or AI-generated media, run a LOAR agent, or do LOAR agent payments (ENS / x402 / Arc / ERC-8004).\n---\n\n${body}`
+          `---\nname: loar\ndescription: Use when the user wants to create or manage LOAR (loar.fun) universes, characters, episodes or AI-generated media or run a LOAR agent.\n---\n\n${body}`
         ),
         mergeMcpJson(join(cwd, '.mcp.json'), serverUrl)
       );

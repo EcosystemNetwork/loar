@@ -15,7 +15,7 @@ export async function loadGenRules(universeId: string): Promise<UniverseGenRules
   return doc.exists ? (doc.data() as UniverseGenRules) : null;
 }
 
-/** HOLDERS access is a client-side check (on-chain token balance). */
+/** HOLDERS was a token-balance check. Nothing grants it now, so it stays closed. */
 export async function assertMayGenerate(
   rules: UniverseGenRules | null,
   universeId: string,

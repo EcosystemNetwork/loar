@@ -18,7 +18,7 @@ import { trpcClient } from '@/utils/trpc';
 const UNSET = '__unset__';
 
 /** Roles that pass the same `isUniverseAdmin` check `entities.update` uses. */
-const ADMIN_ROLES = new Set(['creator', 'safe_signer']);
+const ADMIN_ROLES = new Set(['creator']);
 
 export type AttachableUniverse = {
   id: string;

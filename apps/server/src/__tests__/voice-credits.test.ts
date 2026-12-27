@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import './_real-firebase';
 
-vi.unmock('../lib/safe-admin');
+vi.unmock('../lib/universe-admin');
 
 import { deepgramClient } from '../services/deepgram';
 

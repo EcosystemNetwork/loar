@@ -1,6 +1,6 @@
 /**
  * Universes Firestore handlers — CRUD operations for universe documents.
- * Documents are keyed by the lowercase contract address to ensure uniqueness.
+ * Older documents are keyed by a lowercase `0x` address, newer ones by `fun_{uuid}`.
  *
  * Renamed from cinematicUniverses.handlers.ts — the Firestore collection name
  * remains 'cinematicUniverses' for data continuity.
@@ -8,37 +8,8 @@
 import { db } from '../../lib/firebase';
 import { captureServerEvent } from '../../lib/analytics';
 import { randomUUID } from 'crypto';
-import { getSafeInfo } from '../../lib/safe-admin';
 import { TRPCError } from '@trpc/server';
 import { isEvmAddress, normalizeUniverseId } from '../../lib/universe-id';
-import { paidMintFeeWei } from './mint-fee';
-
-// ── Credits granted for a mint whose mainnet fee is verified (see mint-fee.ts) ──
-const UNIVERSE_MINT_CREDITS = parseInt(process.env.UNIVERSE_MINT_CREDITS ?? '333', 10);
-
-interface CreateUniverseInput {
-  address: string;
-  creator: string;
-  name?: string;
-  tokenAddress: string;
-  governanceAddress: string;
-  imageUrl: string;
-  portraitImageUrl?: string;
-  description: string;
-  onChainUniverseId?: string;
-  mintTxHash?: string;
-  unstoppableDomain?: string | null;
-  chainId?: number;
-  /** Chain namespace — 'eip155' for EVM, 'solana' for Solana. Defaults to 'eip155'. */
-  chainNamespace?: 'eip155' | 'solana';
-  /** Solana cluster when chainNamespace === 'solana'. */
-  solanaCluster?: 'devnet' | 'mainnet-beta' | 'testnet';
-  /** 'fun' = sandbox, starts private until owner launches it publicly.
-   *  'monetized' = launchpad universe, public from mint. */
-  universeType?: 'fun' | 'monetized';
-  /** Launch visibility override; omitted → type default (fun private, monetized public). */
-  isPrivate?: boolean;
-}
 
 /** Firestore collection name kept as 'cinematicUniverses' for data continuity. */
 const collection = () => {
@@ -46,109 +17,7 @@ const collection = () => {
   return db.collection('cinematicUniverses');
 };
 
-export async function createUniverse(input: CreateUniverseInput) {
-  try {
-    const namespace = input.chainNamespace ?? 'eip155';
-    // EVM addresses are case-insensitive — we lowercase them as the doc id.
-    // Solana addresses (base58) are case-sensitive; preserve the original.
-    const id = namespace === 'eip155' ? input.address.toLowerCase() : input.address;
-
-    const existing = await collection().doc(id).get();
-    if (existing.exists) {
-      throw new Error('A universe with this timeline contract address already exists');
-    }
-
-    const universeType = input.universeType ?? 'monetized';
-    // Default: fun universes start private (explicit "Launch Publicly" later);
-    // monetized universes start public. Either can be launched privately via
-    // `isPrivate`. A public monetized universe can't go private afterwards
-    // (see universes.setPrivate) — that would unlist a trading token.
-    const isPrivate = input.isPrivate ?? universeType === 'fun';
-
-    const data = {
-      address: input.address,
-      creator: namespace === 'eip155' ? input.creator.toLowerCase() : input.creator,
-      name: input.name ?? null,
-      tokenAddress: namespace === 'eip155' ? input.tokenAddress.toLowerCase() : input.tokenAddress,
-      governanceAddress:
-        namespace === 'eip155' ? input.governanceAddress.toLowerCase() : input.governanceAddress,
-      image_url: input.imageUrl,
-      portrait_image_url: input.portraitImageUrl ?? null,
-      description: input.description,
-      onChainUniverseId: input.onChainUniverseId ?? null,
-      mintTxHash: input.mintTxHash ?? null,
-      unstoppableDomain: input.unstoppableDomain ?? null,
-      chainId: input.chainId ?? null,
-      chainNamespace: namespace,
-      solanaCluster: namespace === 'solana' ? (input.solanaCluster ?? 'devnet') : null,
-      hasPrivateSection: true,
-      isMultiSig: false,
-      multiSigAddress: null,
-      accessModel: 'open', // open | subscription | token_gate | both
-      universeType,
-      isPrivate,
-      created_at: new Date(),
-      updated_at: new Date(),
-    };
-
-    await collection().doc(id).set(data);
-
-    // Funnel step 2.
-    void captureServerEvent('universe:created', {
-      distinctId: data.creator,
-      universeId: id,
-      universeType,
-      chainNamespace: namespace,
-    });
-
-    // Seeding failures are logged but must not silently break the onboarding flow.
-    // Surface errors so callers know credits/config may need manual intervention.
-    const seedingErrors: string[] = [];
-
-    let mintCreditsAwarded = 0;
-    try {
-      const feeWei = await paidMintFeeWei(input);
-      if (feeWei > 0n) {
-        await seedUniverseCreditPool(id, input.creator, feeWei, input.mintTxHash);
-        mintCreditsAwarded = UNIVERSE_MINT_CREDITS;
-      }
-    } catch (err) {
-      console.error(`[createUniverse] Credit seeding failed for ${id}:`, err);
-      seedingErrors.push('credit_pool');
-    }
-
-    try {
-      await seedPrivateSectionConfig(id);
-    } catch (err) {
-      console.error(`[createUniverse] Private section config failed for ${id}:`, err);
-      seedingErrors.push('private_section');
-    }
-
-    return {
-      success: true,
-      data: { id, ...data },
-      message: seedingErrors.length
-        ? `Universe created but seeding failed for: ${seedingErrors.join(', ')}`
-        : 'Universe created successfully',
-      mintCreditsAwarded,
-      seedingErrors: seedingErrors.length ? seedingErrors : undefined,
-    };
-  } catch (error) {
-    console.error('Error creating universe:', error);
-    if (error instanceof Error && error.message.includes('already exists')) {
-      throw error;
-    }
-    throw new Error('Failed to create universe');
-  }
-}
-
-/**
- * Create-for-Fun when the wallet has no Sepolia ETH and the drip isn't
- * configured. Same Firestore shape as an on-chain universe, but no contract.
- * Canon tools key off this id, so the creator can add people and places
- * immediately. `chainNamespace: 'offchain'` keeps it out of contract reads.
- */
-export async function createOffchainFunUniverse(input: {
+export async function createUniverse(input: {
   creator: string;
   name: string;
   description: string;
@@ -156,38 +25,33 @@ export async function createOffchainFunUniverse(input: {
   portraitImageUrl?: string;
   isPrivate?: boolean;
 }) {
+  // Existing links and MCP clients rely on the `fun_` prefix.
   const id = `fun_${randomUUID()}`;
-  const creator = input.creator.toLowerCase();
   const now = new Date();
   const data = {
     address: id,
-    creator,
+    creator: input.creator.toLowerCase(),
     name: input.name,
     description: input.description,
     image_url: input.imageUrl,
     portrait_image_url: input.portraitImageUrl ?? null,
-    tokenAddress: null,
-    governanceAddress: null,
-    onChainUniverseId: null,
-    mintTxHash: null,
-    unstoppableDomain: null,
-    chainId: null,
-    chainNamespace: 'offchain',
-    solanaCluster: null,
     hasPrivateSection: true,
-    isMultiSig: false,
-    multiSigAddress: null,
     accessModel: 'open',
     universeType: 'fun' as const,
+    // Private until the owner publishes it.
     isPrivate: input.isPrivate ?? true,
     created_at: now,
     updated_at: now,
   };
   await collection().doc(id).set(data);
+
+  // Funnel step 2.
+  void captureServerEvent('universe:created', { distinctId: data.creator, universeId: id });
+
   try {
     await seedPrivateSectionConfig(id);
   } catch (err) {
-    console.error(`[createOffchainFunUniverse] private section config failed for ${id}:`, err);
+    console.error(`[createUniverse] private section config failed for ${id}:`, err);
   }
   return { success: true as const, data: { id, ...data } };
 }
@@ -280,70 +144,22 @@ export async function getAllUniverses(options?: {
   }
 }
 
-/**
- * Merge a live node count onto each universe doc, for admin metrics.
- *
- * EVM universes track `nodeCount` on their `indexer_universes` mirror doc
- * (incremented by the event-listener on every on-chain node). Solana
- * universes track the same field on `solanaUniverses` (incremented by
- * apps/solana-indexer on every EpisodeMinted event — episodes are LOAR's
- * Solana node type). Universes indexed before that counter existed have no
- * `nodeCount` field yet, so those fall back to a one-off aggregate count of
- * `solanaEpisodes` docs — exact, just not O(1). `null` means the count is
- * unknown (no indexer mirror doc at all, or the aggregate query failed) —
- * distinct from `0`.
- */
-export async function withNodeCounts<T extends { id: string; chainId?: number }>(
+/** Merge a live timeline node count onto each universe, for admin metrics. `null` = count failed. */
+export async function withNodeCounts<T extends { id: string }>(
   universes: T[]
 ): Promise<(T & { nodeCount: number | null })[]> {
-  const evmUniverses = universes.filter((u) => isEvmAddress(u.id));
-  const solanaUniverses = universes.filter((u) => !isEvmAddress(u.id));
-
-  const evmRefs = evmUniverses.map((u) =>
-    db.collection('indexer_universes').doc(`${u.chainId ?? 11155111}:${u.id.toLowerCase()}`)
+  return Promise.all(
+    universes.map(async (u) => ({
+      ...u,
+      nodeCount: await db
+        .collection('offChainNodes')
+        .where('universeId', '==', normalizeUniverseId(u.id))
+        .count()
+        .get()
+        .then((snap) => snap.data().count as number)
+        .catch(() => null),
+    }))
   );
-  const solanaRefs = solanaUniverses.map((u) => db.collection('solanaUniverses').doc(u.id));
-
-  const [evmDocs, solanaDocs] = await Promise.all([
-    evmRefs.length ? db.getAll(...evmRefs) : Promise.resolve([]),
-    solanaRefs.length ? db.getAll(...solanaRefs) : Promise.resolve([]),
-  ]);
-
-  const nodeCountById = new Map<string, number | null>();
-  evmUniverses.forEach((u, i) => {
-    const doc = evmDocs[i];
-    nodeCountById.set(u.id, doc?.exists ? ((doc.data()?.nodeCount as number) ?? 0) : null);
-  });
-
-  // Solana universes whose doc predates the nodeCount counter (field absent,
-  // not just 0) fall back to a per-universe aggregate query.
-  const needsFallback: T[] = [];
-  solanaUniverses.forEach((u, i) => {
-    const data = solanaDocs[i]?.data();
-    const count = data?.nodeCount;
-    if (typeof count === 'number') {
-      nodeCountById.set(u.id, count);
-    } else {
-      needsFallback.push(u);
-    }
-  });
-
-  if (needsFallback.length) {
-    const fallbackCounts = await Promise.all(
-      needsFallback.map((u) =>
-        db
-          .collection('solanaEpisodes')
-          .where('universe', '==', u.id)
-          .count()
-          .get()
-          .then((snap) => snap.data().count)
-          .catch(() => null)
-      )
-    );
-    needsFallback.forEach((u, i) => nodeCountById.set(u.id, fallbackCounts[i]));
-  }
-
-  return universes.map((u) => ({ ...u, nodeCount: nodeCountById.get(u.id) ?? null }));
 }
 
 /**
@@ -524,8 +340,7 @@ export async function setUniversePrivate(
 }
 
 /**
- * Admin-only: permanently delete a universe doc. The on-chain contract is
- * untouched (immutable), and related collections (gallery content, credits,
+ * Admin-only: permanently delete a universe doc. Related collections (gallery content, credits,
  * privateSectionConfig) are intentionally preserved — deleting the universe
  * only removes its metadata row so it disappears from every listing path.
  *
@@ -603,29 +418,10 @@ export async function getUniversesByCreator(
 }
 
 /**
- * Returns every universe the caller can author into — union of three roles:
- *
- *   - `creator`     : Firestore `creator == uid` (covers single-EOA universes
- *                     AND multi-sig universes where `creator` is set to the
- *                     Safe address but the caller's uid happens to match,
- *                     which never occurs in practice)
- *   - `safe_signer` : caller appears in the denormalized `multiSigOwners` array
- *                     (populated on `setMultiSig`). Falls back to a live
- *                     `getOwners()` check for legacy multi-sig docs that
- *                     pre-date the denormalization.
- *   - `team_member` : active row in `universeTeamMembers`
- *
- * Hidden universes (admin moderation) are excluded; private ones are kept
- * because the caller is a collaborator on them by definition.
- *
- * Eventually consistent for multi-sig: Safe ownership changes made directly
- * on the Safe contract (without re-calling `setMultiSig`) won't sync until
- * a legacy fallback path runs or the universe is re-wired. The actual write
- * path always re-checks ownership live via `isUniverseAdmin`, so this is a
- * discovery-only staleness risk, not an authorization one.
+ * Every universe the caller can author into: ones they created and ones where
+ * they are an active team member. Universes hidden by moderation are left
+ * out; private ones stay, because the caller works on them.
  */
-const LEGACY_MS_SCAN_LIMIT = 50;
-
 export async function getEditableUniversesForUser(uid: string) {
   const u = uid.toLowerCase();
   const col = collection();
@@ -648,19 +444,19 @@ export async function getEditableUniversesForUser(uid: string) {
     return { success: true, data: sorted, total: sorted.length };
   }
 
-  const [creatorSnap, prefilterSnap, teamSnap, legacyMsSnap] = await Promise.all([
+  const [creatorSnap, multiSigSnap, teamSnap] = await Promise.all([
     col.where('creator', '==', u).get(),
-    col.where('multiSigOwners', 'array-contains', u).get(),
+    // Once handed to a Safe; see isUniverseAdmin.
+    col.where('previousCreatorEoa', '==', u).get(),
     db
       .collection('universeTeamMembers')
       .where('memberUid', '==', u)
       .where('status', '==', 'active')
       .get(),
-    col.where('isMultiSig', '==', true).limit(LEGACY_MS_SCAN_LIMIT).get(),
   ]);
 
   const result = new Map<string, any>();
-  const mark = (id: string, data: any, role: 'creator' | 'safe_signer' | 'team_member') => {
+  const mark = (id: string, data: any, role: 'creator' | 'team_member') => {
     if (data?.isHidden) return;
     const existing = result.get(id);
     if (existing) {
@@ -671,7 +467,7 @@ export async function getEditableUniversesForUser(uid: string) {
   };
 
   for (const d of creatorSnap.docs) mark(d.id, d.data(), 'creator');
-  for (const d of prefilterSnap.docs) mark(d.id, d.data(), 'safe_signer');
+  for (const d of multiSigSnap.docs) if (d.data().isMultiSig) mark(d.id, d.data(), 'creator');
 
   // Team membership → fetch universe metadata for each
   if (!teamSnap.empty) {
@@ -687,45 +483,6 @@ export async function getEditableUniversesForUser(uid: string) {
       if (!d.exists) continue;
       mark(d.id, d.data(), 'team_member');
     }
-  }
-
-  // Legacy fallback: multi-sig universes that pre-date `multiSigOwners`
-  // denormalization. Bounded scan + live `getOwners()` check; we backfill
-  // the field as a side effect so subsequent queries are cheap.
-  const legacyDocs = legacyMsSnap.docs.filter((d) => {
-    const data = d.data();
-    const owners = data.multiSigOwners;
-    const hasDenorm = Array.isArray(owners) && owners.length > 0;
-    return !hasDenorm && !!data.multiSigAddress;
-  });
-
-  if (legacyDocs.length > 0) {
-    await Promise.all(
-      legacyDocs.map(async (d) => {
-        const data = d.data();
-        try {
-          const safeInfo = await getSafeInfo(
-            data.multiSigAddress as string,
-            data.chainId as number | undefined
-          );
-          if (!safeInfo) return;
-          const ownersLower = safeInfo.owners.map((o) => o.toLowerCase());
-          // Best-effort backfill — don't block the response on it.
-          void col
-            .doc(d.id)
-            .update({ multiSigOwners: ownersLower, multiSigOwnersUpdatedAt: new Date() })
-            .catch((err) =>
-              console.error(`[getEditableUniversesForUser] Backfill failed for ${d.id}:`, err)
-            );
-          if (ownersLower.includes(u)) mark(d.id, data, 'safe_signer');
-        } catch (err) {
-          console.error(
-            `[getEditableUniversesForUser] Live Safe check failed for ${d.id}:`,
-            err instanceof Error ? err.message : err
-          );
-        }
-      })
-    );
   }
 
   const data = Array.from(result.values()).sort((a, b) => {
@@ -749,63 +506,7 @@ async function seedPrivateSectionConfig(universeId: string) {
     universeId,
     vaultEnabled: true,
     notesEnabled: true,
-    holderMinPercentage: 1, // default 1% token ownership for vault access
     createdAt: now,
     updatedAt: now,
-  });
-}
-
-// ── Internal: seed universe credit pool from mint fee ────────────────────
-
-async function seedUniverseCreditPool(
-  universeId: string,
-  creatorUid: string,
-  feeWei: bigint,
-  mintTxHash?: string | null
-) {
-  const poolRef = db.collection('universeCredits').doc(universeId);
-
-  await db.runTransaction(async (tx) => {
-    const existing = await tx.get(poolRef);
-
-    if (
-      existing.exists &&
-      (existing.data()?.seedTxHash === mintTxHash || existing.data()?.balance > 0)
-    ) {
-      return; // Already seeded
-    }
-
-    const now = new Date();
-
-    tx.set(
-      poolRef,
-      {
-        universeId,
-        balance: UNIVERSE_MINT_CREDITS,
-        totalPurchased: UNIVERSE_MINT_CREDITS,
-        totalSpent: 0,
-        seedTxHash: mintTxHash ?? null,
-        seedSource: 'mint_fee',
-        lastFundedAt: now,
-        updatedAt: now,
-        createdAt: now,
-      },
-      { merge: true }
-    );
-
-    const txRef = db.collection('universeCreditTransactions').doc();
-    tx.set(txRef, {
-      id: randomUUID(),
-      universeId,
-      type: 'fund',
-      fundedByUid: creatorUid.toLowerCase(),
-      paymentMethod: 'eth',
-      paymentRef: mintTxHash ?? 'genesis',
-      credits: UNIVERSE_MINT_CREDITS,
-      ethAmountWei: feeWei.toString(),
-      source: 'mint_fee',
-      note: 'Team credits for a paid universe mint',
-      createdAt: now,
-    });
   });
 }

@@ -1,6 +1,6 @@
 /**
  * Universe Shop — storefront for a single universe
- * Shows hero, featured listings grouped by product type, subscription tiers, seller bio.
+ * Shows hero, featured listings grouped by product type, memberships, seller bio.
  */
 import { createFileRoute, Link, useParams } from '@tanstack/react-router';
 import {
@@ -13,12 +13,6 @@ import {
   Store,
   Loader2,
   ExternalLink,
-  Megaphone,
-  TrendingUp,
-  Tv2,
-  Volume2,
-  User,
-  Plus,
   Gavel,
 } from 'lucide-react';
 import { LoarIcon } from '@/components/loar-icons';
@@ -27,14 +21,13 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUniverseStorefront } from '@/hooks/useListings';
-import { useSubscriptionTiers, useAdSlots, useCanonSubmissions } from '@/hooks/useRevenue';
+import { useSubscriptionTiers, useCanonSubmissions } from '@/hooks/useRevenue';
 import { useWalletAuth } from '@/lib/wallet-auth';
-import { formatEther } from 'viem';
 import { useQuery } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
-import { useVocab } from '@/hooks/use-vocab';
 import { SmartImage } from '@/components/SmartImage';
-import { ListingPrice, Price } from '@/components/Price';
+import { ListingPrice } from '@/components/Price';
+import { listingCost } from '@/lib/listings';
 
 export const Route = createFileRoute('/shop/$universeId')({
   component: UniverseShopPage,
@@ -43,11 +36,9 @@ export const Route = createFileRoute('/shop/$universeId')({
 function UniverseShopPage() {
   const { universeId } = useParams({ from: '/shop/$universeId' });
   const { address } = useWalletAuth();
-  const v = useVocab();
 
   const { data: storefront, isLoading } = useUniverseStorefront(universeId);
-  const { data: subTiers } = useSubscriptionTiers(universeId);
-  const { data: adSlots, isLoading: adsLoading } = useAdSlots(universeId);
+  const { data: allTiers } = useSubscriptionTiers(universeId);
   const { data: votingSubmissions } = useCanonSubmissions(universeId, 'VOTING');
   const { data: universe } = useQuery({
     queryKey: ['universe', universeId],
@@ -55,6 +46,10 @@ function UniverseShopPage() {
     enabled: !!universeId,
   });
 
+  // Memberships are free; tiers that used to have a price can't be joined.
+  const subTiers = ((allTiers as any[] | undefined) ?? []).filter(
+    (t) => listingCost(t.pricePerMonth, null).kind === 'free'
+  );
   const listings = storefront?.listings ?? [];
 
   const byType = listings.reduce((acc: Record<string, any[]>, l: any) => {
@@ -116,16 +111,10 @@ function UniverseShopPage() {
             </p>
             <div className="flex gap-2 mt-2 flex-wrap">
               {listings.length > 0 && <Badge variant="secondary">{listings.length} listings</Badge>}
-              {subTiers && subTiers.length > 0 && (
+              {subTiers.length > 0 && (
                 <Badge variant="outline" className="gap-1">
                   <Crown className="w-3 h-3" />
-                  {subTiers.length} subscription tiers
-                </Badge>
-              )}
-              {adSlots && adSlots.length > 0 && (
-                <Badge variant="outline" className="gap-1">
-                  <Megaphone className="w-3 h-3" />
-                  {adSlots.length} ad slots
+                  Free membership
                 </Badge>
               )}
               {votingSubmissions && votingSubmissions.length > 0 && (
@@ -151,15 +140,11 @@ function UniverseShopPage() {
                 All
               </TabsTrigger>
               <TabsTrigger value="subs" className="flex-1">
-                Subscribe
+                Join
               </TabsTrigger>
               <TabsTrigger value="canon" className="flex-1 gap-1">
                 <Gavel className="w-3 h-3" />
                 Canon
-              </TabsTrigger>
-              <TabsTrigger value="ads" className="flex-1 gap-1">
-                <Megaphone className="w-3 h-3" />
-                Ads
               </TabsTrigger>
             </TabsList>
 
@@ -193,7 +178,7 @@ function UniverseShopPage() {
             <TabsContent value="canon">
               <div className="text-center py-6 space-y-3">
                 <Gavel className="w-10 h-10 mx-auto text-primary/40" />
-                <p className="text-sm font-medium">{v('canon-marketplace')}</p>
+                <p className="text-sm font-medium">Canon</p>
                 <p className="text-xs text-muted-foreground">
                   Submit content proposals and vote on what becomes permanent universe canon.
                 </p>
@@ -203,50 +188,17 @@ function UniverseShopPage() {
                     {votingSubmissions.length !== 1 ? 's' : ''} need your vote
                   </p>
                 )}
-                <Link to="/shop/$universeId" params={{ universeId }}>
+                <Link to="/canon/$universeId" params={{ universeId }}>
                   <Button className="gap-2">
                     <Gavel className="w-4 h-4" />
-                    Open {v('canon-marketplace')}
+                    Open canon votes
                   </Button>
                 </Link>
               </div>
-            </TabsContent>
-
-            <TabsContent value="ads">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-sm">Open Ad Slots</h3>
-                <Link to="/adplacements/new">
-                  <Button size="sm" variant="outline" className="gap-1 h-7 text-xs">
-                    <Plus className="w-3 h-3" />
-                    New Slot
-                  </Button>
-                </Link>
-              </div>
-              {adsLoading ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
-                </div>
-              ) : adSlots?.length ? (
-                <div className="space-y-3">
-                  {adSlots.map((slot: any) => (
-                    <AdSlotCard key={slot.id} slot={slot} />
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-12 text-muted-foreground">
-                  <Megaphone className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                  <p className="text-sm">No open ad slots</p>
-                  <Link to="/adplacements/new">
-                    <Button variant="outline" size="sm" className="mt-3">
-                      Create a Slot
-                    </Button>
-                  </Link>
-                </div>
-              )}
             </TabsContent>
 
             <TabsContent value="subs">
-              {subTiers?.length ? (
+              {subTiers.length ? (
                 <div className="space-y-3">
                   {subTiers.map((tier: any) => (
                     <SubTierCard key={tier.id ?? tier.tier} tier={tier} universeId={universeId} />
@@ -255,7 +207,7 @@ function UniverseShopPage() {
               ) : (
                 <div className="text-center py-12 text-muted-foreground">
                   <Crown className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                  <p>No subscription tiers configured</p>
+                  <p>No memberships yet</p>
                 </div>
               )}
             </TabsContent>
@@ -263,86 +215,6 @@ function UniverseShopPage() {
         )}
       </div>
     </div>
-  );
-}
-
-const PLACEMENT_ICONS: Record<string, React.ReactNode> = {
-  BILLBOARD: <Tv2 className="w-4 h-4" />,
-  PRODUCT: <Package className="w-4 h-4" />,
-  SPONSORED_CHARACTER: <User className="w-4 h-4" />,
-  AUDIO_MENTION: <Volume2 className="w-4 h-4" />,
-};
-
-const PLACEMENT_LABELS: Record<string, string> = {
-  BILLBOARD: 'Billboard',
-  PRODUCT: 'Product',
-  SPONSORED_CHARACTER: 'Character',
-  AUDIO_MENTION: 'Audio',
-};
-
-function AdSlotCard({ slot }: { slot: any }) {
-  const minBidEth = slot.minBid ? parseFloat(formatEther(BigInt(slot.minBid))).toFixed(4) : '—';
-  const topBidEth =
-    slot.currentBid && slot.currentBid !== '0'
-      ? parseFloat(formatEther(BigInt(slot.currentBid))).toFixed(4)
-      : null;
-
-  return (
-    <Link
-      to="/adplacements/$slotId"
-      params={{ slotId: slot.id }}
-      search={{
-        universeId: slot.universeId,
-        placementType: slot.placementType,
-        minBid: slot.minBid,
-        currentBid: slot.currentBid,
-        currentBidder: slot.currentBidder,
-        description: slot.description,
-        constraints: slot.constraints,
-        episodes: slot.episodes,
-        creatorUid: slot.creatorUid,
-        active: slot.active,
-      }}
-    >
-      <Card className="hover:border-primary/50 transition-colors cursor-pointer">
-        <CardContent className="p-4">
-          <div className="flex items-start justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                {PLACEMENT_ICONS[slot.placementType] ?? <Megaphone className="w-4 h-4" />}
-              </div>
-              <div>
-                <p className="text-sm font-medium">
-                  {PLACEMENT_LABELS[slot.placementType] ?? slot.placementType}
-                </p>
-                <p className="text-xs text-muted-foreground">{slot.episodes} episodes</p>
-              </div>
-            </div>
-            <Badge variant={slot.active ? 'default' : 'secondary'} className="text-xs">
-              {slot.active ? 'Open' : 'Closed'}
-            </Badge>
-          </div>
-
-          {slot.description && (
-            <p className="text-xs text-muted-foreground line-clamp-2 mb-3">{slot.description}</p>
-          )}
-
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">
-              Floor: <span className="text-foreground font-medium">{minBidEth} ETH</span>
-            </span>
-            {topBidEth ? (
-              <span className="flex items-center gap-1 text-yellow-400 font-medium">
-                <TrendingUp className="w-3 h-3" />
-                {topBidEth} ETH
-              </span>
-            ) : (
-              <span className="text-muted-foreground">No bids yet</span>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    </Link>
   );
 }
 
@@ -398,16 +270,7 @@ function SubTierCard({ tier, universeId }: { tier: any; universeId: string }) {
             <Crown className="w-4 h-4" />
             {tier.tier}
           </CardTitle>
-          <span className="font-bold text-primary">
-            {tier.pricePerMonth === '0' ? (
-              'Free'
-            ) : (
-              <>
-                <Price eth={parseFloat(tier.pricePerMonth)} hideChain />
-                /mo
-              </>
-            )}
-          </span>
+          <span className="font-bold text-primary">Free</span>
         </div>
       </CardHeader>
       <CardContent className="pt-0">
@@ -420,18 +283,9 @@ function SubTierCard({ tier, universeId }: { tier: any; universeId: string }) {
             ))}
           </ul>
         )}
-        <Link
-          to="/checkout"
-          search={{
-            listingId: `sub:${universeId}:${tier.tier}`,
-            productType: 'SUBSCRIPTION_TIER',
-            title: `${tier.tier} Subscription`,
-            price: tier.pricePerMonth,
-            currency: 'ETH',
-          }}
-        >
+        <Link to="/checkout" search={{ listingId: `sub:${universeId}:${tier.tier}` }}>
           <Button size="sm" className="w-full">
-            Subscribe
+            Join
           </Button>
         </Link>
       </CardContent>

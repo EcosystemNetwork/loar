@@ -304,7 +304,7 @@ export const personaRouter = router({
       if (!ctx.user.address) {
         throw new TRPCError({
           code: 'UNAUTHORIZED',
-          message: 'Connected wallet required to create a persona',
+          message: 'Sign in to create a persona',
         });
       }
 
@@ -465,7 +465,7 @@ export const personaRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       if (!ctx.user.address) {
-        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Connected wallet required' });
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Sign in to continue' });
       }
       const entity = await readOwnedPersona(input.personaEntityId, ctx.user.address);
       const currentMeta = entity.metadata as unknown as PersonaEntityMetadata;
@@ -805,7 +805,7 @@ export const personaRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       if (!ctx.user.address) {
-        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Connected wallet required' });
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Sign in to continue' });
       }
       if (!input.voiceEntityId && !input.likenessEntityId) {
         throw new TRPCError({

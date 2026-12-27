@@ -19,7 +19,7 @@ import { resolveProviderKey } from '../../lib/byok';
 import { cartesiaVoiceIdSchema } from '../../lib/cartesia-schemas';
 import { db } from '../../lib/firebase';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
-import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { isUniverseCollaborator } from '../../lib/universe-admin';
 import { protectedProcedure, expensiveProcedure, requirePermission, router } from '../../lib/trpc';
 import {
   CARTESIA_CLONE_MAX_BYTES,

@@ -2,9 +2,9 @@
  * Portfolio Home — overview of everything the user owns.
  *
  * Sections:
- *   - Summary stats (credits, collectibles, subs, earnings)
+ *   - Summary stats (universes, credits, subscriptions, drafts)
  *   - Owned universes (horizontal scroll)
- *   - Quick links: Collections, Tokens, Subscriptions, Credits, Drafts, Earnings
+ *   - Quick links: Subscriptions, Credits, Drafts
  */
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -35,9 +35,7 @@ export default function PortfolioHomeScreen() {
 
   const summary: PortfolioSummary = {
     creditsBalance: data?.creditsBalance ?? 0,
-    totalCollectibles: data?.totalCollectibles ?? 0,
     activeSubscriptions: data?.activeSubscriptions ?? 0,
-    pendingEarnings: data?.pendingEarningsUsd ?? 0,
     universesOwned: data?.universesOwned ?? 0,
     draftsCount: data?.draftsCount ?? 0,
   };
@@ -58,9 +56,9 @@ export default function PortfolioHomeScreen() {
           <RefreshControl refreshing={false} onRefresh={refetch} tintColor="#f2823b" />
         }
       >
-        {/* Wallet address pill */}
+        {/* Account ID pill */}
         <View className="flex-row items-center justify-between">
-          <Text className="text-text-primary text-xl font-bold">My Assets</Text>
+          <Text className="text-text-primary text-xl font-bold">My stuff</Text>
           {address ? (
             <View className="bg-zinc-900 rounded-full px-3 py-1">
               <Text className="text-text-secondary text-xs">
@@ -104,21 +102,8 @@ export default function PortfolioHomeScreen() {
 
         {/* Quick navigation */}
         <View>
-          <SectionHeader title="Assets" />
+          <SectionHeader title="More" />
           <View className="bg-card rounded-2xl border border-border px-4">
-            <AssetRow
-              icon="🖼"
-              label="Collections"
-              subtitle="Episode & character NFTs"
-              value={summary.totalCollectibles || undefined}
-              onPress={() => router.push('/(tabs)/collections')}
-            />
-            <AssetRow
-              icon="💎"
-              label="Token Holdings"
-              subtitle="Universe governance tokens"
-              onPress={() => router.push('/(tabs)/tokens')}
-            />
             <AssetRow
               icon="🔁"
               label="Subscriptions"
@@ -137,12 +122,6 @@ export default function PortfolioHomeScreen() {
               label="Drafts"
               subtitle={`${summary.draftsCount} unpublished`}
               onPress={() => router.push('/drafts')}
-            />
-            <AssetRow
-              icon="💰"
-              label="Earnings"
-              subtitle="Revenue & royalties"
-              onPress={() => router.push('/(tabs)/earnings')}
             />
           </View>
         </View>

@@ -1,13 +1,9 @@
 /**
  * Credits screen — balance, transaction history, and purchase packages.
- *
- * Dual-margin pricing:
- *   Card / ETH / Crypto  → 35% margin
- *   $LOAR payments       → 25% margin + 10% bonus credits
  */
 import { useQuery } from '@tanstack/react-query';
-import React, { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import React from 'react';
+import { Linking, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Badge } from '../src/components/ui/Badge';
 import { Button } from '../src/components/ui/Button';
@@ -18,11 +14,9 @@ import { StatCard } from '../src/components/ui/StatCard';
 import { trpc } from '../src/lib/trpc';
 import type { CreditPackage } from '../src/types';
 
-type PriceMode = 'fiat' | 'loar';
+const WEB_URL = (process.env.EXPO_PUBLIC_WEB_URL || 'https://loar.fun').replace(/\/$/, '');
 
 export default function CreditsScreen() {
-  const [priceMode, setPriceMode] = useState<PriceMode>('fiat');
-
   const balanceQuery = useQuery(trpc.credits.getBalance.queryOptions());
   const packagesQuery = useQuery(trpc.credits.getPackages.queryOptions());
   const historyQuery = useQuery(trpc.credits.getHistory.queryOptions({ limit: 10 }));
@@ -80,8 +74,7 @@ export default function CreditsScreen() {
           {[
             { label: 'Purchased', value: (balance?.totalPurchased ?? 0).toLocaleString() },
             { label: 'Bonus Received', value: (balance?.totalBonusReceived ?? 0).toLocaleString() },
-            { label: 'Fiat Purchases', value: balance?.totalFiatPurchases ?? 0 },
-            { label: '$LOAR Purchases', value: balance?.totalLoarPurchases ?? 0 },
+            { label: 'Purchases', value: balance?.totalFiatPurchases ?? 0 },
           ].map((row) => (
             <View key={row.label} className="flex-row justify-between">
               <Text className="text-text-tertiary text-sm">{row.label}</Text>
@@ -92,28 +85,7 @@ export default function CreditsScreen() {
 
         {/* Purchase packages */}
         <View>
-          <View className="flex-row items-center justify-between mb-3">
-            <Text className="text-text-primary text-base font-bold">Buy Credits</Text>
-            {/* Price mode toggle */}
-            <View className="flex-row bg-zinc-900 rounded-lg overflow-hidden">
-              {(['fiat', 'loar'] as PriceMode[]).map((mode) => (
-                <Pressable
-                  key={mode}
-                  onPress={() => setPriceMode(mode)}
-                  className={`px-3 py-1.5 ${priceMode === mode ? 'bg-primary' : ''}`}
-                >
-                  <Text
-                    className={`text-xs font-semibold ${
-                      priceMode === mode ? 'text-white' : 'text-text-secondary'
-                    }`}
-                  >
-                    {mode === 'fiat' ? 'Card/ETH' : '$LOAR'}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-
+          <Text className="text-text-primary text-base font-bold mb-3">Buy Credits</Text>
           <View className="gap-3">
             {packages.map((pkg) => (
               <Card key={pkg.id} className={pkg.popular ? 'border-primary' : ''}>
@@ -126,30 +98,19 @@ export default function CreditsScreen() {
                     <Text className="text-text-secondary text-sm">
                       {pkg.credits.toLocaleString()} credits
                       {pkg.bonusCredits > 0 ? ` + ${pkg.bonusCredits} bonus` : ''}
-                      {priceMode === 'loar' && pkg.loarBonusCredits > 0
-                        ? ` + ${pkg.loarBonusCredits} $LOAR bonus`
-                        : ''}
                     </Text>
                   </View>
                   <View className="items-end gap-1">
-                    <Text className="text-text-primary text-lg font-bold">
-                      {priceMode === 'fiat'
-                        ? `$${pkg.fiatPriceUsd}`
-                        : `${pkg.loarTokenAmount} LOAR`}
-                    </Text>
-                    <Text className="text-text-tertiary text-xs">
-                      {priceMode === 'fiat' ? '35% margin' : '25% margin'}
-                    </Text>
+                    <Text className="text-text-primary text-lg font-bold">${pkg.fiatPriceUsd}</Text>
                   </View>
                 </View>
                 <Button
-                  onPress={() => {}}
+                  onPress={() => void Linking.openURL(`${WEB_URL}/pricing`)}
                   variant={pkg.popular ? 'primary' : 'secondary'}
                   size="sm"
                   fullWidth
-                  // Payment flow opens in web app for now
                 >
-                  Purchase via Web
+                  Buy on the web
                 </Button>
               </Card>
             ))}

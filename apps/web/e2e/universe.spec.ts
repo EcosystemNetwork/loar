@@ -6,7 +6,6 @@
  * - Universe page shows sidebar or metadata
  * - Universe gallery sub-route loads
  * - Universe gen-config sub-route loads
- * - Universe deploy-token sub-route loads
  * - Event/episode page loads
  * - Play/interactive mode page loads
  * - Canon submission page loads
@@ -43,12 +42,6 @@ test.describe('Universe Sub-Routes', () => {
     await page.waitForTimeout(1000);
     await expect(page.locator('body')).toBeVisible();
   });
-
-  test('universe deploy-token page loads', async ({ page }) => {
-    await page.goto('/universe/test-universe-123.deploy-token');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-  });
 });
 
 test.describe('Event / Episode Page', () => {
@@ -72,16 +65,6 @@ test.describe('Canon Submission', () => {
     await page.goto('/canon/test-universe-123');
     await page.waitForTimeout(1000);
     await expect(page.locator('body')).toBeVisible();
-  });
-});
-
-test.describe('Governance', () => {
-  test('governance page loads for universe', async ({ page }) => {
-    await page.goto('/governance/test-universe-123');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-    const body = await page.locator('body').textContent();
-    expect(body).toBeTruthy();
   });
 });
 

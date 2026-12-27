@@ -18,7 +18,7 @@ import {
   UNIVERSE_API_KEY,
   errorMessage,
   formatDate,
-  shortWallet,
+  shortAccount,
   termsSummary,
   type Grant,
   type UsageTerms,
@@ -76,7 +76,7 @@ function GrantForm({
     >
       {!grant && (
         <div className="space-y-1">
-          <Label htmlFor={`${idPrefix}-wallet`}>Wallet address</Label>
+          <Label htmlFor={`${idPrefix}-wallet`}>Account ID</Label>
           <Input
             id={`${idPrefix}-wallet`}
             required
@@ -156,7 +156,7 @@ function GrantRow({ universeId, grant }: { universeId: string; grant: Grant }) {
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-sm" title={grant.grantee}>
-              {shortWallet(grant.grantee)}
+              {shortAccount(grant.grantee)}
             </span>
             {grant.label && <span className="text-sm text-muted-foreground">{grant.label}</span>}
             <Badge variant="outline">
@@ -200,7 +200,7 @@ function GrantRow({ universeId, grant }: { universeId: string; grant: Grant }) {
                 // Declining a request needs no confirmation; cutting off access does.
                 if (
                   grant.status === 'active' &&
-                  !confirm(`Revoke access for ${shortWallet(grant.grantee)}?`)
+                  !confirm(`Revoke access for ${shortAccount(grant.grantee)}?`)
                 )
                   return;
                 revoke.mutate({ universeId, grantee: grant.grantee });
@@ -268,13 +268,13 @@ export function AccessTab({ universeId }: { universeId: string }) {
           <div>
             <h3 className="text-base font-semibold">Granted access</h3>
             <p className="text-sm text-muted-foreground">
-              These wallets can download assets once they accept their terms. Private universes are
+              These accounts can download assets once they accept their terms. Private universes are
               invite-only.
             </p>
           </div>
           {!inviting && (
             <Button size="sm" variant="outline" onClick={() => setInviting(true)}>
-              <UserPlus className="mr-1 h-4 w-4" /> Invite a wallet
+              <UserPlus className="mr-1 h-4 w-4" /> Invite someone
             </Button>
           )}
         </div>
@@ -363,7 +363,7 @@ export function SettingsTab({
       checked: openSubmissions,
       set: setOpenSubmissions,
       title: 'Anyone who can read may submit work for review',
-      body: 'Off: only your team and wallets you grant with "can submit".',
+      body: 'Off: only your team and people you grant with "can submit".',
     },
   ];
 

@@ -1,7 +1,7 @@
 /**
  * Quests & Affiliates Router
  *
- * Platform quest system where users earn $LOAR tokens by completing actions.
+ * Platform quest system where users earn credits by completing actions.
  * Affiliate referral system tracks invites and rewards both parties.
  *
  * Quest types:
@@ -352,7 +352,7 @@ export const questsRouter = router({
    *
    * Sybil resistance measures:
    * 1. Referrer rewards are PENDING — only unlock after the referee performs
-   *    a gated action (credit purchase or NFT mint) via unlockReferralReward.
+   *    a gated action (a credit purchase) via unlockReferralReward.
    * 2. Per-referrer daily cap: max 10 new referrals per 24h.
    * 3. Account must exist for 1+ hours before claiming a referral (prevents
    *    bot scripts that create+refer in rapid succession).
@@ -405,11 +405,11 @@ export const questsRouter = router({
         return { ok: false, reason: 'Account too new. Wait 1 hour before claiming a referral.' };
       }
 
-      const REFERRER_REWARD = 100; // $LOAR for referrer (PENDING until referee gates)
-      const REFERRED_REWARD = 50; // $LOAR for new user (immediate)
+      const REFERRER_REWARD = 100; // credits for referrer (PENDING until referee gates)
+      const REFERRED_REWARD = 50; // credits for new user (immediate)
 
       // Referrer reward is PENDING — stored but NOT added to balance.
-      // Unlocked when referee performs a gated action (purchase, mint, etc.)
+      // Unlocked when referee performs a gated action (such as a purchase)
       // via the unlockReferralReward procedure.
 
       // One referral record per referee. A random auto-id let two parallel
@@ -491,7 +491,7 @@ export const questsRouter = router({
   /**
    * Unlock pending referral rewards for a referrer.
    * Called automatically when a referred user performs a gated action
-   * (credit purchase, NFT mint, etc.). This prevents Sybil farming:
+   * (a credit purchase). This prevents Sybil farming:
    * rewards only flow when the referee has real economic activity.
    */
   unlockReferralReward: sessionProcedure
@@ -499,7 +499,7 @@ export const questsRouter = router({
     .mutation(async ({ input, ctx }) => {
       await assertHumanAccount(ctx.user.uid);
       // Only the referred user themselves can trigger reward unlock
-      // (called when they perform a gated action like purchase or mint)
+      // (called when they perform a gated action like a purchase)
       if (input.referredUserId !== ctx.user.uid) {
         return { ok: false, reason: 'Only the referred user can unlock their referral reward' };
       }

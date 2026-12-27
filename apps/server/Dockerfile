@@ -12,13 +12,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 COPY apps/server/package.json ./apps/server/
 COPY apps/web/package.json ./apps/web/
-COPY apps/indexer/package.json ./apps/indexer/
 COPY apps/mcp/package.json ./apps/mcp/
-COPY apps/contracts/package.json ./apps/contracts/
-COPY packages/abis/package.json ./packages/abis/
-# @loar/abis's exports map points at ./dist/*.js — these files are committed
-# to the repo, not built by pnpm install. Copy them so runtime imports resolve.
-COPY packages/abis/dist ./packages/abis/dist
 COPY packages/shared/package.json ./packages/shared/
 # @loar/shared exports straight from ./src/*.ts — no build step.
 COPY packages/shared/src ./packages/shared/src
@@ -66,11 +60,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 COPY apps/server/package.json ./apps/server/
 COPY apps/web/package.json ./apps/web/
-COPY apps/indexer/package.json ./apps/indexer/
 COPY apps/mcp/package.json ./apps/mcp/
-COPY apps/contracts/package.json ./apps/contracts/
-COPY packages/abis/package.json ./packages/abis/
-COPY packages/abis/dist ./packages/abis/dist
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/shared/src ./packages/shared/src
 
@@ -79,7 +69,7 @@ RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
 # This preserves all other lifecycle scripts (postinstall for native addons like keccak)
 RUN npm pkg set scripts.prepare="echo skip"
 # Filter to the server and its workspace deps: an unfiltered --prod install also
-# pulls every other workspace member's runtime deps (web's React/three/wagmi stack, etc.).
+# pulls every other workspace member's runtime deps (web's React/three stack, etc.).
 RUN pnpm install --frozen-lockfile --prod --filter "server..."
 
 # Copy built application

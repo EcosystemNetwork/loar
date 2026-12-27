@@ -30,7 +30,6 @@ import {
   createRootRouteWithContext,
   useRouterState,
 } from '@tanstack/react-router';
-import { useTrackWalletLogin } from '@/hooks/useTrackWalletLogin';
 import { lazy, Suspense, useRef, useEffect } from 'react';
 import '../index.css';
 import { BRAND } from '@/lib/brand';
@@ -56,7 +55,6 @@ const FOOTER_LINKS = [
   { to: '/privacy', label: 'Privacy' },
   { to: '/dmca', label: 'DMCA' },
   { to: '/status', label: 'Status' },
-  { to: '/testnet', label: 'Testnet' },
 ] as const;
 
 const SOCIAL_LINKS = [
@@ -198,8 +196,6 @@ function AuthErrorWatcher() {
 }
 
 function RootComponent() {
-  useTrackWalletLogin();
-
   const isLoading = useRouterState({
     select: (s) => s.isLoading,
   });

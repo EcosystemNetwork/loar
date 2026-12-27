@@ -4,16 +4,12 @@
  * credit packs does not: credits pay for generation, the plan pays for room.
  *
  * Every path that writes a new `cinematicUniverses` row calls
- * `assertCanCreateUniverse` first: universes.create, universes.createForFun,
- * universes.recoverMine, pipeline.createUniverse and the Solana initialize
- * route. The web create page reads `getUniverseAllowance` before any mint, so
- * a free user at the cap is stopped before paying gas.
+ * `assertCanCreateUniverse` first: universes.create and pipeline.createUniverse.
  *
  * Deleting a universe frees its slot (the row is gone, so it is not counted).
  */
 import { TRPCError } from '@trpc/server';
 import { db } from '../lib/firebase';
-import { getUserSolanaWallet } from '../lib/circle-solana';
 
 /** Override with FREE_UNIVERSE_LIMIT (a whole number, 0 or more). */
 export function freeUniverseLimit(): number {
@@ -85,13 +81,9 @@ export function computeAllowance(
   return { hasPaidPlan, limit, used, remaining: Math.max(0, limit - used) };
 }
 
-/**
- * Every `creator` value a user's universes can carry. EVM rows store the
- * address lowercased; pipeline rows store a non-EVM uid as-is; Solana rows
- * store the user's Solana wallet address (pass it in `extra`).
- */
-export function creatorIdsFor(uid: string, extra: string[] = []): string[] {
-  return [...new Set([uid, uid.toLowerCase(), ...extra].filter(Boolean))].slice(0, 30);
+/** Every `creator` value a user's universes can carry: older rows kept the ID's original case. */
+export function creatorIdsFor(uid: string): string[] {
+  return [...new Set([uid, uid.toLowerCase()].filter(Boolean))];
 }
 
 async function hasPaidPlan(uid: string): Promise<boolean> {
@@ -110,22 +102,11 @@ async function countUniversesCreatedBy(creatorIds: string[]): Promise<number> {
   return snap.data().count;
 }
 
-/** The user's Circle Solana wallet, which is the `creator` on Solana rows. */
-async function solanaCreatorIds(uid: string): Promise<string[]> {
-  try {
-    const wallet = await getUserSolanaWallet(uid);
-    return wallet?.address ? [wallet.address] : [];
-  } catch {
-    return [];
-  }
-}
-
-export async function getUniverseAllowance(
-  uid: string,
-  extraCreatorIds: string[] = []
-): Promise<UniverseAllowance> {
-  const [paid, solana] = await Promise.all([hasPaidPlan(uid), solanaCreatorIds(uid)]);
-  const used = await countUniversesCreatedBy(creatorIdsFor(uid, [...solana, ...extraCreatorIds]));
+export async function getUniverseAllowance(uid: string): Promise<UniverseAllowance> {
+  const [paid, used] = await Promise.all([
+    hasPaidPlan(uid),
+    countUniversesCreatedBy(creatorIdsFor(uid)),
+  ]);
   return computeAllowance(paid, used);
 }
 
@@ -133,15 +114,9 @@ export function universeLimitMessage(limit: number): string {
   return `Free accounts can create up to ${limit} universe${limit === 1 ? '' : 's'}. Subscribe to a plan to create more.`;
 }
 
-/**
- * Throws FORBIDDEN when a free user is at the cap. Returns the allowance so a
- * batch caller (recoverMine) can cap how many it imports.
- */
-export async function assertCanCreateUniverse(
-  uid: string,
-  extraCreatorIds: string[] = []
-): Promise<UniverseAllowance> {
-  const allowance = await getUniverseAllowance(uid, extraCreatorIds);
+/** Throws FORBIDDEN when a free user is at the cap. */
+export async function assertCanCreateUniverse(uid: string): Promise<UniverseAllowance> {
+  const allowance = await getUniverseAllowance(uid);
   if (allowance.remaining === 0) {
     throw new TRPCError({
       code: 'FORBIDDEN',

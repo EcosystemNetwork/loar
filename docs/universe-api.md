@@ -12,16 +12,16 @@ Machine-readable description: [`GET /v1/openapi.json`](https://api.loar.fun/v1/o
 
 ## Getting a key
 
-Sign in at [loar.fun/settings/api-keys?tab=agents](https://loar.fun/settings/api-keys?tab=agents) with the wallet you want to act as, and mint a key with these scopes:
+Sign in at [loar.fun/settings/agent-keys](https://loar.fun/settings/agent-keys) with the account you want to act as, and create a key with these scopes:
 
-| Scope               | Lets the key                                                                                                   |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `universes.read`    | Read the access summary, the manifest, and single entities.                                                    |
-| `universes.submit`  | Request access, submit work, list and withdraw your own submissions.                                           |
-| `universes.manage`  | Owner only: review submissions, grant and revoke access, change the API settings.                              |
-| `universes.license` | Buy a license offer and report royalties. You pay on-chain from your own wallet; LOAR only checks the payment. |
+| Scope               | Lets the key                                                                      |
+| ------------------- | --------------------------------------------------------------------------------- |
+| `universes.read`    | Read the access summary, the manifest, and single entities.                       |
+| `universes.submit`  | Request access, submit work, list and withdraw your own submissions.              |
+| `universes.manage`  | Owner only: review submissions, grant and revoke access, change the API settings. |
+| `universes.license` | Take one of the owner's license offers.                                           |
 
-A tool that only sends work back (a fit checker, an exporter) needs one scope: `universes.submit`. Untick everything else when you mint it, and add `universes.read` only if the tool also reads the manifest. The scope is not enough on its own: the key's wallet must also be allowed to submit to that universe, as a team member, through a grant with `submit`, or because the owner opened submissions. Otherwise `POST …/submissions` answers `403` with reason `NO_SUBMIT_ACCESS`; ask with `POST …/access-requests` and `{ "wantSubmit": true }`.
+A tool that only sends work back (a fit checker, an exporter) needs one scope: `universes.submit`. Untick everything else when you create it, and add `universes.read` only if the tool also reads the manifest. The scope is not enough on its own: the key's account must also be allowed to submit to that universe, as a team member, through a grant with `submit`, or because the owner opened submissions. Otherwise `POST …/submissions` answers `403` with reason `NO_SUBMIT_ACCESS`; ask with `POST …/access-requests` and `{ "wantSubmit": true }`.
 
 Send the key on every request as `Authorization: Bearer loar_…` or `X-API-Key: loar_…`. Keys are stored hashed and shown once, so keep yours out of your game build and your repo. Call the API from your build tools or a backend. Browsers on other sites are blocked by CORS.
 
@@ -32,9 +32,9 @@ Try everything before you touch a real universe. The universe id `sandbox` is a 
 - You start with a grant that can read and submit. Accept its terms, and the manifest carries real, openly licensed glTF models from the [Khronos sample assets](https://github.com/KhronosGroup/glTF-Sample-Assets): a rigged fox with Survey, Walk, and Run clips (CC BY 4.0), a rigged walking character (CC BY 4.0), and a lantern prop (CC0). Credit lines are in each entity's `fields.assetLicense`.
 - Submissions are reviewed instantly: approved, or rejected when the title contains `reject`. Canon never changes, and a withdraw always returns `409`.
 - Uploads (up to 25MB) are checked and hashed, not stored. The URL you get back points at `sandbox.invalid` and is only good for sandbox submissions.
-- Two license offers: a free one, and a simulated paid one with a 5% royalty. Its `payoutAddress` is `SANDBOX-DO-NOT-PAY`. **Do not send money.** Any well-formed `txHash` is accepted, and nothing is checked on-chain. Royalty reports work the same way.
+- Two free license offers to test with: a 30-day evaluation license, and a commercial one whose terms carry a 5% royalty. Nothing is charged or owed.
 - Access requests are approved at once.
-- Webhooks are delivered for real. In the sandbox you can subscribe to every event, including the owner events, but you only receive events about your own wallet.
+- Webhooks are delivered for real. In the sandbox you can subscribe to every event, including the owner events, but you only receive events about your own account.
 - Owner actions return `403`: nobody owns the sandbox.
 - Your sandbox records are visible only to you. They may be deleted after 7 days.
 
@@ -44,15 +44,15 @@ curl -s "$LOAR/v1/universes/sandbox" -H "Authorization: Bearer $KEY"
 
 ## Who can see what
 
-Your access depends on your wallet's relationship to the universe. The first match wins:
+Your access depends on your account's relationship to the universe. The first match wins:
 
-| Level     | How you get it                                                       | Canon + portraits | Assets      | Submit                     |
-| --------- | -------------------------------------------------------------------- | ----------------- | ----------- | -------------------------- |
-| `owner`   | You created the universe (or sign its Safe)                          | yes               | yes         | yes, and you review        |
-| `team`    | The owner added you to the universe team                             | yes               | yes         | yes                        |
-| `grant`   | The owner granted your wallet access (optionally with an expiry)     | yes               | yes         | if the grant includes it   |
-| `license` | You bought one of the owner's license offers and it is still running | yes               | yes         | if open submissions are on |
-| `public`  | The universe is public and the owner left public read on             | yes               | if opted in | if open submissions are on |
+| Level     | How you get it                                                     | Canon + portraits | Assets      | Submit                     |
+| --------- | ------------------------------------------------------------------ | ----------------- | ----------- | -------------------------- |
+| `owner`   | You created the universe                                           | yes               | yes         | yes, and you review        |
+| `team`    | The owner added you to the universe team                           | yes               | yes         | yes                        |
+| `grant`   | The owner granted your account access (optionally with an expiry)  | yes               | yes         | if the grant includes it   |
+| `license` | You took one of the owner's license offers and it is still running | yes               | yes         | if open submissions are on |
+| `public`  | The universe is public and the owner left public read on           | yes               | if opted in | if open submissions are on |
 
 "Assets" means 3D models, rigs, animation clips, reference sheets, style reference images, and audio. Portraits are already public on the wiki, so public readers get those.
 
@@ -62,8 +62,8 @@ A private universe is invite-only. Callers with no access get `404`, so the API 
 
 `GET /v1/universes/:id` tells you your level and what you can do. If you need more:
 
-- **Ask the owner.** `POST /v1/universes/:id/access-requests` creates a pending grant. The owner approves it, and your next call has `grant` access. This works for public universes. For a private one, the owner has to invite your wallet.
-- **License it.** `GET /v1/universes/:id/offers` lists what the owner sells. Buying one gives you `license` access until it ends. See [Paid licenses and royalties](#paid-licenses-and-royalties). A license for a single clip or image bought elsewhere on LOAR does not license the universe.
+- **Ask the owner.** `POST /v1/universes/:id/access-requests` creates a pending grant. The owner approves it, and your next call has `grant` access. This works for public universes. For a private one, the owner has to invite your account.
+- **License it.** `GET /v1/universes/:id/offers` lists the owner's offers. Taking one gives you `license` access until it ends. See [License offers](#license-offers). A license for a single clip or image bought elsewhere on LOAR does not license the universe.
 
 ## Usage terms
 
@@ -111,9 +111,9 @@ While `assetsWithheld` is true, the manifest has the canon and portraits but `as
 POST /v1/universes/:id/terms/accept   {"termsId": "trm_8c1f0a9b2d3e4f5a6b7c"}
 ```
 
-Pull the manifest again and the assets are there. The `termsId` is a hash of the terms. If the owner changes them, you get a new id, the assets are held back again, and accepting the old id returns `409`. Each acceptance is stored with a full copy of the terms you agreed to, your wallet, the key you used, and the time. That record is what you and the owner both point to later.
+Pull the manifest again and the assets are there. The `termsId` is a hash of the terms. If the owner changes them, you get a new id, the assets are held back again, and accepting the old id returns `409`. Each acceptance is stored with a full copy of the terms you agreed to, your account ID, the key you used, and the time. That record is what you and the owner both point to later.
 
-If you build with an AI agent, have it show you the summary and accept only what you agreed to. Accepting is binding on your wallet.
+If you build with an AI agent, have it show you the summary and accept only what you agreed to. Accepting is binding on your account.
 
 ## REST endpoints
 
@@ -153,21 +153,21 @@ If you build with an AI agent, have it show you the summary and accept only what
 
 Errors come back as `{"error":{"code":"FORBIDDEN","reason":"MISSING_SCOPE","message":"..."}}` with the matching HTTP status. `code` is always there. `reason` is there when one specific rule failed; branch on it, not on `message`:
 
-| `reason`                 | Status | Means                                                                                           |
-| ------------------------ | ------ | ----------------------------------------------------------------------------------------------- |
-| `MISSING_SCOPE`          | 403    | The key lacks the scope this call needs.                                                        |
-| `NO_SUBMIT_ACCESS`       | 403    | The key's wallet may read this universe but not submit to it.                                   |
-| `ENTITY_NOT_FOUND`       | 404    | `entityId` is not in this universe.                                                             |
-| `URL_NOT_FETCHABLE`      | 400    | LOAR could not fetch `url`: an error status, a redirect, a timeout, or a private address.       |
-| `FILE_TOO_LARGE`         | 413    | Over 100MB (12MB for `dataBase64`).                                                             |
-| `UNSUPPORTED_FORMAT`     | 415    | The file type is not allowed, or `url` serves a web page rather than the file.                  |
-| `TOO_MANY_PENDING`       | 429    | You already have 25 submissions waiting in this universe.                                       |
-| `IDEMPOTENCY_KEY_REUSED` | 409    | This `Idempotency-Key` was used for a different body.                                           |
-| `METADATA_TOO_LARGE`     | 413    | `metadata` is over 16KB.                                                                        |
-| `NPC_UNAVAILABLE`        | 412    | Dialogue and quests are not turned on for this server.                                          |
-| `NPC_NOT_OFFERED`        | 403    | The universe's team has not turned this character on for games.                                 |
-| `NO_ASSET_ACCESS`        | 403    | Your wallet may read this universe but not use its characters. Ask the owner, or buy a license. |
-| `TERMS_NOT_ACCEPTED`     | 403    | Accept the current usage terms first.                                                           |
+| `reason`                 | Status | Means                                                                                                   |
+| ------------------------ | ------ | ------------------------------------------------------------------------------------------------------- |
+| `MISSING_SCOPE`          | 403    | The key lacks the scope this call needs.                                                                |
+| `NO_SUBMIT_ACCESS`       | 403    | The key's account may read this universe but not submit to it.                                          |
+| `ENTITY_NOT_FOUND`       | 404    | `entityId` is not in this universe.                                                                     |
+| `URL_NOT_FETCHABLE`      | 400    | LOAR could not fetch `url`: an error status, a redirect, a timeout, or a private address.               |
+| `FILE_TOO_LARGE`         | 413    | Over 100MB (12MB for `dataBase64`).                                                                     |
+| `UNSUPPORTED_FORMAT`     | 415    | The file type is not allowed, or `url` serves a web page rather than the file.                          |
+| `TOO_MANY_PENDING`       | 429    | You already have 25 submissions waiting in this universe.                                               |
+| `IDEMPOTENCY_KEY_REUSED` | 409    | This `Idempotency-Key` was used for a different body.                                                   |
+| `METADATA_TOO_LARGE`     | 413    | `metadata` is over 16KB.                                                                                |
+| `NPC_UNAVAILABLE`        | 412    | Dialogue and quests are not turned on for this server.                                                  |
+| `NPC_NOT_OFFERED`        | 403    | The universe's team has not turned this character on for games.                                         |
+| `NO_ASSET_ACCESS`        | 403    | Your account may read this universe but not use its characters. Ask the owner, or take a license offer. |
+| `TERMS_NOT_ACCEPTED`     | 403    | Accept the current usage terms first.                                                                   |
 
 Each key gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE).
 
@@ -488,7 +488,7 @@ POST /v1/universes/:id/submissions
 | `notes`          | no                                          | Anything the owner should know                                                                                              |
 | `metadata`       | no                                          | JSON for the reviewer, up to 16KB. `fitCheck` has a fixed shape and is shown on the review card; see below.                 |
 | `idempotencyKey` | no                                          | Same as the `Idempotency-Key` header. Send one or the other.                                                                |
-| `credit`         | no                                          | How you want to be credited. Defaults to your wallet.                                                                       |
+| `credit`         | no                                          | How you want to be credited. Defaults to your account ID.                                                                   |
 
 Audio has to target an existing entity. An `entity` submission can carry an image (it becomes the portrait) or a model (it becomes the model), or no file at all.
 
@@ -500,7 +500,7 @@ Accepted formats: `glb`, `gltf`, `fbx`, `obj`, `usdz`, `vrm` for models (the man
 
 ### Retrying safely
 
-Send an `Idempotency-Key` header (up to 200 printable ASCII characters) to make a submission safe to retry. The same key from the same wallet in the same universe returns the first submission, with `200` instead of `201` and an `Idempotent-Replayed: true` header, and creates nothing. The body must match the first request; a different body with the same key is `409 IDEMPOTENCY_KEY_REUSED`. A good key is the file's content hash: one fitted model, one submission, ever. Keys do not expire, so a replay also returns a submission that was since approved or rejected, with its current status.
+Send an `Idempotency-Key` header (up to 200 printable ASCII characters) to make a submission safe to retry. The same key from the same account in the same universe returns the first submission, with `200` instead of `201` and an `Idempotent-Replayed: true` header, and creates nothing. The body must match the first request; a different body with the same key is `409 IDEMPOTENCY_KEY_REUSED`. A good key is the file's content hash: one fitted model, one submission, ever. Keys do not expire, so a replay also returns a submission that was since approved or rejected, with its current status.
 
 ### Metadata and fit checks
 
@@ -547,7 +547,7 @@ URL=$(curl -s -X POST "$LOAR/v1/universes/$UNIVERSE/uploads?filename=ari-rigged.
 # → {"url":"https://…","bytes":48213344,"contentHash":"…","mimeType":"model/gltf-binary"}
 ```
 
-- Up to 100MB a file. Each wallet may upload 1GB a day (UTC), across all universes.
+- Up to 100MB a file. Each account may upload 1GB a day (UTC), across all universes.
 - You need `universes.submit` and the right to submit to that universe.
 - `filename` picks the stored type. Allowed: `png`, `jpg`, `jpeg`, `webp`, `gif`, `glb`, `gltf`, `fbx`, `obj`, `usdz`, `vrm`, `wav`, `mp3`, `ogg`, `flac`, `m4a`.
 - An upload is not a submission. Nothing reaches the owner until you `POST …/submissions` with `"url": "<that url>"`.
@@ -566,9 +566,9 @@ You can have 25 submissions waiting in one universe at a time. `GET /v1/universe
 
 Every approved submission adds you to the entity's `contributors`.
 
-## Paid licenses and royalties
+## License offers
 
-An owner can sell a standing license so a studio does not have to ask first. Each offer has a price in ETH (or 0 for free), a length (a number of days, or perpetual), and usage terms.
+An owner can publish a standing license so a studio does not have to ask first. Each offer has a length (a number of days, or perpetual) and usage terms. Offers are free for now: paid licenses and royalty payments are switched off until card payments cover them.
 
 ```
 GET  /v1/universes/:id/offers
@@ -580,47 +580,23 @@ GET  /v1/universes/:id/offers
     "id": "6c0e…",
     "title": "Indie game license",
     "dealType": "LICENSE",
-    "priceWei": "50000000000000000",
+    "priceWei": "0", // always 0
     "durationDays": 365,
-    "payoutAddress": "0xowner…",
-    "terms": {
-      "commercial": true,
-      "derivatives": true,
-      "royaltyBps": 500,
-      "attribution": "required",
-      "…": "…",
-    },
-    "termsSummary": "Commercial use allowed; changes and adaptations allowed; 5% royalty on revenue; credit required. Covers: lore, images, models, animations, audio.",
+    "terms": { "commercial": true, "derivatives": true, "attribution": "required", "…": "…" },
+    "termsSummary": "Commercial use allowed; changes and adaptations allowed; credit required. Covers: lore, images, models, animations, audio.",
     "active": true,
   },
 ]
 ```
 
-To buy:
+To take one:
 
-1. Send `priceWei` to `payoutAddress` from the wallet your key belongs to. LOAR never holds the money: it goes straight to the owner, or to the universe's Safe if it has one.
-2. `POST /v1/universes/:id/licenses` with `{"offerId": "…", "txHash": "0x…"}`. The server checks that the transaction came from your wallet, went to the payout address, carried at least the offer price, and has not been used before. A free offer needs no `txHash`.
-3. Your access becomes `license`. Accept the terms (they are the offer's terms, frozen on your license) and pull the manifest.
+1. `POST /v1/universes/:id/licenses` with `{"offerId": "…"}`.
+2. Your access becomes `license`. Accept the terms (they are the offer's terms, frozen on your license) and pull the manifest.
 
-The server sets the end date from the offer. Buying again before it ends adds a second license; access uses whichever runs longest.
+The server sets the end date from the offer. Taking it again before it ends adds a second license; access uses whichever runs longest.
 
-### Royalties
-
-If your terms carry a royalty, report each period and pay it on-chain the same way:
-
-```
-POST /v1/universes/:id/royalties
-{
-  "periodStart": "2026-10-01T00:00:00Z", "periodEnd": "2026-11-01T00:00:00Z",
-  "grossRevenue": "12000.00", "currency": "USD",
-  "amountWei": "200000000000000000", "txHash": "0x…",
-  "notes": "Steam + itch.io, October"
-}
-```
-
-The server checks the payment went from your wallet to the universe's payout address for at least `amountWei`. It cannot check what your game earned: `grossRevenue` is your statement, kept on the record for the owner. Converting your revenue currency to ETH is up to you and the owner.
-
-Paid licenses are EVM-only for now. A universe whose owner has no EVM wallet cannot publish offers.
+`GET /v1/universes/:id/royalties` still lists royalty reports made in the past. New ones cannot be filed.
 
 ## Webhooks
 
@@ -632,12 +608,11 @@ Instead of polling, register an `https` endpoint and LOAR POSTs to it when somet
 | `submission.withdrawn` | owner             | A submitter withdraws a pending submission         |
 | `access.requested`     | owner             | Someone asks for a grant                           |
 | `terms.accepted`       | owner             | Someone accepts usage terms                        |
-| `license.purchased`    | owner             | Someone buys a license offer                       |
-| `royalty.reported`     | owner             | A licensee reports a royalty period                |
+| `license.purchased`    | owner             | Someone takes a license offer                      |
 | `submission.reviewed`  | anyone            | Your submission was approved or rejected           |
 | `grant.updated`        | anyone            | The owner approved, changed, or revoked your grant |
 
-Owner events need a key with `universes.manage` and ownership of the universe when you register. Everyone else gets only events about their own wallet.
+Owner events need a key with `universes.manage` and ownership of the universe when you register. Everyone else gets only events about their own account.
 
 ```bash
 curl -s -X POST "$LOAR/v1/universes/$UNIVERSE/webhooks" \
@@ -646,7 +621,7 @@ curl -s -X POST "$LOAR/v1/universes/$UNIVERSE/webhooks" \
 # → {"id":"whk_…","events":["submission.reviewed"],"active":true,…,"secret":"whsec_…"}
 ```
 
-`secret` is shown once. Lost it? `PATCH …/webhooks/:hookId {"rotateSecret":true}` gives a new one, and the old one stops working at once. `POST …/webhooks/:hookId/test` sends a `ping` so you can check your receiver. Each wallet may have 5 webhooks on a universe.
+`secret` is shown once. Lost it? `PATCH …/webhooks/:hookId {"rotateSecret":true}` gives a new one, and the old one stops working at once. `POST …/webhooks/:hookId/test` sends a `ping` so you can check your receiver. Each account may have 5 webhooks on a universe.
 
 Every delivery looks like this:
 
@@ -805,35 +780,35 @@ The owner page is in the app: open your universe and choose **Game & Artist API*
 
 Through the API, all of these need `universes.manage` (or a signed-in session) and ownership of the universe. They are tRPC procedures.
 
-| Procedure                        | What it does                                                                                                                                                                                                                                                                                                                 |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `universeApi.listSubmissions`    | Every submission to your universe (filter with `status`).                                                                                                                                                                                                                                                                    |
-| `universeApi.reviewSubmission`   | `{ submissionId, decision: "approve" \| "reject", note?, setAsPortrait?, setAsPrimaryModel?, referenceSlot? }`                                                                                                                                                                                                               |
-| `universeApi.listGrants`         | Pending requests, active grants, and revoked grants.                                                                                                                                                                                                                                                                         |
-| `universeApi.setGrant`           | `{ grantee: wallet, permissions: ["read"] \| ["read","submit"], expiresAt?: ISO, label?, terms? }`. Approves a pending request or invites a wallet directly. `terms` takes any of the usage-term fields; the rest keep their current values (or the defaults on a new grant). Changing terms makes the grantee accept again. |
-| `universeApi.revokeGrant`        | `{ grantee }`. That wallet cannot reopen the request on its own.                                                                                                                                                                                                                                                             |
-| `universeApi.updateSettings`     | `{ publicRead?, publicAssets?, openSubmissions?, publicTerms? }`. `publicTerms: null` goes back to reference only.                                                                                                                                                                                                           |
-| `universeApi.listAcceptances`    | `{ wallet? }`. Who accepted which terms, and when, with the full terms each one agreed to.                                                                                                                                                                                                                                   |
-| `universeApi.createOffer`        | `{ title, description?, dealType: "LICENSE" \| "BUY", priceWei, durationDays?, terms? }`. Payout goes to your wallet, or the universe's Safe.                                                                                                                                                                                |
-| `universeApi.updateOffer`        | `{ offerId, …any offer field, active? }`. Applies to new buyers only. `active: false` stops sales.                                                                                                                                                                                                                           |
-| `universeApi.listLicenses`       | Every license sold, with the payment transaction.                                                                                                                                                                                                                                                                            |
-| `universeApi.listRoyaltyReports` | Every royalty report and its payment transaction.                                                                                                                                                                                                                                                                            |
+| Procedure                        | What it does                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `universeApi.listSubmissions`    | Every submission to your universe (filter with `status`).                                                                                                                                                                                                                                                                          |
+| `universeApi.reviewSubmission`   | `{ submissionId, decision: "approve" \| "reject", note?, setAsPortrait?, setAsPrimaryModel?, referenceSlot? }`                                                                                                                                                                                                                     |
+| `universeApi.listGrants`         | Pending requests, active grants, and revoked grants.                                                                                                                                                                                                                                                                               |
+| `universeApi.setGrant`           | `{ grantee: account ID, permissions: ["read"] \| ["read","submit"], expiresAt?: ISO, label?, terms? }`. Approves a pending request or invites an account directly. `terms` takes any of the usage-term fields; the rest keep their current values (or the defaults on a new grant). Changing terms makes the grantee accept again. |
+| `universeApi.revokeGrant`        | `{ grantee }`. That account cannot reopen the request on its own.                                                                                                                                                                                                                                                                  |
+| `universeApi.updateSettings`     | `{ publicRead?, publicAssets?, openSubmissions?, publicTerms? }`. `publicTerms: null` goes back to reference only.                                                                                                                                                                                                                 |
+| `universeApi.listAcceptances`    | `{ wallet? }`. Who accepted which terms, and when, with the full terms each one agreed to.                                                                                                                                                                                                                                         |
+| `universeApi.createOffer`        | `{ title, description?, dealType: "LICENSE" \| "BUY", priceWei: "0", durationDays?, terms? }`. Offers must be free for now.                                                                                                                                                                                                        |
+| `universeApi.updateOffer`        | `{ offerId, …any offer field, active? }`. Applies to new licenses only. `active: false` withdraws it.                                                                                                                                                                                                                              |
+| `universeApi.listLicenses`       | Every license taken.                                                                                                                                                                                                                                                                                                               |
+| `universeApi.listRoyaltyReports` | Past royalty reports.                                                                                                                                                                                                                                                                                                              |
 
-Defaults: `publicRead: true`, `publicAssets: false`, `openSubmissions: false`. So a public universe shows its canon to any key, keeps models and audio for people you let in, and only takes submissions from your team and the wallets you grant.
+Defaults: `publicRead: true`, `publicAssets: false`, `openSubmissions: false`. So a public universe shows its canon to any key, keeps models and audio for people you let in, and only takes submissions from your team and the accounts you grant.
 
 ## Data
 
-| Collection                                                 | Holds                                                                                                                                                               |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `universeApiGrants`                                        | One doc per universe and wallet, id `<universeId>__<wallet>`. Status `pending`, `active`, or `revoked`.                                                             |
-| `universeApiSubmissions`                                   | Submissions and their review outcome. `metadataJson` holds `metadata` as text. Ids starting `idem_` came with an Idempotency-Key (sha256 of universe, wallet, key). |
-| `universeApiTermsAcceptances`                              | One doc per universe, wallet, and termsId. A full copy of the accepted terms, the key used, and the time.                                                           |
-| `universeApiOffers`                                        | License offers: price, length, payout address, terms.                                                                                                               |
-| `universeApiRoyaltyReports`                                | Royalty reports and their verified payments.                                                                                                                        |
-| `contentDeals` (`offerKind: "universe_api"`)               | Licenses bought from offers, each with a frozen copy of its terms. Only these count as a universe license.                                                          |
-| `universeApiWebhooks`                                      | Webhook endpoints: url, events, audience, a nonce the secret is derived from, last delivery. No secrets.                                                            |
-| `universeApiSandboxSubmissions`, `…Licenses`, `…Royalties` | Sandbox records, each with an `expiresAt` 7 days out. Set a Firestore TTL policy on that field to clean them up.                                                    |
-| `universeApiUploadQuota`                                   | Bytes uploaded per wallet per UTC day.                                                                                                                              |
-| `cinematicUniverses.gameApi`                               | The owner's settings, including `publicTerms`.                                                                                                                      |
+| Collection                                                 | Holds                                                                                                                                                                |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `universeApiGrants`                                        | One doc per universe and account, id `<universeId>__<wallet>`. Status `pending`, `active`, or `revoked`.                                                             |
+| `universeApiSubmissions`                                   | Submissions and their review outcome. `metadataJson` holds `metadata` as text. Ids starting `idem_` came with an Idempotency-Key (sha256 of universe, account, key). |
+| `universeApiTermsAcceptances`                              | One doc per universe, account, and termsId. A full copy of the accepted terms, the key used, and the time.                                                           |
+| `universeApiOffers`                                        | License offers: length and terms.                                                                                                                                    |
+| `universeApiRoyaltyReports`                                | Past royalty reports.                                                                                                                                                |
+| `contentDeals` (`offerKind: "universe_api"`)               | Licenses taken from offers, each with a frozen copy of its terms. Only these count as a universe license.                                                            |
+| `universeApiWebhooks`                                      | Webhook endpoints: url, events, audience, a nonce the secret is derived from, last delivery. No secrets.                                                             |
+| `universeApiSandboxSubmissions`, `…Licenses`, `…Royalties` | Sandbox records, each with an `expiresAt` 7 days out. Set a Firestore TTL policy on that field to clean them up.                                                     |
+| `universeApiUploadQuota`                                   | Bytes uploaded per account per UTC day.                                                                                                                              |
+| `cinematicUniverses.gameApi`                               | The owner's settings, including `publicTerms`.                                                                                                                       |
 
 Access also reads `universeTeamMembers` and `contentDeals`. The code is in `apps/server/src/services/universe-api/`, the router in `apps/server/src/routers/universeApi/`, and the REST mirror in `apps/server/src/routes/universe-api.ts`.

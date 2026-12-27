@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { protectedProcedure, requirePermission, router } from '../../lib/trpc';
 import { assertUniverseReadable } from '../../lib/universe-access';
 import { db } from '../../lib/firebase';
-import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { isUniverseCollaborator } from '../../lib/universe-admin';
 import { isShowrunnerEnabled } from '../../services/platformConfig';
 import {
   findPlotHoles,

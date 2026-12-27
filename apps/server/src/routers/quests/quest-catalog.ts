@@ -38,11 +38,11 @@ export const QUESTS: QuestDefinition[] = [
   {
     id: 'first_connect',
     category: 'onboarding',
-    title: 'Connect Your Wallet',
-    description: 'Connect a wallet to the platform',
+    title: 'Welcome to LOAR',
+    description: 'Sign in for the first time',
     loarReward: 50,
     targetCount: 1,
-    icon: 'wallet',
+    icon: 'user',
     repeatable: false,
   },
   {
@@ -339,18 +339,6 @@ export const QUESTS: QuestDefinition[] = [
     repeatable: false,
     cta: { label: 'New listing', href: '/sell/new' },
   },
-  {
-    id: 'mint_nft',
-    category: 'feature_tour',
-    track: 'market',
-    title: 'On-Chain Creator',
-    description: 'Mint your first content NFT',
-    loarReward: 150,
-    targetCount: 1,
-    icon: 'diamond',
-    repeatable: false,
-    cta: { label: 'My works', href: '/my-works' },
-  },
 
   // ── Feature Tour: finale ────────────────────────────────────────
   {
@@ -411,7 +399,7 @@ export const QUESTS: QuestDefinition[] = [
     icon: 'vote',
     repeatable: true,
     repeatCooldownHours: 24,
-    cta: { label: 'Governance', href: '/governance' },
+    cta: { label: 'Find a universe', href: '/discover' },
   },
 
   // ── Social ──────────────────────────────────────────────────────
@@ -419,7 +407,7 @@ export const QUESTS: QuestDefinition[] = [
     id: 'invite_friend',
     category: 'social',
     title: 'Bring a Friend',
-    description: 'Invite a friend who connects their wallet',
+    description: 'Invite a friend who signs up',
     loarReward: 100,
     targetCount: 1,
     icon: 'users',

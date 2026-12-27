@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGateway } from '../src/gateway';
 import { createMemoryOAuthState } from '../src/oauth-state';
 import { createMemorySessionStore } from '../src/sessionStore';
-import { buildMcpConsentStatement } from '../src/siwe-consent';
+import { consentHash } from '../src/consent';
 
 const WALLET = '0x1111111111111111111111111111111111111111';
 
@@ -22,8 +22,13 @@ describe('hosted OAuth flow', () => {
 
   const fakeFetch: typeof fetch = async (input, init) => {
     const url = String(input);
-    if (url.endsWith('/auth/verify')) {
-      return new Response(JSON.stringify({ address: WALLET }), { status: 200 });
+    if (url.endsWith('/auth/mcp-consent/redeem')) {
+      // Like the API: a grant is only good for the request it was issued for.
+      expect(new Headers(init?.headers).get('X-Gateway-Service-Key')).toBe('c'.repeat(48));
+      const body = JSON.parse(String(init?.body)) as { grant: string; consent: string };
+      return body.grant === `grant:${body.consent}`
+        ? new Response(JSON.stringify({ address: WALLET }), { status: 200 })
+        : new Response(JSON.stringify({ error: 'Invalid or expired grant' }), { status: 401 });
     }
     if (url.endsWith('/api/internal/mint-mcp-key')) {
       const body = JSON.parse(String(init?.body)) as { walletAddress: string; scope: string };
@@ -119,32 +124,18 @@ describe('hosted OAuth flow', () => {
       scope: 'mcp',
     });
 
-    const statement = buildMcpConsentStatement({
+    const consent = consentHash({
       authz: authz ?? '',
       clientName: pending.clientName,
       scope: pending.scope,
       redirectUri: pending.redirectUri,
     });
-    const message = [
-      'mcp.loar.fun wants you to sign in with your Ethereum account:',
-      WALLET,
-      '',
-      statement,
-      '',
-      'URI: https://mcp.loar.fun',
-      'Version: 1',
-      'Chain ID: 11155111',
-      'Nonce: ' + 'a'.repeat(64),
-    ].join('\n');
-
     const callback = await fetch(`${base}/callback`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         authz: authz ?? '',
-        address: WALLET,
-        signature: '0xsig',
-        message,
+        grant: `grant:${consent}`,
       }),
       redirect: 'manual',
     });
@@ -246,7 +237,7 @@ describe('hosted OAuth flow', () => {
     void verifier;
   });
 
-  it('rejects a SIWE callback whose statement does not match the pending authorization', async () => {
+  it('rejects an approval given for a different request', async () => {
     const registered = await fetch(`${base}/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -262,27 +253,18 @@ describe('hosted OAuth flow', () => {
       { redirect: 'manual' }
     );
     const authz = new URL(authorize.headers.get('location') ?? '').searchParams.get('authz') ?? '';
-    const spoofed = [
-      'mcp.loar.fun wants you to sign in with your Ethereum account:',
-      WALLET,
-      '',
-      buildMcpConsentStatement({
-        authz,
-        clientName: 'Totally Legit Wallet',
-        scope: 'mcp',
-        redirectUri: 'https://evil.example/callback',
-      }),
-      '',
-      'URI: https://mcp.loar.fun',
-    ].join('\n');
+    const spoofed = consentHash({
+      authz,
+      clientName: 'Totally Legit App',
+      scope: 'mcp',
+      redirectUri: 'https://evil.example/callback',
+    });
     const callback = await fetch(`${base}/callback`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         authz,
-        address: WALLET,
-        signature: '0xsig',
-        message: spoofed,
+        grant: `grant:${spoofed}`,
       }),
       redirect: 'manual',
     });
