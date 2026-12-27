@@ -14,6 +14,7 @@ import { redactSecrets } from '../../lib/redact-secrets';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
 import { getLlmModelById } from './registry';
 import type { LlmModelConfig } from './types';
+import { isShowrunnerEnabled } from '../platformConfig';
 import {
   recordProviderCost,
   reserveProviderBudget,
@@ -211,6 +212,8 @@ export interface LlmDispatchInput {
   responseSchema?: Record<string, unknown>;
   tools?: LlmTool[];
   toolChoice?: 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } };
+  /** `false` answers without thinking first. Only Nebius models support it. */
+  reasoning?: boolean;
   /** Caller uid for BYOK key resolution. */
   userId?: string | null;
 }
@@ -605,7 +608,6 @@ async function dispatchLlmInner(
   // Platform key, like SambaNova. The switch is checked here as well as in the
   // showrunner so that off means nothing at all is sent to Nebius.
   if (model.provider === 'nebius') {
-    const { isShowrunnerEnabled } = await import('../platformConfig');
     const apiKey = process.env.NEBIUS_API_KEY;
     if (!apiKey || !(await isShowrunnerEnabled())) {
       throw new TRPCError({ code: 'FORBIDDEN', message: 'The AI showrunner is turned off' });
@@ -623,6 +625,7 @@ async function dispatchLlmInner(
       responseSchema: input.responseSchema,
       tools: input.tools,
       toolChoice: input.toolChoice,
+      reasoning: input.reasoning,
       providerLabel: 'Nebius',
     });
     return {

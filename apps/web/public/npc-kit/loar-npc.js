@@ -3,7 +3,7 @@
  * character's voice, and tells you how open the mouth is each frame.
  *
  *   const npc = new LoarNpc({ relay: 'https://my-game.example/npc', characterId: 'ent_a' });
- *   const { reply, mood } = await npc.say('Who are you?');
+ *   const { reply, mood, action, suggestions, trust } = await npc.say('Who are you?');
  *
  * In your render loop, after the animation mixer has run:
  *
@@ -19,13 +19,23 @@ export class LoarNpc {
    * @param {AudioContext} [options.audioContext] share your game's
    * @param {AudioNode} [options.output] play through this, e.g. a PannerNode at the character
    * @param {boolean} [options.deviceVoice] use the player's device voice when there is no audio; default true
+   * @param {string} [options.language] language the character speaks, e.g. 'fr'
    * @param {Record<string, string>} [options.headers] e.g. your player's login token
    */
-  constructor({ relay, characterId, audioContext, output, deviceVoice = true, headers = {} }) {
+  constructor({
+    relay,
+    characterId,
+    audioContext,
+    output,
+    deviceVoice = true,
+    language,
+    headers = {},
+  }) {
     this.relay = relay.replace(/\/+$/, '');
     this.characterId = characterId;
     this.deviceVoice = deviceVoice;
     this.headers = headers;
+    this.language = language;
     this.history = [];
     this.thinking = false;
     this._ctx = audioContext ?? null;
@@ -52,7 +62,16 @@ export class LoarNpc {
    * Say something to the character. Resolves with the reply as its voice
    * starts, or null if `stop` or a newer line came first.
    */
-  async say(message) {
+  say(message) {
+    return this._talk(message);
+  }
+
+  /** Have the character speak first, when the player walks up. Same answer as `say`. */
+  greet() {
+    return this._talk(null);
+  }
+
+  async _talk(message) {
     this.unlock();
     this.stop();
     const turn = this._turn;
@@ -61,21 +80,52 @@ export class LoarNpc {
       const res = await fetch(`${this.relay}/talk`, {
         method: 'POST',
         headers: { ...this.headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ characterId: this.characterId, message, history: this.history }),
+        body: JSON.stringify({
+          characterId: this.characterId,
+          ...(message === null ? { greet: true } : { message }),
+          history: this.history,
+          language: this.language,
+        }),
       });
       const line = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(line.error ?? 'No answer');
       if (turn !== this._turn) return null;
       this.history = [
         ...this.history,
-        { who: 'visitor', text: message },
+        ...(message === null ? [] : [{ who: 'visitor', text: message }]),
         { who: 'character', text: line.reply },
       ].slice(-20);
       await this._speak(line, turn);
-      return { reply: line.reply, mood: line.mood };
+      const { reply, mood, action = null, suggestions = [], trust = null } = line;
+      return { reply, mood, action, suggestions, trust };
     } finally {
       if (turn === this._turn) this.thinking = false;
     }
+  }
+
+  /**
+   * Hear the player through the microphone and resolve with what they said, or
+   * null if nothing was. Uses the browser's own speech recognition (free, not in
+   * Firefox; Chrome sends the sound to Google). Call it from a click or key press.
+   */
+  listen() {
+    const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
+    if (!Recognition) return Promise.reject(new Error("This browser can't listen"));
+    this.unlock();
+    this.stop();
+    return new Promise((resolve, reject) => {
+      const recognition = new Recognition();
+      if (this.language && /^[a-z]{2,3}(-|$)/i.test(this.language))
+        recognition.lang = this.language;
+      let heard = null;
+      recognition.onresult = (e) => (heard = e.results[0][0].transcript.trim() || null);
+      recognition.onerror = (e) =>
+        e.error === 'no-speech' || e.error === 'aborted'
+          ? resolve(null)
+          : reject(new Error(`The microphone didn't work: ${e.error}`));
+      recognition.onend = () => resolve(heard);
+      recognition.start();
+    });
   }
 
   async _speak({ reply, audio }, turn) {
@@ -102,6 +152,7 @@ export class LoarNpc {
     }
     if (this.deviceVoice && 'speechSynthesis' in globalThis) {
       const utterance = new SpeechSynthesisUtterance(reply);
+      if (this.language && /^[a-z]{2,3}(-|$)/i.test(this.language)) utterance.lang = this.language;
       utterance.onend = utterance.onerror = () => {
         if (this._utterance === utterance) this._utterance = null;
       };

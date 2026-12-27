@@ -18,6 +18,10 @@ using UnityEngine.Networking;
 public class LoarNpc : MonoBehaviour
 {
     [Serializable] public class TextEvent : UnityEvent<string> { }
+    [Serializable] public class Arg { public string name; public string value; }
+    [Serializable] public class ChosenAction { public string name; public Arg[] args; }
+    [Serializable] public class ActionEvent : UnityEvent<ChosenAction> { }
+    [Serializable] public class ListEvent : UnityEvent<string[]> { }
 
     [Header("Your relay")]
     public string relayUrl = "http://localhost:8787";
@@ -25,6 +29,8 @@ public class LoarNpc : MonoBehaviour
     public string characterId;
     [Tooltip("Optional: your player's login token, checked by the relay's context()")]
     public string playerToken;
+    [Tooltip("Optional: language the character speaks, such as French or pt-BR")]
+    public string language;
 
     [Header("Mouth (use one)")]
     public SkinnedMeshRenderer face;
@@ -38,14 +44,18 @@ public class LoarNpc : MonoBehaviour
     public TextEvent OnLine = new TextEvent();
     [Tooltip("neutral, happy, sad, angry, afraid or surprised")]
     public TextEvent OnMood = new TextEvent();
+    [Tooltip("The character did something you offered in the relay's actions")]
+    public ActionEvent OnAction = new ActionEvent();
+    [Tooltip("What the player could say next, when the relay asks for suggestions")]
+    public ListEvent OnSuggestions = new ListEvent();
     public TextEvent OnFailed = new TextEvent();
 
     public bool Thinking { get; private set; }
 
     [Serializable] class Line { public string who; public string text; }
-    [Serializable] class Ask { public string characterId; public string message; public List<Line> history; }
+    [Serializable] class Ask { public string characterId; public string message; public bool greet; public string language; public List<Line> history; }
     [Serializable] class Sound { public string contentType; public string base64; }
-    [Serializable] class Answer { public string reply; public string mood; public Sound audio; }
+    [Serializable] class Answer { public string reply; public string mood; public ChosenAction action; public string[] suggestions; public Sound audio; }
 
     readonly List<Line> history = new List<Line>();
     readonly float[] samples = new float[512];
@@ -64,6 +74,13 @@ public class LoarNpc : MonoBehaviour
     {
         if (Thinking || string.IsNullOrWhiteSpace(message)) return;
         StartCoroutine(Talk(message.Trim()));
+    }
+
+    /// <summary>Have the character speak first, when the player walks up.</summary>
+    public void Greet()
+    {
+        if (Thinking) return;
+        StartCoroutine(Talk(null));
     }
 
     /// <summary>Forget the conversation.</summary>
@@ -85,7 +102,7 @@ public class LoarNpc : MonoBehaviour
     {
         Thinking = true;
         voice.Stop();
-        var ask = new Ask { characterId = characterId, message = message, history = history };
+        var ask = new Ask { characterId = characterId, message = message, greet = message == null, language = language, history = history };
         using (var req = new UnityWebRequest(relayUrl.TrimEnd('/') + "/talk", "POST"))
         {
             req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(ask)));
@@ -104,11 +121,14 @@ public class LoarNpc : MonoBehaviour
             }
 
             var answer = JsonUtility.FromJson<Answer>(req.downloadHandler.text);
-            history.Add(new Line { who = "visitor", text = message });
+            if (message != null) history.Add(new Line { who = "visitor", text = message });
             history.Add(new Line { who = "character", text = answer.reply });
             if (history.Count > 20) history.RemoveRange(0, history.Count - 20);
             OnMood.Invoke(answer.mood);
             OnLine.Invoke(answer.reply);
+            // JsonUtility turns null into an empty object, so look at the name.
+            if (answer.action != null && !string.IsNullOrEmpty(answer.action.name)) OnAction.Invoke(answer.action);
+            OnSuggestions.Invoke(answer.suggestions ?? new string[0]);
             if (answer.audio != null && !string.IsNullOrEmpty(answer.audio.base64))
                 yield return Play(answer.audio.base64);
         }

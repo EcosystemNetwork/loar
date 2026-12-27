@@ -21,6 +21,12 @@
  *       return player && { player: player.id, storyPoint: player.chapter,
  *                          situation: 'The player just returned her lute.' };
  *     },
+ *     // What the character can do. They choose; your game carries it out.
+ *     actions: [{ name: 'give_item', description: 'Hand over something they carry',
+ *                 args: [{ name: 'item', options: ['lute', 'key'] }] }],
+ *     onLine: async ({ player, action }) => {
+ *       if (action?.name === 'give_item') await addToInventory(player, action.args);
+ *     },
  *   });
  */
 import { createServer } from 'node:http';
@@ -38,6 +44,9 @@ const MAX_HISTORY = 20;
  * @param {string[]} options.characters the only characters players may talk to
  * @param {string} [options.storyPoint] where in the story they are; default: the latest episode
  * @param {{modelId: string, voiceId: string}} [options.voice] default: the voice picked on LOAR
+ * @param {object[] | Record<string, object[]>} [options.actions] what characters can do, for all of them or by id
+ * @param {number} [options.suggestions] also suggest 1 to 4 things the player could say
+ * @param {string} [options.language] default for players whose game sends none
  * @param {boolean} [options.speak] return audio too; default true
  * @param {string} [options.allowOrigin] web page origin allowed to call this
  * @param {number} [options.perPlayerPerMinute] default 6
@@ -54,6 +63,10 @@ export function createRelay(options) {
     characters,
     storyPoint,
     voice,
+    actions,
+    suggestions,
+    language,
+    onLine,
     speak = true,
     allowOrigin,
     perPlayerPerMinute = 6,
@@ -126,7 +139,8 @@ export function createRelay(options) {
     const characterId = body?.characterId || characters[0];
     const message = typeof body?.message === 'string' ? body.message.trim().slice(0, 1000) : '';
     if (!allowed.has(characterId)) return refuse(404, 'Unknown character');
-    if (!message) return refuse(400, 'Say something');
+    // No message: the character speaks first.
+    if (!message && body.greet !== true) return refuse(400, 'Say something');
     const history = (Array.isArray(body.history) ? body.history : [])
       .filter((l) => (l?.who === 'visitor' || l?.who === 'character') && typeof l.text === 'string')
       .slice(-MAX_HISTORY)
@@ -147,12 +161,18 @@ export function createRelay(options) {
         method: 'POST',
         headers: { ...auth, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message,
+          message: message || undefined,
           history,
           speak,
           voice,
           storyPoint: ctx.storyPoint ?? storyPoint,
           situation: ctx.situation,
+          // Only an id from your server: with one made up by the player, they
+          // could read another player's relationship.
+          playerId: ctx.player === undefined ? undefined : String(ctx.player).slice(0, 128),
+          actions: ctx.actions ?? (Array.isArray(actions) ? actions : actions?.[characterId]),
+          suggestions,
+          language: ctx.language ?? spokenIn(body.language) ?? language,
         }),
         signal: AbortSignal.timeout(300_000),
       });
@@ -167,9 +187,29 @@ export function createRelay(options) {
     }
     const line = await res.json();
     if (line.audioError) console.warn('[loar-npc] no audio:', line.audioError);
-    return json(200, { reply: line.reply, mood: line.mood, audio: line.audio ?? null });
+    const answer = {
+      reply: line.reply,
+      mood: line.mood,
+      action: line.action ?? null,
+      suggestions: line.suggestions ?? [],
+      trust: line.trust ?? null,
+    };
+    if (onLine) {
+      try {
+        await onLine({ ...answer, player: ctx.player, characterId, message });
+      } catch (err) {
+        console.error('[loar-npc] onLine failed:', err);
+        // The game must not carry out what your server didn't.
+        answer.action = null;
+      }
+    }
+    return json(200, { ...answer, audio: line.audio ?? null });
   };
 }
+
+/** A language name or code the player's game sent, if it looks like one. */
+const spokenIn = (value) =>
+  typeof value === 'string' && /^[\p{L}\p{M}\d ()-]{2,40}$/u.test(value) ? value : undefined;
 
 const PAGES = {
   '/': ['example.html', 'text/html; charset=utf-8'],
@@ -227,6 +267,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         storyPoint: env.LOAR_STORY_POINT || undefined,
         voice: modelId && voiceId ? { modelId, voiceId } : undefined,
         speak: env.LOAR_SPEAK !== '0',
+        suggestions: Number(env.LOAR_SUGGESTIONS) || undefined,
+        language: env.LOAR_LANGUAGE || undefined,
         allowOrigin: env.ALLOW_ORIGIN || undefined,
         baseUrl: env.LOAR_API_URL || undefined,
       }),

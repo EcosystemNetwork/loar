@@ -22,8 +22,15 @@ export async function askJson<T>(opts: {
   parts: string[];
   imageUrls?: string[];
   userId: string;
+  temperature?: number;
   /** Covers the model's reasoning as well as the answer. */
   maxTokens?: number;
+  /**
+   * Let the model reason before it answers. Better for reviewing canon, but it
+   * takes many seconds and can use up `maxTokens` before the answer starts, so
+   * leave it off for anything a player waits for.
+   */
+  think?: boolean;
 }): Promise<T> {
   const messages: LlmMessage[] = [
     {
@@ -47,8 +54,9 @@ export async function askJson<T>(opts: {
       userId: opts.userId,
       messages,
       jsonMode: true,
-      temperature: 0.4,
+      temperature: opts.temperature ?? 0.4,
       maxTokens: opts.maxTokens ?? 12_000,
+      reasoning: opts.think ?? true,
     });
     try {
       return opts.schema.parse(extractJson(reply.text));
