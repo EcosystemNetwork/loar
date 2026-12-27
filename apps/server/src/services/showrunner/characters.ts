@@ -149,7 +149,8 @@ export async function talkTo(opts: {
   const answer = await askJson({
     schema: replySchema,
     userId: opts.userId,
-    maxTokens: 4_000,
+    maxTokens: 2_000,
+    think: false,
     system: `You are ${name}, talking to a visitor. ${opts.message ? 'Answer the last message' : 'They have just walked up to you. Speak first,'} in one to four spoken sentences, with no stage directions. ${STAY_IN_CHARACTER}${directionFor(name, settings)}${inLanguage(opts.language)}${greeting ? `\nYour "reply" is exactly: ${JSON.stringify(greeting)}` : ''}
 ${rules.join('\n')}
 JSON shape: {${shape.join(', ')}}`,

@@ -15,7 +15,9 @@ import { canonAt, type Canon, type CanonSource, type StoryPoint } from './canon'
 import { toParts } from './parts';
 
 /** Raise when the sorting prompt changes, so old results aren't reused. */
-const VERSION = 1;
+const VERSION = 2;
+/** Lines judged per call. Calls run side by side, and small ones stay accurate. */
+const BATCH = 30;
 
 export interface CharacterView {
   character: CanonSource;
@@ -26,7 +28,10 @@ export interface CharacterView {
   known: Array<{ source: CanonSource; text: string }>;
 }
 
-const knownSchema = z.object({ known: z.array(z.tuple([z.number().int(), z.number().int()])) });
+/** Line number, reason, whether the character knows it. */
+const verdictsSchema = z.object({
+  lines: z.array(z.tuple([z.number().int(), z.string(), z.boolean()])),
+});
 
 const sentences = (text: string) =>
   text
@@ -71,29 +76,40 @@ export async function viewOf(opts: {
   let known = (await cache.get()).data()?.known as number[] | undefined;
 
   if (!known) {
-    const sorted = await askJson({
-      schema: knownSchema,
-      userId: opts.userId,
-      system: `Decide what the character "${character.title}" knows at one moment in a story: ${point.title === 'Before the first episode' ? 'before the first episode' : `right after "${point.title}"`}.
+    // A short reason before each verdict does the work of thinking first, which
+    // took up to half a minute and often ran out of room.
+    const starts = Array.from({ length: Math.ceil(lines.length / BATCH) }, (_, i) => i * BATCH);
+    const batches = await Promise.all(
+      starts.map(async (start) => {
+        const batch = lines.slice(start, start + BATCH);
+        const { lines: verdicts } = await askJson({
+          schema: verdictsSchema,
+          userId: opts.userId,
+          maxTokens: 4_000,
+          temperature: 0,
+          think: false,
+          system: `Decide what the character "${character.title}" knows at one moment in a story: ${point.title === 'Before the first episode' ? 'before the first episode' : `right after "${point.title}"`}.
 Go through the numbered lines and keep those the character knows then: who they are, how they look, their personality and past; common knowledge in their world; and events they took part in, saw, or would have heard about.
 Leave out anything that happens in LATER EVENTS or only becomes true because of them, even if it is in the character's own entry; secrets nobody has told them; and what only a narrator would know. When unsure, leave the line out.
-Answer with ranges of line numbers, first and last included.
-JSON shape: {"known": [[1, 4], [9, 9]]}`,
-      parts: [
-        ...toParts(
-          'LINES',
-          lines.map((l, i) => `${i + 1}. (${l.source.title.slice(0, 100)}) ${l.text}`)
-        ),
-        ...toParts(
-          'LATER EVENTS',
-          future.length > 0 ? future.map((s) => `${s.title}\n${s.text}`) : ['None yet.']
-        ),
-      ],
-    });
-    const keep = new Set<number>();
-    for (const [first, last] of sorted.known) {
-      for (let n = Math.max(1, first); n <= Math.min(last, lines.length); n++) keep.add(n - 1);
-    }
+Judge every line in order. For each, give its number, a reason of at most six words, and whether the character knows it.
+JSON shape: {"lines": [[1, "her own trade", true], [2, "secret, nobody told her", false]]}`,
+          parts: [
+            ...toParts(
+              'LINES',
+              batch.map((l, i) => `${start + i + 1}. (${l.source.title.slice(0, 100)}) ${l.text}`)
+            ),
+            ...toParts(
+              'LATER EVENTS',
+              future.length > 0 ? future.map((s) => `${s.title}\n${s.text}`) : ['None yet.']
+            ),
+          ],
+        });
+        return verdicts
+          .filter(([n, , knows]) => knows && n > start && n <= start + batch.length)
+          .map(([n]) => n - 1);
+      })
+    );
+    const keep = new Set(batches.flat());
     known = [...keep].sort((a, b) => a - b);
     await cache.set({ known, createdAt: new Date().toISOString() });
   }

@@ -12,7 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import net from 'net';
 
 const h = vi.hoisted(() => ({
-  calls: [] as Array<{ step: string; text: string; system: string }>,
+  calls: [] as Array<{ step: string; text: string; system: string; thinks: boolean }>,
   replies: {} as Record<string, unknown[]>,
   on: true,
   spoken: [] as Array<Record<string, unknown>>,
@@ -50,6 +50,7 @@ vi.mock('../services/cost-tracker', async (original) => ({
 
 import { createAuthCaller } from './helpers';
 import { db } from '../lib/firebase';
+import { talkTo, type Canon } from '../services/showrunner';
 
 const emulatorUp = await new Promise<boolean>((resolve) => {
   const s = net.connect(8080, '127.0.0.1');
@@ -79,9 +80,11 @@ const callsFor = (step: string) => h.calls.filter((c) => c.step === step);
 const keep =
   (...wanted: string[]) =>
   (text: string) => ({
-    known: [...text.split('LATER EVENTS')[0].matchAll(/^(\d+)\. (.*)$/gm)]
-      .filter(([, , line]) => wanted.some((w) => line.includes(w)))
-      .map(([, n]) => [Number(n), Number(n)]),
+    lines: [...text.split('LATER EVENTS')[0].matchAll(/^(\d+)\. (.*)$/gm)].map(([, n, line]) => [
+      Number(n),
+      'because',
+      wanted.some((w) => line.includes(w)),
+    ]),
   });
 
 const scene = (n: string, facts: string[] = []) => ({
@@ -97,11 +100,11 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     const realFetch = globalThis.fetch;
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       if (!String(url).includes('nebius')) return realFetch(url, init);
-      const { messages } = JSON.parse(init!.body as string);
+      const { messages, chat_template_kwargs } = JSON.parse(init!.body as string);
       const system = messages[0].content as string;
       const step = Object.entries(STEPS).find(([k]) => system.includes(k))![1];
       const text = messages[1].content.map((p: { text?: string }) => p.text ?? '').join('\n');
-      h.calls.push({ step, text, system });
+      h.calls.push({ step, text, system, thinks: chat_template_kwargs?.enable_thinking !== false });
       const next = h.replies[step]?.shift();
       if (next === undefined) return new Response('overloaded', { status: 503 });
       const content = JSON.stringify(typeof next === 'function' ? next(text) : next);
@@ -250,6 +253,40 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     // An unknown mood is not an error, and the sorting is reused.
     expect((await ask('Again')).mood).toBe('neutral');
     expect(callsFor('know')).toHaveLength(1);
+  });
+
+  it('sorts a long canon in small batches and never waits for the model to think', async () => {
+    const facts = Array.from({ length: 70 }, (_, i) => `Fact number ${i} is public.`);
+    const source = (refId: string, title: string, entityKind: string, text: string) => ({
+      id: refId,
+      refId,
+      title,
+      entityKind,
+      text,
+      kind: 'wiki' as const,
+    });
+    const canon = {
+      universeName: 'Batches',
+      omitted: 0,
+      sources: [
+        source('batch-ada', 'Ada', 'person', 'Ada is a clockmaker.'),
+        source('batch-town', 'Town', 'place', `${facts.join(' ')} The mayor is a secret spy.`),
+      ],
+    } as unknown as Canon;
+    h.replies.know = Array.from({ length: 3 }, () => keep('Ada', 'public'));
+    h.replies.talk = [{ reply: 'Hello.', mood: 'happy' }];
+    await talkTo({
+      canon,
+      characterId: 'batch-ada',
+      userId: `batch-${Date.now()}`,
+      message: 'Hi',
+      history: [],
+    });
+    expect(callsFor('know')).toHaveLength(3);
+    const said = callsFor('talk')[0].text;
+    for (const fact of facts) expect(said).toContain(fact);
+    expect(said).not.toContain('secret spy');
+    expect(h.calls.map((c) => c.thinks)).toEqual([false, false, false, false]);
   });
 
   it('says nothing when it cannot work out what a character knows', async () => {

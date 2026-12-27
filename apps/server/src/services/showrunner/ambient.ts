@@ -30,6 +30,8 @@ export async function barksFrom(opts: Setting & { characterId: string; count: nu
   const { lines } = await askJson({
     schema: z.object({ lines: z.array(lineSchema) }),
     userId: opts.userId,
+    maxTokens: 4_000,
+    think: false,
     system: `You are ${name}. Write ${opts.count} different short lines you might say to yourself or call out while people pass by, each under 15 words, with no stage directions. ${STAY_IN_CHARACTER}${directionFor(name, settings)}${inLanguage(opts.language)}
 JSON shape: {"lines": [{"text": string, "mood": ${MOOD_SHAPE}}]}`,
     parts: [...knownParts(view), ...situationPart(opts.situation)],
@@ -65,7 +67,8 @@ export async function sceneBetween(
     const line = await askJson({
       schema: lineSchema,
       userId: opts.userId,
-      maxTokens: 4_000,
+      maxTokens: 1_000,
+      think: false,
       system: `You are ${name}, talking with ${others.join(' and ')}. Say ${i === 0 ? 'the first line' : i >= opts.count - views.length ? 'your last line, so the talk comes to a natural end' : 'your next line'}: one or two spoken sentences, with no stage directions. ${STAY_IN_CHARACTER}${directionFor(name, settings[turn])}${inLanguage(opts.language)}
 JSON shape: {"text": string, "mood": ${MOOD_SHAPE}}`,
       parts: [
