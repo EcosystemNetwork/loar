@@ -58,11 +58,17 @@ class ClientTests(unittest.TestCase):
         npc = loar.universe("sandbox")
         npc.dialogue("a/b", "Hi", story_point="start")
         npc.quests("a/b", count=2)
+        npc.scene(["a", "b"], topic="Rain")
+        npc.remember_player("a", "p/1", trust_change=5)
+        npc.forget_player("a", "p/1")
         self.assertEqual(
-            [(c["method"], c["url"].split("/sandbox")[1], json.loads(c["body"])) for c in fake.calls],
+            [(c["method"], c["url"].split("/sandbox")[1], json.loads(c["body"] or "null")) for c in fake.calls],
             [
                 ("POST", "/characters/a%2Fb/dialogue", {"message": "Hi", "storyPoint": "start"}),
                 ("POST", "/characters/a%2Fb/quests", {"count": 2}),
+                ("POST", "/scenes", {"characterIds": ["a", "b"], "topic": "Rain"}),
+                ("PATCH", "/characters/a/players/p%2F1", {"trustChange": 5}),
+                ("DELETE", "/characters/a/players/p%2F1", None),
             ],
         )
 

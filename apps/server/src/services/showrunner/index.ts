@@ -163,6 +163,10 @@ JSON shape: {"score": number, "problems": string[], "revisedPrompt": string}`,
 
 export { listBranches, nextScene } from './branches';
 export { loadCanon, storyPoints, type Canon } from './canon';
-export { questsFrom, talkTo } from './characters';
+export { barksFrom, sceneBetween } from './ambient';
+export { questsFrom, talkTo, type CharacterLine } from './characters';
+export { forgetPlayer, recallPlayer, rememberPlayer, type PlayerKey } from './players';
+export { countNpcCall, npcUsageOf } from './usage';
+export { npcSettingsInput, npcSettingsOf, saveNpcSettings, type NpcSettings } from './npcs';
 export { useQuota } from './quota';
 export { isStockVoice, storedVoice, voiceOf, voiceSchema } from './voice';

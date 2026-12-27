@@ -29,6 +29,7 @@ import { getStorageManager } from '../../services/storage';
 import { logFailedRefund } from '../../lib/refund-audit';
 import { FieldValue } from 'firebase-admin/firestore';
 import { TRPCError } from '@trpc/server';
+import { assertCanPublishCanon } from '../../lib/canon-permissions';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import { getPlatformConfig } from '../../services/platformConfig';
 import { withReservation } from '../../services/credits';
@@ -537,6 +538,14 @@ export const multilingualDubRouter = router({
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Episode not found' });
       }
       const ep = epSnap.data() as Record<string, unknown>;
+      // The job's episodeId comes from the client, so owning the job proves
+      // nothing about the episode. Same rules as `episodes.update`.
+      if (ep.creatorId !== ctx.user.uid) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not the episode creator' });
+      }
+      if (ep.isCanon && ep.universeId) {
+        await assertCanPublishCanon(ep.universeId as string, ctx.user);
+      }
       const existing = (ep.languageTracks as Array<Record<string, unknown>> | undefined) ?? [];
       const lang = data.targetLang as string;
       const next = existing.filter((t) => t.lang !== lang);

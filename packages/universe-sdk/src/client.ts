@@ -11,10 +11,17 @@ import type {
   CreateWebhookInput,
   License,
   LicenseBlock,
+  EntityRef,
   Manifest,
   ManifestEntity,
   Offer,
+  BarkList,
+  NpcBarksInput,
   NpcDialogueInput,
+  NpcPlayer,
+  NpcRememberInput,
+  NpcScene,
+  NpcSceneInput,
   NpcQuestsInput,
   NpcReply,
   NpcStatus,
@@ -271,6 +278,11 @@ export class UniverseHandle {
     return this.client.json('GET', `${this.base}/story-points`);
   }
 
+  /** Characters the universe offers to games. */
+  npcs(): Promise<EntityRef[]> {
+    return this.client.json('GET', `${this.base}/npcs`);
+  }
+
   /** Whether you can use a character as an NPC, and what is missing. */
   npcStatus(characterId: string): Promise<NpcStatus> {
     return this.client.json(
@@ -281,9 +293,10 @@ export class UniverseHandle {
 
   /**
    * What a character says back. They know only what they would know at
-   * `storyPoint`. Nothing is stored: pass `history` each time.
+   * `storyPoint`. Nothing is stored: pass `history` each time. Without a
+   * `message` they speak first.
    */
-  dialogue(characterId: string, input: NpcDialogueInput): Promise<NpcReply> {
+  dialogue(characterId: string, input: NpcDialogueInput = {}): Promise<NpcReply> {
     return this.client.json(
       'POST',
       `${this.base}/characters/${encodeURIComponent(characterId)}/dialogue`,
@@ -298,6 +311,45 @@ export class UniverseHandle {
       `${this.base}/characters/${encodeURIComponent(characterId)}/quests`,
       { json: input, minTimeoutMs: SLOW_MS }
     );
+  }
+
+  /** Short lines a character says as players pass by. Generate them ahead of play. */
+  barks(characterId: string, input: NpcBarksInput = {}): Promise<BarkList> {
+    return this.client.json(
+      'POST',
+      `${this.base}/characters/${encodeURIComponent(characterId)}/barks`,
+      { json: input, minTimeoutMs: SLOW_MS }
+    );
+  }
+
+  /** Two to four characters talking to each other. Generate it ahead of play. */
+  scene(input: NpcSceneInput): Promise<NpcScene> {
+    return this.client.json('POST', `${this.base}/scenes`, {
+      json: input,
+      minTimeoutMs: SLOW_MS,
+    });
+  }
+
+  /** What characters remember about your players. `playerId` is your own id for them. */
+  readonly players = {
+    get: (characterId: string, playerId: string): Promise<NpcPlayer> =>
+      this.client.json('GET', this.playerPath(characterId, playerId)),
+    /** Tell a character what a player did in your game. */
+    remember: (
+      characterId: string,
+      playerId: string,
+      input: NpcRememberInput
+    ): Promise<NpcPlayer> =>
+      this.client.json('PATCH', this.playerPath(characterId, playerId), { json: input }),
+    forget: (
+      characterId: string,
+      playerId: string
+    ): Promise<{ playerId: string; deleted: boolean }> =>
+      this.client.json('DELETE', this.playerPath(characterId, playerId)),
+  };
+
+  private playerPath(characterId: string, playerId: string) {
+    return `${this.base}/characters/${encodeURIComponent(characterId)}/players/${encodeURIComponent(playerId)}`;
   }
 
   /** Accept usage terms. Binding on your account: only accept what you agreed to. */

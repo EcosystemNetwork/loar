@@ -159,7 +159,7 @@ We classify every feature by what actually works end-to-end today, not what has 
 | **Cast Management**                    | Universe-wide cast member registry with reference images for character consistency across scenes                                                                                                                                                                                                                                                                 |
 | **Worldbuilding Studio**               | `/create` hub with per-kind forms (person, place, thing, faction, event, lore, species, vehicle, technology, organization). Tabbed wiki encyclopedia at `/wiki`                                                                                                                                                                                                  |
 | **Social Features**                    | Follow/unfollow, activity feed (Following + Global tabs), notification center, like system, threaded comments on episodes/universes/content                                                                                                                                                                                                                      |
-| **AI Agent System**                    | AI agent creation with budget allocation, multi-step pipelines, API key management, MCP server with 60+ tools for external AI agents                                                                                                                                                                                                                             |
+| **AI Agent System**                    | AI agent creation with budget allocation, multi-step pipelines, API key management, MCP server with 70+ tools for external AI agents                                                                                                                                                                                                                             |
 | **Hosted MCP Connector**               | Paste `https://mcp.loar.fun/mcp` into an MCP client and sign in with OAuth. Genre presets (UGC, kids' stories and others), cost estimates and creative tools. Listings and other account actions need the `mcp_privileged` scope                                                                                                                                 |
 | **Universe API**                       | REST API for game developers and artists: canon, game-ready assets, usage terms, licence offers, submissions and webhooks. TypeScript, Python and C# clients. Owner settings at `/universe/$id/api`. See [docs/universe-api.md](docs/universe-api.md)                                                                                                            |
 | **Private Creator's Room**             | Per-universe private workspace: plot notes, lore vault, draft workspace. Open to the owner and team                                                                                                                                                                                                                                                              |
@@ -242,7 +242,7 @@ These features work, but have gaps.
 | ------------------------------ | -------------------------------------- | -------------------------------------------------------------------------------------- |
 | `apps/web`                     | React 18, Vite, TanStack Router/Query  | Frontend SPA (110+ routes)                                                             |
 | `apps/server`                  | Hono, tRPC, Firebase Admin (Firestore) | API server (100+ routers, 700+ procedures)                                             |
-| `apps/mcp`                     | MCP Server                             | AI agent gateway (60+ tools for MCP-compatible agents)                                 |
+| `apps/mcp`                     | MCP Server                             | AI agent gateway (70+ tools for MCP-compatible agents)                                 |
 | `apps/mcp-gateway`             | OAuth 2.1, SSE                         | Hosted MCP gateway at `mcp.loar.fun` — bridges browser agents to per-user MCP sessions |
 | `apps/mobile`                  | Expo 52, React Native, NativeWind      | iOS + Android app                                                                      |
 | `apps/cli`                     | Node.js, TypeScript                    | Agent-native CLI (`@loar/cli`): agent sign-up, every MCP tool, own-GPU worker          |
@@ -554,7 +554,7 @@ loar/
 ├── apps/
 │   ├── web/             # React 18 SPA (Vite + TanStack Router, 110+ routes)
 │   ├── server/          # Hono + tRPC API (100+ routers, 700+ procedures)
-│   ├── mcp/             # MCP server — AI agent gateway (60+ tools)
+│   ├── mcp/             # MCP server — AI agent gateway (70+ tools)
 │   ├── mcp-gateway/     # Hosted OAuth 2.1 MCP gateway (mcp.loar.fun)
 │   ├── mobile/          # Expo 52 / React Native (iOS + Android)
 │   ├── cli/             # Agent-native CLI (@loar/cli)

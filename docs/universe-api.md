@@ -117,33 +117,39 @@ If you build with an AI agent, have it show you the summary and accept only what
 
 ## REST endpoints
 
-| Method   | Path                                                 | Scope               |
-| -------- | ---------------------------------------------------- | ------------------- |
-| `GET`    | `/v1/universes/:id`                                  | `universes.read`    |
-| `GET`    | `/v1/universes/:id/manifest`                         | `universes.read`    |
-| `GET`    | `/v1/universes/:id/production`                       | `universes.read`    |
-| `GET`    | `/v1/universes/:id/entities/:entityId`               | `universes.read`    |
-| `GET`    | `/v1/universes/:id/story-points`                     | `universes.read`    |
-| `GET`    | `/v1/universes/:id/characters/:characterId/npc`      | `universes.read`    |
-| `POST`   | `/v1/universes/:id/characters/:characterId/dialogue` | `universes.read`    |
-| `POST`   | `/v1/universes/:id/characters/:characterId/quests`   | `universes.read`    |
-| `POST`   | `/v1/universes/:id/terms/accept`                     | `universes.read`    |
-| `GET`    | `/v1/universes/:id/offers`                           | `universes.read`    |
-| `POST`   | `/v1/universes/:id/licenses`                         | `universes.license` |
-| `GET`    | `/v1/universes/:id/licenses`                         | `universes.read`    |
-| `POST`   | `/v1/universes/:id/royalties`                        | `universes.license` |
-| `GET`    | `/v1/universes/:id/royalties`                        | `universes.read`    |
-| `POST`   | `/v1/universes/:id/access-requests`                  | `universes.submit`  |
-| `GET`    | `/v1/universes/:id/submissions`                      | `universes.submit`  |
-| `POST`   | `/v1/universes/:id/submissions`                      | `universes.submit`  |
-| `GET`    | `/v1/universes/:id/submissions/:subId`               | `universes.submit`  |
-| `DELETE` | `/v1/universes/:id/submissions/:subId`               | `universes.submit`  |
-| `POST`   | `/v1/universes/:id/uploads?filename=`                | `universes.submit`  |
-| `GET`    | `/v1/universes/:id/webhooks`                         | `universes.read`    |
-| `POST`   | `/v1/universes/:id/webhooks`                         | `universes.read`    |
-| `PATCH`  | `/v1/universes/:id/webhooks/:hookId`                 | `universes.read`    |
-| `DELETE` | `/v1/universes/:id/webhooks/:hookId`                 | `universes.read`    |
-| `POST`   | `/v1/universes/:id/webhooks/:hookId/test`            | `universes.read`    |
+| Method   | Path                                                          | Scope               |
+| -------- | ------------------------------------------------------------- | ------------------- |
+| `GET`    | `/v1/universes/:id`                                           | `universes.read`    |
+| `GET`    | `/v1/universes/:id/manifest`                                  | `universes.read`    |
+| `GET`    | `/v1/universes/:id/production`                                | `universes.read`    |
+| `GET`    | `/v1/universes/:id/entities/:entityId`                        | `universes.read`    |
+| `GET`    | `/v1/universes/:id/story-points`                              | `universes.read`    |
+| `GET`    | `/v1/universes/:id/npcs`                                      | `universes.read`    |
+| `GET`    | `/v1/universes/:id/characters/:characterId/npc`               | `universes.read`    |
+| `POST`   | `/v1/universes/:id/characters/:characterId/dialogue`          | `universes.read`    |
+| `POST`   | `/v1/universes/:id/characters/:characterId/quests`            | `universes.read`    |
+| `POST`   | `/v1/universes/:id/characters/:characterId/barks`             | `universes.read`    |
+| `POST`   | `/v1/universes/:id/scenes`                                    | `universes.read`    |
+| `GET`    | `/v1/universes/:id/characters/:characterId/players/:playerId` | `universes.read`    |
+| `PATCH`  | `/v1/universes/:id/characters/:characterId/players/:playerId` | `universes.read`    |
+| `DELETE` | `/v1/universes/:id/characters/:characterId/players/:playerId` | `universes.read`    |
+| `POST`   | `/v1/universes/:id/terms/accept`                              | `universes.read`    |
+| `GET`    | `/v1/universes/:id/offers`                                    | `universes.read`    |
+| `POST`   | `/v1/universes/:id/licenses`                                  | `universes.license` |
+| `GET`    | `/v1/universes/:id/licenses`                                  | `universes.read`    |
+| `POST`   | `/v1/universes/:id/royalties`                                 | `universes.license` |
+| `GET`    | `/v1/universes/:id/royalties`                                 | `universes.read`    |
+| `POST`   | `/v1/universes/:id/access-requests`                           | `universes.submit`  |
+| `GET`    | `/v1/universes/:id/submissions`                               | `universes.submit`  |
+| `POST`   | `/v1/universes/:id/submissions`                               | `universes.submit`  |
+| `GET`    | `/v1/universes/:id/submissions/:subId`                        | `universes.submit`  |
+| `DELETE` | `/v1/universes/:id/submissions/:subId`                        | `universes.submit`  |
+| `POST`   | `/v1/universes/:id/uploads?filename=`                         | `universes.submit`  |
+| `GET`    | `/v1/universes/:id/webhooks`                                  | `universes.read`    |
+| `POST`   | `/v1/universes/:id/webhooks`                                  | `universes.read`    |
+| `PATCH`  | `/v1/universes/:id/webhooks/:hookId`                          | `universes.read`    |
+| `DELETE` | `/v1/universes/:id/webhooks/:hookId`                          | `universes.read`    |
+| `POST`   | `/v1/universes/:id/webhooks/:hookId/test`                     | `universes.read`    |
 
 Errors come back as `{"error":{"code":"FORBIDDEN","reason":"MISSING_SCOPE","message":"..."}}` with the matching HTTP status. `code` is always there. `reason` is there when one specific rule failed; branch on it, not on `message`:
 
@@ -159,12 +165,13 @@ Errors come back as `{"error":{"code":"FORBIDDEN","reason":"MISSING_SCOPE","mess
 | `IDEMPOTENCY_KEY_REUSED` | 409    | This `Idempotency-Key` was used for a different body.                                                   |
 | `METADATA_TOO_LARGE`     | 413    | `metadata` is over 16KB.                                                                                |
 | `NPC_UNAVAILABLE`        | 412    | Dialogue and quests are not turned on for this server.                                                  |
+| `NPC_NOT_OFFERED`        | 403    | The universe's team has not turned this character on for games.                                         |
 | `NO_ASSET_ACCESS`        | 403    | Your account may read this universe but not use its characters. Ask the owner, or take a license offer. |
 | `TERMS_NOT_ACCEPTED`     | 403    | Accept the current usage terms first.                                                                   |
 
 Each key gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE).
 
-Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `production`, `entity`, `storyPoints`, `npcStatus`, `npcDialogue`, `npcQuests`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
+Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `production`, `entity`, `storyPoints`, `npcs`, `npcStatus`, `npcDialogue`, `npcQuests`, `npcBarks`, `npcScene`, `npcPlayer`, `npcRemember`, `npcForget`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
 
 ## The manifest
 
@@ -355,7 +362,7 @@ It returns `{ universeId, version, generatedAt, summary, entities[], truncated }
 
 Characters (`kind: "person"`) can talk to players and hand out quests that fit the universe's canon. Both are written by AI, and both work in the sandbox with fixed replies.
 
-A talking character is the owner's IP, so the same rule applies as for models and audio: you need [asset access](#who-can-see-what), and you must have accepted the [usage terms](#usage-terms). `GET …/characters/:characterId/npc` tells you whether a character is ready for you: `{ character, ready, blockers[], voice, storyPoints[] }`.
+A talking character is the owner's IP, so the same rule applies as for models and audio: you need [asset access](#who-can-see-what), and you must have accepted the [usage terms](#usage-terms). The universe's team also chooses which characters games may use: `GET /v1/universes/:id/npcs` lists them as `{ id, name }`. `GET …/characters/:characterId/npc` tells you whether a character is ready for you: `{ character, ready, blockers[], voice, greeting, storyPoints[] }`.
 
 ```
 GET  /v1/universes/:id/story-points
@@ -368,11 +375,40 @@ POST /v1/universes/:id/characters/:characterId/quests
 
 - **`storyPoint`** places the character in time: `start`, or the id of the episode that has just happened. They know nothing later, and nothing nobody told them. The default is the latest episode. Because wiki entries carry no dates, AI sorts what each character knows, so read a few conversations before you rely on it to guard a twist.
 - **`situation`** is what has happened in your game. The character treats it as true, so set it from your game's state, not from player input.
-- **Dialogue** returns `{ reply, mood, character, storyPoint, audio, audioError }`. LOAR stores no conversation: send `history` (up to 30 lines) each time. `mood` is `neutral`, `happy`, `sad`, `angry`, `afraid` or `surprised`, for picking an animation.
+- **Speaking first.** Leave out `message` when a player walks up, and the character greets them: with the team's own greeting if there is one, otherwise with a line written on the spot.
+- **Actions.** Send `actions`, what the character can do in your game right now, and they may choose one: `[{"name": "give_item", "description": "Hand over something they carry", "args": [{"name": "item", "options": ["lute", "key"]}]}]`. The answer's `action` is `{ name, args: [{ name, value }] }` or `null`. It is always one you offered, with every argument filled in and any `options` respected. A player can still talk a character into things, so let your server decide whether it happens.
+- **Memory and trust.** Send `playerId` and the character remembers that player from one session to the next, and trusts them more or less (`trust`, 0 to 100, starting at 50). One exchange moves it by at most 10. Use an id of your own, never a name or an email address, and a separate one for each save game: a player who goes back in the story would otherwise meet a character who remembers later events. Players belong to your account; other developers can't see them. `PATCH …/characters/:characterId/players/:playerId` with `{ facts, trustChange }` tells a character what the player did in your game, `GET` shows what they remember, and `DELETE` erases it.
+- **Suggestions.** Send `"suggestions": 3` for things the player could say next, for a dialogue wheel or a controller.
+- **Language.** Send `"language": "French"` (or a code such as `pt-BR`) to have everything spoken in it. This also works for quests, barks and scenes.
+- **Dialogue** returns `{ reply, mood, character, storyPoint, action, suggestions, trust, audio, audioError }`. LOAR stores no conversation: send `history` (up to 30 lines) each time. `mood` is `neutral`, `happy`, `sad`, `angry`, `afraid` or `surprised`, for picking an animation.
 - **Audio.** Send `"speak": true` to get the reply spoken as well: `audio` is `{ contentType, base64 }`, an MP3. It uses the voice the universe's team picked for the character, or a stock voice you pass as `"voice": {"modelId": "...", "voiceId": "..."}` (ids from the tRPC query `tts.listModels`). It is paid by your account: your own key for that voice provider, or your credits. The API key also needs the `generation.audio` scope. If the voice fails you still get the text, with the cause in `audioError`. The sandbox has no audio.
 - **Quests** return `{ giver, storyPoint, quests[], rejected }`. Each quest has spoken lines, objectives and `canonBasis`, the canon passages it grows out of, word for word. An objective's `target` is a real entity from the manifest, or `null` when it has no named target. Quests that contradict canon are dropped and counted in `rejected`, so you may get fewer than you asked for.
 
-The first call for a character at a story point is the slowest, and quests can take minutes. Generate quests ahead of play and review them before you ship. Limits are 300 lines of dialogue and 40 quest calls an hour per account, on top of the 20 writes a minute per key. Call from your own server: never put the key in a game.
+### Lines written ahead of play
+
+```
+POST /v1/universes/:id/characters/:characterId/barks   {"count": 10, "situation": "It is raining."}
+POST /v1/universes/:id/scenes                          {"characterIds": ["ent_a", "ent_b"], "topic": "The missing lute", "count": 6}
+```
+
+- **Barks** are up to 20 short lines a character mutters or calls out as players pass: `lines: [{ text, mood }]`.
+- **Scenes** are two to four characters talking to each other, up to 10 lines: `lines: [{ character, text, mood }]`. Each line is written from what its speaker knows, so nobody gives away a secret only another character knows.
+
+Generate both once, read them, and ship them with your game. Playing them again needs no AI call, which is how to keep a busy game under the limits.
+
+### Limits
+
+The first call for a character at a story point is the slowest, and quests can take minutes. Generate quests ahead of play and review them before you ship. Limits are 300 lines of dialogue, 40 quest calls, and 40 barks and scenes together an hour per account, on top of the 20 writes a minute per key. Call from your own server: never put the key in a game.
+
+### Setting up your own characters
+
+If you're on the universe's team, open **Talk to characters & branch** in your universe's sidebar, then the **NPC settings** tab. For each character you choose:
+
+- **Whether games can use them.** Off until you turn it on. It applies to everyone who has access to your universe's assets and has accepted your terms.
+- **How they speak**, a greeting, and a voice.
+- **Off-limits topics.** Only your team can see the list, because a topic can be a spoiler itself. The AI is told to avoid them, but it can slip, so test the character in the chat next to the settings.
+
+These settings apply on LOAR's own chat page as well as in games. Over tRPC they are `showrunner.npcSettings`, `showrunner.setNpc` and `showrunner.setVoice` (changes need the `entities.update` scope).
 
 ## Put a character in your game
 
@@ -383,6 +419,7 @@ An API key must never be inside a shipped game. The NPC kit puts a small relay b
 | [loar-npc-relay.mjs](https://loar.fun/npc-kit/loar-npc-relay.mjs) | On your server. Node 18+, no dependencies.                                                             |
 | [loar-npc.js](https://loar.fun/npc-kit/loar-npc.js)               | In a web game. Plays the voice and drives the mouth; has a helper for three.js.                        |
 | [LoarNpc.cs](https://loar.fun/npc-kit/LoarNpc.cs)                 | On a character in Unity, next to an `AudioSource`.                                                     |
+| [loar_npc.gd](https://loar.fun/npc-kit/loar_npc.gd)               | In Godot 4, as a node under the character.                                                             |
 | [example.html](https://loar.fun/npc-kit/example.html)             | Next to the relay: a page where you talk to the character. Open it through the relay, not on loar.fun. |
 
 1. Check the character with `GET …/characters/:characterId/npc` and clear any `blockers`.
@@ -403,14 +440,21 @@ An API key must never be inside a shipped game. The NPC kit puts a small relay b
    import { LoarNpc, mouthOf } from './loar-npc.js';
    const npc = new LoarNpc({ relay: 'https://my-game.example/npc', characterId: 'ent_ari' });
    const mouth = mouthOf(model);
-   const { reply, mood } = await npc.say('Who are you?'); // from a click or key press
+   await npc.greet(); // they speak first; call it from a click or key press
+   const { reply, mood } = await npc.say('Who are you?');
    // each frame, after mixer.update(dt):
    mouth(npc.level());
    ```
 
-   In Unity, add `LoarNpc` to the character, set `relayUrl` and `characterId`, choose the mouth blend shape or jaw bone, call `Say(text)`, and connect `OnLine` to subtitles and `OnMood` to your Animator.
+   In Unity, add `LoarNpc` to the character, set `relayUrl` and `characterId`, choose the mouth blend shape or jaw bone, call `Greet()` when the player walks up and `Say(text)` after that, and connect `OnLine` to subtitles and `OnMood` to your Animator.
 
-For a real game, import `createRelay` and pass `context`. It checks the player's login and takes the story point from their saved progress. Never let the game client send the story point: a player could jump ahead and hear spoilers.
+   In Godot, add `loar_npc.gd` as a node under the character, set `relay_url`, `character_id` and `voice_player`, call `greet()` and `say(text)`, and connect the `line`, `mood_changed`, `action` and `suggested` signals.
+
+   To let players talk through the microphone in a web game: `const words = await npc.listen(); if (words) await npc.say(words);`. It uses the browser's own speech recognition, which Firefox doesn't have and which in Chrome sends the sound to Google.
+
+For a real game, import `createRelay` and pass `context`. It checks the player's login and takes the story point from their saved progress. The `player` id it returns also gives the character a memory of that player. Pass `actions` to let characters act, and do anything valuable, such as adding an item to an inventory, in `onLine`: it runs on your server with the player and the chosen action, and if it fails the game isn't told to carry the action out.
+
+Never let the game client send the story point: a player could jump ahead and hear spoilers.
 
 The limits above are per LOAR account, not per player, so 300 lines an hour is shared by everyone playing.
 
@@ -422,7 +466,7 @@ Connect LOAR's MCP server, then ask for "Ari from universe 0x… as a talking NP
 claude mcp add --transport http loar https://mcp.loar.fun/mcp
 ```
 
-`loar_npc_setup` says what is missing and returns the model, story points, files and steps for your engine. `loar_npc_talk`, `loar_npc_quests` and `loar_npc_voices` let the assistant try the character first, and `loar_npc_set_voice` picks its voice if you run the universe. `loar_universe_manifest` brings the rest of the world: models, rigs, animations and lore.
+`loar_npc_list` shows the characters you can use. `loar_npc_setup` says what is missing and returns the model, story points, files and steps for your engine. `loar_npc_talk`, `loar_npc_quests` and `loar_npc_voices` let the assistant try the character first, `loar_npc_barks` and `loar_npc_scene` write lines to ship with the game, and `loar_npc_configure` and `loar_npc_set_voice` set it up if you run the universe. `loar_universe_manifest` brings the rest of the world: models, rigs, animations and lore.
 
 ## Submitting work
 

@@ -435,7 +435,7 @@ export type NpcStatus = {
   /** Dialogue and quests will work for you now */
   ready: boolean;
   blockers: Array<{
-    reason: 'NPC_UNAVAILABLE' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED';
+    reason: 'NPC_UNAVAILABLE' | 'NPC_NOT_OFFERED' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED';
     message: string;
   }>;
   /** The voice the universe's team picked, used by `speak` */
@@ -443,6 +443,8 @@ export type NpcStatus = {
     modelId: string;
     voiceId: string;
   } | null;
+  /** What they say first, if the team wrote something */
+  greeting: string | null;
   storyPoints: Array<StoryPoint>;
 };
 
@@ -451,6 +453,18 @@ export type NpcReply = {
   mood: 'neutral' | 'happy' | 'sad' | 'angry' | 'afraid' | 'surprised';
   character: EntityRef;
   storyPoint: StoryPoint;
+  /** One of the actions you offered, which your game should now carry out */
+  action: {
+    name: string;
+    args: Array<{
+      name: string;
+      value: string;
+    }>;
+  } | null;
+  /** What the player could say next, if you asked */
+  suggestions: Array<string>;
+  /** How much they trust this player, 0 to 100. Null without `playerId`. */
+  trust: number | null;
   /** The spoken reply, when you asked for it with `speak` */
   audio: {
     contentType: string;
@@ -488,12 +502,44 @@ export type QuestList = {
   rejected: number;
 };
 
+export type NpcLine = {
+  text: string;
+  mood: 'neutral' | 'happy' | 'sad' | 'angry' | 'afraid' | 'surprised';
+};
+
+export type BarkList = {
+  character: EntityRef;
+  storyPoint: StoryPoint;
+  /** May be fewer than asked for */
+  lines: Array<NpcLine>;
+};
+
+export type NpcScene = {
+  storyPoint: StoryPoint;
+  lines: Array<{
+    character: EntityRef;
+    text: string;
+    mood: 'neutral' | 'happy' | 'sad' | 'angry' | 'afraid' | 'surprised';
+  }>;
+};
+
+export type NpcPlayer = {
+  playerId: string;
+  /** 0 hostile, 50 neutral, 100 devoted */
+  trust: number;
+  /** What they remember, oldest first (last 30) */
+  facts: Array<string>;
+  /** How many times they have spoken to this player */
+  lines: number;
+  updatedAt: string | null;
+};
+
 export type Error = {
   error: {
     /** tRPC error code, e.g. FORBIDDEN, NOT_FOUND, CONFLICT */
     code: string;
     /** Which rule failed, when there is a specific one. Branch on this, not on message. */
-    reason?: 'MISSING_SCOPE' | 'NO_SUBMIT_ACCESS' | 'ENTITY_NOT_FOUND' | 'URL_NOT_FETCHABLE' | 'FILE_TOO_LARGE' | 'UNSUPPORTED_FORMAT' | 'TOO_MANY_PENDING' | 'IDEMPOTENCY_KEY_REUSED' | 'METADATA_TOO_LARGE' | 'NPC_UNAVAILABLE' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED';
+    reason?: 'MISSING_SCOPE' | 'NO_SUBMIT_ACCESS' | 'ENTITY_NOT_FOUND' | 'URL_NOT_FETCHABLE' | 'FILE_TOO_LARGE' | 'UNSUPPORTED_FORMAT' | 'TOO_MANY_PENDING' | 'IDEMPOTENCY_KEY_REUSED' | 'METADATA_TOO_LARGE' | 'NPC_UNAVAILABLE' | 'NPC_NOT_OFFERED' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED';
     message: string;
     /** Validation problems, if any */
     issues?: Array<unknown>;
@@ -506,8 +552,10 @@ export type NpcDialogueInput = {
   storyPoint?: string;
   /** What has happened in your game that this character knows about */
   situation?: string;
-  /** What the player says */
-  message: string;
+  /** Language to speak, such as `French` or `pt-BR`. Default: the language of the canon. */
+  language?: string;
+  /** What the player says. Leave it out to have the character speak first: the team's greeting, or one written on the spot. */
+  message?: string;
   /** Earlier lines, oldest first. The player is `visitor`. */
   history?: Array<{
     who: 'visitor' | 'character';
@@ -520,6 +568,22 @@ export type NpcDialogueInput = {
     modelId: string;
     voiceId: string;
   };
+  /** Your own id for this player and save game, not a name or an email address. The character then remembers them and trusts them more or less over time. */
+  playerId?: string;
+  /** What the character can do in your game now. They may choose one. */
+  actions?: Array<{
+    name: string;
+    /** What it does, and when it is right */
+    description: string;
+    args?: Array<{
+      name: string;
+      description?: string;
+      /** The only values allowed, such as the items they carry */
+      options?: Array<string>;
+    }>;
+  }>;
+  /** Also suggest this many things the player could say next */
+  suggestions?: number;
 };
 
 /** Body of POST /v1/universes/{id}/characters/{characterId}/quests. */
@@ -528,7 +592,43 @@ export type NpcQuestsInput = {
   storyPoint?: string;
   /** What has happened in your game that this character knows about */
   situation?: string;
+  /** Language to speak, such as `French` or `pt-BR`. Default: the language of the canon. */
+  language?: string;
   count?: number;
+};
+
+/** Body of POST /v1/universes/{id}/characters/{characterId}/barks. */
+export type NpcBarksInput = {
+  /** From GET /story-points. The character knows nothing later. Default: the latest. */
+  storyPoint?: string;
+  /** What has happened in your game that this character knows about */
+  situation?: string;
+  /** Language to speak, such as `French` or `pt-BR`. Default: the language of the canon. */
+  language?: string;
+  count?: number;
+};
+
+/** Body of POST /v1/universes/{id}/scenes. */
+export type NpcSceneInput = {
+  /** From GET /story-points. The character knows nothing later. Default: the latest. */
+  storyPoint?: string;
+  /** What has happened in your game that this character knows about */
+  situation?: string;
+  /** Language to speak, such as `French` or `pt-BR`. Default: the language of the canon. */
+  language?: string;
+  /** Two to four characters, in the order they speak */
+  characterIds: Array<string>;
+  /** What they talk about */
+  topic?: string;
+  /** Lines in all. Default 6. */
+  count?: number;
+};
+
+/** Body of PATCH /v1/universes/{id}/characters/{characterId}/players/{playerId}. */
+export type NpcRememberInput = {
+  /** Short facts about the player, as the character would remember them */
+  facts?: Array<string>;
+  trustChange?: number;
 };
 
 /** Body of POST /v1/universes/{id}/terms/accept. */

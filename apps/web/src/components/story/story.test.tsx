@@ -8,6 +8,9 @@ const api = vi.hoisted(() => ({
   start: vi.fn(),
   choose: vi.fn(),
   synthesize: vi.fn(),
+  setVoice: vi.fn(),
+  npcSettings: vi.fn(),
+  setNpc: vi.fn(),
 }));
 vi.mock('@/utils/trpc', () => ({
   trpcClient: {
@@ -16,14 +19,34 @@ vi.mock('@/utils/trpc', () => ({
       branches: { query: api.branches },
       startBranch: { mutate: api.start },
       choose: { mutate: api.choose },
-      setVoice: { mutate: vi.fn() },
+      setVoice: { mutate: api.setVoice },
+      npcSettings: { query: api.npcSettings },
+      npcUsage: {
+        query: async () => ({ month: '2026-12', calls: { tomas: 1200 }, developers: 2 }),
+      },
+      setNpc: { mutate: api.setNpc },
     },
-    tts: { synthesize: { mutate: api.synthesize }, listModels: { query: async () => [] } },
+    tts: {
+      synthesize: { mutate: api.synthesize },
+      listModels: {
+        query: async () => [
+          {
+            id: 'm',
+            displayName: 'M',
+            voices: [
+              { id: 'v', name: 'V' },
+              { id: 'w', name: 'W' },
+            ],
+          },
+        ],
+      },
+    },
   },
 }));
 
 import { BranchStory } from './BranchStory';
 import { CharacterChat, type Cast } from './CharacterChat';
+import { NpcSettings } from './NpcSettings';
 
 const spoken: string[] = [];
 const play = vi.fn(async () => {});
@@ -65,10 +88,16 @@ const cast: Cast = {
   universeName: 'Orion',
   storyPoints,
   characters: [
-    { id: 'mira', name: 'Mira', imageUrl: null, voice: { modelId: 'm', voiceId: 'v' } },
-    { id: 'tomas', name: 'Tomas', imageUrl: null, voice: null },
+    {
+      id: 'mira',
+      name: 'Mira',
+      imageUrl: null,
+      voice: { modelId: 'm', voiceId: 'v' },
+      greeting: '',
+    },
+    { id: 'tomas', name: 'Tomas', imageUrl: null, voice: null, greeting: 'Halt!' },
   ],
-  canSetVoices: false,
+  canEditNpcs: false,
 };
 const say = (text: string) => {
   fireEvent.change(screen.getByPlaceholderText(/Say something/), { target: { value: text } });
@@ -128,6 +157,64 @@ it('gives the message back when sending fails', async () => {
   expect(screen.getByPlaceholderText<HTMLInputElement>(/Say something/).value).toBe(
     'Long question'
   );
+});
+
+it('opens with the greeting, and drops a reply to a conversation that was left', async () => {
+  let answer = (_: { reply: string }) => {};
+  api.talk.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  show(<CharacterChat universeId="u1" cast={cast} initialCharacterId="tomas" />);
+  expect(screen.getByText('Halt!')).toBeTruthy();
+  say('Why?');
+  await waitFor(() =>
+    expect(api.talk.mock.calls[0]?.[0].history).toEqual([{ who: 'character', text: 'Halt!' }])
+  );
+  fireEvent.change(screen.getByLabelText('Character'), { target: { value: 'mira' } });
+  answer({ reply: 'Too late.' });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.queryByText('Too late.')).toBeNull();
+  expect(spoken).toEqual([]);
+});
+
+it("saves a character's NPC settings, and keeps drafts of the others", async () => {
+  const off = { enabled: false, style: '', offLimits: [], greeting: '' };
+  api.npcSettings.mockResolvedValue([
+    { characterId: 'mira', name: 'Mira', ...off, offLimits: ['Her brother'] },
+    { characterId: 'tomas', name: 'Tomas', ...off, enabled: true },
+  ]);
+  api.setNpc.mockResolvedValue(off);
+  show(<NpcSettings universeId="u1" cast={cast} />);
+  const style = async () => screen.findByLabelText<HTMLTextAreaElement>('How they speak');
+  fireEvent.change(await style(), { target: { value: 'Rhymes.' } });
+  const pick = (value: string) =>
+    fireEvent.change(screen.getByLabelText('Character to set up'), { target: { value } });
+  // How to connect a game shows only for characters that are on.
+  expect(screen.queryByText(/Connect a game/)).toBeNull();
+  pick('tomas');
+  expect((await style()).value).toBe('');
+  expect(screen.getByText('Connect a game to Tomas')).toBeTruthy();
+  expect(await screen.findByText(/Used 1,200 times/)).toBeTruthy();
+  expect(screen.getByText<HTMLButtonElement>('Save').disabled).toBe(true);
+  pick('mira');
+  expect((await style()).value).toBe('Rhymes.');
+
+  const topics = screen.getByLabelText(/Off-limits/);
+  fireEvent.change(topics, { target: { value: 'x'.repeat(201) } });
+  expect(screen.getByText<HTMLButtonElement>('Save').disabled).toBe(true);
+  fireEvent.change(topics, { target: { value: 'Her brother\n\n  The king ' } });
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByText('Save'));
+  await waitFor(() =>
+    expect(api.setNpc).toHaveBeenCalledWith({
+      universeId: 'u1',
+      characterId: 'mira',
+      enabled: true,
+      style: 'Rhymes.',
+      offLimits: ['Her brother', 'The king'],
+      greeting: '',
+    })
+  );
+  // The voice didn't change, so it isn't sent.
+  expect(api.setVoice).not.toHaveBeenCalled();
 });
 
 it('starts a branch, follows a choice and goes back', async () => {

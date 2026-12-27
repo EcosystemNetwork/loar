@@ -482,7 +482,12 @@ export const NpcStatus = z
     ready: z.boolean().describe('Dialogue and quests will work for you now'),
     blockers: z.array(
       z.object({
-        reason: z.enum(['NPC_UNAVAILABLE', 'NO_ASSET_ACCESS', 'TERMS_NOT_ACCEPTED']),
+        reason: z.enum([
+          'NPC_UNAVAILABLE',
+          'NPC_NOT_OFFERED',
+          'NO_ASSET_ACCESS',
+          'TERMS_NOT_ACCEPTED',
+        ]),
         message: z.string(),
       })
     ),
@@ -490,6 +495,7 @@ export const NpcStatus = z
       .object({ modelId: z.string(), voiceId: z.string() })
       .nullable()
       .describe("The voice the universe's team picked, used by `speak`"),
+    greeting: z.string().nullable().describe('What they say first, if the team wrote something'),
     storyPoints: z.array(StoryPoint),
   })
   .meta({ id: 'NpcStatus' });
@@ -500,6 +506,18 @@ export const NpcReply = z
     mood: z.enum(MOODS),
     character: EntityRef,
     storyPoint: StoryPoint,
+    action: z
+      .object({
+        name: z.string(),
+        args: z.array(z.object({ name: z.string(), value: z.string() })),
+      })
+      .nullable()
+      .describe('One of the actions you offered, which your game should now carry out'),
+    suggestions: z.array(z.string()).describe('What the player could say next, if you asked'),
+    trust: z
+      .number()
+      .nullable()
+      .describe('How much they trust this player, 0 to 100. Null without `playerId`.'),
     audio: z
       .object({ contentType: z.string(), base64: z.string() })
       .nullable()
@@ -539,6 +557,33 @@ export const QuestList = z
   })
   .meta({ id: 'QuestList' });
 
+const NpcLine = z.object({ text: z.string(), mood: z.enum(MOODS) }).meta({ id: 'NpcLine' });
+
+export const BarkList = z
+  .object({
+    character: EntityRef,
+    storyPoint: StoryPoint,
+    lines: z.array(NpcLine).describe('May be fewer than asked for'),
+  })
+  .meta({ id: 'BarkList' });
+
+export const NpcScene = z
+  .object({
+    storyPoint: StoryPoint,
+    lines: z.array(z.object({ character: EntityRef, text: z.string(), mood: z.enum(MOODS) })),
+  })
+  .meta({ id: 'NpcScene' });
+
+export const NpcPlayer = z
+  .object({
+    playerId: z.string(),
+    trust: z.number().describe('0 hostile, 50 neutral, 100 devoted'),
+    facts: z.array(z.string()).describe('What they remember, oldest first (last 30)'),
+    lines: z.number().int().describe('How many times they have spoken to this player'),
+    updatedAt: z.string().nullable(),
+  })
+  .meta({ id: 'NpcPlayer' });
+
 type Procedure = keyof typeof universeApiRouter._def.procedures;
 
 export interface RouteSpec {
@@ -568,6 +613,7 @@ const PATH_PARAMS: Record<string, { field: string; description: string }> = {
   id: { field: 'universeId', description: 'Universe ID or contract address' },
   entityId: { field: 'entityId', description: 'Entity ID' },
   characterId: { field: 'characterId', description: 'Entity ID of a `person`' },
+  playerId: { field: 'playerId', description: 'Your own id for a player' },
   submissionId: { field: 'submissionId', description: 'Submission ID' },
   webhookId: { field: 'webhookId', description: 'Webhook ID (whk_…)' },
 };
@@ -660,6 +706,17 @@ export const ROUTES: RouteSpec[] = [
   },
   {
     method: 'get',
+    path: '/:id/npcs',
+    operationId: 'listNpcs',
+    summary: 'Characters the universe offers to games',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    status: 200,
+    response: EntityRef,
+    array: true,
+  },
+  {
+    method: 'get',
     path: '/:id/characters/:characterId/npc',
     operationId: 'getNpcStatus',
     summary: 'Whether you can use a character as an NPC, and what is missing',
@@ -681,7 +738,7 @@ export const ROUTES: RouteSpec[] = [
     status: 200,
     response: NpcReply,
     extra: {
-      '403': 'No asset access, or the usage terms are not accepted',
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
       '412': 'NPCs are not enabled on this server',
     },
   },
@@ -698,9 +755,78 @@ export const ROUTES: RouteSpec[] = [
     status: 200,
     response: QuestList,
     extra: {
-      '403': 'No asset access, or the usage terms are not accepted',
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
       '412': 'NPCs are not enabled on this server',
     },
+  },
+  {
+    method: 'post',
+    path: '/:id/characters/:characterId/barks',
+    operationId: 'npcBarks',
+    summary: 'Short lines a character says as players pass by',
+    description:
+      'Generate them ahead of play and ship them with your game: they cost nothing to use again.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcBarks',
+    status: 200,
+    response: BarkList,
+    extra: {
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
+      '412': 'NPCs are not enabled on this server',
+    },
+  },
+  {
+    method: 'post',
+    path: '/:id/scenes',
+    operationId: 'npcScene',
+    summary: 'Characters talking to each other',
+    description:
+      'Each line is written from what its speaker knows, so nobody gives away what only another character knows. Slow (one AI call a line): generate ahead of play.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcScene',
+    status: 200,
+    response: NpcScene,
+    extra: {
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
+      '412': 'NPCs are not enabled on this server',
+    },
+  },
+  {
+    method: 'get',
+    path: '/:id/characters/:characterId/players/:playerId',
+    operationId: 'getNpcPlayer',
+    summary: 'What a character remembers about one of your players',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    status: 200,
+    response: NpcPlayer,
+  },
+  {
+    method: 'patch',
+    path: '/:id/characters/:characterId/players/:playerId',
+    operationId: 'npcRemember',
+    summary: 'Tell a character what a player did in your game',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcRemember',
+    status: 200,
+    response: NpcPlayer,
+    extra: {
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
+      '412': 'NPCs are not enabled on this server',
+    },
+  },
+  {
+    method: 'delete',
+    path: '/:id/characters/:characterId/players/:playerId',
+    operationId: 'npcForget',
+    summary: 'Delete what a character remembers about a player',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    status: 200,
+    response: z.object({ playerId: z.string(), deleted: z.boolean() }),
   },
   {
     method: 'post',
@@ -963,6 +1089,10 @@ const COMPONENTS: z.ZodType[] = [
   NpcReply,
   Quest,
   QuestList,
+  NpcLine,
+  BarkList,
+  NpcScene,
+  NpcPlayer,
   ApiError,
 ];
 
@@ -1147,9 +1277,15 @@ export type _DriftChecks = [
   Check<Same<z.infer<typeof WebhookWithSecret>, Out['createWebhook']>>,
   Check<Same<z.infer<typeof WebhookUpdated>, Out['updateWebhook']>>,
   Check<Same<z.infer<typeof StoryPoint>[], Out['storyPoints']>>,
+  Check<Same<z.infer<typeof EntityRef>[], Out['npcs']>>,
   Check<Same<z.infer<typeof NpcStatus>, Out['npcStatus']>>,
   Check<Same<z.infer<typeof NpcReply>, Out['npcDialogue']>>,
   Check<Same<z.infer<typeof QuestList>, Out['npcQuests']>>,
+  Check<Same<z.infer<typeof BarkList>, Out['npcBarks']>>,
+  Check<Same<z.infer<typeof NpcScene>, Out['npcScene']>>,
+  Check<Same<z.infer<typeof NpcPlayer>, Out['npcPlayer']>>,
+  Check<Same<z.infer<typeof NpcPlayer>, Out['npcRemember']>>,
+  Check<Same<{ playerId: string; deleted: boolean }, Out['npcForget']>>,
   Check<Same<{ id: string; deleted: boolean }, Out['deleteWebhook']>>,
   Check<Same<{ queued: boolean; eventId: string }, Out['testWebhook']>>,
 ];

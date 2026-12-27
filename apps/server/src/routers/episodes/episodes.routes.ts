@@ -33,7 +33,7 @@ import {
 } from '../generation/generation.routes';
 import { publishToGallery } from '../../lib/gallery-publish';
 import { canPublishCanon, isUniverseCollaborator, isUniverseAdmin } from '../../lib/universe-admin';
-import { hasScope } from '../../lib/apiKeys';
+import { assertCanPublishCanon } from '../../lib/canon-permissions';
 import { getPublicFeatured } from '../../services/platformConfig';
 import { approvedUniverses } from '../../services/showcase';
 import { validateAgainstLaws } from '../physics/physics.handlers';
@@ -1174,27 +1174,6 @@ export function startScriptJobResume(): void {
   setTimeout(sweep, 45_000).unref?.();
   resumeTimer = setInterval(sweep, SCRIPT_JOB_STALE_MS);
   resumeTimer.unref?.();
-}
-
-/** Throws unless the caller (and, for an API key, its scopes) may change this universe's canon. */
-async function assertCanPublishCanon(
-  universeId: string,
-  user: { uid: string; address?: string; apiKeyPermissions?: string[] }
-): Promise<void> {
-  if (!hasScope(user.apiKeyPermissions, 'universes.manage')) {
-    throw new TRPCError({
-      code: 'FORBIDDEN',
-      message: 'API key lacks required permission: universes.manage',
-    });
-  }
-  // `uid` is lowercased, which breaks case-sensitive Solana owners; prefer the wallet.
-  if (!(await canPublishCanon(universeId, user.address ?? user.uid))) {
-    throw new TRPCError({
-      code: 'FORBIDDEN',
-      message:
-        'Only the universe owner, or a team admin or moderator they added, can publish or edit canon episodes.',
-    });
-  }
 }
 
 /**

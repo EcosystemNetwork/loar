@@ -577,24 +577,84 @@ export function sandboxStoryPoints() {
   return [SANDBOX_POINT];
 }
 
+export function sandboxNpcs() {
+  return SANDBOX_ENTITIES.filter((e) => e.data.kind === 'person').map((e) => sandboxPerson(e.id));
+}
+
 export function sandboxNpcStatus(characterId: string) {
   return {
     character: sandboxPerson(characterId),
     ready: true,
     blockers: [],
     voice: null,
+    greeting: null,
     storyPoints: sandboxStoryPoints(),
   };
 }
 
 /** Fixed lines, so an integration can be built without an AI call. */
-export function sandboxDialogue(characterId: string) {
+export function sandboxDialogue(input: {
+  characterId: string;
+  playerId?: string;
+  suggestions?: number;
+  actions?: Array<{ name: string; args?: Array<{ name: string; options?: string[] }> }>;
+}) {
+  // Always the first action offered, so a game can test its side of it.
+  const offered = input.actions?.[0];
   return {
+    action: offered
+      ? {
+          name: offered.name,
+          args: (offered.args ?? []).map((a) => ({
+            name: a.name,
+            value: a.options?.[0] ?? 'example',
+          })),
+        }
+      : null,
+    suggestions: ['Who are you?', 'What happens at dusk?', 'I need work.', 'Goodbye.'].slice(
+      0,
+      input.suggestions ?? 0
+    ),
+    trust: input.playerId ? 50 : null,
     reply: 'Dusk comes early here. Stay close to the lanterns and we will get along.',
     mood: 'neutral' as const,
-    character: sandboxPerson(characterId),
+    character: sandboxPerson(input.characterId),
     storyPoint: SANDBOX_POINT,
   };
+}
+
+export function sandboxBarks(characterId: string) {
+  return {
+    character: sandboxPerson(characterId),
+    storyPoint: SANDBOX_POINT,
+    lines: [
+      { text: 'Mind the lanterns.', mood: 'neutral' as const },
+      { text: 'Dusk already?', mood: 'surprised' as const },
+      { text: 'Quiet road today. I like it.', mood: 'happy' as const },
+    ],
+  };
+}
+
+export function sandboxScene(characterIds: string[]) {
+  const people = characterIds.map(sandboxPerson);
+  return {
+    storyPoint: SANDBOX_POINT,
+    lines: ['Did you hear that?', 'Only the wind.', 'The wind does not carry a lantern.'].map(
+      (text, i) => ({ character: people[i % people.length], text, mood: 'neutral' as const })
+    ),
+  };
+}
+
+/** The sandbox remembers nobody. */
+export function sandboxPlayer({
+  characterId,
+  playerId,
+}: {
+  characterId: string;
+  playerId: string;
+}) {
+  sandboxPerson(characterId);
+  return { playerId, trust: 50, facts: [], lines: 0, updatedAt: null };
 }
 
 export function sandboxQuests(characterId: string) {

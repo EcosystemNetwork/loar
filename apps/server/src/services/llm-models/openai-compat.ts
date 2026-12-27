@@ -33,6 +33,8 @@ export interface OpenAICompatChatInput {
   skipResponseSchema?: boolean;
   tools?: LlmTool[];
   toolChoice?: 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } };
+  /** `false` turns off thinking on models served by vLLM (Nebius). */
+  reasoning?: boolean;
   /** Caller-supplied cancellation. */
   signal?: AbortSignal;
   /** Per-call timeout in ms. Default 120s. */
@@ -96,6 +98,7 @@ export async function callOpenAICompatChat(
   if (input.temperature != null) body.temperature = input.temperature;
   if (input.topP != null) body.top_p = input.topP;
   if (input.maxTokens != null) body.max_tokens = input.maxTokens;
+  if (input.reasoning === false) body.chat_template_kwargs = { enable_thinking: false };
   if (input.tools) body.tools = input.tools;
   if (input.toolChoice) body.tool_choice = input.toolChoice;
   if (!input.skipResponseSchema) {

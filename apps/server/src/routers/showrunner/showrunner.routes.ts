@@ -16,7 +16,11 @@ import {
   listBranches,
   loadCanon,
   nextScene,
+  npcSettingsInput,
+  npcSettingsOf,
+  npcUsageOf,
   reviewScript,
+  saveNpcSettings,
   storedVoice,
   storyPoints,
   talkTo,
@@ -54,6 +58,31 @@ const paidProcedure = showrunnerProcedure.use(async (opts) => {
 
 const id = z.string().min(1).max(200);
 
+/** The universe's own team. */
+const teamProcedure = viewerProcedure.use(async (opts) => {
+  const { user } = opts.ctx;
+  if (!(await isUniverseCollaborator(opts.input.universeId, user.address ?? user.uid))) {
+    throw new TRPCError({
+      code: 'FORBIDDEN',
+      message: "Only the universe's team can change its characters",
+    });
+  }
+  return opts.next();
+});
+
+/** Changes to one character, who has to be a visible person in this universe. */
+const characterProcedure = teamProcedure
+  .use(requirePermission('entities.update'))
+  .input(z.object({ characterId: id }))
+  .use(async (opts) => {
+    const { universeId, characterId } = opts.input;
+    const canon = await loadCanon(universeId);
+    if (!canon.sources.some((s) => s.refId === characterId && s.entityKind === 'person')) {
+      throw new TRPCError({ code: 'NOT_FOUND', message: 'Character not found' });
+    }
+    return opts.next();
+  });
+
 /** Characters a viewer can talk to, with the voice the creators gave them. */
 async function loadCast(universeId: string) {
   const canon = await loadCanon(universeId);
@@ -61,6 +90,7 @@ async function loadCast(universeId: string) {
   const docs = people.length
     ? await db.getAll(...people.map((p) => db.collection('entities').doc(p.refId)))
     : [];
+  const settings = await npcSettingsOf(people.map((p) => p.refId));
   return {
     universeName: canon.universeName,
     storyPoints: storyPoints(canon),
@@ -69,6 +99,8 @@ async function loadCast(universeId: string) {
       name: p.title,
       imageUrl: (docs[i].data()?.imageUrl as string | undefined) ?? null,
       voice: storedVoice(docs[i].data()),
+      /** What they say first, if the team wrote something. */
+      greeting: settings[i].greeting,
     })),
   };
 }
@@ -103,7 +135,7 @@ export const showrunnerRouter = router({
 
   cast: viewerProcedure.query(async ({ input, ctx }) => ({
     ...(await loadCast(input.universeId)),
-    canSetVoices: await isUniverseCollaborator(input.universeId, ctx.user.address ?? ctx.user.uid),
+    canEditNpcs: await isUniverseCollaborator(input.universeId, ctx.user.address ?? ctx.user.uid),
   })),
 
   /** The character answers from what they know at that point in the story. */
@@ -130,27 +162,33 @@ export const showrunnerRouter = router({
     }),
 
   /** Give a character a stock voice. Cloned voices aren't offered: they belong to people. */
-  setVoice: viewerProcedure
-    .use(requirePermission('entities.update'))
-    .input(z.object({ characterId: id, voice: voiceSchema.nullable() }))
-    .mutation(async ({ input, ctx }) => {
-      if (!(await isUniverseCollaborator(input.universeId, ctx.user.address ?? ctx.user.uid))) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: "Only the universe's team can change a character's voice",
-        });
-      }
-      const canon = await loadCanon(input.universeId);
-      if (!canon.sources.some((s) => s.refId === input.characterId && s.entityKind === 'person')) {
-        throw new TRPCError({ code: 'NOT_FOUND', message: 'Character not found' });
-      }
-      const { voice } = input;
+  setVoice: characterProcedure
+    .input(z.object({ voice: voiceSchema.nullable() }))
+    .mutation(async ({ input: { characterId, voice } }) => {
       if (voice && !isStockVoice(voice)) {
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'Unknown voice' });
       }
-      await db.collection('entities').doc(input.characterId).update({ characterVoice: voice });
+      await db.collection('entities').doc(characterId).update({ characterVoice: voice });
       return { ok: true };
     }),
+
+  /** How each character behaves as an NPC. Team only: off-limits topics can be spoilers. */
+  npcSettings: teamProcedure.query(async ({ input }) => {
+    const { sources } = await loadCanon(input.universeId);
+    const people = sources.filter((s) => s.entityKind === 'person');
+    const settings = await npcSettingsOf(people.map((p) => p.refId));
+    return people.map((p, i) => ({ characterId: p.refId, name: p.title, ...settings[i] }));
+  }),
+
+  /** How much games used the characters this month. */
+  npcUsage: teamProcedure.query(({ input }) => npcUsageOf(input.universeId)),
+
+  /** Changes only the fields given. */
+  setNpc: characterProcedure
+    .input(npcSettingsInput)
+    .mutation(({ input: { universeId: _, characterId, ...changes } }) =>
+      saveNpcSettings(characterId, changes)
+    ),
 
   // ── Branch the story ────────────────────────────────────────────────
 
