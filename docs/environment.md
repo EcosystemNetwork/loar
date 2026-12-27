@@ -142,6 +142,14 @@ Admin-only per-provider cost attribution with gross-margin gauges, daily platfor
 | `COST_DAILY_PLATFORM_CAP_USD` | server | Hard daily platform cost cap. When reached, every paid provider call fails with `CostCapExceededError` until rollover. |
 | `COST_CONTROLS_CACHE_MS`      | server | Admin-facing controls cache TTL. Admin mutations invalidate immediately. Default `30000`.                              |
 
+### AI Showrunner (Optional)
+
+Finds plot holes in a universe's canon, writes episode scripts, and checks finished shots, inside Script to Episode. Also lets viewers talk to characters and branch the story at `/story/:universeId`, and serves NPC dialogue and quests through the [Universe API](universe-api.md#npc-dialogue-and-quests). Runs on Nebius Token Factory with the platform's key. Off by default: set the key, then turn on "AI showrunner" at `/admin/ops`. Turning it off stops every call to Nebius within about 60 seconds; Script to Episode keeps working without it.
+
+| Variable         | App    | Description                                                             |
+| ---------------- | ------ | ----------------------------------------------------------------------- |
+| `NEBIUS_API_KEY` | server | Nebius Token Factory API key. The admin switch does nothing without it. |
+
 ### VLM Subsystem (Optional)
 
 Gemini-backed media-understanding pipeline (moderation, canon checks, multimodal search). See [docs/prd-vlm-subsystem.md](prd-vlm-subsystem.md). Requires `GOOGLE_API_KEY`.

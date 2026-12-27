@@ -17,6 +17,8 @@ export interface FeatureFlags {
   registrationEnabled: boolean;
   /** Hybrid credits: models without your own key can be paid for in credits. */
   creditsEnabled: boolean;
+  /** AI showrunner: script checks, talking to characters, branching stories. */
+  showrunnerEnabled: boolean;
 }
 
 const ALL_ENABLED: FeatureFlags = {
@@ -25,6 +27,7 @@ const ALL_ENABLED: FeatureFlags = {
   purchaseEnabled: true,
   registrationEnabled: true,
   creditsEnabled: false,
+  showrunnerEnabled: false,
 };
 
 export function useFeatureFlags(): FeatureFlags & { isLoading: boolean } {
@@ -44,6 +47,8 @@ export function useFeatureFlags(): FeatureFlags & { isLoading: boolean } {
     registrationEnabled: data?.registrationEnabled ?? ALL_ENABLED.registrationEnabled,
     // Fails closed: never promise credit payment until the server says it's on.
     creditsEnabled: data?.creditsEnabled ?? false,
+    // Fails closed: off unless an admin turned it on.
+    showrunnerEnabled: data?.showrunnerEnabled ?? false,
     isLoading,
   };
 }

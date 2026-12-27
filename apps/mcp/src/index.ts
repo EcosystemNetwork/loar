@@ -80,6 +80,7 @@ export const SERVER_INSTRUCTIONS = `LOAR: a cinematic universe studio. Tokenized
 - Universes and entities are also readable as resources (loar://universe/<id>, loar://entity/<id>) without spending anything.
 - For characters in 3D: loar_entity_to_3d (model), loar_rig_character or loar_make_character_puppet (rig), loar_animation_catalog then loar_animate_character (clips).
 - Game devs and artists working with someone else's universe: start with loar_universe_access, then loar_universe_manifest.
+- To make a character talk in a game: loar_npc_setup, and follow its steps. A LOAR API key never goes inside a game.
 - Swaps, payments, minting, licence purchases, accepting terms and creating API keys move money or grant rights. Do them only when the user has asked for that exact action.`;
 
 // ── Input Size Validation (defense-in-depth) ───────────────────────────

@@ -22,7 +22,15 @@ export type LlmCapability =
 
 export interface LlmModelConfig {
   id: string;
-  provider: 'openai' | 'google' | 'zai' | 'bytedance' | 'groq' | 'anthropic-via-aai' | 'sambanova';
+  provider:
+    | 'openai'
+    | 'google'
+    | 'zai'
+    | 'bytedance'
+    | 'groq'
+    | 'anthropic-via-aai'
+    | 'sambanova'
+    | 'nebius';
 
   displayName: string;
   shortDescription: string;

@@ -185,7 +185,7 @@ We classify every feature by what actually works end-to-end today, not what has 
 | **Cast Management**                    | Universe-wide cast member registry with reference images for character consistency across scenes                                                                                                                                                                                                                                                                 |
 | **Worldbuilding Studio**               | `/create` hub with per-kind forms (person, place, thing, faction, event, lore, species, vehicle, technology, organization). Tabbed wiki encyclopedia at `/wiki`                                                                                                                                                                                                  |
 | **Social Features**                    | Follow/unfollow, activity feed (Following + Global tabs), notification center, like system, threaded comments on episodes/universes/content, token-gated discussions                                                                                                                                                                                             |
-| **AI Agent System**                    | AI agent creation with budget allocation, multi-step pipelines, API key management, MCP server with 70+ tools for external AI agents                                                                                                                                                                                                                             |
+| **AI Agent System**                    | AI agent creation with budget allocation, multi-step pipelines, API key management, MCP server with 80+ tools for external AI agents                                                                                                                                                                                                                             |
 | **Hosted MCP Connector**               | Paste `https://mcp.loar.fun/mcp` into an MCP client and sign in with OAuth. Genre presets (UGC, kids' stories and others), cost estimates and creative tools. Swaps, minting and listings need the `mcp_privileged` scope                                                                                                                                        |
 | **Universe API**                       | REST API for game developers and artists: canon, game-ready assets, usage terms, licence offers, submissions and webhooks. TypeScript, Python and C# clients. Owner settings at `/universe/$id/api`. See [docs/universe-api.md](docs/universe-api.md)                                                                                                            |
 | **Private Creator's Room**             | Per-universe private workspace: plot notes, lore vault, draft workspace. Token-gated access                                                                                                                                                                                                                                                                      |
@@ -261,7 +261,7 @@ These features have working smart contracts, backend APIs, AND frontend UIs, but
               ┌─────────────────────┐  ┌──────────────────────┐
               │   API Server        │  │  Ethereum (EVM)      │
               │   Hono + tRPC       │  │  31 contracts        │
-              │   110+ routers      │  │  (proxied +          │
+              │   120+ routers      │  │  (proxied +          │
               │   900+ procedures   │  │  upgradeable)        │
               │   Port 3000         │  └──────────┬───────────┘
               │                     │             │ events
@@ -281,12 +281,12 @@ _Diagram shows the Ethereum path. Solana runs a parallel devnet stack (`apps/pro
 | App                            | Stack                                                    | Description                                                                            |
 | ------------------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `apps/web`                     | React 18, Vite, TanStack Router/Query, wagmi, Circle DCW | Frontend SPA (150+ routes)                                                             |
-| `apps/server`                  | Hono, tRPC, Firebase Admin (Firestore)                   | API server (110+ routers, 900+ procedures)                                             |
+| `apps/server`                  | Hono, tRPC, Firebase Admin (Firestore)                   | API server (120+ routers, 900+ procedures)                                             |
 | `apps/indexer`                 | Ponder v0.15, GraphQL                                    | Ethereum event indexer (37 tables)                                                     |
 | `apps/contracts`               | Foundry, Solidity ^0.8.30                                | EVM smart contracts (Ethereum Sepolia, 31 contracts)                                   |
 | `apps/programs`                | Anchor 0.31.1, Rust                                      | Solana programs — `universe` (PDA container) + `episode` (Bubblegum cNFT), devnet-live |
 | `apps/solana-indexer`          | Helius webhooks, Firestore                               | Solana event indexer for the Anchor programs + cNFT mints                              |
-| `apps/mcp`                     | MCP Server                                               | AI agent gateway (70+ tools for MCP-compatible agents)                                 |
+| `apps/mcp`                     | MCP Server                                               | AI agent gateway (80+ tools for MCP-compatible agents)                                 |
 | `apps/mcp-gateway`             | OAuth 2.1, SSE                                           | Hosted MCP gateway at `mcp.loar.fun` — bridges browser agents to per-user MCP sessions |
 | `apps/mobile`                  | Expo 52, React Native, NativeWind                        | iOS + Android app (Circle DCW auth; Android adds Solana SIWS)                          |
 | `apps/cli`                     | Node.js, TypeScript                                      | Agent-native CLI (`@loar/cli`): agent sign-up, every MCP tool, own-GPU worker          |
@@ -817,12 +817,12 @@ The main pages. The full list is in [`apps/web/src/routes`](apps/web/src/routes)
 loar/
 ├── apps/
 │   ├── web/             # React 18 SPA (Vite + TanStack Router, 150+ routes)
-│   ├── server/          # Hono + tRPC API (110+ routers, 900+ procedures)
+│   ├── server/          # Hono + tRPC API (120+ routers, 900+ procedures)
 │   ├── indexer/         # Ponder v0.15 Ethereum indexer (37 tables)
 │   ├── contracts/       # Foundry/Solidity EVM (31 contracts, upgradeable, Ethereum Sepolia)
 │   ├── programs/        # Anchor Solana programs — universe + episode (devnet)
 │   ├── solana-indexer/  # Helius-webhook Solana indexer → Firestore
-│   ├── mcp/             # MCP server — AI agent gateway (70+ tools)
+│   ├── mcp/             # MCP server — AI agent gateway (80+ tools)
 │   ├── mcp-gateway/     # Hosted OAuth 2.1 MCP gateway (mcp.loar.fun)
 │   ├── mobile/          # Expo 52 / React Native (iOS + Android, Circle DCW + Solana SIWS)
 │   ├── cli/             # Agent-native CLI (@loar/cli)
