@@ -18,7 +18,7 @@
 
 </div>
 
-<!-- readme-reviewed: 3df7b0d835c9 -->
+<!-- readme-reviewed: 1d2ca1286af3 -->
 
 > **Last updated:** December 26, 2026 | **Status:** Testnet Alpha. LOAR is a **multi-modal AI creation suite** — video, image, audio, 3D, and language models (230+ models, 14 providers) — wrapped in an on-chain ownership, governance, and revenue layer. The protocol's canonical rights/revenue layer runs on **Ethereum Sepolia** today (contracts live + verified; Mainnet wired for swaps/auth), with a parallel **Solana devnet** stack live for wallet provisioning, universe creation, and a custodial bridge (token launchpad still EVM-only). Chain details: [Smart Contracts](#smart-contracts-sepolia) · [multi-chain status](#-multi-chain-status--solana-live-base-not-yet).
 
@@ -221,6 +221,7 @@ These features have working smart contracts, backend APIs, AND frontend UIs, but
 | **Credit System**         | API: balance, tiers, purchase, spend, history. CreditStore UI with package selection. On-chain ETH + $LOAR payment verification (Ethereum Sepolia). Stripe PaymentIntent creation + server-side verification                                                                                                                                                                                | Card payments require `STRIPE_SECRET_KEY` env var. Without it, card tab is disabled                                                       |
 | **Pay-per-job Credits**   | Users with their own provider key are never charged. Users without one can run video, image, voice and editing jobs on LOAR's keys and pay in credits; failed jobs are refunded                                                                                                                                                                                                             | Off unless `CREDITS_ENABLED=true`. 3D, multilingual dubbing, lip-sync, cutdown, talking scenes and captions still need the user's own key |
 | **Script to Episode**     | Turns a script into an assembled episode with canon context, a cast picker, sound, and recovery after a restart                                                                                                                                                                                                                                                                             | Not yet run against a real video provider                                                                                                 |
+| **3D Storyboards**        | Describe a scene at `/storyboard` and get one panel per shot plus a Blender file. Renders on the creator's own GPU, LOAR's cloud worker, or an image API with the creator's own key                                                                                                                                                                                                         | Panel links are not private, and deleting a board leaves its files. No reference uploads yet. Rendering on other members' GPUs is off     |
 | **Own-GPU Generation**    | Desktop app or `loar gpu` CLI renders video, images, voice and music free on the creator's own card (8 GB and up). See [docs/own-gpu.md](docs/own-gpu.md)                                                                                                                                                                                                                                   | Renting out a GPU to other members is invite-only and off by default (`GPU_COMMUNITY_ENABLED`)                                            |
 | **Subscriptions**         | API: configure tiers, subscribe, check access. 4-tier model. SubscribeDialog: tier selection + on-chain ETH payment. `/subscriptions` management page with cancel                                                                                                                                                                                                                           | No renewal reminders or tier downgrade UI                                                                                                 |
 | **Collabs**               | Contract only (`CollabManager`). Live co-editing of wiki entities works separately                                                                                                                                                                                                                                                                                                          | The `/collabs` pages were removed; no UI for revenue-share agreements                                                                     |
@@ -291,6 +292,7 @@ _Diagram shows the Ethereum path. Solana runs a parallel devnet stack (`apps/pro
 | `apps/cli`                     | Node.js, TypeScript                                      | Agent-native CLI (`@loar/cli`): agent sign-up, every MCP tool, own-GPU worker          |
 | `apps/gpu-desktop`             | Electron, ComfyUI                                        | Renders LOAR clips on the user's own graphics card                                     |
 | `apps/voice-pipeline`          | Python, Pipecat                                          | Real-time voice for the LOAR Voice Director                                            |
+| `apps/storyboard-worker`       | Python, Blender, Modal                                   | Renders 3D storyboards for `/storyboard`                                               |
 | `packages/abis`                | Auto-generated wagmi hooks + Anchor IDL types            | Shared EVM + Solana contract bindings                                                  |
 | `packages/shared`              | TypeScript                                               | Code shared between apps                                                               |
 | `packages/universe-sdk`        | TypeScript                                               | Universe API client                                                                    |
@@ -510,6 +512,7 @@ All apps read from a single `.env` at the repo root. Copy `.env.example` and fil
 - `CREDITS_ENABLED` — Lets users without their own key pay for jobs in credits (off by default)
 - `FREE_UNIVERSE_LIMIT` — Universes a free account can create (default 3)
 - `GPU_COMMUNITY_ENABLED` — Shared-GPU trial (off by default; read [docs/shared-gpu.md](docs/shared-gpu.md) first)
+- `STORYBOARD_WORKER_URL`, `STORYBOARD_WORKER_SECRET` — 3D storyboards ([worker setup](apps/storyboard-worker/README.md); `/storyboard` is off without these)
 - `REDIS_URL` — Distributed rate limiting (in-memory if unset, fine for single-instance)
 - `PIMLICO_API_KEY` / `BICONOMY_API_KEY` — ERC-4337 paymaster (gas sponsorship)
 - `PHOTODNA_*` / `HIVE_API_KEY` — CSAM moderation (required in production)
@@ -705,6 +708,7 @@ The main pages. The full list is in [`apps/web/src/routes`](apps/web/src/routes)
 | `/universe/$id/api`          | Universe API settings for game developers and artists (owner only)        |
 | `/create`                    | Create hub (entities, characters, places, etc.)                           |
 | `/create/$kind`              | Per-kind creation form (person, place, thing, faction, event, lore, etc.) |
+| `/storyboard`                | 3D storyboards, one panel per shot                                        |
 | `/play/$universeId`          | Narrative gameplay/exploration                                            |
 
 ### Marketplace & Commerce
@@ -824,6 +828,7 @@ loar/
 │   ├── cli/             # Agent-native CLI (@loar/cli)
 │   ├── gpu-desktop/     # Desktop app for rendering on your own GPU
 │   ├── voice-pipeline/  # Real-time voice for the Voice Director (Pipecat)
+│   ├── storyboard-worker/ # Blender renderer for 3D storyboards
 │   └── event-listener/  # Firestore indexer, not deployed
 ├── packages/
 │   ├── abis/            # Generated wagmi hooks + Anchor IDL types + addresses
