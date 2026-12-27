@@ -324,8 +324,9 @@ export function useWalletAuth() {
     }
   }, [validated]);
 
-  // `address` is the account ID, saved at sign-in.
-  const address = storedAddress as `0x${string}` | undefined;
+  // `address` is the account ID, saved at sign-in. Undefined when signed out,
+  // never null: queries pass it on as an optional field and the API rejects null.
+  const address = (storedAddress ?? undefined) as `0x${string}` | undefined;
   const isConnected = validated && !!storedAddress;
   const isAuthenticated = validated && !!storedAddress;
 
