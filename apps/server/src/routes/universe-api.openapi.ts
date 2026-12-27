@@ -16,7 +16,8 @@ import { COVERED_KINDS } from '../services/universe-api/terms';
 import { WEBHOOK_EVENTS } from '../services/universe-api/webhooks';
 import { GEAR_SLOTS } from '../services/universe-api/gear';
 import { PIPELINES, PRODUCTION_STAGES, STAGE_STATUSES } from '../services/universe-api/production';
-import { MOODS, OBJECTIVE_TYPES } from '../services/showrunner/characters';
+import { OBJECTIVE_TYPES } from '../services/showrunner/characters';
+import { MOODS } from '../services/showrunner/moods';
 import { ERROR_REASONS } from '../services/universe-api/errors';
 import {
   DAILY_UPLOAD_BYTES,
