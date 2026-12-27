@@ -266,6 +266,28 @@ namespace Loar.Universe
 
         // ── Terms and access ─────────────────────────────────────────────
 
+        /// <summary>Moments a character can be placed at, in story order.</summary>
+        public Task<List<StoryPoint>> StoryPointsAsync(CancellationToken ct = default) =>
+            _c.JsonAsync<List<StoryPoint>>(HttpMethod.Get, _base + "/story-points", ct: ct);
+
+        /// <summary>Whether you can use a character as an NPC, and what is missing.</summary>
+        public Task<NpcStatus> NpcStatusAsync(string characterId, CancellationToken ct = default) =>
+            _c.JsonAsync<NpcStatus>(HttpMethod.Get, _base + "/characters/" + Seg(characterId) + "/npc", ct: ct);
+
+        /// <summary>
+        /// What a character says back. They know only what they would know at StoryPoint.
+        /// Nothing is stored: pass History each time.
+        /// </summary>
+        public Task<NpcReply> DialogueAsync(string characterId, NpcDialogueInput input, CancellationToken ct = default) =>
+            _c.JsonAsync<NpcReply>(HttpMethod.Post, _base + "/characters/" + Seg(characterId) + "/dialogue", input, ct: ct);
+
+        /// <summary>
+        /// Quests a character would give, checked against canon. This can take minutes:
+        /// raise <see cref="LoarClientOptions.Timeout"/> and generate them ahead of play.
+        /// </summary>
+        public Task<QuestList> QuestsAsync(string characterId, NpcQuestsInput? input = null, CancellationToken ct = default) =>
+            _c.JsonAsync<QuestList>(HttpMethod.Post, _base + "/characters/" + Seg(characterId) + "/quests", input ?? new NpcQuestsInput(), ct: ct);
+
         /// <summary>Accept usage terms. Binding on your wallet: only accept what you agreed to.</summary>
         public Task<LicenseBlock> AcceptTermsAsync(string termsId, CancellationToken ct = default) =>
             _c.JsonAsync<LicenseBlock>(HttpMethod.Post, _base + "/terms/accept", new AcceptTermsInput { TermsId = termsId }, ct: ct);

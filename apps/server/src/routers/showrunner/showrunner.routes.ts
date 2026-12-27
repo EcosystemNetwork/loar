@@ -1,0 +1,182 @@
+/**
+ * AI showrunner endpoints. The server pays for these calls, so each is rate
+ * limited per user, and all of them stop when the admin switch is off.
+ */
+import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
+import { protectedProcedure, requirePermission, router } from '../../lib/trpc';
+import { assertUniverseReadable } from '../../lib/universe-access';
+import { db } from '../../lib/firebase';
+import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { isShowrunnerEnabled } from '../../services/platformConfig';
+import {
+  findPlotHoles,
+  getStoryMemory,
+  isStockVoice,
+  listBranches,
+  loadCanon,
+  nextScene,
+  reviewScript,
+  storedVoice,
+  storyPoints,
+  talkTo,
+  useQuota,
+  voiceSchema,
+  writeEpisode,
+} from '../../services/showrunner';
+import { assertMayGenerate, loadGenRules } from '../../services/universe-gen-rules';
+
+const universeInput = z.object({ universeId: z.string().min(1).max(200) });
+
+/** Anyone who can read the universe: viewers talk to characters and branch stories. */
+const viewerProcedure = protectedProcedure
+  .use(requirePermission('universes.read'))
+  .input(universeInput)
+  .use(async (opts) => {
+    if (!(await isShowrunnerEnabled())) {
+      throw new TRPCError({ code: 'FORBIDDEN', message: 'The AI showrunner is turned off' });
+    }
+    await assertUniverseReadable(opts.input.universeId, opts.ctx.user);
+    return opts.next();
+  });
+
+/** People who may also generate in the universe. */
+const showrunnerProcedure = viewerProcedure.use(async (opts) => {
+  const { universeId } = opts.input;
+  await assertMayGenerate(await loadGenRules(universeId), universeId, opts.ctx.user);
+  return opts.next();
+});
+
+const paidProcedure = showrunnerProcedure.use(async (opts) => {
+  await useQuota(opts.ctx.user.uid, 'write');
+  return opts.next();
+});
+
+const id = z.string().min(1).max(200);
+
+/** Characters a viewer can talk to, with the voice the creators gave them. */
+async function loadCast(universeId: string) {
+  const canon = await loadCanon(universeId);
+  const people = canon.sources.filter((s) => s.entityKind === 'person');
+  const docs = people.length
+    ? await db.getAll(...people.map((p) => db.collection('entities').doc(p.refId)))
+    : [];
+  return {
+    universeName: canon.universeName,
+    storyPoints: storyPoints(canon),
+    characters: people.map((p, i) => ({
+      id: p.refId,
+      name: p.title,
+      imageUrl: (docs[i].data()?.imageUrl as string | undefined) ?? null,
+      voice: storedVoice(docs[i].data()),
+    })),
+  };
+}
+
+export const showrunnerRouter = router({
+  /** Open threads and character states from the caller's earlier episodes. */
+  storySoFar: showrunnerProcedure.query(({ input, ctx }) =>
+    getStoryMemory(input.universeId, ctx.user.uid)
+  ),
+
+  /** Contradictions in the universe's canon, each with two verified quotes. */
+  findPlotHoles: paidProcedure.mutation(({ input, ctx }) =>
+    findPlotHoles(input.universeId, ctx.user.uid)
+  ),
+
+  writeEpisode: paidProcedure
+    .input(
+      z.object({
+        premise: z.string().max(2_000).default(''),
+        sceneCount: z.number().int().min(2).max(12).default(4),
+        clipDurationSec: z.number().min(1).max(60).default(10),
+      })
+    )
+    .mutation(({ input, ctx }) => writeEpisode({ ...input, userId: ctx.user.uid })),
+
+  /** Rewrites scenes that contradict canon. Works on hand-written scripts too. */
+  reviewScript: paidProcedure
+    .input(z.object({ scenes: z.array(z.string().min(1).max(4_000)).min(1).max(60) }))
+    .mutation(({ input, ctx }) => reviewScript({ ...input, userId: ctx.user.uid })),
+
+  // ── Talk to characters ──────────────────────────────────────────────
+
+  cast: viewerProcedure.query(async ({ input, ctx }) => ({
+    ...(await loadCast(input.universeId)),
+    canSetVoices: await isUniverseCollaborator(input.universeId, ctx.user.address ?? ctx.user.uid),
+  })),
+
+  /** The character answers from what they know at that point in the story. */
+  talk: viewerProcedure
+    .input(
+      z.object({
+        characterId: id,
+        /** A story point id from `cast`. Defaults to the latest. */
+        at: id.optional(),
+        message: z.string().trim().min(1).max(1_000),
+        history: z
+          .array(z.object({ who: z.enum(['visitor', 'character']), text: z.string().max(1_500) }))
+          .max(30)
+          .default([]),
+      })
+    )
+    .mutation(async ({ input, ctx }) => {
+      await useQuota(ctx.user.uid, 'talk');
+      return talkTo({
+        ...input,
+        canon: await loadCanon(input.universeId),
+        userId: ctx.user.uid,
+      });
+    }),
+
+  /** Give a character a stock voice. Cloned voices aren't offered: they belong to people. */
+  setVoice: viewerProcedure
+    .use(requirePermission('entities.update'))
+    .input(z.object({ characterId: id, voice: voiceSchema.nullable() }))
+    .mutation(async ({ input, ctx }) => {
+      if (!(await isUniverseCollaborator(input.universeId, ctx.user.address ?? ctx.user.uid))) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: "Only the universe's team can change a character's voice",
+        });
+      }
+      const canon = await loadCanon(input.universeId);
+      if (!canon.sources.some((s) => s.refId === input.characterId && s.entityKind === 'person')) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Character not found' });
+      }
+      const { voice } = input;
+      if (voice && !isStockVoice(voice)) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Unknown voice' });
+      }
+      await db.collection('entities').doc(input.characterId).update({ characterVoice: voice });
+      return { ok: true };
+    }),
+
+  // ── Branch the story ────────────────────────────────────────────────
+
+  /** The caller's own branches. */
+  branches: viewerProcedure.query(({ input, ctx }) => listBranches(input.universeId, ctx.user.uid)),
+
+  startBranch: viewerProcedure
+    .input(z.object({ startPoint: id.optional() }))
+    .mutation(({ input, ctx }) =>
+      nextScene({
+        universeId: input.universeId,
+        uid: ctx.user.uid,
+        from: { startPoint: input.startPoint },
+        beforeWrite: () => useQuota(ctx.user.uid, 'branch'),
+      })
+    ),
+
+  /** `choice` is one of the scene's choices, or the viewer's own idea. */
+  choose: viewerProcedure
+    .input(z.object({ nodeId: id, choice: z.string().trim().min(1).max(200) }))
+    .mutation(({ input, ctx }) =>
+      nextScene({
+        universeId: input.universeId,
+        uid: ctx.user.uid,
+        from: { nodeId: input.nodeId, choice: input.choice },
+        beforeWrite: () => useQuota(ctx.user.uid, 'branch'),
+      })
+    ),
+});
