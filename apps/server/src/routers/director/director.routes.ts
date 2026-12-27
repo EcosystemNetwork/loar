@@ -8,7 +8,7 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { protectedProcedure, router } from '../../lib/trpc';
+import { expensiveProcedure, protectedProcedure, router } from '../../lib/trpc';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import { isUniverseCollaborator } from '../../lib/safe-admin';
 import { buildDirectorContext } from '../../services/director-context';
@@ -24,6 +24,9 @@ import {
   resolveAndSynthesizeCharacterVoice,
 } from '../../services/loar-director';
 import { trackQuests } from '../../services/quest-tracker';
+import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
+import { DEEPGRAM_AURA_VOICES } from '../../services/deepgram';
+import { CHARACTER_TALK_MAX_CREDITS, runCharacterTurn } from '../../services/character-talk';
 
 const voiceInputSchema = z
   .object({
@@ -140,6 +143,7 @@ export const directorRouter = router({
               humeVoiceName: input.voice.humeVoiceName,
               description: input.voice.description,
             },
+            userId: ctx.user.uid,
           })
         : null;
 
@@ -194,6 +198,7 @@ export const directorRouter = router({
           humeVoiceName: input.voice?.humeVoiceName,
           description: input.voice?.description,
         },
+        userId: ctx.user.uid,
       });
 
       trackQuests(ctx.user.uid, [{ questId: 'talk_to_character' }]);
@@ -203,6 +208,59 @@ export const directorRouter = router({
         hasContext: result.hasContext,
         audioUrl: voiceResult.audioUrl,
       };
+    }),
+
+  characterTalkPrice: protectedProcedure.query(() => ({
+    maxCreditsPerTurn: CHARACTER_TALK_MAX_CREDITS,
+  })),
+
+  /**
+   * One turn of a hands-free spoken conversation: what the user said in, the
+   * character's reply out as text + audio. Costs credits unless
+   * the user has their own keys; also behind the `characterTalk` admin switch.
+   */
+  characterTurn: expensiveProcedure
+    .input(
+      z.object({
+        universeId: z.string().min(1),
+        entityId: z.string().min(1),
+        audioBase64: z.string().min(1).max(3_000_000),
+        mimeType: z
+          .string()
+          .max(80)
+          .regex(/^audio\//),
+        voiceId: z
+          .string()
+          .refine((v) => DEEPGRAM_AURA_VOICES.some((a) => a.id === v), 'Unknown voice')
+          .optional(),
+        /** Earlier turns, oldest first. The conversation is not stored. */
+        history: z
+          .array(z.object({ role: z.enum(['user', 'character']), text: z.string().max(2000) }))
+          .max(12)
+          .default([]),
+      })
+    )
+    .mutation(async ({ input, ctx }) => {
+      await assertFeatureEnabledOrForbidden('characterTalk');
+      await assertUniverseReadable(input.universeId, ctx.user);
+
+      const uid = ctx.user.uid.toLowerCase();
+      const minute = await consumeRateLimit(`voice:turn:m:${uid}`, 60_000, 12);
+      const day = minute.blocked
+        ? minute
+        : await consumeRateLimit(`voice:turn:d:${uid}`, 24 * 60 * 60_000, 100);
+      if (day.blocked) {
+        throw new TRPCError({
+          code: 'TOO_MANY_REQUESTS',
+          message: minute.blocked
+            ? 'Slow down a little and try again in a minute.'
+            : "You've reached today's limit for talking to characters. Come back tomorrow.",
+        });
+      }
+
+      const turn = await runCharacterTurn({ ...input, userId: ctx.user.uid });
+      if (turn.reply) trackQuests(ctx.user.uid, [{ questId: 'talk_to_character' }]);
+      return turn;
     }),
 
   /**

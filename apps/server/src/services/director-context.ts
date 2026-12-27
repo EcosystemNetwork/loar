@@ -52,6 +52,7 @@ const VOICE_METADATA_KEYS = new Set([
   'humeVoiceName',
   'humeVoiceDescription',
   'gradiumVoiceId',
+  'deepgramVoiceId',
 ]);
 
 /** Seed data ships `REPLACE_WITH_…` placeholders until real voice ids are chosen. */

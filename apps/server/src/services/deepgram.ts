@@ -187,6 +187,16 @@ export function auraVoiceForGender(gender?: string | null): string {
   return fallback;
 }
 
+/** A stable Aura-2 voice per speaker, so different speakers sound different. */
+export function auraVoiceForSpeaker(speaker: string, gender?: string | null): string {
+  const aura2 = DEEPGRAM_AURA_VOICES.filter((v) => v.id.startsWith('aura-2-'));
+  const matching = aura2.filter((v) => v.gender === gender);
+  const pool = matching.length > 0 ? matching : aura2;
+  let hash = 0;
+  for (const ch of speaker) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;
+  return pool[hash % pool.length].id;
+}
+
 function resolveKey(override?: string): string {
   const key = override?.trim() || platformDeepgramKey();
   if (!key) {

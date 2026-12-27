@@ -7,7 +7,14 @@ import { TRPCError } from '@trpc/server';
 import { assertSafeExternalUrl } from '../lib/safe-fetch-url';
 import { validateUploadUrl, safeFetch, readResponseCapped } from '../lib/url-validator';
 import { deepgramClient, defaultSttModel, type DeepgramSttResult } from './deepgram';
-import { resolveDeepgramKey, quoteVoiceSttCredits } from './voice-provider';
+import {
+  assertPaidFor,
+  resolveDeepgramKey,
+  quoteVoiceSttCredits,
+  STANDARD_STT_MODEL_ID,
+} from './voice-provider';
+import { recordProviderCost } from './cost-tracker';
+import { getModelById } from './transcription-models';
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const FETCH_TIMEOUT_MS = 30_000;
@@ -94,10 +101,11 @@ export async function transcribeWithDeepgram(
   if (!key) {
     throw new TRPCError({
       code: 'BAD_REQUEST',
-      message:
-        'Deepgram is not configured — set DEEPGRAM_API_KEY or add a Deepgram key in Settings.',
+      message: 'Transcription needs credits, or your own Deepgram key in Settings.',
     });
   }
+
+  assertPaidFor(key.byok);
 
   let audioBuffer: Buffer | undefined;
   let mimeType = input.mimeType;
@@ -133,5 +141,14 @@ export async function transcribeWithDeepgram(
 
   const minutes = Math.max(1 / 60, (result.durationSec || 1) / 60);
   const credits = quoteVoiceSttCredits(minutes, key.byok);
+  if (!key.byok) {
+    recordProviderCost({
+      provider: 'deepgram',
+      kind: 'other',
+      model: result.model,
+      costUsd: minutes * (getModelById(STANDARD_STT_MODEL_ID)?.providerCostUsdPerMinute ?? 0.0043),
+      extra: { durationSec: result.durationSec },
+    }).catch((err) => console.warn('[voice] recordProviderCost(deepgram) failed:', err));
+  }
   return { ...result, credits, byok: key.byok };
 }
