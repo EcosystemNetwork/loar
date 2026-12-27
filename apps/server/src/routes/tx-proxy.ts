@@ -26,7 +26,8 @@ import {
 import { isContractAllowed } from '../lib/contract-allowlist';
 import { consumeRateLimit } from '../middleware/rate-limit';
 import { db, firebaseAvailable } from '../lib/firebase';
-import { encodeFunctionData, getAddress, isAddress, type Abi } from 'viem';
+import { resolveWalletByAddress } from '../lib/resolve-wallet';
+import { encodeFunctionData, type Abi } from 'viem';
 
 export const txProxyRoutes = new Hono();
 
@@ -64,51 +65,6 @@ const ALLOWED_SELECTORS = new Set(
 /** First 4 bytes of calldata as `0x` + 8 lowercase hex, or null if too short. */
 function selectorOf(calldata: string): string | null {
   return /^0x[0-9a-fA-F]{8}/.test(calldata) ? calldata.slice(0, 10).toLowerCase() : null;
-}
-
-/** Resolve the Circle wallet for the authenticated user. */
-async function resolveWallet(
-  address: string
-): Promise<{ walletId: string; address: string } | null> {
-  // The session `sub` is checksummed (issueSessionToken), but Circle returns
-  // lowercase addresses and circle-auth stores them verbatim — an exact `==`
-  // match never resolved, so every Circle-backed tx failed with "No Circle
-  // wallet found". Match every casing the address could have been stored in.
-  const variants = [
-    ...new Set([
-      address,
-      address.toLowerCase(),
-      isAddress(address) ? getAddress(address) : address,
-    ]),
-  ];
-
-  // Look up by wallet address → find the user account
-  if (firebaseAvailable) {
-    const snapshot = await db
-      .collection('userAccounts')
-      .where('walletAddress', 'in', variants)
-      .limit(1)
-      .get();
-
-    if (!snapshot.empty) {
-      const data = snapshot.docs[0].data();
-      return { walletId: data.walletId, address: data.walletAddress };
-    }
-
-    // Also check circleWallets collection
-    const walletSnapshot = await db
-      .collection('circleWallets')
-      .where('address', 'in', variants)
-      .limit(1)
-      .get();
-
-    if (!walletSnapshot.empty) {
-      const data = walletSnapshot.docs[0].data();
-      return { walletId: data.walletId, address: data.address };
-    }
-  }
-
-  return null;
 }
 
 /**
@@ -200,7 +156,7 @@ txProxyRoutes.post('/write', async (c) => {
   }
 
   // Resolve Circle wallet
-  const wallet = await resolveWallet(walletAddress);
+  const wallet = await resolveWalletByAddress(walletAddress);
   if (!wallet) {
     return c.json(
       {

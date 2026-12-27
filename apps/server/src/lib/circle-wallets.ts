@@ -448,3 +448,36 @@ export async function signTypedData(
   }
   return signature;
 }
+
+/** Circle returns 10 rows by default; 50 is its maximum page size. */
+export const CIRCLE_ASSET_PAGE_SIZE = 50;
+
+/** Fungible tokens held by any Circle wallet (EVM or Solana), native coin included. */
+export async function getWalletTokens(walletId: string) {
+  const resp = await getClient().getWalletTokenBalance({
+    id: walletId,
+    includeAll: true,
+    pageSize: CIRCLE_ASSET_PAGE_SIZE,
+  });
+  return resp.data?.tokenBalances ?? [];
+}
+
+/** NFTs held by any Circle wallet (EVM or Solana). */
+export async function getWalletNfts(walletId: string) {
+  const resp = await getClient().getWalletNFTBalance({
+    id: walletId,
+    includeAll: true,
+    pageSize: CIRCLE_ASSET_PAGE_SIZE,
+  });
+  return resp.data?.nfts ?? [];
+}
+
+/**
+ * Swap wallets already created for a user. Read-only: `getOrCreateWalletForChain`
+ * keys these by uid, separate from the sign-in wallet, so they can hold funds
+ * the user would not otherwise see.
+ */
+export async function listSwapWallets(uid: string): Promise<CircleWallet[]> {
+  const found = await Promise.all([getUserWallet(uid), getUserWallet(`${uid}:1`)]);
+  return found.filter((w): w is CircleWallet => w !== null);
+}
