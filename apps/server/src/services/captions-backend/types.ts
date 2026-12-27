@@ -12,6 +12,8 @@ import type { CaptionSegment } from '../../lib/captions-format';
 
 export interface CaptionBackendInput {
   audioUrl: string;
+  /** The audio itself, used instead of `audioUrl`: a short clip from a microphone. */
+  audio?: { data: Buffer; mimeType: string };
   /** Plaintext API key resolved by the BYOK dispatcher or server pool. */
   apiKey: string;
   /** ISO-639-1, e.g. 'en'. Some backends auto-detect when omitted. */

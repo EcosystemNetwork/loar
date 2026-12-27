@@ -14,7 +14,9 @@ export const falWhisperBackend: CaptionBackend = {
   provider: 'fal',
   async transcribe(input: CaptionBackendInput): Promise<CaptionBackendResult> {
     const result = await transcriptionService.transcribe({
-      audioUrl: input.audioUrl,
+      audioUrl: input.audio
+        ? `data:${input.audio.mimeType};base64,${input.audio.data.toString('base64')}`
+        : input.audioUrl,
       language: input.language,
       apiKey: input.apiKey,
     });

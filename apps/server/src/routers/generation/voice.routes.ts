@@ -49,6 +49,7 @@ import {
   type VoiceTier,
 } from '../../services/voice-provider';
 import { transcribeWithDeepgram } from '../../services/voice-transcribe';
+import { hear, listenOptions, MAX_CLIP_BYTES } from '../../services/voice-listen';
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { getStorageManager } from '../../services/storage';
 import { trackQuests } from '../../services/quest-tracker';
@@ -1369,6 +1370,34 @@ export const voiceRouter = router({
         }
       );
     }),
+
+  // ── Listen: one short microphone clip to text, with any speech provider ──
+
+  listenOptions: protectedProcedure.query(({ ctx }) => listenOptions(ctx.user.uid)),
+
+  hear: expensiveProcedure
+    .use(requirePermission('generation.voice'))
+    .input(
+      z.object({
+        audioBase64: z
+          .string()
+          .min(1)
+          .max(Math.ceil(MAX_CLIP_BYTES / 3) * 4),
+        mimeType: z
+          .string()
+          .max(80)
+          .regex(/^audio\/[a-z0-9.+-]+$/),
+        modelId: z.string().max(100).optional(),
+      })
+    )
+    .mutation(({ input, ctx }) =>
+      hear({
+        userId: ctx.user.uid,
+        audio: Buffer.from(input.audioBase64, 'base64'),
+        mimeType: input.mimeType,
+        modelId: input.modelId,
+      })
+    ),
 
   // ── Cost estimate ─────────────────────────────────────────────────────
 

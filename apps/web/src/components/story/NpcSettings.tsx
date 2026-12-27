@@ -287,8 +287,12 @@ export function NpcSettings({ universeId, cast }: { universeId: string; cast: Ca
               <option value="">None</option>
               {voiceModels
                 .filter((m) => m.voices.length > 0)
+                .sort((a, b) => Number(b.usableByMe) - Number(a.usableByMe))
                 .map((m) => (
-                  <optgroup key={m.id} label={m.displayName}>
+                  <optgroup
+                    key={m.id}
+                    label={m.usableByMe ? m.displayName : `${m.displayName} (add your key)`}
+                  >
                     {m.voices.map((v) => (
                       <option key={v.id} value={JSON.stringify([m.id, v.id])}>
                         {v.name}
@@ -297,6 +301,12 @@ export function NpcSettings({ universeId, cast }: { universeId: string; cast: Ca
                   </optgroup>
                 ))}
             </select>
+            <p className={hint}>
+              Voices run on your key for that provider.{' '}
+              <a href="/settings/api-keys" className="text-violet-500 underline">
+                Add a key
+              </a>
+            </p>
           </label>
         </fieldset>
         <div className="flex flex-wrap items-center gap-3">

@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   setVoice: vi.fn(),
   npcSettings: vi.fn(),
   setNpc: vi.fn(),
-  transcribe: vi.fn(),
+  hear: vi.fn(),
 }));
 vi.mock('@/utils/trpc', () => ({
   trpcClient: {
@@ -27,7 +27,15 @@ vi.mock('@/utils/trpc', () => ({
       },
       setNpc: { mutate: api.setNpc },
     },
-    voice: { transcribe: { mutate: api.transcribe } },
+    voice: {
+      hear: { mutate: api.hear },
+      listenOptions: {
+        query: async () => [
+          { modelId: 'dg', provider: 'deepgram', name: 'Deepgram', usable: false },
+          { modelId: 'oai', provider: 'openai', name: 'OpenAI', usable: true },
+        ],
+      },
+    },
     tts: {
       synthesize: { mutate: api.synthesize },
       listModels: {
@@ -220,7 +228,7 @@ it('sends what is said, recording it when the browser cannot recognize speech', 
     configurable: true,
     value: { getUserMedia: async () => ({ getTracks: () => [{ stop: stopTrack }] }) },
   });
-  api.transcribe.mockResolvedValue({ text: ' Who are you? ' });
+  api.hear.mockResolvedValue({ text: ' Who are you? ' });
   api.talk.mockResolvedValue({ reply: 'Mira.' });
   show(<CharacterChat universeId="u1" cast={cast} />);
   fireEvent.click(screen.getByLabelText('Talk to Mira'));
@@ -231,12 +239,24 @@ it('sends what is said, recording it when the browser cannot recognize speech', 
   await new Promise((r) => setTimeout(r, 400));
   level = 0;
   await screen.findByText('Mira.', { selector: 'p' }, { timeout: 4_000 });
-  expect(api.transcribe).toHaveBeenCalledWith({
+  expect(api.hear).toHaveBeenCalledWith({
     audioBase64: btoa('sound'),
     mimeType: 'audio/webm',
   });
   expect(api.talk.mock.calls[0][0].message).toBe('Who are you?');
   expect(stopTrack).toHaveBeenCalled();
+
+  // Providers without a key are listed but can't be picked. The choice is remembered.
+  expect((await screen.findByText<HTMLOptionElement>(/Deepgram/)).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('Microphone'), { target: { value: 'oai' } });
+  level = 0;
+  fireEvent.click(screen.getByLabelText('Talk to Mira'));
+  fireEvent.click(await screen.findByLabelText('Stop and send'));
+  await new Promise((r) => setTimeout(r, 100));
+  if (api.hear.mock.calls.length < 2) fireEvent.click(screen.getByLabelText('Stop and send'));
+  await waitFor(() => expect(api.hear.mock.calls[1]?.[0].modelId).toBe('oai'));
+  expect(localStorage.getItem('loar:listen-with')).toBe('oai');
+  localStorage.clear();
   Reflect.deleteProperty(navigator, 'mediaDevices');
 }, 10_000);
 

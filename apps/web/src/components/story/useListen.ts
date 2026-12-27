@@ -1,8 +1,8 @@
 /**
- * Hears one thing the user says and turns it into text. Uses the browser's own
- * speech recognition where it works (free). Elsewhere, such as Brave and
- * Firefox, it records until they stop talking and has the server write it
- * down, which the user's Deepgram key or credits pay for.
+ * Hears one thing the user says and turns it into text. With `auto` it uses the
+ * browser's own speech recognition where that works (free). Otherwise, as in
+ * Brave and Firefox, it records until they stop talking and has the server
+ * write it down with a speech provider, which their key or credits pay for.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { describeStartError } from '@/hooks/useLiveVoice';
@@ -10,6 +10,8 @@ import { rms } from '@/lib/voice/pcm';
 import { TurnDetector } from '@/lib/voice/turnDetector';
 import { trpcClient } from '@/utils/trpc';
 
+/** `auto`, or a model id from `voice.listenOptions`. */
+export type ListenWith = string;
 export type ListenStatus = 'idle' | 'listening' | 'writing';
 
 interface Recognition {
@@ -46,7 +48,7 @@ const toBase64 = (blob: Blob) =>
     reader.readAsDataURL(blob);
   });
 
-export function useListen(onHeard: (text: string) => void) {
+export function useListen(onHeard: (text: string) => void, listenWith: ListenWith) {
   const [status, setStatus] = useState<ListenStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   /** Raised by every start and cancel, so work from an earlier one is dropped. */
@@ -55,6 +57,8 @@ export function useListen(onHeard: (text: string) => void) {
   const release = useRef<() => void>(() => {});
   const heard = useRef(onHeard);
   heard.current = onHeard;
+  const provider = useRef(listenWith);
+  provider.current = listenWith;
 
   const cancel = useCallback(() => {
     run.current++;
@@ -78,7 +82,7 @@ export function useListen(onHeard: (text: string) => void) {
       let recorder: MediaRecorder;
       const begin = () => {
         const mineChunks: Blob[] = (chunks = []);
-        recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+        recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 48_000 });
         recorder.ondataavailable = (e) => mineChunks.push(e.data);
         recorder.start();
       };
@@ -103,9 +107,10 @@ export function useListen(onHeard: (text: string) => void) {
           release.current = () => {};
           setStatus('writing');
           const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-          const { text } = await trpcClient.voice.transcribe.mutate({
+          const { text } = await trpcClient.voice.hear.mutate({
             audioBase64: await toBase64(blob),
             mimeType: blob.type.split(';')[0],
+            modelId: provider.current === 'auto' ? undefined : provider.current,
           });
           if (mine !== run.current) return;
           setStatus('idle');
@@ -151,7 +156,7 @@ export function useListen(onHeard: (text: string) => void) {
         setError(describeStartError(err));
       });
 
-    const Recognition = browserRecognition();
+    const Recognition = provider.current === 'auto' ? browserRecognition() : null;
     if (!Recognition) return fallBack();
     const recognition = new Recognition();
     let text = '';
