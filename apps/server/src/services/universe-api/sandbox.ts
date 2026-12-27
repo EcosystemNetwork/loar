@@ -605,3 +605,66 @@ export async function sandboxListRoyalties(user: Caller) {
     .map((d) => royaltyView(d.id, d.data()))
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 }
+
+// ── NPCs ──────────────────────────────────────────────────────────────
+
+const SANDBOX_POINT = { id: 'start', title: 'Before the first episode' };
+
+function sandboxPerson(characterId: string) {
+  const found = SANDBOX_ENTITIES.find((e) => e.id === characterId && e.data.kind === 'person');
+  if (!found) {
+    throw new UniverseApiError('NOT_FOUND', 'Character not found', 'ENTITY_NOT_FOUND');
+  }
+  return { id: found.id, name: String(found.data.name) };
+}
+
+export function sandboxStoryPoints() {
+  return [SANDBOX_POINT];
+}
+
+export function sandboxNpcStatus(characterId: string) {
+  return {
+    character: sandboxPerson(characterId),
+    ready: true,
+    blockers: [],
+    voice: null,
+    storyPoints: sandboxStoryPoints(),
+  };
+}
+
+/** Fixed lines, so an integration can be built without an AI call. */
+export function sandboxDialogue(characterId: string) {
+  return {
+    reply: 'Dusk comes early here. Stay close to the lanterns and we will get along.',
+    mood: 'neutral' as const,
+    character: sandboxPerson(characterId),
+    storyPoint: SANDBOX_POINT,
+  };
+}
+
+export function sandboxQuests(characterId: string) {
+  const giver = sandboxPerson(characterId);
+  return {
+    giver,
+    storyPoint: SANDBOX_POINT,
+    quests: [
+      {
+        title: 'Before the Dusk',
+        summary: `Find ${giver.name} again before the lanterns go out.`,
+        offerLine: 'Walk the road, then come back and tell me what you saw.',
+        completeLine: 'Still in one piece. Good.',
+        reward: 'Safe passage',
+        objectives: [
+          {
+            type: 'talk' as const,
+            description: `Return to ${giver.name}`,
+            target: giver,
+            count: 1,
+          },
+        ],
+        canonBasis: [String(SANDBOX_ENTITIES.find((e) => e.id === characterId)!.data.description)],
+      },
+    ],
+    rejected: 0,
+  };
+}

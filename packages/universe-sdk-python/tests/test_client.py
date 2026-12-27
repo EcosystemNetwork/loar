@@ -53,6 +53,19 @@ def client(*responses: Response, **kwargs) -> tuple:
 
 
 class ClientTests(unittest.TestCase):
+    def test_npc_calls(self):
+        loar, fake = client(ok({"reply": "Hello."}))
+        npc = loar.universe("sandbox")
+        npc.dialogue("a/b", "Hi", story_point="start")
+        npc.quests("a/b", count=2)
+        self.assertEqual(
+            [(c["method"], c["url"].split("/sandbox")[1], json.loads(c["body"])) for c in fake.calls],
+            [
+                ("POST", "/characters/a%2Fb/dialogue", {"message": "Hi", "storyPoint": "start"}),
+                ("POST", "/characters/a%2Fb/quests", {"count": 2}),
+            ],
+        )
+
     def test_sends_key_and_quotes_ids(self):
         loar, fake = client(ok({"level": "grant"}))
         self.assertEqual(loar.universe("0xAbC/evil").access()["level"], "grant")

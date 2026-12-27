@@ -23,6 +23,8 @@ export interface FeatureFlags {
   characterTalkEnabled: boolean;
   /** Cheap draft takes in Voice Studio's script editor. */
   draftVoicesEnabled: boolean;
+  /** AI showrunner: script checks, talking to characters, branching stories. */
+  showrunnerEnabled: boolean;
 }
 
 const ALL_ENABLED: FeatureFlags = {
@@ -34,6 +36,7 @@ const ALL_ENABLED: FeatureFlags = {
   voiceDictationEnabled: false,
   characterTalkEnabled: false,
   draftVoicesEnabled: false,
+  showrunnerEnabled: false,
 };
 
 export function useFeatureFlags(): FeatureFlags & { isLoading: boolean } {
@@ -57,6 +60,8 @@ export function useFeatureFlags(): FeatureFlags & { isLoading: boolean } {
     voiceDictationEnabled: data?.voiceDictationEnabled ?? false,
     characterTalkEnabled: data?.characterTalkEnabled ?? false,
     draftVoicesEnabled: data?.draftVoicesEnabled ?? false,
+    // Fails closed: off unless an admin turned it on.
+    showrunnerEnabled: data?.showrunnerEnabled ?? false,
     isLoading,
   };
 }

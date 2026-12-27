@@ -28,6 +28,7 @@ import {
   X,
   Sparkles,
   Star,
+  Clapperboard,
 } from 'lucide-react';
 
 export const Route = createFileRoute('/admin/ops')({
@@ -112,6 +113,12 @@ function OpsDashboard() {
     queryFn: () => trpcClient.admin.getConfig.query(),
     enabled: isAuthenticated && isAdmin,
     refetchInterval: 15_000,
+  });
+
+  const { data: showrunnerStatus } = useQuery({
+    queryKey: ['admin-showrunner-status'],
+    queryFn: () => trpcClient.admin.getShowrunnerStatus.query(),
+    enabled: isAuthenticated && isAdmin,
   });
 
   const updateMutation = useMutation({
@@ -243,6 +250,50 @@ function OpsDashboard() {
           <CardTitle>Voice features (Deepgram)</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">{VOICE_FEATURES.map(renderSwitch)}</CardContent>
+      </Card>
+
+      {/* AI showrunner: one switch for every Nebius-backed feature */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clapperboard className="h-5 w-5" /> AI showrunner (Nebius)
+            <Badge variant={cfg.showrunnerEnabled ? 'default' : 'secondary'}>
+              {cfg.showrunnerEnabled ? 'ON' : 'OFF'}
+            </Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-sm">
+            <li>Finds contradictions in a universe's canon and pitches episodes that fix them.</li>
+            <li>Writes episode scripts, corrects them against canon and remembers the story.</li>
+            <li>Checks finished shots, and reshoots them if the creator asks for that.</li>
+            <li>Lets signed-in viewers talk to characters and branch the story.</li>
+            <li>Serves NPC dialogue and quests to games through the Universe API.</li>
+          </ul>
+          <p className="text-muted-foreground text-sm">
+            While on, universe lore (including private universes), scripts, video frames and what
+            viewers type are sent to Nebius when someone uses it. The platform pays for these calls,
+            including viewers' and games', up to an hourly limit per person. Video and character
+            voices are paid for by the person using them.
+          </p>
+          {showrunnerStatus && !showrunnerStatus.configured && (
+            <p className="flex items-center gap-2 text-sm">
+              <AlertTriangle className="text-destructive h-4 w-4 shrink-0" />
+              <span>
+                No key on the server. Set <code>NEBIUS_API_KEY</code> for this to work.
+              </span>
+            </p>
+          )}
+          <Button
+            variant={cfg.showrunnerEnabled ? 'destructive' : 'default'}
+            onClick={() => updateMutation.mutate({ showrunnerEnabled: !cfg.showrunnerEnabled })}
+            disabled={
+              updateMutation.isPending || (!cfg.showrunnerEnabled && !showrunnerStatus?.configured)
+            }
+          >
+            {cfg.showrunnerEnabled ? 'Turn off' : 'Turn on'}
+          </Button>
+        </CardContent>
       </Card>
 
       {/* Spend cap */}

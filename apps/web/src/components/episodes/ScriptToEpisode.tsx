@@ -32,6 +32,8 @@ import {
 import { SpeakPromptButton } from '@/components/voice/SpeakPromptButton';
 import { trpcClient } from '@/utils/trpc';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
+import { ShowrunnerPanel } from './ShowrunnerPanel';
 import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 
 interface ScriptToEpisodeProps {
@@ -41,6 +43,13 @@ interface ScriptToEpisodeProps {
 }
 
 type ClipDuration = 5 | 10 | 15 | 20;
+
+const SHOT_CHECKS = [
+  { id: 'off', label: 'Off', shotCheck: false, maxReshoots: 0 },
+  { id: 'check', label: 'Check only', shotCheck: true, maxReshoots: 0 },
+  { id: 'fix1', label: 'Reshoot once', shotCheck: true, maxReshoots: 1 },
+  { id: 'fix2', label: 'Reshoot up to twice', shotCheck: true, maxReshoots: 2 },
+] as const;
 
 /** Server limit on `castMemberIds`. */
 const MAX_CAST = 5;
@@ -58,6 +67,8 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
   const [maxRetries, setMaxRetries] = useState(10);
   const [audio, setAudio] = useState(true);
   const [castMemberIds, setCastMemberIds] = useState<string[]>([]);
+  const { showrunnerEnabled } = useFeatureFlags();
+  const [shotCheckId, setShotCheckId] = useState<(typeof SHOT_CHECKS)[number]['id']>('check');
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -98,6 +109,8 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
 
   // ── Mutations ────────────────────────────────────────────────────────
 
+  const shotCheck = SHOT_CHECKS.find((c) => c.id === shotCheckId)!;
+
   const generateMutation = useMutation({
     mutationFn: async () => {
       const result = await trpcClient.episodes.generateFromScript.mutate({
@@ -113,6 +126,14 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
         maxRetries,
         audio,
         ...(stylePreset ? { stylePreset } : {}),
+        ...(showrunnerEnabled
+          ? {
+              showrunner: {
+                shotCheck: shotCheck.shotCheck,
+                maxReshoots: shotCheck.maxReshoots,
+              },
+            }
+          : {}),
         ...(castMemberIds.length > 0 ? { castMemberIds } : {}),
       });
       return result;
@@ -188,6 +209,18 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
           {!jobId ? (
             /* ── Phase 1: Input ──────────────────────────────────────── */
             <>
+              {showrunnerEnabled && (
+                <ShowrunnerPanel
+                  universeId={universeId}
+                  clipDurationSec={clipDuration}
+                  scenes={parsedScenes}
+                  onScript={(nextScript, nextTitle) => {
+                    setScript(nextScript);
+                    if (nextTitle) setTitle(nextTitle);
+                  }}
+                />
+              )}
+
               {/* Title */}
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">
@@ -381,6 +414,39 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                   </span>
                 </span>
               </label>
+
+              {/* Shot check */}
+              {showrunnerEnabled && (
+                <fieldset>
+                  <legend className="text-xs font-medium text-muted-foreground mb-1.5">
+                    Check finished shots against canon
+                  </legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SHOT_CHECKS.map(({ id, label }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={shotCheckId === id}
+                        onClick={() => setShotCheckId(id)}
+                        className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
+                          shotCheckId === id
+                            ? 'bg-violet-600 text-white'
+                            : 'bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground/80'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {shotCheck.maxReshoots > 0 && (
+                    <p className="text-[11px] text-muted-foreground mt-1.5">
+                      Each reshoot is another video from your provider. At most{' '}
+                      {sceneCount * (1 + shotCheck.maxReshoots)} videos for this episode instead of{' '}
+                      {sceneCount}, before any retries.
+                    </p>
+                  )}
+                </fieldset>
+              )}
 
               {/* Cast (optional) */}
               {castMembers && castMembers.length > 0 && (
@@ -635,6 +701,20 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                                 : `Retry ${clip.retryAttempt ?? 0}/${jobStatus?.maxRetries ?? 10}`}
                           </div>
                         ) : null}
+                        {clip.shotCheck && clip.status !== 'failed' && (
+                          <div className="text-[11px] text-muted-foreground mt-0.5">
+                            {clip.shotCheck.status === 'checking' && 'Checking the shot…'}
+                            {clip.shotCheck.status === 'reshooting' &&
+                              `Reshooting: ${clip.shotCheck.problems.join('; ')}`}
+                            {clip.shotCheck.status === 'passed' &&
+                              (clip.shotCheck.reshoots > 0
+                                ? 'Matches canon after a reshoot'
+                                : 'Matches canon')}
+                            {clip.shotCheck.status === 'problems' &&
+                              `Possible problems: ${clip.shotCheck.problems.join('; ')}`}
+                            {clip.shotCheck.status === 'unavailable' && 'Shot not checked'}
+                          </div>
+                        )}
                       </div>
 
                       {/* Inline retry-now button during backoff on the active scene */}

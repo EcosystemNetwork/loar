@@ -85,6 +85,13 @@ export interface PlatformConfig {
   /** Let users pay credits to run on LOAR's Deepgram key. Off = BYOK only. */
   sharedDeepgramKeyEnabled: boolean;
 
+  // ── Optional integrations ─────────────────────────────────────────
+  /**
+   * Master switch for the AI showrunner (plot holes, episode writing, shot
+   * checks), which runs on Nebius Token Factory. Also needs `NEBIUS_API_KEY`.
+   */
+  showrunnerEnabled: boolean;
+
   // ── Per-user spend caps ───────────────────────────────────────────
   /** Enforce the monthly spend cap — turn off for load tests / internal runs. */
   monthlySpendCapEnabled: boolean;
@@ -155,6 +162,7 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
   characterTalkEnabled: false,
   draftVoicesEnabled: false,
   sharedDeepgramKeyEnabled: true,
+  showrunnerEnabled: false,
 
   // Credits/points retired (BYOK) — spend caps no longer apply. Kept in the
   // config shape so admin tooling and `assertSpendAllowed` still compile;
@@ -249,6 +257,15 @@ function resolvedPurchaseEnabled(cfg: PlatformConfig): boolean {
   });
 }
 
+/** Fails closed: off unless an admin turned it on and the server has a key. */
+function showrunnerAvailable(cfg: PlatformConfig): boolean {
+  return cfg.showrunnerEnabled === true && Boolean(process.env.NEBIUS_API_KEY);
+}
+
+export async function isShowrunnerEnabled(): Promise<boolean> {
+  return showrunnerAvailable(await getPlatformConfig());
+}
+
 export async function isFeatureEnabled(feature: FeatureKey): Promise<boolean> {
   const cfg = await getPlatformConfig();
   // Purchasing follows the same resolution the client sees in
@@ -288,6 +305,8 @@ export async function getPublicFeatureFlags(): Promise<
   > & {
     /** Hybrid credits on (`CREDITS_ENABLED`): users without a key can pay in credits. */
     creditsEnabled: boolean;
+    /** AI showrunner is switched on and has a key. */
+    showrunnerEnabled: boolean;
   }
 > {
   const cfg = await getPlatformConfig();
@@ -302,6 +321,7 @@ export async function getPublicFeatureFlags(): Promise<
     voiceDictationEnabled: cfg.voiceDictationEnabled,
     characterTalkEnabled: cfg.characterTalkEnabled,
     draftVoicesEnabled: cfg.draftVoicesEnabled,
+    showrunnerEnabled: showrunnerAvailable(cfg),
   };
 }
 

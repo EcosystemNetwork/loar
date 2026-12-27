@@ -148,6 +148,7 @@ import { entitlementsRouter } from './entitlements/entitlements.routes';
 import { viralityRouter } from './virality/virality.routes';
 import { marketingRouter } from './marketing/marketing.routes';
 import { royaltySplitsRouter } from './royaltySplits/royaltySplits.routes';
+import { showrunnerRouter } from './showrunner/showrunner.routes';
 import { mainnetReadinessRouter } from './mainnetReadiness/mainnetReadiness.routes';
 
 // ── Root router ─────────────────────────────────────────────────────────
@@ -357,6 +358,7 @@ export const appRouter = router({
 
   // ── Episodes (clip arrangement + export) ──────────────────────────
   episodes: episodesRouter,
+  showrunner: showrunnerRouter,
 
   // ── Headless studio (external generation pipelines) ───────────────
   pipeline: pipelineRouter,
