@@ -191,6 +191,38 @@ describe('LoarClient', () => {
   });
 });
 
+describe('NPCs', () => {
+  it('builds the paths and bodies', async () => {
+    const calls: Array<{ url: string; method?: string; body: unknown }> = [];
+    const loar = new LoarClient({
+      apiKey: 'k',
+      baseUrl: 'https://api.test',
+      fetch: (async (url: URL, init: RequestInit) => {
+        calls.push({
+          url: String(url),
+          method: init.method,
+          body: init.body && JSON.parse(init.body as string),
+        });
+        return Response.json([]);
+      }) as unknown as typeof fetch,
+    });
+    const u = loar.universe('sandbox');
+    await u.storyPoints();
+    await u.dialogue('a/b', { message: 'Hi', storyPoint: 'start' });
+    await u.quests('a/b');
+    const base = 'https://api.test/v1/universes/sandbox';
+    expect(calls).toEqual([
+      { url: `${base}/story-points`, method: 'GET', body: undefined },
+      {
+        url: `${base}/characters/a%2Fb/dialogue`,
+        method: 'POST',
+        body: { message: 'Hi', storyPoint: 'start' },
+      },
+      { url: `${base}/characters/a%2Fb/quests`, method: 'POST', body: {} },
+    ]);
+  });
+});
+
 describe('verifyWebhook', () => {
   const context = 'universe-api:whk_sdk:nonce';
   const secret = deriveWebhookSecret(context);

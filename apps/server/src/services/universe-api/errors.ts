@@ -15,6 +15,9 @@ export const ERROR_REASONS = [
   'TOO_MANY_PENDING',
   'IDEMPOTENCY_KEY_REUSED',
   'METADATA_TOO_LARGE',
+  'NPC_UNAVAILABLE',
+  'NO_ASSET_ACCESS',
+  'TERMS_NOT_ACCEPTED',
 ] as const;
 export type ErrorReason = (typeof ERROR_REASONS)[number];
 

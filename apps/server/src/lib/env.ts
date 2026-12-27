@@ -138,6 +138,8 @@ const envSchema = z.object({
   BYTEDANCE_API_KEY: z.string().optional(),
   ZAI_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
+  /** Nebius Token Factory. Platform key for the AI showrunner. */
+  NEBIUS_API_KEY: z.string().optional(),
   TRIPO_API_KEY: z.string().optional(),
   DEEPGRAM_API_KEY: z.string().optional(),
   DEEPGRAM_SERVER_API_KEY: z.string().optional(),

@@ -78,6 +78,7 @@ import { Route as TokensHoldersRouteImport } from './routes/tokens/holders'
 import { Route as TokensAlertsRouteImport } from './routes/tokens/alerts'
 import { Route as TokensAddressRouteImport } from './routes/tokens/$address'
 import { Route as StudioCharactersRouteImport } from './routes/studio.characters'
+import { Route as StoryUniverseIdRouteImport } from './routes/story/$universeId'
 import { Route as ShopUniverseIdRouteImport } from './routes/shop/$universeId'
 import { Route as SettingsWalletsRouteImport } from './routes/settings.wallets'
 import { Route as SettingsUsageRouteImport } from './routes/settings.usage'
@@ -505,6 +506,11 @@ const TokensAddressRoute = TokensAddressRouteImport.update({
 const StudioCharactersRoute = StudioCharactersRouteImport.update({
   id: '/studio/characters',
   path: '/studio/characters',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StoryUniverseIdRoute = StoryUniverseIdRouteImport.update({
+  id: '/story/$universeId',
+  path: '/story/$universeId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShopUniverseIdRoute = ShopUniverseIdRouteImport.update({
@@ -1029,6 +1035,7 @@ export interface FileRoutesByFullPath {
   '/settings/usage': typeof SettingsUsageRoute
   '/settings/wallets': typeof SettingsWalletsRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
+  '/story/$universeId': typeof StoryUniverseIdRoute
   '/studio/characters': typeof StudioCharactersRoute
   '/tokens/$address': typeof TokensAddressRoute
   '/tokens/alerts': typeof TokensAlertsRoute
@@ -1183,6 +1190,7 @@ export interface FileRoutesByTo {
   '/settings/usage': typeof SettingsUsageRoute
   '/settings/wallets': typeof SettingsWalletsRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
+  '/story/$universeId': typeof StoryUniverseIdRoute
   '/studio/characters': typeof StudioCharactersRoute
   '/tokens/$address': typeof TokensAddressRoute
   '/tokens/alerts': typeof TokensAlertsRoute
@@ -1338,6 +1346,7 @@ export interface FileRoutesById {
   '/settings/usage': typeof SettingsUsageRoute
   '/settings/wallets': typeof SettingsWalletsRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
+  '/story/$universeId': typeof StoryUniverseIdRoute
   '/studio/characters': typeof StudioCharactersRoute
   '/tokens/$address': typeof TokensAddressRoute
   '/tokens/alerts': typeof TokensAlertsRoute
@@ -1494,6 +1503,7 @@ export interface FileRouteTypes {
     | '/settings/usage'
     | '/settings/wallets'
     | '/shop/$universeId'
+    | '/story/$universeId'
     | '/studio/characters'
     | '/tokens/$address'
     | '/tokens/alerts'
@@ -1648,6 +1658,7 @@ export interface FileRouteTypes {
     | '/settings/usage'
     | '/settings/wallets'
     | '/shop/$universeId'
+    | '/story/$universeId'
     | '/studio/characters'
     | '/tokens/$address'
     | '/tokens/alerts'
@@ -1802,6 +1813,7 @@ export interface FileRouteTypes {
     | '/settings/usage'
     | '/settings/wallets'
     | '/shop/$universeId'
+    | '/story/$universeId'
     | '/studio/characters'
     | '/tokens/$address'
     | '/tokens/alerts'
@@ -1957,6 +1969,7 @@ export interface RootRouteChildren {
   SettingsUsageRoute: typeof SettingsUsageRoute
   SettingsWalletsRoute: typeof SettingsWalletsRoute
   ShopUniverseIdRoute: typeof ShopUniverseIdRoute
+  StoryUniverseIdRoute: typeof StoryUniverseIdRoute
   StudioCharactersRoute: typeof StudioCharactersRoute
   TokensAddressRoute: typeof TokensAddressRoute
   TokensAlertsRoute: typeof TokensAlertsRoute
@@ -2484,6 +2497,13 @@ declare module '@tanstack/react-router' {
       path: '/studio/characters'
       fullPath: '/studio/characters'
       preLoaderRoute: typeof StudioCharactersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/story/$universeId': {
+      id: '/story/$universeId'
+      path: '/story/$universeId'
+      fullPath: '/story/$universeId'
+      preLoaderRoute: typeof StoryUniverseIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/shop/$universeId': {
@@ -3202,6 +3222,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsUsageRoute: SettingsUsageRoute,
   SettingsWalletsRoute: SettingsWalletsRoute,
   ShopUniverseIdRoute: ShopUniverseIdRoute,
+  StoryUniverseIdRoute: StoryUniverseIdRoute,
   StudioCharactersRoute: StudioCharactersRoute,
   TokensAddressRoute: TokensAddressRoute,
   TokensAlertsRoute: TokensAlertsRoute,

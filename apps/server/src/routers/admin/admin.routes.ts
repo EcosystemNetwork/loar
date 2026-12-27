@@ -29,8 +29,14 @@ const ALERT_FIELDS = [
   'purchaseEnabled',
   'registrationEnabled',
   'monthlySpendCapEnabled',
+  'showrunnerEnabled',
 ] as const;
 type AlertField = (typeof ALERT_FIELDS)[number];
+/** Turning these off isn't an incident. */
+const NON_CRITICAL_ALERT_FIELDS = new Set<AlertField>([
+  'monthlySpendCapEnabled',
+  'showrunnerEnabled',
+]);
 
 const configCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -70,6 +76,9 @@ const configPatchSchema = z.object({
   mintingEnabled: z.boolean().optional(),
   purchaseEnabled: z.boolean().optional(),
   registrationEnabled: z.boolean().optional(),
+
+  // AI showrunner on Nebius Token Factory.
+  showrunnerEnabled: z.boolean().optional(),
 
   // Per-wallet monthly spend cap (measured in credits across a rolling 30 days).
   monthlySpendCapEnabled: z.boolean().optional(),
@@ -114,6 +123,11 @@ export const adminRouter = router({
     return DEFAULT_PLATFORM_CONFIG;
   }),
 
+  /** Whether the server has a Nebius key; the showrunner switch does nothing without one. */
+  getShowrunnerStatus: adminProcedure.query(() => ({
+    configured: Boolean(process.env.NEBIUS_API_KEY),
+  })),
+
   // ── Patch individual fields ───────────────────────────────────────
 
   updateConfig: adminProcedure.input(configPatchSchema).mutation(async ({ input, ctx }) => {
@@ -147,7 +161,7 @@ export const adminRouter = router({
       }
     }
     if (flips.length > 0) {
-      const critical = flips.some((f) => f.to === false && f.field !== 'monthlySpendCapEnabled');
+      const critical = flips.some((f) => f.to === false && !NON_CRITICAL_ALERT_FIELDS.has(f.field));
       void sendSlackAlert({
         title: critical
           ? `Kill switch flipped OFF: ${flips.map((f) => f.field).join(', ')}`

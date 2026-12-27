@@ -62,6 +62,7 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | `gemini-3-1-flash-lite` | google | standard | low | $0.2500 | $0.0250 | $1.5 | $0.3400 | $2.03 | 1 | 1 | ✅ live |
 | `qwen-3-32b-groq` | groq | standard | low | $0.2900 | $0.1450 | $0.5900 | $0.3900 | $0.8000 | 1 | 1 | ✅ live |
 | `gemini-2-5-flash` | google | standard | low | $0.3000 | $0.0300 | $2.5 | $0.4100 | $3.38 | 1 | 1 | ✅ live |
+| `nemotron-3-5-super-vl-nebius` | nebius | standard | low | $0.3000 | $0.0600 | $0.9000 | $0.4100 | $1.22 | 1 | 1 | 🔒 hidden |
 | `gpt-4-1-mini` | openai | standard | low | $0.4000 | $0.1000 | $1.6 | $0.5400 | $2.16 | 1 | 1 | ✅ live |
 | `glm-4-7` | zai | standard | low | $0.4000 | $0.1000 | $1.75 | $0.5400 | $2.36 | 1 | 1 | 🚫 disabled |
 | `doubao-seed-1-6-vision` | bytedance | premium | low | $0.4000 | $0.1000 | $1.2 | $0.5400 | $1.62 | 1 | 1 | ✅ live |
@@ -371,7 +372,7 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 
 | Registry | Total models | Enabled |
 | --- | --- | --- |
-| LLM | 31 | 23 |
+| LLM | 32 | 24 |
 | Image | 46 | 43 |
 | Video | 74 | 67 |
 | TTS | 17 | 17 |
@@ -379,6 +380,6 @@ Five layers, five failure modes: entry never tracked (boot), prices fluctuated a
 | 3D | 21 | 21 |
 | Audio | 21 | 21 |
 | Editing | 37 | 37 |
-| **TOTAL** | **268** | **249** |
+| **TOTAL** | **269** | **250** |
 
 _End of generated document._

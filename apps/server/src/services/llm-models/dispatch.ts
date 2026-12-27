@@ -103,6 +103,8 @@ function costProviderFor(p: LlmModelConfig['provider']): CostProvider {
       return 'other';
     case 'sambanova':
       return 'sambanova';
+    case 'nebius':
+      return 'nebius';
   }
 }
 
@@ -588,6 +590,40 @@ async function dispatchLlmInner(
       tools: input.tools,
       toolChoice: input.toolChoice,
       providerLabel: 'SambaNova',
+    });
+    return {
+      text: r.text,
+      toolCalls: r.toolCalls,
+      usage: r.usage,
+      finishReason: r.finishReason,
+      modelId: model.id,
+      provider: model.provider,
+    };
+  }
+
+  // ── Nebius Token Factory (OpenAI-compatible) ────────────────────────
+  // Platform key, like SambaNova. The switch is checked here as well as in the
+  // showrunner so that off means nothing at all is sent to Nebius.
+  if (model.provider === 'nebius') {
+    const { isShowrunnerEnabled } = await import('../platformConfig');
+    const apiKey = process.env.NEBIUS_API_KEY;
+    if (!apiKey || !(await isShowrunnerEnabled())) {
+      throw new TRPCError({ code: 'FORBIDDEN', message: 'The AI showrunner is turned off' });
+    }
+    const { callOpenAICompatChat } = await import('./openai-compat');
+    const r = await callOpenAICompatChat({
+      baseUrl: 'https://api.tokenfactory.nebius.com/v1',
+      apiKey,
+      model: model.providerModelId,
+      messages: toWireMessages(input.messages),
+      temperature: input.temperature,
+      topP: input.topP,
+      maxTokens: input.maxTokens,
+      jsonMode: input.jsonMode,
+      responseSchema: input.responseSchema,
+      tools: input.tools,
+      toolChoice: input.toolChoice,
+      providerLabel: 'Nebius',
     });
     return {
       text: r.text,

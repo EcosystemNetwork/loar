@@ -479,6 +479,83 @@ class Upload(TypedDict):
     mimeType: str
 
 
+class StoryPoint(TypedDict):
+    #: `start`, or the id of the episode that has just happened
+    id: str
+    title: str
+
+
+class EntityRef(TypedDict):
+    id: str
+    name: str
+
+
+class NpcStatus(TypedDict):
+    character: EntityRef
+    #: Dialogue and quests will work for you now
+    ready: bool
+    blockers: List[NpcStatusBlockersItem]
+    #: The voice the universe's team picked, used by `speak`
+    voice: Optional[NpcStatusVoice]
+    storyPoints: List[StoryPoint]
+
+
+class NpcStatusBlockersItem(TypedDict):
+    reason: Literal["NPC_UNAVAILABLE", "NO_ASSET_ACCESS", "TERMS_NOT_ACCEPTED"]
+    message: str
+
+
+class NpcStatusVoice(TypedDict):
+    modelId: str
+    voiceId: str
+
+
+class NpcReply(TypedDict):
+    reply: str
+    mood: Literal["neutral", "happy", "sad", "angry", "afraid", "surprised"]
+    character: EntityRef
+    storyPoint: StoryPoint
+    #: The spoken reply, when you asked for it with `speak`
+    audio: Optional[NpcReplyAudio]
+    #: Why there is no audio. The reply is still good.
+    audioError: Optional[str]
+
+
+class NpcReplyAudio(TypedDict):
+    contentType: str
+    base64: str
+
+
+class Quest(TypedDict):
+    title: str
+    summary: str
+    #: Spoken by the giver
+    offerLine: str
+    #: Spoken by the giver
+    completeLine: str
+    reward: str
+    objectives: List[QuestObjectivesItem]
+    #: Canon passages the quest grows out of, verbatim
+    canonBasis: List[str]
+
+
+class QuestObjectivesItem(TypedDict):
+    type: Literal["talk", "go", "find", "deliver", "defeat", "other"]
+    description: str
+    #: An entity in the manifest
+    target: Optional[EntityRef]
+    count: int
+
+
+class QuestList(TypedDict):
+    giver: EntityRef
+    storyPoint: StoryPoint
+    #: May be fewer than asked for, or empty
+    quests: List[Quest]
+    #: Drafts dropped because they did not hold up against canon
+    rejected: int
+
+
 class Error(TypedDict):
     error: ErrorError
 
@@ -491,9 +568,47 @@ class _ErrorErrorRequired(TypedDict):
 
 class ErrorError(_ErrorErrorRequired, total=False):
     #: Which rule failed, when there is a specific one. Branch on this, not on message.
-    reason: Literal["MISSING_SCOPE", "NO_SUBMIT_ACCESS", "ENTITY_NOT_FOUND", "URL_NOT_FETCHABLE", "FILE_TOO_LARGE", "UNSUPPORTED_FORMAT", "TOO_MANY_PENDING", "IDEMPOTENCY_KEY_REUSED", "METADATA_TOO_LARGE"]
+    reason: Literal["MISSING_SCOPE", "NO_SUBMIT_ACCESS", "ENTITY_NOT_FOUND", "URL_NOT_FETCHABLE", "FILE_TOO_LARGE", "UNSUPPORTED_FORMAT", "TOO_MANY_PENDING", "IDEMPOTENCY_KEY_REUSED", "METADATA_TOO_LARGE", "NPC_UNAVAILABLE", "NO_ASSET_ACCESS", "TERMS_NOT_ACCEPTED"]
     #: Validation problems, if any
     issues: List[Any]
+
+
+class _NpcDialogueInputRequired(TypedDict):
+    #: What the player says
+    message: str
+
+
+class NpcDialogueInput(_NpcDialogueInputRequired, total=False):
+    #: From GET /story-points. The character knows nothing later. Default: the latest.
+    storyPoint: str
+    #: What has happened in your game that this character knows about
+    situation: str
+    #: Earlier lines, oldest first. The player is `visitor`.
+    history: List[NpcDialogueInputHistoryItem]
+    #: Also return MP3 audio. Uses your own voice provider key or your credits.
+    speak: bool
+    #: A stock voice to speak with. Default: the one the universe's team picked.
+    voice: NpcDialogueInputVoice
+
+
+class NpcDialogueInputHistoryItem(TypedDict):
+    who: Literal["visitor", "character"]
+    text: str
+
+
+class NpcDialogueInputVoice(TypedDict):
+    """A stock voice to speak with. Default: the one the universe's team picked."""
+
+    modelId: str
+    voiceId: str
+
+
+class NpcQuestsInput(TypedDict, total=False):
+    #: From GET /story-points. The character knows nothing later. Default: the latest.
+    storyPoint: str
+    #: What has happened in your game that this character knows about
+    situation: str
+    count: int
 
 
 class AcceptTermsInput(TypedDict):
