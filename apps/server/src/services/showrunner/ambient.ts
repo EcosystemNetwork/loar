@@ -1,11 +1,13 @@
 /** Lines nobody asked for: what characters mutter, and say to each other. */
 import { z } from 'zod';
 import { askJson } from './ask';
-import { MOODS, MOOD_SHAPE, STAY_IN_CHARACTER, inLanguage, situationPart } from './characters';
+import { STAY_IN_CHARACTER, inLanguage, situationPart } from './characters';
 import type { Canon } from './canon';
-import { knownParts, viewOf } from './knowledge';
+import { knownParts } from './knowledge';
+import { MOODS, MOOD_SHAPE, type Mood } from './moods';
 import { directionFor, npcSettingsOf } from './npcs';
 import { toParts } from './parts';
+import { givesAway, guardedViewOf, safeLine } from './secrets';
 
 const spoken = (max: number) =>
   z
@@ -24,9 +26,9 @@ interface Setting {
 
 /** Short lines to play as the player passes by. Written in one go, ahead of play. */
 export async function barksFrom(opts: Setting & { characterId: string; count: number }) {
-  const view = await viewOf(opts);
+  const [settings] = await npcSettingsOf([opts.characterId]);
+  const view = await guardedViewOf(opts, settings);
   const { title: name, refId } = view.character;
-  const [settings] = await npcSettingsOf([refId]);
   const { lines } = await askJson({
     schema: z.object({ lines: z.array(lineSchema) }),
     userId: opts.userId,
@@ -36,11 +38,17 @@ export async function barksFrom(opts: Setting & { characterId: string; count: nu
 JSON shape: {"lines": [{"text": string, "mood": ${MOOD_SHAPE}}]}`,
     parts: [...knownParts(view), ...situationPart(opts.situation)],
   });
-  const distinct = new Map(lines.map((l) => [l.text.toLowerCase(), l]));
+  const distinct = [...new Map(lines.map((l) => [l.text.toLowerCase(), l])).values()];
+  const leaks = await givesAway({
+    name,
+    offLimits: settings.offLimits,
+    texts: distinct.map((l) => l.text),
+    userId: opts.userId,
+  });
   return {
     character: { id: refId, name },
     storyPoint: view.point,
-    lines: [...distinct.values()].slice(0, opts.count),
+    lines: distinct.filter((_, i) => !leaks.has(i)).slice(0, opts.count),
   };
 }
 
@@ -51,20 +59,20 @@ JSON shape: {"lines": [{"text": string, "mood": ${MOOD_SHAPE}}]}`,
 export async function sceneBetween(
   opts: Setting & { characterIds: string[]; count: number; topic?: string }
 ) {
-  const [views, settings] = await Promise.all([
-    Promise.all(opts.characterIds.map((characterId) => viewOf({ ...opts, characterId }))),
-    npcSettingsOf(opts.characterIds),
-  ]);
+  const settings = await npcSettingsOf(opts.characterIds);
+  const views = await Promise.all(
+    opts.characterIds.map((characterId, i) => guardedViewOf({ ...opts, characterId }, settings[i]))
+  );
   const lines: Array<{
     character: { id: string; name: string };
     text: string;
-    mood: (typeof MOODS)[number];
+    mood: Mood;
   }> = [];
   for (let i = 0; i < opts.count; i++) {
     const turn = i % views.length;
     const { title: name, refId } = views[turn].character;
     const others = views.filter((_, n) => n !== turn).map((v) => v.character.title);
-    const line = await askJson({
+    let line = await askJson({
       schema: lineSchema,
       userId: opts.userId,
       maxTokens: 1_000,
@@ -83,6 +91,18 @@ JSON shape: {"text": string, "mood": ${MOOD_SHAPE}}`,
         ),
       ],
     });
+    const { offLimits, style } = settings[turn];
+    const leaks = await givesAway({
+      name,
+      offLimits,
+      texts: [line.text],
+      before: lines.at(-1)?.text ?? opts.topic,
+      userId: opts.userId,
+    });
+    if (leaks.size > 0) {
+      const language = inLanguage(opts.language);
+      line = await safeLine({ view: views[turn], style, language, userId: opts.userId });
+    }
     lines.push({ character: { id: refId, name }, ...line });
   }
   return { storyPoint: views[0].point, lines };

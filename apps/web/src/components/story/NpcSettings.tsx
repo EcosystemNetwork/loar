@@ -255,8 +255,9 @@ export function NpcSettings({ universeId, cast }: { universeId: string; cast: Ca
               onChange={(e) => change({ offLimits: e.target.value })}
             />
             <p className={hint}>
-              Only your team sees this list. The AI is told to avoid these topics but can slip, so
-              try to make {character.name} talk about them.
+              Only your team sees this list. {character.name} isn't told your story's facts about
+              these topics, and every reply is checked before anyone sees it. That makes replies a
+              little slower. No check is perfect, so try to make {character.name} talk about them.
             </p>
             {topicProblem && <p className="mt-1 text-xs text-destructive">{topicProblem}</p>}
           </label>

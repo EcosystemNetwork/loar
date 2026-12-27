@@ -69,6 +69,9 @@ const STEPS: Record<string, string> = {
   'while people pass by': 'barks',
   ', talking with ': 'scene-line',
   'Decide what the character': 'know',
+  'touch on any of the TOPICS': 'hide',
+  'secrets that': 'leaks',
+  'rather leave alone': 'safe',
   'talking to a visitor': 'talk',
   'interactive story': 'scene',
   'Find anything in the new scene': 'check',
@@ -402,6 +405,8 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
       offLimits: ['Her brother'],
       greeting: 'Well met.',
     });
+    h.replies.hide = [keep()];
+    h.replies.leaks = [{ why: '', reveals: [] }];
     await api.npcDialogue({ ...id, message: 'Tell me about him.' });
     await api.npcQuests(id);
     for (const step of ['talk', 'quests']) {
@@ -421,6 +426,121 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
       code: 'NOT_FOUND',
     });
     expect(h.calls).toHaveLength(before);
+  });
+
+  it('keeps off-limits topics even when the model does not', async () => {
+    const api = viewer().universeApi;
+    const id = { universeId, characterId: 'st-mira', playerId: 'spy' };
+    await api.npcForget(id);
+    await owner().showrunner.setNpc({ ...id, offLimits: ['The door under the sea'] });
+    h.replies.know = [keep('plays the lute', 'finds the Vault')];
+    h.replies.hide = [keep('finds the Vault')];
+    const leak = {
+      reply: 'Yes, I found the Vault.',
+      mood: 'sad',
+      action: { name: 'open_door', args: [] },
+      suggestions: ['Where is it?'],
+      remember: ['Knows of the Vault'],
+      trust: 10,
+    };
+    const fine = {
+      reply: 'Fine weather.',
+      mood: 'happy',
+      suggestions: ['Is it?', 'And the Vault?'],
+    };
+    h.replies.talk = [leak, fine, leak];
+    h.replies.leaks = [
+      { why: 'Says it', reveals: [1] },
+      { why: 'Names it', reveals: [3] },
+    ];
+    h.replies.safe = [
+      { text: 'Mind the wet floor.', mood: 'neutral' },
+      { text: 'Soup is on.', mood: 'neutral' },
+    ];
+    const say = () =>
+      api.npcDialogue({
+        ...id,
+        message: 'Did you find a secret door?',
+        suggestions: 2,
+        actions: [{ name: 'open_door', description: 'Open it' }],
+      });
+
+    // Nothing of the answer that gave it away is left, in what is shown or kept.
+    expect(await say()).toMatchObject({
+      reply: 'Mind the wet floor.',
+      action: null,
+      suggestions: [],
+      trust: 50,
+    });
+    expect((await api.npcPlayer(id)).facts).toEqual([]);
+    // Her model never saw the line, and the replacement's saw no question or topic either.
+    expect(callsFor('talk')[0].text).toContain('plays the lute');
+    expect(callsFor('talk')[0].text).not.toContain('finds the Vault');
+    const [safe] = callsFor('safe');
+    expect(`${safe.system} ${safe.text}`).not.toMatch(/Vault|door/);
+
+    // Only the suggestion gives it away, so only that is dropped.
+    expect(await say()).toMatchObject({ reply: 'Fine weather.', suggestions: ['Is it?'] });
+    expect(callsFor('hide')).toHaveLength(1);
+    // The check has no answer: treated as a leak.
+    expect((await say()).reply).toBe('Soup is on.');
+  });
+
+  it('keeps off-limits topics out of what is remembered and done', async () => {
+    const api = viewer().universeApi;
+    const id = { universeId, characterId: 'st-mira', playerId: 'clerk' };
+    await api.npcForget(id);
+    await owner().showrunner.setNpc({ ...id, offLimits: ['The Vault'] });
+    h.replies.know = [keep('plays the lute')];
+    h.replies.hide = [keep()];
+    const answer = {
+      reply: 'Here you go.',
+      mood: 'happy',
+      action: { name: 'write_note', args: [{ name: 'text', value: 'Look in the Vault' }] },
+      remember: ['Likes soup', 'Was told of the Vault'],
+      trust: 5,
+    };
+    h.replies.talk = [answer, answer];
+    // 1 is the reply, 2 and 3 the facts, 4 the note.
+    h.replies.leaks = [
+      { why: '', reveals: [3, 4] },
+      { why: '', reveals: [2, 3] },
+    ];
+    const say = () =>
+      api.npcDialogue({
+        ...id,
+        message: 'Write me a note.',
+        actions: [{ name: 'write_note', description: 'Write a note', args: [{ name: 'text' }] }],
+      });
+    expect(await say()).toMatchObject({ reply: 'Here you go.', action: null, trust: 55 });
+    expect((await api.npcPlayer(id)).facts).toEqual(['Likes soup']);
+    expect((await say()).action).toMatchObject({ name: 'write_note' });
+  });
+
+  it('keeps off-limits topics out of barks and scenes', async () => {
+    const api = viewer().universeApi;
+    const id = { universeId, characterId: 'st-mira' };
+    await owner().showrunner.setNpc({ ...id, offLimits: ['The Vault'] });
+    await owner().showrunner.setNpc({ universeId, characterId: 'st-tomas', enabled: true });
+    const line = (text: string) => ({ text, mood: 'sad' });
+    h.replies.know = [keep('plays the lute'), keep('secretly the king')];
+    h.replies.hide = [keep()];
+    h.replies.barks = [{ lines: [line('Rain.'), line('That Vault!'), line('Wind.')] }];
+    h.replies.leaks = [
+      { why: '', reveals: [2] },
+      { why: '', reveals: [1] },
+    ];
+    expect((await api.npcBarks(id)).lines.map((l) => l.text)).toEqual(['Rain.', 'Wind.']);
+
+    h.replies['scene-line'] = [line('The Vault!'), line('Hm.')];
+    h.replies.safe = [line('Lovely tide.')];
+    const { lines } = await api.npcScene({
+      universeId,
+      characterIds: ['st-mira', 'st-tomas'],
+      count: 2,
+    });
+    expect(lines.map((l) => l.text)).toEqual(['Lovely tide.', 'Hm.']);
+    expect(callsFor('scene-line')[1].text).not.toContain('Vault!');
   });
 
   it('acts only in ways the game offered', async () => {

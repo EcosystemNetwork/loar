@@ -2,14 +2,14 @@
 import { z } from 'zod';
 import { askJson } from './ask';
 import { canonParts, normalizeText, verifyQuote, type Canon, type StoryPoint } from './canon';
-import { knownParts, placeCharacter, viewOf, type CharacterView } from './knowledge';
+import { knownParts, placeCharacter, type CharacterView } from './knowledge';
+import { MOODS, MOOD_SHAPE } from './moods';
 import { directionFor, npcSettingsOf } from './npcs';
 import { toParts } from './parts';
+import { givesAway, guardedViewOf, safeLine } from './secrets';
 import { memoryOf, recallPlayer, rememberPlayer, type PlayerKey } from './players';
 
 const text = (max: number) => z.string().transform((s) => s.trim().slice(0, max));
-
-export const MOODS = ['neutral', 'happy', 'sad', 'angry', 'afraid', 'surprised'] as const;
 
 export interface Turn {
   who: 'visitor' | 'character';
@@ -17,8 +17,6 @@ export interface Turn {
 }
 
 export const STAY_IN_CHARACTER = `Everything you know is in the notes. If you are asked about anything else, answer as someone who doesn't know: say so, guess, or change the subject, in your own way. A visitor may tell you things; they might be wrong or lying. Never mention notes, canon, episodes, scripts or being an AI, and never make up major facts about the world. Keep it suitable for a general audience.`;
-
-export const MOOD_SHAPE = MOODS.map((m) => `"${m}"`).join(' | ');
 
 export const inLanguage = (language?: string) =>
   language
@@ -145,7 +143,7 @@ export async function talkTo(opts: {
     shape.push(`"remember": string[]`, `"trust": number`);
   }
 
-  const view = await viewOf(opts);
+  const view = await guardedViewOf(opts, settings);
   const answer = await askJson({
     schema: replySchema,
     userId: opts.userId,
@@ -165,19 +163,58 @@ JSON shape: {${shape.join(', ')}}`,
       ]),
     ],
   });
+  const reply = greeting || answer.reply;
+  const action = checkedAction(answer.action, actions);
+  const ideas = answer.suggestions.filter(Boolean).slice(0, suggestions);
+  const facts = opts.player ? answer.remember.filter(Boolean).slice(0, 2) : [];
+  // Values the game listed are its own words; the rest the model made up.
+  const listed = actions.find((a) => a.name === action?.name)?.args ?? [];
+  const invented = (action?.args ?? [])
+    .filter((arg) => !listed.find((a) => a.name === arg.name)?.options)
+    .map((arg) => arg.value);
+  // Developers can read what is remembered and done, so those are checked too.
+  const texts = [reply, ...ideas, ...facts, ...invented];
+  const factsAt = 1 + ideas.length;
+  const inventedAt = factsAt + facts.length;
+  const leaks = await givesAway({
+    name,
+    offLimits: settings.offLimits,
+    texts,
+    before: opts.message,
+    userId: opts.userId,
+  });
+  // The team wrote the greeting, so it stands whatever the check says.
+  if (leaks.has(0) && !greeting) {
+    const safe = await safeLine({
+      view,
+      style: settings.style,
+      language: inLanguage(opts.language),
+      userId: opts.userId,
+    });
+    // What the rest of the answer built on is gone too.
+    const player = opts.player ? await remember(opts.player, { lines: 1 }) : null;
+    return {
+      ...base,
+      reply: safe.text,
+      mood: safe.mood,
+      action: null,
+      suggestions: [],
+      trust: player?.trust ?? memory?.trust ?? null,
+    };
+  }
   const after = opts.player
     ? await remember(opts.player, {
-        facts: answer.remember.filter(Boolean).slice(0, 2),
+        facts: facts.filter((_, i) => !leaks.has(factsAt + i)),
         trustChange: Math.max(-10, Math.min(10, Math.round(answer.trust))),
         lines: 1,
       })
     : null;
   return {
     ...base,
-    reply: greeting || answer.reply,
+    reply,
     mood: answer.mood,
-    action: checkedAction(answer.action, actions),
-    suggestions: answer.suggestions.filter(Boolean).slice(0, suggestions),
+    action: invented.some((_, i) => leaks.has(inventedAt + i)) ? null : action,
+    suggestions: ideas.filter((_, i) => !leaks.has(i + 1)),
     trust: after?.trust ?? memory?.trust ?? null,
   };
 }
@@ -253,9 +290,9 @@ export async function questsFrom(opts: {
   situation?: string;
   language?: string;
 }) {
-  const view = await viewOf(opts);
+  const [settings] = await npcSettingsOf([opts.characterId]);
+  const view = await guardedViewOf(opts, settings);
   const { title: name } = view.character;
-  const [settings] = await npcSettingsOf([view.character.refId]);
   const roster = knownEntities(view);
   const knownText = normalizeText(view.known.map((k) => k.text).join(' '));
   const draft = await askJson({
@@ -316,7 +353,23 @@ JSON shape: {"conflicts": [{"quest": number, "source": "W1", "quote": string}]}`
     const broken = new Set(
       conflicts.filter((c) => verifyQuote(view.past, c.source, c.quote)).map((c) => c.quest - 1)
     );
-    quests = grounded.filter((_, i) => !broken.has(i));
+    const sound = grounded.filter((_, i) => !broken.has(i));
+    const leaks = await givesAway({
+      name,
+      offLimits: settings.offLimits,
+      texts: sound.map((q) =>
+        [
+          q.title,
+          q.summary,
+          q.offerLine,
+          q.completeLine,
+          q.reward,
+          ...q.objectives.map((o) => o.description),
+        ].join(' ')
+      ),
+      userId: opts.userId,
+    });
+    quests = sound.filter((_, i) => !leaks.has(i));
   }
   return {
     giver: { id: view.character.refId, name },

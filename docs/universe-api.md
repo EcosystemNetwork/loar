@@ -406,7 +406,7 @@ If you're on the universe's team, open **Talk to characters & branch** in your u
 
 - **Whether games can use them.** Off until you turn it on. It applies to everyone who has access to your universe's assets and has accepted your terms.
 - **How they speak**, a greeting, and a voice.
-- **Off-limits topics.** Only your team can see the list, because a topic can be a spoiler itself. The AI is told to avoid them, but it can slip, so test the character in the chat next to the settings.
+- **Off-limits topics.** Only your team can see the list, because a topic can be a spoiler itself. The character's AI is not given what your story says about them, and a second AI call reads every reply, bark, scene and quest and replaces or drops what gives something away. This makes replies a little slower, and no check is perfect, so test the character in the chat next to the settings. A topic is only as well kept as it is described: "Her brother Oren and how he died" works better than "family".
 
 These settings apply on LOAR's own chat page as well as in games. Over tRPC they are `showrunner.npcSettings`, `showrunner.setNpc` and `showrunner.setVoice` (changes need the `entities.update` scope).
 
