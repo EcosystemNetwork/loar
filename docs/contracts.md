@@ -17,10 +17,10 @@ All upgradeable contracts use OpenZeppelin Upgradeable v5.0.2.
 
 | Contract             | Address                                      | Purpose                             |
 | -------------------- | -------------------------------------------- | ----------------------------------- |
-| UniverseManager      | `0x66F289658Ce5fD0Bb1022251eA4604F6b0C4d7Ce` | Factory: deploys universes + tokens |
-| LoarHookStaticFee    | `0x9A53B31b8B4F76Bb617D6B9aAd62731f8033A8Cc` | Uniswap v4 fee collection hook      |
-| LoarLpLockerMultiple | `0xc00225D9463C15280748dC2E21D8D8625982Ad54` | LP token locking (anti-rug)         |
-| LoarFeeLocker        | `0x1E10b62bd2817d0C2414909027E1E63653fcCd8e` | Fee escrow and creator payouts      |
+| UniverseManager      | `0x5441273a432821d20C949768d5940960dEaC6C35` | Factory: deploys universes + tokens |
+| LoarHookStaticFee    | `0xF5b2676E0fbc7551ae3E38f25D87C941C5a968CC` | Uniswap v4 fee collection hook      |
+| LoarLpLockerMultiple | `0x7d30fd57e44aB0ca407D312976816E7052905E0A` | LP token locking (anti-rug)         |
+| LoarFeeLocker        | `0x965f5C192E38b86Fa4a79A561E695C48B1DC3582` | Fee escrow and creator payouts      |
 
 ### Revenue Singletons (UUPS Proxies)
 

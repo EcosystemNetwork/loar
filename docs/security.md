@@ -28,12 +28,12 @@ An architecture-level security review found **no critical or high-severity issue
 
 | Contract              | Address                                      | Etherscan                                                                               |
 | --------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------- |
-| UniverseManager       | `0x66F289658Ce5fD0Bb1022251eA4604F6b0C4d7Ce` | [View](https://sepolia.etherscan.io/address/0x66F289658Ce5fD0Bb1022251eA4604F6b0C4d7Ce) |
+| UniverseManager       | `0x5441273a432821d20C949768d5940960dEaC6C35` | [View](https://sepolia.etherscan.io/address/0x5441273a432821d20C949768d5940960dEaC6C35) |
 | UniverseTokenDeployer | `0xa2556B55C834504b2d71ECa8D1c1295e19D31BEf` | [View](https://sepolia.etherscan.io/address/0xa2556B55C834504b2d71ECa8D1c1295e19D31BEf) |
 | LoarToken             | `0xAEC35cAAE68de337711E3bc06b51aaAa5551b63F` | [View](https://sepolia.etherscan.io/address/0xAEC35cAAE68de337711E3bc06b51aaAa5551b63F) |
-| LoarHookStaticFee     | `0x9A53B31b8B4F76Bb617D6B9aAd62731f8033A8Cc` | [View](https://sepolia.etherscan.io/address/0x9A53B31b8B4F76Bb617D6B9aAd62731f8033A8Cc) |
-| LoarFeeLocker         | `0x1E10b62bd2817d0C2414909027E1E63653fcCd8e` | [View](https://sepolia.etherscan.io/address/0x1E10b62bd2817d0C2414909027E1E63653fcCd8e) |
-| LoarLpLockerMultiple  | `0xc00225D9463C15280748dC2E21D8D8625982Ad54` | [View](https://sepolia.etherscan.io/address/0xc00225D9463C15280748dC2E21D8D8625982Ad54) |
+| LoarHookStaticFee     | `0xF5b2676E0fbc7551ae3E38f25D87C941C5a968CC` | [View](https://sepolia.etherscan.io/address/0xF5b2676E0fbc7551ae3E38f25D87C941C5a968CC) |
+| LoarFeeLocker         | `0x965f5C192E38b86Fa4a79A561E695C48B1DC3582` | [View](https://sepolia.etherscan.io/address/0x965f5C192E38b86Fa4a79A561E695C48B1DC3582) |
+| LoarLpLockerMultiple  | `0x7d30fd57e44aB0ca407D312976816E7052905E0A` | [View](https://sepolia.etherscan.io/address/0x7d30fd57e44aB0ca407D312976816E7052905E0A) |
 
 #### Revenue Singletons (UUPS Proxies)
 
@@ -89,7 +89,7 @@ To verify all contracts on Etherscan, run from `apps/contracts/`:
 ```bash
 # Sepolia — core protocol
 source ../../.env
-forge verify-contract 0x66F289658Ce5fD0Bb1022251eA4604F6b0C4d7Ce src/UniverseManager.sol:UniverseManager \
+forge verify-contract 0x5441273a432821d20C949768d5940960dEaC6C35 src/UniverseManager.sol:UniverseManager \
   --chain-id 11155111 --etherscan-api-key $VERIFICATION_KEY_1
 
 # Repeat for each contract address above
