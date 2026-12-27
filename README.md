@@ -18,7 +18,7 @@
 
 </div>
 
-<!-- readme-reviewed: 37126443c6ec -->
+<!-- readme-reviewed: 69a0bd029aa6 -->
 
 > **Last updated:** December 26, 2026 | **Status:** Testnet Alpha. LOAR is a **multi-modal AI creation suite** — video, image, audio, 3D, and language models (230+ models, 14 providers) — wrapped in an on-chain ownership, governance, and revenue layer. The protocol's canonical rights/revenue layer runs on **Ethereum Sepolia** today (contracts live + verified; Mainnet wired for swaps/auth), with a parallel **Solana devnet** stack live for wallet provisioning, universe creation, and a custodial bridge (token launchpad still EVM-only). Chain details: [Smart Contracts](#smart-contracts-sepolia) · [multi-chain status](#-multi-chain-status--solana-live-base-not-yet).
 
