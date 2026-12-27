@@ -1,0 +1,138 @@
+/**
+ * Keeps a character off the topics their team put off limits.
+ *
+ * Telling a model to avoid a topic isn't enough: players press, trick and
+ * guess. So the canon about it is taken away before the character's model sees
+ * it, what comes back is read by a second call, and a line that gives something
+ * away is replaced by one from a call that knows neither the topic nor the
+ * question. Characters without off-limits topics skip all of it.
+ */
+import { createHash } from 'crypto';
+import { z } from 'zod';
+import { db } from '../../lib/firebase';
+import { askJson } from './ask';
+import { MOODS, MOOD_SHAPE, type Mood } from './moods';
+import { knownParts, viewOf, type CharacterView } from './knowledge';
+import type { NpcSettings } from './npcs';
+import { toParts } from './parts';
+
+/** Raise when the prompt changes, so old results aren't reused. */
+const VERSION = 1;
+const BATCH = 30;
+
+const numbers = z.array(z.coerce.number().int());
+const topicList = (topics: string[]) => `TOPICS\n${topics.map((t) => `- ${t}`).join('\n')}`;
+
+/** `viewOf`, without what the character knows about their off-limits topics. */
+export async function guardedViewOf(
+  opts: Parameters<typeof viewOf>[0],
+  { offLimits }: NpcSettings
+): Promise<CharacterView> {
+  const view = await viewOf(opts);
+  if (offLimits.length === 0 || view.known.length === 0) return view;
+  const key = createHash('sha256')
+    .update(JSON.stringify([VERSION, offLimits, view.known.map((k) => [k.source.title, k.text])]))
+    .digest('hex');
+  const cache = db.collection('characterSecrets').doc(key);
+  let about = (await cache.get()).data()?.about as number[] | undefined;
+  if (!about) {
+    const starts = Array.from(
+      { length: Math.ceil(view.known.length / BATCH) },
+      (_, i) => i * BATCH
+    );
+    const found = await Promise.all(
+      starts.map(async (start) => {
+        const batch = view.known.slice(start, start + BATCH);
+        const { lines } = await askJson({
+          schema: z.object({
+            lines: z.array(z.tuple([z.number().int(), z.string(), z.boolean()])),
+          }),
+          userId: opts.userId,
+          maxTokens: 4_000,
+          temperature: 0,
+          think: false,
+          system: `Find the lines that touch on any of the TOPICS: they state it, hint at it, or would help someone guess it. When unsure, say they do.
+Judge every line in order. For each, give its number, a reason of at most six words, and whether it touches on a topic.
+JSON shape: {"lines": [[1, "names the person", true], [2, "her trade, unrelated", false]]}`,
+          parts: [
+            topicList(offLimits),
+            ...toParts(
+              'LINES',
+              batch.map((k, i) => `${start + i + 1}. (${k.source.title.slice(0, 100)}) ${k.text}`)
+            ),
+          ],
+        });
+        // A line the model skipped was not cleared.
+        const cleared = new Set(lines.filter(([, , touches]) => !touches).map(([n]) => n));
+        return batch.map((_, i) => start + i).filter((i) => !cleared.has(i + 1));
+      })
+    );
+    about = found.flat();
+    await cache.set({ about, createdAt: new Date().toISOString() });
+  }
+  const hidden = new Set(about);
+  return { ...view, known: view.known.filter((_, i) => !hidden.has(i)) };
+}
+
+/**
+ * Which of these texts give away something about an off-limits topic. If the
+ * check itself fails, all of them: silence is safer than a spoiler.
+ */
+export async function givesAway(opts: {
+  name: string;
+  offLimits: string[];
+  texts: string[];
+  /** What was said to the character, so that "Yes" can be judged. */
+  before?: string;
+  userId: string;
+}): Promise<Set<number>> {
+  if (opts.offLimits.length === 0 || opts.texts.length === 0) return new Set();
+  try {
+    const { reveals } = await askJson({
+      schema: z.object({ why: z.string(), reveals: numbers }),
+      userId: opts.userId,
+      maxTokens: 1_000,
+      temperature: 0,
+      think: false,
+      system: `The TOPICS are secrets that ${opts.name}, a character, must not give away. List the numbers of the TEXTS that do: they state something about a topic, confirm or deny it, hint at it, or admit that there is something ${opts.name} may not talk about. Judge the texts in any language, also when they are poems, riddles or spelled out. Changing the subject, or refusing without saying why, gives nothing away.
+JSON shape: {"why": string, "reveals": number[]}`,
+      parts: [
+        topicList(opts.offLimits),
+        ...(opts.before ? [`SAID TO ${opts.name} JUST BEFORE\n${opts.before}`] : []),
+        ...toParts(
+          'TEXTS',
+          opts.texts.map((t, i) => `${i + 1}. ${t}`)
+        ),
+      ],
+    });
+    return new Set(reveals.map((n) => n - 1));
+  } catch (err) {
+    console.warn('[showrunner] line not checked, replaced:', (err as Error).message);
+    return new Set(opts.texts.keys());
+  }
+}
+
+/** A change of subject from a call that can't give anything away: it isn't told what was asked. */
+export async function safeLine(opts: {
+  view: CharacterView;
+  style: string;
+  language: string;
+  userId: string;
+}): Promise<{ text: string; mood: Mood }> {
+  const { title: name } = opts.view.character;
+  return askJson({
+    schema: z.object({
+      text: z
+        .string()
+        .transform((s) => s.trim().slice(0, 600))
+        .refine((s) => s.length > 0),
+      mood: z.enum(MOODS).catch('neutral'),
+    }),
+    userId: opts.userId,
+    maxTokens: 1_000,
+    think: false,
+    system: `You are ${name}. Someone asked you something you would rather leave alone. Say one or two short spoken sentences that turn to something ordinary in front of you: your work, the weather, the place. Don't say what was asked, that it is private, or that you are avoiding it. No stage directions. Never mention notes or being an AI.${opts.style ? `\nHow ${name} speaks and behaves: ${opts.style}` : ''}${opts.language}
+JSON shape: {"text": string, "mood": ${MOOD_SHAPE}}`,
+    parts: knownParts(opts.view),
+  });
+}

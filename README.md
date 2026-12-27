@@ -14,7 +14,7 @@
 
 </div>
 
-<!-- readme-reviewed: 724b642b84e3 -->
+<!-- readme-reviewed: efea6205f7c2 -->
 
 > **Last updated:** December 27, 2026 | **Status:** Alpha. LOAR is a **multi-modal AI creation suite** — video, image, audio, 3D, and language models (230+ models, 15 providers) — for building shared story universes. Sign in with an email, a phone number or Google.
 

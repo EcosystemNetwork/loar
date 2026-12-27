@@ -7,6 +7,7 @@
  *   1. Scenes. Universes created on-chain keep their scenes in the indexer only.
  *      Copies them into `offChainNodes`, with `nodeMediaOverrides` applied:
  *      replaced videos use the replacement, hidden scenes are left out.
+ *      Universes in RESTORE have no database record, so it creates a private one.
  *   2. Solana universes. Rewrites a Solana `creator` to the owner's account ID,
  *      because nobody can sign in with a Solana wallet any more.
  *   3. Multi-sig universes. Hands them back to the account that set them up.
@@ -52,6 +53,43 @@ interface IndexedContent {
   id: string;
   videoLink: string;
   plot: string;
+}
+
+/**
+ * Universes that only the indexer knows about, and the account that gets them.
+ * Their on-chain owner is a deployer wallet that nobody can sign in with.
+ */
+const RESTORE: Record<string, string> = {
+  // The first Voidborn Saga. Goes to the owner of the current one.
+  '0xf5c6f8f56f69898c42fbbc58754b9b45c5fad3b2': '0x80baf7fffc430cdaced4f1d673f4138d6d493077',
+};
+
+async function restoreUniverse(id: string, creator: string) {
+  const res = await fetch(`${INDEXER}/universe/${id}`);
+  const { universe } = (await res.json()) as {
+    universe?: { name: string; description: string; imageURL: string; createdAt: number };
+  };
+  if (!res.ok || !universe?.name) throw new Error(`Indexer universe ${id}: HTTP ${res.status}`);
+  console.log(`   ${id}: create private universe "${universe.name}" for ${creator}`);
+  if (!APPLY) return;
+  await db
+    .collection('cinematicUniverses')
+    .doc(id)
+    .create({
+      address: id,
+      creator,
+      name: universe.name,
+      description: universe.description ?? '',
+      image_url: universe.imageURL ?? '',
+      portrait_image_url: null,
+      hasPrivateSection: true,
+      universeType: 'fun',
+      accessModel: 'open',
+      isPrivate: true,
+      created_at: new Date(universe.createdAt * 1000),
+      updated_at: new Date(),
+      importedFrom: 'indexer',
+    });
 }
 
 /** Every row of one indexer table. Throws rather than return a partial list. */
@@ -113,7 +151,10 @@ async function moveScenes() {
       db.collection('offChainNodes').where('universeId', '==', universeId).get(),
       db.collection('nodeMediaOverrides').where('universeAddress', '==', universeId).get(),
     ]);
-    if (!universe.exists) {
+    const restoreTo = RESTORE[universeId];
+    if (!universe.exists && restoreTo) {
+      await restoreUniverse(universeId, restoreTo);
+    } else if (!universe.exists) {
       console.log(`   ${universeId}: skipped, no such universe in the database`);
       continue;
     }
