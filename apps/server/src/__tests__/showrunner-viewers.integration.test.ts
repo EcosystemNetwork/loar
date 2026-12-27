@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   calls: [] as Array<{ step: string; text: string; system: string; thinks: boolean }>,
   replies: {} as Record<string, unknown[]>,
   on: true,
+  featured: [] as string[],
   spoken: [] as Array<Record<string, unknown>>,
 }));
 vi.mock('../services/tts-models', async (original) => ({
@@ -39,6 +40,7 @@ vi.unmock('../lib/safe-admin');
 vi.mock('../services/platformConfig', async (original) => ({
   ...(await original<object>()),
   isShowrunnerEnabled: async () => h.on,
+  getPublicFeatured: async () => ({ featuredUniverseIds: h.featured }),
 }));
 vi.mock('../services/cost-tracker', async (original) => ({
   ...(await original<object>()),
@@ -50,6 +52,7 @@ vi.mock('../services/cost-tracker', async (original) => ({
 
 import { createAuthCaller } from './helpers';
 import { db } from '../lib/firebase';
+import { clearShowcaseCache } from '../services/showcase';
 import { talkTo, type Canon } from '../services/showrunner';
 
 const emulatorUp = await new Promise<boolean>((resolve) => {
@@ -124,6 +127,8 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     h.calls.length = 0;
     h.replies = {};
     h.on = true;
+    h.featured = [];
+    clearShowcaseCache();
     h.spoken.length = 0;
     // Saved in transactions, which the harness doesn't clean up.
     const old = await db!.collection('storyBranches').where('universeId', '==', universeId).get();
@@ -169,6 +174,37 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     // Saved out of order: the story runs by date.
     await episode('st-ep2', 'High Tide', 'The Vault opens and floods the city.', 2);
     await episode('st-ep1', 'Low Tide', 'Mira finds the Vault.', 1);
+  });
+
+  it('lists the characters on your own teams, and nobody hidden or private to others', async () => {
+    const set = (path: string, data: object) => db!.doc(path).set(data);
+    const person = { universeAddress: privateId, kind: 'person', name: 'Nyx' };
+    await set('entities/st-nyx', { ...person, description: 'A spy.' });
+    await set('entities/st-blank', { ...person, name: 'Blank' });
+
+    const { mine } = await owner().showrunner.characters();
+    expect(mine.map((c) => [c.id, c.universeId, c.universeName, c.inGames])).toEqual([
+      ['st-mira', universeId, 'Orion', true],
+      ['st-tomas', universeId, 'Orion', false],
+      ['st-nyx', privateId, 'Secret', false],
+    ]);
+
+    const other = await stranger().showrunner.characters();
+    expect(other.mine).toEqual([]);
+    expect(other.explore.map((c) => c.id)).not.toContain('st-nyx');
+
+    h.on = false;
+    await expect(owner().showrunner.characters()).rejects.toThrow('turned off');
+  });
+
+  it('lets everyone explore approved characters from featured universes', async () => {
+    h.featured = [universeId, privateId];
+    // Tomas has no approved author, so he stays off site-wide pages.
+    await db!.doc('entities/st-mira').update({ creator: OWNER });
+    const { explore } = await stranger().showrunner.characters();
+    expect(explore.map((c) => c.id)).toEqual(['st-mira']);
+    expect(explore[0].universeName).toBe('Orion');
+    expect(explore[0]).not.toHaveProperty('inGames');
   });
 
   it('refuses everything while the switch is off, except the sandbox', async () => {

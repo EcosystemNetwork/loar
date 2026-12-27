@@ -17,8 +17,10 @@ import { useWalletAuth } from '@/lib/wallet-auth';
 import { trpcClient } from '@/utils/trpc';
 
 export const Route = createFileRoute('/story/$universeId')({
-  validateSearch: (search: Record<string, unknown>): { character?: string } =>
-    typeof search.character === 'string' ? { character: search.character } : {},
+  validateSearch: (search: Record<string, unknown>): { character?: string; tab?: 'npcs' } => ({
+    ...(typeof search.character === 'string' ? { character: search.character } : {}),
+    ...(search.tab === 'npcs' ? { tab: 'npcs' as const } : {}),
+  }),
   component: StoryPage,
 });
 
@@ -38,7 +40,7 @@ const Note = ({ children }: { children: React.ReactNode }) => (
 );
 
 function Story({ universeId }: { universeId: string }) {
-  const { character } = Route.useSearch();
+  const { character, tab } = Route.useSearch();
   const { showrunnerEnabled, isLoading: flagsLoading } = useFeatureFlags();
   const { isAuthenticated } = useWalletAuth();
   const { data: cast, error } = useQuery({
@@ -73,7 +75,7 @@ function Story({ universeId }: { universeId: string }) {
         Written by AI from this universe's canon. It can get things wrong.
       </p>
       {/* All stay mounted, so switching tabs keeps conversations, unsaved settings and the open branch. */}
-      <Tabs defaultValue="talk">
+      <Tabs defaultValue={tab === 'npcs' && cast.canEditNpcs ? 'npcs' : 'talk'}>
         <TabsList className="mb-4">
           <TabsTrigger value="talk">Talk to characters</TabsTrigger>
           <TabsTrigger value="branch">Branch the story</TabsTrigger>
@@ -87,7 +89,7 @@ function Story({ universeId }: { universeId: string }) {
         </TabsContent>
         {cast.canEditNpcs && (
           <TabsContent value="npcs" forceMount className="data-[state=inactive]:hidden">
-            <NpcSettings universeId={universeId} cast={cast} />
+            <NpcSettings universeId={universeId} cast={cast} initialCharacterId={character} />
           </TabsContent>
         )}
       </Tabs>

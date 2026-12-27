@@ -2,7 +2,7 @@
  * Site Header
  *
  * Sticky top navigation: logo, the primary jobs (Discover · Create · Studio ·
- * Launchpad · Wiki), a short Explore dropdown, and the account menu. Pro tools
+ * Launchpad · Wiki · NPCs), a short Explore dropdown, and the account menu. Pro tools
  * live in the Studio hub; personal pages, billing and display toggles live in
  * the account menu. All link data comes from `@/lib/navLinks`.
  */
@@ -21,6 +21,7 @@ import {
 } from './ui/dropdown-menu';
 import { Menu, X, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import {
   AUTH_ROUTES,
@@ -34,6 +35,7 @@ export default function Header() {
   const matchRoute = useMatchRoute();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { address } = useWalletAuth();
+  const { showrunnerEnabled } = useFeatureFlags();
   // `address` hydrates from localStorage synchronously, so keying on it (not
   // `isAuthenticated`, which waits for the /auth/me round-trip) avoids
   // flashing the signed-out nav at returning users.
@@ -42,7 +44,7 @@ export default function Header() {
     select: (s) => AUTH_ROUTES.has(s.location.pathname),
   });
 
-  const primaryLinks = onAuthPage ? [] : getPrimaryLinks(signedIn);
+  const primaryLinks = onAuthPage ? [] : getPrimaryLinks(signedIn, { npcs: showrunnerEnabled });
   const exploreLinks = onAuthPage ? [] : visibleExploreLinks(signedIn);
   // Mobile drawer mirrors the account menu so small screens reach the same rooms.
   const drawerGroups =
