@@ -23,7 +23,7 @@ It identifies **only the gaps those docs don't cover** and sequences them alongs
 - Circuit breakers per provider (FAL, Bytedance, ElevenLabs, Meshy, Pinata, Lighthouse, RPC) ([circuit-breaker.ts](../apps/server/src/lib/circuit-breaker.ts))
 - Health endpoint exposes queue metrics + breaker state ([apps/server/src/index.ts](../apps/server/src/index.ts))
 - Smoke harness: 7 layers, CI-integrated ([scripts/smoke/](../scripts/smoke/))
-- Docker + docker-compose.prod.yml + SSH-deploy workflow ([.github/workflows/deploy.yml](../.github/workflows/deploy.yml))
+- Railway deploys from GitHub Actions ([.github/workflows/deploy-railway.yml](../.github/workflows/deploy-railway.yml)); `docker-compose.prod.yml` for self-hosting
 - Moderation queue live ([PRD 10](./prd-moderation-rights-ops.md))
 - Disaster recovery runbook ([docs/disaster-recovery.md](./disaster-recovery.md))
 - Sentry SDK installed on server (DSN-conditional) ([apps/server/src/lib/sentry.ts](../apps/server/src/lib/sentry.ts))
@@ -90,7 +90,7 @@ Why second: even a 100-user private beta can torch your AI budget if one account
 | 2.2 | Run against staging; identify top 3 slow queries via Firestore usage dashboard; add missing composite indexes to [firestore.indexes.json](../firestore.indexes.json)                    | BE     | —                                                     |
 | 2.3 | Add `rollup-plugin-visualizer` to [apps/web/vite.config.ts](../apps/web/vite.config.ts); commit baseline bundle report; set CI threshold: fail if main chunk > 1.5MB gzipped            | FE     | vite.config.ts                                        |
 | 2.4 | Code-split the wallet/wagmi chunks per route (they only need to load on `/create`, `/universe/*`, `/mint` — not on marketing pages)                                                     | FE     | [apps/web/src/router.tsx](../apps/web/src/router.tsx) |
-| 2.5 | Verify Redis is not the bottleneck — rate-limit uses Redis; at 10K users peak is ~500 RPS; ensure Redis is not on a single small instance                                               | DevOps | docker-compose.prod.yml                               |
+| 2.5 | Verify Redis is not the bottleneck — rate-limit uses Redis; at 10K users peak is ~500 RPS; ensure Redis is not on a single small instance                                               | DevOps | Railway `Redis` service                               |
 
 **Exit gate**: k6 run sustains 1K virtual users for 5 min with p95 < 500ms on read paths and zero 5xx. Web landing page LCP < 2.5s on mid-tier mobile (Moto G).
 
@@ -200,11 +200,13 @@ These are **not** implementation choices — they are product / business calls t
 
 ## Horizontal Scaling Playbook
 
-Production uses [`docker-compose.prod.yml`](../docker-compose.prod.yml) with nginx load-balancing across `N` server replicas and `M` worker replicas, all sharing one Redis for rate limits + BullMQ. Replica counts are env-driven: set `SERVER_REPLICAS` and `WORKER_REPLICAS` in `.env`, the deploy workflow passes them as `docker compose up --scale`.
+Production runs on Railway as a single `loar` service, which serves the API and also runs generation jobs (`WORKER_CONCURRENCY`, default 5). It shares one Redis for rate limits and BullMQ. To scale past that, split generation into its own worker service first, then add replicas to each. See [deployment.md](./deployment.md#service-2-optional-loar-generation-worker).
+
+The tables below use "replicas" for either platform. [`docker-compose.prod.yml`](../docker-compose.prod.yml) is the self-hosted version, with nginx in front of the server replicas.
 
 ### Sizing math
 
-**Server replicas** — each Node/Hono instance handles ~500 RPS sustained on a 1-vCPU / 2GB box before p95 degrades. nginx round-robins.
+**Server replicas** — each Node/Hono instance handles ~500 RPS sustained on a 1-vCPU / 2GB box before p95 degrades. Railway spreads requests across replicas; nginx does it when self-hosted.
 
 | Active users (peak concurrent) | Server replicas | Memory / CPU total |
 | ------------------------------ | --------------- | ------------------ |
@@ -213,7 +215,7 @@ Production uses [`docker-compose.prod.yml`](../docker-compose.prod.yml) with ngi
 | 2,000 – 5,000                  | 3               | 6GB / 3 vCPU       |
 | 5,000 – 10,000                 | 4–6             | 8–12GB / 4–6 vCPU  |
 
-**Worker replicas** — total concurrent AI jobs = `WORKER_REPLICAS × WORKER_CONCURRENCY`. Each job pegs ~1 CPU during video encode/upload. Keep the product ≤ `vCPUs - 1` per host so the scheduler has headroom.
+**Worker replicas** — total concurrent AI jobs = worker replicas × `WORKER_CONCURRENCY`. Each job pegs ~1 CPU during video encode/upload. Keep the product ≤ `vCPUs - 1` per host so the scheduler has headroom.
 
 | Expected concurrent generations | Config (replicas × concurrency) | Throughput @ 2-min avg job |
 | ------------------------------- | ------------------------------- | -------------------------- |
@@ -222,9 +224,16 @@ Production uses [`docker-compose.prod.yml`](../docker-compose.prod.yml) with ngi
 | ≤ 25                            | 5 × 5                           | ~750 jobs/hour             |
 | ≤ 50                            | 10 × 5                          | ~1,500 jobs/hour           |
 
-**10K users, 5% active, 10% of active queue a generation** → ~50 concurrent generations at peak. Plan for `WORKER_REPLICAS=10 WORKER_CONCURRENCY=5` minimum, which also assumes AI providers (FAL, Seedance, ElevenLabs) accept your sustained QPS. If they rate-limit, workers idle — bottleneck moves upstream.
+**10K users, 5% active, 10% of active queue a generation** → ~50 concurrent generations at peak. Plan for at least 10 worker replicas with `WORKER_CONCURRENCY=5`, which also assumes AI providers (FAL, Seedance, ElevenLabs) accept your sustained QPS. If they rate-limit, workers idle — bottleneck moves upstream.
 
-### Scaling commands
+### Scaling on Railway
+
+1. **More jobs, no new service:** raise `WORKER_CONCURRENCY` on `loar`. Jobs share the API's CPU and memory, so watch both.
+2. **Separate worker:** add the worker service, then set `GENERATION_WORKER_DISABLED=true` on `loar`. In that order, or jobs stop running.
+3. **Replicas:** set the replica count in the service's settings.
+4. **Stop new jobs:** turn off `generationEnabled` in `/admin/ops`.
+
+### Scaling commands (self-hosted Docker)
 
 ```bash
 # Scale up before a traffic spike (no downtime)

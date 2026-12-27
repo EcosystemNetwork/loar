@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # rollback.sh — Roll back to the previous deploy
 #
-# Reads the target SHA from .loar-deploy (written by deploy.yml), then
+# For self-hosted Docker only; production runs on Railway (docs/deployment.md).
+#
+# Reads the target SHA from .loar-deploy (written by deploy-server.sh), then
 # resets the repo, rebuilds containers, and verifies with smoke tests.
 #
 # Usage:
