@@ -19,8 +19,25 @@ const call = (path: string, permissions?: string[]) =>
 /** Open to anyone, signed in or not, so a key adds nothing. */
 const PUBLIC = ['analytics.recordView', 'analytics.recordEngagement', 'moderation.submitTakedown'];
 
+/**
+ * Declared with `universes.read` on purpose: rate-limited AI replies that change
+ * nothing but the caller's own drafts and story branches. Think before adding one.
+ */
+const READ_SCOPED = [
+  'showrunner.findPlotHoles',
+  'showrunner.writeEpisode',
+  'showrunner.reviewScript',
+  'showrunner.talk',
+  'showrunner.startBranch',
+  'showrunner.choose',
+  'universeApi.npcDialogue',
+  'universeApi.npcQuests',
+  // Also needs `entities.update`, but only checks it once the input parses.
+  'showrunner.setVoice',
+];
+
 describe('API key mutations are denied by default', () => {
-  it('refuses a read-only key on every signed-in mutation', async () => {
+  it('refuses a read-only key on every signed-in mutation not scoped for reading', async () => {
     const readOnly = [
       'entities.read',
       'universes.read',
@@ -40,7 +57,7 @@ describe('API key mutations are denied by default', () => {
       );
       if (err?.code !== 'FORBIDDEN') allowed.push(path);
     }
-    expect(allowed).toEqual([]);
+    expect(allowed.sort()).toEqual([...READ_SCOPED].sort());
   });
 
   it('refuses owner-level changes to a key that can only create', async () => {
