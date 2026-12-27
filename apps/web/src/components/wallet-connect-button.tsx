@@ -5,7 +5,7 @@
  * Signed in: the avatar button that opens the account menu — everything that
  * is "mine" (works, balance, billing, keys, settings), the display toggles,
  * the wallet addresses and Sign Out. The link set comes from `navLinks.ts`
- * so the account menu and the mobile drawer can never drift apart.
+ * so the account menu and the mobile menu can never drift apart.
  */
 
 import { useState } from 'react';
@@ -32,6 +32,8 @@ import {
 interface WalletConnectButtonProps {
   size?: 'sm' | 'lg';
   className?: string;
+  /** Avatar without the name, for the collapsed sidebar rail. */
+  iconOnly?: boolean;
 }
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -79,6 +81,7 @@ function AddressRow({ label, value }: { label: string; value: string }) {
 export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
   className = '',
   size,
+  iconOnly = false,
 }) => {
   const { address, solanaAddress: sessionSolana, isAuthenticated, signOut } = useWalletAuth();
   const { name: udName } = useUnstoppableDomain(address);
@@ -105,7 +108,7 @@ export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
         <DropdownMenu open={open} onOpenChange={setOpen}>
           <DropdownMenuTrigger asChild>
             <button
-              className="flex items-center gap-2 h-8 pl-1 pr-2.5 rounded-full border border-border/60 bg-muted/40 hover:bg-muted transition-colors"
+              className={`flex items-center gap-2 h-8 pl-1 ${iconOnly ? 'pr-1' : 'pr-2.5'} rounded-full border border-border/60 bg-muted/40 hover:bg-muted transition-colors`}
               aria-label="Account menu"
             >
               {/* Identicon */}
@@ -115,12 +118,18 @@ export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
                   background: `linear-gradient(135deg, hsl(${parseInt(address.slice(2, 8), 16) % 360}, 70%, 60%), hsl(${parseInt(address.slice(8, 14), 16) % 360}, 70%, 40%))`,
                 }}
               />
-              <span className="hidden sm:inline text-[13px] font-medium text-foreground/90 max-w-[9rem] truncate">
-                {displayName || short(address)}
-              </span>
+              {!iconOnly && (
+                <span className="text-[13px] font-medium text-foreground/90 max-w-[9rem] truncate">
+                  {displayName || short(address)}
+                </span>
+              )}
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64 max-h-[80vh] overflow-y-auto p-1.5">
+          <DropdownMenuContent
+            align="end"
+            collisionPadding={12}
+            className="w-64 max-h-[80vh] overflow-y-auto p-1.5"
+          >
             {email && (
               <DropdownMenuLabel className="font-normal px-2 py-1.5">
                 <p className="text-[11px] text-muted-foreground">Signed in as</p>
@@ -205,8 +214,8 @@ export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
         to="/login"
         className={
           size === 'sm'
-            ? // Header: same height as other header controls, no glow (audit #24).
-              // Header pairs this with the amber "Start creating" CTA, so sign-in
+            ? // Sidebar: same height as its other controls, no glow (audit #24).
+              // The sidebar pairs this with the "Start creating" CTA, so sign-in
               // stays a quiet text button (one filled primary per region).
               'inline-flex h-8 items-center gap-1.5 px-3 text-muted-foreground hover:text-foreground font-medium text-[13px] rounded-full transition-colors duration-100'
             : 'inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-sm rounded-lg shadow-lg shadow-primary/25 transition-all duration-200 hover:shadow-primary/40'

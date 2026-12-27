@@ -1,7 +1,7 @@
 /**
- * Signed-out homepage. Layout follows the "LOAR — Landing Page Redesign"
- * Stitch project: full-bleed still + prompt, three product rows, a feature
- * player with a side list, then a landscape mosaic of universes.
+ * Signed-out "Universes" tab on the homepage: a landscape mosaic of universes,
+ * a feature player with a side list, then how LOAR works. The prompt above it
+ * belongs to the homepage itself (HomeComposer).
  *
  * Everything shown is live catalog data (universes, wiki entries, episodes).
  * Signed-in users get HeroBillboard and the content rails instead.
@@ -12,7 +12,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Play } from 'lucide-react';
 import { SmartImage } from '@/components/SmartImage';
 import { HomeEpisodeVideo } from '@/components/home/HomeEpisodeVideo';
-import { PromptBar } from '@/components/home/PromptBar';
 import {
   diversifyByUniverse,
   usePrefersReducedMotion,
@@ -63,99 +62,10 @@ export function VisitorLanding({
   );
   return (
     <>
-      <LandingHero heroes={heroes} />
-      <HowItWorks heroes={heroes} />
-      <NowShowing heroes={heroes} />
       <UniverseMosaic universes={universes} heroes={heroes} />
+      <NowShowing heroes={heroes} />
+      <HowItWorks heroes={heroes} />
     </>
-  );
-}
-
-/* ── Hero ─────────────────────────────────── */
-
-function LandingHero({ heroes }: { heroes: EnrichedUniverse[] }) {
-  const [index, setIndex] = useState(0);
-  const active = heroes[index] ?? heroes[0];
-
-  return (
-    // Always dark: the text sits on film stills whatever the site theme is.
-    // The negative margin slides the still under the translucent header.
-    <section className="dark relative isolate -mt-14 flex min-h-[calc(100svh-var(--mobile-nav-h))] flex-col justify-end overflow-hidden bg-background text-foreground md:min-h-[min(92svh,960px)]">
-      {/* Phones: the still sits above the text. Wider screens: full bleed. */}
-      <div className="absolute inset-x-0 top-0 -z-10 h-[52%] md:h-full">
-        {active && (
-          <SmartImage
-            key={active.id}
-            src={wideArt(active)}
-            alt=""
-            sizes="(min-width: 768px) 100vw, 200vw"
-            priority
-            resizeStorage
-            className="h-full w-full motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
-          />
-        )}
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-gradient-to-t from-background via-background/60 via-35% to-transparent to-70% md:via-background/35 md:via-45% md:to-80%"
-        />
-        <div
-          aria-hidden
-          className="absolute inset-0 hidden bg-gradient-to-r from-background/65 via-background/10 via-55% to-transparent md:block"
-        />
-      </div>
-
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-8 px-4 pb-8 pt-28 md:px-12 md:pb-14 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
-        <div className="min-w-0 max-w-3xl">
-          <h1 className="font-lore text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.025em] text-balance sm:text-6xl lg:text-7xl">
-            Build a story world once.{' '}
-            <span className="block text-primary">Make every episode with the same cast.</span>
-          </h1>
-          <p className="mb-6 mt-4 max-w-lg text-base leading-relaxed text-foreground/85 text-pretty md:mb-8 md:mt-6 md:text-lg">
-            Describe a world and its characters, write a script, and LOAR makes the episodes with AI
-            video, voice and music. Episode twelve has the same faces as episode one.
-          </p>
-          <PromptBar id="hero-world-prompt" />
-        </div>
-
-        {active && (
-          <div className="shrink-0 lg:w-[336px]">
-            <p className="mb-3 flex items-baseline justify-between gap-4 text-sm">
-              <span className="min-w-0 truncate font-medium">{nameOf(active)}</span>
-              <Link
-                to="/universe/$id/watch"
-                params={{ id: active.id }}
-                className="inline-flex shrink-0 items-center gap-1.5 text-foreground/80 transition-colors hover:text-foreground"
-              >
-                <Play className="h-3 w-3 fill-current text-primary" aria-hidden />
-                Watch
-              </Link>
-            </p>
-            {heroes.length > 1 && (
-              <div role="group" aria-label="Featured universes" className="flex gap-3">
-                {heroes.map((u, i) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => setIndex(i)}
-                    aria-label={`Show ${nameOf(u)}`}
-                    aria-pressed={u.id === active.id}
-                    className="relative aspect-video w-24 overflow-hidden rounded-lg opacity-65 ring-1 ring-white/20 transition hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary aria-pressed:opacity-100 aria-pressed:ring-2 aria-pressed:ring-primary lg:w-auto lg:flex-1"
-                  >
-                    <SmartImage
-                      src={wideArt(u)}
-                      alt=""
-                      sizes="112px"
-                      resizeStorage
-                      className="h-full w-full"
-                    />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </section>
   );
 }
 

@@ -18,7 +18,7 @@ test.describe('Landing & Discovery', () => {
   test('homepage loads with header and hero', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('header')).toBeVisible();
-    await expect(page.locator('img[alt="LOAR"]')).toBeVisible();
+    await expect(page.locator('header img[alt="LOAR"]')).toBeVisible();
   });
 
   test('discover page renders', async ({ page }) => {

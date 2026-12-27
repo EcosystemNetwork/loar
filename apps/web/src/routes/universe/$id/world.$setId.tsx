@@ -177,7 +177,7 @@ function SetPage() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-4rem)] flex-col">
+    <div className="flex h-[calc(100dvh-var(--mobile-nav-h))] flex-col">
       {/* Top bar */}
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
         <Link to="/universe/$id/world" params={{ id: universeId }}>

@@ -2,12 +2,11 @@
  * Homepage Tests — Landing page sections, hero, search, and CTAs.
  *
  * Verifies:
- * - Homepage loads with header and hero
+ * - Homepage loads with the sidebar and create prompt
  * - LOAR logo is visible
- * - Hero tagline is present
+ * - Create prompt hands off to /create; Universes tab switches
  * - Search overlay opens with keyboard shortcut
  * - Content sections render (Top 10, Trending, New Arrivals, etc.)
- * - CTA buttons work (Create Your First Universe, Explore)
  * - Activity ticker renders
  * - Responsive layout works
  */
@@ -22,12 +21,14 @@ test.describe('Homepage — Load & Layout', () => {
 
   test('shows LOAR logo', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('img[alt="LOAR"]')).toBeVisible();
+    // Sidebar logo on desktop, in-page logo on phones; the other one is hidden.
+    await expect(page.locator('img[alt="LOAR"]').filter({ visible: true }).first()).toBeVisible();
   });
 
-  test('shows header', async ({ page }) => {
+  test('shows primary navigation', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('header')).toBeVisible();
+    // Sidebar on desktop, bottom tab bar on phones.
+    await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
   });
 
   test('page has meaningful content', async ({ page }) => {
@@ -38,24 +39,23 @@ test.describe('Homepage — Load & Layout', () => {
   });
 });
 
-test.describe('Homepage — Hero Section', () => {
-  test('hero section has tagline', async ({ page }) => {
+test.describe('Homepage — Create prompt', () => {
+  test('prompt opens /create with the text and mode', async ({ page }) => {
     await page.goto('/');
-    // Should contain the main tagline or hero text
-    await expect(page.locator('body')).toContainText(
-      /create.*own.*trade|narrative universe|on-chain|cinematic/i
-    );
+    await page.getByLabel('Describe what you want to create').fill('a neon market');
+    await page.getByRole('group', { name: 'What to make' }).getByText('Image').click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(page).toHaveURL(/\/create\?.*mode=image/);
+    await expect(page).toHaveURL(/prompt=a(\+|%20)neon(\+|%20)market/);
   });
 
-  test('hero has CTA button', async ({ page }) => {
+  test('universes live in their own tab', async ({ page }) => {
     await page.goto('/');
-    // Look for primary CTA buttons
-    const ctaBtn = page
-      .getByRole('button', { name: /create.*universe/i })
-      .or(page.getByRole('link', { name: /create.*universe/i }))
-      .or(page.getByRole('link', { name: /explore/i }))
-      .first();
-    await expect(ctaBtn).toBeVisible();
+    const tabs = page.getByRole('navigation', { name: 'Home sections' });
+    await expect(tabs.getByText('Generations')).toHaveAttribute('aria-current', 'page');
+    await tabs.getByText('Universes').click();
+    await expect(page).toHaveURL(/tab=universes/);
+    await expect(tabs.getByText('Universes')).toHaveAttribute('aria-current', 'page');
   });
 });
 
@@ -96,22 +96,15 @@ test.describe('Homepage — Search', () => {
   });
 });
 
-test.describe('Homepage — Create CTA Banner', () => {
-  test('start your universe CTA exists', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForTimeout(2000);
-    await expect(page.locator('body')).toContainText(
-      /start your universe|create.*universe|create.*first/i
-    );
-  });
-});
-
 test.describe('Homepage — Mobile Layout', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test('homepage renders on mobile', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('header')).toBeVisible();
+    await expect(page.locator('header')).toBeHidden();
+    // Keyboard: the dev-only query devtools button floats over this tab.
+    await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
+    await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
     await expect
       .poll(async () => (await page.locator('body').textContent())?.length ?? 0)
       .toBeGreaterThan(100);

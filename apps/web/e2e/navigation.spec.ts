@@ -1,8 +1,8 @@
 /**
- * Navigation Tests — Header, nav links, routing, and layout.
+ * Navigation Tests — Sidebar, nav links, routing, and layout.
  *
  * Verifies:
- * - Header renders on all pages with logo and nav
+ * - Sidebar (the <header> landmark) renders on all pages with logo and nav
  * - Primary navigation links are visible and clickable
  * - Logo links back to home
  * - Theme toggle works
@@ -17,7 +17,17 @@ test.describe('Header & Logo', () => {
     await page.goto('/');
     const header = getHeader(page);
     await expect(header).toBeVisible();
-    await expect(page.locator('img[alt="LOAR"]')).toBeVisible();
+    await expect(header.locator('img[alt="LOAR"]')).toBeVisible();
+  });
+
+  test('sidebar collapses and remembers it', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+    await expect(getNav(page).getByText('Discover')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
+    await getNav(page).getByRole('link', { name: 'Discover' }).click();
+    await expect(page).toHaveURL(/\/discover/);
   });
 
   test('header is present on every public route', async ({ page }) => {
@@ -130,9 +140,14 @@ test.describe('Theme Toggle', () => {
 test.describe('Mobile Navigation', () => {
   test.use({ viewport: { width: 375, height: 812 } }); // iPhone X
 
-  test('header renders on mobile', async ({ page }) => {
+  test('sidebar is replaced by the tab bar and its menu on mobile', async ({ page }) => {
     await page.goto('/');
-    await expect(getHeader(page)).toBeVisible();
+    await expect(getHeader(page)).toBeHidden();
+    // Keyboard: the dev-only query devtools button floats over this tab.
+    await page.getByRole('button', { name: 'Menu', exact: true }).press('Enter');
+    await page.getByRole('navigation', { name: 'Menu' }).getByText('Pricing').click();
+    await expect(page).toHaveURL(/\/pricing/);
+    await expect(page.getByRole('navigation', { name: 'Menu' })).toBeHidden();
   });
 
   test('mobile can access all main pages via direct navigation', async ({ page }) => {

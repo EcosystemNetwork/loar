@@ -1,5 +1,5 @@
 /**
- * LoarBalance — Compact balance widget for the header/navbar. Shows the
+ * LoarBalance — Compact balance widget for the sidebar. Shows the
  * credit balance (and, in web3 mode, the on-chain $LOAR token balance);
  * clicking it opens /credits. Vocabulary: Credits = usage balance,
  * Points = leaderboard activity score, $LOAR = token. Generation is BYOK, so
@@ -21,11 +21,11 @@ import { SUPPORTED_EVM_CHAIN_IDS } from '@/configs/chains';
 import { QA_EVENTS } from '@/lib/qa-events';
 
 // Stripe + the store UI only matter once the modal opens — keep them out of the
-// entry chunk (the header renders this component on every page).
+// entry chunk (the sidebar renders this component on every page).
 const CreditStore = lazy(() => import('./CreditStore').then((m) => ({ default: m.CreditStore })));
 
 // Only balanceOf is needed here. Importing the full generated ABI module would
-// pull every contract ABI (~185KB) into the entry chunk via the header.
+// pull every contract ABI (~185KB) into the entry chunk via the sidebar.
 const loarTokenAbi = [
   {
     type: 'function',
@@ -59,7 +59,12 @@ function useLoarTokenBalance() {
   return formatted.toFixed(formatted < 1 ? 4 : 2);
 }
 
-export function LoarBalance() {
+export function LoarBalance({
+  compact = false,
+}: {
+  /** Just the credit number, for the collapsed sidebar rail. */
+  compact?: boolean;
+}) {
   const [showStore, setShowStore] = useState(false);
   const navigate = useNavigate();
   const { isAuthenticated } = useWalletAuth();
@@ -111,7 +116,7 @@ export function LoarBalance() {
         }
         className="flex items-center gap-1.5 h-8 px-2.5 rounded-full text-xs font-medium border border-border/60 bg-muted/40 text-foreground/80 hover:bg-muted transition-colors"
       >
-        {web3Mode && (
+        {web3Mode && !compact && (
           <>
             <span className="font-semibold tabular-nums text-foreground">
               {tokenBalance ?? '0'}
@@ -120,8 +125,12 @@ export function LoarBalance() {
             <span className="text-border mx-0.5">|</span>
           </>
         )}
-        <span className="font-semibold tabular-nums text-primary">{credits.toLocaleString()}</span>
-        <span className="text-muted-foreground">credits</span>
+        <span className="font-semibold tabular-nums text-primary">
+          {compact
+            ? credits.toLocaleString('en', { notation: 'compact' })
+            : credits.toLocaleString()}
+        </span>
+        {!compact && <span className="text-muted-foreground">credits</span>}
       </button>
 
       {showStore &&

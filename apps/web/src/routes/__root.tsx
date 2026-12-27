@@ -14,7 +14,7 @@ import { AdminToolbarGate } from '@/components/AdminToolbarGate';
 import { CookieConsent } from '@/components/CookieConsent';
 import { DocumentHead } from '@/components/DocumentHead';
 import { ApiKeyGateModal } from '@/components/ApiKeyGateModal';
-import Header from '@/components/header';
+import AppSidebar from '@/components/AppSidebar';
 import { LoarLogo } from '@/components/LoarLogo';
 import MobileBottomNav from '@/components/MobileBottomNav';
 import { ThemeProvider } from '@/components/theme-provider';
@@ -134,7 +134,7 @@ function RootError({ error }: { error: Error }) {
   );
 }
 
-/** Logo-only bar for the root error screen, which renders without the app header. */
+/** Logo-only bar for the root error screen, which renders without the app sidebar. */
 function BrandBar() {
   return (
     <div className="flex h-14 items-center px-4 lg:px-6">
@@ -216,43 +216,48 @@ function RootComponent() {
       >
         {/* Route transition progress bar — keeps layout stable, no page flash */}
         {isLoading && <div className="route-progress-bar" aria-hidden="true" />}
-        <div className="min-h-svh flex flex-col">
-          <Header />
-          <AuthErrorWatcher />
-          <main className="flex-1">
-            <Outlet />
-          </main>
-          <footer className="border-t border-border/60 px-4 lg:px-6 py-6 pb-bottom-nav md:pb-6">
-            <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-4 text-[13px] text-muted-foreground md:flex-row md:justify-between">
-              <div className="flex items-center gap-3">
-                <LoarLogo size="sm" decorative />
-                <span className="text-muted-foreground/70">&copy; {new Date().getFullYear()}</span>
+        <AuthErrorWatcher />
+        <div className="flex min-h-svh">
+          <AppSidebar />
+          {/* min-w-0: wide children scroll inside the column instead of stretching it. */}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <main className="flex-1">
+              <Outlet />
+            </main>
+            <footer className="border-t border-border/60 px-4 lg:px-6 py-6 pb-bottom-nav md:pb-6">
+              <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-4 text-[13px] text-muted-foreground md:flex-row md:justify-between">
+                <div className="flex items-center gap-3">
+                  <LoarLogo size="sm" decorative />
+                  <span className="text-muted-foreground/70">
+                    &copy; {new Date().getFullYear()}
+                  </span>
+                </div>
+                <nav
+                  aria-label="Footer"
+                  className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
+                >
+                  {FOOTER_LINKS.map((l) => (
+                    <Link key={l.to} to={l.to} className="hover:text-foreground transition-colors">
+                      {l.label}
+                    </Link>
+                  ))}
+                  {SOCIAL_LINKS.map((l) => (
+                    <a
+                      key={l.href}
+                      href={l.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-foreground transition-colors"
+                    >
+                      {l.label}
+                    </a>
+                  ))}
+                </nav>
               </div>
-              <nav
-                aria-label="Footer"
-                className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2"
-              >
-                {FOOTER_LINKS.map((l) => (
-                  <Link key={l.to} to={l.to} className="hover:text-foreground transition-colors">
-                    {l.label}
-                  </Link>
-                ))}
-                {SOCIAL_LINKS.map((l) => (
-                  <a
-                    key={l.href}
-                    href={l.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-foreground transition-colors"
-                  >
-                    {l.label}
-                  </a>
-                ))}
-              </nav>
-            </div>
-          </footer>
-          <MobileBottomNav />
+            </footer>
+          </div>
         </div>
+        <MobileBottomNav />
         <Toaster richColors position="top-right" toastOptions={{ duration: 5000 }} />
         <AdminToolbarGate />
         <CookieConsent />

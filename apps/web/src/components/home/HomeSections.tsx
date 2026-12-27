@@ -13,8 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { HomeEpisodeVideo } from '@/components/home/HomeEpisodeVideo';
-import { PromptBar } from '@/components/home/PromptBar';
 import { SmartImage } from '@/components/SmartImage';
+import { cn } from '@/lib/utils';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 
 import {
@@ -1160,49 +1160,7 @@ export function AllUniversesRow({ universes }: { universes: EnrichedUniverse[] }
   );
 }
 
-/* ──────────────────────────────────────────
- * Community Creations — published off-chain content
- * ────────────────────────────────────────── */
-export function CommunityCreations() {
-  const { data } = useQuery({
-    queryKey: ['content', 'feed', 'landing'],
-    queryFn: () => trpcClient.content.feed.query({ limit: 20 }),
-    staleTime: 60_000,
-    retry: false,
-    meta: { silent: true },
-  });
-
-  const items = data?.items;
-  if (!items?.length) return null;
-
-  return (
-    <section className="py-6">
-      <SectionHeader
-        icon={Sparkles}
-        title="Remix the community"
-        subtitle="Tap Remix on anything to make your own version"
-        action={
-          <Link to="/discover">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-xs text-muted-foreground hover:text-white"
-            >
-              See All
-            </Button>
-          </Link>
-        }
-      />
-      <ScrollRow>
-        {items.map((item: any) => (
-          <ContentCard key={item.id} item={item} />
-        ))}
-      </ScrollRow>
-    </section>
-  );
-}
-
-export function ContentCard({ item }: { item: any }) {
+export function ContentCard({ item, className }: { item: any; className?: string }) {
   const isVideo = item.mediaType === 'ai-video' || item.mediaType === 'video';
   // 3D content has no image-decodable `mediaUrl` (it's a .glb/.fbx binary) —
   // only ever render `thumbnailUrl` (Meshy's rendered preview) as an <img>.
@@ -1213,7 +1171,7 @@ export function ContentCard({ item }: { item: any }) {
   const is3D = item.mediaType === '3d';
 
   return (
-    <div className="group relative flex-shrink-0 w-[180px] md:w-[200px]">
+    <div className={cn('group relative flex-shrink-0 w-[180px] md:w-[200px]', className)}>
       <Link to="/lineage/$assetId" params={{ assetId: item.id }} className="block">
         <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-muted mb-2 ring-1 ring-white/5 group-hover:ring-primary/60 transition-all duration-300 group-hover:scale-[1.03] group-hover:shadow-xl group-hover:shadow-primary/20">
           {is3D ? (
@@ -1293,48 +1251,6 @@ export function ContentCard({ item }: { item: any }) {
         />
       </div>
     </div>
-  );
-}
-
-/* ──────────────────────────────────────────
- * Closing CTA — poster collage behind a create prompt
- * ────────────────────────────────────────── */
-export function CreateBanner({ universes = [] }: { universes?: EnrichedUniverse[] }) {
-  // One wide still as the band's backdrop: first universe with landscape art.
-  const backdrop = useMemo(
-    () => universes.map((u) => u.imageURL || u.tokenData?.imageURL).find(Boolean),
-    [universes]
-  );
-
-  return (
-    <section className="relative isolate mt-12 overflow-hidden border-y border-border/60">
-      {backdrop && (
-        <SmartImage
-          src={backdrop}
-          alt=""
-          sizes="100vw"
-          className="absolute inset-0 -z-20 h-full w-full scale-105 blur-[2px]"
-        />
-      )}
-      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-background/85 via-background/75 to-background/95" />
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_120%,color-mix(in_oklch,var(--primary)_22%,transparent),transparent_60%)]" />
-
-      <div className="mx-auto flex max-w-3xl flex-col items-center px-4 py-20 text-center md:py-28">
-        <h2 className="font-lore text-4xl md:text-6xl font-semibold tracking-[-0.02em] text-foreground leading-[1.02] text-balance">
-          Your universe is one prompt away.
-        </h2>
-        <div className="mt-10 flex w-full justify-center">
-          <PromptBar id="home-world-prompt" align="center" />
-        </div>
-        <Link
-          to="/wiki"
-          className="mt-5 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <BookOpen className="h-4 w-4" />
-          or explore the wiki
-        </Link>
-      </div>
-    </section>
   );
 }
 

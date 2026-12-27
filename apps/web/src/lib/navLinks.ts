@@ -1,6 +1,6 @@
 /**
  * Navigation — the single source of truth for every nav surface:
- * desktop header, mobile tab bar, mobile drawer, account menu and the
+ * desktop sidebar, mobile tab bar, mobile menu sheet, account menu and the
  * Studio hub's tool grid. Kept out of components so the whole link set can
  * be unit-tested (every target is a real route, no duplicates, no ambiguous
  * active state).
@@ -49,7 +49,7 @@ export const signedInLinks = [
   { to: '/wiki', label: 'Wiki' },
 ] as const satisfies readonly NavLink[];
 
-/** "Explore" dropdown (signed in) — community + markets beyond Discover. */
+/** "Explore" sidebar group (signed in) — community + markets beyond Discover. */
 export const exploreLinks: NavLink[] = [
   { to: '/world', label: '3D World' },
   { to: '/market', label: 'Marketplace' },
@@ -206,12 +206,12 @@ export const studioToolGroups: StudioToolGroup[] = [
 const visible = <T extends NavLink>(links: readonly T[]): T[] =>
   links.filter((l) => !HIDDEN_ROUTES.has(l.to));
 
-/** Inline header links for the current auth state. */
+/** Top sidebar links for the current auth state. */
 export function primaryLinks(signedIn: boolean): NavLink[] {
   return visible<NavLink>(signedIn ? signedInLinks : signedOutLinks);
 }
 
-/** Explore dropdown — signed-in only. */
+/** Explore group — signed-in only. */
 export function visibleExploreLinks(signedIn: boolean): NavLink[] {
   return signedIn ? visible(exploreLinks) : [];
 }
@@ -230,9 +230,9 @@ export function visibleStudioToolGroups(): StudioToolGroup[] {
     .filter((g) => g.tools.length > 0);
 }
 
-/** Mobile tab bar: Home + the first four primary links — same order as desktop. */
+/** Mobile tab bar: Home + the first three primary links; the fifth slot is the Menu button. */
 export function mobileTabs(signedIn: boolean): NavLink[] {
-  return [{ to: '/', label: 'Home' }, ...primaryLinks(signedIn)].slice(0, 5);
+  return [{ to: '/', label: 'Home' }, ...primaryLinks(signedIn)].slice(0, 4);
 }
 
 /**

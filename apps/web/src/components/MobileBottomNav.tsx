@@ -2,18 +2,31 @@
  * Mobile Bottom Nav
  *
  * Five-slot tab bar that sits fixed at the bottom of the viewport on
- * touch devices. Tabs come from `mobileTabs()` in `@/lib/navLinks` — Home
- * plus the first four desktop primary links — so mobile and desktop always
- * share one IA. Hides on `md` and up where the full top nav is visible.
+ * touch devices. Tabs come from `mobileTabs()` in `@/lib/navLinks` (Home plus
+ * the first three desktop primary links); the last slot opens the full sidebar
+ * menu in a sheet. Hides on `md` and up where the sidebar is visible.
  *
  * Pages that should stay clear of this bar add `pb-bottom-nav md:pb-0`
  * to their root container.
  */
 
 import { Link, useMatchRoute } from '@tanstack/react-router';
-import { Home, Compass, Plus, BookOpen, Clapperboard, Rocket, Globe, Circle } from 'lucide-react';
+import { useState } from 'react';
+import {
+  Home,
+  Menu,
+  Compass,
+  Plus,
+  BookOpen,
+  Clapperboard,
+  Rocket,
+  Globe,
+  Circle,
+} from 'lucide-react';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { mobileTabs } from '@/lib/navLinks';
+import { SidebarMenu } from '@/components/AppSidebar';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import type { ComponentType, SVGProps } from 'react';
 
 type IconType = ComponentType<SVGProps<SVGSVGElement>>;
@@ -37,6 +50,7 @@ const HIDE_ON_ROUTES = [{ to: '/play/$universeId' as const }, { to: '/login' as 
 
 export default function MobileBottomNav() {
   const matchRoute = useMatchRoute();
+  const [menuOpen, setMenuOpen] = useState(false);
   const { address } = useWalletAuth();
   const tabs = mobileTabs(!!address);
 
@@ -75,6 +89,24 @@ export default function MobileBottomNav() {
             </li>
           );
         })}
+        <li className="flex-1">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium tracking-wide text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Menu className="h-5 w-5" aria-hidden="true" />
+            <span>Menu</span>
+          </button>
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetContent side="left" aria-describedby={undefined}>
+              <SheetTitle className="sr-only">Menu</SheetTitle>
+              <SidebarMenu onNavigate={() => setMenuOpen(false)} />
+            </SheetContent>
+          </Sheet>
+        </li>
       </ul>
     </nav>
   );

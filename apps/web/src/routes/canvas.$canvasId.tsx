@@ -300,7 +300,7 @@ function CanvasEditorPage() {
   }
 
   return (
-    <div className="h-[calc(100vh-3rem)] flex flex-col">
+    <div className="h-[calc(100svh-var(--mobile-nav-h))] flex flex-col">
       {/* Toolbar */}
       <header className="border-b px-4 py-2 flex items-center gap-3">
         <Link

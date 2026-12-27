@@ -174,7 +174,7 @@ function LoginPage() {
   }, [signInWithSocial, step]);
 
   return (
-    <div className="relative isolate min-h-[calc(100svh-3.5rem)] bg-background flex items-center justify-center p-4">
+    <div className="relative isolate min-h-svh bg-background flex items-center justify-center p-4">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_0%,color-mix(in_oklch,var(--primary)_14%,transparent),transparent_60%)]"

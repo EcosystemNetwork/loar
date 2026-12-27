@@ -19,7 +19,7 @@ export function LaunchpadNav({ className }: { className?: string }) {
     <nav
       aria-label="Launchpad"
       className={cn(
-        'sticky top-14 z-20 border-b border-border bg-background/85 backdrop-blur-md',
+        'sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md',
         className
       )}
     >

@@ -84,11 +84,11 @@ describe('navigation IA', () => {
   it('mobile tabs are Home + the desktop primary order', () => {
     for (const signedIn of [false, true]) {
       const tabs = mobileTabs(signedIn);
-      expect(tabs.length).toBeLessThanOrEqual(5);
+      expect(tabs.length).toBeLessThanOrEqual(4); // the fifth slot is Menu
       expect(tabs[0].to).toBe('/');
       expect(tabs.slice(1).map((t) => t.to)).toEqual(
         primaryLinks(signedIn)
-          .slice(0, 4)
+          .slice(0, 3)
           .map((l) => l.to)
       );
     }

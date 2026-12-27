@@ -2565,7 +2565,7 @@ export function GenerateConsole({
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[212px_minmax(0,1fr)] lg:gap-8">
             {/* Type rail — horizontal chip rows on mobile, sticky sidebar on desktop */}
-            <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-20 lg:self-start">
+            <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
               {/* 3D World lives on its own pages (sets, puppets, explore) — link out prominently. */}
               <Link
                 to={initialUniverse ? '/universe/$id/world' : '/world'}

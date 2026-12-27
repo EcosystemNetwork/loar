@@ -17,10 +17,13 @@ const SIZES = {
 export function LoarLogo({
   size = 'md',
   decorative = false,
+  markOnly = false,
   className,
 }: {
   size?: keyof typeof SIZES;
   decorative?: boolean;
+  /** Just the swoosh, for the collapsed sidebar rail. */
+  markOnly?: boolean;
   className?: string;
 }) {
   const s = SIZES[size];
@@ -34,15 +37,17 @@ export function LoarLogo({
         draggable={false}
         className={cn('shrink-0 object-contain', s.mark)}
       />
-      <span
-        aria-hidden="true"
-        className={cn(
-          'font-lore font-semibold leading-none tracking-[-0.01em] text-foreground',
-          s.text
-        )}
-      >
-        LOAR
-      </span>
+      {!markOnly && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            'font-lore font-semibold leading-none tracking-[-0.01em] text-foreground',
+            s.text
+          )}
+        >
+          LOAR
+        </span>
+      )}
     </span>
   );
 }

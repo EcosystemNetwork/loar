@@ -290,7 +290,7 @@ test.describe('Homepage — Image Resilience', () => {
 
     await pinFixtureUniverse(page);
     await simulateDegradedPrimaryGateway(page);
-    await page.goto('/');
+    await page.goto('/?tab=universes');
 
     // Hero container — HeroBillboard's root <section aria-label="Featured universes">
     // (apps/web/src/components/home/HomeSections.tsx).
@@ -321,7 +321,7 @@ test.describe('Homepage — Image Resilience', () => {
   }) => {
     await pinFixtureUniverse(page);
     await simulateTotalGatewayOutage(page);
-    await page.goto('/');
+    await page.goto('/?tab=universes');
 
     // Signed-out visitors get VisitorLanding instead of the HeroBillboard; the
     // card with a heading is the one in its "Step into a universe" mosaic.
@@ -353,7 +353,7 @@ test.describe('Homepage — Image Resilience', () => {
     // the terminal "Couldn't load image" state — for an image that was live
     // and reachable the whole time.
     await pinNonIpfsFixtureUniverse(page);
-    await page.goto('/');
+    await page.goto('/?tab=universes');
 
     const card = page.getByText('E2E Non-IPFS Cover Fixture').first();
     await expect(card).toBeVisible({ timeout: 15_000 });

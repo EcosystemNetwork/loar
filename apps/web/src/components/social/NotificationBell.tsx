@@ -1,6 +1,6 @@
 /**
- * Header bell icon with unread-count badge (polled every 30s). Opens a
- * dropdown of recent notifications and marks them read.
+ * Sidebar bell icon with unread-count badge (polled every 30s). Opens a
+ * panel of recent notifications and marks them read.
  */
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
@@ -86,7 +86,7 @@ export function NotificationBell() {
             ref={dropdownRef}
             role="menu"
             aria-label="Notifications"
-            className="absolute right-0 top-full mt-2 w-80 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden"
+            className="fixed bottom-4 left-[calc(var(--sidebar-w,0px)+0.5rem)] w-80 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden"
           >
             <div className="px-4 py-3 border-b border-border flex justify-between items-center">
               <h3 className="font-semibold text-foreground text-sm">Notifications</h3>

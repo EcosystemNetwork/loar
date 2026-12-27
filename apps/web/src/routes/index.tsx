@@ -1,11 +1,10 @@
 /**
- * Home / Landing Page — Netflix × Webtoons hybrid
- *
- * Full-bleed hero billboard, horizontal scroll content rows,
- * tall portrait cards, genre discovery, dark cinematic vibe.
+ * Home: the create prompt on top, then two tabs. Generations (default) is the
+ * grid of finished work; Universes (`/?tab=universes`) holds the catalog.
  */
 
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -49,6 +48,9 @@ import { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 
 export const Route = createFileRoute('/')({
   component: HomeComponent,
+  validateSearch: z.object({
+    tab: z.enum(['universes']).optional().catch(undefined),
+  }),
 });
 
 import {
@@ -65,9 +67,11 @@ import {
   MostEpisodesRow,
   AllUniversesRow,
   RecentEpisodes,
-  CommunityCreations,
-  CreateBanner,
 } from '../components/home/HomeSections';
+import { HomeComposer } from '../components/home/HomeComposer';
+import { GenerationsFeed } from '../components/home/GenerationsFeed';
+import { LoarLogo } from '@/components/LoarLogo';
+import { WalletConnectButton } from '@/components/wallet-connect-button';
 import { VisitorLanding } from '../components/home/VisitorLanding';
 import { useWalletAuth } from '@/lib/wallet-auth';
 
@@ -88,6 +92,9 @@ function HomeComponent() {
   const [searchOpen, setSearchOpen] = useState(false);
   const { isAuthenticated, sessionReady } = useWalletAuth();
   const isVisitor = sessionReady && !isAuthenticated;
+  const showUniverses = Route.useSearch().tab === 'universes';
+  // The catalog only feeds the Universes tab and the search overlay.
+  const needsCatalog = showUniverses || searchOpen;
 
   // Keyboard shortcut: Cmd/Ctrl + K to open search
   useEffect(() => {
@@ -106,6 +113,7 @@ function HomeComponent() {
     queryKey: ['universes', 'all'],
     queryFn: () => trpcClient.universes.getAll.query().then((r) => r.data as FirestoreUniverse[]),
     staleTime: 30_000,
+    enabled: needsCatalog,
   });
 
   // ─── Optional: Ponder blockchain enrichment (silent fail) ───
@@ -118,6 +126,7 @@ function HomeComponent() {
         }
       }`).then((d) => d.universes.items),
     ...ponderQueryDefaults,
+    enabled: needsCatalog,
   });
 
   const { data: tokensData } = useQuery({
@@ -129,6 +138,7 @@ function HomeComponent() {
         }
       }`).then((d) => d.tokens.items),
     ...ponderQueryDefaults,
+    enabled: needsCatalog,
   });
 
   const { data: swapsData } = useQuery({
@@ -140,6 +150,7 @@ function HomeComponent() {
         }
       }`).then((d) => d.swaps.items),
     ...ponderQueryDefaults,
+    enabled: needsCatalog,
   });
 
   const { data: holdersData } = useQuery({
@@ -151,6 +162,7 @@ function HomeComponent() {
         }
       }`).then((d) => d.tokenHolders.items),
     ...ponderQueryDefaults,
+    enabled: needsCatalog,
   });
 
   const ponderOnline = !!ponderUniverses;
@@ -247,76 +259,89 @@ function HomeComponent() {
   }, [firestoreUniverses, ponderUniverses, tokensData, swapsData, holdersData]);
 
   return (
-    <div className="min-h-[calc(100svh-3.5rem)] flex flex-col bg-background">
-      {ponderOnline && isAuthenticated && (
-        <div className="shrink-0">
-          <ActivityTicker featuredUniverseIds={featuredUniverseIds} />
-        </div>
-      )}
-
-      {/* Floating search button — sits above the mobile bottom nav. Members only:
-          for visitors it would cover the hero, and the Discover tab has search. */}
-      {isAuthenticated && (
-        <button
-          onClick={() => setSearchOpen(true)}
-          aria-label="Open search"
-          className="fixed right-4 z-40 w-12 h-12 rounded-full bg-primary text-white shadow-lg shadow-primary/30 flex items-center justify-center active:scale-95 transition-transform md:hidden"
-          style={{ bottom: 'calc(56px + env(safe-area-inset-bottom, 0px) + 1rem)' }}
-        >
-          <Search className="h-5 w-5" />
-        </button>
-      )}
-
-      {/* Desktop: Cmd/Ctrl+K opens search. The old floating "Search" pill was
-          pinned at a fixed offset over the header and collided with its
-          controls (it was only hidden before by a global z-index hack). */}
-
+    <div className="flex min-h-svh flex-col bg-background">
       <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} universes={universes} />
 
       {/* One-time onboarding popup after first login */}
       <GettingStartedPopup />
 
-      {/*
-        Hero. Visitors get the whole pitch page (VisitorLanding); signed-in users go straight to the featured
-        billboard. Skeleton until both the catalog and the session are known.
-      */}
-      <div className="shrink-0">
-        {universesLoading || !sessionReady ? (
-          <HeroSkeleton />
-        ) : isVisitor ? (
-          <VisitorLanding universes={universes} featuredUniverseIds={featuredUniverseIds} />
-        ) : (
-          <HeroBillboard universes={universes} featuredUniverseIds={featuredUniverseIds} />
-        )}
+      {/* Phones have no sidebar, so the brand and sign-in sit in the page itself. */}
+      <div className="flex items-center justify-between px-4 pt-4 md:hidden">
+        <LoarLogo />
+        <WalletConnectButton size="sm" />
       </div>
 
-      {/*
-        Content rows for members — full Netflix-style category set. Each row
-        self-hides when it has no items (see HomeSections), so the layout stays
-        gap-free. Visitors get the curated VisitorLanding sections instead.
-      */}
-      {!universesLoading && sessionReady && (
-        <div className="flex flex-col">
-          {!isVisitor && (
+      <HomeComposer />
+
+      <div className="mb-6 flex items-center justify-between gap-4 border-b border-border/60 px-4 md:px-12">
+        <nav aria-label="Home sections" className="flex gap-6">
+          {(
+            [
+              { label: 'Generations', search: {}, active: !showUniverses },
+              {
+                label: 'Universes',
+                search: { tab: 'universes' as const },
+                active: showUniverses,
+              },
+            ] as const
+          ).map(({ label, search, active }) => (
+            <Link
+              key={label}
+              to="/"
+              search={search}
+              resetScroll={false}
+              aria-current={active ? 'page' : undefined}
+              className={`-mb-px border-b-2 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                active
+                  ? 'border-primary text-foreground'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setSearchOpen(true)}
+          aria-label="Search universes"
+          className="gap-2 text-muted-foreground"
+        >
+          <Search className="h-4 w-4" aria-hidden />
+          <span className="hidden sm:inline">Search</span>
+        </Button>
+      </div>
+
+      {!showUniverses ? (
+        <div className="px-4 pb-12 md:px-12">
+          <GenerationsFeed signedIn={isAuthenticated} />
+        </div>
+      ) : universesLoading || !sessionReady ? (
+        <HeroSkeleton />
+      ) : isVisitor ? (
+        <div className="pb-12">
+          <VisitorLanding universes={universes} featuredUniverseIds={featuredUniverseIds} />
+        </div>
+      ) : (
+        /* Each row self-hides when it has no items (see HomeSections). */
+        <div className="flex flex-col pb-12">
+          {ponderOnline && <ActivityTicker featuredUniverseIds={featuredUniverseIds} />}
+          <HeroBillboard universes={universes} featuredUniverseIds={featuredUniverseIds} />
+          <ContinueWatchingRow />
+          {/* A "Top 10" of three is a stub that repeats the browse grid. */}
+          {universes.length >= TOP10_MIN_UNIVERSES && <Top10Strip universes={universes} />}
+          <RecentEpisodes />
+          <TrendingRow universes={universes} />
+          <ForYouRow />
+          {universes.length >= SECONDARY_RAILS_MIN_UNIVERSES && (
             <>
-              <CommunityCreations />
-              <ContinueWatchingRow />
-              {/* A "Top 10" of three is a stub that repeats the browse grid. */}
-              {universes.length >= TOP10_MIN_UNIVERSES && <Top10Strip universes={universes} />}
-              <RecentEpisodes />
-              <TrendingRow universes={universes} />
-              <ForYouRow />
-              {universes.length >= SECONDARY_RAILS_MIN_UNIVERSES && (
-                <>
-                  <NewArrivalsRow universes={universes} />
-                  <TokenPoweredRow universes={universes} />
-                  <MostEpisodesRow universes={universes} />
-                </>
-              )}
-              <AllUniversesRow universes={universes} />
+              <NewArrivalsRow universes={universes} />
+              <TokenPoweredRow universes={universes} />
+              <MostEpisodesRow universes={universes} />
             </>
           )}
-          <CreateBanner universes={universes} />
+          <AllUniversesRow universes={universes} />
         </div>
       )}
     </div>

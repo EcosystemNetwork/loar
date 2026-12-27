@@ -378,6 +378,8 @@
 @media (min-width: 768px) {
   :root {
     --mobile-nav-h: 0px;
+    /* Set by AppSidebar; phones have no sidebar, so it only applies here. */
+    --sidebar-w: var(--sidebar-open-w, 0px);
   }
 }
 
