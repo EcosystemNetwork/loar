@@ -122,12 +122,13 @@ function BountiesPage() {
     }) => {
       let txHash: string | undefined;
       try {
-        const numericUniverseId = Number(data.universeId);
-        if (Number.isFinite(numericUniverseId) && numericUniverseId > 0) {
+        // BigInt keeps every digit of an address; Number() would round it and
+        // the server would refuse the escrow as belonging to another universe.
+        if (data.universeId && /^(0x[0-9a-fA-F]{40}|[1-9]\d*)$/.test(data.universeId)) {
           const deadline = BigInt(Math.floor(Date.now() / 1000) + data.deadlineDays * 86400);
           const descriptionHash = keccak256(toHex(data.description));
           txHash = await bountiesWrite.createBounty({
-            universeId: BigInt(numericUniverseId),
+            universeId: BigInt(data.universeId),
             reward: parseUnits(data.reward.toString(), 18),
             title: data.title,
             descriptionHash,

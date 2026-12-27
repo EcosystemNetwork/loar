@@ -158,7 +158,9 @@ export const splitsRouter = router({
         uid: ctx.user.uid,
         address: ctx.user.address,
       });
-      const isAdmin = await isUniverseAdmin(universeId, ctx.user.uid);
+      // `universeId` is caller input. Being its admin only counts when the content
+      // itself belongs to it; content with no universe is the owner's alone.
+      const isAdmin = !!contentUniverse && (await isUniverseAdmin(contentUniverse, ctx.user.uid));
       try {
         assertSplitsAuthorized({ isOwner, isAdmin });
       } catch {
@@ -220,8 +222,8 @@ export const splitsRouter = router({
         });
       }
 
-      // Load the pending split record to learn which universe this content
-      // belongs to, then authorize the caller as that universe's admin.
+      // Load the pending split record, then authorize the caller against the
+      // content it configures.
       const contentSplitRef = db.collection('contentSplits').doc(input.contentId);
       const doc = await contentSplitRef.get();
       if (!doc.exists) {
@@ -231,28 +233,18 @@ export const splitsRouter = router({
         });
       }
       const splitDoc = doc.data()!;
-      let universeId: string;
-      try {
-        universeId = requireNonEmptyUniverseId(splitDoc.universeId);
-      } catch {
-        const contentDoc = await db.collection('content').doc(input.contentId).get();
-        try {
-          universeId = requireNonEmptyUniverseId(contentDoc.data()?.universeId);
-        } catch {
-          throw new TRPCError({
-            code: 'BAD_REQUEST',
-            message: 'universeId is required to confirm splits',
-          });
-        }
-      }
-
       const contentDoc = await db.collection('content').doc(input.contentId).get();
-      const content = contentDoc.exists ? (contentDoc.data() ?? {}) : {};
+      if (!contentDoc.exists) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Content not found' });
+      }
+      const content = contentDoc.data() ?? {};
       const isOwner = callerOwnsContent(content, {
         uid: ctx.user.uid,
         address: ctx.user.address,
       });
-      const isAdmin = await isUniverseAdmin(universeId, ctx.user.uid);
+      // Trust the content's own universe, not the one stored by prepareSplits.
+      const contentUniverse = typeof content.universeId === 'string' ? content.universeId : '';
+      const isAdmin = !!contentUniverse && (await isUniverseAdmin(contentUniverse, ctx.user.uid));
       try {
         assertSplitsAuthorized({ isOwner, isAdmin });
       } catch {

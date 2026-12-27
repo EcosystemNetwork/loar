@@ -177,4 +177,52 @@ contract SubscriptionManagerSecurityTest is Test {
         uint256 expectedCredit = (remaining * blended) / PREMIUM_PRICE;
         assertEq(expiresAt, block.timestamp + expectedCredit + 30 days);
     }
+
+    function _setBasicPrice(uint256 price) internal {
+        vm.prank(creator);
+        sub.configureTier(
+            UNIVERSE_ID,
+            SubscriptionManager.SubscriptionTier.BASIC,
+            price,
+            true,
+            false,
+            true,
+            false,
+            10
+        );
+    }
+
+    /// Free months must stay worth nothing after the tier gets a price.
+    function test_upgrade_freeTermEarnsNoCreditAfterLiveRaise() public {
+        _setBasicPrice(0);
+        vm.prank(alice);
+        sub.subscribe(UNIVERSE_ID, SubscriptionManager.SubscriptionTier.BASIC, 120);
+
+        _setBasicPrice(0.04 ether);
+
+        vm.prank(alice);
+        sub.subscribe{value: PREMIUM_PRICE}(
+            UNIVERSE_ID, SubscriptionManager.SubscriptionTier.PREMIUM, 1
+        );
+        (, uint256 expiresAt,,) = sub.getSubscription(alice, UNIVERSE_ID);
+        assertEq(expiresAt, block.timestamp + 30 days);
+    }
+
+    /// Renewing a free term at a real price blends from 0, not the live price.
+    function test_renewal_freeTermBlendsFromZero() public {
+        _setBasicPrice(0);
+        vm.prank(alice);
+        sub.subscribe(UNIVERSE_ID, SubscriptionManager.SubscriptionTier.BASIC, 1);
+
+        _setBasicPrice(0.04 ether);
+        vm.startPrank(alice);
+        sub.subscribe{value: 0.04 ether}(UNIVERSE_ID, SubscriptionManager.SubscriptionTier.BASIC, 1);
+        // 60 days left at an average of 0.02 ether = 24 days of PREMIUM.
+        sub.subscribe{value: PREMIUM_PRICE}(
+            UNIVERSE_ID, SubscriptionManager.SubscriptionTier.PREMIUM, 1
+        );
+        vm.stopPrank();
+        (, uint256 expiresAt,,) = sub.getSubscription(alice, UNIVERSE_ID);
+        assertEq(expiresAt, block.timestamp + 24 days + 30 days);
+    }
 }

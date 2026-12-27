@@ -31,6 +31,7 @@
 //! - `transfer_checked` on every SPL movement.
 
 use anchor_lang::prelude::*;
+use anchor_lang::solana_program::bpf_loader_upgradeable;
 use anchor_lang::system_program::{self};
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token_interface::{
@@ -528,6 +529,16 @@ pub struct Initialize<'info> {
     pub loar_vault_ata: InterfaceAccount<'info, TokenAccount>,
     pub token_program: Interface<'info, TokenInterface>,
     pub associated_token_program: Program<'info, AssociatedToken>,
+    /// This program's ProgramData account. Only the upgrade authority may
+    /// initialize; otherwise the first caller after a deploy becomes admin.
+    #[account(
+        seeds = [crate::ID.as_ref()],
+        bump,
+        seeds::program = bpf_loader_upgradeable::ID,
+        constraint = program_data.upgrade_authority_address == Some(admin.key())
+            @ CreditError::Unauthorized
+    )]
+    pub program_data: Account<'info, ProgramData>,
     pub system_program: Program<'info, System>,
 }
 

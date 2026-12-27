@@ -9,11 +9,13 @@ import { TRPCError } from '@trpc/server';
 import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
 import { db, firebaseAvailable } from '../../lib/firebase';
 import { canReadUniverse } from '../../lib/universe-access';
-import { isUniverseExcluded } from '../../lib/universe-id';
+import { canPublishCanon } from '../../lib/safe-admin';
+import { isUniverseExcluded, normalizeUniverseId } from '../../lib/universe-id';
 import { getExcludedUniverseIds } from '../universes/universes.handlers';
 import { resolveActingUid, recordAgentCommission } from '../../services/agentAuth';
 import {
   MAX_BOUNTY_REWARD_LOAR,
+  escrowUniverseIds,
   verifyBountyEscrow,
   verifyBountySettlement,
 } from '../../services/bounty-settlement';
@@ -144,6 +146,12 @@ export const bountiesRouter = router({
       if (input.txHash) {
         if (!ctx.user.address)
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'A wallet is required to escrow' });
+        const universe = input.universeId
+          ? await db
+              .collection('cinematicUniverses')
+              .doc(normalizeUniverseId(input.universeId))
+              .get()
+          : null;
         try {
           escrow = await verifyBountyEscrow({
             txHash: input.txHash,
@@ -151,6 +159,7 @@ export const bountiesRouter = router({
             callerUid: ctx.user.uid,
             posterAddress: ctx.user.address,
             rewardLoar: input.reward,
+            universeIds: escrowUniverseIds(input.universeId, universe?.data()?.onChainUniverseId),
           });
         } catch (err) {
           throw new TRPCError({
@@ -371,9 +380,16 @@ export const bountiesRouter = router({
       const effectId = `bounty-${input.bountyId}`;
       const rewardWei = settlement.grossRewardWei;
 
-      // Auto-canonize: owner-paid work skips the public vote and lands in canon directly.
+      // Auto-canonize: owner-paid work skips the public vote and lands in canon
+      // directly. Anyone can fund a bounty for any universe, so paying for one is
+      // not enough: the poster must hold canon rights there. Other winners still
+      // get paid and can go through the normal submission and vote.
       let canonSubmissionId: string | null = null;
-      if (input.autoCanonize && bounty.universeId) {
+      if (
+        input.autoCanonize &&
+        bounty.universeId &&
+        (await canPublishCanon(bounty.universeId, bounty.posterUid))
+      ) {
         try {
           const canonRef = db.collection('canonSubmissions').doc(effectId);
           await createOnce(canonRef, {

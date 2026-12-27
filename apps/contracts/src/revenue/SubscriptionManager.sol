@@ -49,6 +49,8 @@ contract SubscriptionManager is
         ///         increase on the old tier cannot inflate remaining credit.
         ///         Appended for UUPS compatibility; legacy records read as 0
         ///         and fall back to the live tier price until the next subscribe.
+        ///         A term that really cost nothing is stored as PAID_ZERO, so it
+        ///         is never mistaken for a legacy record.
         uint256 paidPricePerMonth;
     }
 
@@ -91,6 +93,10 @@ contract SubscriptionManager is
     error UpgradePriceNotHigher();
 
     uint16 public constant MAX_FEE_BPS = 5000;
+
+    /// @dev `paidPricePerMonth` marker for "paid 0". Real prices are capped at
+    ///      100 ether, so it cannot collide with one.
+    uint256 internal constant PAID_ZERO = type(uint256).max;
 
     modifier onlyPlatform() {
         _checkPlatform();
@@ -299,7 +305,7 @@ contract SubscriptionManager is
             startedAt: preservedStartedAt == 0 ? block.timestamp : preservedStartedAt,
             expiresAt: expiry,
             autoRenew: true,
-            paidPricePerMonth: snapshotPrice
+            paidPricePerMonth: snapshotPrice == 0 ? PAID_ZERO : snapshotPrice
         });
 
         // Route only totalPrice through PaymentRouter (not full msg.value)
@@ -386,6 +392,7 @@ contract SubscriptionManager is
         view
         returns (uint256)
     {
+        if (sub.paidPricePerMonth == PAID_ZERO) return 0;
         if (sub.paidPricePerMonth > 0) return sub.paidPricePerMonth;
         return tierConfigs[universeId][sub.tier].pricePerMonth;
     }

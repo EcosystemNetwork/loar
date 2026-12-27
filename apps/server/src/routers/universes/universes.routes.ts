@@ -37,6 +37,7 @@ import { approvedUniverses } from '../../services/showcase';
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { awardUniverseCreationPoints } from '../../services/points';
 import { getSuccessfulTx } from '../../services/tx-verify';
+import { verifyTokenDeployment } from '../../services/token-deploy-verify';
 import { consumeRateLimit } from '../../middleware/rate-limit';
 import { recoverUnregisteredUniverses } from './recover-mints';
 import { assertCanCreateUniverse, getUniverseAllowance } from '../../services/universe-quota';
@@ -81,6 +82,8 @@ export async function verifyMintTx(
   });
   if (!minted) throw new Error('Mint transaction did not create this universe');
 }
+
+const ZERO_ADDRESS = '0x' + '0'.repeat(40);
 
 const createUniverseSchema = z.object({
   address: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid Ethereum address'),
@@ -151,6 +154,16 @@ export const universesRouter = router({
     await assertCanCreateUniverse(ctx.user.uid);
 
     await verifyMintTx(input.mintTxHash, input.chainId, input.address, ctx.user.uid);
+    // Zero addresses mean "no token yet"; anything else must come from this mint.
+    if (input.tokenAddress !== ZERO_ADDRESS || input.governanceAddress !== ZERO_ADDRESS) {
+      await verifyTokenDeployment({
+        txHash: input.mintTxHash,
+        chainId: input.chainId,
+        universeAddress: input.address,
+        tokenAddress: input.tokenAddress,
+        governanceAddress: input.governanceAddress,
+      });
+    }
 
     // The nonce still blocks replaying a captured request body.
     if (!input.message.includes(input.nonce)) {
@@ -467,15 +480,6 @@ export const universesRouter = router({
           .regex(/^0x[a-fA-F0-9]{64}$/, 'Invalid tx hash')
           .optional(),
         chainId: z.number().int().positive().optional(),
-        poolId: z.string().optional(),
-        hookAddress: z
-          .string()
-          .regex(/^0x[a-fA-F0-9]{40}$/)
-          .optional(),
-        lockerAddress: z
-          .string()
-          .regex(/^0x[a-fA-F0-9]{40}$/)
-          .optional(),
       })
     )
     .mutation(async ({ input, ctx }) => {
@@ -506,16 +510,24 @@ export const universesRouter = router({
         throw new Error('chainId does not match the universe');
       }
 
+      const chainId = existing.chainId != null ? Number(existing.chainId) : input.chainId;
+      const { hookAddress, lockerAddress } = await verifyTokenDeployment({
+        txHash: input.tokenDeployTxHash,
+        chainId,
+        universeAddress: universeId,
+        tokenAddress: input.tokenAddress,
+        governanceAddress: input.governanceAddress,
+      });
+
       const updates: Record<string, any> = {
         tokenAddress: input.tokenAddress.toLowerCase(),
         governanceAddress: input.governanceAddress.toLowerCase(),
-        tokenDeployTxHash: input.tokenDeployTxHash ?? null,
+        tokenDeployTxHash: input.tokenDeployTxHash,
+        hookAddress,
+        lockerAddress,
         updated_at: new Date(),
       };
-      if (input.chainId) updates.chainId = input.chainId;
-      if (input.poolId) updates.poolId = input.poolId;
-      if (input.hookAddress) updates.hookAddress = input.hookAddress.toLowerCase();
-      if (input.lockerAddress) updates.lockerAddress = input.lockerAddress.toLowerCase();
+      if (chainId) updates.chainId = chainId;
 
       await db.collection('cinematicUniverses').doc(universeId).update(updates);
 

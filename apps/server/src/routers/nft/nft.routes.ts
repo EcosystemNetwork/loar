@@ -67,6 +67,27 @@ function extractIpfsCid(url: unknown): string | null {
   return m ? m[1] : null;
 }
 
+/** Episode listings sell a universe's episodes, so only its admin may create them. */
+async function assertCanListEpisodes(universeId: string, callerAddress: string): Promise<void> {
+  if (await isUniverseAdmin(universeId, callerAddress)) return;
+  throw new TRPCError({
+    code: 'FORBIDDEN',
+    message: 'Only the universe admin can create episode NFT listings',
+  });
+}
+
+/** A hash with a known content record must not belong to another universe. */
+async function assertHashInUniverse(contentHash: string, universeId: string): Promise<void> {
+  const hashed = await contentCol().where('contentHash', '==', contentHash).limit(1).get();
+  const contentUniverse = hashed.docs[0]?.data().universeId;
+  if (contentUniverse && String(contentUniverse).toLowerCase() !== universeId.toLowerCase()) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'Content does not belong to the supplied universe',
+    });
+  }
+}
+
 export const nftRouter = router({
   // ---- Mint Content as NFT (Firebase → IPFS → Listing) ----
 
@@ -241,37 +262,8 @@ export const nftRouter = router({
       const { actingUid } = await resolveActingUid(ctx.user.uid, onBehalfOfUid, 'nft');
 
       const callerAddress = ctx.user.address || ctx.user.uid;
-      if (!(await isUniverseAdmin(episodeInput.universeId, callerAddress))) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Only the universe admin can create episode NFT listings',
-        });
-      }
-      const hashed = await contentCol()
-        .where('contentHash', '==', episodeInput.contentHash)
-        .limit(1)
-        .get();
-      if (!hashed.empty) {
-        const content = hashed.docs[0]!.data();
-        const owns =
-          String(content.creatorUid ?? '').toLowerCase() === actingUid.toLowerCase() ||
-          String(content.creatorUid ?? '').toLowerCase() === callerAddress.toLowerCase();
-        if (!owns && !(await isUniverseAdmin(episodeInput.universeId, callerAddress))) {
-          throw new TRPCError({
-            code: 'FORBIDDEN',
-            message: 'Caller does not own this content',
-          });
-        }
-        if (
-          content.universeId &&
-          String(content.universeId).toLowerCase() !== episodeInput.universeId.toLowerCase()
-        ) {
-          throw new TRPCError({
-            code: 'BAD_REQUEST',
-            message: 'Content does not belong to the supplied universe',
-          });
-        }
-      }
+      await assertCanListEpisodes(episodeInput.universeId, callerAddress);
+      await assertHashInUniverse(episodeInput.contentHash, episodeInput.universeId);
 
       // SRV-2: episode NFT listings set a mintPrice, so this is a monetizing
       // mutation. The listing is keyed by contentHash (not contentId); resolve
@@ -325,6 +317,11 @@ export const nftRouter = router({
       if (!db) throw new Error('Firebase is not configured');
 
       const { actingUid } = await resolveActingUid(ctx.user.uid, input.onBehalfOfUid, 'nft');
+
+      await assertCanListEpisodes(input.universeId, ctx.user.address || ctx.user.uid);
+      await Promise.all(
+        input.episodes.map((ep) => assertHashInUniverse(ep.contentHash, input.universeId))
+      );
 
       // SRV-2: gate every episode in the batch on its content status. Do
       // these in parallel so a 50-episode drop stays responsive — total

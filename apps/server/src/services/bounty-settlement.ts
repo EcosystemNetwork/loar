@@ -72,8 +72,23 @@ export interface VerifiedEscrow {
 }
 
 /**
+ * On-chain universe ids an escrow may carry for this universe. The client sends
+ * the universe address as a uint256, or the numeric mint id. 0 is platform-wide.
+ * A universe with no numeric form (Solana, off-chain) can't back an escrow.
+ */
+export function escrowUniverseIds(
+  universeId: string | undefined,
+  mintedId?: string | number | null
+): bigint[] {
+  if (!universeId) return [0n];
+  return [universeId, String(mintedId ?? '')]
+    .filter((id) => ADDRESS_RE.test(id) || /^[1-9]\d*$/.test(id))
+    .map((id) => BigInt(id));
+}
+
+/**
  * Verify a `createBounty` tx: emitted by StoryBounties, poster == caller
- * wallet, escrowed reward >= the reward recorded off-chain.
+ * wallet, escrowed for this universe, reward >= the reward recorded off-chain.
  */
 export async function verifyBountyEscrow(params: {
   txHash: string;
@@ -81,6 +96,7 @@ export async function verifyBountyEscrow(params: {
   callerUid: string;
   posterAddress: string;
   rewardLoar: number;
+  universeIds: bigint[];
 }): Promise<VerifiedEscrow> {
   const chainId = resolvePaymentChainId(params.chainId);
   const contract = storyBountiesAddress(chainId);
@@ -96,11 +112,12 @@ export async function verifyBountyEscrow(params: {
       for (const log of createdLogs(receipt, contract)) {
         if (log.args.poster.toLowerCase() !== poster) continue;
         if (log.args.reward < minRewardWei) continue;
+        if (!params.universeIds.includes(log.args.universeId)) continue;
         found = { onChainBountyId: log.args.bountyId, reward: log.args.reward };
         return;
       }
       throw new Error(
-        'Transaction has no StoryBounties BountyCreated event escrowing this reward from your wallet.'
+        'Transaction has no StoryBounties BountyCreated event escrowing this reward for this universe from your wallet.'
       );
     },
   });

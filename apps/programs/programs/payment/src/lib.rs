@@ -29,6 +29,7 @@
 //!   (which Solana disallows for program-owned accounts).
 
 use anchor_lang::prelude::*;
+use anchor_lang::solana_program::bpf_loader_upgradeable;
 use anchor_lang::system_program;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token_interface::{
@@ -593,6 +594,16 @@ pub struct Initialize<'info> {
         bump
     )]
     pub loar_vault: Account<'info, LoarVault>,
+    /// This program's ProgramData account. Only the upgrade authority may
+    /// initialize; otherwise the first caller after a deploy becomes admin.
+    #[account(
+        seeds = [crate::ID.as_ref()],
+        bump,
+        seeds::program = bpf_loader_upgradeable::ID,
+        constraint = program_data.upgrade_authority_address == Some(owner.key())
+            @ PaymentError::Unauthorized
+    )]
+    pub program_data: Account<'info, ProgramData>,
     pub system_program: Program<'info, System>,
 }
 

@@ -23,6 +23,8 @@ vi.mock('../lib/firebase', async () =>
   (await import('./_memory-firestore')).memoryFirebase(mem.store)
 );
 
+// setup.ts stubs this module; these tests need the real ownership checks.
+vi.unmock('../lib/safe-admin');
 vi.mock('../services/tx-verify', () => ({
   verifyAndClaimTx: vi.fn(async (txHash: string, purpose: string, _uid: string, binding: any) => {
     if (mem.claimed.has(txHash)) throw new Error('Transaction has already been used');
@@ -47,7 +49,14 @@ const TX1 = ('0x' + '11'.repeat(32)) as Hex;
 const TX2 = ('0x' + '22'.repeat(32)) as Hex;
 const WEI = 10n ** 18n;
 
-function createdLog(bountyId: bigint, poster: string, reward: bigint) {
+const UNIVERSE = '0x' + '5a'.repeat(20);
+
+function createdLog(
+  bountyId: bigint,
+  poster: string,
+  reward: bigint,
+  universeId = BigInt(UNIVERSE)
+) {
   return {
     address: CONTRACT,
     topics: encodeEventTopics({
@@ -57,7 +66,7 @@ function createdLog(bountyId: bigint, poster: string, reward: bigint) {
     }),
     data: encodeAbiParameters(
       [{ type: 'uint256' }, { type: 'uint256' }, { type: 'string' }],
-      [1n, reward, 'story']
+      [universeId, reward, 'story']
     ),
   };
 }
@@ -174,7 +183,7 @@ describe('bounties.award submission binding', () => {
 
 describe('bounties.create escrow verification', () => {
   const base = {
-    universeId: 'u1',
+    universeId: UNIVERSE,
     title: 'A bounty title',
     description: 'A description that is long enough',
     contentType: 'story' as const,
@@ -197,6 +206,29 @@ describe('bounties.create escrow verification', () => {
     expect(res.escrowVerified).toBe(true);
     expect(res.onChainBountyId).toBe('7');
     expect(res.onChainRewardWei).toBe((100n * WEI).toString());
+  });
+
+  it('rejects an escrow made for a different universe', async () => {
+    mem.receipt = { logs: [createdLog(7n, POSTER.address, 100n * WEI, 999n)] };
+    await expect(
+      createAuthCaller(POSTER).bounties.create({ ...base, reward: 100, txHash: TX1 })
+    ).rejects.toThrow(/this universe/);
+    // A platform-wide escrow (0) is not one for this universe either.
+    mem.receipt = { logs: [createdLog(7n, POSTER.address, 100n * WEI, 0n)] };
+    await expect(
+      createAuthCaller(POSTER).bounties.create({ ...base, reward: 100, txHash: TX1 })
+    ).rejects.toThrow(/this universe/);
+  });
+
+  it('accepts the numeric mint id recorded on the universe', async () => {
+    mem.store.set(`cinematicUniverses/${UNIVERSE}`, { onChainUniverseId: '42' });
+    mem.receipt = { logs: [createdLog(7n, POSTER.address, 100n * WEI, 42n)] };
+    const res = await createAuthCaller(POSTER).bounties.create({
+      ...base,
+      reward: 100,
+      txHash: TX1,
+    });
+    expect(res.escrowVerified).toBe(true);
   });
 
   it('rejects an escrow posted by another wallet', async () => {
@@ -252,7 +284,24 @@ describe('bounties.award on-chain settlement', () => {
     ).rejects.toThrow(/BountyClaimed/);
   });
 
+  it('pays the winner but writes no canon when the poster does not run the universe', async () => {
+    mem.store.set('cinematicUniverses/u1', { creator: 'someone-else' });
+    seedBounty('b1', escrowed);
+    seedSubmission('s1', 'b1');
+    mem.receipt = { logs: [claimedLog(7n, WINNER, 95n * WEI, 5n * WEI)] };
+    const res = await createAuthCaller(POSTER).bounties.award({
+      bountyId: 'b1',
+      submissionId: 's1',
+      txHash: TX1,
+    });
+    expect(res.settlementVerified).toBe(true);
+    expect(res.canonSubmissionId).toBeNull();
+    expect(collection('canonSubmissions')).toHaveLength(0);
+    expect(collection('contentDeals')).toHaveLength(1);
+  });
+
   it('writes canon, registration and deal once, priced from the verified payout', async () => {
+    mem.store.set('cinematicUniverses/u1', { creator: POSTER.uid });
     seedBounty('b1', escrowed);
     seedSubmission('s1', 'b1');
     mem.receipt = { logs: [claimedLog(7n, WINNER, 95n * WEI, 5n * WEI)] };

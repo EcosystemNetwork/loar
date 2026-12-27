@@ -22,6 +22,10 @@ describe('credit_manager', () => {
   const buyer = Keypair.generate();
   const recipient = Keypair.generate();
 
+  const [programDataPda] = PublicKey.findProgramAddressSync(
+    [program.programId.toBuffer()],
+    new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111')
+  );
   let configPda: PublicKey;
   let solVaultPda: PublicKey;
   let loarVaultPda: PublicKey;
@@ -80,6 +84,32 @@ describe('credit_manager', () => {
     );
   });
 
+  it('refuses to initialize for anyone but the upgrade authority', async () => {
+    let err: unknown;
+    try {
+      await program.methods
+        .initialize(buyer.publicKey, DAILY_GRANT_LIMIT, MAX_GRANT_PER_USER)
+        .accountsPartial({
+          admin: buyer.publicKey,
+          loarMint,
+          config: configPda,
+          solVault: solVaultPda,
+          loarVault: loarVaultPda,
+          loarVaultAta,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          programData: programDataPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([buyer])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/Unauthorized/);
+    expect(await provider.connection.getAccountInfo(configPda)).to.equal(null);
+  });
+
   it('initializes config', async () => {
     await program.methods
       .initialize(platform.publicKey, DAILY_GRANT_LIMIT, MAX_GRANT_PER_USER)
@@ -92,6 +122,7 @@ describe('credit_manager', () => {
         loarVaultAta,
         tokenProgram: TOKEN_PROGRAM_ID,
         associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+        programData: programDataPda,
         systemProgram: SystemProgram.programId,
       })
       .rpc();

@@ -27,6 +27,10 @@ describe('split_router', () => {
   // Separate hash so the first-claim tests do not trip the cooldown on entityHash.
   const claimHash = Buffer.alloc(32, 0x51);
 
+  const [programDataPda] = PublicKey.findProgramAddressSync(
+    [program.programId.toBuffer()],
+    new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111')
+  );
   let configPda: PublicKey;
   let splitsPda: PublicKey;
   let rightsPda: PublicKey;
@@ -111,12 +115,33 @@ describe('split_router', () => {
     await attestCreator(claimHash, owner.publicKey, claimRightsPda);
   });
 
+  it('refuses to initialize for anyone but the upgrade authority', async () => {
+    let err: unknown;
+    try {
+      await program.methods
+        .initializeConfig(intruder.publicKey)
+        .accountsPartial({
+          admin: intruder.publicKey,
+          config: configPda,
+          programData: programDataPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([intruder])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/Unauthorized/);
+    expect(await provider.connection.getAccountInfo(configPda)).to.equal(null);
+  });
+
   it('initializes config with treasury', async () => {
     await program.methods
       .initializeConfig(treasury.publicKey)
       .accountsPartial({
         admin: admin.publicKey,
         config: configPda,
+        programData: programDataPda,
         systemProgram: SystemProgram.programId,
       })
       .rpc();

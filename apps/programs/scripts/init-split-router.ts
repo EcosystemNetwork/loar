@@ -51,6 +51,12 @@ async function main() {
   const idl = JSON.parse(readFileSync(idlPath, 'utf-8'));
   const program = new anchor.Program(idl, provider);
   const programId = program.programId;
+  // initialize only accepts the program's upgrade authority, so run this with
+  // the deploy keypair before handing that authority to a multisig.
+  const [programDataPda] = PublicKey.findProgramAddressSync(
+    [programId.toBuffer()],
+    new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111')
+  );
 
   const treasury = new PublicKey(
     process.env.SPLIT_ROUTER_TREASURY ?? deployerKp.publicKey.toBase58()
@@ -77,6 +83,7 @@ async function main() {
       .accountsPartial({
         admin: deployerKp.publicKey,
         config: configPda,
+        programData: programDataPda,
         systemProgram: SystemProgram.programId,
       })
       .rpc();

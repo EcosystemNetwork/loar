@@ -21,6 +21,10 @@ describe('payment', () => {
   const creator = Keypair.generate();
   const intruder = Keypair.generate();
 
+  const [programDataPda] = PublicKey.findProgramAddressSync(
+    [program.programId.toBuffer()],
+    new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111')
+  );
   let configPda: PublicKey;
   let solVaultPda: PublicKey;
   let loarVaultPda: PublicKey;
@@ -59,6 +63,28 @@ describe('payment', () => {
     );
   });
 
+  it('refuses to initialize for anyone but the upgrade authority', async () => {
+    let err: unknown;
+    try {
+      await program.methods
+        .initialize(intruder.publicKey, 250)
+        .accountsPartial({
+          owner: intruder.publicKey,
+          config: configPda,
+          solVault: solVaultPda,
+          loarVault: loarVaultPda,
+          programData: programDataPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([intruder])
+        .rpc();
+    } catch (e) {
+      err = e;
+    }
+    expect(String(err)).to.match(/Unauthorized/);
+    expect(await provider.connection.getAccountInfo(configPda)).to.equal(null);
+  });
+
   it('initializes config with treasury + default fee', async () => {
     await program.methods
       .initialize(treasury.publicKey, 250) // 2.5%
@@ -67,6 +93,7 @@ describe('payment', () => {
         config: configPda,
         solVault: solVaultPda,
         loarVault: loarVaultPda,
+        programData: programDataPda,
         systemProgram: SystemProgram.programId,
       })
       .rpc();

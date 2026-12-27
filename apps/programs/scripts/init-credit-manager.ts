@@ -60,6 +60,12 @@ async function main() {
   const idl = JSON.parse(readFileSync(idlPath, 'utf-8'));
   const program = new anchor.Program(idl, provider);
   const programId = program.programId;
+  // initialize only accepts the program's upgrade authority, so run this with
+  // the deploy keypair before handing that authority to a multisig.
+  const [programDataPda] = PublicKey.findProgramAddressSync(
+    [programId.toBuffer()],
+    new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111')
+  );
 
   const platform = new PublicKey(
     process.env.CREDIT_MANAGER_PLATFORM ?? deployerKp.publicKey.toBase58()
@@ -115,6 +121,7 @@ async function main() {
         loarVaultAta,
         tokenProgram: TOKEN_2022_PROGRAM_ID,
         associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+        programData: programDataPda,
         systemProgram: SystemProgram.programId,
       })
       .rpc();

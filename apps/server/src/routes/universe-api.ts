@@ -46,10 +46,12 @@ import {
   isSandbox,
   sandboxFileUrl,
 } from '../services/universe-api/sandbox';
+import { registerScopedMutations } from '../lib/api-key-guard';
 import { router } from '../lib/trpc';
 import { universeApiRouter } from '../routers/universeApi/universeApi.routes';
 
 const api = router({ universeApi: universeApiRouter });
+registerScopedMutations(api);
 
 async function callerFor(c: Context) {
   const ctx = await createContext({ context: c });

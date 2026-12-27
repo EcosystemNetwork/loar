@@ -852,6 +852,7 @@ export const zaiRouter = router({
    *    gesture as a soft gate.
    */
   canonCheck: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         imageUrls: z.array(z.string().url()).min(1).max(6),
@@ -934,6 +935,7 @@ Output JSON only.`,
    *    by an OpenClaw-style agent or directly from the UI.
    */
   governanceAgent: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         proposalTitle: z.string().min(1).max(200),

@@ -77,6 +77,12 @@ async function main() {
   const idl = JSON.parse(readFileSync(idlPath, 'utf-8'));
   const program = new anchor.Program(idl, provider);
   const programId = program.programId;
+  // initialize only accepts the program's upgrade authority, so run this with
+  // the deploy keypair before handing that authority to a multisig.
+  const [programDataPda] = PublicKey.findProgramAddressSync(
+    [programId.toBuffer()],
+    new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111')
+  );
 
   const treasury = new PublicKey(process.env.PAYMENT_TREASURY ?? deployerKp.publicKey.toBase58());
   const defaultFeeBps = Number(process.env.DEFAULT_FEE_BPS ?? '500');
@@ -109,6 +115,7 @@ async function main() {
         config: configPda,
         solVault: solVaultPda,
         loarVault: loarVaultPda,
+        programData: programDataPda,
         systemProgram: SystemProgram.programId,
       })
       .rpc();

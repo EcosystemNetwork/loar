@@ -1,7 +1,13 @@
 /**
  * Ads Router — Programmatic product placement and sponsorship management
  */
-import { adminProcedure, protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import {
+  adminProcedure,
+  isAdminAddress,
+  protectedProcedure,
+  publicProcedure,
+  router,
+} from '../../lib/trpc';
 import { TRPCError } from '@trpc/server';
 import { db } from '../../lib/firebase';
 import { isUniverseAdmin } from '../../lib/safe-admin';
@@ -464,15 +470,19 @@ export const adsRouter = router({
 
         const data = doc.data()!;
 
-        // Only the sponsor or the universe slot creator can record impressions
-        const slotRef = adSlotsCol().doc(data.slotId);
-        const slotDoc = await tx.get(slotRef);
-        const slotCreator = slotDoc.data()?.creatorUid;
-        if (data.sponsorUid !== ctx.user.uid && slotCreator !== ctx.user.uid) {
+        // Each impression uses up one paid episode. The slot creator has already
+        // been paid, so letting them record impressions lets them end the
+        // sponsorship without running it.
+        if (data.sponsorUid !== ctx.user.uid && !isAdminAddress(ctx.user.address)) {
           throw new TRPCError({
             code: 'FORBIDDEN',
             message: 'Not authorized to record impressions for this sponsorship',
           });
+        }
+
+        // Also stops a write here from re-activating flagged or rejected creative.
+        if (!data.active || (data.episodesRemaining || 0) <= 0) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Sponsorship is not active' });
         }
 
         const newImpressions = (data.impressions || 0) + 1;

@@ -16,7 +16,13 @@
  *   episodes.scriptJobStatus    — Poll script-to-episode job progress
  */
 import { captureServerEvent } from '../../lib/analytics';
-import { router, protectedProcedure, publicProcedure, adminProcedure } from '../../lib/trpc';
+import {
+  router,
+  protectedProcedure,
+  publicProcedure,
+  adminProcedure,
+  requirePermission,
+} from '../../lib/trpc';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { normalizeUniverseId } from '../../lib/universe-id';
@@ -1194,6 +1200,7 @@ async function loadCuratedEpisodes(universeIds: string[]): Promise<any[]> {
 export const episodesRouter = router({
   /** Create a new episode with an ordered clip list */
   create: protectedProcedure
+    .use(requirePermission('entities.create'))
     .input(
       z.object({
         universeId: z.string().min(1),
@@ -1239,6 +1246,7 @@ export const episodesRouter = router({
    * most every 10 minutes. Identical consecutive states are never duplicated.
    */
   update: protectedProcedure
+    .use(requirePermission('entities.update'))
     .input(
       z.object({
         episodeId: z.string().min(1),
@@ -1581,6 +1589,7 @@ export const episodesRouter = router({
    * The on-chain event remains the source of truth.
    */
   publishAsCanon: protectedProcedure
+    .use(requirePermission('universes.manage'))
     .input(
       z.object({
         episodeId: z.string().min(1),
@@ -2193,6 +2202,7 @@ export const episodesRouter = router({
 
   /** Kick off a background export job — concat all clips into one MP4 */
   export: protectedProcedure
+    .use(requirePermission('generation.video'))
     .input(z.object({ episodeId: z.string().min(1) }))
     .mutation(async ({ input, ctx }) => {
       const doc = await episodesCol().doc(input.episodeId).get();
@@ -2262,6 +2272,7 @@ export const episodesRouter = router({
 
   /** Batch-generate video clips from a script and auto-assemble an episode */
   generateFromScript: protectedProcedure
+    .use(requirePermission('generation.video'))
     .input(scriptToEpisodeInputSchema)
     .mutation(async ({ input, ctx }) => {
       // Per-user concurrent-job cap so a single account can't park N workers

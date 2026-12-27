@@ -26,6 +26,7 @@ const { logger } = await import('hono/logger');
 const { imageRouter } = await import('./routes/image');
 const { authRoutes } = await import('./routes/auth');
 const { verifyAuth } = await import('./lib/auth');
+const { hasScope } = await import('./lib/apiKeys');
 const { securityHeaders } = await import('./middleware/security-headers');
 const { rateLimiter, aiRateLimiter } = await import('./middleware/rate-limit');
 const { errorHandler } = await import('./middleware/error-handler');
@@ -454,6 +455,13 @@ app.post('/api/upload', async (c) => {
   const user = await verifyAuth(c.req.raw.headers, cookieToken);
   if (!user) {
     return c.json({ code: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
+  }
+  // Same scope as storage.upload, so a read-only key cannot write files.
+  if (!hasScope(user.apiKeyPermissions, 'generation.create')) {
+    return c.json(
+      { code: 'FORBIDDEN', message: 'API key lacks required permission: generation.create' },
+      403
+    );
   }
 
   try {
@@ -896,6 +904,12 @@ app.post('/api/counter-notice', async (c) => {
     const authedUser = await verifyAuth(c.req.raw.headers, getCookie(c, 'siwe-session'));
     if (!authedUser) {
       return c.json({ code: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
+    }
+    if (authedUser.apiKeyId) {
+      return c.json(
+        { code: 'FORBIDDEN', message: 'This route requires a session token, not an API key' },
+        403
+      );
     }
 
     const body = await c.req.json();

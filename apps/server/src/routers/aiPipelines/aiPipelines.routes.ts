@@ -1,7 +1,7 @@
 /**
  * AI Pipelines Router — Define and execute multi-step AI agent workflows
  */
-import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, publicProcedure, router, requirePermission } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
@@ -61,18 +61,21 @@ export const aiPipelinesRouter = router({
     return pipeline;
   }),
 
-  update: protectedProcedure.input(updatePipelineSchema).mutation(async ({ input, ctx }) => {
-    const ref = pipelinesCol().doc(input.pipelineId);
-    const doc = await ref.get();
-    if (!doc.exists) throw new TRPCError({ code: 'NOT_FOUND', message: 'Pipeline not found' });
-    if (doc.data()?.createdByUid !== ctx.user.uid) {
-      throw new TRPCError({ code: 'FORBIDDEN', message: 'Not the pipeline owner' });
-    }
+  update: protectedProcedure
+    .use(requirePermission('entities.update'))
+    .input(updatePipelineSchema)
+    .mutation(async ({ input, ctx }) => {
+      const ref = pipelinesCol().doc(input.pipelineId);
+      const doc = await ref.get();
+      if (!doc.exists) throw new TRPCError({ code: 'NOT_FOUND', message: 'Pipeline not found' });
+      if (doc.data()?.createdByUid !== ctx.user.uid) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not the pipeline owner' });
+      }
 
-    const { pipelineId, ...updates } = input;
-    await ref.update({ ...updates, updatedAt: new Date() });
-    return { ok: true };
-  }),
+      const { pipelineId, ...updates } = input;
+      await ref.update({ ...updates, updatedAt: new Date() });
+      return { ok: true };
+    }),
 
   delete: protectedProcedure
     .input(z.object({ pipelineId: z.string() }))
@@ -110,6 +113,7 @@ export const aiPipelinesRouter = router({
   // ── Execution ────────────────────────────────────────────────────────
 
   run: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         pipelineId: z.string(),

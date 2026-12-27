@@ -24,6 +24,11 @@ export interface AuthUser {
   /** Permissions scoped to this API key (empty = full access via JWT) */
   apiKeyPermissions?: string[];
   /**
+   * Set by `protectedProcedure` once a key has been cleared for a mutation, so
+   * that route can call other procedures. Never read from the request.
+   */
+  apiKeyMutationAllowed?: boolean;
+  /**
    * End-user wallet address passed through by an MCP relay. Only populated
    * when the API key has the `mcp_server` scope AND the request includes
    * a valid `X-Loar-End-User-Address` header. See docs/prd-mcp-integration.md §1.
