@@ -87,7 +87,6 @@ Only needed to scale generation separately from the API. Add it first, then set 
 In Railway, add custom domains to each service:
 
 - `api.loar.fun` → server service
-- `idx.loar.fun` → indexer service
 
 Then set the Netlify env var `VITE_SERVER_URL` = `https://api.loar.fun`
 
