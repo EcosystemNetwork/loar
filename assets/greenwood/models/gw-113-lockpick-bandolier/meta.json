@@ -1,0 +1,29 @@
+{
+  "id": "gw-113-lockpick-bandolier",
+  "name": "Mira's Lockpick Bandolier",
+  "category": "legs",
+  "slot": "legs",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Mira Fenn's worn leather chest bandolier and utility pouch, fitted with narrow steel lockpicks and tension tools, a ring of iron skeleton keys, and a coiled rope with a small three-prong grappling hook. It opens the Sheriff's strongboxes as easily as village doors.",
+  "task_id": "1158ce92-91df-4363-a1b4-520ce68200e3",
+  "pipeline": "drawing-v1",
+  "route": "detailed",
+  "check": {
+    "tris": 9834,
+    "warnings": []
+  },
+  "credits_consumed": 85,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "v3.5-20261108",
+    "face_limit": 150000,
+    "retopology": "v4.0"
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F55%2F55057adcc5e7aa313f3767f8b874d37eb55acdcda999cf6f7c98ebbf306c6b81.glb?alt=media&token=cce441504c3fe9778bbe805fe10230f9b8607bb7696eb105601de5e5e4eb01ae",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F89%2F8910fa0bed414c325c278a995c2693f374723189586dce96ec990a1e433349a4.png?alt=media&token=e48a7d60ff00418a60c86703bef3f5df22b3a029262c84309a46edfcedd50aee"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "gw-115-thorned-gauntlets",
+  "name": "Knight Thorned Gauntlets",
+  "category": "hands",
+  "slot": "hands",
+  "faction": "knight",
+  "rarity": "rare",
+  "prompt": "A pair of articulated blackened plate-steel knight gauntlets engraved with silver thorn-vine patterns along the flared cuffs and knuckles, lined with supple brown leather. Champion's gear in the style of Sir Garrick Thorne's household.",
+  "task_id": "58e8da3a-e879-4d28-b1bc-239e59597dc3",
+  "pipeline": "drawing-v1",
+  "route": "detailed",
+  "check": {
+    "tris": 8680,
+    "warnings": []
+  },
+  "credits_consumed": 85,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "v3.5-20261108",
+    "face_limit": 150000,
+    "retopology": "v4.0"
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F05%2F050ee1766d501f896e6f512275804009ba20897d85c4860e3a25599482d8d3a1.glb?alt=media&token=a79900ba372270f8368236351e523d78320c7b5c7eee08e125b14fb3ef07abb4",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F23%2F23df0dca7b6209862dbfe6af032770b4eadc727ff1cc8d8367c6c15a96802c5c.png?alt=media&token=723ec84c42cf47f17d2b469a6feaecad6d0f567cf67aec72f0f7d46690e1042a"
+}

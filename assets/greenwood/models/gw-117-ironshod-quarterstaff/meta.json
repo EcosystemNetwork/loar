@@ -1,0 +1,28 @@
+{
+  "id": "gw-117-ironshod-quarterstaff",
+  "name": "Weir Ironshod Quarterstaff",
+  "category": "weapon",
+  "slot": "main_hand",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "A heavy seasoned oak quarterstaff capped at both ends with hammered iron ferrules and rivets, wrapped in worn brown leather hand-grips with forest-green cord ties. Scarred from the bridge duels at the Weir.",
+  "task_id": "aab2b6ad-78c1-4dca-9c5b-ac90ef76a1c7",
+  "pipeline": "drawing-v1",
+  "route": "light",
+  "check": {
+    "tris": 6615,
+    "warnings": []
+  },
+  "credits_consumed": 60,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P1-20260311",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fdc%2Fdcbf0e2473b1ebbc4d70393e18cb4753572f04eba036c26125a214231f7a8fd2.glb?alt=media&token=7cb562838920c8dcd067e3d1e4084f604675706d8bab8d3f352c04c7dd27c879",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F95%2F95ad46844d46939b7b4967dd0b618d258d5e3843836a216bbbbc312820e6accd.png?alt=media&token=125e0b62dc9b765ef80c4a22b3a180e4c3e562b92737ec4885762211881a6922"
+}

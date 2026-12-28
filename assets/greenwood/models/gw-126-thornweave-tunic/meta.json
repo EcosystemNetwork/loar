@@ -1,0 +1,28 @@
+{
+  "id": "gw-126-thornweave-tunic",
+  "name": "Outlaw Thornweave Tunic",
+  "category": "torso",
+  "slot": "torso",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Thornweave Tunic: A knee-length tunic of coarse green wool reinforced with quilted linen panels and briar-thorn embroidery along the hem. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "03686ed9-7e26-4b93-a12e-a8228ef631bc",
+  "pipeline": "drawing-v1",
+  "route": "soft",
+  "check": {
+    "tris": 7998,
+    "warnings": []
+  },
+  "credits_consumed": 120,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P2-20260801",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fa2%2Fa260c7a493471c3537b07455e4fdc2be7face25dcaac51f13f23ce8d70b0cea0.glb?alt=media&token=e0ec81945c08fd0d2ad8d94054b0c22567149bb5ffffd1088630253462c0fe79",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F3e%2F3e09f62bffdfb896d9ced99c822223a8e35fd6a8dd7e1b8732c79e682c862db9.png?alt=media&token=3b598e5b46e9c16c233f4dd9c5803143d6584142fcafa8c379c1c9adf46deded"
+}

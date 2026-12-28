@@ -1,0 +1,29 @@
+{
+  "id": "gw-127-stag-antler-helm",
+  "name": "Outlaw Stag-Antler Helm",
+  "category": "helmet",
+  "slot": "head",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Stag-Antler Helm: An open iron cap crowned with a pair of real stag antlers and trimmed with fur, a trophy worn by the boldest of the Greenwood band. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "f827f35c-2446-41ed-8657-a4ed08bf7b1c",
+  "pipeline": "drawing-v1",
+  "route": "detailed",
+  "check": {
+    "tris": 10113,
+    "warnings": ["10113 triangles, wanted about 8000: gameprep will decimate it"]
+  },
+  "credits_consumed": 85,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "v3.5-20261108",
+    "face_limit": 150000,
+    "retopology": "v4.0"
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fc8%2Fc887c40de73cbb543f41b4e18f3c155cf1a4a83bff6c737d756e4bf7c778f10c.glb?alt=media&token=c5bb3c0c0f5f36dbf7a5f35888fc290daeb89c2d334c8c901df52b44015e82d7",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F84%2F842d35b5bd3c84e347cad1de349e16bfddf16693d47d405e04ddfcfc8528003a.png?alt=media&token=7d9cf6b44d4829a836c7ce9df64928f73867d55064c726618e6fbad76c3d3b2f"
+}

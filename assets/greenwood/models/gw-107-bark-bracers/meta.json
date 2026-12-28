@@ -1,0 +1,28 @@
+{
+  "id": "gw-107-bark-bracers",
+  "name": "Outlaw Bark Bracers",
+  "category": "arms",
+  "slot": "arms",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Bark Bracers: A pair of forearm bracers cut from boiled oak bark and lined with soft doeskin, laced with thin leather thongs. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "f8b3745e-b26f-4be3-88ba-6b779c12dd01",
+  "pipeline": "drawing-v1",
+  "route": "light",
+  "check": {
+    "tris": 7726,
+    "warnings": []
+  },
+  "credits_consumed": 60,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P1-20260311",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F2c%2F2c9b440ecc2c1572c4512750758150b6cb09ae5725c95d801f5957fc0c91972c.glb?alt=media&token=d563927e7bd69d386772631f486ea06f79c5f44b27e9dba9d07fe9e90fc5eb54",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F76%2F76d0dbce63534da3696906d27924798c02e9d01ea0e2bb1b3f7e19bc1cc2868d.png?alt=media&token=4da4d92448137ee867552ddfcc9e5e0946a5b0f01f843b9731d63b9dcd62c83e"
+}

@@ -1,0 +1,28 @@
+{
+  "id": "gw-106-deerhide-jerkin",
+  "name": "Outlaw Deerhide Jerkin",
+  "category": "torso",
+  "slot": "torso",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Deerhide Jerkin: A sleeveless jerkin of supple deerhide with a laced front, patched elbows of darker leather, and a few old arrow scars. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "5cff68a0-3417-47f8-85cd-17d45281da91",
+  "pipeline": "drawing-v1",
+  "route": "soft",
+  "check": {
+    "tris": 7782,
+    "warnings": []
+  },
+  "credits_consumed": 120,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P2-20260801",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F7d%2F7d41ba0aa3c746c34b994c685928a7f4f67293b003c5d82b0ce96ccbcce312fc.glb?alt=media&token=b1adb520bf69974b80dc88bb218cc206fc84d26990c2a8b03202542039b110be",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F00%2F00720a6c4c89ed6928a06f8fcd48e0ec85cc4e1f477029a893b9e5b391aba99a.png?alt=media&token=555c3ddf248b7bc7090702344663a41ab8d3e014faffb34369dc41dbf6ea5773"
+}

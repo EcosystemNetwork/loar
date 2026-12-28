@@ -1,0 +1,29 @@
+{
+  "id": "gw-111-stalker-boots",
+  "name": "Outlaw Stalker Boots",
+  "category": "feet",
+  "slot": "feet",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "A pair of tall cuffed forest-ranger leather boots with cross-laced hemp cords and rugged stitched soles, with a slim leather ankle-dagger sheath strapped to the right boot. Made for moving quietly through the Greenwood.",
+  "task_id": "74c2a973-3d06-4c22-9a20-88ae19891001",
+  "pipeline": "drawing-v1",
+  "route": "detailed",
+  "check": {
+    "tris": 9133,
+    "warnings": []
+  },
+  "credits_consumed": 85,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "v3.5-20261108",
+    "face_limit": 150000,
+    "retopology": "v4.0"
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fa2%2Fa25722a38868eafaceeb9444e2e85eac7fa536c16bc2b46e4f770d5b4dc0d726.glb?alt=media&token=dd778f15d65d1ba01b24aa013e851a3fe24102fb0a21f985eab1d3f28f2cdcd3",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F2d%2F2d732348f6a28f2b1a17ad843809cfa6e8b197c74354e579b78fc2c715b342fa.png?alt=media&token=f8fe8e4d93b56575cc73fc92dc8c43df2e28b65b24f4b11dc00b402e477cc25b"
+}

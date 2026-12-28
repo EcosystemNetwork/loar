@@ -1,0 +1,28 @@
+{
+  "id": "gw-105-poachers-cap",
+  "name": "Outlaw Poacher's Cap",
+  "category": "helmet",
+  "slot": "head",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Poacher's Cap: A soft felt cap in dull green with a turned-up brim and a single jay feather tucked into the band. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "8f075679-187b-4f16-9549-53a6ef8183d0",
+  "pipeline": "drawing-v1",
+  "route": "light",
+  "check": {
+    "tris": 8154,
+    "warnings": []
+  },
+  "credits_consumed": 60,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P1-20260311",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F7d%2F7dc88952675ac2e3fa2d35d300c0232242eed96ce30d3dff010b5a9bc035eccd.glb?alt=media&token=28683b97d196ce87a0a1b677db68aeb6b910ba547f9a1c7384b6890f140be261",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fbf%2Fbf696daedf51082e9657ca01270dbcfa2818f9df721559eb06b1eb35514e7885.png?alt=media&token=72c60d6ebb8cc553e88c2f962c58ba763c5fce93fd1deeeab1dece3d6890e8e0"
+}
