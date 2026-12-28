@@ -523,6 +523,8 @@ class NpcReply(TypedDict):
     suggestions: List[str]
     #: How much they trust this player, 0 to 100. Null without `playerId`.
     trust: Optional[float]
+    #: The quest the player has just taken, from `quests`
+    quest: Optional[PlayerQuest]
     #: The spoken reply, when you asked for it with `speak`
     audio: Optional[NpcReplyAudio]
     #: Why there is no audio. The reply is still good.
@@ -621,7 +623,40 @@ class NpcPlayer(TypedDict):
     facts: List[str]
     #: How many times they have spoken to this player
     lines: int
+    #: Quests taken from this character, oldest first
+    quests: List[PlayerQuest]
     updatedAt: Optional[str]
+
+
+class PlayerQuest(TypedDict):
+    #: Your id for the quest
+    id: str
+    title: str
+    summary: str
+    #: For the giver to say when it is finished. May be empty.
+    completeLine: str
+    reward: str
+    status: Literal["active", "done", "failed"]
+    objectives: List[PlayerQuestObjectivesItem]
+    startedAt: str
+    endedAt: Optional[str]
+
+
+class PlayerQuestObjectivesItem(TypedDict):
+    type: Literal["talk", "go", "find", "deliver", "defeat", "other"]
+    description: str
+    target: Optional[EntityRef]
+    count: float
+    #: How many of `count` so far
+    done: float
+
+
+class QuestReport(TypedDict):
+    quest: PlayerQuest
+    #: True only on the call that finished or failed the quest
+    justEnded: bool
+    #: 0 hostile, 50 neutral, 100 devoted
+    trust: float
 
 
 class Error(TypedDict):
@@ -636,7 +671,7 @@ class _ErrorErrorRequired(TypedDict):
 
 class ErrorError(_ErrorErrorRequired, total=False):
     #: Which rule failed, when there is a specific one. Branch on this, not on message.
-    reason: Literal["MISSING_SCOPE", "NO_SUBMIT_ACCESS", "ENTITY_NOT_FOUND", "URL_NOT_FETCHABLE", "FILE_TOO_LARGE", "UNSUPPORTED_FORMAT", "TOO_MANY_PENDING", "IDEMPOTENCY_KEY_REUSED", "METADATA_TOO_LARGE", "NPC_UNAVAILABLE", "NPC_NOT_OFFERED", "NO_ASSET_ACCESS", "TERMS_NOT_ACCEPTED"]
+    reason: Literal["MISSING_SCOPE", "NO_SUBMIT_ACCESS", "ENTITY_NOT_FOUND", "URL_NOT_FETCHABLE", "FILE_TOO_LARGE", "UNSUPPORTED_FORMAT", "TOO_MANY_PENDING", "IDEMPOTENCY_KEY_REUSED", "METADATA_TOO_LARGE", "NPC_UNAVAILABLE", "NPC_NOT_OFFERED", "NO_ASSET_ACCESS", "TERMS_NOT_ACCEPTED", "QUEST_NOT_FOUND", "TOO_MANY_QUESTS"]
     #: Validation problems, if any
     issues: List[Any]
 
@@ -662,6 +697,8 @@ class NpcDialogueInput(TypedDict, total=False):
     playerId: str
     #: What the character can do in your game now. They may choose one.
     actions: List[NpcDialogueInputActionsItem]
+    #: Quests the character may hand out now. Needs `playerId`. When the player agrees to one, it is saved for them and returned as `quest`. Ones they already took are skipped.
+    quests: List[NpcDialogueInputQuestsItem]
     #: Also suggest this many things the player could say next
     suggestions: int
 
@@ -696,6 +733,36 @@ class NpcDialogueInputActionsItemArgsItem(_NpcDialogueInputActionsItemArgsItemRe
     description: str
     #: The only values allowed, such as the items they carry
     options: List[str]
+
+
+class _NpcDialogueInputQuestsItemRequired(TypedDict):
+    #: Your own id for this quest. The same id is never given to a player twice.
+    id: str
+    title: str
+    summary: str
+    objectives: List[NpcDialogueInputQuestsItemObjectivesItem]
+
+
+class NpcDialogueInputQuestsItem(_NpcDialogueInputQuestsItemRequired, total=False):
+    #: Returned when the quest is finished
+    completeLine: str
+    reward: str
+
+
+class _NpcDialogueInputQuestsItemObjectivesItemRequired(TypedDict):
+    description: str
+
+
+class NpcDialogueInputQuestsItemObjectivesItem(_NpcDialogueInputQuestsItemObjectivesItemRequired, total=False):
+    type: Literal["talk", "go", "find", "deliver", "defeat", "other"]
+    target: Optional[NpcDialogueInputQuestsItemObjectivesItemTarget]
+    #: Default 1
+    count: int
+
+
+class NpcDialogueInputQuestsItemObjectivesItemTarget(TypedDict):
+    id: str
+    name: str
 
 
 class NpcQuestsInput(TypedDict, total=False):
@@ -752,6 +819,47 @@ class NpcRememberInput(TypedDict, total=False):
     #: Short facts about the player, as the character would remember them
     facts: List[str]
     trustChange: int
+
+
+class NpcStartQuestInput(TypedDict):
+    quest: NpcStartQuestInputQuest
+
+
+class _NpcStartQuestInputQuestRequired(TypedDict):
+    #: Your own id for this quest. The same id is never given to a player twice.
+    id: str
+    title: str
+    summary: str
+    objectives: List[NpcStartQuestInputQuestObjectivesItem]
+
+
+class NpcStartQuestInputQuest(_NpcStartQuestInputQuestRequired, total=False):
+    #: Returned when the quest is finished
+    completeLine: str
+    reward: str
+
+
+class _NpcStartQuestInputQuestObjectivesItemRequired(TypedDict):
+    description: str
+
+
+class NpcStartQuestInputQuestObjectivesItem(_NpcStartQuestInputQuestObjectivesItemRequired, total=False):
+    type: Literal["talk", "go", "find", "deliver", "defeat", "other"]
+    target: Optional[NpcStartQuestInputQuestObjectivesItemTarget]
+    #: Default 1
+    count: int
+
+
+class NpcStartQuestInputQuestObjectivesItemTarget(TypedDict):
+    id: str
+    name: str
+
+
+class NpcReportQuestInput(TypedDict, total=False):
+    #: How many of each objective are done in all, in order
+    progress: List[int]
+    #: The player failed or gave up
+    failed: bool
 
 
 class AcceptTermsInput(TypedDict):

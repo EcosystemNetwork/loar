@@ -43,6 +43,13 @@ import {
   validateSubmitShape,
   type SubmitInput,
 } from './submissions';
+import {
+  progressed,
+  withQuest,
+  type PlayerQuest,
+  type QuestChange,
+  type QuestInput,
+} from '../showrunner/questlog';
 import { COVERED_KINDS, type UsageTerms } from './terms';
 import { SANDBOX_UNIVERSE_ID } from './sandbox-id';
 import { emitUniverseEvent } from './webhooks';
@@ -596,6 +603,8 @@ export function sandboxNpcStatus(characterId: string) {
 export function sandboxDialogue(input: {
   characterId: string;
   playerId?: string;
+  message?: string;
+  quests?: QuestInput[];
   suggestions?: number;
   actions?: Array<{ name: string; args?: Array<{ name: string; options?: string[] }> }>;
 }) {
@@ -616,6 +625,10 @@ export function sandboxDialogue(input: {
       input.suggestions ?? 0
     ),
     trust: input.playerId ? 50 : null,
+    // Always taken, for the same reason.
+    quest: (input.playerId && input.message && input.quests?.[0]
+      ? withQuest([], input.quests[0])[0]
+      : null) as PlayerQuest | null,
     reply: 'Dusk comes early here. Stay close to the lanterns and we will get along.',
     mood: 'neutral' as const,
     character: sandboxPerson(input.characterId),
@@ -649,12 +662,22 @@ export function sandboxScene(characterIds: string[]) {
 export function sandboxPlayer({
   characterId,
   playerId,
+  quest,
 }: {
   characterId: string;
   playerId: string;
+  quest?: QuestInput;
 }) {
   sandboxPerson(characterId);
-  return { playerId, trust: 50, facts: [], lines: 0, updatedAt: null };
+  const quests = quest ? withQuest([], quest) : [];
+  return { playerId, trust: 50, facts: [], lines: 0, quests, updatedAt: null };
+}
+
+/** Whatever the id, the player is on the sandbox's own quest, with nothing done yet. */
+export function sandboxQuestReport(input: { characterId: string; questId: string } & QuestChange) {
+  const [sample] = sandboxQuests(input.characterId).quests;
+  const quest = progressed(withQuest([], { ...sample, id: input.questId })[0], input);
+  return { quest, justEnded: quest.status !== 'active', trust: 50 };
 }
 
 export function sandboxQuests(characterId: string) {

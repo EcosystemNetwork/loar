@@ -293,6 +293,24 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
       () => owner().showrunner.npcUsage({ universeId }),
       () => owner().showrunner.setNpc({ ...mira, enabled: true }),
       () => owner().universeApi.npcDialogue({ ...mira, message: 'Hi' }),
+      () =>
+        owner().universeApi.npcStartQuest({
+          ...mira,
+          playerId: 'p1',
+          quest: {
+            id: 'lute',
+            title: 'Lute',
+            summary: 'Lost',
+            objectives: [{ description: 'Find it' }],
+          },
+        }),
+      () =>
+        owner().universeApi.npcReportQuest({
+          ...mira,
+          playerId: 'p1',
+          questId: 'lute',
+          progress: [1],
+        }),
     ]) {
       await expect(call()).rejects.toThrow('not open to this account');
     }
@@ -917,6 +935,115 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
 
     await api.npcForget(id);
     expect(await api.npcPlayer(id)).toMatchObject({ trust: 50, facts: [], lines: 0 });
+  });
+
+  it('hands out a quest in conversation, and believes only the game about it', async () => {
+    const api = viewer().universeApi;
+    const player = { universeId, characterId: 'st-mira', playerId: 'quest-save' };
+    await api.npcForget(player);
+    const quest = {
+      id: 'lute',
+      title: 'The Missing Lute',
+      summary: 'Find the lute and bring back two strings.',
+      completeLine: 'You found it!',
+      objectives: [{ description: 'Find the lute' }, { description: 'Bring strings', count: 2 }],
+    };
+    const other = { ...quest, id: 'moon', title: 'Moonwatch' };
+    const quests = [quest, other];
+    h.replies.know = [keep('plays the lute')];
+    h.replies.talk = [
+      { reply: 'I lost my lute.', mood: 'sad', quest: 'lute' },
+      { reply: 'Will you look for it?', mood: 'sad', quest: null },
+      { reply: 'What?', mood: 'neutral', quest: 'made-up' },
+      { reply: 'Bless you.', mood: 'happy', quest: '[lute]' },
+      { reply: 'You have not.', mood: 'angry', quest: 'lute' },
+      { reply: 'My hero.', mood: 'happy' },
+    ];
+    await expect(
+      api.npcDialogue({ ...player, playerId: undefined, message: 'Hi', quests })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+
+    // Walking up isn't agreeing, and only a quest that was offered can be taken.
+    expect((await api.npcDialogue({ ...player, quests })).quest).toBeNull();
+    expect((await api.npcDialogue({ ...player, message: 'Why?', quests })).quest).toBeNull();
+    expect((await api.npcDialogue({ ...player, message: 'Eh', quests })).quest).toBeNull();
+    expect((await api.npcPlayer(player)).quests).toEqual([]);
+    const { quest: taken } = await api.npcDialogue({ ...player, message: 'I will.', quests });
+    expect(taken).toMatchObject({ id: 'lute', status: 'active', endedAt: null });
+    expect(taken!.objectives.map((o) => [o.done, o.count])).toEqual([
+      [0, 1],
+      [0, 2],
+    ]);
+
+    // Partway there. Claiming more in conversation changes nothing.
+    const report = { ...player, questId: 'lute' };
+    expect(await api.npcReportQuest({ ...report, progress: [1, 1] })).toMatchObject({
+      justEnded: false,
+      trust: 50,
+      quest: { status: 'active' },
+    });
+    const claim = await api.npcDialogue({ ...player, message: 'All done!', quests });
+    expect(claim.quest).toBeNull();
+    const told = callsFor('talk').at(-1)!.text;
+    expect(told).toContain('The Missing Lute: not finished yet');
+    expect(told).toContain('Bring strings (1 of 2)');
+    // Not offered again, while the other one still is.
+    expect(told.split('QUESTS TO OFFER')[1]).toContain('[moon]');
+    expect(told.split('QUESTS TO OFFER')[1]).not.toContain('[lute]');
+
+    await expect(api.npcReportQuest({ ...report, progress: [1] })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await expect(
+      api.npcReportQuest({ ...report, questId: 'moon', failed: true })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(await api.npcReportQuest({ ...report, progress: [1, 9] })).toMatchObject({
+      justEnded: true,
+      trust: 60,
+      quest: { status: 'done', completeLine: 'You found it!' },
+    });
+    // Sent twice, it neither ends nor pays twice, and can't be undone.
+    expect(await api.npcReportQuest({ ...report, failed: true })).toMatchObject({
+      justEnded: false,
+      trust: 60,
+      quest: { status: 'done' },
+    });
+    await api.npcDialogue({ ...player, message: 'Hello again' });
+    expect(callsFor('talk').at(-1)!.text).toContain('The Missing Lute: finished.');
+
+    // Given by the game's own UI, and broken.
+    await api.npcStartQuest({ ...player, quest: other });
+    expect((await api.npcStartQuest({ ...player, quest: other })).quests).toHaveLength(2);
+    expect(await api.npcReportQuest({ ...player, questId: 'moon', failed: true })).toMatchObject({
+      justEnded: true,
+      trust: 50,
+      quest: { status: 'failed' },
+    });
+    // Another developer's player of the same name has none of this.
+    expect((await stranger().universeApi.npcPlayer(player)).quests).toEqual([]);
+    await api.npcForget(player);
+    expect((await api.npcPlayer(player)).quests).toEqual([]);
+  });
+
+  it('starts no quest when the reply gave away a secret', async () => {
+    const api = viewer().universeApi;
+    const player = { universeId, characterId: 'st-mira', playerId: 'quest-leak' };
+    await api.npcForget(player);
+    await owner().showrunner.setNpc({ ...player, offLimits: ['Her brother Oren'] });
+    h.replies.know = [keep('plays the lute')];
+    h.replies.hide = [keep()];
+    h.replies.talk = [{ reply: 'Oren drowned. Go!', mood: 'sad', quest: 'lute' }];
+    h.replies.leaks = [{ why: '', reveals: [1] }];
+    h.replies.safe = [{ text: 'Another time.', mood: 'neutral' }];
+    const line = await api.npcDialogue({
+      ...player,
+      message: 'I will do it.',
+      quests: [
+        { id: 'lute', title: 'Lute', summary: 'Find it.', objectives: [{ description: 'Find' }] },
+      ],
+    });
+    expect(line).toMatchObject({ reply: 'Another time.', quest: null });
+    expect((await api.npcPlayer(player)).quests).toEqual([]);
   });
 
   it('writes barks, and conversations where nobody knows too much', async () => {

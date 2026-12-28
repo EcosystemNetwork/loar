@@ -51,7 +51,7 @@ classification v2.3 as a reference.
 ### Critical
 
 - Remote code execution on production server
-- Provider key, Stripe key or KMS credential exfiltration
+- Provider key or KMS credential exfiltration
 - Mass account takeover (e.g. sign-in code bypass, session token forgery)
 - Arbitrary write to Firestore admin collections (`contentAuditLog`,
   `takedownRequests`, `flags`)

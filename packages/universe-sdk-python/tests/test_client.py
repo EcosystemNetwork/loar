@@ -61,6 +61,7 @@ class ClientTests(unittest.TestCase):
         npc.scene(["a", "b"], topic="Rain")
         npc.remember_player("a", "p/1", trust_change=5)
         npc.forget_player("a", "p/1")
+        npc.report_quest("a", "p/1", "q/1", progress=[2])
         self.assertEqual(
             [(c["method"], c["url"].split("/sandbox")[1], json.loads(c["body"] or "null")) for c in fake.calls],
             [
@@ -69,6 +70,7 @@ class ClientTests(unittest.TestCase):
                 ("POST", "/scenes", {"characterIds": ["a", "b"], "topic": "Rain"}),
                 ("PATCH", "/characters/a/players/p%2F1", {"trustChange": 5}),
                 ("DELETE", "/characters/a/players/p%2F1", None),
+                ("PATCH", "/characters/a/players/p%2F1/quests/q%2F1", {"progress": [2]}),
             ],
         )
 

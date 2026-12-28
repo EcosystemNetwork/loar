@@ -174,11 +174,11 @@ At 10K MAU with normal engagement, 1M events/mo is plenty. Past that, PostHog pr
 
 Sent from the server, so ad blockers and closed tabs don't drop them. All use the account ID as `distinctId`.
 
-| Step | Event                                                              | Sent from                                              |
-| ---- | ------------------------------------------------------------------ | ------------------------------------------------------ |
-| 1    | `user:signed_up`                                                   | `lib/record-login.ts`, once per account                |
-| 2    | `universe:created`                                                 | `routers/universes/universes.handlers.ts`              |
-| 3    | `episode:exported` (and `episode:generated` for Script to Episode) | `routers/episodes/episodes.routes.ts`                  |
-| 4    | `credits:purchase_completed` or `subscription:started`             | `credits.purchaseWithFiat`, `routes/stripe-webhook.ts` |
+| Step | Event                                                              | Sent from                                  |
+| ---- | ------------------------------------------------------------------ | ------------------------------------------ |
+| 1    | `user:signed_up`                                                   | `lib/record-login.ts`, once per account    |
+| 2    | `universe:created`                                                 | `routers/universes/universes.handlers.ts`  |
+| 3    | `episode:exported` (and `episode:generated` for Script to Episode) | `routers/episodes/episodes.routes.ts`      |
+| 4    | `credits:purchase_completed` or `subscription:started`             | Not sent: no payment provider is connected |
 
 Nothing is sent until `POSTHOG_API_KEY` is set on the server (Railway) and `posthog-node` is installed.

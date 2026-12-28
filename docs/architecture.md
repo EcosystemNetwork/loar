@@ -271,8 +271,7 @@ appRouter (main routers)
 ├── wiki                     (sub-router) — wiki generation + character analysis
 ├── comments                 (sub-router) — threaded comments
 ├── notifications            (sub-router) — push/email notifications
-├── collaboration            (sub-router) — multi-creator collaboration
-└── stripe                   (sub-router) — Stripe payment integration
+└── collaboration            (sub-router) — multi-creator collaboration
 ```
 
 ### Services

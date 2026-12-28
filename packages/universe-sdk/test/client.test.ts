@@ -214,6 +214,7 @@ describe('NPCs', () => {
     await u.scene({ characterIds: ['a', 'b'] });
     await u.players.remember('a', 'p/1', { trustChange: 5 });
     await u.players.forget('a', 'p/1');
+    await u.players.reportQuest('a', 'p/1', 'q/1', { progress: [2] });
     const base = 'https://api.test/v1/universes/sandbox';
     expect(calls).toEqual([
       { url: `${base}/story-points`, method: 'GET', body: undefined },
@@ -227,6 +228,11 @@ describe('NPCs', () => {
       { url: `${base}/scenes`, method: 'POST', body: { characterIds: ['a', 'b'] } },
       { url: `${base}/characters/a/players/p%2F1`, method: 'PATCH', body: { trustChange: 5 } },
       { url: `${base}/characters/a/players/p%2F1`, method: 'DELETE', body: undefined },
+      {
+        url: `${base}/characters/a/players/p%2F1/quests/q%2F1`,
+        method: 'PATCH',
+        body: { progress: [2] },
+      },
     ]);
   });
 });

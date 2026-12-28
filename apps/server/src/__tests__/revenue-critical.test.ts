@@ -145,17 +145,6 @@ describe('credits router', () => {
     await expect(caller.credits.getBalance()).rejects.toThrow(TRPCError);
   });
 
-  it('purchaseWithFiat rejects unauthenticated callers', async () => {
-    const caller = createPublicCaller();
-    await expect(
-      caller.credits.purchaseWithFiat({
-        packageId: 'starter',
-        paymentMethod: 'card',
-        paymentRef: 'test_ref',
-      })
-    ).rejects.toThrow(TRPCError);
-  });
-
   it('spend rejects unauthenticated callers', async () => {
     const caller = createPublicCaller();
     await expect(
@@ -259,62 +248,6 @@ describe('credits admin authorization', () => {
 });
 
 // ---------------------------------------------------------------------------
-// credits — Stripe card purchase rejects when Stripe is not configured
-// ---------------------------------------------------------------------------
-describe('credits card purchase verification', () => {
-  it('purchaseWithFiat with card rejects when Stripe verification fails', async () => {
-    const caller = createAuthCaller();
-    await expect(
-      caller.credits.purchaseWithFiat({
-        packageId: 'starter',
-        paymentMethod: 'card',
-        paymentRef: 'pi_test_fake_intent',
-      })
-    ).rejects.toThrow('Stripe');
-  });
-
-  it('purchaseWithFiat with card rejects invalid (non-pi_) payment refs', async () => {
-    const caller = createAuthCaller();
-    await expect(
-      caller.credits.purchaseWithFiat({
-        packageId: 'starter',
-        paymentMethod: 'card',
-        paymentRef: 'not_a_stripe_intent',
-      })
-    ).rejects.toThrow('Stripe');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// universeTreasury — duplicate funding rejection
-// ---------------------------------------------------------------------------
-describe('universeTreasury duplicate funding', () => {
-  it('fundPool rejects duplicate payment references via dedup guard', async () => {
-    // The Firestore transaction mock returns exists:false by default,
-    // which means the first call passes dedup. To test duplicate rejection,
-    // we verify the dedup key format is deterministic (fund-{universeId}-{paymentRef}).
-    // The isUniverseAdmin mock returns false, so we get rejected at the admin check
-    // before reaching dedup — but we verify the schema accepts all required fields.
-    const caller = createAuthCaller();
-    const input = {
-      universeId: 'u1',
-      packageId: 'starter',
-      paymentMethod: 'card' as const,
-      paymentRef: 'pi_same',
-    };
-
-    // Both calls rejected at admin check (isUniverseAdmin mock returns false)
-    await expect(caller.universeTreasury.fundPool(input)).rejects.toThrow(
-      'Only the universe admin can fund'
-    );
-    // Second call with same paymentRef also rejected (admin check is first gate)
-    await expect(caller.universeTreasury.fundPool(input)).rejects.toThrow(
-      'Only the universe admin can fund'
-    );
-  });
-});
-
-// ---------------------------------------------------------------------------
 // universeTreasury — authorization enforcement
 // ---------------------------------------------------------------------------
 describe('universeTreasury router', () => {
@@ -324,30 +257,6 @@ describe('universeTreasury router', () => {
       universeId: 'test-universe',
     });
     expect(result).toHaveProperty('balance');
-  });
-
-  it('fundPool rejects unauthenticated callers', async () => {
-    const caller = createPublicCaller();
-    await expect(
-      caller.universeTreasury.fundPool({
-        universeId: 'u1',
-        packageId: 'starter',
-        paymentMethod: 'card',
-        paymentRef: 'pi_abc',
-      })
-    ).rejects.toThrow(TRPCError);
-  });
-
-  it('fundPool rejects authenticated non-admin callers', async () => {
-    const caller = createAuthCaller(); // isUniverseAdmin mock returns false
-    await expect(
-      caller.universeTreasury.fundPool({
-        universeId: 'u1',
-        packageId: 'starter',
-        paymentMethod: 'card',
-        paymentRef: 'pi_abc',
-      })
-    ).rejects.toThrow('Only the universe admin can fund');
   });
 
   it('spendFromPool rejects unauthenticated callers', async () => {

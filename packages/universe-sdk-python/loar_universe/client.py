@@ -27,6 +27,7 @@ from .types import (
     Offer,
     ProductionReport,
     QuestList,
+    QuestReport,
     RoyaltyReport,
     StoryPoint,
     Submission,
@@ -297,6 +298,7 @@ class Universe:
         player_id: Optional[str] = None,
         actions: Optional[List[Dict[str, Any]]] = None,
         suggestions: Optional[int] = None,
+        quests: Optional[List[Dict[str, Any]]] = None,
     ) -> NpcReply:
         """What a character says back. Without a message they speak first.
 
@@ -305,6 +307,8 @@ class Universe:
         With ``player_id`` (your own id, not a name) they remember that player.
         ``actions`` is what they can do in your game, as ``name``, ``description``
         and optional ``args``; the reply's ``action`` is the one they chose.
+        ``quests`` are ones they may hand out; the reply's ``quest`` is one the
+        player has just taken (needs ``player_id``).
         ``speak=True`` also returns MP3 audio, paid by your own key or credits.
         """
         return cast(
@@ -324,6 +328,7 @@ class Universe:
                         "playerId": player_id,
                         "actions": actions,
                         "suggestions": suggestions,
+                        "quests": quests,
                     }
                 ),
                 min_timeout=SLOW_SECONDS,
@@ -416,6 +421,34 @@ class Universe:
                 "PATCH",
                 self._player(character_id, player_id),
                 json_body=_drop_none({"facts": facts, "trustChange": trust_change}),
+            ),
+        )
+
+    def start_quest(self, character_id: str, player_id: str, quest: Dict[str, Any]) -> NpcPlayer:
+        """Give a player a quest without a conversation. Safe to repeat."""
+        return cast(
+            NpcPlayer,
+            self._c._json(
+                "POST", f"{self._player(character_id, player_id)}/quests", json_body={"quest": quest}
+            ),
+        )
+
+    def report_quest(
+        self,
+        character_id: str,
+        player_id: str,
+        quest_id: str,
+        *,
+        progress: Optional[List[int]] = None,
+        failed: Optional[bool] = None,
+    ) -> QuestReport:
+        """Report how far a player is. ``progress`` holds totals, one for each objective."""
+        return cast(
+            QuestReport,
+            self._c._json(
+                "PATCH",
+                f"{self._player(character_id, player_id)}/quests/{_quote(quest_id)}",
+                json_body=_drop_none({"progress": progress, "failed": failed}),
             ),
         )
 

@@ -32,7 +32,7 @@ A universe that was once handed to a shared multi-signature wallet belongs to th
 
 ## Payments
 
-Card payments go through Stripe. The server grants credits only after Stripe confirms the payment. Credits are a balance in LOAR's database; they cannot be withdrawn or traded.
+No payment provider is connected, so credits cannot be bought. Credits are a balance in LOAR's database; they cannot be withdrawn or traded.
 
 ## Rate limiting
 

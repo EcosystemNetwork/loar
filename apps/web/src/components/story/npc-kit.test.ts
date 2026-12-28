@@ -1,5 +1,8 @@
 // @vitest-environment node
 /** The relay from the NPC kit: what a game's players can and can't make it do. */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { unzipSync } from 'fflate';
 import { expect, it, vi } from 'vitest';
 // @ts-expect-error plain JavaScript, served to developers as is
 import { mouthAt, mouthCues, mouthOf } from '../../../public/npc-kit/loar-npc.js';
@@ -50,6 +53,7 @@ it('forwards a line with the key, and gives the player only the line', async () 
     action: null,
     suggestions: [],
     trust: null,
+    quest: null,
     audio: null,
   });
   expect(calls[0].url).toBe('https://api.loar.fun/v1/universes/u%2F1/characters/ent_a/dialogue');
@@ -108,6 +112,46 @@ it('lets the game carry out an action only after your server did', async () => {
     reply: 'Take it.',
     action: null,
   });
+});
+
+it('offers quests only to known players, and reports progress from the server', async () => {
+  const quests = [{ id: 'lute', title: 'Lute', summary: 'Find', objectives: [] }];
+  const quest = { id: 'lute', status: 'active' };
+  const options = { quests: { ent_a: quests }, onLine: async () => Promise.reject(new Error('x')) };
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const reply = () => Response.json({ reply: 'Go.', mood: 'happy', quest });
+  const known = relayWith({ ...options, context: async () => ({ player: 'p/1' }) }, reply);
+  // Already saved on LOAR, so the player sees it whatever onLine does.
+  expect((await (await known.talk({ message: 'Yes', quests: [] })).json()).quest).toEqual(quest);
+  expect(known.calls[0].body.quests).toEqual(quests);
+  const unknown = relayWith(options, reply);
+  await unknown.talk({ message: 'Yes' });
+  expect(unknown.calls[0].body.quests).toBeUndefined();
+
+  const ended = { quest: { ...quest, status: 'done' }, justEnded: true, trust: 60 };
+  const { calls, relay } = relayWith({}, () => Response.json(ended));
+  const report = { player: 'p/1', characterId: 'ent_a', questId: 'lute', progress: [1] };
+  const { reportQuest } = relay as unknown as { reportQuest: (r: object) => Promise<unknown> };
+  expect(await reportQuest(report)).toEqual(ended);
+  expect(calls[0].url).toMatch(/\/characters\/ent_a\/players\/p%2F1\/quests\/lute$/);
+  expect(calls[0].body).toEqual({ progress: [1] });
+  const broken = relayWith({}, () => new Response('no', { status: 404 }));
+  const failing = broken.relay as unknown as typeof relay & { reportQuest: typeof reportQuest };
+  await expect(failing.reportQuest(report)).rejects.toThrow('404');
+});
+
+it('ships the Unreal plugin as it is in the source', () => {
+  const kit = join(__dirname, '../../../public/npc-kit');
+  const root = join(kit, 'unreal');
+  const zip = unzipSync(new Uint8Array(readFileSync(join(kit, 'LoarNpc-unreal.zip'))));
+  const files = readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile())
+    .map((f) => join(f.parentPath, f.name));
+  // Out of date? Run `node scripts/zip-unreal-npc-kit.mjs`.
+  expect(Object.keys(zip).sort()).toEqual(files.map((f) => relative(root, f)).sort());
+  for (const f of files) {
+    expect(Buffer.from(zip[relative(root, f)]).equals(readFileSync(f)), f).toBe(true);
+  }
 });
 
 it('lets a character speak first', async () => {

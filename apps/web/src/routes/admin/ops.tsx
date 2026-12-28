@@ -88,7 +88,7 @@ const FEATURES: FeatureSwitch[] = [
   {
     key: 'purchaseEnabled',
     label: 'Credit purchase',
-    hint: 'Card purchases of credits.',
+    hint: 'No payment provider is connected, so buying stays off either way.',
   },
   {
     key: 'registrationEnabled',

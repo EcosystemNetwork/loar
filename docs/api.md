@@ -22,7 +22,6 @@
 | `POST` | `/auth/refresh`                  | Bearer | Refresh session — returns new JWT if current is valid                                               |
 | `POST` | `/auth/revoke`                   | Bearer | Revoke the current session token (server-side logout)                                               |
 | `POST` | `/api/upload`                    | Bearer | Direct file upload (multipart form, max 200MB)                                                      |
-| `POST` | `/api/stripe/webhook`            | Stripe | Stripe webhook for `payment_intent.succeeded` events                                                |
 | `GET`  | `/api/admin/cost/export.csv`     | Admin  | CSV cost-attribution export for accounting. Admin session required.                                 |
 | `GET`  | `/api/content/:contentId/status` | No     | Public content moderation status (`active`/`flagged`/`hidden`/...).                                 |
 | `POST` | `/api/takedown`                  | No     | Public DMCA takedown submission. Rate-limited.                                                      |

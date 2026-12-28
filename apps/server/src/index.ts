@@ -145,12 +145,7 @@ app.use(
 
 // CSRF protection — validate Origin header on mutating requests.
 // Must be AFTER CORS (which sets response headers) but BEFORE route handlers.
-// Stripe webhook is excluded (uses its own signature verification).
 app.use('/*', csrfProtection(allowedOrigins));
-
-// Stripe webhook (must be before body-parsing middleware — needs raw body)
-const { stripeWebhookRoutes } = await import('./routes/stripe-webhook');
-app.route('/api/stripe', stripeWebhookRoutes);
 
 // ── Auth rate limiting ──────────────────────────────────────────────────────
 // Generous blanket backstop across ALL /auth/* routes. This is the ONLY bucket

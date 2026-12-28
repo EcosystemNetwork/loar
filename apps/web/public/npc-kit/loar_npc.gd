@@ -14,6 +14,9 @@ signal mood_changed(mood: String)
 signal action(name: String, args: Dictionary)
 ## What the player could say next, when the relay asks for suggestions.
 signal suggested(replies: PackedStringArray)
+## The player has just taken this quest: id, title, summary, objectives and more.
+## Your server reports progress, not the game.
+signal quest_started(quest: Dictionary)
 signal failed(reason: String)
 
 @export var relay_url := "http://localhost:8787"
@@ -136,6 +139,8 @@ func _talk(message: String) -> void:
 		for arg: Dictionary in data["action"]["args"]:
 			args[arg["name"]] = arg["value"]
 		action.emit(data["action"]["name"], args)
+	if data.get("quest") is Dictionary:
+		quest_started.emit(data["quest"])
 	suggested.emit(PackedStringArray(data.get("suggestions", [])))
 	if voice_player != null and data.get("audio") is Dictionary:
 		var stream := AudioStreamMP3.new()

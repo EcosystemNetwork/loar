@@ -95,6 +95,7 @@ import {
   sandboxBarks,
   sandboxDialogue,
   sandboxPlayer,
+  sandboxQuestReport,
   sandboxScene,
   sandboxNpcs,
   sandboxNpcStatus,
@@ -113,7 +114,11 @@ import {
   npcSettingsOf,
   questsFrom,
   recallPlayer,
+  questIdSchema,
+  questInput,
   rememberPlayer,
+  reportQuest,
+  startQuest,
   sceneBetween,
   storyPoints,
   talkTo,
@@ -570,6 +575,14 @@ export const universeApiRouter = router({
         actions: npcActions
           .optional()
           .describe('What the character can do in your game now. They may choose one.'),
+        quests: z
+          .array(questInput)
+          .max(5)
+          .refine((q) => new Set(q.map((x) => x.id)).size === q.length, 'Each quest id once')
+          .optional()
+          .describe(
+            'Quests the character may hand out now. Needs `playerId`. When the player agrees to one, it is saved for them and returned as `quest`. Ones they already took are skipped.'
+          ),
         suggestions: z
           .number()
           .int()
@@ -583,6 +596,9 @@ export const universeApiRouter = router({
       run(async (): Promise<SpokenLine> => {
         if (input.voice && !isStockVoice(input.voice)) {
           throw new UniverseApiError('BAD_REQUEST', UNKNOWN_VOICE);
+        }
+        if (input.quests?.length && !input.playerId) {
+          throw new UniverseApiError('BAD_REQUEST', 'Send playerId with quests');
         }
         if (isSandbox(input.universeId)) {
           return {
@@ -603,6 +619,7 @@ export const universeApiRouter = router({
           history: input.history ?? [],
           actions: input.actions,
           suggestions: input.suggestions,
+          quests: input.quests,
           player: input.playerId ? npc.playerKey(input.characterId, input.playerId) : undefined,
           userId: ctx.user.uid,
         });
@@ -777,6 +794,46 @@ export const universeApiRouter = router({
         return rememberPlayer(npc.playerKey(player.characterId, player.playerId), {
           facts,
           trustChange,
+        });
+      })
+    ),
+
+  /** Give a player a quest from a character without a conversation. Safe to repeat. */
+  npcStartQuest: npcProcedure
+    .input(npcPlayerInput.extend({ quest: questInput }))
+    .mutation(({ ctx, input: { quest, ...player } }) =>
+      run(async () => {
+        if (isSandbox(player.universeId)) return sandboxPlayer({ ...player, quest });
+        const npc = await npcCanon(player.universeId, [player.characterId], asCaller(ctx.user));
+        await useQuota(ctx.user.uid, 'remember');
+        return startQuest(npc.playerKey(player.characterId, player.playerId), quest);
+      })
+    ),
+
+  /** Report how far a player is with a quest. All objectives done finishes it. */
+  npcReportQuest: npcProcedure
+    .input(
+      npcPlayerInput.extend({
+        questId: questIdSchema,
+        progress: z
+          .array(z.number().int().min(0).max(100))
+          .min(1)
+          .max(6)
+          .optional()
+          .describe('How many of each objective are done in all, in order'),
+        failed: z.boolean().optional().describe('The player failed or gave up'),
+      })
+    )
+    .mutation(({ ctx, input: { questId, progress, failed, ...player } }) =>
+      run(async () => {
+        if (isSandbox(player.universeId)) {
+          return sandboxQuestReport({ ...player, questId, progress, failed });
+        }
+        const npc = await npcCanon(player.universeId, [player.characterId], asCaller(ctx.user));
+        await useQuota(ctx.user.uid, 'remember');
+        return reportQuest(npc.playerKey(player.characterId, player.playerId), questId, {
+          progress,
+          failed,
         });
       })
     ),

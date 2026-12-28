@@ -56,10 +56,6 @@ const envSchema = z.object({
   MAX_QUEUED_GENERATIONS: z.string().default('400'),
   WORKER_CONCURRENCY: z.string().default('5'),
 
-  // ── Stripe (optional — enables card payments) ────────────────────────────
-  STRIPE_SECRET_KEY: z.string().optional(),
-  STRIPE_WEBHOOK_SECRET: z.string().optional(),
-
   // ── AI services ───────────────────────────────────────────────────────────
   FAL_KEY: z.string().optional(),
   GOOGLE_API_KEY: z.string().optional(),

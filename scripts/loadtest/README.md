@@ -46,4 +46,4 @@ k6 exits non-zero so CI can gate on it.
 
 ## Not included
 
-- **Generation load** — authoring a k6 scenario that burns real AI provider budget is too dangerous to ship without guard rails. When you need to stress the generation pipeline, point a dedicated k6 scenario at a staging `STRIPE_TEST_MODE=1` + `FAL_KEY=<sandbox>` environment with an account that has test credits only.
+- **Generation load** — authoring a k6 scenario that burns real AI provider budget is too dangerous to ship without guard rails. When you need to stress the generation pipeline, point a dedicated k6 scenario at a staging `FAL_KEY=<sandbox>` environment with an account that has test credits only.
