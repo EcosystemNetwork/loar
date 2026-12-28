@@ -70,7 +70,7 @@ async function takeCredits(tab: Tab): Promise<number> {
         ? 0
         : Math.min(Math.floor(balance), Math.ceil(Math.max(TOP_UP, need - before)));
     if (bought <= 0 && before <= 0) return 0;
-    if (before !== 0) tx.set(tabRef, { left: 0, updatedAt: new Date() });
+    if (before !== 0) tx.set(tabRef, { left: 0, updatedAt: new Date() }, { merge: true });
     if (bought > 0) {
       tx.set(
         balanceRef,

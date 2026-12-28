@@ -429,7 +429,19 @@ Generate both once, read them, and ship them with your game. Playing them again 
 
 You pay in credits for what each call uses, in fractions of a credit: what the model and the voice cost LOAR, plus 35%. Your players never pay LOAR. Longer histories, bigger universes and voices cost more; a reply that fails costs nothing, and neither do the sandbox and the team's own greeting without a voice. With your own voice provider key, LOAR doesn't charge for the voice. Listening (`/hear`) is priced by the clip.
 
-Credits leave your balance a few at a time, so your history shows one "npc" row for many lines. When they run out, calls answer `403` with the reason `INSUFFICIENT_CREDITS`: have your characters fall back to written lines.
+Credits leave your balance a few at a time, so your history shows one "npc" row for many lines. LOAR sends you a notification when they run out, at most once a day.
+
+### When your credits run out
+
+Dialogue keeps going, and `source` in the reply says how:
+
+| `source`  | What answers                                                                                                                                                                                                                                                                                                                                                                     |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai`      | The normal model. You have credits.                                                                                                                                                                                                                                                                                                                                              |
+| `own_gpu` | A small model on your own computer, through [LOAR GPU](own-gpu.md#game-characters). Only for characters from your own universe, because your computer is sent their private background, and only for characters without off-limits topics, because the small model lets secrets slip. It serves about one player at a time and is less clever: test your characters on it first. |
+| `written` | A short line that fits anything, such as "The pot needs me." It answers nothing, and picks no action or quest. LOAR has these written, at no charge, after a character's first paid line at a story point and in a language.                                                                                                                                                     |
+
+Your own GPU gets up to 15 seconds to answer; after that the player hears a written line, and the GPU is left alone for 30 seconds. There is a voice only if you have your own voice provider key. If there is no written line yet either, dialogue answers `403` with the reason `INSUFFICIENT_CREDITS`, as `/hear` without a key of your own, barks, scenes and quests always do.
 
 ### Limits
 

@@ -529,6 +529,8 @@ class NpcReply(TypedDict):
     audio: Optional[NpcReplyAudio]
     #: Why there is no audio. The reply is still good.
     audioError: Optional[str]
+    #: Where the reply came from. `ai` is the normal one. When your credits have run out: `own_gpu` is the small model on your own computer, `written` is a line written ahead that answers nothing.
+    source: Literal["ai", "own_gpu", "written"]
 
 
 class NpcReplyAction(TypedDict):

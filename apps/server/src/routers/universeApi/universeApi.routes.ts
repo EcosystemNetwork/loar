@@ -41,7 +41,7 @@ import {
   usageTermsInput,
   type TermsBasis,
 } from '../../services/universe-api/terms';
-import { UniverseApiError } from '../../services/universe-api/errors';
+import { reasonOf, UniverseApiError } from '../../services/universe-api/errors';
 import {
   listGrants,
   requestGrant,
@@ -109,6 +109,9 @@ import { isShowrunnerEnabled } from '../../services/platformConfig';
 import {
   barksFrom,
   countNpcCall,
+  lineWithoutCredits,
+  prepareSpareLines,
+  type LineSource,
   forgetPlayer,
   isStockVoice,
   loadCanon,
@@ -221,6 +224,8 @@ export interface NpcStatus {
 }
 
 export interface SpokenLine extends CharacterLine {
+  /** Where the reply came from: not `ai` once your credits have run out. */
+  source: LineSource;
   audio: { contentType: string; base64: string; timings?: WordTiming[] | null } | null;
   audioError: string | null;
 }
@@ -342,6 +347,8 @@ async function npcCanon(id: string, characterIds: string[], user: Caller) {
   }
   return {
     canon,
+    /** The caller is on the universe's own team. */
+    team: r.access.canManage,
     playerKey: (characterId: string, playerId: string) => ({
       uid: user.uid,
       universeId: r.id,
@@ -605,6 +612,7 @@ export const universeApiRouter = router({
         if (isSandbox(input.universeId)) {
           return {
             ...sandboxDialogue(input),
+            source: 'ai',
             audio: null,
             audioError: input.speak ? 'The sandbox has no audio' : null,
           };
@@ -612,23 +620,23 @@ export const universeApiRouter = router({
         const npc = await npcCanon(input.universeId, [input.characterId], asCaller(ctx.user));
         if (input.playerId) await useQuota(`${ctx.user.uid}:${input.playerId}`, 'npcPlayer');
         await useQuota(ctx.user.uid, 'npc');
-        return metered(ctx.user.uid, 'npc', async () => {
-          const line = await talkTo({
-            canon: npc.canon,
-            characterId: input.characterId,
-            at: input.storyPoint,
-            situation: input.situation,
-            language: input.language,
-            message: input.message,
-            history: input.history ?? [],
-            actions: input.actions,
-            suggestions: input.suggestions,
-            quests: input.quests,
-            player: input.playerId ? npc.playerKey(input.characterId, input.playerId) : undefined,
-            userId: ctx.user.uid,
-          });
+        const ask = {
+          canon: npc.canon,
+          characterId: input.characterId,
+          at: input.storyPoint,
+          situation: input.situation,
+          language: input.language,
+          message: input.message,
+          history: input.history ?? [],
+          actions: input.actions,
+          suggestions: input.suggestions,
+          quests: input.quests,
+          player: input.playerId ? npc.playerKey(input.characterId, input.playerId) : undefined,
+          userId: ctx.user.uid,
+        };
+        const voiced = async (line: CharacterLine, source: LineSource): Promise<SpokenLine> => {
           await npc.count();
-          if (!input.speak) return { ...line, audio: null, audioError: null };
+          if (!input.speak) return { ...line, source, audio: null, audioError: null };
           // The line is already written, so a voice problem must not lose it.
           try {
             const voice = input.voice ?? (await voiceOf(input.characterId));
@@ -647,6 +655,7 @@ export const universeApiRouter = router({
             });
             return {
               ...line,
+              source,
               audio: {
                 contentType: spoken.contentType,
                 base64: spoken.audioBase64 ?? '',
@@ -655,9 +664,21 @@ export const universeApiRouter = router({
               audioError: null,
             };
           } catch (err) {
-            return { ...line, audio: null, audioError: (err as Error).message };
+            return { ...line, source, audio: null, audioError: (err as Error).message };
           }
-        });
+        };
+        try {
+          const spoken = await metered(ctx.user.uid, 'npc', async () =>
+            voiced(await talkTo(ask), 'ai')
+          );
+          void prepareSpareLines(ask);
+          return spoken;
+        } catch (err) {
+          if (reasonOf(err) !== 'INSUFFICIENT_CREDITS') throw err;
+          const spare = await lineWithoutCredits({ ...ask, team: npc.team });
+          if (!spare) throw err;
+          return voiced(spare.line, spare.source);
+        }
       })
     ),
 

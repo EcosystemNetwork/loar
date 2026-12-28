@@ -1194,6 +1194,10 @@ namespace Loar.Universe
         /// <summary>Why there is no audio. The reply is still good.</summary>
         [JsonProperty("audioError", NullValueHandling = NullValueHandling.Ignore)]
         public string? AudioError { get; set; }
+
+        /// <summary>Where the reply came from. `ai` is the normal one. When your credits have run out: `own_gpu` is the small model on your own computer, `written` is a line written ahead that answers nothing. One of: ai, own_gpu, written.</summary>
+        [JsonProperty("source")]
+        public string Source { get; set; } = null!;
     }
 
     public sealed class NpcReplyAction

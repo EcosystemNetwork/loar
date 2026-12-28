@@ -480,6 +480,8 @@ export type NpcReply = {
   } | null;
   /** Why there is no audio. The reply is still good. */
   audioError: string | null;
+  /** Where the reply came from. `ai` is the normal one. When your credits have run out: `own_gpu` is the small model on your own computer, `written` is a line written ahead that answers nothing. */
+  source: 'ai' | 'own_gpu' | 'written';
 };
 
 export type Heard = {

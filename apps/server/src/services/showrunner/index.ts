@@ -176,6 +176,7 @@ export {
 } from './players';
 export { questIdSchema, questInput, type QuestInput } from './questlog';
 export { canonForGames } from './canon-cache';
+export { lineWithoutCredits, prepareSpareLines, type LineSource } from './fallback';
 export { countNpcCall, npcUsageOf } from './usage';
 export { npcSettingsInput, npcSettingsOf, saveNpcSettings, type NpcSettings } from './npcs';
 export { useQuota } from './quota';

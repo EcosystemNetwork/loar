@@ -3,7 +3,9 @@
  * inside a game that runs its AI on the player's computer.
  *
  * Runs llama.cpp's server as a child process for one job at a time, reachable
- * only from this machine, and stops it after so ComfyUI gets the memory back.
+ * only from this machine. Loading takes far longer than answering, so the agent
+ * keeps it for a while (`keepTextModel`) and stops it when something else needs
+ * the memory.
  * The llama.cpp build and the model are the ones LLM for Unity 3.0.3 ships, so
  * the answers are what such a game would get.
  *
@@ -109,31 +111,41 @@ const freePort = () =>
     });
   });
 
-/** Start the server, answer every request in order, stop it. */
-export async function answerTexts(
-  { requests }: TextParams,
-  opts: {
-    signal?: AbortSignal;
-    onAnswer?: (done: number) => void;
-    server?: string;
-    model?: string;
-  } = {}
-): Promise<TextAnswer[]> {
-  const server = opts.server ?? readyServer();
+interface TextServer {
+  /** Aborting `signal` gives up on the answers; the server stays. */
+  answer(
+    requests: TextRequest[],
+    signal?: AbortSignal,
+    onAnswer?: (done: number) => void
+  ): Promise<TextAnswer[]>;
+  /** Resolves once it is gone and the video memory is free. */
+  stop(): Promise<void>;
+  closed: Promise<void>;
+}
+interface ServerFiles {
+  server?: string;
+  model?: string;
+}
+
+/** Start the server and wait until the model is loaded. Aborting `signal` ends it, also later. */
+async function startTextServer(files: ServerFiles, signal?: AbortSignal): Promise<TextServer> {
+  const server = files.server ?? readyServer();
   if (!server) throw new Error('The text model is not installed. Run `loar gpu text install`.');
   const port = await freePort();
   // Other programs and web pages on this machine can reach the port, so it needs a key.
   const key = randomBytes(24).toString('hex');
   const gone = new AbortController();
-  const signal = AbortSignal.any([gone.signal, ...(opts.signal ? [opts.signal] : [])]);
-  signal.throwIfAborted();
+  const alive = AbortSignal.any([gone.signal, ...(signal ? [signal] : [])]);
+  alive.throwIfAborted();
   const child = spawn(
     server,
     [
-      ...['--model', opts.model ?? modelFile()],
+      ...['--model', files.model ?? modelFile()],
       ...['--host', '127.0.0.1', '--port', String(port)],
       ...['--ctx-size', String(CONTEXT), '--parallel', '1', '--n-gpu-layers', '999'],
       ...['--jinja', '--reasoning-budget', '0', '--no-webui'],
+      // If this program is killed, the server stays behind: it frees the card by itself.
+      ...['--sleep-idle-seconds', '600'],
     ],
     {
       // Not an argument: those show in the process list.
@@ -157,12 +169,20 @@ export async function answerTexts(
       end(`it stopped with code ${code}: ${last}`);
     });
   });
+  const stop = async () => {
+    child.kill();
+    // Wait for it to be gone: the next render needs the video memory.
+    await Promise.race([closed, new Promise((r) => setTimeout(r, 5_000))]);
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+  };
+  const failure = (err: unknown) =>
+    new Error(`Text model failed: ${problem || (err as Error).message}`);
 
   const base = `http://127.0.0.1:${port}`;
   try {
     const giveUpAt = Date.now() + START_TIMEOUT_MS;
     for (;;) {
-      signal.throwIfAborted();
+      alive.throwIfAborted();
       const up = await fetch(`${base}/health`, { signal: AbortSignal.timeout(2_000) }).then(
         (r) => r.ok,
         () => false
@@ -171,46 +191,142 @@ export async function answerTexts(
       if (Date.now() > giveUpAt) throw new Error('it took more than 3 minutes to load');
       await new Promise((r) => setTimeout(r, 250));
     }
-    const answers: TextAnswer[] = [];
-    for (const r of requests) {
-      const started = Date.now();
-      const res = await fetch(`${base}/v1/chat/completions`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        signal: AbortSignal.any([signal, AbortSignal.timeout(ANSWER_TIMEOUT_MS)]),
-        body: JSON.stringify({
-          messages: r.messages,
-          max_tokens: r.maxTokens,
-          temperature: r.temperature,
-          chat_template_kwargs: { enable_thinking: false },
-          ...(r.json && {
-            response_format: {
-              type: 'json_object',
-              ...(r.schemaJson && { schema: JSON.parse(r.schemaJson) }),
-            },
-          }),
-        }),
-      });
-      const body = (await res.json().catch(() => null)) as any;
-      if (!res.ok) throw new Error(body?.error?.message ?? `it answered ${res.status}`);
-      answers.push({
-        text: String(body?.choices?.[0]?.message?.content ?? ''),
-        ms: Date.now() - started,
-        promptTokens: body?.usage?.prompt_tokens ?? 0,
-        tokens: body?.usage?.completion_tokens ?? 0,
-      });
-      opts.onAnswer?.(answers.length);
-    }
-    return answers;
   } catch (err) {
-    if (opts.signal?.aborted) throw err;
-    throw new Error(`Text model failed: ${problem || (err as Error).message}`);
-  } finally {
-    child.kill();
-    // Wait for it to be gone: the next render needs the video memory.
-    await Promise.race([closed, new Promise((r) => setTimeout(r, 5_000))]);
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    await stop();
+    throw signal?.aborted ? err : failure(err);
   }
+
+  async function ask(r: TextRequest, asked?: AbortSignal): Promise<TextAnswer> {
+    const started = Date.now();
+    const res = await fetch(`${base}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      signal: AbortSignal.any([
+        alive,
+        AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+        ...(asked ? [asked] : []),
+      ]),
+      body: JSON.stringify({
+        messages: r.messages,
+        max_tokens: r.maxTokens,
+        temperature: r.temperature,
+        chat_template_kwargs: { enable_thinking: false },
+        ...(r.json && {
+          response_format: {
+            type: 'json_object',
+            ...(r.schemaJson && { schema: JSON.parse(r.schemaJson) }),
+          },
+        }),
+      }),
+    });
+    const body = (await res.json().catch(() => null)) as any;
+    if (!res.ok) throw new Error(body?.error?.message ?? `it answered ${res.status}`);
+    return {
+      text: String(body?.choices?.[0]?.message?.content ?? ''),
+      ms: Date.now() - started,
+      promptTokens: body?.usage?.prompt_tokens ?? 0,
+      tokens: body?.usage?.completion_tokens ?? 0,
+    };
+  }
+
+  return {
+    stop,
+    closed,
+    async answer(requests, asked, onAnswer) {
+      try {
+        const answers: TextAnswer[] = [];
+        for (const r of requests) {
+          asked?.throwIfAborted();
+          answers.push(await ask(r, asked));
+          onAnswer?.(answers.length);
+        }
+        return answers;
+      } catch (err) {
+        throw asked?.aborted || signal?.aborted ? err : failure(err);
+      }
+    },
+  };
+}
+
+interface AnswerOptions {
+  signal?: AbortSignal;
+  onAnswer?: (done: number) => void;
+}
+
+/** Start the server, answer every request in order, stop it. */
+export async function answerTexts(
+  { requests }: TextParams,
+  opts: AnswerOptions & ServerFiles = {}
+): Promise<TextAnswer[]> {
+  const running = await startTextServer(opts, opts.signal);
+  try {
+    return await running.answer(requests, opts.signal, opts.onAnswer);
+  } finally {
+    await running.stop();
+  }
+}
+
+export interface TextModel {
+  answer(params: TextParams, opts?: AnswerOptions): Promise<TextAnswer[]>;
+  /** Loaded, or on its way. */
+  loaded(): boolean;
+  /** Frees the video memory. Call it before anything else uses the card, and when stopping. */
+  unload(): Promise<void>;
+}
+
+/** A model that stays loaded between jobs, until nobody has asked for `idleMs`. */
+export function keepTextModel({
+  idleMs = 5 * 60_000,
+  ...files
+}: ServerFiles & { idleMs?: number } = {}): TextModel {
+  let kept: { stop: AbortController; server: Promise<TextServer> } | null = null;
+  let idle: ReturnType<typeof setTimeout> | undefined;
+
+  async function unload() {
+    clearTimeout(idle);
+    const was = kept;
+    kept = null;
+    was?.stop.abort();
+    await was?.server.then(
+      (s) => s.stop(),
+      () => {} // it never started, and cleaned up after itself
+    );
+  }
+
+  /** Not tied to the job: one that gives up while loading leaves it ready for the next. */
+  function load() {
+    if (kept) return kept.server;
+    const stop = new AbortController();
+    const mine = { stop, server: startTextServer(files, stop.signal) };
+    const forget = () => {
+      if (kept === mine) kept = null;
+    };
+    mine.server.then((s) => s.closed.then(forget), forget);
+    kept = mine;
+    return mine.server;
+  }
+
+  return {
+    loaded: () => kept !== null,
+    unload,
+    async answer({ requests }, { signal, onAnswer } = {}) {
+      clearTimeout(idle);
+      const given = new Promise<never>((_, reject) => {
+        const gaveUp = () => reject(signal!.reason);
+        if (signal?.aborted) gaveUp();
+        else signal?.addEventListener('abort', gaveUp, { once: true });
+      });
+      try {
+        const server = await Promise.race([load(), given]);
+        return await server.answer(requests, signal, onAnswer);
+      } finally {
+        given.catch(() => {});
+        clearTimeout(idle);
+        idle = setTimeout(() => void unload(), idleMs);
+        idle.unref();
+      }
+    },
+  };
 }
 
 // ── Install ────────────────────────────────────────────────────────────

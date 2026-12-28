@@ -335,7 +335,7 @@ async function runOwnJob(
   ownerUid: string,
   workflow: GpuWorkflow,
   params: AnyJobParams,
-  opts: { imageUrl?: string; timeoutMs?: number } = {}
+  opts: { imageUrl?: string; timeoutMs?: number; pollMs?: number } = {}
 ): Promise<{ id: string; job: FirebaseFirestore.DocumentData }> {
   const refusal = await ownGpuRefusal(ownerUid, workflow);
   if (refusal) throw new GpuAgentError(409, refusal);
@@ -350,7 +350,7 @@ async function runOwnJob(
   });
   const giveUpAt = Date.now() + (opts.timeoutMs ?? 10 * 60_000);
   while (Date.now() < giveUpAt) {
-    await new Promise((r) => setTimeout(r, 1_500));
+    await new Promise((r) => setTimeout(r, opts.pollMs ?? 1_500));
     const job = await gpuStore().getJob(id);
     if (job?.status === 'completed') return { id, job };
     if (!job || job.status === 'failed' || job.status === 'cancelled') {
@@ -377,7 +377,9 @@ export async function runOwnGpuText(
   requests: TextJobParams['requests'],
   timeoutMs = 4 * 60_000
 ): Promise<TextAnswer[]> {
-  const { job } = await runOwnJob(ownerUid, TEXT_WORKFLOW, { requests }, { timeoutMs });
+  // A few sentences take seconds, and somebody is waiting for them.
+  const opts = { timeoutMs, pollMs: 400 };
+  const { job } = await runOwnJob(ownerUid, TEXT_WORKFLOW, { requests }, opts);
   return job.answers;
 }
 

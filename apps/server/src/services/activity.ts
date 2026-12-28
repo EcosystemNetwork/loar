@@ -45,7 +45,8 @@ export type NotificationType =
   | 'token_halted'
   | 'token_launch'
   | 'token_reply'
-  | 'gpu_host';
+  | 'gpu_host'
+  | 'credits_out';
 
 interface EmitActivityParams {
   actorUid: string;
