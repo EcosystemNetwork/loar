@@ -193,6 +193,14 @@ export function FlowCreationPanel({
   // Image source selection: 'last-frame' or 'create-frame'
   const [imageSource, setImageSource] = useState<'last-frame' | 'create-frame'>('create-frame');
 
+  // A frame can arrive from outside this panel (AI tools → "Animate as next
+  // scene"). Text mode would hide it, so switch to the mode that uses it.
+  useEffect(() => {
+    if (!generatedImageUrl || generationMode !== 'text-to-video') return;
+    setImageSource('create-frame');
+    setGenerationMode('image-to-video');
+  }, [generatedImageUrl, generationMode]);
+
   // Local state for image-to-video character selection (1-2 characters max)
   // Use external state if provided, otherwise use local state
   const [internalSelectedImageCharacters, setInternalSelectedImageCharacters] = useState<string[]>(
@@ -202,6 +210,19 @@ export function FlowCreationPanel({
     externalSelectedImageCharacters ?? internalSelectedImageCharacters;
   const setSelectedImageCharacters =
     externalSetSelectedImageCharacters ?? setInternalSelectedImageCharacters;
+
+  // Opened with characters already picked (from the canvas): they are only used
+  // when a frame is made first.
+  useEffect(() => {
+    if (
+      showVideoDialog &&
+      selectedImageCharacters.length > 0 &&
+      generationMode === 'text-to-video'
+    ) {
+      setGenerationMode('image-to-video');
+      setImageSource('create-frame');
+    }
+  }, [showVideoDialog, selectedImageCharacters.length, generationMode]);
 
   // Local state for event description (separate from videoDescription which is for prompts)
   const [eventDescription, setEventDescription] = useState('');

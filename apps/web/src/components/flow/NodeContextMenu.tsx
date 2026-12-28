@@ -7,7 +7,18 @@
  */
 
 import { useEffect, useRef, memo } from 'react';
-import { Pencil, Copy, GitBranch, Sparkles, Tag, Trash2, Hash, Plus, Play } from 'lucide-react';
+import {
+  Pencil,
+  Copy,
+  GitBranch,
+  Sparkles,
+  Tag,
+  Trash2,
+  Wand2,
+  Hash,
+  Plus,
+  Play,
+} from 'lucide-react';
 import type { Node } from 'reactflow';
 import type { TimelineNodeData } from './TimelineNodes';
 import type { ArcDefinition, ContextMenuState } from './types';
@@ -18,6 +29,7 @@ interface NodeContextMenuProps {
   arcs: ArcDefinition[];
   onClose: () => void;
   onEdit: (eventId: string) => void;
+  onOpenTools: (eventId: string) => void;
   onDuplicate: (nodeId: string) => void;
   onBranch: (nodeId: string) => void;
   onToggleCanon: (nodeId: string) => void;
@@ -73,6 +85,7 @@ function NodeContextMenuImpl({
   arcs,
   onClose,
   onEdit,
+  onOpenTools,
   onDuplicate,
   onBranch,
   onToggleCanon,
@@ -147,6 +160,15 @@ function NodeContextMenuImpl({
           shortcut="E"
           onClick={() => {
             onEdit(eventId);
+            onClose();
+          }}
+        />
+        <MenuItem
+          icon={<Wand2 className="h-3.5 w-3.5" />}
+          label="AI Tools"
+          shortcut="T"
+          onClick={() => {
+            onOpenTools(eventId);
             onClose();
           }}
         />

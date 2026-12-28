@@ -30,6 +30,7 @@ function setup(over: Partial<React.ComponentProps<typeof NodeContextMenu>> = {})
   const h = {
     onClose: vi.fn(),
     onEdit: vi.fn(),
+    onOpenTools: vi.fn(),
     onDuplicate: vi.fn(),
     onBranch: vi.fn(),
     onToggleCanon: vi.fn(),
@@ -84,6 +85,7 @@ function defaultProps(): React.ComponentProps<typeof NodeContextMenu> {
     arcs: [],
     onClose: vi.fn(),
     onEdit: vi.fn(),
+    onOpenTools: vi.fn(),
     onDuplicate: vi.fn(),
     onBranch: vi.fn(),
     onToggleCanon: vi.fn(),

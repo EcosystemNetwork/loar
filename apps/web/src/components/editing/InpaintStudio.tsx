@@ -156,7 +156,7 @@ function isVideoUrl(url: string): boolean {
 
 // ── Video frame picker ────────────────────────────────────────────────
 
-function FramePicker({
+export function FramePicker({
   videoUrl,
   onCaptured,
 }: {
@@ -386,271 +386,273 @@ export function InpaintStudio({
   const creditCost = selectedModel?.creditCost ?? 0;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-      {/* ── Canvas + result ──────────────────────────────────────────── */}
-      <div className="space-y-4">
-        {sourceIsVideo ? (
-          <FramePicker videoUrl={activeSrc} onCaptured={(url) => setActiveSrc(url)} />
-        ) : (
-          <Card className="p-3">
-            <InpaintCanvas
-              ref={canvasRef}
-              imageUrl={activeSrc}
-              onMaskChange={(m) => setMaskReady(!!m)}
-              width={720}
-              height={480}
-            />
-          </Card>
-        )}
+    <div className="@container">
+      <div className="grid gap-4 @3xl:grid-cols-[1fr_360px]">
+        {/* ── Canvas + result ──────────────────────────────────────────── */}
+        <div className="space-y-4">
+          {sourceIsVideo ? (
+            <FramePicker videoUrl={activeSrc} onCaptured={(url) => setActiveSrc(url)} />
+          ) : (
+            <Card className="p-3">
+              <InpaintCanvas
+                ref={canvasRef}
+                imageUrl={activeSrc}
+                onMaskChange={(m) => setMaskReady(!!m)}
+                width={720}
+                height={480}
+              />
+            </Card>
+          )}
 
-        {resultUrl && (
-          <Card className="p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Badge variant="default" className="text-[10px]">
-                  Result
-                </Badge>
-                {typeof lastSeed === 'number' && (
-                  <span className="text-[11px] text-muted-foreground font-mono">
-                    seed {lastSeed}
+          {resultUrl && (
+            <Card className="p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Badge variant="default" className="text-[10px]">
+                    Result
+                  </Badge>
+                  {typeof lastSeed === 'number' && (
+                    <span className="text-[11px] text-muted-foreground font-mono">
+                      seed {lastSeed}
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-1.5">
+                  <Button size="sm" variant="outline" onClick={handleDownload}>
+                    <Download className="h-3.5 w-3.5 mr-1" />
+                    Download
+                  </Button>
+                </div>
+              </div>
+              <img
+                src={resultUrl}
+                alt="Inpaint result"
+                loading="lazy"
+                decoding="async"
+                className="w-full rounded"
+              />
+            </Card>
+          )}
+        </div>
+
+        {/* ── Controls sidebar ─────────────────────────────────────────── */}
+        <div className="space-y-3">
+          {/* Action mode selector */}
+          <Card className="p-3">
+            <div className="mb-2 text-xs font-medium">Action</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(Object.keys(MODE_CONFIG) as InpaintMode[]).map((m) => {
+                const cfg = MODE_CONFIG[m];
+                const active = mode === m;
+                return (
+                  <Button
+                    key={m}
+                    variant={active ? 'default' : 'outline'}
+                    size="sm"
+                    className={cn('justify-start h-auto py-2', active && 'ring-1 ring-primary/40')}
+                    onClick={() => setMode(m)}
+                  >
+                    <span className={cn('mr-1.5', !active && cfg.color)}>{cfg.icon}</span>
+                    <span className="text-xs">{cfg.label}</span>
+                  </Button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[11px] text-muted-foreground">{modeConfig.description}</p>
+          </Card>
+
+          {/* Prompt */}
+          <Card className="p-3 space-y-3">
+            <div>
+              <label className="text-xs font-medium mb-1 block">
+                Prompt{' '}
+                {modeConfig.promptRequired && !isEraserModel && (
+                  <span className="text-red-400">*</span>
+                )}
+                {isEraserModel && (
+                  <span className="text-[10px] text-muted-foreground font-normal ml-1">
+                    (ignored by eraser model)
                   </span>
                 )}
-              </div>
-              <div className="flex gap-1.5">
-                <Button size="sm" variant="outline" onClick={handleDownload}>
-                  <Download className="h-3.5 w-3.5 mr-1" />
-                  Download
-                </Button>
-              </div>
+              </label>
+              <Textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder={
+                  isEraserModel
+                    ? 'Eraser mode fills with surrounding texture — no prompt needed'
+                    : modeConfig.promptPlaceholder
+                }
+                className="text-xs min-h-[68px]"
+                disabled={isEraserModel}
+              />
             </div>
-            <img
-              src={resultUrl}
-              alt="Inpaint result"
-              loading="lazy"
-              decoding="async"
-              className="w-full rounded"
-            />
-          </Card>
-        )}
-      </div>
 
-      {/* ── Controls sidebar ─────────────────────────────────────────── */}
-      <div className="space-y-3">
-        {/* Action mode selector */}
-        <Card className="p-3">
-          <div className="mb-2 text-xs font-medium">Action</div>
-          <div className="grid grid-cols-2 gap-1.5">
-            {(Object.keys(MODE_CONFIG) as InpaintMode[]).map((m) => {
-              const cfg = MODE_CONFIG[m];
-              const active = mode === m;
-              return (
-                <Button
-                  key={m}
-                  variant={active ? 'default' : 'outline'}
-                  size="sm"
-                  className={cn('justify-start h-auto py-2', active && 'ring-1 ring-primary/40')}
-                  onClick={() => setMode(m)}
-                >
-                  <span className={cn('mr-1.5', !active && cfg.color)}>{cfg.icon}</span>
-                  <span className="text-xs">{cfg.label}</span>
-                </Button>
-              );
-            })}
-          </div>
-          <p className="mt-2 text-[11px] text-muted-foreground">{modeConfig.description}</p>
-        </Card>
-
-        {/* Prompt */}
-        <Card className="p-3 space-y-3">
-          <div>
-            <label className="text-xs font-medium mb-1 block">
-              Prompt{' '}
-              {modeConfig.promptRequired && !isEraserModel && (
-                <span className="text-red-400">*</span>
-              )}
-              {isEraserModel && (
-                <span className="text-[10px] text-muted-foreground font-normal ml-1">
-                  (ignored by eraser model)
-                </span>
-              )}
-            </label>
-            <Textarea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder={
-                isEraserModel
-                  ? 'Eraser mode fills with surrounding texture — no prompt needed'
-                  : modeConfig.promptPlaceholder
-              }
-              className="text-xs min-h-[68px]"
-              disabled={isEraserModel}
-            />
-          </div>
-
-          <div>
-            <label className="text-xs font-medium mb-1 block text-muted-foreground">
-              Negative prompt
-            </label>
-            <Input
-              value={negativePrompt}
-              onChange={(e) => setNegativePrompt(e.target.value)}
-              placeholder="Things to avoid…"
-              className="h-8 text-xs"
-            />
-          </div>
-
-          {/* Seed lock */}
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-xs font-medium">Seed</label>
-              <div className="flex gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-6 px-1.5"
-                  onClick={handleRandomizeSeed}
-                  title="Generate random seed"
-                >
-                  <Dice5 className="h-3 w-3" />
-                </Button>
-                <Button
-                  variant={seedLocked ? 'default' : 'outline'}
-                  size="sm"
-                  className="h-6 px-1.5"
-                  onClick={() => setSeedLocked((v) => !v)}
-                  title={seedLocked ? 'Seed locked' : 'Seed free'}
-                >
-                  {seedLocked ? <Lock className="h-3 w-3" /> : <LockOpen className="h-3 w-3" />}
-                </Button>
-              </div>
-            </div>
-            <Input
-              value={seed}
-              onChange={(e) => setSeed(e.target.value)}
-              placeholder={seedLocked ? 'Locked — re-used across runs' : 'Random each run'}
-              className="h-8 text-xs font-mono"
-              disabled={!seedLocked && !seed}
-            />
-            <p className="mt-1 text-[10px] text-muted-foreground">
-              Lock to reproduce the same fill on re-runs. Click the die for a random seed.
-            </p>
-          </div>
-
-          {/* Guidance scale */}
-          <div>
-            <label className="text-xs font-medium mb-1 block">
-              Guidance <span className="text-muted-foreground">({guidanceScale.toFixed(1)})</span>
-            </label>
-            <Slider
-              value={[guidanceScale]}
-              onValueChange={([v]) => setGuidanceScale(v)}
-              min={1}
-              max={20}
-              step={0.5}
-            />
-            <div className="flex justify-between text-[10px] text-muted-foreground mt-0.5">
-              <span>Creative</span>
-              <span>Prompt-adherent</span>
-            </div>
-          </div>
-
-          {/* Model selector */}
-          {(modelsQuery.data?.length ?? 0) > 1 && (
             <div>
-              <label className="text-xs font-medium mb-1 block">Model</label>
-              <Select value={effectiveModelId} onValueChange={setModelId}>
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {modelsQuery.data?.map((m: any) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.displayName}{' '}
-                      <span className="text-[10px] text-muted-foreground ml-1">
-                        {m.creditCost} credits
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <label className="text-xs font-medium mb-1 block text-muted-foreground">
+                Negative prompt
+              </label>
+              <Input
+                value={negativePrompt}
+                onChange={(e) => setNegativePrompt(e.target.value)}
+                placeholder="Things to avoid…"
+                className="h-8 text-xs"
+              />
             </div>
-          )}
 
-          {/* Execute */}
-          <Button
-            className="w-full"
-            disabled={runInpaint.isPending || !maskReady || sourceIsVideo}
-            onClick={() => runInpaint.mutate()}
-          >
-            {runInpaint.isPending ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                Processing…
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-                {modeConfig.label} · {creditCost} credits
-              </>
+            {/* Seed lock */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-medium">Seed</label>
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-1.5"
+                    onClick={handleRandomizeSeed}
+                    title="Generate random seed"
+                  >
+                    <Dice5 className="h-3 w-3" />
+                  </Button>
+                  <Button
+                    variant={seedLocked ? 'default' : 'outline'}
+                    size="sm"
+                    className="h-6 px-1.5"
+                    onClick={() => setSeedLocked((v) => !v)}
+                    title={seedLocked ? 'Seed locked' : 'Seed free'}
+                  >
+                    {seedLocked ? <Lock className="h-3 w-3" /> : <LockOpen className="h-3 w-3" />}
+                  </Button>
+                </div>
+              </div>
+              <Input
+                value={seed}
+                onChange={(e) => setSeed(e.target.value)}
+                placeholder={seedLocked ? 'Locked — re-used across runs' : 'Random each run'}
+                className="h-8 text-xs font-mono"
+                disabled={!seedLocked && !seed}
+              />
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                Lock to reproduce the same fill on re-runs. Click the die for a random seed.
+              </p>
+            </div>
+
+            {/* Guidance scale */}
+            <div>
+              <label className="text-xs font-medium mb-1 block">
+                Guidance <span className="text-muted-foreground">({guidanceScale.toFixed(1)})</span>
+              </label>
+              <Slider
+                value={[guidanceScale]}
+                onValueChange={([v]) => setGuidanceScale(v)}
+                min={1}
+                max={20}
+                step={0.5}
+              />
+              <div className="flex justify-between text-[10px] text-muted-foreground mt-0.5">
+                <span>Creative</span>
+                <span>Prompt-adherent</span>
+              </div>
+            </div>
+
+            {/* Model selector */}
+            {(modelsQuery.data?.length ?? 0) > 1 && (
+              <div>
+                <label className="text-xs font-medium mb-1 block">Model</label>
+                <Select value={effectiveModelId} onValueChange={setModelId}>
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {modelsQuery.data?.map((m: any) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.displayName}{' '}
+                        <span className="text-[10px] text-muted-foreground ml-1">
+                          {m.creditCost} credits
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             )}
-          </Button>
-          {sourceIsVideo && (
-            <p className="text-[11px] text-violet-500 text-center">
-              Capture a frame above to continue
-            </p>
-          )}
-          {!sourceIsVideo && !maskReady && (
-            <p className="text-[11px] text-violet-500 text-center">Paint a mask to continue</p>
-          )}
-        </Card>
 
-        {/* Version history */}
-        {relevantHistory.length > 0 && (
-          <Card className="p-3 space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-medium">
-              <History className="h-3.5 w-3.5 text-muted-foreground" />
-              Runs on this image
-            </div>
-            <div className="space-y-1.5 max-h-64 overflow-y-auto">
-              {relevantHistory.map((j: any) => (
-                <button
-                  key={j.id}
-                  onClick={() => {
-                    if (j.outputUrl) setResultUrl(j.outputUrl);
-                    if (j.prompt) setPrompt(j.prompt);
-                  }}
-                  className="w-full flex gap-2 p-1.5 rounded hover:bg-muted/10 text-left"
-                >
-                  {j.outputUrl ? (
-                    <SmartImage
-                      src={j.outputUrl}
-                      alt=""
-                      className="w-10 h-10 rounded object-cover shrink-0"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 rounded bg-muted/20 shrink-0" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1">
-                      <Badge
-                        variant={j.status === 'completed' ? 'secondary' : 'destructive'}
-                        className="text-[9px] px-1 py-0"
-                      >
-                        {j.status}
-                      </Badge>
-                      <span className="text-[10px] text-muted-foreground truncate">
-                        {j.operation}
-                      </span>
-                    </div>
-                    <p className="text-[10px] truncate text-muted-foreground">
-                      {j.prompt || '(no prompt)'}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
+            {/* Execute */}
+            <Button
+              className="w-full"
+              disabled={runInpaint.isPending || !maskReady || sourceIsVideo}
+              onClick={() => runInpaint.mutate()}
+            >
+              {runInpaint.isPending ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  Processing…
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+                  {modeConfig.label} · {creditCost} credits
+                </>
+              )}
+            </Button>
+            {sourceIsVideo && (
+              <p className="text-[11px] text-violet-500 text-center">
+                Capture a frame above to continue
+              </p>
+            )}
+            {!sourceIsVideo && !maskReady && (
+              <p className="text-[11px] text-violet-500 text-center">Paint a mask to continue</p>
+            )}
           </Card>
-        )}
+
+          {/* Version history */}
+          {relevantHistory.length > 0 && (
+            <Card className="p-3 space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-medium">
+                <History className="h-3.5 w-3.5 text-muted-foreground" />
+                Runs on this image
+              </div>
+              <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                {relevantHistory.map((j: any) => (
+                  <button
+                    key={j.id}
+                    onClick={() => {
+                      if (j.outputUrl) setResultUrl(j.outputUrl);
+                      if (j.prompt) setPrompt(j.prompt);
+                    }}
+                    className="w-full flex gap-2 p-1.5 rounded hover:bg-muted/10 text-left"
+                  >
+                    {j.outputUrl ? (
+                      <SmartImage
+                        src={j.outputUrl}
+                        alt=""
+                        className="w-10 h-10 rounded object-cover shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded bg-muted/20 shrink-0" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1">
+                        <Badge
+                          variant={j.status === 'completed' ? 'secondary' : 'destructive'}
+                          className="text-[9px] px-1 py-0"
+                        >
+                          {j.status}
+                        </Badge>
+                        <span className="text-[10px] text-muted-foreground truncate">
+                          {j.operation}
+                        </span>
+                      </div>
+                      <p className="text-[10px] truncate text-muted-foreground">
+                        {j.prompt || '(no prompt)'}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   );
