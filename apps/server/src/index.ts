@@ -1452,6 +1452,8 @@ async function gracefulShutdown(signal: string) {
   }
 
   await Promise.allSettled(shutdownOps);
+  const { flushSentry } = await import('./lib/sentry');
+  await flushSentry();
   process.exit(0);
 }
 

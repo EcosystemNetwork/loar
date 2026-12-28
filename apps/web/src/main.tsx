@@ -79,6 +79,7 @@ try {
 }
 
 import { trackPageView } from './lib/ga';
+import { reportError } from './lib/report-error';
 import { hasSession } from './lib/wallet-auth';
 
 const router = createRouter({
@@ -86,6 +87,7 @@ const router = createRouter({
   defaultPreload: 'intent',
   defaultPendingComponent: () => <Loader />,
   context: { trpc, queryClient, hasSession },
+  defaultOnCatch: (error) => reportError(error),
   Wrap: function WrapComponent({ children }: { children: React.ReactNode }) {
     return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
   },

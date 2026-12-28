@@ -57,9 +57,7 @@ export function CookieConsent() {
       void import('@sentry/react').then((Sentry) => {
         const client = Sentry.getClient();
         if (!client || client.getIntegrationByName?.('Replay')) return;
-        Sentry.addIntegration(
-          Sentry.replayIntegration({ maskAllText: false, blockAllMedia: false })
-        );
+        Sentry.addIntegration(Sentry.replayIntegration({ maskAllText: true, blockAllMedia: true }));
       });
     }
   };
