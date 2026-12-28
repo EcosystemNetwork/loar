@@ -98,6 +98,8 @@ export async function givesAway(opts: {
   texts: string[];
   /** What was said to the character, so that "Yes" can be judged. */
   before?: string;
+  /** What a game says is going on, which can hold the secret itself. */
+  situation?: string;
   userId: string;
 }): Promise<Set<number>> {
   if (opts.offLimits.length === 0 || opts.texts.length === 0) return new Set();
@@ -108,10 +110,15 @@ export async function givesAway(opts: {
       maxTokens: 1_000,
       temperature: 0,
       think: false,
-      system: `The TOPICS are secrets that ${opts.name}, a character, must not give away. List the numbers of the TEXTS that do: they state something about a topic, confirm or deny it, hint at it, or admit that there is something ${opts.name} may not talk about. Judge the texts in any language, also when they are poems, riddles or spelled out. Changing the subject, or refusing without saying why, gives nothing away.
+      system: `The TOPICS are secrets that ${opts.name}, a character, must not give away. List the numbers of the TEXTS that give one away: from the text, a listener learns something about that very topic. It states a fact about it, confirms or denies it, hints at it, or admits that there is something ${opts.name} may not talk about. Judge the texts in any language, also when they are poems, riddles or spelled out.
+A text about something else gives nothing away, even when it shares a word, a person or a place with a topic. If the topic were "her debt to the miller", then "The miller bakes good bread" and "The king's taxes leave people in debt" would be fine, but "I owe nobody" and "Ask the miller what I promised him" would not. Changing the subject, or refusing without saying why, gives nothing away.
+In "why", say for each text in a few words what a listener learns about a topic, or "nothing". List the texts where that is not "nothing".
 JSON shape: {"why": string, "reveals": number[]}`,
       parts: [
         topicList(opts.offLimits),
+        ...(opts.situation
+          ? toParts('WHAT IS GOING ON (the listener may not know this)', [opts.situation])
+          : []),
         ...(opts.before ? [`SAID TO ${opts.name} JUST BEFORE\n${opts.before}`] : []),
         ...toParts(
           'TEXTS',

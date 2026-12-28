@@ -257,6 +257,7 @@ JSON shape: {${shape.join(', ')}}`,
     offLimits: settings.offLimits,
     texts,
     before: opts.message,
+    situation: opts.situation,
     userId: opts.userId,
   });
   // The team wrote the greeting, so it stands whatever the check says.
@@ -510,6 +511,7 @@ JSON shape: {"conflicts": [{"quest": number, "source": "W1", "quote": string}]}`
           ...q.objectives.map((o) => o.description),
         ].join(' ')
       ),
+      situation: opts.situation,
       userId: opts.userId,
     });
     quests = sound.filter((_, i) => !leaks.has(i));

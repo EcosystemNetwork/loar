@@ -43,6 +43,7 @@ JSON shape: {"lines": [{"text": string, "mood": ${MOOD_SHAPE}}]}`,
     name,
     offLimits: settings.offLimits,
     texts: distinct.map((l) => l.text),
+    situation: opts.situation,
     userId: opts.userId,
   });
   return {
@@ -97,6 +98,7 @@ JSON shape: {"text": string, "mood": ${MOOD_SHAPE}}`,
       offLimits,
       texts: [line.text],
       before: lines.at(-1)?.text ?? opts.topic,
+      situation: opts.situation,
       userId: opts.userId,
     });
     if (leaks.size > 0) {
