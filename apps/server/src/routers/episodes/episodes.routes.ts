@@ -48,6 +48,14 @@ import {
 } from '../../services/ffmpeg/audio-mix';
 import { audioMixSchema } from './audio-mix.schema';
 import { priceForDuration } from '../../services/video-models/duration-pricing';
+import {
+  cancel as refundReservation,
+  InsufficientCreditsError,
+  isPaidReservationId,
+  withReservation,
+} from '../../services/credits';
+import { getCreditBalance } from '../../lib/credits-ledger';
+import { assertGenerationAllowed } from '../../lib/generation-guards';
 import { NoKeyAvailableError } from '../../services/provider-keys';
 import type { ProviderId } from '../../services/provider-keys/types';
 import { getByokProviderSet } from '../../services/provider-keys/usability';
@@ -57,13 +65,16 @@ import {
   assertMayGenerate,
   loadGenRules,
   modelRefusal,
+  type UniverseGenRules,
 } from '../../services/universe-gen-rules';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
 import {
   initialClipResults,
   listClipResults,
   needsUserKey,
+  payableInCredits,
   pickSceneModel,
+  sceneCredits,
   takesIdentityRefs,
   type SceneModelLimits,
   type SceneModelOptions,
@@ -217,24 +228,6 @@ const MAX_OVERLAYS = 50;
 // ── Version history ─────────────────────────────────────────────────────
 
 const versionsCol = (episodeId: string) => episodesCol().doc(episodeId).collection('versions');
-
-// ── Credit cost ─────────────────────────────────────────────────────────
-
-const EXPORT_BASE_CREDITS = 5; // base cost
-const EXPORT_PER_CLIP_CREDITS = 1; // per clip in the episode
-
-// ── Helpers ─────────────────────────────────────────────────────────────
-
-async function deductCredits(uid: string, _credits: number): Promise<void> {
-  // Credits/points retired — generation is BYOK. Only the admin generation
-  // kill switch still applies; nothing is charged.
-  const { assertGenerationAllowed } = await import('../../lib/generation-guards');
-  await assertGenerationAllowed(uid, 0);
-}
-
-async function refundCredits(_uid: string, _credits: number): Promise<void> {
-  // Credits/points retired — nothing to refund.
-}
 
 // ── Version history helpers ─────────────────────────────────────────────
 
@@ -391,14 +384,6 @@ async function runExport(
       error: err.message?.slice(0, 500) || 'Unknown error',
       completedAt: new Date().toISOString(),
     });
-
-    // Refund credits
-    const credits = EXPORT_BASE_CREDITS + clips.length * EXPORT_PER_CLIP_CREDITS;
-    try {
-      await refundCredits(userId, credits);
-    } catch (refundErr) {
-      console.error(`[episode-export] Refund failed for ${userId}:`, refundErr);
-    }
   }
 }
 
@@ -417,7 +402,9 @@ const scriptToEpisodeInputSchema = z.object({
    *               user skips it, or the user aborts. Never advances with a
    *               stale frame.
    * independent — every scene is generated on its own, with no seed frame. A
-   *               failed scene is refunded and skipped.
+   *               failed scene is skipped.
+   *
+   * Failed scenes are never charged in either mode.
    */
   mode: z.enum(['continuity', 'independent']).default('continuity'),
 
@@ -472,6 +459,62 @@ function splitScript(
   }
 
   return paragraphs;
+}
+
+// ── Models and price ───────────────────────────────────────────────────
+
+interface EpisodePlanInput extends SceneModelOptions {
+  sceneCount: number;
+  mode: 'continuity' | 'independent';
+  hasCast: boolean;
+}
+
+/**
+ * The models an episode will use and what it costs, for both the quote and the
+ * start of a job, so the price shown is the price charged.
+ *
+ * Failed clips aren't charged, so `totalCredits` is what a finished episode
+ * costs. Reshoots are extra clips and can add to it.
+ */
+async function planEpisode(input: EpisodePlanInput, uid: string, rules: UniverseGenRules | null) {
+  const providersWithKey = await getByokProviderSet(uid);
+  const limits: SceneModelLimits = {
+    providersWithKey,
+    isAllowed: (id) => !modelRefusal(rules, id),
+    payWithCredits: true,
+  };
+  const first = pickSceneModel(input, input.hasCast, limits);
+  const chained =
+    input.mode === 'continuity' && input.sceneCount > 1
+      ? pickSceneModel(input, true, limits)
+      : first;
+  if (!first || !chained) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message:
+        input.routingMode === 'manual' && input.selectedModelId
+          ? (modelRefusal(rules, input.selectedModelId) ?? 'Selected model not found')
+          : "None of this universe's approved models can generate this episode",
+    });
+  }
+
+  const usesOwnKey = (provider: string) =>
+    !needsUserKey(provider) || providersWithKey.has(provider);
+  const missingKey = [first, chained].find(
+    (m) => !usesOwnKey(m.provider) && !payableInCredits(m)
+  )?.provider;
+  const creditsFor = (m: typeof first) =>
+    usesOwnKey(m.provider) || !payableInCredits(m) ? 0 : sceneCredits(m, input.durationSec, rules);
+
+  const chainedCredits = creditsFor(chained);
+  return {
+    /** A provider the caller has no key for and can't pay credits for. */
+    missingKey: missingKey as ProviderId | undefined,
+    models: [...new Set([first.displayName, chained.displayName])],
+    totalCredits: creditsFor(first) + chainedCredits * (input.sceneCount - 1),
+    /** Dearest single clip, which is what one reshoot can add. */
+    maxClipCredits: Math.max(creditsFor(first), chainedCredits),
+  };
 }
 
 // ── Last frame extraction ──────────────────────────────────────────────
@@ -616,9 +659,13 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
       audio: job.audio,
     };
     const genRules = await loadGenRules(job.universeId as string);
+    // Agreed when the job started. A creator who began on their own key is
+    // never switched to credits part-way, even if the key is removed.
+    const payWithCredits = job.payWithCredits === true;
     const modelLimits: SceneModelLimits = {
       providersWithKey: await getByokProviderSet(userId),
       isAllowed: (id) => !modelRefusal(genRules, id),
+      payWithCredits,
     };
 
     // Universe canon for every scene's prompt. generation.generate adds this
@@ -716,56 +763,92 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
         if (job.cameraPreset) input.cameraPreset = job.cameraPreset;
         if (job.cameraIntensity) input.cameraIntensity = job.cameraIntensity;
 
-        const result = await dispatchGeneration(
-          model,
-          input,
-          referenceUrls.length > 0 ? referenceUrls : undefined,
-          userId
+        // One reservation per clip: charged only if the clip is delivered, and
+        // refunded in full if anything in here throws.
+        const price = priceForDuration(model, clipDurationSec);
+        const credits =
+          payWithCredits && payableInCredits(model)
+            ? sceneCredits(model, clipDurationSec, genRules)
+            : 0;
+        return withReservation(
+          {
+            userId,
+            modelId: model.id,
+            provider: model.provider,
+            estimatedCredits: credits,
+            creditsPayable: true,
+            meta: { generationId, jobId, scene: i, kind: 'episode_clip' },
+          },
+          async (reservationId) => {
+            const charged = isPaidReservationId(reservationId) ? credits : 0;
+            // Lets a restart refund a clip that was in progress when we died.
+            if (charged) await jobRef.update({ openReservationId: reservationId });
+
+            const result = await dispatchGeneration(
+              model,
+              input,
+              referenceUrls.length > 0 ? referenceUrls : undefined,
+              userId
+            );
+
+            if (result.status === 'failed' || !result.videoUrl) {
+              throw new Error(result.error || 'Generation failed — no video URL returned');
+            }
+
+            // Persist generation record for analytics
+            await saveGenerationRecord({
+              id: generationId,
+              userId,
+              universeId: job.universeId as string,
+              routingMode: job.routingMode as 'auto' | 'manual',
+              finalModelId: model.id,
+              provider: model.provider,
+              status: 'completed',
+              prompt: scenePrompt,
+              mode,
+              durationSec: clipDurationSec,
+              resolution: job.resolution as string,
+              aspectRatio: job.aspectRatio as string,
+              providerCostUsd: price.providerCostUsd,
+              fiatPriceUsd: price.fiatPriceUsd,
+              loarPriceUsd: price.loarPriceUsd,
+              creditsCharged: charged,
+              marginUsd: price.fiatPriceUsd - price.providerCostUsd,
+              routingReasonCode:
+                job.routingMode === 'manual' ? 'manual_user_selection' : 'default_draft_model',
+              videoUrl: result.videoUrl,
+              createdAt: new Date(),
+              completedAt: new Date(),
+            });
+
+            // Provider URLs expire, and Google's need its key to read at all, so
+            // the episode has to point at our own copy.
+            const permanentUrl = await persistVideoToStorage({
+              generationId,
+              videoUrl: result.videoUrl,
+              userId,
+              modelId: model.id,
+              prompt: scenePrompt,
+            });
+            if ((await jobRef.get()).data()?.runId !== runId) throw new JobTakenOverError();
+            const videoUrl = permanentUrl ?? result.videoUrl;
+            const lastFrameUrl = await extractLastFrame(videoUrl, `${jobId}-scene-${i}${takeTag}`);
+            const take: Take = { videoUrl, generationId, modelId: model.id, lastFrameUrl };
+            await jobRef.update({
+              updatedAt: new Date().toISOString(),
+              // Only the first take: a reshoot may turn out worse and be dropped.
+              ...(takeTag ? {} : { [`clipResults.${i}.take`]: take }),
+              // Delivered, so a restart must no longer refund it.
+              ...(charged
+                ? {
+                    creditsUsed: FieldValue.increment(charged),
+                    openReservationId: FieldValue.delete(),
+                  }
+                : {}),
+            });
+            return { result: take };
+          }
         );
-
-        if (result.status === 'failed' || !result.videoUrl) {
-          throw new Error(result.error || 'Generation failed — no video URL returned');
-        }
-
-        // Persist generation record for analytics
-        await saveGenerationRecord({
-          id: generationId,
-          userId,
-          universeId: job.universeId as string,
-          routingMode: job.routingMode as 'auto' | 'manual',
-          finalModelId: model.id,
-          provider: model.provider,
-          status: 'completed',
-          prompt: scenePrompt,
-          mode,
-          durationSec: clipDurationSec,
-          resolution: job.resolution as string,
-          aspectRatio: job.aspectRatio as string,
-          providerCostUsd: model.providerCostUsd,
-          fiatPriceUsd: model.fiatPriceUsd,
-          loarPriceUsd: model.loarPriceUsd,
-          creditsCharged: job.creditsPerClip as number,
-          marginUsd: model.fiatPriceUsd - model.providerCostUsd,
-          routingReasonCode:
-            job.routingMode === 'manual' ? 'manual_user_selection' : 'default_draft_model',
-          videoUrl: result.videoUrl,
-          createdAt: new Date(),
-          completedAt: new Date(),
-        });
-
-        // Provider URLs expire, and Google's need its key to read at all, so
-        // the episode has to point at our own copy.
-        const permanentUrl = await persistVideoToStorage({
-          generationId,
-          videoUrl: result.videoUrl,
-          userId,
-          modelId: model.id,
-          prompt: scenePrompt,
-        });
-        if ((await jobRef.get()).data()?.runId !== runId) throw new JobTakenOverError();
-        const videoUrl = permanentUrl ?? result.videoUrl;
-        const lastFrameUrl = await extractLastFrame(videoUrl, `${jobId}-scene-${i}${takeTag}`);
-        return { videoUrl, generationId, modelId: model.id, lastFrameUrl };
       };
 
       const checkShot = (first: Take) =>
@@ -819,7 +902,7 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
       // up to maxRetries. If still failing, transition to
       // `awaiting_intervention` and wait for the user to skip, abort, or
       // hit retry. In independent mode, fall back to the legacy 2-attempt
-      // behavior where a failed scene is refunded and the loop moves on.
+      // behavior where a failed scene is dropped and the loop moves on.
       //
       // Backoff: 10s → 20s → 40s → ... capped at 5 minutes.
       //
@@ -832,6 +915,8 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
       let clipDone = false;
       let sceneSkipped = false;
       let lastError: string | undefined = saved.error ?? undefined;
+      /** Already paid for: use it instead of generating the scene again. */
+      let firstTake: Take | null = saved.take ?? null;
 
       while (!clipDone && !aborted) {
         if (parked) {
@@ -880,7 +965,8 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
             });
           }
 
-          let take = await generateOnce(scene.prompt, '');
+          firstTake ??= await generateOnce(scene.prompt, '');
+          let take = firstTake;
           let shotCheck: ShotCheck | null = null;
           if (canon) ({ take, check: shotCheck } = await checkShot(take));
           const { videoUrl, generationId, modelId, lastFrameUrl } = take;
@@ -922,8 +1008,12 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
           retried = attempt > 0 ? true : retried;
           attempt++;
 
-          // Retrying can't fix a missing key; stop and let the user act.
-          if (err instanceof NoKeyAvailableError) attempt = Math.max(attempt, hardRetryCap);
+          // Retrying can't fix a missing key or an empty balance; stop and let
+          // the user act.
+          const cause = err instanceof TRPCError ? err.cause : err;
+          if (cause instanceof NoKeyAvailableError || cause instanceof InsufficientCreditsError) {
+            attempt = Math.max(attempt, hardRetryCap);
+          }
 
           if (attempt < hardRetryCap) {
             const backoffMs = Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS * Math.pow(2, attempt - 1));
@@ -957,7 +1047,7 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
 
           // ── Retries exhausted ─────────────────────────────────────
           if (mode === 'independent') {
-            // Refund and keep going.
+            // Not charged; keep going.
             sceneSkipped = true;
             break;
           }
@@ -987,14 +1077,8 @@ async function runScriptToEpisode(jobId: string, userId: string, runId: string):
             retryAttempt: attempt,
             retryStatus: 'skipped',
           },
-          creditsRefunded: FieldValue.increment(job.creditsPerClip as number),
           updatedAt: new Date().toISOString(),
         });
-        try {
-          await refundCredits(userId, job.creditsPerClip as number);
-        } catch (refundErr) {
-          console.error(`[script-to-episode] Refund failed for scene ${i}:`, refundErr);
-        }
         // Continuity chain is broken for this scene: clear the seed frame so
         // the next scene starts as text_to_video rather than i2v from a
         // frame that no longer matches the narrative beat.
@@ -1121,13 +1205,14 @@ export async function recoverScriptJob(jobId: string): Promise<'resumed' | 'fail
     if (!job || !isStale(job)) return null;
     const resumeCount = ((job.resumeCount as number | undefined) ?? 0) + 1;
     const userId = job.userId as string;
+    const openReservationId = job.openReservationId as string | undefined;
     if (
       job.heartbeatAt &&
       Date.now() - lastHeartbeat(job) < SCRIPT_JOB_RESUME_WINDOW_MS &&
       resumeCount <= SCRIPT_JOB_MAX_RESUMES
     ) {
       tx.update(ref, { runId, resumeCount, heartbeatAt: Date.now() });
-      return { outcome: 'resumed' as const, userId };
+      return { outcome: 'resumed' as const, userId, openReservationId };
     }
     const now = new Date().toISOString();
     tx.update(ref, {
@@ -1137,8 +1222,13 @@ export async function recoverScriptJob(jobId: string): Promise<'resumed' | 'fail
       completedAt: now,
       updatedAt: now,
     });
-    return { outcome: 'failed' as const, userId };
+    return { outcome: 'failed' as const, userId, openReservationId };
   });
+  // The clip in progress when the process died was reserved but never
+  // delivered. Does nothing if it was already charged or refunded.
+  if (claim?.openReservationId) {
+    await refundReservation(claim.openReservationId, 'interrupted by a server restart');
+  }
   if (claim?.outcome === 'resumed') {
     void runScriptToEpisode(jobId, claim.userId, runId).catch((err) => {
       console.error(`[script-to-episode] Uncaught error in job ${jobId}:`, err);
@@ -1757,9 +1847,8 @@ export const episodesRouter = router({
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'Episode has no clips' });
       }
 
-      // Charge credits
-      const credits = EXPORT_BASE_CREDITS + clips.length * EXPORT_PER_CLIP_CREDITS;
-      await deductCredits(ctx.user.uid, credits);
+      // Exports are free; only the kill switch applies.
+      await assertGenerationAllowed(ctx.user.uid, 0);
 
       // Create export job
       const jobId = randomUUID();
@@ -1771,7 +1860,6 @@ export const episodesRouter = router({
         status: 'queued',
         progress: 0,
         clipCount: clips.length,
-        credits,
         createdAt: new Date().toISOString(),
       });
 
@@ -1785,7 +1873,7 @@ export const episodesRouter = router({
         console.error(`[episode-export] Uncaught error in job ${jobId}:`, err);
       });
 
-      return { jobId, credits };
+      return { jobId };
     }),
 
   /** Poll export job status. Owner-only — UUIDs are unguessable but a leaked
@@ -1806,6 +1894,46 @@ export const episodesRouter = router({
         outputUrl: data.outputUrl as string | undefined,
         error: data.error as string | undefined,
         warnings: (data.warnings ?? []) as string[],
+      };
+    }),
+
+  /** What an episode would cost before starting it. Changes nothing. */
+  quoteScript: protectedProcedure
+    .input(
+      scriptToEpisodeInputSchema
+        .pick({
+          universeId: true,
+          clipDurationSec: true,
+          mode: true,
+          routingMode: true,
+          selectedModelId: true,
+          resolution: true,
+          qualityTarget: true,
+          audio: true,
+        })
+        .extend({
+          sceneCount: z.number().int().min(1).max(200),
+          hasCast: z.boolean().default(false),
+          maxReshoots: z.number().int().min(0).max(2).default(0),
+        })
+    )
+    .query(async ({ input, ctx }) => {
+      const plan = await planEpisode(
+        { ...input, durationSec: input.clipDurationSec },
+        ctx.user.uid,
+        await loadGenRules(input.universeId)
+      );
+      return {
+        payment: plan.missingKey
+          ? ('unavailable' as const)
+          : plan.totalCredits > 0
+            ? ('credits' as const)
+            : ('own_key' as const),
+        models: plan.models,
+        totalCredits: plan.totalCredits,
+        /** Total if every scene uses every reshoot. */
+        maxCredits: plan.totalCredits + plan.maxClipCredits * input.sceneCount * input.maxReshoots,
+        balance: await getCreditBalance(ctx.user.uid),
       };
     }),
 
@@ -1846,48 +1974,41 @@ export const episodesRouter = router({
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'Script produced no scenes.' });
       }
 
-      // Resolve the models this job will use, and refuse now if the caller has
-      // no key for one: otherwise the job would only fail in the background.
-      const modelOptions: SceneModelOptions = {
-        routingMode: input.routingMode,
-        selectedModelId: input.selectedModelId,
-        durationSec: input.clipDurationSec,
-        resolution: input.resolution,
-        qualityTarget: input.qualityTarget,
-        audio: input.audio,
-      };
-      const providersWithKey = await getByokProviderSet(ctx.user.uid);
-      const modelLimits: SceneModelLimits = {
-        providersWithKey,
-        isAllowed: (id) => !modelRefusal(genRules, id),
-      };
-      const hasCast = Boolean(input.castMemberIds?.length);
-      const firstModel = pickSceneModel(modelOptions, hasCast, modelLimits);
-      const chainedModel =
-        input.mode === 'continuity' && scenes.length > 1
-          ? pickSceneModel(modelOptions, true, modelLimits)
-          : firstModel;
-      if (!firstModel || !chainedModel) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message:
-            input.routingMode === 'manual' && input.selectedModelId
-              ? (modelRefusal(genRules, input.selectedModelId) ?? 'Selected model not found')
-              : "None of this universe's approved models can generate this episode",
-        });
+      // Refuse now if the caller can't run or pay for this: otherwise the job
+      // would only fail in the background.
+      const plan = await planEpisode(
+        {
+          routingMode: input.routingMode,
+          selectedModelId: input.selectedModelId,
+          durationSec: input.clipDurationSec,
+          resolution: input.resolution,
+          qualityTarget: input.qualityTarget,
+          audio: input.audio,
+          sceneCount: scenes.length,
+          mode: input.mode,
+          hasCast: Boolean(input.castMemberIds?.length),
+        },
+        ctx.user.uid,
+        genRules
+      );
+      if (plan.missingKey) {
+        const cause = new NoKeyAvailableError(plan.missingKey);
+        throw new TRPCError({ code: 'FORBIDDEN', message: cause.message, cause });
       }
-      for (const { provider } of [firstModel, chainedModel]) {
-        if (needsUserKey(provider) && !providersWithKey.has(provider)) {
-          const cause = new NoKeyAvailableError(provider as ProviderId);
-          throw new TRPCError({ code: 'FORBIDDEN', message: cause.message, cause });
+      const { totalCredits } = plan;
+      await assertGenerationAllowed(ctx.user.uid, totalCredits);
+      // Checked here, charged clip by clip as each one is delivered.
+      if (totalCredits > 0) {
+        const balance = await getCreditBalance(ctx.user.uid);
+        if (balance < totalCredits) {
+          const cause = new InsufficientCreditsError(totalCredits, balance);
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: `${cause.message} Buy credits at /credits or add your own key at /settings/api-keys.`,
+            cause,
+          });
         }
       }
-      const creditsPerClip = priceForDuration(firstModel, input.clipDurationSec).creditCost;
-
-      const totalCredits = creditsPerClip * scenes.length;
-
-      // Deduct all credits upfront — failed clips get individual refunds
-      await deductCredits(ctx.user.uid, totalCredits);
 
       const jobId = randomUUID();
       const runId = randomUUID();
@@ -1918,9 +2039,9 @@ export const episodesRouter = router({
           cameraIntensity: input.cameraIntensity || null,
           useWikiContext: input.useWikiContext,
           qualityTarget: input.qualityTarget || null,
-          creditsPerClip,
           totalCredits,
-          creditsRefunded: 0,
+          creditsUsed: 0,
+          payWithCredits: totalCredits > 0,
           currentSceneIndex: 0,
           audio: input.audio,
           showrunner: input.showrunner ?? null,
@@ -1936,7 +2057,7 @@ export const episodesRouter = router({
         console.error(`[script-to-episode] Uncaught error in job ${jobId}:`, err);
       });
 
-      return { jobId, clipCount: scenes.length, totalCredits, creditsPerClip };
+      return { jobId, clipCount: scenes.length, totalCredits };
     }),
 
   /** Poll script-to-episode job progress. Owner-only — see exportStatus. */
@@ -1957,7 +2078,8 @@ export const episodesRouter = router({
         maxRetries: (data.maxRetries as number) || 10,
         clipResults: listClipResults(data.clipResults, data.clipCount as number),
         episodeId: (data.episodeId as string) || undefined,
-        creditsRefunded: data.creditsRefunded as number,
+        /** Credits charged so far, for delivered clips only. */
+        creditsUsed: (data.creditsUsed as number | undefined) ?? 0,
         error: (data.error as string) || undefined,
       };
     }),

@@ -1,23 +1,18 @@
 /**
- * Sign-in page: a code by email or phone, or Google.
+ * Sign-in page: a code by email, a phone number and password, or Google.
  *
- * The server says which methods it has set up (`GET /auth/methods`), so the
- * phone tab only shows where texts can be sent. The first sign-in creates the
- * account.
+ * The server says which methods it has set up (`GET /auth/methods`). The first
+ * email or Google sign-in creates the account.
  */
 
 import { createFileRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
-import {
-  fetchAuthMethods,
-  requestEmailCode,
-  requestPhoneCode,
-  useWalletAuth,
-} from '@/lib/wallet-auth';
+import { fetchAuthMethods, requestEmailCode, useWalletAuth } from '@/lib/wallet-auth';
 import { useState, useEffect, useRef } from 'react';
 import { z } from 'zod';
 import { LoarLogo } from '@/components/LoarLogo';
+import { PhoneSignIn } from '@/components/auth/PhoneSignIn';
 import { BRAND } from '@/lib/brand';
 import { pageHead } from '@/lib/page-head';
 
@@ -38,9 +33,9 @@ function loadScript(src: string, id: string): Promise<void> {
   });
 }
 
-type CodeMethod = 'email' | 'phone';
+type Method = 'email' | 'phone';
 
-const METHOD_LABELS: Record<CodeMethod, string> = { email: 'Email', phone: 'Phone' };
+const METHOD_LABELS: Record<Method, string> = { email: 'Email', phone: 'Phone' };
 
 const inputClass =
   'w-full px-4 py-3 bg-background/60 border border-border rounded-xl text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all';
@@ -61,7 +56,6 @@ function LoginPage() {
   const {
     isAuthenticated,
     signInWithEmail,
-    signInWithPhone,
     signInWithGoogle,
     isAuthenticating,
     error: authError,
@@ -76,7 +70,7 @@ function LoginPage() {
     staleTime: Infinity,
     meta: { silent: true },
   });
-  const codeMethods: CodeMethod[] = methods?.phone
+  const available: Method[] = methods?.phone
     ? methods.email
       ? ['email', 'phone']
       : ['phone']
@@ -84,11 +78,9 @@ function LoginPage() {
   const googleEnabled = !!GOOGLE_CLIENT_ID && methods?.google !== false;
 
   const [step, setStep] = useState<'contact' | 'code'>('contact');
-  const [chosenMethod, setChosenMethod] = useState<CodeMethod>('email');
-  const method = codeMethods.includes(chosenMethod) ? chosenMethod : codeMethods[0]!;
+  const [chosenMethod, setChosenMethod] = useState<Method>('email');
+  const method = available.includes(chosenMethod) ? chosenMethod : available[0]!;
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const contact = method === 'email' ? email : phone;
   const [otpCode, setOtpCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
@@ -128,18 +120,18 @@ function LoginPage() {
     setIsSending(true);
 
     try {
-      const result = await (method === 'email' ? requestEmailCode : requestPhoneCode)(contact);
+      const result = await requestEmailCode(email);
 
       // The server answers 200 { ok, throttled: true } when too many codes were
       // sent, so the response can't reveal whether an account exists. No code
       // went out, so stay on this step.
       if (result.throttled) {
-        setError(`Too many codes requested for this ${method}. Try again in a few minutes.`);
+        setError('Too many codes requested for this email. Try again in a few minutes.');
         return;
       }
 
       setStep('code');
-      // Local development has no email or text provider, so fill the code in.
+      // Local development has no email provider, so fill the code in.
       if (result._devOtp) setOtpCode(result._devOtp);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send code');
@@ -153,7 +145,7 @@ function LoginPage() {
     setError(null);
 
     try {
-      await (method === 'email' ? signInWithEmail : signInWithPhone)(contact, otpCode);
+      await signInWithEmail(email, otpCode);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed');
     }
@@ -221,20 +213,20 @@ function LoginPage() {
         <div className="space-y-6 rounded-2xl border border-border bg-card/70 p-6 shadow-2xl shadow-black/30 backdrop-blur-sm sm:p-8">
           <div className="text-center space-y-1.5">
             <h1 className="font-display text-3xl font-semibold tracking-tight">Sign in</h1>
-            <p className="text-sm text-muted-foreground">
-              {step === 'code'
-                ? `We sent a code to ${contact}`
-                : `Enter your ${method === 'email' ? 'email' : 'phone number'} to get started`}
-            </p>
+            {method === 'email' && (
+              <p className="text-sm text-muted-foreground">
+                {step === 'code' ? `We sent a code to ${email}` : 'Enter your email to get started'}
+              </p>
+            )}
           </div>
 
-          {step === 'contact' && codeMethods.length > 1 && (
+          {step === 'contact' && available.length > 1 && (
             <div
               role="group"
               aria-label="Sign-in method"
               className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1"
             >
-              {codeMethods.map((m) => (
+              {available.map((m) => (
                 <button
                   key={m}
                   type="button"
@@ -255,46 +247,25 @@ function LoginPage() {
             </div>
           )}
 
-          {step === 'contact' ? (
+          {method === 'phone' ? (
+            <PhoneSignIn inputClass={inputClass} submitClass={submitClass} />
+          ) : step === 'contact' ? (
             <form onSubmit={handleSendCode} className="space-y-4">
-              {method === 'email' ? (
-                <input
-                  key="email"
-                  id="login-email"
-                  type="email"
-                  autoComplete="email"
-                  aria-label="Email address"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  required
-                  autoFocus
-                  className={inputClass}
-                />
-              ) : (
-                <div className="space-y-2">
-                  <input
-                    key="phone"
-                    id="login-phone"
-                    type="tel"
-                    autoComplete="tel"
-                    aria-label="Phone number"
-                    aria-describedby="login-phone-help"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+1 555 010 0000"
-                    required
-                    autoFocus
-                    className={inputClass}
-                  />
-                  <p id="login-phone-help" className="text-xs text-muted-foreground">
-                    Include your country code. We’ll text you a code.
-                  </p>
-                </div>
-              )}
-              <button type="submit" disabled={isSending || !contact} className={submitClass}>
+              <input
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                aria-label="Email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                required
+                autoFocus
+                className={inputClass}
+              />
+              <button type="submit" disabled={isSending || !email} className={submitClass}>
                 {isSending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                {isSending ? 'Sending…' : `Continue with ${METHOD_LABELS[method]}`}
+                {isSending ? 'Sending…' : 'Continue with Email'}
               </button>
             </form>
           ) : (
@@ -339,7 +310,7 @@ function LoginPage() {
           )}
 
           {/* Error display */}
-          {(error || authError) && (
+          {method === 'email' && (error || authError) && (
             <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
               <p className="text-sm text-red-400">{error || authError}</p>
             </div>

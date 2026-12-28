@@ -1,14 +1,17 @@
 /**
  * Sign-in routes: code hashing, the send and guess caps, and account creation
- * for email and phone. Firebase is mocked in setup.ts and below.
+ * for email, and phone with a password. Firebase is mocked in setup.ts and below.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Hono } from 'hono';
 import { decodeJwt } from 'jose';
 import { db } from '../lib/firebase';
 import { normalizePhone, parseEmail } from '../lib/accounts';
+import { recordLogin } from '../lib/record-login';
+import { hashPassword, verifyPassword } from '../lib/password';
 import { loginRoutes, pendingEmailLockCount } from '../routes/login';
 
+vi.mock('../lib/record-login', () => ({ recordLogin: vi.fn() }));
 vi.mock('../lib/analytics', () => ({
   captureServerEvent: vi.fn(),
 }));
@@ -26,9 +29,9 @@ async function post(path: string, body: unknown, headers: Record<string, string>
 }
 
 /** Ask for a code and sign in with it. */
-async function signIn(kind: 'email' | 'phone', value: string) {
-  const start = await post(`/${kind}/start`, { [kind]: value });
-  return post(`/${kind}/verify`, { [kind]: value, code: start.body._devOtp });
+async function signIn(email: string) {
+  const start = await post('/email/start', { email });
+  return post('/email/verify', { email, code: start.body._devOtp });
 }
 
 // The default setup.ts firebase mock returns empty and fresh doc mocks on
@@ -39,6 +42,7 @@ function installStore() {
   const issuanceDocs = new Map<string, any>();
   const userAccountDocs = new Map<string, any>();
   const legacyWallets = new Map<string, any>();
+  const passwordAttempts = new Map<string, any>();
 
   (db as any).collection = vi.fn().mockImplementation((name: string) => {
     if (name === 'authOTPs') {
@@ -92,6 +96,9 @@ function installStore() {
           set: vi.fn().mockImplementation(async (val: any) => {
             userAccountDocs.set(id, val);
           }),
+          update: vi.fn().mockImplementation(async (patch: any) => {
+            userAccountDocs.set(id, { ...userAccountDocs.get(id), ...patch });
+          }),
           create: vi.fn().mockImplementation(async (val: any) => {
             if (userAccountDocs.has(id)) {
               const err: any = new Error('ALREADY_EXISTS');
@@ -100,6 +107,18 @@ function installStore() {
             }
             userAccountDocs.set(id, val);
           }),
+        }),
+      };
+    }
+    if (name === 'authPasswordAttempts') {
+      return {
+        doc: (id: string) => ({
+          get: async () => ({
+            exists: passwordAttempts.has(id),
+            data: () => passwordAttempts.get(id),
+          }),
+          set: async (val: any) => void passwordAttempts.set(id, val),
+          delete: async () => void passwordAttempts.delete(id),
         }),
       };
     }
@@ -170,8 +189,8 @@ describe('email sign-in', () => {
 
   it('gives a returning person the same account', async () => {
     installStore();
-    const first = await signIn('email', 'again@example.com');
-    const second = await signIn('email', 'again@example.com');
+    const first = await signIn('again@example.com');
+    const second = await signIn('again@example.com');
     expect(second.body.address).toBe(first.body.address);
   });
 
@@ -179,7 +198,7 @@ describe('email sign-in', () => {
     const { userAccountDocs } = installStore();
     const id = '0x' + 'ab'.repeat(20);
     userAccountDocs.set('old@example.com', { email: 'old@example.com', walletAddress: id });
-    const res = await signIn('email', 'old@example.com');
+    const res = await signIn('old@example.com');
     expect(res.body.address.toLowerCase()).toBe(id);
   });
 
@@ -187,7 +206,7 @@ describe('email sign-in', () => {
     const { legacyWallets } = installStore();
     const id = '0x' + 'cd'.repeat(20);
     legacyWallets.set('email:half@example.com', { address: id });
-    const res = await signIn('email', 'half@example.com');
+    const res = await signIn('half@example.com');
     expect(res.body.address.toLowerCase()).toBe(id);
   });
 
@@ -247,7 +266,7 @@ describe('email sign-in', () => {
     for (let i = 0; i < 5; i++) {
       expect((await post('/email/verify', { email, code: 'xxxxxx' })).status).toBe(401);
     }
-    expect((await signIn('email', email)).status).toBe(401);
+    expect((await signIn(email)).status).toBe(401);
   });
 
   it('returns the winning account when two first sign-ins race', async () => {
@@ -271,31 +290,121 @@ describe('email sign-in', () => {
   });
 });
 
-describe('phone sign-in', () => {
-  it('signs in, however the number is written', async () => {
+describe('phone and password', () => {
+  const phone = '+15550100000';
+  const password = 'correct horse';
+  const signUp = (extra = {}) => post('/phone/signup', { phone, password, ...extra });
+
+  it('opens an account and signs back in, however the number is written', async () => {
     const { userAccountDocs } = installStore();
-    const start = await post('/phone/start', { phone: '+1 (555) 010-0000' });
-    expect(start.body.phone).toBe('+15550100000');
-    const res = await post('/phone/verify', { phone: '+15550100000', code: start.body._devOtp });
-    expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ phone: '+15550100000' });
-    expect(userAccountDocs.get('phone:+15550100000')).toMatchObject({ provider: 'phone' });
+    const created = await post('/phone/signup', { phone: '+1 (555) 010-0000', password });
+    expect(created.status).toBe(200);
+    expect(created.body).toMatchObject({ phone });
+    expect(created.headers.get('set-cookie')).toMatch(/^siwe-session=.*HttpOnly/);
+
+    const stored = userAccountDocs.get(`phone:${phone}`);
+    expect(stored).toMatchObject({ provider: 'phone' });
+    expect(JSON.stringify(stored)).not.toContain(password);
+
+    const back = await post('/phone/login', { phone, password });
+    expect(back.status).toBe(200);
+    expect(back.body.address).toBe(created.body.address);
+    expect(JSON.stringify(back.body)).not.toContain('scrypt');
+    expect(recordLogin).toHaveBeenLastCalledWith(expect.objectContaining({ provider: 'phone' }));
   });
 
-  it('caps texts to one number', async () => {
-    installStore();
-    for (let i = 0; i < 3; i++) await post('/phone/start', { phone: '+15550100001' });
-    const fourth = await post('/phone/start', { phone: '+15550100001' });
-    expect(fourth.body).toMatchObject({ throttled: true });
+  it('never replaces an account that already exists', async () => {
+    const { userAccountDocs } = installStore();
+    await signUp();
+    const before = userAccountDocs.get(`phone:${phone}`);
+    expect((await signUp({ password: 'someone else' })).status).toBe(409);
+    expect(userAccountDocs.get(`phone:${phone}`)).toBe(before);
   });
 
-  it('rejects a wrong code and a number without a country code', async () => {
+  it('answers the same for a wrong password and an unknown number', async () => {
     installStore();
-    const start = await post('/phone/start', { phone: '+15550100002' });
-    const wrong = start.body._devOtp === '111111' ? '222222' : '111111';
-    expect((await post('/phone/verify', { phone: '+15550100002', code: wrong })).status).toBe(401);
-    expect((await post('/phone/start', { phone: '555 010 0000' })).status).toBe(400);
+    await signUp();
+    const wrong = await post('/phone/login', { phone, password: 'wrong horse' });
+    const unknown = await post('/phone/login', { phone: '+15550100009', password });
+    expect(wrong.status).toBe(401);
+    expect(unknown).toMatchObject({ status: 401, body: wrong.body });
+  });
+
+  it('refuses an account that has no password', async () => {
+    const { userAccountDocs } = installStore();
+    userAccountDocs.set(`phone:${phone}`, { phone, walletAddress: '0x' + 'ab'.repeat(20) });
+    expect((await post('/phone/login', { phone, password })).status).toBe(401);
+  });
+
+  it('stops guessing after 10 tries, also when sent all at once', async () => {
+    installStore();
+    await signUp();
+    // Real transactions run one at a time; the mock needs help to do the same.
+    let last: Promise<unknown> = Promise.resolve();
+    const run = (db as any).runTransaction;
+    (db as any).runTransaction = (fn: any) => (last = last.then(() => run(fn)));
+    const tries = await Promise.all(
+      Array.from({ length: 13 }, () => post('/phone/login', { phone, password: 'wrong horse' }))
+    );
+    expect(tries.filter((r) => r.status === 401)).toHaveLength(10);
+    expect((await post('/phone/login', { phone, password })).status).toBe(429);
+  });
+
+  it('refuses weak passwords, bad numbers and bad recovery emails', async () => {
+    installStore();
+    for (const bad of ['short', 'password123', '5550100000', '+15550100000', 'x'.repeat(129)]) {
+      expect((await signUp({ password: bad })).status).toBe(400);
+    }
+    expect((await signUp({ phone: '555 010 0000' })).status).toBe(400);
+    expect((await signUp({ recoveryEmail: 'nope' })).status).toBe(400);
     expect(normalizePhone('5550100000')).toBeNull();
+  });
+
+  it('resets the password with a code to the recovery email', async () => {
+    installStore();
+    const { body } = await signUp({ recoveryEmail: 'me@example.com' });
+    const start = await post('/phone/reset/start', { phone });
+    const next = 'battery staple';
+    const code = start.body._devOtp;
+    expect((await post('/phone/reset/finish', { phone, code: 'x', password: next })).status).toBe(
+      401
+    );
+    const done = await post('/phone/reset/finish', { phone, code, password: next });
+    expect(done).toMatchObject({ status: 200, body: { address: body.address } });
+    expect((await post('/phone/login', { phone, password })).status).toBe(401);
+    expect((await post('/phone/login', { phone, password: next })).status).toBe(200);
+  });
+
+  it('cannot reset an account without a recovery email', async () => {
+    installStore();
+    await signUp();
+    const { body } = await post('/phone/reset/start', { phone });
+    const res = await post('/phone/reset/finish', {
+      phone,
+      code: body._devOtp,
+      password: 'battery staple',
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it('does not accept an email sign-in code as a reset code', async () => {
+    installStore();
+    await signUp({ recoveryEmail: 'me@example.com' });
+    const { body } = await post('/email/start', { email: 'me@example.com' });
+    const res = await post('/phone/reset/finish', {
+      phone,
+      code: body._devOtp,
+      password: 'battery staple',
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it('salts every hash', async () => {
+    const [a, b] = await Promise.all([hashPassword(password), hashPassword(password)]);
+    expect(a).not.toBe(b);
+    expect(await verifyPassword(password, a)).toBe(true);
+    expect(await verifyPassword('wrong horse', a)).toBe(false);
+    expect(await verifyPassword(password, undefined)).toBe(false);
   });
 });
 

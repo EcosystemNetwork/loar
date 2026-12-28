@@ -48,7 +48,7 @@ We offer rewards for responsibly disclosed vulnerabilities based on severity:
 **In scope:**
 
 - Server-side authentication and authorization (`apps/server/src/`)
-- Sign-in by email code, phone code and Google, and session management
+- Sign-in by email code, phone and password, and Google, and session management
 - BYOK provider keys store (`apps/server/src/services/provider-keys/`) — encryption, key isolation, dispatcher routing
 - Payment and credit handling logic (reserve / reconcile primitives in `services/credit-reservation/`)
 - Storage upload and retrieval paths (Pinata, Lighthouse, Firebase fallback) + CSAM moderation gate

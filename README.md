@@ -138,7 +138,7 @@ We classify every feature by what actually works end-to-end today, not what has 
 
 | Feature                                | What Works Today                                                                                                                                                                                                                                                                                                                                                 |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sign-in**                            | A 6-digit code by email or phone, or Google. The server issues a session token; the first sign-in creates the account                                                                                                                                                                                                                                            |
+| **Sign-in**                            | A 6-digit code by email, a phone number and password, or Google. The server issues a session token                                                                                                                                                                                                                                                               |
 | **Universe Creation**                  | Name it, add art, and open the editor. Free accounts can create 3 universes (`FREE_UNIVERSE_LIMIT`); any paid plan removes the limit                                                                                                                                                                                                                             |
 | **Narrative Timeline Editor**          | ReactFlow-based visual story builder with MiniMap, node search (Ctrl+K), undo/redo (Ctrl+Z), auto-layout, keyboard shortcuts, fullscreen mode, edge labels (Canon/Branch), and zoom controls. Tree layout positions nodes by depth and subtree size                                                                                                              |
 | **AI Video Generation**                | 60+ video models (Veo 3.1, Sora 2, Kling, Seedance 2.0, Wan 2.5/2.7, PixVerse V6, Runway Gen-3, LTX, HunYuan, CogVideoX, ViduQ1, Hailuo, Pollo) via fal AI, provider APIs and Z.AI BYOK. 1-60s duration                                                                                                                                                          |
@@ -230,7 +230,7 @@ These features work, but have gaps.
                        ▼
         ┌──────────────────────────────┐
         │  API server (Hono + tRPC)    │
-        │  100+ routers                │
+        │  90+ routers                 │
         │  700+ procedures             │
         │  Port 3000                   │
         └───┬──────────┬───────────┬───┘
@@ -241,8 +241,8 @@ These features work, but have gaps.
 
 | App                            | Stack                                  | Description                                                                            |
 | ------------------------------ | -------------------------------------- | -------------------------------------------------------------------------------------- |
-| `apps/web`                     | React 18, Vite, TanStack Router/Query  | Frontend SPA (120+ routes)                                                             |
-| `apps/server`                  | Hono, tRPC, Firebase Admin (Firestore) | API server (100+ routers, 700+ procedures)                                             |
+| `apps/web`                     | React 18, Vite, TanStack Router/Query  | Frontend SPA (110+ routes)                                                             |
+| `apps/server`                  | Hono, tRPC, Firebase Admin (Firestore) | API server (90+ routers, 700+ procedures)                                              |
 | `apps/mcp`                     | MCP Server                             | AI agent gateway (70+ tools for MCP-compatible agents)                                 |
 | `apps/mcp-gateway`             | OAuth 2.1, SSE                         | Hosted MCP gateway at `mcp.loar.fun` — bridges browser agents to per-user MCP sessions |
 | `apps/mobile`                  | Expo 52, React Native, NativeWind      | iOS + Android app                                                                      |
@@ -257,7 +257,7 @@ These features work, but have gaps.
 
 ### Key Flows
 
-**Sign-in:** Email or phone code, or a Google token > server checks it > session token (cookie on the web, bearer token on mobile) > protected procedures.
+**Sign-in:** Email code, phone and password, or a Google token > server checks it > session token (cookie on the web, bearer token on mobile) > protected procedures.
 
 **Content creation:** Generate or upload > safety scan > stored on IPFS/Filecoin (SHA-256 dedup) > saved to the universe in Firestore.
 
@@ -297,7 +297,6 @@ All apps read from a single `.env` at the repo root. Copy `.env.example` and fil
 **Required for sign-in in production:**
 
 - `RESEND_API_KEY` and `RESEND_FROM_EMAIL` — email codes
-- `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` — phone codes. Without them the phone option is hidden
 - `GOOGLE_OAUTH_CLIENT_ID` and `VITE_GOOGLE_OAUTH_CLIENT_ID` — Google. Without them the button is hidden
 
 In local development the code is returned to the login page, so none of these are needed.
@@ -554,8 +553,8 @@ The main pages. The full list is in [`apps/web/src/routes`](apps/web/src/routes)
 ```
 loar/
 ├── apps/
-│   ├── web/             # React 18 SPA (Vite + TanStack Router, 120+ routes)
-│   ├── server/          # Hono + tRPC API (100+ routers, 700+ procedures)
+│   ├── web/             # React 18 SPA (Vite + TanStack Router, 110+ routes)
+│   ├── server/          # Hono + tRPC API (90+ routers, 700+ procedures)
 │   ├── mcp/             # MCP server — AI agent gateway (70+ tools)
 │   ├── mcp-gateway/     # Hosted OAuth 2.1 MCP gateway (mcp.loar.fun)
 │   ├── mobile/          # Expo 52 / React Native (iOS + Android)
