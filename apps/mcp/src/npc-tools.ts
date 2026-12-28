@@ -318,6 +318,11 @@ const configure: ToolDefinition = {
         type: 'string',
         description: 'How they speak and behave, e.g. "Short, dry sentences." Max 600 characters.',
       },
+      background: {
+        type: 'string',
+        description:
+          "Their past, opinions, relationships and secrets, known to them at every point in the story. Only the character's AI and the universe's team see it. Max 4000 characters. Ask the user to write or approve it: it is their story.",
+      },
       offLimits: {
         type: 'array',
         items: { type: 'string' },

@@ -410,6 +410,35 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     expect(off.local).toMatchObject({ raw: null, said: null, error: 'GPU offline' });
   });
 
+  it('thinks first, knows the background its team wrote, and shows neither', async () => {
+    await db!.doc('npcSettings/st-mira').set({
+      enabled: true,
+      offLimits: ['Her brother'],
+      background: 'She distrusts sailors. Her brother Oren sold her lute.',
+    });
+    h.replies.know = [keep('plays the lute')];
+    h.replies.hide = [keep('brother')];
+    h.replies.talk = [{ thought: 'PRIVATE', reply: 'Sailor, are you?', mood: 'angry' }];
+    h.replies.leaks = [{ why: '', reveals: [] }];
+    const line = await owner().showrunner.talk({
+      universeId,
+      characterId: 'st-mira',
+      message: 'Ahoy!',
+    });
+    expect(line.reply).toBe('Sailor, are you?');
+    expect(JSON.stringify(line)).not.toMatch(/PRIVATE|distrusts/);
+    const [{ system, text }] = callsFor('talk');
+    expect(system).toContain('{"thought": string, "reply": string');
+    expect(text).toContain('She distrusts sailors.');
+    expect(text).toContain('plays the lute');
+    // Off-limits topics are taken out of the background too.
+    expect(text).not.toContain('Oren');
+    // The team can read it back; nobody else can.
+    const settings = await owner().showrunner.npcSettings({ universeId });
+    expect(settings.find((s) => s.characterId === 'st-mira')?.background).toContain('Oren');
+    await expect(viewer().showrunner.npcSettings({ universeId })).rejects.toThrow();
+  });
+
   it('sorts a long canon in small batches and never waits for the model to think', async () => {
     const facts = Array.from({ length: 70 }, (_, i) => `Fact number ${i} is public.`);
     const source = (refId: string, title: string, entityKind: string, text: string) => ({
@@ -512,7 +541,13 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     // Only the fields given change.
     expect(
       await owner().showrunner.setNpc({ universeId, characterId: 'st-tomas', greeting: ' Halt! ' })
-    ).toEqual({ enabled: false, style: 'Gruff.', offLimits: ['The crown'], greeting: 'Halt!' });
+    ).toEqual({
+      enabled: false,
+      style: 'Gruff.',
+      background: '',
+      offLimits: ['The crown'],
+      greeting: 'Halt!',
+    });
     const all = await owner().showrunner.npcSettings({ universeId });
     expect(all.find((c) => c.characterId === 'st-mira')).toMatchObject({
       enabled: true,
@@ -903,6 +938,9 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
       objectives: [{ type: 'go', description: 'd', target, count: 1 }],
       basis: [basis],
     });
+    await db!
+      .doc('npcSettings/st-mira')
+      .set({ enabled: true, background: 'She distrusts sailors.' });
     h.replies.know = [keep('plays the lute', 'finds the Vault')];
     let vault = '';
     h.replies.quests = [
@@ -914,6 +952,7 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
             quest('Invented place', 'W99'),
             quest('Invented canon', null, 'Mira is a dragon.'),
             quest('Conflicting', null),
+            quest('Private', null, 'She distrusts sailors.'),
           ],
         };
       },
@@ -931,10 +970,10 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
       universeId,
       characterId: 'st-mira',
       storyPoint: 'st-ep1',
-      count: 4,
+      count: 5,
     });
     expect(result.quests.map((q) => q.title)).toEqual(['Good']);
-    expect(result.rejected).toBe(3);
+    expect(result.rejected).toBe(4);
     expect(result.quests[0].objectives[0].target).toEqual({ id: 'st-vault', name: 'The Vault' });
     // Tomas isn't in anything Mira knows, so he isn't offered as a target.
     const cast = callsFor('quests')[0].text.split('CAST')[1];

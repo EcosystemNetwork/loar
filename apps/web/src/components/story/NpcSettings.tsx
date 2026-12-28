@@ -19,6 +19,7 @@ type Character = Cast['characters'][number];
 interface Form {
   enabled: boolean;
   style: string;
+  background: string;
   /** One topic per line. */
   offLimits: string;
   greeting: string;
@@ -130,6 +131,7 @@ export function NpcSettings({
     character && {
       enabled: current.enabled,
       style: current.style,
+      background: current.background,
       offLimits: current.offLimits.join('\n'),
       greeting: current.greeting,
       voice: character.voice
@@ -152,6 +154,7 @@ export function NpcSettings({
         characterId: id,
         enabled: form.enabled,
         style: form.style,
+        background: form.background,
         offLimits: topicsOf(form.offLimits),
         greeting: form.greeting,
       });
@@ -257,6 +260,24 @@ export function NpcSettings({
               value={form.style}
               onChange={(e) => change({ style: e.target.value })}
             />
+          </label>
+          <label className={label}>
+            Background
+            <textarea
+              className={box}
+              rows={6}
+              maxLength={4000}
+              placeholder={
+                'Grew up on the docks. Owes Tomas her life and hates it.\nThinks the king is a fool.'
+              }
+              value={form.background}
+              onChange={(e) => change({ background: e.target.value })}
+            />
+            <p className={hint}>
+              Their past, opinions and secrets. Only your team can read this, but {character.name}{' '}
+              may tell a visitor parts of it. They know it at every point in the story, so keep
+              later events out.
+            </p>
           </label>
           <label className={label}>
             Off-limits topics, one per line

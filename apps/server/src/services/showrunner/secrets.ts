@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { db } from '../../lib/firebase';
 import { askJson } from './ask';
 import { MOODS, MOOD_SHAPE, type Mood } from './moods';
-import { knownParts, viewOf, type CharacterView } from './knowledge';
+import { knownParts, sentences, viewOf, type CharacterView } from './knowledge';
 import type { NpcSettings } from './npcs';
 import { toParts } from './parts';
 
@@ -23,12 +23,21 @@ const BATCH = 30;
 const numbers = z.array(z.coerce.number().int());
 const topicList = (topics: string[]) => `TOPICS\n${topics.map((t) => `- ${t}`).join('\n')}`;
 
-/** `viewOf`, without what the character knows about their off-limits topics. */
+/** `viewOf` plus the background their team wrote, without anything on their off-limits topics. */
 export async function guardedViewOf(
   opts: Parameters<typeof viewOf>[0],
-  { offLimits }: NpcSettings
+  { offLimits, background }: NpcSettings
 ): Promise<CharacterView> {
-  const view = await viewOf(opts);
+  const canonView = await viewOf(opts);
+  const { character } = canonView;
+  const source = {
+    ...character,
+    title: `${character.title}'s own past and private thoughts, which others may not know`,
+  };
+  const view = {
+    ...canonView,
+    known: [...sentences(background).map((text) => ({ source, text })), ...canonView.known],
+  };
   if (offLimits.length === 0 || view.known.length === 0) return view;
   const key = createHash('sha256')
     .update(JSON.stringify([VERSION, offLimits, view.known.map((k) => [k.source.title, k.text])]))

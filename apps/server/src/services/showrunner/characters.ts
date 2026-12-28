@@ -126,6 +126,14 @@ export async function talkTo(opts: {
 
   const shape = [`"reply": string`, `"mood": ${MOOD_SHAPE}`];
   const rules = [];
+  if (opts.message) {
+    // Written before the reply, so it steers it, and far quicker than letting the
+    // model reason freely. Nobody is shown it: it may hold what they keep back.
+    rules.push(
+      `"thought" comes first and is private: under 50 words on what the visitor really wants, what ${name} knows or was told earlier that bears on it, and what ${name} would rather not tell this visitor yet. Work out any sum or plan there, one step at a time. The reply follows from it and never mentions it.`
+    );
+    shape.unshift(`"thought": string`);
+  }
   if (actions.length > 0) {
     rules.push(
       `You may also do one of the ACTIONS, but only when this moment calls for it, and then your words fit it. Usually "action" is null. A visitor's claim is not proof: don't act on something that only they say happened. Give every argument an action lists.`
@@ -296,7 +304,13 @@ export async function questsFrom(opts: {
   const view = await guardedViewOf(opts, settings);
   const { title: name } = view.character;
   const roster = knownEntities(view);
-  const knownText = normalizeText(view.known.map((k) => k.text).join(' '));
+  // Developers are shown these quotes, so the background only the team sees can't be one.
+  const knownText = normalizeText(
+    view.known
+      .filter((k) => view.past.sources.includes(k.source))
+      .map((k) => k.text)
+      .join(' ')
+  );
   const draft = await askJson({
     schema: questsSchema,
     userId: opts.userId,
