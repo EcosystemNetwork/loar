@@ -124,6 +124,12 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
 
   beforeEach(async () => {
     vi.stubEnv('NEBIUS_API_KEY', 'nebius-key');
+    vi.stubEnv('NPC_ALLOWED_EMAILS', 'owner@example.com, Viewer@Example.com,stranger@example.com');
+    await Promise.all(
+      ['owner', 'viewer', 'stranger'].map((name) =>
+        db!.doc(`userAccounts/${name}@example.com`).set({ walletAddress: `story-${name}` })
+      )
+    );
     h.calls.length = 0;
     h.replies = {};
     h.on = true;
@@ -176,17 +182,23 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     await episode('st-ep1', 'Low Tide', 'Mira finds the Vault.', 1);
   });
 
-  it('lists the characters on your own teams, and nobody hidden or private to others', async () => {
+  it('lists the published characters on your own teams, and nobody private to others', async () => {
     const set = (path: string, data: object) => db!.doc(path).set(data);
     const person = { universeAddress: privateId, kind: 'person', name: 'Nyx' };
     await set('entities/st-nyx', { ...person, description: 'A spy.' });
     await set('entities/st-blank', { ...person, name: 'Blank' });
 
-    const { mine } = await owner().showrunner.characters();
-    expect(mine.map((c) => [c.id, c.universeId, c.universeName, c.inGames])).toEqual([
-      ['st-mira', universeId, 'Orion', true],
-      ['st-tomas', universeId, 'Orion', false],
-      ['st-nyx', privateId, 'Secret', false],
+    // Turned off, and never set up.
+    await set('npcSettings/st-tomas', { enabled: false });
+    await db!.doc('npcSettings/st-nyx').delete();
+    const mine = async () =>
+      (await owner().showrunner.characters()).mine.map((c) => [c.id, c.universeId, c.universeName]);
+    expect(await mine()).toEqual([['st-mira', universeId, 'Orion']]);
+
+    await set('npcSettings/st-nyx', { enabled: true });
+    expect(await mine()).toEqual([
+      ['st-mira', universeId, 'Orion'],
+      ['st-nyx', privateId, 'Secret'],
     ]);
 
     const other = await stranger().showrunner.characters();
@@ -197,14 +209,16 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     await expect(owner().showrunner.characters()).rejects.toThrow('turned off');
   });
 
-  it('lets everyone explore approved characters from featured universes', async () => {
+  it('lets everyone explore published, approved characters from featured universes', async () => {
     h.featured = [universeId, privateId];
     // Tomas has no approved author, so he stays off site-wide pages.
     await db!.doc('entities/st-mira').update({ creator: OWNER });
     const { explore } = await stranger().showrunner.characters();
     expect(explore.map((c) => c.id)).toEqual(['st-mira']);
     expect(explore[0].universeName).toBe('Orion');
-    expect(explore[0]).not.toHaveProperty('inGames');
+
+    await db!.doc('npcSettings/st-mira').set({ enabled: false });
+    expect((await stranger().showrunner.characters()).explore).toEqual([]);
   });
 
   it('refuses everything while the switch is off, except the sandbox', async () => {
@@ -233,6 +247,39 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     expect((await npc.npcDialogue({ ...sandbox, message: 'Hi' })).character.name).toBe('Ember');
     expect((await npc.npcQuests(sandbox)).quests).toHaveLength(1);
     expect(h.calls).toHaveLength(0);
+  });
+
+  it('keeps NPCs to the listed accounts, and leaves branching open', async () => {
+    vi.stubEnv('NPC_ALLOWED_EMAILS', 'viewer@example.com');
+    const mira = { universeId, characterId: 'st-mira' };
+    // Even the universe's own team.
+    for (const call of [
+      () => owner().showrunner.characters(),
+      () => owner().showrunner.talk({ ...mira, message: 'Hi' }),
+      () => owner().showrunner.setVoice({ ...mira, voice: null }),
+      () => owner().showrunner.npcSettings({ universeId }),
+      () => owner().showrunner.npcUsage({ universeId }),
+      () => owner().showrunner.setNpc({ ...mira, enabled: true }),
+      () => owner().universeApi.npcDialogue({ ...mira, message: 'Hi' }),
+    ]) {
+      await expect(call()).rejects.toThrow('not open to this account');
+    }
+    expect(h.calls).toHaveLength(0);
+    const closed = await owner().showrunner.cast({ universeId });
+    expect(closed).toMatchObject({ characters: [], canTalk: false, canEditNpcs: false });
+    expect(closed.storyPoints).toHaveLength(3);
+    expect(await owner().showrunner.branches({ universeId })).toEqual([]);
+
+    const open = await viewer().showrunner.cast({ universeId });
+    expect(open.canTalk).toBe(true);
+    expect(open.characters).toHaveLength(2);
+
+    // A copy of the email on a profile proves nothing.
+    await db!.doc('users/story-owner').set({ email: 'viewer@example.com' });
+    await expect(owner().showrunner.characters()).rejects.toThrow('not open to this account');
+
+    vi.stubEnv('NPC_ALLOWED_EMAILS', '');
+    await expect(viewer().showrunner.characters()).rejects.toThrow('not open to this account');
   });
 
   it("keeps a private universe's characters and story from strangers", async () => {

@@ -21,6 +21,7 @@ import {
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
+import { canUseNpcs } from '../../services/npc-access';
 import { getPublicFeatureFlags } from '../../services/platformConfig';
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { verifyStripePayment } from './stripe.routes';
@@ -545,5 +546,10 @@ export const creditsRouter = router({
   // flipped off in /admin/ops (testnet launch: hide "Buy Credits" while
   // purchasing isn't ready, etc), without needing admin auth to check.
 
-  getFeatureFlags: publicProcedure.query(() => getPublicFeatureFlags()),
+  getFeatureFlags: publicProcedure.query(async ({ ctx }) => {
+    const flags = await getPublicFeatureFlags();
+    // For this caller: NPCs are open to a few accounts only.
+    const npcsEnabled = flags.showrunnerEnabled && (await canUseNpcs(ctx.user));
+    return { ...flags, npcsEnabled };
+  }),
 });

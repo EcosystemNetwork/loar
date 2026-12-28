@@ -165,7 +165,7 @@ Errors come back as `{"error":{"code":"FORBIDDEN","reason":"MISSING_SCOPE","mess
 | `TOO_MANY_PENDING`       | 429    | You already have 25 submissions waiting in this universe.                                               |
 | `IDEMPOTENCY_KEY_REUSED` | 409    | This `Idempotency-Key` was used for a different body.                                                   |
 | `METADATA_TOO_LARGE`     | 413    | `metadata` is over 16KB.                                                                                |
-| `NPC_UNAVAILABLE`        | 412    | Dialogue and quests are not turned on for this server.                                                  |
+| `NPC_UNAVAILABLE`        | 412    | NPCs are not turned on for this server, or not open to your account yet.                                |
 | `NPC_NOT_OFFERED`        | 403    | The universe's team has not turned this character on for games.                                         |
 | `NO_ASSET_ACCESS`        | 403    | Your account may read this universe but not use its characters. Ask the owner, or take a license offer. |
 | `TERMS_NOT_ACCEPTED`     | 403    | Accept the current usage terms first.                                                                   |
@@ -363,6 +363,8 @@ It returns `{ universeId, version, generatedAt, summary, entities[], truncated }
 
 Characters (`kind: "person"`) can talk to players and hand out quests that fit the universe's canon. Both are written by AI, and both work in the sandbox with fixed replies.
 
+NPCs are a prototype, open only to accounts LOAR has let in. For everyone else, every NPC call, the sandbox included, answers 412 with the reason `NPC_UNAVAILABLE`.
+
 A talking character is the owner's IP, so the same rule applies as for models and audio: you need [asset access](#who-can-see-what), and you must have accepted the [usage terms](#usage-terms). The universe's team also chooses which characters games may use: `GET /v1/universes/:id/npcs` lists them as `{ id, name }`. `GET …/characters/:characterId/npc` tells you whether a character is ready for you: `{ character, ready, blockers[], voice, greeting, storyPoints[] }`.
 
 ```
@@ -402,6 +404,8 @@ Generate both once, read them, and ship them with your game. Playing them again 
 The first call for a character at a story point is the slowest, and quests can take minutes. Generate quests ahead of play and review them before you ship. Limits are 300 lines of dialogue, 40 quest calls, and 40 barks and scenes together an hour per account, on top of the 20 writes a minute per key. Call from your own server: never put the key in a game.
 
 ### Setting up your own characters
+
+To make a new character, open the **NPCs** page and choose **Create NPC**. It adds the character to your universe's wiki and opens its settings.
 
 If you're on the universe's team, open **Talk to characters & branch** in your universe's sidebar, then the **NPC settings** tab. For each character you choose:
 

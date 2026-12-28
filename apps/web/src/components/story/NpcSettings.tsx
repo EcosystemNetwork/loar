@@ -236,6 +236,7 @@ export function NpcSettings({
               Games can use {character.name}
               <span className={cn(hint, 'block')}>
                 For developers who have access to your universe's assets and accepted your terms.
+                Only characters with this on appear on the NPCs page.
               </span>
               {usage && (
                 <span className={cn(hint, 'block')}>

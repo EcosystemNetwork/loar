@@ -4,10 +4,11 @@
  */
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { protectedProcedure, requirePermission, router } from '../../lib/trpc';
+import { protectedProcedure, requirePermission, router, t } from '../../lib/trpc';
 import { assertUniverseReadable } from '../../lib/universe-access';
 import { db } from '../../lib/firebase';
 import { isUniverseCollaborator } from '../../lib/universe-admin';
+import { NPC_CLOSED_MESSAGE, canUseNpcs } from '../../services/npc-access';
 import { isShowrunnerEnabled } from '../../services/platformConfig';
 import {
   findPlotHoles,
@@ -63,8 +64,16 @@ const paidProcedure = showrunnerProcedure.use(async (opts) => {
 
 const id = z.string().min(1).max(200);
 
+/** NPCs are open to a few accounts only. Branching a story is not an NPC feature. */
+const requireNpcAccess = t.middleware(async ({ ctx, next }) => {
+  if (!(await canUseNpcs(ctx.user))) {
+    throw new TRPCError({ code: 'FORBIDDEN', message: NPC_CLOSED_MESSAGE });
+  }
+  return next();
+});
+
 /** The universe's own team. */
-const teamProcedure = viewerProcedure.use(async (opts) => {
+const teamProcedure = viewerProcedure.use(requireNpcAccess).use(async (opts) => {
   const { user } = opts.ctx;
   if (!(await isUniverseCollaborator(opts.input.universeId, user.address ?? user.uid))) {
     throw new TRPCError({
@@ -138,16 +147,27 @@ export const showrunnerRouter = router({
 
   // ── Talk to characters ──────────────────────────────────────────────
 
-  /** The NPCs page: the caller's own characters, and approved ones from other universes. */
-  characters: enabledProcedure.query(({ ctx }) => listCharacters(ctx.user.address ?? ctx.user.uid)),
+  /** The NPCs page: published characters, the caller's own and approved ones from elsewhere. */
+  characters: enabledProcedure
+    .use(requireNpcAccess)
+    .query(({ ctx }) => listCharacters(ctx.user.address ?? ctx.user.uid)),
 
-  cast: viewerProcedure.query(async ({ input, ctx }) => ({
-    ...(await loadCast(input.universeId)),
-    canEditNpcs: await isUniverseCollaborator(input.universeId, ctx.user.address ?? ctx.user.uid),
-  })),
+  /** Without NPC access there are no characters, only the points a branch can start from. */
+  cast: viewerProcedure.query(async ({ input, ctx }) => {
+    const [cast, canTalk] = await Promise.all([loadCast(input.universeId), canUseNpcs(ctx.user)]);
+    return {
+      ...cast,
+      characters: canTalk ? cast.characters : [],
+      canTalk,
+      canEditNpcs:
+        canTalk &&
+        (await isUniverseCollaborator(input.universeId, ctx.user.address ?? ctx.user.uid)),
+    };
+  }),
 
   /** The character answers from what they know at that point in the story. */
   talk: viewerProcedure
+    .use(requireNpcAccess)
     .input(
       z.object({
         characterId: id,

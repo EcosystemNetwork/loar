@@ -102,6 +102,7 @@ import {
   sandboxStoryPoints,
 } from '../../services/universe-api/sandbox';
 
+import { NPC_CLOSED_MESSAGE, canUseNpcs } from '../../services/npc-access';
 import { isShowrunnerEnabled } from '../../services/platformConfig';
 import {
   barksFrom,
@@ -354,6 +355,18 @@ async function npcPlayerKey(
 const npcPlayerInput = z.object({ universeId, characterId, playerId });
 
 const readProcedure = protectedProcedure.use(requirePermission('universes.read'));
+/** NPCs are open to a few accounts only, the sandbox included. */
+const npcProcedure = readProcedure.use(async ({ ctx, next }) => {
+  if (!(await canUseNpcs(ctx.user))) {
+    const cause = new UniverseApiError(
+      'PRECONDITION_FAILED',
+      NPC_CLOSED_MESSAGE,
+      'NPC_UNAVAILABLE'
+    );
+    throw new TRPCError({ code: cause.code, message: cause.message, cause });
+  }
+  return next();
+});
 const submitProcedure = protectedProcedure.use(requirePermission('universes.submit'));
 const manageProcedure = protectedProcedure.use(requirePermission('universes.manage'));
 const licenseProcedure = protectedProcedure.use(requirePermission('universes.license'));
@@ -481,7 +494,7 @@ export const universeApiRouter = router({
   ),
 
   /** Characters the universe's team offers to games. */
-  npcs: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>
+  npcs: npcProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>
     run(async () => {
       if (isSandbox(input.universeId)) return sandboxNpcs();
       const r = await resolveUniverseAccess(input.universeId, asCaller(ctx.user));
@@ -494,7 +507,7 @@ export const universeApiRouter = router({
   ),
 
   /** Can this caller put this character in a game, and if not, what is missing? */
-  npcStatus: readProcedure
+  npcStatus: npcProcedure
     .input(z.object({ universeId, characterId: npcInput.characterId }))
     .query(({ ctx, input }) =>
       run(async (): Promise<NpcStatus> => {
@@ -517,7 +530,7 @@ export const universeApiRouter = router({
     ),
 
   /** One line of NPC dialogue. Stateless: send the conversation back each time. */
-  npcDialogue: readProcedure
+  npcDialogue: npcProcedure
     .input(
       z.object({
         ...npcInput,
@@ -618,7 +631,7 @@ export const universeApiRouter = router({
    * What a player said into their microphone. Reads nothing from the universe and
    * the caller pays for it, so it needs no asset access.
    */
-  npcHear: readProcedure
+  npcHear: npcProcedure
     .use(requirePermission('generation.audio'))
     .input(
       z.object({
@@ -645,7 +658,7 @@ export const universeApiRouter = router({
     ),
 
   /** Quests a character would give, tied to real entities and quoted canon. */
-  npcQuests: readProcedure
+  npcQuests: npcProcedure
     .input(z.object({ ...npcInput, count: z.number().int().min(1).max(5).optional() }))
     .mutation(({ ctx, input }) =>
       run(async () => {
@@ -667,7 +680,7 @@ export const universeApiRouter = router({
     ),
 
   /** Short lines to play as players pass by. Written ahead of play, then free to use. */
-  npcBarks: readProcedure
+  npcBarks: npcProcedure
     .input(z.object({ ...npcInput, count: z.number().int().min(1).max(20).optional() }))
     .mutation(({ ctx, input }) =>
       run(async () => {
@@ -689,7 +702,7 @@ export const universeApiRouter = router({
     ),
 
   /** Characters talking to each other, each from what they know themselves. */
-  npcScene: readProcedure
+  npcScene: npcProcedure
     .input(
       z.object({
         ...sceneInput,
@@ -724,7 +737,7 @@ export const universeApiRouter = router({
     ),
 
   /** What a character remembers about one of your players. */
-  npcPlayer: readProcedure.input(npcPlayerInput).query(({ ctx, input }) =>
+  npcPlayer: npcProcedure.input(npcPlayerInput).query(({ ctx, input }) =>
     run(async () => {
       if (isSandbox(input.universeId)) return sandboxPlayer(input);
       return recallPlayer(await npcPlayerKey(input, asCaller(ctx.user)));
@@ -732,7 +745,7 @@ export const universeApiRouter = router({
   ),
 
   /** Tell a character about something that happened in your game. */
-  npcRemember: readProcedure
+  npcRemember: npcProcedure
     .input(
       npcPlayerInput.extend({
         facts: z
@@ -757,7 +770,7 @@ export const universeApiRouter = router({
     ),
 
   /** Delete everything a character remembers about one of your players. */
-  npcForget: readProcedure.input(npcPlayerInput).mutation(({ ctx, input }) =>
+  npcForget: npcProcedure.input(npcPlayerInput).mutation(({ ctx, input }) =>
     run(async () => {
       if (!isSandbox(input.universeId)) {
         await forgetPlayer(await npcPlayerKey(input, asCaller(ctx.user)));

@@ -34,7 +34,7 @@ export default function Header() {
   const matchRoute = useMatchRoute();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { address } = useWalletAuth();
-  const { showrunnerEnabled } = useFeatureFlags();
+  const { npcsEnabled } = useFeatureFlags();
   // `address` hydrates from localStorage synchronously, so keying on it (not
   // `isAuthenticated`, which waits for the /auth/me round-trip) avoids
   // flashing the signed-out nav at returning users.
@@ -43,7 +43,7 @@ export default function Header() {
     select: (s) => AUTH_ROUTES.has(s.location.pathname),
   });
 
-  const primaryLinks = onAuthPage ? [] : getPrimaryLinks(signedIn, { npcs: showrunnerEnabled });
+  const primaryLinks = onAuthPage ? [] : getPrimaryLinks(signedIn, { npcs: npcsEnabled });
   const exploreLinks = onAuthPage ? [] : visibleExploreLinks(signedIn);
   // Mobile drawer mirrors the account menu so small screens reach the same rooms.
   const drawerGroups =

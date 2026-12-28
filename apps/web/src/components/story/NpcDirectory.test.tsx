@@ -51,7 +51,7 @@ afterEach(cleanup);
 
 it('links to the conversation, and to setup only for your own characters', async () => {
   characters.mockResolvedValue({
-    mine: [character('mira', 'Mira', { inGames: true })],
+    mine: [character('mira', 'Mira')],
     explore: [character('tomas', 'Tomas')],
   });
   show();
@@ -61,7 +61,6 @@ it('links to the conversation, and to setup only for your own characters', async
     '/story/u1?character=mira&tab=npcs'
   );
   expect(screen.queryByRole('link', { name: 'Set up Tomas' })).toBeNull();
-  expect(screen.getAllByText('In games')).toHaveLength(1);
 });
 
 it('searches by character and universe, and pages long lists', async () => {

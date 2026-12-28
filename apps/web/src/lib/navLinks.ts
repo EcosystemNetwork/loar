@@ -192,7 +192,7 @@ const visible = <T extends NavLink>(links: readonly T[]): T[] =>
 
 /**
  * Inline header links for the current auth state. NPCs are left out unless
- * `npcs` is set: an admin can switch them off (`showrunnerEnabled`).
+ * `npcs` is set: only some accounts may use them (`npcsEnabled`).
  */
 export function primaryLinks(signedIn: boolean, { npcs = false } = {}): NavLink[] {
   return visible<NavLink>(signedIn ? signedInLinks : signedOutLinks).filter(

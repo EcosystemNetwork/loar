@@ -1,4 +1,4 @@
-/** Characters from all universes to talk to, with the viewer's own first. */
+/** Published characters from all universes to talk to, with the viewer's own first. */
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -9,13 +9,12 @@ import { Input } from '@/components/ui/input';
 import { trpcClient } from '@/utils/trpc';
 
 type Characters = Awaited<ReturnType<typeof trpcClient.showrunner.characters.query>>;
-type Character = Characters['explore'][number] & { inGames?: boolean };
+type Character = Characters['explore'][number];
 
 const PAGE = 24;
 
-function CharacterCard({ character }: { character: Character }) {
-  const { id, name, imageUrl, about, universeId, universeName, inGames } = character;
-  const mine = inGames !== undefined;
+function CharacterCard({ character, mine }: { character: Character; mine: boolean }) {
+  const { id, name, imageUrl, about, universeId, universeName } = character;
   return (
     <li className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
       <div className="relative flex aspect-square items-center justify-center bg-muted">
@@ -26,11 +25,6 @@ function CharacterCard({ character }: { character: Character }) {
             alt=""
             className="absolute inset-0 h-full w-full [&_img]:object-top"
           />
-        )}
-        {inGames && (
-          <span className="absolute left-2 top-2 rounded bg-violet-600 px-2 py-0.5 text-xs font-medium text-white">
-            In games
-          </span>
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
@@ -70,10 +64,13 @@ function Section({
   title,
   characters,
   empty,
+  mine = false,
 }: {
   title: string;
   characters: Character[];
   empty: React.ReactNode;
+  /** The viewer's own, so each gets a way to set it up. */
+  mine?: boolean;
 }) {
   const [shown, setShown] = useState(PAGE);
   return (
@@ -84,7 +81,7 @@ function Section({
       ) : (
         <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
           {characters.slice(0, shown).map((c) => (
-            <CharacterCard key={c.id} character={c} />
+            <CharacterCard key={c.id} character={c} mine={mine} />
           ))}
         </ul>
       )}
@@ -126,17 +123,22 @@ export function NpcDirectory() {
       />
       <Section
         title="Your characters"
+        mine
         characters={matching(data.mine)}
         empty={
           data.mine.length > 0 ? (
             noMatch
           ) : (
             <>
-              None yet. Add a character with a description to the wiki of{' '}
+              None published yet.{' '}
+              <Link to="/npcs" search={{ tab: 'create' }} className="text-violet-500 underline">
+                Create an NPC
+              </Link>
+              , or turn on a character you already have: open{' '}
               <Link to="/studio" className="text-violet-500 underline">
                 one of your universes
               </Link>
-              .
+              , choose “Talk to characters & branch”, then NPC settings.
             </>
           )
         }

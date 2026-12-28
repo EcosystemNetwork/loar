@@ -52,7 +52,7 @@ function Story({ universeId }: { universeId: string }) {
         <Link to="/login" className="text-violet-500 underline">
           Sign in
         </Link>{' '}
-        to talk to characters and branch the story.
+        to branch the story.
       </Note>
     );
   }
@@ -71,15 +71,21 @@ function Story({ universeId }: { universeId: string }) {
         Written by AI from this universe's canon. It can get things wrong.
       </p>
       {/* All stay mounted, so switching tabs keeps conversations, unsaved settings and the open branch. */}
-      <Tabs defaultValue={tab === 'npcs' && cast.canEditNpcs ? 'npcs' : 'talk'}>
+      <Tabs
+        defaultValue={
+          !cast.canTalk ? 'branch' : tab === 'npcs' && cast.canEditNpcs ? 'npcs' : 'talk'
+        }
+      >
         <TabsList className="mb-4">
-          <TabsTrigger value="talk">Talk to characters</TabsTrigger>
+          {cast.canTalk && <TabsTrigger value="talk">Talk to characters</TabsTrigger>}
           <TabsTrigger value="branch">Branch the story</TabsTrigger>
           {cast.canEditNpcs && <TabsTrigger value="npcs">NPC settings</TabsTrigger>}
         </TabsList>
-        <TabsContent value="talk" forceMount className="data-[state=inactive]:hidden">
-          <CharacterChat universeId={universeId} cast={cast} initialCharacterId={character} />
-        </TabsContent>
+        {cast.canTalk && (
+          <TabsContent value="talk" forceMount className="data-[state=inactive]:hidden">
+            <CharacterChat universeId={universeId} cast={cast} initialCharacterId={character} />
+          </TabsContent>
+        )}
         <TabsContent value="branch" forceMount className="data-[state=inactive]:hidden">
           <BranchStory universeId={universeId} storyPoints={cast.storyPoints} />
         </TabsContent>

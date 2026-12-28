@@ -50,8 +50,8 @@ const HIDE_ON_ROUTES = [{ to: '/play/$universeId' as const }, { to: '/login' as 
 export default function MobileBottomNav() {
   const matchRoute = useMatchRoute();
   const { address } = useWalletAuth();
-  const { showrunnerEnabled } = useFeatureFlags();
-  const tabs = mobileTabs(!!address, { npcs: showrunnerEnabled });
+  const { npcsEnabled } = useFeatureFlags();
+  const tabs = mobileTabs(!!address, { npcs: npcsEnabled });
 
   // Hide on immersive routes (video player, fullscreen flows).
   if (HIDE_ON_ROUTES.some((r) => matchRoute(r))) {
