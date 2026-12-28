@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { trpcClient } from '@/utils/trpc';
 import { useWalletAuth } from '@/lib/wallet-auth';
-import { EmptyState } from '@/components/states';
+import { EmptyState, ErrorState } from '@/components/states';
 import { LayoutGrid } from 'lucide-react';
 
 export const Route = createFileRoute('/canvas/')({
@@ -82,6 +82,12 @@ function CanvasListPage() {
 
       {listQuery.isLoading ? (
         <div className="text-sm text-muted-foreground">Loading…</div>
+      ) : listQuery.isError ? (
+        <ErrorState
+          title="Canvases couldn't be loaded"
+          description="This is a problem on our side, not an empty list. Try again in a moment."
+          onRetry={() => void listQuery.refetch()}
+        />
       ) : !listQuery.data || listQuery.data.length === 0 ? (
         <EmptyState
           icon={LayoutGrid}
