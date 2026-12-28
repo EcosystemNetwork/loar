@@ -13,7 +13,7 @@ import { z } from 'zod';
 import Stripe from 'stripe';
 import { sessionProcedure, publicProcedure, router } from '../../lib/trpc';
 import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
-import { buildPackagesFromConfig } from './credits.routes';
+import { DEFAULT_PACKAGES } from './credits.routes';
 
 /**
  * The quote the webhook grants against. Only this server (secret key) can
@@ -33,9 +33,9 @@ function quoteMetadata(
 
 const assertPurchasingOpen = () => assertFeatureEnabledOrForbidden('purchase');
 
-/** Live pricing, the same source `credits.getPackages` shows on /pricing. */
-async function findLivePackage(packageId: string) {
-  const pkg = (await buildPackagesFromConfig()).find((p) => p.id === packageId);
+/** The package on sale under this id. */
+function findPackage(packageId: string) {
+  const pkg = DEFAULT_PACKAGES.find((p) => p.id === packageId);
   if (!pkg || !pkg.active) throw new Error(`Unknown credit package: ${packageId}`);
   return pkg;
 }
@@ -67,11 +67,11 @@ export const stripeRouter = router({
     .mutation(async ({ input, ctx }) => {
       const stripeClient = getStripe();
       if (!stripeClient) {
-        throw new Error('Card payments are not yet available. Please use ETH or $LOAR.');
+        throw new Error('Card payments are not available yet.');
       }
       await assertPurchasingOpen();
 
-      const pkg = await findLivePackage(input.packageId);
+      const pkg = findPackage(input.packageId);
       const amountCents = Math.round(pkg.fiatPriceUsd * 100);
       if (amountCents < 50) {
         throw new Error('Package price is below Stripe minimum.');
@@ -116,7 +116,7 @@ export const stripeRouter = router({
       }
       await assertPurchasingOpen();
 
-      const pkg = await findLivePackage(input.packageId);
+      const pkg = findPackage(input.packageId);
       const amountCents = Math.round(pkg.fiatPriceUsd * 100);
       if (amountCents < 50) throw new Error('Package price is below Stripe minimum.');
 
@@ -190,9 +190,7 @@ export async function verifyStripePayment(
 ): Promise<void> {
   const stripeClient = getStripe();
   if (!stripeClient) {
-    throw new Error(
-      'Card payments are not available. Stripe is not configured. Please use ETH or $LOAR.'
-    );
+    throw new Error('Card payments are not available. Stripe is not configured.');
   }
 
   if (!paymentIntentId.startsWith('pi_')) {

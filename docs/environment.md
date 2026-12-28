@@ -2,7 +2,7 @@
 
 ## Overview
 
-LOAR uses a **single `.env` file at the repository root**. All apps (web, server, indexer) read from this file.
+LOAR uses a **single `.env` file at the repository root**. The web app and server read from this file.
 
 ```bash
 cp .env.example .env
@@ -10,30 +10,33 @@ cp .env.example .env
 
 ## How Each App Reads the `.env`
 
-| App         | Mechanism         | Details                                                                                                |
-| ----------- | ----------------- | ------------------------------------------------------------------------------------------------------ |
-| **Server**  | `dotenv.config()` | Loads from `path.resolve(__dirname, "../../../.env")` in `src/index.ts`                                |
-| **Web**     | Vite `envDir`     | `vite.config.ts` sets `envDir` to monorepo root. Only `VITE_` prefixed vars are exposed to the browser |
-| **Indexer** | `dotenv.config()` | Loads from `path.resolve(__dirname, "../../.env")` in `ponder.config.ts`                               |
+| App        | Mechanism         | Details                                                                                                |
+| ---------- | ----------------- | ------------------------------------------------------------------------------------------------------ |
+| **Server** | `dotenv.config()` | Loads from `path.resolve(__dirname, "../../../.env")` in `src/index.ts`                                |
+| **Web**    | Vite `envDir`     | `vite.config.ts` sets `envDir` to monorepo root. Only `VITE_` prefixed vars are exposed to the browser |
 
 ## Env Validation
 
 The server validates all environment variables at startup using Zod schemas (`apps/server/src/lib/env.ts`). Missing or malformed values produce actionable error messages and exit immediately.
 
-The indexer validates `PONDER_RPC_URL_2` at config load time and exits with an error if missing.
-
 ## Variable Reference
 
 ### Authentication (Required)
 
-LOAR uses **SIWE (Sign-In With Ethereum)** for authentication — wallet-based login with JWT sessions. Firebase Auth is **not used**.
+People sign in with a code by email or phone, or with Google. The server issues the session itself; Firebase Auth is **not used**. In development the code is returned to the login page, so only `SIWE_JWT_SECRET` is needed.
 
-| Variable                   | App    | Description                                                                                                                                                                                                                   | Example               |
-| -------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `SIWE_JWT_SECRET`          | server | Secret for signing SIWE session JWTs (256-bit hex)                                                                                                                                                                            | `a1b2c3d4e5f6...`     |
-| `SIWE_JWT_SECRET_PREVIOUS` | server | Optional. Previous JWT secret during a 24h rotation grace window. `verifySessionToken()` tries the current secret then falls back to this one. Remove after JWT TTL.                                                          | `<prior secret>`      |
-| `SIWE_ALLOWED_DOMAINS`     | server | Optional comma-separated allowed domains for SIWE messages. Defaults to `CORS_ORIGIN`.                                                                                                                                        | `loar.fun,staging...` |
-| `SIWE_ALLOWED_CHAIN_IDS`   | server | Optional comma-separated chain IDs accepted in SIWE messages. Defaults to `11155111,1,31337` (Ethereum Sepolia, Ethereum Mainnet, Anvil). Base/Solana chain IDs would be added here when those planned future chains go live. | `11155111,1`          |
+| Variable                      | App    | Description                                                                                                                                                          | Example                                |
+| ----------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `SIWE_JWT_SECRET`             | server | Signs login session tokens (256-bit hex)                                                                                                                             | `a1b2c3d4e5f6...`                      |
+| `SIWE_JWT_SECRET_PREVIOUS`    | server | Optional. Previous JWT secret during a 24h rotation grace window. `verifySessionToken()` tries the current secret then falls back to this one. Remove after JWT TTL. | `<prior secret>`                       |
+| `RESEND_API_KEY`              | server | Sends email codes. Required in production for email sign-in                                                                                                          | `re_...`                               |
+| `RESEND_FROM_EMAIL`           | server | From address, on a domain verified in Resend                                                                                                                         | `noreply@loar.fun`                     |
+| `TWILIO_ACCOUNT_SID`          | server | Phone codes, through Twilio Verify. Without all three, phone sign-in is hidden                                                                                       | `AC...`                                |
+| `TWILIO_AUTH_TOKEN`           | server | Twilio auth token                                                                                                                                                    |                                        |
+| `TWILIO_VERIFY_SERVICE_SID`   | server | Twilio Verify service                                                                                                                                                | `VA...`                                |
+| `GOOGLE_OAUTH_CLIENT_ID`      | server | Checks Google sign-in tokens                                                                                                                                         | `12345-abc.apps.googleusercontent.com` |
+| `VITE_GOOGLE_OAUTH_CLIENT_ID` | web    | Same value. Without it the Google button is hidden                                                                                                                   |                                        |
+| `ADMIN_ADDRESSES`             | server | Comma-separated account IDs with admin access                                                                                                                        | `0x1234...,0xabcd...`                  |
 
 ### Firebase (Firestore — data storage only)
 
@@ -44,7 +47,7 @@ Firebase is used **only for Firestore** (data storage). No Firebase Auth, no Fir
 | `FIREBASE_SERVICE_ACCOUNT`      | server | Full JSON string of Firebase service account | `'{"type":"service_account",...}'` |
 | `FIREBASE_SERVICE_ACCOUNT_PATH` | server | Alternative: path to JSON file               | `./firebase-service-account.json`  |
 
-You need **either** `FIREBASE_SERVICE_ACCOUNT` (inline JSON) **or** `FIREBASE_SERVICE_ACCOUNT_PATH` (file path) for the server. Not both. In development, the server starts in degraded mode without Firebase credentials (in-memory nonces only).
+You need **either** `FIREBASE_SERVICE_ACCOUNT` (inline JSON) **or** `FIREBASE_SERVICE_ACCOUNT_PATH` (file path) for the server. Not both. In development, the server starts in degraded mode without Firebase credentials (sign-in codes in memory only).
 
 ### Server
 
@@ -56,33 +59,30 @@ You need **either** `FIREBASE_SERVICE_ACCOUNT` (inline JSON) **or** `FIREBASE_SE
 
 ### Web
 
-| Variable                        | Required | Description                                    | Default                  |
-| ------------------------------- | -------- | ---------------------------------------------- | ------------------------ |
-| `VITE_SERVER_URL`               | Yes      | Server API URL                                 | `http://localhost:3000`  |
-| `VITE_PONDER_URL`               | No       | Indexer GraphQL URL                            | `http://localhost:42069` |
-| `VITE_CHAIN_ENV`                | No       | Chain environment (`testnet` or `mainnet`)     | `testnet`                |
-| `VITE_CHAIN_ID`                 | No       | Default chain ID                               | `11155111`               |
-| `VITE_WALLETCONNECT_PROJECT_ID` | No       | WalletConnect project ID                       | —                        |
-| `VITE_TREASURY_ADDRESS`         | No       | Treasury address (for frontend payment UI)     | —                        |
-| `VITE_UNIVERSE_MANAGER`         | No       | UniverseManager contract address               | —                        |
-| `VITE_ADMIN_ADDRESSES`          | No       | Comma-separated admin wallet addresses         | —                        |
-| `VITE_STRIPE_PUBLISHABLE_KEY`   | No       | Stripe publishable key (enables card payments) | —                        |
+| Variable                      | Required | Description                                    | Default                 |
+| ----------------------------- | -------- | ---------------------------------------------- | ----------------------- |
+| `VITE_SERVER_URL`             | Yes      | Server API URL                                 | `http://localhost:3000` |
+| `VITE_ADMIN_ADDRESSES`        | No       | Account IDs shown the admin toolbar            | —                       |
+| `VITE_STRIPE_PUBLISHABLE_KEY` | No       | Stripe publishable key (enables card payments) | —                       |
 
 ### AI Services (Optional)
 
 Needed for AI-powered features (video generation, wiki creation, storyline generation, 3D, voice).
 
-| Variable             | App    | Description                                                                                   |
-| -------------------- | ------ | --------------------------------------------------------------------------------------------- |
-| `FAL_KEY`            | server | [Fal AI](https://fal.ai/) API key — image/video generation                                    |
-| `BYTEDANCE_API_KEY`  | server | ByteDance ModelArk API key — Seedance 2.0 video generation                                    |
-| `GOOGLE_API_KEY`     | server | [Google Gemini](https://ai.google.dev/) API key — wiki generation from video                  |
-| `OPENAI_API_KEY`     | server | [OpenAI](https://platform.openai.com/) API key — storyline generation                         |
-| `MESHY_API_KEY`      | server | [Meshy](https://www.meshy.ai/) API key — 3D model generation                                  |
-| `ELEVENLABS_API_KEY` | server | [ElevenLabs](https://elevenlabs.io/) API key — Pro Voice TTS and voice cloning                |
-| `DEEPGRAM_API_KEY`   | server | [Deepgram](https://console.deepgram.com/) API key — Standard Aura TTS and Nova STT / captions |
+| Variable             | App    | Description                                                                                                                                                                                    |
+| -------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FAL_KEY`            | server | [Fal AI](https://fal.ai/) API key — image/video generation                                                                                                                                     |
+| `BYTEDANCE_API_KEY`  | server | ByteDance ModelArk API key — Seedance 2.0 video generation                                                                                                                                     |
+| `GOOGLE_API_KEY`     | server | [Google Gemini](https://ai.google.dev/) API key — wiki generation from video                                                                                                                   |
+| `OPENAI_API_KEY`     | server | [OpenAI](https://platform.openai.com/) API key — storyline generation                                                                                                                          |
+| `MESHY_API_KEY`      | server | [Meshy](https://www.meshy.ai/) API key — 3D model generation                                                                                                                                   |
+| `ELEVENLABS_API_KEY` | server | [ElevenLabs](https://elevenlabs.io/) API key — Pro Voice TTS and voice cloning                                                                                                                 |
+| `DEEPGRAM_API_KEY`   | server | [Deepgram](https://console.deepgram.com/) API key — Standard Aura TTS, Nova STT / captions. Used only for jobs paid in credits (`CREDITS_ENABLED=true`); features are switched in `/admin/ops` |
+| `CARTESIA_API_KEY`   | server | [Cartesia](https://play.cartesia.ai/keys) API key — voices, for credit-paid jobs only                                                                                                          |
 
 The server starts without these keys but AI features will throw errors when called.
+
+Cartesia features are off until an admin turns them on in `/admin/ops` (one switch per feature, plus a master switch).
 
 ### Payments (Optional)
 
@@ -90,34 +90,6 @@ The server starts without these keys but AI features will throw errors when call
 | ----------------------- | ------ | -------------------------------------------------------------------- |
 | `STRIPE_SECRET_KEY`     | server | Stripe secret key — enables card payments for credit purchase        |
 | `STRIPE_WEBHOOK_SECRET` | server | Stripe webhook signing secret — verifies `/api/stripe/webhook` calls |
-| `TREASURY_ADDRESS`      | server | Ethereum address that receives ETH/$LOAR payments                    |
-| `LOAR_TOKEN_ADDRESS`    | server | $LOAR ERC-20 contract address for token payment verification         |
-
-### ERC-4337 Paymaster / Gas Sponsorship (Optional)
-
-Server-side gas sponsorship for sponsored meta-transactions (mint, vote, universe creation). Provider is resolved in order: Pimlico → Biconomy. Configure exactly **one** — when none are set, `/api/paymaster` returns 501 and sponsored actions silently fall back to user-paid gas. See [apps/server/src/routes/paymaster.ts](../apps/server/src/routes/paymaster.ts).
-
-| Variable                     | App    | Description                                                                                       |
-| ---------------------------- | ------ | ------------------------------------------------------------------------------------------------- |
-| `PIMLICO_API_KEY`            | server | Pimlico v2 bundler + paymaster RPC.                                                               |
-| `BICONOMY_API_KEY`           | server | Biconomy v2 bundler + paymaster RPC.                                                              |
-| `PAYMASTER_DAILY_LIMIT`      | server | Per-wallet sponsored operations per rolling 24h window. Default `50`.                             |
-| `PAYMASTER_DEFAULT_CHAIN_ID` | server | Fallback chain when a sponsorship request omits `chainId`. Default `11155111` (Ethereum Sepolia). |
-
-### Sepolia ETH drip (optional)
-
-New email wallets are Circle EOAs with a zero balance. `POST /api/faucet/sepolia` sends a small drip when the key below is set. Create for Fun still works without it (the universe is saved in the account). Do not commit the key.
-
-| Variable                           | App    | Description                                                                                                |
-| ---------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
-| `SEPOLIA_DRIP_PRIVATE_KEY`         | server | Hex private key of a dedicated Sepolia EOA that pays the drip. Unset disables the drip.                    |
-| `SEPOLIA_DRIP_AMOUNT_ETH`          | server | ETH per drip. Default `0.02`, clamped to `0.1`.                                                            |
-| `SEPOLIA_DRIP_MIN_BALANCE_ETH`     | server | Skip wallets that already hold this much. Default `0.005`.                                                 |
-| `SEPOLIA_DRIP_DAILY_CAP`           | server | Successful drips per UTC day. Default `50`.                                                                |
-| `SEPOLIA_DRIP_COOLDOWN_HOURS`      | server | Per-wallet cooldown. Default `24`.                                                                         |
-| `UNIVERSE_RECOVER_LOOKBACK_BLOCKS` | server | How far `universes.recoverMine` scans for confirmed-but-unsaved mints. Default `8000` (~1 day on Sepolia). |
-
-`VITE_LOAR_FAUCET_ADDRESS` is optional and public. When unset, `/faucet` hides $LOAR claims with a short note instead of asking visitors to set the variable. The Sepolia ETH section is always shown.
 
 ### CSAM / Hash-Matching Moderation
 
@@ -142,6 +114,14 @@ Admin-only per-provider cost attribution with gross-margin gauges, daily platfor
 | `COST_DAILY_PLATFORM_CAP_USD` | server | Hard daily platform cost cap. When reached, every paid provider call fails with `CostCapExceededError` until rollover. |
 | `COST_CONTROLS_CACHE_MS`      | server | Admin-facing controls cache TTL. Admin mutations invalidate immediately. Default `30000`.                              |
 
+### AI Showrunner (Optional)
+
+Finds plot holes in a universe's canon, writes episode scripts, and checks finished shots, inside Script to Episode. Also lets viewers talk to characters and branch the story at `/story/:universeId`, and serves NPC dialogue and quests through the [Universe API](universe-api.md#npc-dialogue-and-quests). Runs on Nebius Token Factory with the platform's key. Off by default: set the key, then turn on "AI showrunner" at `/admin/ops`. Turning it off stops every call to Nebius within about 60 seconds; Script to Episode keeps working without it.
+
+| Variable         | App    | Description                                                             |
+| ---------------- | ------ | ----------------------------------------------------------------------- |
+| `NEBIUS_API_KEY` | server | Nebius Token Factory API key. The admin switch does nothing without it. |
+
 ### VLM Subsystem (Optional)
 
 Gemini-backed media-understanding pipeline (moderation, canon checks, multimodal search). See [docs/prd-vlm-subsystem.md](prd-vlm-subsystem.md). Requires `GOOGLE_API_KEY`.
@@ -161,7 +141,7 @@ Gemini-backed media-understanding pipeline (moderation, canon checks, multimodal
 | `VLM_CONTINUOUS_FILM`           | server | Phase 7 autoplay loop — enable on **ONE replica only**.                                    |
 | `VLM_AUTOPLAY_MAX_PER_DAY`      | server | Autoplay advancements per universe per day. Default `10`.                                  |
 | `VLM_AUTOPLAY_BUDGET_USD`       | server | Per-universe autoplay daily USD cap. Default `20`.                                         |
-| `VLM_AUTOPLAY_REQUIRE_VOTE`     | server | Require on-chain canon vote before advancing autoplay state. Default `true`.               |
+| `VLM_AUTOPLAY_REQUIRE_VOTE`     | server | Require a canon vote before advancing autoplay state. Default `true`.                      |
 
 ### Webhooks (Optional)
 
@@ -232,39 +212,25 @@ When `REDIS_URL` is not set, the server uses an in-memory rate limiter (suitable
 | `ABUSE_DETECT_DAILY_THRESHOLD` | server | Spend rows in 24h that trigger a flag. Default `100`.                                                                       |
 | `ABUSE_DETECT_INTERVAL_MS`     | server | How often the scan runs. Default `1800000` (30 min).                                                                        |
 | `ABUSE_DETECT_SCAN_LIMIT`      | server | Most-recent `userCredits` docs to inspect each tick. Default `500`.                                                         |
-| `ABUSE_DETECT_COOLDOWN_MS`     | server | Cooldown window that suppresses re-flagging the same wallet. Default `21600000` (6 hours).                                  |
+| `ABUSE_DETECT_COOLDOWN_MS`     | server | Cooldown window that suppresses re-flagging the same account. Default `21600000` (6 hours).                                 |
 
 The `/metrics` endpoint emits Prometheus exposition-format text and is intended to be scraped every 15–60s. It bypasses the global rate limit. In addition to the default Node process metrics (prefix `loar_`), the server exports counters for HTTP requests, AI generations, storage uploads, credits transactions, and auth events, plus live gauges for queue depth and circuit breaker state.
 
-### Blockchain
-
-| Variable           | App     | Required | Description                                                      |
-| ------------------ | ------- | -------- | ---------------------------------------------------------------- |
-| `PRIVATE_KEY`      | server  | No       | Wallet private key for Synapse/Filecoin uploads (no `0x` prefix) |
-| `PONDER_RPC_URL_2` | indexer | Yes      | Sepolia RPC URL (Alchemy recommended)                            |
-
 ### Decentralized Storage (Optional)
 
-| Variable                    | App    | Description                                                         |
-| --------------------------- | ------ | ------------------------------------------------------------------- |
-| `FIREBASE_STORAGE_BUCKET`   | server | Firebase Storage bucket name (for file uploads)                     |
-| `PINATA_JWT`                | server | Pinata API JWT (IPFS pinning — primary hot storage)                 |
-| `PINATA_GATEWAY_URL`        | server | Pinata gateway URL for content retrieval                            |
-| `PINATA_GATEWAY_TOKEN`      | server | Access token for dedicated `*.mypinata.cloud` gateways (optional)   |
-| `VITE_PINATA_GATEWAY_URL`   | web    | Client-side gateway URL (mirrors `PINATA_GATEWAY_URL`)              |
-| `LIGHTHOUSE_API_KEY`        | server | Lighthouse API key (Filecoin/IPFS permanent storage + token-gating) |
-| `STORAGE_PROVIDER_PRIORITY` | server | Comma-separated priority order (e.g. `pinata,lighthouse,firebase`)  |
-
-### Contracts / Foundry (Optional)
-
-| Variable             | App       | Description                                 |
-| -------------------- | --------- | ------------------------------------------- |
-| `RPC_11155111`       | contracts | Sepolia RPC URL for deployments             |
-| `VERIFICATION_KEY_1` | contracts | Etherscan API key for contract verification |
+| Variable                    | App    | Description                                                        |
+| --------------------------- | ------ | ------------------------------------------------------------------ |
+| `FIREBASE_STORAGE_BUCKET`   | server | Firebase Storage bucket name (for file uploads)                    |
+| `PINATA_JWT`                | server | Pinata API JWT (IPFS pinning — primary hot storage)                |
+| `PINATA_GATEWAY_URL`        | server | Pinata gateway URL for content retrieval                           |
+| `PINATA_GATEWAY_TOKEN`      | server | Access token for dedicated `*.mypinata.cloud` gateways (optional)  |
+| `VITE_PINATA_GATEWAY_URL`   | web    | Client-side gateway URL (mirrors `PINATA_GATEWAY_URL`)             |
+| `LIGHTHOUSE_API_KEY`        | server | Lighthouse API key (Filecoin/IPFS permanent storage)               |
+| `STORAGE_PROVIDER_PRIORITY` | server | Comma-separated priority order (e.g. `pinata,lighthouse,firebase`) |
 
 ## Minimal `.env` for Development
 
-To run the web app and server without AI or blockchain features:
+To run the web app and server without AI features:
 
 ```env
 # Authentication
@@ -278,7 +244,7 @@ CORS_ORIGIN=http://localhost:3001
 VITE_SERVER_URL=http://localhost:3000
 ```
 
-The server will start in degraded mode (in-memory nonces, no Firestore persistence). This is fine for local development.
+The server will start in degraded mode (sign-in codes in memory, nothing saved). This is fine for local development.
 
 ## Getting Firebase Credentials
 

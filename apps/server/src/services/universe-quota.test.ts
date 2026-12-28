@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/firebase', () => ({ db: null }));
-vi.mock('../lib/circle-solana', () => ({ getUserSolanaWallet: async () => null }));
 
 import {
   computeAllowance,
@@ -91,8 +90,8 @@ describe('freeUniverseLimit', () => {
 });
 
 describe('creatorIdsFor', () => {
-  it('covers the raw uid, the lowercased address and extra wallets, without duplicates', () => {
-    expect(creatorIdsFor('0xAbC', ['So1anaWa11et'])).toEqual(['0xAbC', '0xabc', 'So1anaWa11et']);
+  it('covers the raw and lowercased uid, without duplicates', () => {
+    expect(creatorIdsFor('0xAbC')).toEqual(['0xAbC', '0xabc']);
     expect(creatorIdsFor('0xabc')).toEqual(['0xabc']);
   });
 });

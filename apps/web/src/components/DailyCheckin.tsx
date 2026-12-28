@@ -1,8 +1,8 @@
 /**
- * DailyCheckin — Daily streak widget with escalating $LOAR rewards.
+ * DailyCheckin — Daily streak widget with escalating credits rewards.
  *
  * Dopamine loop: check in every day to keep your streak alive and
- * earn progressively larger $LOAR token rewards. Day 7 pays 150 $LOAR.
+ * earn progressively larger credit rewards. Day 7 pays 150 credits.
  * Missing a day resets the streak to Day 1.
  */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -37,11 +37,11 @@ export function DailyCheckin() {
     mutationFn: () => trpcClient.quests.dailyCheckin.mutate(),
     onSuccess: (data) => {
       setClaimed(true);
-      toast.success(`+${data.reward} $LOAR claimed! Day ${data.currentStreak} streak!`, {
+      toast.success(`+${data.reward} credits claimed! Day ${data.currentStreak} streak!`, {
         description:
           data.currentStreak >= 7
             ? 'MAX STREAK! Keep going for bonus rewards!'
-            : `Next check-in tomorrow for +${DAY_REWARDS[Math.min(data.dayIndex + 1, 6)]} $LOAR`,
+            : `Next check-in tomorrow for +${DAY_REWARDS[Math.min(data.dayIndex + 1, 6)]} credits`,
         duration: 4000,
       });
       queryClient.invalidateQueries({ queryKey: ['checkinStatus'] });
@@ -96,7 +96,7 @@ export function DailyCheckin() {
             <p className="text-xs text-muted-foreground mt-0.5">
               {alreadyClaimed
                 ? 'Come back tomorrow to continue your streak!'
-                : `Check in to earn +${s.nextReward} $LOAR`}
+                : `Check in to earn +${s.nextReward} credits`}
             </p>
           </div>
           <div className="text-right">
@@ -176,7 +176,7 @@ export function DailyCheckin() {
             className="w-full py-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold transition-all active:scale-95 disabled:opacity-50 relative overflow-hidden"
           >
             <span className="relative z-10">
-              {checkinMutation.isPending ? 'Claiming...' : `Claim +${s.nextReward} $LOAR`}
+              {checkinMutation.isPending ? 'Claiming...' : `Claim +${s.nextReward} credits`}
             </span>
             {!checkinMutation.isPending && (
               <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-[shimmer_2s_infinite]" />

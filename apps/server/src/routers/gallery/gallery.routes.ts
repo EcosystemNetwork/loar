@@ -9,7 +9,7 @@ import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 import { getExcludedUniverseIds } from '../universes/universes.handlers';
 import { approvedContent } from '../../services/showcase';
 
@@ -705,7 +705,7 @@ export const galleryRouter = router({
     .mutation(async ({ input, ctx }) => {
       const address = ctx.user.address;
       if (!address) {
-        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Wallet address required' });
+        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Sign in to continue' });
       }
 
       const isAdmin = await isUniverseAdmin(input.universeId, address);

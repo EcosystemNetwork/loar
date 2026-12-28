@@ -35,11 +35,5 @@ credit-loss-scan-*.json
 .gitnexus/
 docs/
 apps/mobile/
-apps/contracts/src/
-apps/contracts/out/
-apps/contracts/cache/
-apps/contracts/lib/
-apps/contracts/test/
-apps/contracts/script/
 coverage
 .DS_Store

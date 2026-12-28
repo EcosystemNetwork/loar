@@ -19,9 +19,6 @@
 
 - [ ] apps/web
 - [ ] apps/server
-- [ ] apps/indexer
-- [ ] apps/contracts
-- [ ] packages/abis
 - [ ] Root config / CI
 
 ## Testing

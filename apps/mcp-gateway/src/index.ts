@@ -3,7 +3,7 @@
  * LOAR MCP Gateway — hosted connector at mcp.loar.fun.
  *
  * Paste https://mcp.loar.fun/mcp into Claude, Cursor, or ChatGPT. The client
- * discovers OAuth metadata, signs in with the wallet in the browser, and
+ * discovers OAuth metadata, signs in to LOAR in the browser, and
  * calls tools over streamable HTTP. /sse remains for older clients.
  *
  * See docs/mcp-hosted-sse-deploy.md.

@@ -34,8 +34,6 @@ labels: bug
 
 - [ ] Web (apps/web)
 - [ ] Server (apps/server)
-- [ ] Indexer (apps/indexer)
-- [ ] Contracts (apps/contracts)
 
 ## Screenshots / Logs
 

@@ -3,7 +3,7 @@
  *
  * Verifies:
  * - Sandbox page loads with heading
- * - Unauthenticated users see wallet connect prompt
+ * - Unauthenticated users see a sign-in prompt
  * - Authenticated users see creation interface
  * - Prompt textarea is present
  * - Image ratio selector is present
@@ -42,10 +42,10 @@ test.describe('Sandbox — Page Load', () => {
 });
 
 test.describe('Sandbox — Unauthenticated', () => {
-  test('shows wallet connect prompt', async ({ page }) => {
+  test('shows a sign-in prompt', async ({ page }) => {
     await page.goto('/sandbox');
     await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toContainText(/connect.*wallet|sign in|wallet/i);
+    await expect(page.locator('body')).toContainText(/sign in/i);
   });
 });
 

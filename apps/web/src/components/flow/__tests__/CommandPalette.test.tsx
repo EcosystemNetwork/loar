@@ -54,11 +54,9 @@ describe('editor commands', () => {
     expect(filterCommands(commands, 'music nope')).toEqual([]);
   });
 
-  it('only lists on-chain pages for universes that have them', () => {
-    const labels = (o: { hasAddress: boolean; isOnChain: boolean }) =>
-      buildPageCommands('fun_1', o).map((c) => c.label);
-    expect(labels({ hasAddress: false, isOnChain: false })).not.toContain('Treasury');
-    expect(labels({ hasAddress: true, isOnChain: false })).not.toContain('Governance');
-    expect(labels({ hasAddress: true, isOnChain: true })).toContain('Governance');
+  it('has no links to pages that were removed with crypto', () => {
+    const hrefs = buildPageCommands('fun_1').map((c) => c.href ?? '');
+    expect(hrefs.some((h) => /governance|bounties/.test(h))).toBe(false);
+    expect(hrefs).toContain('/treasury/fun_1');
   });
 });

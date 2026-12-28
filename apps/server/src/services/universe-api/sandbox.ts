@@ -7,8 +7,7 @@
  *     sample models, so engine import code can be tested end to end.
  *   - Submissions are reviewed instantly: approved, or rejected when the title
  *     contains "reject". Canon never changes.
- *   - License offers are simulated: any well-formed txHash is accepted and no
- *     chain is checked. Nothing is ever paid. Royalty reports likewise.
+ *   - License offers are free, like real ones.
  *   - Uploads are checked and hashed but not stored.
  *   - Webhooks work as normal, so receivers can be tested with real deliveries.
  *
@@ -32,14 +31,7 @@ import {
 } from './access';
 import { UniverseApiError } from './errors';
 import { grantView } from './grants';
-import {
-  dealView,
-  offerView,
-  royaltyView,
-  validateRoyaltyReport,
-  type OfferView,
-  type RoyaltyReportInput,
-} from './licensing';
+import { dealView, offerView, royaltyView, type OfferView } from './licensing';
 import { buildManifest, toManifestEntity, isEntityVisible } from './manifest';
 import {
   MAX_INLINE_BYTES,
@@ -234,7 +226,7 @@ const OFFER_DOCS: Array<{ id: string; data: Record<string, unknown> }> = [
     data: {
       universeId: SANDBOX_UNIVERSE_ID,
       title: 'Evaluation license (free, sandbox)',
-      description: 'Free 30-day license. Buy it with no txHash.',
+      description: 'Free 30-day license.',
       dealType: 'LICENSE',
       priceWei: '0',
       durationDays: 30,
@@ -252,9 +244,9 @@ const OFFER_DOCS: Array<{ id: string; data: Record<string, unknown> }> = [
       universeId: SANDBOX_UNIVERSE_ID,
       title: 'Indie commercial license (simulated, sandbox)',
       description:
-        'Simulated paid license with a 5% royalty, for testing purchase and royalty code. Do not pay: send any well-formed txHash.',
+        'Free license whose terms allow commercial use with a 5% royalty, for testing how your code reads terms.',
       dealType: 'LICENSE',
-      priceWei: '10000000000000000',
+      priceWei: '0',
       durationDays: 365,
       terms: {
         ...SANDBOX_GRANT_TERMS,
@@ -529,16 +521,9 @@ export async function sandboxWithdraw(user: Caller, submissionId: string) {
 
 // ── Licenses and royalties ────────────────────────────────────────────
 
-export async function sandboxBuyLicense(user: Caller, input: { offerId: string; txHash?: string }) {
+export async function sandboxBuyLicense(user: Caller, input: { offerId: string }) {
   const offer = OFFER_DOCS.find((o) => o.id === input.offerId);
   if (!offer) throw new UniverseApiError('NOT_FOUND', 'Offer not found');
-  const priced = String(offer.data.priceWei) !== '0';
-  if (priced && !input.txHash) {
-    throw new UniverseApiError(
-      'BAD_REQUEST',
-      'This offer has a price: send a txHash. In the sandbox any well-formed 0x… hash works; do not pay.'
-    );
-  }
   const now = new Date();
   const days = offer.data.durationDays as number | null;
   const doc = {
@@ -546,8 +531,8 @@ export async function sandboxBuyLicense(user: Caller, input: { offerId: string; 
     offerId: offer.id,
     buyerUid: callerId(user),
     dealType: offer.data.dealType,
-    pricePaid: priced ? String(offer.data.priceWei) : '0',
-    txHash: input.txHash ?? null,
+    pricePaid: '0',
+    txHash: null,
     terms: offer.data.terms,
     startTime: now,
     endTime: days ? new Date(now.getTime() + days * DAY_MS) : null,
@@ -569,39 +554,132 @@ export async function sandboxListLicenses(user: Caller) {
     .sort((a, b) => (b.startTime ?? '').localeCompare(a.startTime ?? ''));
 }
 
-export async function sandboxReportRoyalty(args: {
-  licensee: Caller;
-  basis: string;
-  royaltyBps: number;
-  input: RoyaltyReportInput;
-}) {
-  validateRoyaltyReport(args.input);
-  const now = new Date();
-  const doc = {
-    universeId: SANDBOX_UNIVERSE_ID,
-    licensee: callerId(args.licensee),
-    basis: args.basis,
-    royaltyBps: args.royaltyBps,
-    periodStart: new Date(args.input.periodStart),
-    periodEnd: new Date(args.input.periodEnd),
-    grossRevenue: args.input.grossRevenue,
-    currency: args.input.currency,
-    amountWei: args.input.amountWei,
-    txHash: args.input.txHash,
-    notes: args.input.notes ?? null,
-    simulated: true,
-    createdAt: now,
-    expiresAt: expiry(now),
-  };
-  const ref = await royaltiesCol().add(doc);
-  const report = royaltyView(ref.id, doc);
-  emitUniverseEvent(SANDBOX_UNIVERSE_ID, 'royalty.reported', report, report.licensee);
-  return report;
-}
-
 export async function sandboxListRoyalties(user: Caller) {
   const snap = await royaltiesCol().where('licensee', '==', callerId(user)).limit(200).get();
   return snap.docs
     .map((d) => royaltyView(d.id, d.data()))
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+}
+
+// ── NPCs ──────────────────────────────────────────────────────────────
+
+const SANDBOX_POINT = { id: 'start', title: 'Before the first episode' };
+
+function sandboxPerson(characterId: string) {
+  const found = SANDBOX_ENTITIES.find((e) => e.id === characterId && e.data.kind === 'person');
+  if (!found) {
+    throw new UniverseApiError('NOT_FOUND', 'Character not found', 'ENTITY_NOT_FOUND');
+  }
+  return { id: found.id, name: String(found.data.name) };
+}
+
+export function sandboxStoryPoints() {
+  return [SANDBOX_POINT];
+}
+
+export function sandboxNpcs() {
+  return SANDBOX_ENTITIES.filter((e) => e.data.kind === 'person').map((e) => sandboxPerson(e.id));
+}
+
+export function sandboxNpcStatus(characterId: string) {
+  return {
+    character: sandboxPerson(characterId),
+    ready: true,
+    blockers: [],
+    voice: null,
+    greeting: null,
+    storyPoints: sandboxStoryPoints(),
+  };
+}
+
+/** Fixed lines, so an integration can be built without an AI call. */
+export function sandboxDialogue(input: {
+  characterId: string;
+  playerId?: string;
+  suggestions?: number;
+  actions?: Array<{ name: string; args?: Array<{ name: string; options?: string[] }> }>;
+}) {
+  // Always the first action offered, so a game can test its side of it.
+  const offered = input.actions?.[0];
+  return {
+    action: offered
+      ? {
+          name: offered.name,
+          args: (offered.args ?? []).map((a) => ({
+            name: a.name,
+            value: a.options?.[0] ?? 'example',
+          })),
+        }
+      : null,
+    suggestions: ['Who are you?', 'What happens at dusk?', 'I need work.', 'Goodbye.'].slice(
+      0,
+      input.suggestions ?? 0
+    ),
+    trust: input.playerId ? 50 : null,
+    reply: 'Dusk comes early here. Stay close to the lanterns and we will get along.',
+    mood: 'neutral' as const,
+    character: sandboxPerson(input.characterId),
+    storyPoint: SANDBOX_POINT,
+  };
+}
+
+export function sandboxBarks(characterId: string) {
+  return {
+    character: sandboxPerson(characterId),
+    storyPoint: SANDBOX_POINT,
+    lines: [
+      { text: 'Mind the lanterns.', mood: 'neutral' as const },
+      { text: 'Dusk already?', mood: 'surprised' as const },
+      { text: 'Quiet road today. I like it.', mood: 'happy' as const },
+    ],
+  };
+}
+
+export function sandboxScene(characterIds: string[]) {
+  const people = characterIds.map(sandboxPerson);
+  return {
+    storyPoint: SANDBOX_POINT,
+    lines: ['Did you hear that?', 'Only the wind.', 'The wind does not carry a lantern.'].map(
+      (text, i) => ({ character: people[i % people.length], text, mood: 'neutral' as const })
+    ),
+  };
+}
+
+/** The sandbox remembers nobody. */
+export function sandboxPlayer({
+  characterId,
+  playerId,
+}: {
+  characterId: string;
+  playerId: string;
+}) {
+  sandboxPerson(characterId);
+  return { playerId, trust: 50, facts: [], lines: 0, updatedAt: null };
+}
+
+export function sandboxQuests(characterId: string) {
+  const giver = sandboxPerson(characterId);
+  return {
+    giver,
+    storyPoint: SANDBOX_POINT,
+    quests: [
+      {
+        title: 'Before the Dusk',
+        summary: `Find ${giver.name} again before the lanterns go out.`,
+        offerLine: 'Walk the road, then come back and tell me what you saw.',
+        completeLine: 'Still in one piece. Good.',
+        reward: 'Safe passage',
+        objectives: [
+          {
+            type: 'talk' as const,
+            description: `Return to ${giver.name}`,
+            target: giver,
+            count: 1,
+          },
+        ],
+        canonBasis: [String(SANDBOX_ENTITIES.find((e) => e.id === characterId)!.data.description)],
+      },
+    ],
+    rejected: 0,
+  };
 }

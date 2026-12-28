@@ -57,7 +57,6 @@ import {
   listDeals,
   listOffers,
   listRoyaltyReports,
-  reportRoyalty,
   updateOffer,
 } from '../../services/universe-api/licensing';
 import {
@@ -90,11 +89,42 @@ import {
   sandboxListSubmissions,
   sandboxManifest,
   sandboxOffers,
-  sandboxReportRoyalty,
   sandboxRequestAccess,
   sandboxSubmit,
   sandboxWithdraw,
+  sandboxBarks,
+  sandboxDialogue,
+  sandboxPlayer,
+  sandboxScene,
+  sandboxNpcs,
+  sandboxNpcStatus,
+  sandboxQuests,
+  sandboxStoryPoints,
 } from '../../services/universe-api/sandbox';
+
+import { isShowrunnerEnabled } from '../../services/platformConfig';
+import {
+  barksFrom,
+  countNpcCall,
+  forgetPlayer,
+  isStockVoice,
+  loadCanon,
+  npcSettingsOf,
+  questsFrom,
+  recallPlayer,
+  rememberPlayer,
+  sceneBetween,
+  storyPoints,
+  talkTo,
+  useQuota,
+  voiceOf,
+  voiceSchema,
+  type CharacterLine,
+} from '../../services/showrunner';
+
+import { getTtsModelById } from '../../services/tts-models';
+import { clipInput, hear } from '../../services/voice-listen';
+import { ttsRouter } from '../generation/tts.routes';
 
 const creatorKinds = CREATOR_KINDS as unknown as [EntityKind, ...EntityKind[]];
 const allKinds = ENTITY_KINDS as unknown as [EntityKind, ...EntityKind[]];
@@ -170,6 +200,157 @@ function viewerFor(
     seesAll: canManage && hasScope(user.apiKeyPermissions, 'universes.manage'),
   };
 }
+
+export interface NpcStatus {
+  character: { id: string; name: string };
+  ready: boolean;
+  blockers: Awaited<ReturnType<typeof npcBlockers>>;
+  voice: { modelId: string; voiceId: string } | null;
+  greeting: string | null;
+  storyPoints: Array<{ id: string; title: string }>;
+}
+
+export interface SpokenLine extends CharacterLine {
+  audio: { contentType: string; base64: string } | null;
+  audioError: string | null;
+}
+
+const characterId = z.string().min(1).max(200);
+const playerId = z
+  .string()
+  .min(1)
+  .max(128)
+  .describe('Your own id for this player and save game. Not a name or an email address.');
+
+const sceneInput = {
+  universeId,
+  storyPoint: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe('From GET /story-points. The character knows nothing later. Default: the latest.'),
+  situation: z
+    .string()
+    .max(1000)
+    .optional()
+    .describe('What has happened in your game that this character knows about'),
+  language: z
+    .string()
+    .regex(/^[\p{L}\p{M}\d ()-]{2,40}$/u, 'A language, such as "French" or "pt-BR"')
+    .optional()
+    .describe(
+      'Language to speak, such as `French` or `pt-BR`. Default: the language of the canon.'
+    ),
+};
+const npcInput = { ...sceneInput, characterId };
+
+const actionName = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/, 'Letters, digits and _');
+const npcActions = z
+  .array(
+    z.object({
+      name: actionName,
+      description: z.string().min(1).max(300).describe('What it does, and when it is right'),
+      args: z
+        .array(
+          z.object({
+            name: actionName,
+            description: z.string().max(200).optional(),
+            options: z
+              .array(z.string().min(1).max(100))
+              .min(1)
+              .max(50)
+              .optional()
+              .describe('The only values allowed, such as the items they carry'),
+          })
+        )
+        .max(5)
+        .optional(),
+    })
+  )
+  .max(12);
+
+/**
+ * What stops this caller from using a universe's characters as NPCs. A talking
+ * character is the owner's IP, like a model or audio, so the same rule applies:
+ * asset access, with the usage terms accepted. The team also picks which
+ * characters games may use at all.
+ */
+async function npcBlockers(r: ResolvedUniverse, user: Caller, enabled: boolean) {
+  const blockers: Array<{
+    reason: 'NPC_UNAVAILABLE' | 'NPC_NOT_OFFERED' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED';
+    message: string;
+  }> = [];
+  if (!(await isShowrunnerEnabled())) {
+    blockers.push({
+      reason: 'NPC_UNAVAILABLE',
+      message: 'NPC dialogue and quests are not enabled on this server',
+    });
+  }
+  if (!enabled) {
+    blockers.push({
+      reason: 'NPC_NOT_OFFERED',
+      message: "The universe's team has not turned this character on for games",
+    });
+  }
+  if (!r.access.canReadAssets) {
+    blockers.push({
+      reason: 'NO_ASSET_ACCESS',
+      message: 'Request access from the owner, or buy a license, to use these characters',
+    });
+  } else if ((await licenseFor(r, user)).assetsWithheld) {
+    blockers.push({
+      reason: 'TERMS_NOT_ACCEPTED',
+      message: "Accept this universe's usage terms to use its characters",
+    });
+  }
+  return blockers;
+}
+
+/** A person this universe shows, or NOT_FOUND. */
+function npcCharacter(canon: Awaited<ReturnType<typeof loadCanon>>, characterId: string) {
+  const character = canon.sources.find((c) => c.refId === characterId && c.entityKind === 'person');
+  if (!character) {
+    throw new UniverseApiError('NOT_FOUND', 'Character not found', 'ENTITY_NOT_FOUND');
+  }
+  return character;
+}
+
+/** Canon for an NPC call, once the caller may use every character in it. */
+async function npcCanon(id: string, characterIds: string[], user: Caller) {
+  const r = await resolveUniverseAccess(id, user);
+  const canon = await loadCanon(r.id);
+  characterIds.forEach((c) => npcCharacter(canon, c));
+  const enabled = (await npcSettingsOf(characterIds)).every((s) => s.enabled);
+  const [blocker] = await npcBlockers(r, user, enabled);
+  if (blocker) {
+    throw new UniverseApiError(
+      blocker.reason === 'NPC_UNAVAILABLE' ? 'PRECONDITION_FAILED' : 'FORBIDDEN',
+      blocker.message,
+      blocker.reason
+    );
+  }
+  return {
+    canon,
+    playerKey: (characterId: string, playerId: string) => ({
+      uid: user.uid,
+      universeId: r.id,
+      characterId,
+      playerId,
+    }),
+    count: () => countNpcCall(r.id, characterIds, user.uid),
+  };
+}
+
+/** Whose memory a developer may read or change: their own players' only. */
+async function npcPlayerKey(
+  input: { universeId: string; characterId: string; playerId: string },
+  user: Caller
+) {
+  const r = await resolveUniverseAccess(input.universeId, user);
+  return { ...input, universeId: r.id, uid: user.uid };
+}
+const npcPlayerInput = z.object({ universeId, characterId, playerId });
 
 const readProcedure = protectedProcedure.use(requirePermission('universes.read'));
 const submitProcedure = protectedProcedure.use(requirePermission('universes.submit'));
@@ -286,6 +467,301 @@ export const universeApiRouter = router({
               }
             : null,
       };
+    })
+  ),
+
+  /** Moments a character can be placed at, in story order. */
+  storyPoints: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>
+    run(async () => {
+      if (isSandbox(input.universeId)) return sandboxStoryPoints();
+      const r = await resolveUniverseAccess(input.universeId, asCaller(ctx.user));
+      return storyPoints(await loadCanon(r.id));
+    })
+  ),
+
+  /** Characters the universe's team offers to games. */
+  npcs: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>
+    run(async () => {
+      if (isSandbox(input.universeId)) return sandboxNpcs();
+      const r = await resolveUniverseAccess(input.universeId, asCaller(ctx.user));
+      const people = (await loadCanon(r.id)).sources.filter((s) => s.entityKind === 'person');
+      const settings = await npcSettingsOf(people.map((p) => p.refId));
+      return people
+        .filter((_, i) => settings[i].enabled)
+        .map((p) => ({ id: p.refId, name: p.title }));
+    })
+  ),
+
+  /** Can this caller put this character in a game, and if not, what is missing? */
+  npcStatus: readProcedure
+    .input(z.object({ universeId, characterId: npcInput.characterId }))
+    .query(({ ctx, input }) =>
+      run(async (): Promise<NpcStatus> => {
+        if (isSandbox(input.universeId)) return sandboxNpcStatus(input.characterId);
+        const user = asCaller(ctx.user);
+        const r = await resolveUniverseAccess(input.universeId, user);
+        const canon = await loadCanon(r.id);
+        const character = npcCharacter(canon, input.characterId);
+        const [{ enabled, greeting }] = await npcSettingsOf([character.refId]);
+        const blockers = await npcBlockers(r, user, enabled);
+        return {
+          character: { id: character.refId, name: character.title },
+          ready: blockers.length === 0,
+          blockers,
+          voice: await voiceOf(character.refId),
+          greeting: greeting || null,
+          storyPoints: storyPoints(canon),
+        };
+      })
+    ),
+
+  /** One line of NPC dialogue. Stateless: send the conversation back each time. */
+  npcDialogue: readProcedure
+    .input(
+      z.object({
+        ...npcInput,
+        message: z
+          .string()
+          .trim()
+          .min(1)
+          .max(1000)
+          .optional()
+          .describe(
+            "What the player says. Leave it out to have the character speak first: the team's greeting, or one written on the spot."
+          ),
+        history: z
+          .array(z.object({ who: z.enum(['visitor', 'character']), text: z.string().max(1500) }))
+          .max(30)
+          .optional()
+          .describe('Earlier lines, oldest first. The player is `visitor`.'),
+        speak: z
+          .boolean()
+          .optional()
+          .describe('Also return MP3 audio. Uses your own voice provider key or your credits.'),
+        voice: voiceSchema
+          .optional()
+          .describe("A stock voice to speak with. Default: the one the universe's team picked."),
+        playerId: playerId
+          .optional()
+          .describe(
+            'Your own id for this player and save game, not a name or an email address. The character then remembers them and trusts them more or less over time.'
+          ),
+        actions: npcActions
+          .optional()
+          .describe('What the character can do in your game now. They may choose one.'),
+        suggestions: z
+          .number()
+          .int()
+          .min(1)
+          .max(4)
+          .optional()
+          .describe('Also suggest this many things the player could say next'),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      run(async (): Promise<SpokenLine> => {
+        if (input.voice && !isStockVoice(input.voice)) {
+          throw new UniverseApiError('BAD_REQUEST', 'Unknown voice');
+        }
+        if (isSandbox(input.universeId)) {
+          return {
+            ...sandboxDialogue(input),
+            audio: null,
+            audioError: input.speak ? 'The sandbox has no audio' : null,
+          };
+        }
+        const npc = await npcCanon(input.universeId, [input.characterId], asCaller(ctx.user));
+        await useQuota(ctx.user.uid, 'npc');
+        const line = await talkTo({
+          canon: npc.canon,
+          characterId: input.characterId,
+          at: input.storyPoint,
+          situation: input.situation,
+          language: input.language,
+          message: input.message,
+          history: input.history ?? [],
+          actions: input.actions,
+          suggestions: input.suggestions,
+          player: input.playerId ? npc.playerKey(input.characterId, input.playerId) : undefined,
+          userId: ctx.user.uid,
+        });
+        await npc.count();
+        if (!input.speak) return { ...line, audio: null, audioError: null };
+        // The line is already written, so a voice problem must not lose it.
+        try {
+          const voice = input.voice ?? (await voiceOf(input.characterId));
+          if (!voice) throw new Error('This character has no voice. Pass `voice`.');
+          // The normal endpoint, so its scope, key and credit rules apply.
+          const spoken = await ttsRouter.createCaller(ctx).synthesize({
+            ...voice,
+            text: line.reply,
+            instructions:
+              line.mood !== 'neutral' && getTtsModelById(voice.modelId)?.supportsStyleSteer
+                ? `Sound ${line.mood}.`
+                : undefined,
+            format: 'mp3',
+            persist: false,
+          });
+          return {
+            ...line,
+            audio: { contentType: spoken.contentType, base64: spoken.audioBase64 ?? '' },
+            audioError: null,
+          };
+        } catch (err) {
+          return { ...line, audio: null, audioError: (err as Error).message };
+        }
+      })
+    ),
+
+  /**
+   * What a player said into their microphone. Reads nothing from the universe and
+   * the caller pays for it, so it needs no asset access.
+   */
+  npcHear: readProcedure
+    .use(requirePermission('generation.audio'))
+    .input(
+      z.object({
+        universeId,
+        audioBase64: clipInput.audioBase64.describe('One recording, up to 1 MB: about a minute'),
+        mimeType: clipInput.mimeType.describe('Its type, e.g. `audio/webm` or `audio/mp4`'),
+        modelId: clipInput.modelId.describe(
+          'Speech-to-text model. Default: the fastest one your keys or credits cover.'
+        ),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      run(async (): Promise<{ text: string }> => {
+        if (isSandbox(input.universeId)) return { text: 'Hello there.' };
+        await useQuota(ctx.user.uid, 'hear');
+        const { text } = await hear({
+          userId: ctx.user.uid,
+          audio: Buffer.from(input.audioBase64, 'base64'),
+          mimeType: input.mimeType,
+          modelId: input.modelId,
+        });
+        return { text };
+      })
+    ),
+
+  /** Quests a character would give, tied to real entities and quoted canon. */
+  npcQuests: readProcedure
+    .input(z.object({ ...npcInput, count: z.number().int().min(1).max(5).optional() }))
+    .mutation(({ ctx, input }) =>
+      run(async () => {
+        if (isSandbox(input.universeId)) return sandboxQuests(input.characterId);
+        const npc = await npcCanon(input.universeId, [input.characterId], asCaller(ctx.user));
+        await useQuota(ctx.user.uid, 'quests');
+        const quests = await questsFrom({
+          canon: npc.canon,
+          characterId: input.characterId,
+          at: input.storyPoint,
+          situation: input.situation,
+          language: input.language,
+          count: input.count ?? 3,
+          userId: ctx.user.uid,
+        });
+        await npc.count();
+        return quests;
+      })
+    ),
+
+  /** Short lines to play as players pass by. Written ahead of play, then free to use. */
+  npcBarks: readProcedure
+    .input(z.object({ ...npcInput, count: z.number().int().min(1).max(20).optional() }))
+    .mutation(({ ctx, input }) =>
+      run(async () => {
+        if (isSandbox(input.universeId)) return sandboxBarks(input.characterId);
+        const npc = await npcCanon(input.universeId, [input.characterId], asCaller(ctx.user));
+        await useQuota(ctx.user.uid, 'ambient');
+        const barks = await barksFrom({
+          canon: npc.canon,
+          characterId: input.characterId,
+          at: input.storyPoint,
+          situation: input.situation,
+          language: input.language,
+          count: input.count ?? 10,
+          userId: ctx.user.uid,
+        });
+        await npc.count();
+        return barks;
+      })
+    ),
+
+  /** Characters talking to each other, each from what they know themselves. */
+  npcScene: readProcedure
+    .input(
+      z.object({
+        ...sceneInput,
+        characterIds: z
+          .array(characterId)
+          .min(2)
+          .max(4)
+          .refine((ids) => new Set(ids).size === ids.length, 'Each character once')
+          .describe('Two to four characters, in the order they speak'),
+        topic: z.string().max(500).optional().describe('What they talk about'),
+        count: z.number().int().min(2).max(10).optional().describe('Lines in all. Default 6.'),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      run(async () => {
+        if (isSandbox(input.universeId)) return sandboxScene(input.characterIds);
+        const npc = await npcCanon(input.universeId, input.characterIds, asCaller(ctx.user));
+        await useQuota(ctx.user.uid, 'ambient');
+        const scene = await sceneBetween({
+          canon: npc.canon,
+          characterIds: input.characterIds,
+          at: input.storyPoint,
+          situation: input.situation,
+          language: input.language,
+          topic: input.topic,
+          count: input.count ?? 6,
+          userId: ctx.user.uid,
+        });
+        await npc.count();
+        return scene;
+      })
+    ),
+
+  /** What a character remembers about one of your players. */
+  npcPlayer: readProcedure.input(npcPlayerInput).query(({ ctx, input }) =>
+    run(async () => {
+      if (isSandbox(input.universeId)) return sandboxPlayer(input);
+      return recallPlayer(await npcPlayerKey(input, asCaller(ctx.user)));
+    })
+  ),
+
+  /** Tell a character about something that happened in your game. */
+  npcRemember: readProcedure
+    .input(
+      npcPlayerInput.extend({
+        facts: z
+          .array(z.string().trim().min(1).max(200))
+          .max(5)
+          .optional()
+          .describe('Short facts about the player, as the character would remember them'),
+        trustChange: z.number().int().min(-100).max(100).optional(),
+      })
+    )
+    .mutation(({ ctx, input: { facts, trustChange, ...player } }) =>
+      run(async () => {
+        if (isSandbox(player.universeId)) return sandboxPlayer(player);
+        // Only a character this developer may use, or anyone could fill the store.
+        const npc = await npcCanon(player.universeId, [player.characterId], asCaller(ctx.user));
+        await useQuota(ctx.user.uid, 'remember');
+        return rememberPlayer(npc.playerKey(player.characterId, player.playerId), {
+          facts,
+          trustChange,
+        });
+      })
+    ),
+
+  /** Delete everything a character remembers about one of your players. */
+  npcForget: readProcedure.input(npcPlayerInput).mutation(({ ctx, input }) =>
+    run(async () => {
+      if (!isSandbox(input.universeId)) {
+        await forgetPlayer(await npcPlayerKey(input, asCaller(ctx.user)));
+      }
+      return { playerId: input.playerId, deleted: true };
     })
   ),
 
@@ -641,9 +1117,9 @@ export const universeApiRouter = router({
       })
     ),
 
-  // ── Paid licenses ────────────────────────────────────────────────────
+  // ── Licenses ────────────────────────────────────────────────────
 
-  /** License offers a dev can buy. Owners also see inactive ones. */
+  /** License offers a dev can take up. Owners also see inactive ones. */
   listOffers: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>
     run(async () => {
       const r = await peekUniverseAccess(input.universeId, asCaller(ctx.user));
@@ -686,19 +1162,12 @@ export const universeApiRouter = router({
       })
     ),
 
-  /**
-   * Buy an offer. Pay the offer's priceWei to its payoutAddress from your
-   * wallet first, then pass the txHash. Free offers need no txHash.
-   */
+  /** Take up an offer. Every offer is free: there is no way to charge for one. */
   buyLicense: licenseProcedure
     .input(
       z.object({
         universeId,
         offerId: z.string().min(1).max(200),
-        txHash: z
-          .string()
-          .regex(/^0x[0-9a-fA-F]{64}$/)
-          .optional(),
       })
     )
     .mutation(({ ctx, input }) =>
@@ -706,12 +1175,9 @@ export const universeApiRouter = router({
         const user = asCaller(ctx.user);
         const r = await peekUniverseAccess(input.universeId, user);
         if (isSandbox(r.id)) {
-          return sandboxBuyLicense(user, { offerId: input.offerId, txHash: input.txHash });
+          return sandboxBuyLicense(user, { offerId: input.offerId });
         }
-        const deal = await buyLicense(r.id, user, {
-          offerId: input.offerId,
-          txHash: input.txHash,
-        });
+        const deal = await buyLicense(r.id, user, { offerId: input.offerId });
         emitUniverseEvent(r.id, 'license.purchased', deal);
         return deal;
       })
@@ -728,57 +1194,6 @@ export const universeApiRouter = router({
       return listDeals(r.id, { buyer: reviewer ? undefined : callerId(user) });
     })
   ),
-
-  /**
-   * Report a royalty period and the on-chain payment for it. Only for callers
-   * whose terms carry a royalty. The tx must go from your wallet to the
-   * universe's payout address for at least amountWei.
-   */
-  reportRoyalty: licenseProcedure
-    .input(
-      z.object({
-        universeId,
-        periodStart: z.string().datetime(),
-        periodEnd: z.string().datetime(),
-        grossRevenue: z.string().max(30),
-        currency: z.string().min(2).max(10),
-        amountWei: wei,
-        txHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
-        notes: z.string().max(2000).optional(),
-      })
-    )
-    .mutation(({ ctx, input }) =>
-      run(async () => {
-        const user = asCaller(ctx.user);
-        const r = await resolveUniverseAccess(input.universeId, user);
-        const license = await licenseFor(r, user);
-        if (!license.terms || license.terms.royaltyBps <= 0) {
-          throw new UniverseApiError(
-            'BAD_REQUEST',
-            'Your terms for this universe carry no royalty'
-          );
-        }
-        const { universeId: _u, ...report } = input;
-        if (isSandbox(r.id)) {
-          return sandboxReportRoyalty({
-            licensee: user,
-            basis: r.access.level,
-            royaltyBps: license.terms.royaltyBps,
-            input: report,
-          });
-        }
-        const filed = await reportRoyalty({
-          universeId: r.id,
-          universe: r.data,
-          licensee: user,
-          basis: r.access.level,
-          royaltyBps: license.terms.royaltyBps,
-          input: report,
-        });
-        emitUniverseEvent(r.id, 'royalty.reported', filed);
-        return filed;
-      })
-    ),
 
   /** Owners see every royalty report; licensees see their own. */
   listRoyaltyReports: readProcedure.input(z.object({ universeId })).query(({ ctx, input }) =>

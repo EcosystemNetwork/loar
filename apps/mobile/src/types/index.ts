@@ -5,7 +5,6 @@ export type AssetKind =
   | 'character'
   | 'episode'
   | 'thing'
-  | 'token'
   | 'subscription'
   | 'draft'
   | 'revenue';
@@ -14,41 +13,10 @@ export interface Universe {
   id: string;
   address: string;
   creator: string;
-  tokenAddress: string;
-  governanceAddress: string;
   imageUrl: string;
   description: string;
   name?: string;
-  onChainUniverseId?: string;
-  mintTxHash?: string;
   createdAt: string;
-}
-
-export interface NFT {
-  id: string;
-  tokenId: string;
-  contractAddress: string;
-  kind: 'episode' | 'character';
-  name: string;
-  description?: string;
-  imageUrl?: string;
-  videoUrl?: string;
-  universeId?: string;
-  universeName?: string;
-  ownerAddress: string;
-  mintedAt?: string;
-  listingPrice?: string;
-  isListed: boolean;
-}
-
-export interface TokenPosition {
-  tokenAddress: string;
-  universeId: string;
-  universeName?: string;
-  symbol: string;
-  balance: string; // raw bigint as string
-  balanceFormatted: string; // human readable
-  imageUrl?: string;
 }
 
 export interface Subscription {
@@ -69,7 +37,6 @@ export interface CreditBalance {
   totalPurchased: number;
   totalSpent: number;
   totalBonusReceived: number;
-  totalLoarPurchases: number;
   totalFiatPurchases: number;
 }
 
@@ -79,11 +46,8 @@ export interface CreditPackage {
   credits: number;
   bonusCredits: number;
   fiatPriceUsd: number;
-  loarPriceUsd: number;
-  loarTokenAmount: number;
   popular: boolean;
   active: boolean;
-  loarBonusCredits: number;
 }
 
 export interface Draft {
@@ -99,21 +63,9 @@ export interface Draft {
   updatedAt: string | null;
 }
 
-export interface EarningsBreakdown {
-  nftSales: number;
-  royalties: number;
-  subscriptions: number;
-  canon: number;
-  ads: number;
-  licensing: number;
-  total: number;
-}
-
 export interface PortfolioSummary {
   creditsBalance: number;
-  totalCollectibles: number;
   activeSubscriptions: number;
-  pendingEarnings: number;
   universesOwned: number;
   draftsCount: number;
 }

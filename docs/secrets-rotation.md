@@ -12,25 +12,25 @@ suspected leak, we don't want to invent the rotation steps under pressure.
 
 ## Inventory
 
-| Secret                                                                | Lives in                       | Expected lifetime               | Blast radius if leaked                                  | Rotation procedure                |
-| --------------------------------------------------------------------- | ------------------------------ | ------------------------------- | ------------------------------------------------------- | --------------------------------- |
-| `SIWE_JWT_SECRET`                                                     | Server env                     | 90 days                         | Full user impersonation for token TTL (24h)             | §Rotate `SIWE_JWT_SECRET`         |
-| `SIWE_JWT_SECRET_PREVIOUS`                                            | Server env                     | 24h (dual-key window only)      | Same as above                                           | §Rotate `SIWE_JWT_SECRET`         |
-| `MCP_KEY_CACHE_SECRET`                                                | Server env                     | 90 days                         | Decrypts cached `loar_*` MCP keys                       | §Rotate `MCP_KEY_CACHE_SECRET`    |
-| `MCP_GATEWAY_SERVICE_KEY`                                             | Server env + mcp-gateway env   | 90 days                         | Mints per-wallet MCP API keys                           | §Rotate `MCP_GATEWAY_SERVICE_KEY` |
-| `OAUTH_JWT_SECRET`                                                    | mcp-gateway env                | 90 days                         | Forges OAuth tokens issued to MCP clients               | §Rotate `OAUTH_JWT_SECRET`        |
-| `PINATA_JWT`                                                          | Server env                     | 180 days                        | Upload/delete on our Pinata account                     | §Rotate `PINATA_JWT`              |
-| `PINATA_GATEWAY_TOKEN`                                                | Server env                     | 90 days                         | Unlimited reads through our dedicated gateway           | §Rotate `PINATA_GATEWAY_TOKEN`    |
-| `LIGHTHOUSE_API_KEY`                                                  | Server env                     | 180 days                        | Upload to our Lighthouse account                        | §Rotate `LIGHTHOUSE_API_KEY`      |
-| `CIRCLE_API_KEY` + entity secret                                      | Server env                     | 90 days                         | Signs server-custodied transactions                     | §Rotate `CIRCLE_*`                |
-| `FIREBASE_SERVICE_ACCOUNT`                                            | Server env                     | 180 days or on personnel change | Full Firestore admin                                    | §Rotate Firebase                  |
-| `STRIPE_SECRET_KEY`                                                   | Server env                     | 90 days (rolling keys)          | Refund, create charges, read customers                  | §Rotate Stripe                    |
-| `STRIPE_WEBHOOK_SECRET`                                               | Server env                     | 180 days                        | Forge webhook events (issue credits)                    | §Rotate Stripe                    |
-| `PRIVATE_KEY` (Forge deploy)                                          | ONLY via KMS / hardware wallet | see below                       | Redeploy contracts, drain treasury                      | §Rotate deploy key                |
-| `SSH_PRIVATE_KEY` (GitHub Actions deploy)                             | GH Actions secret              | 30 days                         | Full production shell                                   | §Rotate SSH key                   |
-| `REDIS_PASSWORD`                                                      | Server env + compose           | 90 days                         | Access to queues, rate-limit state, cached session data | §Rotate Redis                     |
-| `ADMIN_ADDRESSES`                                                     | Server env                     | On personnel change             | Admin role on tRPC routes                               | §Rotate admin allowlist           |
-| External API keys (OpenAI, Fal, Google, Meshy, ElevenLabs, ByteDance) | Server env                     | 180 days                        | Billed spend                                            | Per-vendor rotation               |
+| Secret                                                                | Lives in                     | Expected lifetime               | Blast radius if leaked                                  | Rotation procedure                |
+| --------------------------------------------------------------------- | ---------------------------- | ------------------------------- | ------------------------------------------------------- | --------------------------------- |
+| `SIWE_JWT_SECRET`                                                     | Server env                   | 90 days                         | Full user impersonation for token TTL (24h)             | §Rotate `SIWE_JWT_SECRET`         |
+| `SIWE_JWT_SECRET_PREVIOUS`                                            | Server env                   | 24h (dual-key window only)      | Same as above                                           | §Rotate `SIWE_JWT_SECRET`         |
+| `MCP_KEY_CACHE_SECRET`                                                | Server env                   | 90 days                         | Decrypts cached `loar_*` MCP keys                       | §Rotate `MCP_KEY_CACHE_SECRET`    |
+| `MCP_GATEWAY_SERVICE_KEY`                                             | Server env + mcp-gateway env | 90 days                         | Mints per-account MCP API keys                          | §Rotate `MCP_GATEWAY_SERVICE_KEY` |
+| `OAUTH_JWT_SECRET`                                                    | mcp-gateway env              | 90 days                         | Forges OAuth tokens issued to MCP clients               | §Rotate `OAUTH_JWT_SECRET`        |
+| `PINATA_JWT`                                                          | Server env                   | 180 days                        | Upload/delete on our Pinata account                     | §Rotate `PINATA_JWT`              |
+| `PINATA_GATEWAY_TOKEN`                                                | Server env                   | 90 days                         | Unlimited reads through our dedicated gateway           | §Rotate `PINATA_GATEWAY_TOKEN`    |
+| `LIGHTHOUSE_API_KEY`                                                  | Server env                   | 180 days                        | Upload to our Lighthouse account                        | §Rotate `LIGHTHOUSE_API_KEY`      |
+| `FIREBASE_SERVICE_ACCOUNT`                                            | Server env                   | 180 days or on personnel change | Full Firestore admin                                    | §Rotate Firebase                  |
+| `STRIPE_SECRET_KEY`                                                   | Server env                   | 90 days (rolling keys)          | Refund, create charges, read customers                  | §Rotate Stripe                    |
+| `STRIPE_WEBHOOK_SECRET`                                               | Server env                   | 180 days                        | Forge webhook events (issue credits)                    | §Rotate Stripe                    |
+| `RESEND_API_KEY`                                                      | Server env                   | 180 days                        | Send email as LOAR                                      | Resend dashboard, then redeploy   |
+| `TWILIO_AUTH_TOKEN`                                                   | Server env                   | 90 days                         | Send texts on our account                               | Twilio console, then redeploy     |
+| `SSH_PRIVATE_KEY` (GitHub Actions deploy)                             | GH Actions secret            | 30 days                         | Full production shell                                   | §Rotate SSH key                   |
+| `REDIS_PASSWORD`                                                      | Server env + compose         | 90 days                         | Access to queues, rate-limit state, cached session data | §Rotate Redis                     |
+| `ADMIN_ADDRESSES`                                                     | Server env                   | On personnel change             | Admin role on tRPC routes                               | §Rotate admin allowlist           |
+| External API keys (OpenAI, Fal, Google, Meshy, ElevenLabs, ByteDance) | Server env                   | 180 days                        | Billed spend                                            | Per-vendor rotation               |
 
 ## Standard procedure
 
@@ -48,7 +48,7 @@ All secrets share these requirements:
 4. **Cut over**: rename the new value to the canonical name, remove the old.
    Deploy again.
 5. **Revoke** the old secret at the issuer (vendor portal, KMS key, etc.).
-6. **Record** rotation in `docs/audit-fix-tracker.md` or the secure ops log
+6. **Record** rotation in the secure ops log
    with timestamp, rotator, reason.
 
 If you skip step 5 (revoke), the leak is still live. This is the most common
@@ -72,14 +72,14 @@ SIWE_JWT_SECRET=<new value — openssl rand -hex 32>
 # Step 3 — remove SIWE_JWT_SECRET_PREVIOUS. Deploy.
 ```
 
-Verify `getJwtVerifiers()` in `apps/server/src/lib/siwe.ts` still tries both
+Verify `getJwtVerifiers()` in `apps/server/src/lib/session.ts` still tries both
 during the overlap.
 
 ### Rotate `MCP_KEY_CACHE_SECRET`
 
 Cached `loar_*` keys are encrypted with AES-256-GCM keyed off this secret.
 Rotating it invalidates every cache entry — users' next MCP request will
-re-mint their per-wallet key (no user-facing downtime).
+re-mint their per-account key (no user-facing downtime).
 
 1. Generate a new 32-byte secret.
 2. Set `MCP_KEY_CACHE_SECRET` to the new value.
@@ -133,18 +133,6 @@ Pinata bandwidth alerts.
 4. Confirm `/api/ipfs/resolve?url=...` returns a URL with the new token
    query param.
 
-### Rotate `CIRCLE_*` (API key + entity secret)
-
-Server-custodied signing — full fund-control potential. Rotation is annual
-or on suspicion.
-
-1. Circle dashboard → API Keys → create new API key with same permissions.
-2. Regenerate entity secret (requires re-entering admin passphrase).
-3. Update server env.
-4. Verify a single test signature via `/api/tx/...` before considering the
-   rotation complete.
-5. Delete old API key in Circle dashboard.
-
 ### Rotate Firebase service account
 
 1. GCP IAM & Admin → Service Accounts → find the LOAR app service account.
@@ -165,22 +153,6 @@ Stripe supports "rolling" API keys that both work during a window.
    secret_ → overlap for 24h.
 
 ## Deploy-path credentials
-
-### Rotate Forge `PRIVATE_KEY` (deploy key)
-
-**Do not leave plaintext deploy keys in env long-term.** The right state is
-Foundry `--ledger` for prod deploys or an OIDC-gated remote signer. Until
-that's done:
-
-1. Generate a new key via `cast wallet new`.
-2. Fund it from treasury (minimum sustained balance, not working balance).
-3. Re-run `scripts/deploy-*.sh` to verify the new key works against a
-   staging RPC before touching prod.
-4. Transfer any owner roles that were assigned to the old key to the new
-   key (every contract that has an `owner` or `DEFAULT_ADMIN_ROLE`
-   assigned to the old EOA).
-5. Drain the old key's balance to treasury.
-6. Delete the private key material.
 
 ### Rotate `SSH_PRIVATE_KEY` (GitHub Actions)
 
@@ -234,7 +206,7 @@ Set up the following so we find leaks fast:
 If a leak is confirmed:
 
 1. Rotate the affected secret _first_, worry about root cause second.
-2. File an entry in `docs/audit-fix-tracker.md` with date, secret name,
+2. File an entry in the secure ops log with date, secret name,
    leak source, rotation completion time, evidence.
 3. Revoke every dependent credential (see the Inventory table above for
    chains — e.g. `OAUTH_JWT_SECRET` compromise implies rotating every

@@ -74,7 +74,7 @@ describe('replaceSceneVideo', () => {
       nodes: [],
       edges: [],
       localEvents: events,
-      onChainNodeIds: new Set(),
+      savedNodeIds: new Set(),
       universeId: 'u',
       timelineId: 't',
     });

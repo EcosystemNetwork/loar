@@ -116,7 +116,6 @@ export const aiPipelinesRouter = router({
         overrides: z
           .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
           .optional(),
-        chainId: z.number().int().optional(),
       })
     )
     .mutation(async ({ input, ctx }) => {
@@ -192,10 +191,6 @@ export const aiPipelinesRouter = router({
         // G3: BYOK toggle defaults to false for back-compat with agents
         // created before the field existed.
         useBYOK: (agent.useBYOK as boolean | undefined) ?? false,
-        // G1: target chain for any on-chain action steps. Pipeline-level
-        // override via `chainId` config; otherwise falls back to Ethereum
-        // Sepolia (11155111) which is the current Circle DCW default.
-        chainId: (input.chainId as number | undefined) ?? 11155111,
       };
 
       executePipeline(runId, steps, agentContext).catch((err) => {

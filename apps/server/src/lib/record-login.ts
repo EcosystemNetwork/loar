@@ -9,8 +9,7 @@
  * never produced a successful client round-trip therefore never landed in the
  * `users` collection, and `/admin/dashboard` — which derives "total users" and
  * "new users" from that collection by `firstLoginAt` — silently under-reported
- * growth. The server auth handlers (`/auth/circle/verify-otp`,
- * `/auth/circle/social`) now call `recordLogin` directly, so the dashboard no
+ * growth. The sign-in handlers (routes/login.ts) now call `recordLogin` directly, so the dashboard no
  * longer depends on a best-effort client call.
  */
 import { db, firebaseAvailable } from './firebase';

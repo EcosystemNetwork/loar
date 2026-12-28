@@ -480,7 +480,7 @@ function FunnelStages({ funnel }: { funnel: FunnelData }) {
                     </span>
                   )}
                   <span className="font-mono text-foreground/80">
-                    {stage.count.toLocaleString()} wallets
+                    {stage.count.toLocaleString()} accounts
                   </span>
                 </div>
               </div>
@@ -498,7 +498,7 @@ function FunnelStages({ funnel }: { funnel: FunnelData }) {
       })}
       <div className="pt-2 mt-2 border-t border-border flex items-center justify-between text-[10px] text-muted-foreground">
         <span>
-          Unique raw wallets — views {funnel.rawViewedWallets}, engage {funnel.rawEngagedWallets},
+          Unique accounts — views {funnel.rawViewedWallets}, engage {funnel.rawEngagedWallets},
           mints {funnel.rawMintedWallets}
         </span>
         <span>Last {funnel.daysAgo} days</span>
@@ -559,7 +559,7 @@ function RetentionCell({ rate, count }: { rate: number; count: number }) {
     <span
       className="inline-block rounded px-1.5 py-0.5 font-mono text-[10px]"
       style={{ backgroundColor: bg, color: intensity > 0.3 ? '#fff' : '#d4d4d8' }}
-      title={`${count} wallets returned`}
+      title={`${count} accounts returned`}
     >
       {(rate * 100).toFixed(0)}%
     </span>

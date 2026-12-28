@@ -225,9 +225,7 @@ function CostDashboard() {
         <div className="text-center space-y-2">
           <Shield className="h-12 w-12 mx-auto text-red-400" />
           <h2 className="text-xl font-bold">Unauthorized</h2>
-          <p className="text-muted-foreground text-sm">
-            Your wallet address does not have admin access.
-          </p>
+          <p className="text-muted-foreground text-sm">Your account does not have admin access.</p>
         </div>
       </div>
     );

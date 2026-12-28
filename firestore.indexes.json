@@ -4,33 +4,60 @@
       "collectionGroup": "promptLog",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "userId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "promptLog",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "kind", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "kind",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "promptLog",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "universeAddress", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "universeAddress",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "promptLog",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "kind", "order": "ASCENDING" },
-        { "fieldPath": "userId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "kind",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "userId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
@@ -143,9 +170,18 @@
       "collectionGroup": "likes",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "uid", "order": "ASCENDING" },
-        { "fieldPath": "targetType", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "targetType",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
@@ -423,98 +459,6 @@
       ]
     },
     {
-      "collectionGroup": "tokenComments",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "tokenAddress",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "parentId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "tokenComments",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "parentId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "tokenWatchlist",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "uid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "addedAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "tokenWatchlist",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "uid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "tokenAddress",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "tokenTrades",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "uid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "tokenTrades",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "uid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "tokenAddress",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
       "collectionGroup": "sandboxDrafts",
       "queryScope": "COLLECTION",
       "fields": [
@@ -543,52 +487,6 @@
       ]
     },
     {
-      "collectionGroup": "revenueSnapshots",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "creatorUid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "date",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "revenueSnapshots",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "creatorUid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "source",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "date",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "claimHistory",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "creatorAddress",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "claimedAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
       "collectionGroup": "episodeNFTs",
       "queryScope": "COLLECTION",
       "fields": [
@@ -607,159 +505,11 @@
       ]
     },
     {
-      "collectionGroup": "characterNFTs",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "universeId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "active",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "appearanceCount",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
       "collectionGroup": "licenses",
       "queryScope": "COLLECTION",
       "fields": [
         {
           "fieldPath": "licensorUid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "merchandise",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "creatorUid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "merchOrders",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "buyerUid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "merchOrders",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "merchId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "merchOrders",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "merchId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "fulfillmentStatus",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "bounties",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "poster",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "bounties",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "status",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "bounties",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "universeId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "bountySubmissions",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "bountyId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "bountySubmissions",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "submitter",
           "order": "ASCENDING"
         },
         {
@@ -1191,20 +941,6 @@
       ]
     },
     {
-      "collectionGroup": "stakingProfiles",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "address",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
       "collectionGroup": "offChainNodes",
       "queryScope": "COLLECTION",
       "fields": [
@@ -1441,62 +1177,6 @@
       ]
     },
     {
-      "collectionGroup": "workflowRuns",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "status",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "startedAt",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "workflowRuns",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "workflowId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "startedAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "workflowRuns",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "userId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "startedAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_tokens",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "universeAddress",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
       "collectionGroup": "indexer_nodes",
       "queryScope": "COLLECTION",
       "fields": [
@@ -1520,160 +1200,6 @@
         },
         {
           "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_swaps",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "poolId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "blockNumber",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_swaps",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "_event.chainId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "_event.blockNumber",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_bondingCurveTrades",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "_event.chainId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "_event.blockNumber",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_tokenTransfers",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "_event.chainId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "_event.blockNumber",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_swaps",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "sender",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "blockNumber",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_bondingCurveSnapshots",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "bondingCurve",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "blockNumber",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_bondingCurveTrades",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "bondingCurve",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "timestamp",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_tokenHolders",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "tokenAddress",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "balance",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_tokenTransfers",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "tokenAddress",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "blockNumber",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_votes",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "proposalId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "timestamp",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_canonVotes",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "submissionId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "timestamp",
           "order": "DESCENDING"
         }
       ]
@@ -1832,80 +1358,6 @@
       "fields": [
         {
           "fieldPath": "universeId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "adSeeds",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "status",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "adSeeds",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "status",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "seedType",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "adSeeds",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "advertiserUid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "adSeedPlacements",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "filmmakerUid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "adSeedPlacements",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "seedId",
           "order": "ASCENDING"
         },
         {
@@ -2605,34 +2057,6 @@
       ]
     },
     {
-      "collectionGroup": "governanceProposals",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "universeId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "startBlock",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "governanceDelegations",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "universeId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
       "collectionGroup": "canonSubmissions",
       "queryScope": "COLLECTION",
       "fields": [
@@ -2845,34 +2269,6 @@
       ]
     },
     {
-      "collectionGroup": "licenseRequests",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "sellerUid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "licenseRequests",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "buyerUid",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
       "collectionGroup": "universeTeamMembers",
       "queryScope": "COLLECTION",
       "fields": [
@@ -2882,20 +2278,6 @@
         },
         {
           "fieldPath": "status",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "characterNFTs",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "universeId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "name",
           "order": "ASCENDING"
         }
       ]
@@ -2933,129 +2315,91 @@
       ]
     },
     {
-      "collectionGroup": "indexer_universes",
+      "collectionGroup": "indexer_nodes",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "_event.chainId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_universes",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "_event.chainId", "order": "ASCENDING" },
-        { "fieldPath": "creator", "order": "ASCENDING" },
-        { "fieldPath": "tokenAddress", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_tokens",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "_event.chainId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "_event.chainId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "indexer_nodes",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "_event.chainId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_nodes",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "_event.chainId", "order": "ASCENDING" },
-        { "fieldPath": "universeAddress", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_swaps",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "_event.chainId", "order": "ASCENDING" },
-        { "fieldPath": "blockNumber", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_swaps",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "_event.chainId", "order": "ASCENDING" },
-        { "fieldPath": "poolId", "order": "ASCENDING" },
-        { "fieldPath": "blockNumber", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_swaps",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "_event.chainId", "order": "ASCENDING" },
-        { "fieldPath": "sender", "order": "ASCENDING" },
-        { "fieldPath": "blockNumber", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_bondingCurveSnapshots",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "_event.chainId", "order": "ASCENDING" },
-        { "fieldPath": "bondingCurve", "order": "ASCENDING" },
-        { "fieldPath": "blockNumber", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_eventReceipts",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "_event.chainId", "order": "ASCENDING" },
-        { "fieldPath": "_event.blockNumber", "order": "ASCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "indexer_aggregateEventClaims",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "_event.chainId", "order": "ASCENDING" },
-        { "fieldPath": "_event.blockNumber", "order": "ASCENDING" }
+        {
+          "fieldPath": "_event.chainId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "universeAddress",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "clipAssets",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "universeId", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
+        {
+          "fieldPath": "universeId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "apiKeyUsage",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "keyType", "order": "ASCENDING" },
-        { "fieldPath": "timestamp", "order": "ASCENDING" }
+        {
+          "fieldPath": "keyType",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "timestamp",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "apiKeyUsage",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "apiKeyId", "order": "ASCENDING" },
-        { "fieldPath": "timestamp", "order": "DESCENDING" }
+        {
+          "fieldPath": "apiKeyId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "timestamp",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "apiKeyUsage",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "endUserAddress", "order": "ASCENDING" },
-        { "fieldPath": "timestamp", "order": "DESCENDING" }
+        {
+          "fieldPath": "endUserAddress",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "timestamp",
+          "order": "DESCENDING"
+        }
       ]
     }
   ],

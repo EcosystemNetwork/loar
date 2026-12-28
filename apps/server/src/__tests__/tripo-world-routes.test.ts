@@ -45,8 +45,8 @@ vi.mock('../services/tripo-world/optimize', async (orig) => ({
     url ? url.replace(/\.glb$/, '-web.glb') : null,
 }));
 // Universe-manager checks: Alice manages every universe in this suite.
-vi.mock('../lib/safe-admin', async (orig) => ({
-  ...(await orig<typeof import('../lib/safe-admin')>()),
+vi.mock('../lib/universe-admin', async (orig) => ({
+  ...(await orig<typeof import('../lib/universe-admin')>()),
   isUniverseAdmin: async (_universeId: string, address: string) =>
     address.toLowerCase() === '0x1111111111111111111111111111111111111111',
 }));

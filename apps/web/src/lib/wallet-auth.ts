@@ -1,14 +1,9 @@
 /**
- * Wallet-based authentication — Circle Developer Controlled Wallets + SIWE fallback.
+ * Sign-in: email code, phone code or Google.
  *
- * Circle DCW flow:
- *   email/social login → server creates Circle wallet → JWT session cookie
- *
- * Legacy SIWE flow (kept for backward compat with external wallets):
- *   connect wallet → fetch nonce → sign SIWE message → server sets cookie
- *
- * Session tokens are stored in httpOnly cookies (set by the server).
- * The client only stores the wallet address and session expiry for UI purposes.
+ * The server sets an httpOnly session cookie. The client only keeps the
+ * account ID, contact and expiry, for the UI. The file, the hook and the
+ * storage keys keep their old names so open sessions survive.
  */
 import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 import { queryClient, SERVER_URL as BASE_SERVER_URL } from '../utils/query-client';
@@ -16,9 +11,9 @@ import { queryClient, SERVER_URL as BASE_SERVER_URL } from '../utils/query-clien
 const ADDRESS_KEY = 'siwe-address';
 const EXPIRY_KEY = 'siwe-expiry';
 const EMAIL_KEY = 'circle-email';
-const WALLET_ID_KEY = 'circle-wallet-id';
-const SOLANA_ADDRESS_KEY = 'circle-solana-address'; // set at sign-up when Solana is configured
-const AUTH_PROVIDER_KEY = 'auth-provider'; // 'circle' | 'siwe'
+const PHONE_KEY = 'auth-phone';
+/** Written by the old wallet sign-in; removed whenever a session changes. */
+const OLD_KEYS = ['circle-wallet-id', 'circle-solana-address', 'auth-provider'];
 
 const SERVER_URL = BASE_SERVER_URL || 'http://localhost:3000';
 
@@ -45,18 +40,9 @@ function getServerSnapshot(): string | null {
   return null;
 }
 
-function getSolanaSnapshot(): string | null {
-  return localStorage.getItem(SOLANA_ADDRESS_KEY);
-}
-
-/** Get the authenticated wallet address (for UI display). */
+/** The signed-in account ID (for UI display). */
 export function getSiweAddress(): string | null {
   return localStorage.getItem(ADDRESS_KEY);
-}
-
-/** The Circle-managed Solana address, when one was provisioned at sign-up. */
-export function getAuthSolanaAddress(): string | null {
-  return localStorage.getItem(SOLANA_ADDRESS_KEY);
 }
 
 /**
@@ -79,13 +65,16 @@ export function getSiweToken(): string | null {
   return hasSession() ? '__httpOnly__' : null;
 }
 
-function setSession(
-  address: string,
-  expiresAt: number,
-  email?: string,
-  walletId?: string,
-  solanaAddress?: string
-) {
+interface SignInResult {
+  address: string;
+  expiresAt: number;
+  email?: string;
+  phone?: string;
+}
+
+type SignInMethod = 'email' | 'phone' | 'google';
+
+function setSession({ address, expiresAt, email, phone }: SignInResult, method: SignInMethod) {
   // Security: if a *different* user is signing in over an existing session in
   // the same tab (e.g. user B logs in via email/social without user A signing
   // out first), wipe the React Query cache before storing the new identity.
@@ -101,34 +90,36 @@ function setSession(
 
   localStorage.setItem(ADDRESS_KEY, address);
   localStorage.setItem(EXPIRY_KEY, String(expiresAt));
-  if (email) localStorage.setItem(EMAIL_KEY, email);
-  if (walletId) localStorage.setItem(WALLET_ID_KEY, walletId);
-  // Solana address is present only when the server has Solana configured. Clear
-  // any stale value on a same-tab identity switch; set the fresh one otherwise.
-  if (solanaAddress) localStorage.setItem(SOLANA_ADDRESS_KEY, solanaAddress);
-  else localStorage.removeItem(SOLANA_ADDRESS_KEY);
+  for (const [key, value] of [
+    [EMAIL_KEY, email],
+    [PHONE_KEY, phone],
+  ] as const) {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  }
+  for (const key of OLD_KEYS) localStorage.removeItem(key);
   emitChange();
-  // Stitch pre-login anonymous analytics to this wallet. Fire-and-forget.
+  // Stitch pre-login anonymous analytics to this account. Fire-and-forget.
   void import('./analytics').then(({ identifyUser, track }) => {
     void identifyUser(address);
     void track('auth:login_succeeded', {
       wallet: address.toLowerCase(),
-      provider: getAuthProvider(),
+      provider: method,
     });
   });
 }
 
-/** Get the current auth provider type. */
-export function getAuthProvider(): 'circle' | 'siwe' | null {
-  return localStorage.getItem(AUTH_PROVIDER_KEY) as 'circle' | 'siwe' | null;
-}
-
-/** Get the authenticated user's email (Circle auth only). */
+/** The signed-in email, when the user signed in with email or Google. */
 export function getAuthEmail(): string | null {
   return localStorage.getItem(EMAIL_KEY);
 }
 
-/** Clear the SIWE/Circle session from local state and optionally revoke server-side. */
+/** The signed-in phone number, when the user signed in by phone. */
+export function getAuthPhone(): string | null {
+  return localStorage.getItem(PHONE_KEY);
+}
+
+/** Clear the session from local state and optionally revoke server-side. */
 export function clearSiweSession(revoke = false) {
   // M-2: clear the React Query cache SYNCHRONOUSLY before notifying any
   // subscriber that the session has gone away. Previously this was a
@@ -147,9 +138,8 @@ export function clearSiweSession(revoke = false) {
   localStorage.removeItem(ADDRESS_KEY);
   localStorage.removeItem(EXPIRY_KEY);
   localStorage.removeItem(EMAIL_KEY);
-  localStorage.removeItem(WALLET_ID_KEY);
-  localStorage.removeItem(SOLANA_ADDRESS_KEY);
-  localStorage.removeItem(AUTH_PROVIDER_KEY);
+  localStorage.removeItem(PHONE_KEY);
+  for (const key of OLD_KEYS) localStorage.removeItem(key);
   emitChange();
 
   // Un-link the user in analytics so subsequent events are anonymous again.
@@ -267,102 +257,59 @@ function startRefreshTimer() {
 
 startRefreshTimer();
 
-// ── Circle Auth API ─────────────────────────────────────────────
+// ── Sign-in API ─────────────────────────────────────────────────
 
-/**
- * Request an OTP code for email login.
- */
-export async function requestEmailOTP(
-  email: string
-): Promise<{ ok: boolean; throttled?: boolean; _devOtp?: string }> {
-  const res = await fetch(`${SERVER_URL}/auth/circle/register`, {
+export interface AuthMethods {
+  email: boolean;
+  phone: boolean;
+  google: boolean;
+}
+
+export interface CodeSent {
+  ok: boolean;
+  /** Too many codes were requested; none was sent. */
+  throttled?: boolean;
+  /** Local development only. */
+  _devOtp?: string;
+}
+
+async function post<T>(path: string, body: unknown, fallback: string): Promise<T> {
+  const res = await fetch(`${SERVER_URL}/auth/${path}`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email }),
+    body: JSON.stringify(body),
   });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) throw new Error(data?.error || fallback);
+  return data as T;
+}
 
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({ error: 'Request failed' }));
-    throw new Error(data.error || 'Failed to send verification code');
-  }
-
+/** Which sign-in methods this server has set up. */
+export async function fetchAuthMethods(): Promise<AuthMethods> {
+  const res = await fetch(`${SERVER_URL}/auth/methods`);
+  if (!res.ok) throw new Error('Could not load the sign-in options');
   return res.json();
 }
 
-/**
- * Verify an OTP code and establish a session.
- */
-export async function verifyEmailOTP(
-  email: string,
-  code: string
-): Promise<{
-  address: string;
-  email: string;
-  walletId: string;
-  expiresAt: number;
-  solanaAddress?: string;
-}> {
-  const res = await fetch(`${SERVER_URL}/auth/circle/verify-otp`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, code }),
-  });
+export const requestEmailCode = (email: string) =>
+  post<CodeSent>('email/start', { email }, 'Failed to send verification code');
 
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({ error: 'Verification failed' }));
-    throw new Error(data.error || 'Invalid verification code');
-  }
+/** `phone` needs its country code. The server tidies spaces and dashes. */
+export const requestPhoneCode = (phone: string) =>
+  post<CodeSent>('phone/start', { phone }, 'Failed to send verification code');
 
-  const result = await res.json();
-  localStorage.setItem(AUTH_PROVIDER_KEY, 'circle');
-  setSession(result.address, result.expiresAt, result.email, result.walletId, result.solanaAddress);
-  return result;
-}
-
-/**
- * Google social login — post the provider-issued idToken.
- * Email is extracted server-side from the verified token; don't trust
- * any email the client could send.
- */
-export async function socialLogin(
-  provider: 'google',
-  idToken: string
-): Promise<{
-  address: string;
-  email: string;
-  walletId: string;
-  expiresAt: number;
-  solanaAddress?: string;
-}> {
-  const res = await fetch(`${SERVER_URL}/auth/circle/social`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ provider, idToken }),
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({ error: 'Social login failed' }));
-    throw new Error(data.error || 'Social login failed');
-  }
-
-  const result = await res.json();
-  localStorage.setItem(AUTH_PROVIDER_KEY, 'circle');
-  setSession(result.address, result.expiresAt, result.email, result.walletId, result.solanaAddress);
-  return result;
-}
+const verifyEmailCode = (email: string, code: string) =>
+  post<SignInResult>('email/verify', { email, code }, 'Invalid verification code');
+const verifyPhoneCode = (phone: string, code: string) =>
+  post<SignInResult>('phone/verify', { phone, code }, 'Invalid verification code');
+// The server reads the email from Google's token, never from the client.
+const verifyGoogleToken = (idToken: string) =>
+  post<SignInResult>('google', { idToken }, 'Google sign-in failed');
 
 // ── React Hook ──────────────────────────────────────────────────
 
-/**
- * Primary authentication hook.
- *
- * Supports both Circle (email/social) and legacy SIWE (wallet signature) flows.
- * The returned shape is backward-compatible — all downstream consumers
- * (protected routes, tRPC auth, etc.) work unchanged.
- */
+/** Session state plus the sign-in and sign-out actions. */
 export function useWalletAuth() {
   const [validated, setValidated] = useState(_sessionValidated);
   const storedAddress = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
@@ -377,25 +324,17 @@ export function useWalletAuth() {
     }
   }, [validated]);
 
-  // Circle auth: address comes from localStorage (set during login).
-  // The wallet is server-managed (Circle KMS), so there is no client-side
-  // connection step — isConnected is true whenever we have a session.
-  const address = storedAddress as `0x${string}` | undefined;
+  // `address` is the account ID, saved at sign-in. Undefined when signed out,
+  // never null: queries pass it on as an optional field and the API rejects null.
+  const address = (storedAddress ?? undefined) as `0x${string}` | undefined;
   const isConnected = validated && !!storedAddress;
   const isAuthenticated = validated && !!storedAddress;
 
-  // Circle-managed Solana address — present only when the server has Solana
-  // configured and provisioned one at sign-up. `undefined` on EVM-only builds
-  // and for pre-Solana sessions until the user signs in again.
-  const solanaSnapshot = useSyncExternalStore(subscribe, getSolanaSnapshot, getServerSnapshot);
-  const solanaAddress = (solanaSnapshot ?? undefined) as string | undefined;
-
-  /** Sign in with email OTP (Circle flow). */
-  const signInWithEmail = useCallback(async (email: string, code: string) => {
+  const signIn = useCallback(async (method: SignInMethod, request: Promise<SignInResult>) => {
     setIsAuthenticating(true);
     setError(null);
     try {
-      await verifyEmailOTP(email, code);
+      setSession(await request, method);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-in failed');
       throw err;
@@ -404,19 +343,18 @@ export function useWalletAuth() {
     }
   }, []);
 
-  /** Sign in with social provider (Circle flow). */
-  const signInWithSocial = useCallback(async (provider: 'google', idToken: string) => {
-    setIsAuthenticating(true);
-    setError(null);
-    try {
-      await socialLogin(provider, idToken);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sign-in failed');
-      throw err;
-    } finally {
-      setIsAuthenticating(false);
-    }
-  }, []);
+  const signInWithEmail = useCallback(
+    (email: string, code: string) => signIn('email', verifyEmailCode(email, code)),
+    [signIn]
+  );
+  const signInWithPhone = useCallback(
+    (phone: string, code: string) => signIn('phone', verifyPhoneCode(phone, code)),
+    [signIn]
+  );
+  const signInWithGoogle = useCallback(
+    (idToken: string) => signIn('google', verifyGoogleToken(idToken)),
+    [signIn]
+  );
 
   /** Sign out — clear session and revoke server-side. */
   const signOut = useCallback(() => {
@@ -425,12 +363,11 @@ export function useWalletAuth() {
 
   return {
     address,
-    solanaAddress,
     isConnected,
     isAuthenticated,
     /**
      * WEB-6: true once the server-side /auth/me check has resolved. Consumers
-     * that gate mutations on auth (tx writes, payments) should check this
+     * that gate mutations on auth (payments) should check this
      * instead of `isAuthenticated` alone — the authed flag is true from
      * localStorage hydration onward, but `sessionReady` only flips after the
      * cookie has been confirmed live.
@@ -439,7 +376,8 @@ export function useWalletAuth() {
     isAuthenticating,
     error,
     signInWithEmail,
-    signInWithSocial,
+    signInWithPhone,
+    signInWithGoogle,
     signOut,
   };
 }

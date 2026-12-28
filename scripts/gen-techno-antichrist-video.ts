@@ -43,7 +43,7 @@ import fs from 'fs';
 import { randomUUID } from 'crypto';
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { keccak256, toBytes } from 'viem';
+import { hashText } from '../apps/server/src/lib/account-id';
 import { firebaseStorageService } from '../apps/server/src/services/firebase-storage';
 import { dispatchGoogleVeo } from '../apps/server/src/services/video-models/google-veo-dispatch';
 import { VIDEO_MODELS } from '../apps/server/src/services/video-models/registry';
@@ -372,8 +372,8 @@ async function createNode(opts: {
       universeId: UNIVERSE_ID,
       nodeId,
       creator: NODE_CREATOR,
-      contentHash: keccak256(toBytes(opts.videoUrl)),
-      plotHash: keccak256(toBytes(opts.plot)),
+      contentHash: hashText(opts.videoUrl),
+      plotHash: hashText(opts.plot),
       videoUrl: opts.videoUrl,
       plot: opts.plot,
       title: opts.title,

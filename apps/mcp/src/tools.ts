@@ -7,6 +7,7 @@
  */
 import type { LoarClient } from './loar-client';
 import { CREATION_TOOLS } from './creation-tools.js';
+import { NPC_TOOLS } from './npc-tools.js';
 
 // ── Tool Definition Type ───────────────────────────────────────────────
 
@@ -50,17 +51,11 @@ export interface ToolDefinition {
   handler: (client: LoarClient, args: Record<string, unknown>) => Promise<unknown>;
 }
 
-/** Money-moving, key-minting, and listing tools. Hidden on the hosted connector unless the token includes mcp_privileged. */
+/** Tools that grant rights, create keys or webhooks, or list for sale. Hidden on the hosted connector unless the token includes mcp_privileged. */
 export const PRIVILEGED_HOSTED_TOOL_NAMES = [
-  'loar_uniswap_swap',
-  'loar_uniswap_swap_to_loar',
-  'loar_arc_pay',
   'loar_create_api_key',
-  'loar_mint_content_nft',
   'loar_create_listing',
-  'loar_ens_claim_agent_subname',
   'loar_universe_buy_license',
-  'loar_universe_report_royalty',
   'loar_universe_create_webhook',
   'loar_universe_delete_webhook',
 ] as const;
@@ -502,12 +497,11 @@ const getUniverse: ToolDefinition = {
 const submitToCanon: ToolDefinition = {
   name: 'loar_submit_to_canon',
   description:
-    "Submit content for inclusion in a universe's canon. Goes through token-weighted community voting.",
+    "Submit content for inclusion in a universe's canon. The universe's owner and team vote on it.",
   inputSchema: {
     type: 'object',
     properties: {
       universeId: { type: 'string', description: 'Universe to submit to' },
-      universeToken: { type: 'string', description: 'Universe token address' },
       submissionType: {
         type: 'string',
         description: 'Submission type',
@@ -520,7 +514,6 @@ const submitToCanon: ToolDefinition = {
     },
     required: [
       'universeId',
-      'universeToken',
       'submissionType',
       'title',
       'description',
@@ -983,27 +976,9 @@ const createContent: ToolDefinition = {
   },
 };
 
-const mintContentNFT: ToolDefinition = {
-  name: 'loar_mint_content_nft',
-  description: 'Mint gallery content as an NFT (pins to IPFS and creates listing)',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      contentId: { type: 'string', description: 'Content item ID from gallery' },
-      mintPrice: { type: 'string', description: 'Mint price in wei (default 0)' },
-      maxSupply: { type: 'number', description: 'Max editions (0 = unlimited)' },
-      royaltyBps: { type: 'number', description: 'Royalty basis points (default 500 = 5%)' },
-    },
-    required: ['contentId'],
-  },
-  handler: async (client, args) => {
-    return client.mutate('nft.mintContent', args);
-  },
-};
-
 const createListing: ToolDefinition = {
   name: 'loar_create_listing',
-  description: 'Create a marketplace listing for an NFT, merch, subscription, or license',
+  description: 'Create a marketplace listing, priced in credits',
   inputSchema: {
     type: 'object',
     properties: {
@@ -1011,8 +986,6 @@ const createListing: ToolDefinition = {
         type: 'string',
         description: 'Product type',
         enum: [
-          'EPISODE_NFT',
-          'CHARACTER_NFT',
           'ARTIFACT',
           'SUBSCRIPTION_TIER',
           'CANON_LICENSE',
@@ -1023,11 +996,11 @@ const createListing: ToolDefinition = {
       },
       title: { type: 'string', description: 'Listing title' },
       description: { type: 'string', description: 'Listing description' },
-      price: { type: 'string', description: 'Price (in wei for ETH/LOAR)' },
+      price: { type: 'string', description: 'Price in credits' },
       currency: {
         type: 'string',
         description: 'Currency',
-        enum: ['ETH', 'LOAR', 'CREDITS', 'USD'],
+        enum: ['CREDITS'],
       },
       universeId: { type: 'string', description: 'Universe ID (optional)' },
       publishImmediately: { type: 'boolean', description: 'Publish immediately (default false)' },
@@ -1188,208 +1161,6 @@ const zaiCanonCheck: ToolDefinition = {
   },
 };
 
-const zaiGovernanceAgent: ToolDefinition = {
-  name: 'loar_zai_governance_agent',
-  description:
-    'Summarize a DAO proposal against a universe charter and recommend a vote with rationale. Powered by GLM-4.6 with deep-thinking enabled.',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      proposalTitle: { type: 'string', description: 'Proposal title' },
-      proposalBody: { type: 'string', description: 'Full proposal text' },
-      charter: { type: 'string', description: 'Universe charter / mission (optional)' },
-    },
-    required: ['proposalTitle', 'proposalBody'],
-  },
-  handler: async (client, args) => client.mutate('zai.governanceAgent', args),
-};
-
-// ── Uniswap (DeFi swaps for agents) ────────────────────────────────────
-// Lets an AI agent price and execute on-chain swaps through the Uniswap
-// Trading API, settled via the user's Circle DCW wallet. Native ETH is the
-// zero address 0x0000000000000000000000000000000000000000.
-
-const uniswapQuote: ToolDefinition = {
-  name: 'loar_uniswap_quote',
-  description:
-    'Get a Uniswap price quote + route for swapping one token to another (read-only, no transaction). Use the zero address for native ETH. Returns the expected output amount, gas estimate, and whether an ERC20 approval is required.',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      tokenIn: {
-        type: 'string',
-        description: 'Input token address (0x0000…0000 for native ETH)',
-      },
-      tokenOut: { type: 'string', description: 'Output token address' },
-      amount: {
-        type: 'string',
-        description: 'Amount of tokenIn in wei (base-10 string), for EXACT_INPUT',
-      },
-      chainId: {
-        type: 'number',
-        description: 'Chain id: 11155111 (Sepolia, default) or 1 (Ethereum mainnet)',
-      },
-    },
-    required: ['tokenIn', 'tokenOut', 'amount'],
-  },
-  handler: async (client, args) => client.query('uniswap.quote', args),
-};
-
-const uniswapSwap: ToolDefinition = {
-  name: 'loar_uniswap_swap',
-  description:
-    'Execute a token swap on-chain via Uniswap, signed by the agent owner’s Circle wallet. Use the zero address for native ETH. Returns the on-chain transaction hash. For ERC20 inputs, approval + Permit2 are handled automatically.',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      tokenIn: {
-        type: 'string',
-        description: 'Input token address (0x0000…0000 for native ETH)',
-      },
-      tokenOut: { type: 'string', description: 'Output token address' },
-      amount: { type: 'string', description: 'Amount of tokenIn in wei (base-10 string)' },
-      chainId: {
-        type: 'number',
-        description: 'Chain id: 11155111 (Sepolia, default) or 1 (Ethereum mainnet)',
-      },
-      slippageTolerance: {
-        type: 'string',
-        description: 'Optional slippage percent, e.g. "0.5". Omit for auto.',
-      },
-    },
-    required: ['tokenIn', 'tokenOut', 'amount'],
-  },
-  handler: async (client, args) => client.mutate('uniswap.swap', args),
-};
-
-const uniswapSwapToLoar: ToolDefinition = {
-  name: 'loar_uniswap_swap_to_loar',
-  description:
-    'Swap any token (default native ETH) into $LOAR — the LOAR credit/discount currency — via Uniswap, signed by the agent owner’s Circle wallet. The on-ramp for buying platform credits with crypto. Returns the on-chain transaction hash.',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      tokenIn: {
-        type: 'string',
-        description: 'Input token (default 0x0000…0000 = native ETH)',
-      },
-      amount: { type: 'string', description: 'Amount of tokenIn in wei (base-10 string)' },
-      chainId: {
-        type: 'number',
-        description: 'Chain id where $LOAR is deployed: 11155111 (Sepolia, default)',
-      },
-      slippageTolerance: {
-        type: 'string',
-        description: 'Optional slippage percent, e.g. "0.5". Omit for auto.',
-      },
-    },
-    required: ['amount'],
-  },
-  handler: async (client, args) => client.mutate('uniswap.swapToLoar', args),
-};
-
-// ── ENS (agent identity) ───────────────────────────────────────────────
-
-const ensResolve: ToolDefinition = {
-  name: 'loar_ens_resolve',
-  description:
-    'Resolve an ENS name to an address, or reverse-resolve an address to its primary ENS name. Provide exactly one of {name, address}.',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      name: { type: 'string', description: 'ENS name to resolve to an address' },
-      address: { type: 'string', description: '0x address to reverse-resolve to a name' },
-    },
-  },
-  handler: async (client, args) => {
-    if (args.address) return client.query('ens.reverse', { address: args.address });
-    return client.query('ens.resolve', { name: args.name });
-  },
-};
-
-const ensAgentCard: ToolDefinition = {
-  name: 'loar_ens_agent_card',
-  description:
-    'Read an ENS name as an AI-agent identity (ENSIP-25/26): its MCP / A2A endpoints, description, and address. Use to discover how to reach an agent by its ENS name.',
-  inputSchema: {
-    type: 'object',
-    properties: { name: { type: 'string', description: 'Agent ENS name' } },
-    required: ['name'],
-  },
-  handler: async (client, args) => client.query('ens.agentCard', args),
-};
-
-const ensClaimAgentSubname: ToolDefinition = {
-  name: 'loar_ens_claim_agent_subname',
-  description:
-    'Claim a gasless ENS subname for one of your AI agents (e.g. showrunner.agents.loar.eth). The name resolves to your wallet and advertises ENSIP-26 agent endpoints, making the agent discoverable via ENS.',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      label: { type: 'string', description: 'Leftmost label, a–z 0–9 hyphen (e.g. "showrunner")' },
-      aiAgentId: { type: 'string', description: 'The LOAR AI agent id to attach the name to' },
-      description: { type: 'string', description: 'Short agent description (optional)' },
-      mcpEndpoint: { type: 'string', description: 'MCP endpoint URL (optional)' },
-    },
-    required: ['label', 'aiAgentId'],
-  },
-  handler: async (client, args) => client.mutate('ens.claimAgentSubname', args),
-};
-
-// ── Arc (USDC agent-to-agent payments) ─────────────────────────────────
-
-const arcPay: ToolDefinition = {
-  name: 'loar_arc_pay',
-  description:
-    'Pay another agent (or address) in USDC on Arc (Circle’s USDC-native L1). Use for agent-to-agent settlement — paying for a service, render, or data. Returns the on-chain tx hash + explorer URL.',
-  inputSchema: {
-    type: 'object',
-    properties: {
-      to: { type: 'string', description: 'Recipient 0x address' },
-      amountUsdc: { type: 'string', description: 'USDC amount, up to 6 decimals (e.g. "0.05")' },
-      memo: { type: 'string', description: 'Optional memo' },
-      toAgentId: { type: 'string', description: 'Optional recipient agent id' },
-    },
-    required: ['to', 'amountUsdc'],
-  },
-  handler: async (client, args) => client.mutate('arc.pay', args),
-};
-
-const arcBalance: ToolDefinition = {
-  name: 'loar_arc_balance',
-  description: 'Get the USDC balance of an address on Arc.',
-  inputSchema: {
-    type: 'object',
-    properties: { address: { type: 'string', description: '0x address' } },
-    required: ['address'],
-  },
-  handler: async (client, args) => client.query('arc.balance', args),
-};
-
-// ── Agent reputation (ERC-8004 via BigQuery) ───────────────────────────
-
-const agentRank: ToolDefinition = {
-  name: 'loar_agent_rank',
-  description:
-    'Rank on-chain AI agents by ERC-8004 reputation (feedback volume), computed from Ethereum mainnet via BigQuery. Use to discover trustworthy, payable agents.',
-  inputSchema: {
-    type: 'object',
-    properties: { limit: { type: 'number', description: 'Max agents to return (1–100)' } },
-  },
-  handler: async (client, args) => client.query('agentRegistry.rank', args),
-};
-
-const agentReputation: ToolDefinition = {
-  name: 'loar_agent_reputation',
-  description: 'Get the ERC-8004 reputation summary for a single agent id (on-chain identifier).',
-  inputSchema: {
-    type: 'object',
-    properties: { agentId: { type: 'string', description: 'ERC-8004 agent id (0x-hex)' } },
-    required: ['agentId'],
-  },
-  handler: async (client, args) => client.query('agentRegistry.reputation', args),
-};
-
 // ── Universe API (game devs + artists, docs/universe-api.md) ──────────
 
 const universeAccess: ToolDefinition = {
@@ -1472,49 +1243,16 @@ const universeListOffers: ToolDefinition = {
 const universeBuyLicense: ToolDefinition = {
   name: 'loar_universe_buy_license',
   description:
-    "Record the purchase of a universe license offer. For a priced offer the user must first send priceWei to the offer's payoutAddress from their own wallet; pass that txHash. The server verifies it. Free offers need no txHash. Only do this when the user has agreed to buy.",
+    "Take up a universe license offer. Offers are free; the license comes with the offer's usage terms. Only do this when the user has agreed to it.",
   inputSchema: {
     type: 'object',
     properties: {
       universeId: { type: 'string', description: 'Universe ID or address' },
-      offerId: { type: 'string', description: 'Offer to buy' },
-      txHash: { type: 'string', description: 'Payment transaction hash (priced offers)' },
+      offerId: { type: 'string', description: 'Offer to take up' },
     },
     required: ['universeId', 'offerId'],
   },
   handler: async (client, args) => client.mutate('universeApi.buyLicense', args),
-};
-
-const universeReportRoyalty: ToolDefinition = {
-  name: 'loar_universe_report_royalty',
-  description:
-    "Report a royalty period for a universe license and the on-chain royalty payment the user already sent to the universe's payout address.",
-  inputSchema: {
-    type: 'object',
-    properties: {
-      universeId: { type: 'string', description: 'Universe ID or address' },
-      periodStart: { type: 'string', description: 'ISO date-time' },
-      periodEnd: { type: 'string', description: 'ISO date-time' },
-      grossRevenue: {
-        type: 'string',
-        description: 'What the work earned in the period, e.g. 1250.00',
-      },
-      currency: { type: 'string', description: 'Currency of grossRevenue, e.g. USD' },
-      amountWei: { type: 'string', description: 'Royalty paid, in wei' },
-      txHash: { type: 'string', description: 'Royalty payment transaction hash' },
-      notes: { type: 'string', description: 'Optional notes' },
-    },
-    required: [
-      'universeId',
-      'periodStart',
-      'periodEnd',
-      'grossRevenue',
-      'currency',
-      'amountWei',
-      'txHash',
-    ],
-  },
-  handler: async (client, args) => client.mutate('universeApi.reportRoyalty', args),
 };
 
 const universeSubmit: ToolDefinition = {
@@ -1559,7 +1297,7 @@ const universeSubmit: ToolDefinition = {
         enum: ['voice', 'sfx', 'music', 'ambience'],
       },
       notes: { type: 'string', description: 'Notes for the reviewer' },
-      credit: { type: 'string', description: 'How to credit you (defaults to your wallet)' },
+      credit: { type: 'string', description: 'How to credit you (defaults to your account ID)' },
     },
     required: ['universeId', 'kind', 'title', 'rights'],
   },
@@ -1588,7 +1326,7 @@ const universeListSubmissions: ToolDefinition = {
 const universeCreateWebhook: ToolDefinition = {
   name: 'loar_universe_create_webhook',
   description:
-    'Register an https endpoint that LOAR POSTs to when something happens in a universe, instead of polling. The owner can take owner events (submission.created, access.requested, license.purchased, royalty.reported, terms.accepted, submission.withdrawn); anyone can take events about themselves (submission.reviewed, grant.updated). The response includes `secret` once: the receiver checks X-Loar-Signature = sha256=HMAC(secret, `${X-Loar-Timestamp}.${body}`).',
+    'Register an https endpoint that LOAR POSTs to when something happens in a universe, instead of polling. The owner can take owner events (submission.created, access.requested, license.purchased, terms.accepted, submission.withdrawn); anyone can take events about themselves (submission.reviewed, grant.updated). The response includes `secret` once: the receiver checks X-Loar-Signature = sha256=HMAC(secret, `${X-Loar-Timestamp}.${body}`).',
   inputSchema: {
     type: 'object',
     properties: {
@@ -1605,7 +1343,6 @@ const universeCreateWebhook: ToolDefinition = {
             'access.requested',
             'terms.accepted',
             'license.purchased',
-            'royalty.reported',
             'submission.reviewed',
             'grant.updated',
           ],
@@ -1647,7 +1384,7 @@ const universeDeleteWebhook: ToolDefinition = {
 //
 // Hints that let MCP clients decide what to auto-approve and what to confirm
 // with the user. Read-only tools are safe to call freely; destructive ones
-// move money, sign on-chain, or mint credentials and should be confirmed.
+// grant rights or create credentials and should be confirmed.
 // Everything else writes (and usually spends credits) but is not destructive.
 
 const READ_ONLY = new Set([
@@ -1668,54 +1405,34 @@ const READ_ONLY = new Set([
   'loar_get_job_status',
   'loar_animation_catalog',
   'loar_zai_canon_check',
-  'loar_zai_governance_agent',
-  'loar_uniswap_quote',
-  'loar_ens_resolve',
-  'loar_ens_agent_card',
-  'loar_arc_balance',
-  'loar_agent_rank',
-  'loar_agent_reputation',
   'loar_universe_access',
   'loar_universe_manifest',
   'loar_universe_list_submissions',
   'loar_universe_list_offers',
   'loar_universe_list_webhooks',
+  'loar_npc_list',
+  'loar_npc_setup',
+  'loar_npc_voices',
 ]);
 
 const DESTRUCTIVE = new Set([
   // Stops a running job; work done so far is lost.
   'loar_cancel_generation',
-  'loar_uniswap_swap',
-  'loar_uniswap_swap_to_loar',
-  'loar_arc_pay',
-  'loar_mint_content_nft',
   'loar_create_api_key',
-  'loar_ens_claim_agent_subname',
-  // Pays nothing itself, but records a purchase against an on-chain payment.
   'loar_universe_buy_license',
   'loar_universe_delete_webhook',
 ]);
 
-/** Tools that reach outside LOAR: chains, ENS, external URLs. */
+/** Tools that reach outside LOAR. */
 const OPEN_WORLD = new Set([
-  'loar_uniswap_quote',
-  'loar_uniswap_swap',
-  'loar_uniswap_swap_to_loar',
-  'loar_arc_pay',
-  'loar_arc_balance',
   'loar_universe_buy_license',
   'loar_universe_accept_terms',
-  'loar_universe_report_royalty',
-  'loar_ens_resolve',
-  'loar_ens_agent_card',
-  'loar_ens_claim_agent_subname',
-  'loar_agent_rank',
-  'loar_agent_reputation',
-  'loar_mint_content_nft',
   'loar_zai_seed_from_url',
 ]);
 
 const IDEMPOTENT = new Set([
+  'loar_npc_set_voice',
+  'loar_npc_configure',
   'loar_cancel_generation',
   'loar_universe_accept_terms',
   'loar_universe_delete_webhook',
@@ -1728,8 +1445,7 @@ function titleFromName(name: string): string {
     .join(' ')
     .replace(/\bai\b/g, 'AI')
     .replace(/\bapi\b/g, 'API')
-    .replace(/\bnft\b/g, 'NFT')
-    .replace(/\bens\b/g, 'ENS')
+    .replace(/\bnpc\b/g, 'NPC')
     .replace(/\bzai\b/g, 'Z.AI')
     .replace(/\b3d\b/g, '3D');
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -1764,7 +1480,6 @@ const TOOLS: ToolDefinition[] = [
   zaiSeedFromUrl,
   zaiGenerateVideo,
   zaiCanonCheck,
-  zaiGovernanceAgent,
   // Entities
   createEntity,
   listEntities,
@@ -1796,7 +1511,6 @@ const TOOLS: ToolDefinition[] = [
   generate3D,
   generateSoundEffect,
   createContent,
-  mintContentNFT,
   createListing,
   // Characters in 3D (Tripo)
   entityTo3D,
@@ -1809,20 +1523,6 @@ const TOOLS: ToolDefinition[] = [
   // Job control (polling + cancellation)
   getJobStatus,
   cancelGeneration,
-  // Uniswap (DeFi swaps + swap-to-buy-credits on-ramp for agents)
-  uniswapQuote,
-  uniswapSwap,
-  uniswapSwapToLoar,
-  // ENS (agent identity)
-  ensResolve,
-  ensAgentCard,
-  ensClaimAgentSubname,
-  // Arc (USDC agent-to-agent payments)
-  arcPay,
-  arcBalance,
-  // Agent reputation (ERC-8004 via BigQuery)
-  agentRank,
-  agentReputation,
   // Universe API (game devs + artists)
   universeAccess,
   universeManifest,
@@ -1832,10 +1532,11 @@ const TOOLS: ToolDefinition[] = [
   universeAcceptTerms,
   universeListOffers,
   universeBuyLicense,
-  universeReportRoyalty,
   universeCreateWebhook,
   universeListWebhooks,
   universeDeleteWebhook,
+  // Characters as NPCs in games
+  ...NPC_TOOLS,
   // Creation (genre presets, editing, episodes, music)
   ...CREATION_TOOLS,
 ];

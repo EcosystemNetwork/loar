@@ -33,7 +33,7 @@ export const curationRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
-      if (!ctx.user.address) throw new Error('Wallet address required');
+      if (!ctx.user.address) throw new Error('Sign in to continue');
       const endorsement = await upsertEndorsement({
         curator: ctx.user.address,
         targetType: input.targetType as any,
@@ -55,7 +55,7 @@ export const curationRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
-      if (!ctx.user.address) throw new Error('Wallet address required');
+      if (!ctx.user.address) throw new Error('Sign in to continue');
       await revokeEndorsement(
         {
           curator: ctx.user.address,

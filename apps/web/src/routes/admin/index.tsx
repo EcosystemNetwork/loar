@@ -25,7 +25,6 @@ import {
   Power,
   FlagTriangleRight,
   Home,
-  Rocket,
   KeyRound,
   Activity,
   ArrowRight,
@@ -159,18 +158,6 @@ function PromptsBadge({ enabled }: { enabled: boolean }) {
   return <Badge variant="outline">{total.toLocaleString()} prompts</Badge>;
 }
 
-function MainnetBadge({ enabled }: { enabled: boolean }) {
-  const { data } = useQuery({
-    queryKey: ['admin-hub', 'mainnet'],
-    queryFn: () => trpcClient.mainnetReadiness.snapshot.query(),
-    enabled,
-    staleTime: 30_000,
-  });
-  const blocked = (data as any)?.blockedCount ?? 0;
-  if (!blocked) return null;
-  return <Badge variant="destructive">{blocked} blocked</Badge>;
-}
-
 function AdminHub() {
   const { isAuthenticated, isAuthenticating, isAdmin } = useIsAdmin();
   const gated = isAuthenticated && isAdmin;
@@ -179,7 +166,7 @@ function AdminHub() {
     {
       to: '/admin/dashboard',
       title: 'Site Analytics',
-      description: 'Total users, signups over time, active wallets, universes/episodes.',
+      description: 'Total users, signups over time, active accounts, universes/episodes.',
       icon: Users,
       badge: () => <UsersBadge enabled={gated} />,
     },
@@ -193,7 +180,7 @@ function AdminHub() {
     {
       to: '/admin/featured',
       title: 'Featured',
-      description: 'What each page spotlights: home, discover, videos, wiki, tokens.',
+      description: 'What each page spotlights: home, discover, videos, wiki.',
       icon: Star,
     },
     {
@@ -224,16 +211,9 @@ function AdminHub() {
       icon: DollarSign,
     },
     {
-      to: '/admin/mainnet',
-      title: 'Mainnet Readiness',
-      description: 'Live scorecard of every launch blocker.',
-      icon: Rocket,
-      badge: () => <MainnetBadge enabled={gated} />,
-    },
-    {
       to: '/admin/byok-codes',
       title: 'BYOK Codes',
-      description: 'Mint and manage fee-waiver unlock codes.',
+      description: 'Create and manage fee-waiver unlock codes.',
       icon: KeyRound,
     },
     {
@@ -274,9 +254,7 @@ function AdminHub() {
         <div className="space-y-2 text-center">
           <Shield className="mx-auto h-12 w-12 text-red-400" />
           <h2 className="text-xl font-bold">Unauthorized</h2>
-          <p className="text-sm text-muted-foreground">
-            Your wallet address does not have admin access.
-          </p>
+          <p className="text-sm text-muted-foreground">Your account does not have admin access.</p>
         </div>
       </div>
     );

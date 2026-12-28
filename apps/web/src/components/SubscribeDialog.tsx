@@ -1,13 +1,11 @@
 /**
- * SubscribeDialog — Subscribe to a universe with tier selection.
+ * SubscribeDialog — join a universe's free membership tiers.
  *
- * Shows available tiers, benefits, and handles on-chain + off-chain subscription.
+ * Tiers priced before paid memberships were withdrawn can't be joined, so they
+ * aren't listed.
  */
-import { useRef, useState } from 'react';
-import { useChainId, useWaitForTransactionReceipt } from 'wagmi';
-import { useSendTransaction } from '@/hooks/useCircleWrite';
-import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
-import { parseEther } from 'viem';
+import { useState } from 'react';
+import { useWalletAuth } from '@/lib/wallet-auth';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
@@ -35,6 +33,8 @@ interface SubscribeDialogProps {
   onClose: () => void;
 }
 
+type JoinInput = Parameters<typeof trpcClient.subscriptions.subscribe.mutate>[0];
+
 const TIER_CONFIG: Record<string, { icon: typeof Star; color: string; gradient: string }> = {
   BASIC: { icon: Star, color: 'text-blue-500', gradient: 'from-blue-500/10 to-blue-600/5' },
   PREMIUM: {
@@ -54,21 +54,17 @@ const BENEFIT_ICONS: Record<string, typeof Eye> = {
 };
 
 export function SubscribeDialog({ universeId, universeName, onClose }: SubscribeDialogProps) {
-  const { address } = useAccount();
-  const chainId = useChainId();
-  const treasury = import.meta.env.VITE_TREASURY_ADDRESS as `0x${string}` | undefined;
-  const payIntent = useRef<string | null>(null);
+  const { address } = useWalletAuth();
   const queryClient = useQueryClient();
-  const [selectedTier, setSelectedTier] = useState<string | null>(null);
+  const [selectedTier, setSelectedTier] = useState<JoinInput['tier'] | null>(null);
   const [months, setMonths] = useState(1);
-  const { sendTransactionAsync, data: txHash } = useSendTransaction();
-  const { isSuccess: txConfirmed } = useWaitForTransactionReceipt({ hash: txHash });
-  const [isSubscribing, setIsSubscribing] = useState(false);
 
-  const { data: tiers, isLoading } = useQuery({
+  const { data: allTiers, isLoading } = useQuery({
     queryKey: ['subscription-tiers', universeId],
     queryFn: () => trpcClient.subscriptions.getTiers.query({ universeId }),
   });
+
+  const tiers = ((allTiers ?? []) as any[]).filter((t) => Number(t.pricePerMonth ?? 0) === 0);
 
   const { data: currentSub } = useQuery({
     queryKey: ['my-sub', universeId],
@@ -81,74 +77,22 @@ export function SubscribeDialog({ universeId, universeName, onClose }: Subscribe
     enabled: !!address,
   });
 
-  const subscribeMutation = useMutation({
-    mutationFn: (data: {
-      universeId: string;
-      tier: string;
-      months: number;
-      txHash: string;
-      amount: string;
-      chainId?: number;
-    }) => trpcClient.subscriptions.subscribe.mutate(data as any),
+  const join = useMutation({
+    mutationFn: (input: JoinInput) => trpcClient.subscriptions.subscribe.mutate(input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-sub', universeId] });
-      toast.success('Subscribed successfully!');
-    },
-  });
-
-  const handleSubscribe = async () => {
-    if (!selectedTier || !address) return;
-
-    const tier = (tiers as any[])?.find((t: any) => t.tier === selectedTier);
-    if (!tier) return;
-
-    setIsSubscribing(true);
-    try {
-      const totalPrice = (tier.pricePerMonth || 0) * months;
-
-      let txHashResult = 'free';
-      let amountWei = '0';
-      if (totalPrice > 0) {
-        if (!treasury || !/^0x[0-9a-fA-F]{40}$/.test(treasury)) {
-          toast.error('Treasury address not configured');
-          return;
-        }
-        amountWei = parseEther(String(totalPrice)).toString();
-        if (!payIntent.current) {
-          payIntent.current = `sub_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
-        }
-        const hash = await sendTransactionAsync({
-          to: treasury,
-          value: parseEther(String(totalPrice)),
-          idempotencyKey: payIntent.current,
-        });
-        txHashResult = hash;
-      }
-
-      await subscribeMutation.mutateAsync({
-        universeId,
-        tier: selectedTier,
-        months,
-        txHash: txHashResult,
-        amount: amountWei,
-        chainId,
-      });
-      payIntent.current = null;
-
+      toast.success('You joined this universe');
       onClose();
-    } catch (err: any) {
-      toast.error(err?.message ?? 'Subscription failed');
-    } finally {
-      setIsSubscribing(false);
-    }
-  };
+    },
+    onError: (err) => toast.error(err.message || 'Could not join'),
+  });
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-card rounded-2xl border border-border w-full max-w-lg p-6">
         <div className="flex justify-between items-center mb-6">
           <div>
-            <h2 className="text-xl font-bold text-foreground">Subscribe</h2>
+            <h2 className="text-xl font-bold text-foreground">Join</h2>
             {universeName && <p className="text-sm text-muted-foreground">{universeName}</p>}
           </div>
           <button onClick={onClose} className="text-zinc-400 hover:text-foreground">
@@ -160,13 +104,13 @@ export function SubscribeDialog({ universeId, universeName, onClose }: Subscribe
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
-        ) : !tiers || (tiers as any[]).length === 0 ? (
+        ) : tiers.length === 0 ? (
           <p className="text-center text-muted-foreground py-8">
-            No subscription tiers configured for this universe yet.
+            This universe has no memberships to join yet.
           </p>
         ) : (
           <div className="space-y-3">
-            {(tiers as any[]).map((tier: any) => {
+            {tiers.map((tier) => {
               const config = TIER_CONFIG[tier.tier] || TIER_CONFIG.BASIC;
               const Icon = config.icon;
               const isSelected = selectedTier === tier.tier;
@@ -194,7 +138,7 @@ export function SubscribeDialog({ universeId, universeName, onClose }: Subscribe
                       <span className="font-bold text-foreground">{tier.tier}</span>
                     </div>
                     <Badge variant="outline" className="text-xs">
-                      {tier.pricePerMonth > 0 ? `${tier.pricePerMonth} ETH/mo` : 'Free'}
+                      Free
                     </Badge>
                   </div>
                   {benefits.length > 0 && (
@@ -234,16 +178,16 @@ export function SubscribeDialog({ universeId, universeName, onClose }: Subscribe
                 </div>
 
                 <Button
-                  onClick={handleSubscribe}
-                  disabled={isSubscribing}
+                  onClick={() => join.mutate({ universeId, tier: selectedTier, months })}
+                  disabled={join.isPending || !address}
                   className="w-full h-11 font-bold"
                 >
-                  {isSubscribing ? (
+                  {join.isPending ? (
                     <Loader2 className="w-4 h-4 animate-spin mr-2" />
                   ) : (
                     <CheckCircle2 className="w-4 h-4 mr-2" />
                   )}
-                  {isSubscribing ? 'Subscribing...' : 'Subscribe'}
+                  {address ? (join.isPending ? 'Joining…' : 'Join') : 'Sign in to join'}
                 </Button>
               </div>
             )}

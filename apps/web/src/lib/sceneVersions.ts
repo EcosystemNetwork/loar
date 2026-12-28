@@ -21,7 +21,7 @@ export interface SceneVideoVersion {
 
 export interface ReplaceSceneVideoArgs {
   eventId: string;
-  /** The stored event, if there is one. On-chain scenes often have none. */
+  /** The stored event, if there is one. Saved scenes often have none. */
   existing: Record<string, any> | undefined;
   newVideoUrl: string;
   /** The clip on the canvas now — kept as a version when nothing is stored. */

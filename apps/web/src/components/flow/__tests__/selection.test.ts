@@ -1,6 +1,6 @@
 /**
  * Unit tests for flow/selection.ts — the timeline editor's
- * multi-selection → ordered clip list / swap-eligibility helpers.
+ * multi-selection → ordered clip list helpers.
  */
 import { describe, expect, it } from 'vitest';
 import type { Node } from 'reactflow';
@@ -8,7 +8,6 @@ import type { TimelineNodeData } from '../TimelineNodes';
 import {
   ROW_BAND_PX,
   applyNativeSelection,
-  canSwapOnChain,
   compareByCanvasFlow,
   isSelectableScene,
   nodeDisplayTitle,
@@ -112,40 +111,6 @@ describe('nodeDisplayTitle', () => {
   });
   it('falls back to "Event <node id>" when there is no eventId', () => {
     expect(nodeDisplayTitle(n('node-7'))).toBe('Event node-7');
-  });
-});
-
-describe('canSwapOnChain', () => {
-  const onchain = (id: string, bid: number) => n(id, { blockchainNodeId: bid });
-
-  it('is false unless exactly two nodes are selected', () => {
-    const nodes = [onchain('a', 1), onchain('b', 2), onchain('c', 3)];
-    expect(canSwapOnChain(nodes, new Set(['a']))).toBe(false);
-    expect(canSwapOnChain(nodes, new Set(['a', 'b', 'c']))).toBe(false);
-  });
-
-  it('is false when a selected id is not found in the node list', () => {
-    expect(canSwapOnChain([onchain('a', 1)], new Set(['a', 'ghost']))).toBe(false);
-  });
-
-  it('is false when either node has no blockchainNodeId (not saved on-chain)', () => {
-    const nodes = [onchain('a', 1), n('b')]; // b is a draft
-    expect(canSwapOnChain(nodes, new Set(['a', 'b']))).toBe(false);
-  });
-
-  it('is false when the two nodes share a blockchainNodeId', () => {
-    const nodes = [onchain('a', 5), onchain('b', 5)];
-    expect(canSwapOnChain(nodes, new Set(['a', 'b']))).toBe(false);
-  });
-
-  it('is true for two distinct on-chain nodes', () => {
-    const nodes = [onchain('a', 1), onchain('b', 2)];
-    expect(canSwapOnChain(nodes, new Set(['a', 'b']))).toBe(true);
-  });
-
-  it('treats blockchainNodeId 0 (genesis) as a real id, not missing', () => {
-    const nodes = [onchain('a', 0), onchain('b', 1)];
-    expect(canSwapOnChain(nodes, new Set(['a', 'b']))).toBe(true);
   });
 });
 

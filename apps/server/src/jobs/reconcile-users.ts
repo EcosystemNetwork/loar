@@ -6,8 +6,7 @@
  *   • `walletLogins`  — every authenticated session (written by `recordLogin`)
  *
  * The forward path is already covered in real time: `recordLogin`
- * (apps/server/src/lib/record-login.ts) runs inside `/auth/circle/verify-otp`,
- * `/auth/circle/social`, and the client `trackWalletLogin` backstop. These
+ * (apps/server/src/lib/record-login.ts) runs inside the sign-in handlers (routes/login.ts). These
  * sweeps are the safety net — they backfill historical records that predate
  * that fix, and self-heal drift if the `users` write ever fails while the
  * upstream row still lands (the pre-fix single-transaction `recordLogin` did
@@ -87,7 +86,8 @@ export async function reconcileUsersFromAccounts(): Promise<ReconcileResult> {
           chainId: 0,
           connector: a.provider || 'email',
           authProvider: a.provider || 'email',
-          email: a.email || doc.id,
+          email: a.email || (doc.id.includes('@') ? doc.id : null),
+          ...(a.phone ? { phone: a.phone } : {}),
           signupCreditsGranted: 0,
           backfilledFrom: 'userAccounts',
           backfilledAt: new Date(),

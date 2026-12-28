@@ -8,13 +8,12 @@ Firestore exports capture all documents and subcollections in the `(default)` da
 
 ## What is NOT backed up
 
-| Data                                     | Why                                                                  | Recovery path                                    |
-| ---------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------ |
-| On-chain state (contracts, tokens, NFTs) | Immutable on Ethereum Sepolia (Ethereum Mainnet once contracts ship) | Re-index from chain via Ponder                   |
-| Pinata-hosted files (images, videos)     | IPFS with Pinata pinning — redundant by design                       | Re-pin from CIDs stored in Firestore             |
-| Lighthouse-hosted files                  | Filecoin deals — decentralized redundancy                            | Retrieve via CID from any IPFS/Filecoin gateway  |
-| Firebase Storage blobs                   | Separate GCS bucket, not part of Firestore export                    | Use `gsutil` or GCS lifecycle policies for those |
-| Redis cache                              | Ephemeral by design                                                  | Rebuilds automatically on restart                |
+| Data                                 | Why                                               | Recovery path                                    |
+| ------------------------------------ | ------------------------------------------------- | ------------------------------------------------ |
+| Pinata-hosted files (images, videos) | IPFS with Pinata pinning — redundant by design    | Re-pin from CIDs stored in Firestore             |
+| Lighthouse-hosted files              | Filecoin deals — decentralized redundancy         | Retrieve via CID from any IPFS/Filecoin gateway  |
+| Firebase Storage blobs               | Separate GCS bucket, not part of Firestore export | Use `gsutil` or GCS lifecycle policies for those |
+| Redis cache                          | Ephemeral by design                               | Rebuilds automatically on restart                |
 
 ## Prerequisites
 
@@ -164,7 +163,6 @@ gcloud firestore databases update --type=firestore-native \
      --backup gs://loar-firestore-backups/backups/TIMESTAMP --confirm
    ```
 4. Verify data integrity in the Firebase console.
-5. Re-index on-chain state if the Ponder indexer's Firestore cache was affected.
 
 ### Scenario: Accidental collection deletion
 
@@ -176,5 +174,4 @@ Same as above. Firestore import will re-create deleted documents but will not re
 2. Deploy Firestore security rules and indexes.
 3. Restore from the latest backup.
 4. Redeploy the server, web, and indexer apps.
-5. On-chain state does not need recovery (it lives on-chain).
-6. Re-pin IPFS content if Pinata pins were lost (CIDs are in restored Firestore docs).
+5. Re-pin IPFS content if Pinata pins were lost (CIDs are in restored Firestore docs).

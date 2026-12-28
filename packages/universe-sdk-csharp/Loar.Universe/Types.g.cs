@@ -805,7 +805,7 @@ namespace Loar.Universe
         [JsonProperty("dealType")]
         public string DealType { get; set; } = null!;
 
-        /// <summary>Price in wei, as a decimal string</summary>
+        /// <summary>Always 0: offers are free</summary>
         [JsonProperty("priceWei")]
         public string PriceWei { get; set; } = null!;
 
@@ -819,7 +819,7 @@ namespace Loar.Universe
         [JsonProperty("termsSummary")]
         public string TermsSummary { get; set; } = null!;
 
-        /// <summary>Send priceWei here from your own wallet</summary>
+        /// <summary>The universe owner's account id</summary>
         [JsonProperty("payoutAddress")]
         public string PayoutAddress { get; set; } = null!;
 
@@ -1094,6 +1094,265 @@ namespace Loar.Universe
         public string MimeType { get; set; } = null!;
     }
 
+    public sealed class StoryPoint
+    {
+        /// <summary>`start`, or the id of the episode that has just happened</summary>
+        [JsonProperty("id")]
+        public string Id { get; set; } = null!;
+
+        [JsonProperty("title")]
+        public string Title { get; set; } = null!;
+    }
+
+    public sealed class EntityRef
+    {
+        [JsonProperty("id")]
+        public string Id { get; set; } = null!;
+
+        [JsonProperty("name")]
+        public string Name { get; set; } = null!;
+    }
+
+    public sealed class NpcStatus
+    {
+        [JsonProperty("character")]
+        public EntityRef Character { get; set; } = null!;
+
+        /// <summary>Dialogue and quests will work for you now</summary>
+        [JsonProperty("ready")]
+        public bool Ready { get; set; }
+
+        [JsonProperty("blockers")]
+        public List<NpcStatusBlockersItem> Blockers { get; set; } = null!;
+
+        /// <summary>The voice the universe's team picked, used by `speak`</summary>
+        [JsonProperty("voice", NullValueHandling = NullValueHandling.Ignore)]
+        public NpcStatusVoice? Voice { get; set; }
+
+        /// <summary>What they say first, if the team wrote something</summary>
+        [JsonProperty("greeting", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Greeting { get; set; }
+
+        [JsonProperty("storyPoints")]
+        public List<StoryPoint> StoryPoints { get; set; } = null!;
+    }
+
+    public sealed class NpcStatusBlockersItem
+    {
+        /// <summary>One of: NPC_UNAVAILABLE, NPC_NOT_OFFERED, NO_ASSET_ACCESS, TERMS_NOT_ACCEPTED.</summary>
+        [JsonProperty("reason")]
+        public string Reason { get; set; } = null!;
+
+        [JsonProperty("message")]
+        public string Message { get; set; } = null!;
+    }
+
+    public sealed class NpcStatusVoice
+    {
+        [JsonProperty("modelId")]
+        public string ModelId { get; set; } = null!;
+
+        [JsonProperty("voiceId")]
+        public string VoiceId { get; set; } = null!;
+    }
+
+    public sealed class NpcReply
+    {
+        [JsonProperty("reply")]
+        public string Reply { get; set; } = null!;
+
+        /// <summary>One of: neutral, happy, sad, angry, afraid, surprised.</summary>
+        [JsonProperty("mood")]
+        public string Mood { get; set; } = null!;
+
+        [JsonProperty("character")]
+        public EntityRef Character { get; set; } = null!;
+
+        [JsonProperty("storyPoint")]
+        public StoryPoint StoryPoint { get; set; } = null!;
+
+        /// <summary>One of the actions you offered, which your game should now carry out</summary>
+        [JsonProperty("action", NullValueHandling = NullValueHandling.Ignore)]
+        public NpcReplyAction? Action { get; set; }
+
+        /// <summary>What the player could say next, if you asked</summary>
+        [JsonProperty("suggestions")]
+        public List<string> Suggestions { get; set; } = null!;
+
+        /// <summary>How much they trust this player, 0 to 100. Null without `playerId`.</summary>
+        [JsonProperty("trust", NullValueHandling = NullValueHandling.Ignore)]
+        public double? Trust { get; set; }
+
+        /// <summary>The spoken reply, when you asked for it with `speak`</summary>
+        [JsonProperty("audio", NullValueHandling = NullValueHandling.Ignore)]
+        public NpcReplyAudio? Audio { get; set; }
+
+        /// <summary>Why there is no audio. The reply is still good.</summary>
+        [JsonProperty("audioError", NullValueHandling = NullValueHandling.Ignore)]
+        public string? AudioError { get; set; }
+    }
+
+    public sealed class NpcReplyAction
+    {
+        [JsonProperty("name")]
+        public string Name { get; set; } = null!;
+
+        [JsonProperty("args")]
+        public List<NpcReplyActionArgsItem> Args { get; set; } = null!;
+    }
+
+    public sealed class NpcReplyActionArgsItem
+    {
+        [JsonProperty("name")]
+        public string Name { get; set; } = null!;
+
+        [JsonProperty("value")]
+        public string Value { get; set; } = null!;
+    }
+
+    public sealed class NpcReplyAudio
+    {
+        [JsonProperty("contentType")]
+        public string ContentType { get; set; } = null!;
+
+        [JsonProperty("base64")]
+        public string Base64 { get; set; } = null!;
+    }
+
+    public sealed class Heard
+    {
+        /// <summary>Empty when no words were heard</summary>
+        [JsonProperty("text")]
+        public string Text { get; set; } = null!;
+    }
+
+    public sealed class Quest
+    {
+        [JsonProperty("title")]
+        public string Title { get; set; } = null!;
+
+        [JsonProperty("summary")]
+        public string Summary { get; set; } = null!;
+
+        /// <summary>Spoken by the giver</summary>
+        [JsonProperty("offerLine")]
+        public string OfferLine { get; set; } = null!;
+
+        /// <summary>Spoken by the giver</summary>
+        [JsonProperty("completeLine")]
+        public string CompleteLine { get; set; } = null!;
+
+        [JsonProperty("reward")]
+        public string Reward { get; set; } = null!;
+
+        [JsonProperty("objectives")]
+        public List<QuestObjectivesItem> Objectives { get; set; } = null!;
+
+        /// <summary>Canon passages the quest grows out of, verbatim</summary>
+        [JsonProperty("canonBasis")]
+        public List<string> CanonBasis { get; set; } = null!;
+    }
+
+    public sealed class QuestObjectivesItem
+    {
+        /// <summary>One of: talk, go, find, deliver, defeat, other.</summary>
+        [JsonProperty("type")]
+        public string Type { get; set; } = null!;
+
+        [JsonProperty("description")]
+        public string Description { get; set; } = null!;
+
+        /// <summary>An entity in the manifest</summary>
+        [JsonProperty("target", NullValueHandling = NullValueHandling.Ignore)]
+        public EntityRef? Target { get; set; }
+
+        [JsonProperty("count")]
+        public int Count { get; set; }
+    }
+
+    public sealed class QuestList
+    {
+        [JsonProperty("giver")]
+        public EntityRef Giver { get; set; } = null!;
+
+        [JsonProperty("storyPoint")]
+        public StoryPoint StoryPoint { get; set; } = null!;
+
+        /// <summary>May be fewer than asked for, or empty</summary>
+        [JsonProperty("quests")]
+        public List<Quest> Quests { get; set; } = null!;
+
+        /// <summary>Drafts dropped because they did not hold up against canon</summary>
+        [JsonProperty("rejected")]
+        public int Rejected { get; set; }
+    }
+
+    public sealed class NpcLine
+    {
+        [JsonProperty("text")]
+        public string Text { get; set; } = null!;
+
+        /// <summary>One of: neutral, happy, sad, angry, afraid, surprised.</summary>
+        [JsonProperty("mood")]
+        public string Mood { get; set; } = null!;
+    }
+
+    public sealed class BarkList
+    {
+        [JsonProperty("character")]
+        public EntityRef Character { get; set; } = null!;
+
+        [JsonProperty("storyPoint")]
+        public StoryPoint StoryPoint { get; set; } = null!;
+
+        /// <summary>May be fewer than asked for</summary>
+        [JsonProperty("lines")]
+        public List<NpcLine> Lines { get; set; } = null!;
+    }
+
+    public sealed class NpcScene
+    {
+        [JsonProperty("storyPoint")]
+        public StoryPoint StoryPoint { get; set; } = null!;
+
+        [JsonProperty("lines")]
+        public List<NpcSceneLinesItem> Lines { get; set; } = null!;
+    }
+
+    public sealed class NpcSceneLinesItem
+    {
+        [JsonProperty("character")]
+        public EntityRef Character { get; set; } = null!;
+
+        [JsonProperty("text")]
+        public string Text { get; set; } = null!;
+
+        /// <summary>One of: neutral, happy, sad, angry, afraid, surprised.</summary>
+        [JsonProperty("mood")]
+        public string Mood { get; set; } = null!;
+    }
+
+    public sealed class NpcPlayer
+    {
+        [JsonProperty("playerId")]
+        public string PlayerId { get; set; } = null!;
+
+        /// <summary>0 hostile, 50 neutral, 100 devoted</summary>
+        [JsonProperty("trust")]
+        public double Trust { get; set; }
+
+        /// <summary>What they remember, oldest first (last 30)</summary>
+        [JsonProperty("facts")]
+        public List<string> Facts { get; set; } = null!;
+
+        /// <summary>How many times they have spoken to this player</summary>
+        [JsonProperty("lines")]
+        public int Lines { get; set; }
+
+        [JsonProperty("updatedAt", NullValueHandling = NullValueHandling.Ignore)]
+        public string? UpdatedAt { get; set; }
+    }
+
     public sealed class ApiErrorBody
     {
         [JsonProperty("error")]
@@ -1106,7 +1365,7 @@ namespace Loar.Universe
         [JsonProperty("code")]
         public string Code { get; set; } = null!;
 
-        /// <summary>Which rule failed, when there is a specific one. Branch on this, not on message. One of: MISSING_SCOPE, NO_SUBMIT_ACCESS, ENTITY_NOT_FOUND, URL_NOT_FETCHABLE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT, TOO_MANY_PENDING, IDEMPOTENCY_KEY_REUSED, METADATA_TOO_LARGE.</summary>
+        /// <summary>Which rule failed, when there is a specific one. Branch on this, not on message. One of: MISSING_SCOPE, NO_SUBMIT_ACCESS, ENTITY_NOT_FOUND, URL_NOT_FETCHABLE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT, TOO_MANY_PENDING, IDEMPOTENCY_KEY_REUSED, METADATA_TOO_LARGE, NPC_UNAVAILABLE, NPC_NOT_OFFERED, NO_ASSET_ACCESS, TERMS_NOT_ACCEPTED.</summary>
         [JsonProperty("reason", NullValueHandling = NullValueHandling.Ignore)]
         public string? Reason { get; set; }
 
@@ -1116,6 +1375,183 @@ namespace Loar.Universe
         /// <summary>Validation problems, if any</summary>
         [JsonProperty("issues", NullValueHandling = NullValueHandling.Ignore)]
         public List<JToken>? Issues { get; set; }
+    }
+
+    public sealed class NpcDialogueInput
+    {
+        /// <summary>From GET /story-points. The character knows nothing later. Default: the latest.</summary>
+        [JsonProperty("storyPoint", NullValueHandling = NullValueHandling.Ignore)]
+        public string? StoryPoint { get; set; }
+
+        /// <summary>What has happened in your game that this character knows about</summary>
+        [JsonProperty("situation", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Situation { get; set; }
+
+        /// <summary>Language to speak, such as `French` or `pt-BR`. Default: the language of the canon.</summary>
+        [JsonProperty("language", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Language { get; set; }
+
+        /// <summary>What the player says. Leave it out to have the character speak first: the team's greeting, or one written on the spot.</summary>
+        [JsonProperty("message", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Message { get; set; }
+
+        /// <summary>Earlier lines, oldest first. The player is `visitor`.</summary>
+        [JsonProperty("history", NullValueHandling = NullValueHandling.Ignore)]
+        public List<NpcDialogueInputHistoryItem>? History { get; set; }
+
+        /// <summary>Also return MP3 audio. Uses your own voice provider key or your credits.</summary>
+        [JsonProperty("speak", NullValueHandling = NullValueHandling.Ignore)]
+        public bool? Speak { get; set; }
+
+        /// <summary>A stock voice to speak with. Default: the one the universe's team picked.</summary>
+        [JsonProperty("voice", NullValueHandling = NullValueHandling.Ignore)]
+        public NpcDialogueInputVoice? Voice { get; set; }
+
+        /// <summary>Your own id for this player and save game, not a name or an email address. The character then remembers them and trusts them more or less over time.</summary>
+        [JsonProperty("playerId", NullValueHandling = NullValueHandling.Ignore)]
+        public string? PlayerId { get; set; }
+
+        /// <summary>What the character can do in your game now. They may choose one.</summary>
+        [JsonProperty("actions", NullValueHandling = NullValueHandling.Ignore)]
+        public List<NpcDialogueInputActionsItem>? Actions { get; set; }
+
+        /// <summary>Also suggest this many things the player could say next</summary>
+        [JsonProperty("suggestions", NullValueHandling = NullValueHandling.Ignore)]
+        public int? Suggestions { get; set; }
+    }
+
+    public sealed class NpcDialogueInputHistoryItem
+    {
+        /// <summary>One of: visitor, character.</summary>
+        [JsonProperty("who")]
+        public string Who { get; set; } = null!;
+
+        [JsonProperty("text")]
+        public string Text { get; set; } = null!;
+    }
+
+    /// <summary>A stock voice to speak with. Default: the one the universe's team picked.</summary>
+    public sealed class NpcDialogueInputVoice
+    {
+        [JsonProperty("modelId")]
+        public string ModelId { get; set; } = null!;
+
+        [JsonProperty("voiceId")]
+        public string VoiceId { get; set; } = null!;
+    }
+
+    public sealed class NpcDialogueInputActionsItem
+    {
+        [JsonProperty("name")]
+        public string Name { get; set; } = null!;
+
+        /// <summary>What it does, and when it is right</summary>
+        [JsonProperty("description")]
+        public string Description { get; set; } = null!;
+
+        [JsonProperty("args", NullValueHandling = NullValueHandling.Ignore)]
+        public List<NpcDialogueInputActionsItemArgsItem>? Args { get; set; }
+    }
+
+    public sealed class NpcDialogueInputActionsItemArgsItem
+    {
+        [JsonProperty("name")]
+        public string Name { get; set; } = null!;
+
+        [JsonProperty("description", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Description { get; set; }
+
+        /// <summary>The only values allowed, such as the items they carry</summary>
+        [JsonProperty("options", NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? Options { get; set; }
+    }
+
+    public sealed class NpcQuestsInput
+    {
+        /// <summary>From GET /story-points. The character knows nothing later. Default: the latest.</summary>
+        [JsonProperty("storyPoint", NullValueHandling = NullValueHandling.Ignore)]
+        public string? StoryPoint { get; set; }
+
+        /// <summary>What has happened in your game that this character knows about</summary>
+        [JsonProperty("situation", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Situation { get; set; }
+
+        /// <summary>Language to speak, such as `French` or `pt-BR`. Default: the language of the canon.</summary>
+        [JsonProperty("language", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Language { get; set; }
+
+        [JsonProperty("count", NullValueHandling = NullValueHandling.Ignore)]
+        public int? Count { get; set; }
+    }
+
+    public sealed class NpcBarksInput
+    {
+        /// <summary>From GET /story-points. The character knows nothing later. Default: the latest.</summary>
+        [JsonProperty("storyPoint", NullValueHandling = NullValueHandling.Ignore)]
+        public string? StoryPoint { get; set; }
+
+        /// <summary>What has happened in your game that this character knows about</summary>
+        [JsonProperty("situation", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Situation { get; set; }
+
+        /// <summary>Language to speak, such as `French` or `pt-BR`. Default: the language of the canon.</summary>
+        [JsonProperty("language", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Language { get; set; }
+
+        [JsonProperty("count", NullValueHandling = NullValueHandling.Ignore)]
+        public int? Count { get; set; }
+    }
+
+    public sealed class NpcSceneInput
+    {
+        /// <summary>From GET /story-points. The character knows nothing later. Default: the latest.</summary>
+        [JsonProperty("storyPoint", NullValueHandling = NullValueHandling.Ignore)]
+        public string? StoryPoint { get; set; }
+
+        /// <summary>What has happened in your game that this character knows about</summary>
+        [JsonProperty("situation", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Situation { get; set; }
+
+        /// <summary>Language to speak, such as `French` or `pt-BR`. Default: the language of the canon.</summary>
+        [JsonProperty("language", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Language { get; set; }
+
+        /// <summary>Two to four characters, in the order they speak</summary>
+        [JsonProperty("characterIds")]
+        public List<string> CharacterIds { get; set; } = null!;
+
+        /// <summary>What they talk about</summary>
+        [JsonProperty("topic", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Topic { get; set; }
+
+        /// <summary>Lines in all. Default 6.</summary>
+        [JsonProperty("count", NullValueHandling = NullValueHandling.Ignore)]
+        public int? Count { get; set; }
+    }
+
+    public sealed class NpcHearInput
+    {
+        /// <summary>One recording, up to 1 MB: about a minute</summary>
+        [JsonProperty("audioBase64")]
+        public string AudioBase64 { get; set; } = null!;
+
+        /// <summary>Its type, e.g. `audio/webm` or `audio/mp4`</summary>
+        [JsonProperty("mimeType")]
+        public string MimeType { get; set; } = null!;
+
+        /// <summary>Speech-to-text model. Default: the fastest one your keys or credits cover.</summary>
+        [JsonProperty("modelId", NullValueHandling = NullValueHandling.Ignore)]
+        public string? ModelId { get; set; }
+    }
+
+    public sealed class NpcRememberInput
+    {
+        /// <summary>Short facts about the player, as the character would remember them</summary>
+        [JsonProperty("facts", NullValueHandling = NullValueHandling.Ignore)]
+        public List<string>? Facts { get; set; }
+
+        [JsonProperty("trustChange", NullValueHandling = NullValueHandling.Ignore)]
+        public int? TrustChange { get; set; }
     }
 
     public sealed class AcceptTermsInput
@@ -1238,33 +1674,6 @@ namespace Loar.Universe
     {
         [JsonProperty("offerId")]
         public string OfferId { get; set; } = null!;
-
-        [JsonProperty("txHash", NullValueHandling = NullValueHandling.Ignore)]
-        public string? TxHash { get; set; }
-    }
-
-    public sealed class ReportRoyaltyInput
-    {
-        [JsonProperty("periodStart")]
-        public string PeriodStart { get; set; } = null!;
-
-        [JsonProperty("periodEnd")]
-        public string PeriodEnd { get; set; } = null!;
-
-        [JsonProperty("grossRevenue")]
-        public string GrossRevenue { get; set; } = null!;
-
-        [JsonProperty("currency")]
-        public string Currency { get; set; } = null!;
-
-        [JsonProperty("amountWei")]
-        public string AmountWei { get; set; } = null!;
-
-        [JsonProperty("txHash")]
-        public string TxHash { get; set; } = null!;
-
-        [JsonProperty("notes", NullValueHandling = NullValueHandling.Ignore)]
-        public string? Notes { get; set; }
     }
 
     public sealed class CreateWebhookInput

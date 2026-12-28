@@ -20,6 +20,9 @@ export function describeStartError(err: unknown): string {
   const name = (err as { name?: string } | null)?.name;
   if (name === 'NotAllowedError') return 'Microphone access was denied.';
   if (name === 'NotFoundError') return 'No microphone was found.';
+  if (name === 'NotReadableError') {
+    return 'The microphone could not be opened. Another app may be using it.';
+  }
   if (err instanceof Error && err.message) return err.message;
   return 'Could not start the voice session.';
 }

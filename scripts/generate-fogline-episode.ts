@@ -22,7 +22,7 @@ import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { readFileSync } from 'fs';
 import { randomUUID } from 'crypto';
-import { keccak256, toBytes } from 'viem';
+import { hashText } from '../apps/server/src/lib/account-id';
 import { rehostVideoToPinata, isEphemeralVideoUrl } from './lib/rehost-video';
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
@@ -949,8 +949,8 @@ async function createOffChainNode(opts: {
   const previousNodeId = _lastNodeIdForUniverse;
   _lastNodeIdForUniverse = nodeId;
 
-  const contentHash = keccak256(toBytes(opts.videoUrl));
-  const plotHash = keccak256(toBytes(opts.plot));
+  const contentHash = hashText(opts.videoUrl);
+  const plotHash = hashText(opts.plot);
 
   const docId = randomUUID();
   await offChainNodesCol()

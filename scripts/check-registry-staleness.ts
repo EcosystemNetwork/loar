@@ -75,6 +75,7 @@ const REGISTRIES: RegistryInfo[] = [
       'ElevenLabs https://elevenlabs.io/pricing',
       'OpenAI TTS https://openai.com/api/pricing',
       'Deepgram https://deepgram.com/pricing',
+      'Cartesia https://cartesia.ai/pricing',
       'Groq https://console.groq.com/settings/billing',
       'Google Gemini TTS https://ai.google.dev/pricing',
     ],

@@ -32,6 +32,7 @@ import {
   computeModelUsability,
 } from '../../services/provider-keys';
 import { TRANSCRIPTION_MODELS, getVisibleModels } from '../../services/transcription-models';
+import { getCartesiaFeatures } from '../../services/cartesia-features';
 import { db } from '../../lib/firebase';
 import { getControls, getPerCallCeilings } from '../../services/cost-tracker';
 import { VIDEO_MODELS } from '../../services/video-models';
@@ -128,7 +129,9 @@ export const providersRouter = router({
 
   listModels: protectedProcedure.query(async ({ ctx }) => {
     const byokProviders = await getByokProviderSet(ctx.user.uid);
-    return getVisibleModels().map((m) => {
+    const { captions: cartesiaOn } = await getCartesiaFeatures();
+    const models = getVisibleModels().filter((m) => m.provider !== 'cartesia' || cartesiaOn);
+    return models.map((m) => {
       const usability = computeModelUsability(m.provider, byokProviders, m.serverPoolAvailable);
       return {
         id: m.id,

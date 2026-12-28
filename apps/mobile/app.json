@@ -17,17 +17,9 @@
       "supportsTablet": false,
       "bundleIdentifier": "fun.loar.vault",
       "infoPlist": {
-        "NSCameraUsageDescription": "Used for scanning QR codes to connect wallets.",
         "NSPhotoLibraryUsageDescription": "Used to pick images for your profile and universe covers.",
         "NSPhotoLibraryAddUsageDescription": "Used to save generated content to your photo library.",
-        "NSMicrophoneUsageDescription": "Used for voice-to-text prompts in the creator studio.",
-        "LSApplicationQueriesSchemes": [
-          "metamask",
-          "trust",
-          "rainbow",
-          "uniswap",
-          "coinbase-wallet"
-        ]
+        "NSMicrophoneUsageDescription": "Used for voice-to-text prompts in the creator studio."
       }
     },
     "android": {
@@ -51,7 +43,11 @@
         },
         {
           "action": "VIEW",
-          "data": [{ "scheme": "loarvault" }],
+          "data": [
+            {
+              "scheme": "loarvault"
+            }
+          ],
           "category": ["BROWSABLE", "DEFAULT"]
         }
       ]

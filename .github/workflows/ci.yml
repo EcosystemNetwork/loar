@@ -82,6 +82,11 @@ jobs:
           fi
           echo "docs/pricing.md is in sync."
 
+      - name: Verify README.md matches the code
+        # Counts, links, page routes, commands and the app/package list.
+        # Fix with: pnpm docs:readme
+        run: pnpm docs:readme --check
+
   build:
     name: Build
     needs: quality
@@ -225,107 +230,6 @@ jobs:
           path: apps/server/test-results/junit.xml
           retention-days: 14
 
-  address-registry:
-    name: Address Registry
-    needs: [quality]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-        with:
-          version: 9.15.0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 20
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Verify addresses.ts matches deployment manifests
-        run: pnpm check:addresses
-
-  indexer-validate:
-    name: Indexer Validation
-    needs: [quality]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          submodules: recursive
-
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-        with:
-          version: 9.15.0
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 20
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Type check indexer schema and config
-        run: pnpm --filter indexer typecheck
-
-      - name: Run indexer handler tests
-        run: pnpm --filter indexer test
-
-  contracts:
-    name: Smart Contracts
-    needs: [quality]
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/contracts
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          submodules: recursive
-
-      - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1
-
-      - name: Forge fmt
-        run: forge fmt --check
-
-      - name: Install Soldeer dependencies
-        run: |
-          forge soldeer install
-          # OpenZeppelin's Soldeer package extracts flat (no /contracts/ subdir),
-          # but remappings.txt and historical local installs expect a nested
-          # contracts/ path. Self-loop symlink lets both forms resolve.
-          ln -sfn . dependencies/@openzeppelin-contracts-5.0.2/contracts
-          ln -sfn . dependencies/@openzeppelin-contracts-upgradeable-5.0.2/contracts
-
-      # Default profile + Solc 0.8.30 trips an internal "Tag too large" IR
-      # optimizer bug on this codebase — see CLAUDE.md and apps/contracts/
-      # foundry.toml. The `test` profile disables the optimizer so it builds
-      # cleanly, but the resulting bytecode is larger than EIP-170 for some
-      # contracts (expected — test profile is not a deploy target). So we
-      # build without `--sizes` here; size enforcement happens at deploy time
-      # under the default profile.
-      - name: Forge build
-        run: forge build
-        env:
-          FOUNDRY_PROFILE: test
-
-      - name: Forge test
-        run: forge test -vvv 2>&1 | tee forge-test-output.txt
-        env:
-          FOUNDRY_PROFILE: test
-
-      - name: Upload forge test output
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: forge-test-results-${{ github.run_id }}
-          path: apps/contracts/forge-test-output.txt
-          retention-days: 14
-
   # Hermetic model-matrix smoke — exercises every registry, dispatcher import,
   # and adapter wiring. No external network, no provider keys, no Firestore.
   # Catches registry-id drift, missing CostProvider entries, broken dispatcher
@@ -357,17 +261,7 @@ jobs:
   # failure: when `quality` fails, GitHub skips everything that needs it.
   ci-gate:
     name: CI Gate
-    needs:
-      [
-        quality,
-        build,
-        web,
-        server-tests,
-        address-registry,
-        indexer-validate,
-        contracts,
-        model-matrix-smoke,
-      ]
+    needs: [quality, build, web, server-tests, model-matrix-smoke]
     runs-on: ubuntu-latest
     if: always()
     steps:

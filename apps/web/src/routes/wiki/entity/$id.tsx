@@ -14,10 +14,11 @@ import { createFileRoute, Link, useNavigate, useSearch } from '@tanstack/react-r
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
 import { z } from 'zod';
-import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
+import { useWalletAuth } from '@/lib/wallet-auth';
 import { toast } from 'sonner';
 import { UserText } from '@/components/user-text';
 import { trpcClient } from '@/utils/trpc';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { requireProviderKey } from '@/lib/apiKeyGate';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -33,7 +34,7 @@ import {
   Circle,
   XCircle,
   Box,
-  ShieldCheck,
+  MessagesSquare,
   Plus,
   Trash2,
   Search,
@@ -50,6 +51,7 @@ import { SimilarCreators } from '@/components/wiki/SimilarCreators';
 import { ShortlistButton } from '@/components/wiki/Shortlist';
 import { formatDollars, toRosterEntry } from '@/components/wiki/roster';
 import type { WikiEntity } from '@/components/wiki/types';
+import { TalkToCharacterButton } from '@/components/voice/CharacterTalk';
 import { TALENT_EXTRA_LABELS, isTalentProfile } from '@/components/wiki/talentKit';
 import {
   ArticleSection,
@@ -68,9 +70,9 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMediaAttachments } from '@/hooks/useMediaAttachments';
 import { MusicGenerationPanel } from '@/components/MusicGenerationPanel';
-import { MintContentDialog } from '@/components/MintContentDialog';
 import { CollaborativeEntityEditor } from '@/components/collaboration/CollaborativeEntityEditor';
 import { VoiceProfileCard } from '@/components/VoiceProfileCard';
+import { CharacterVoiceTools } from '@/components/cartesia/CharacterVoiceTools';
 import { ReferenceBundleEditor } from '@/components/ReferenceBundleEditor';
 import { CanonStylePackToggle } from '@/components/CanonStylePackToggle';
 import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
@@ -676,17 +678,15 @@ function MentionedIn({ entityId, universe }: { entityId: string; universe?: stri
 function EntityPage() {
   const { id } = Route.useParams();
   const { universe: routeUniverse } = useSearch({ from: '/wiki/entity/$id' });
-  const { address } = useAccount();
+  const { address, isAuthenticated } = useWalletAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { showrunnerEnabled } = useFeatureFlags();
   const [generating, setGenerating] = useState(false);
   const [showMusicPanel, setShowMusicPanel] = useState(false);
   const [collaborativeMode, setCollaborativeMode] = useState(false);
   const [launchingPipeline, setLaunchingPipeline] = useState(false);
   const [pipelineId, setPipelineId] = useState<string | null>(null);
-  const [showMintDialog, setShowMintDialog] = useState(false);
-  const [mintContentId, setMintContentId] = useState<string | null>(null);
-  const [findingContent, setFindingContent] = useState(false);
 
   const {
     data: entity,
@@ -848,68 +848,8 @@ function EntityPage() {
     }
   };
 
-  const handleMintEntity = async () => {
-    if (!entity) return;
-    setFindingContent(true);
-    try {
-      // Find gallery content linked to this entity via media attachment generationIds
-      const generationIds = mediaAttachments.map((a: any) => a.generationId).filter(Boolean);
-
-      if (generationIds.length > 0) {
-        // Browse gallery for matching content
-        const gallery = await trpcClient.gallery.browse.query({
-          origin: 'generated',
-          // Scope to the entity's own universe so its content isn't buried under
-          // the global newest-50 feed.
-          ...(entity.universeAddress ? { universeId: entity.universeAddress } : {}),
-          limit: 200,
-          sortBy: 'newest',
-        });
-        const items = (gallery as any)?.items || [];
-        // Match by generationId, prefer unminted
-        const match =
-          items.find((c: any) => generationIds.includes(c.generationId) && !c.mintedAsNft) ||
-          items.find((c: any) => generationIds.includes(c.generationId));
-
-        if (match) {
-          if (match.mintedAsNft) {
-            toast.info("This entity's artwork has already been minted as an NFT.");
-            return;
-          }
-          setMintContentId(match.id);
-          setShowMintDialog(true);
-          return;
-        }
-      }
-
-      // Fallback: search by entity name in gallery titles
-      const gallery = await trpcClient.gallery.browse.query({
-        origin: 'generated',
-        ...(entity.universeAddress ? { universeId: entity.universeAddress } : {}),
-        limit: 200,
-        sortBy: 'newest',
-      });
-      const items = (gallery as any)?.items || [];
-      const nameMatch = items.find(
-        (c: any) => c.title?.toLowerCase().includes(entity.name.toLowerCase()) && !c.mintedAsNft
-      );
-      if (nameMatch) {
-        setMintContentId(nameMatch.id);
-        setShowMintDialog(true);
-        return;
-      }
-
-      toast.error('No gallery content found for this entity. Generate artwork first, then mint.');
-    } catch (err: any) {
-      toast.error(err.message ?? 'Failed to find mintable content');
-    } finally {
-      setFindingContent(false);
-    }
-  };
-
   const isPipelineEligible = entity && PIPELINE_ELIGIBLE_KINDS.includes(entity.kind);
   const hasPipeline = !!pipelineId;
-  const canMint = entity?.monetized && entity?.rightsDeclaration && entity?.imageUrl && isOwner;
 
   const heroImage = safeUrl(entity.imageUrl);
   // Same model Entity3DStudio shows: prefer the web-optimised copy.
@@ -972,12 +912,6 @@ function EntityPage() {
   for (const [key, value] of metadataFacts) {
     infoboxRows.push({ label: METADATA_LABELS[key] ?? key, value: <UserText>{value}</UserText> });
   }
-  if ((entity as any).unstoppableDomain) {
-    infoboxRows.push({
-      label: 'Domain',
-      value: <span className="text-primary">{(entity as any).unstoppableDomain}</span>,
-    });
-  }
   if (entity.monetized) {
     infoboxRows.push({
       label: 'Rights',
@@ -1000,6 +934,13 @@ function EntityPage() {
         universeName={universeName}
         actions={
           <>
+            {entity.kind === 'person' && !isTalent && entity.universeAddress && (
+              <TalkToCharacterButton
+                universeId={entity.universeAddress}
+                entityId={entity.id}
+                name={entity.name}
+              />
+            )}
             {isTalent && entity.universeAddress && (
               <ShortlistButton
                 universeAddress={entity.universeAddress}
@@ -1013,20 +954,20 @@ function EntityPage() {
               universeAddress={entity.universeAddress ?? null}
               variant="inline"
             />
-            {canMint && (
+            {showrunnerEnabled && entity.kind === 'person' && !isTalent && scopeUniverse && (
               <Button
-                variant="default"
+                asChild
+                variant="outline"
                 size="sm"
-                onClick={handleMintEntity}
-                disabled={findingContent}
-                className="bg-violet-600 hover:bg-violet-500"
+                className="bg-background/60 backdrop-blur"
               >
-                {findingContent ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <ShieldCheck className="w-4 h-4 mr-2" />
-                )}
-                {findingContent ? 'Preparing...' : 'Mint as NFT'}
+                <Link
+                  to="/story/$universeId"
+                  params={{ universeId: scopeUniverse }}
+                  search={{ character: entity.id }}
+                >
+                  <MessagesSquare className="mr-2 h-4 w-4" /> Talk to {entity.name}
+                </Link>
               </Button>
             )}
             {showManageMenu && (
@@ -1250,6 +1191,15 @@ function EntityPage() {
               isOwner={isOwner}
             />
 
+            <CharacterVoiceTools
+              entityId={id}
+              entityName={entity.name}
+              entityKind={entity.kind}
+              universeId={entity.universeAddress || null}
+              isOwner={isOwner}
+              signedIn={isAuthenticated}
+            />
+
             {/* Reference bundle — character identity lock + multi-reference editing */}
             <ReferenceBundleEditor entityId={id} isOwner={isOwner} />
           </div>
@@ -1329,23 +1279,6 @@ function EntityPage() {
           )}
         </aside>
       </div>
-
-      {/* Mint as NFT dialog */}
-      {showMintDialog && mintContentId && (
-        <MintContentDialog
-          contentId={mintContentId}
-          contentTitle={entity.name}
-          universeId={entity.universeAddress || undefined}
-          onClose={() => {
-            setShowMintDialog(false);
-            setMintContentId(null);
-          }}
-          onSuccess={() => {
-            queryClient.invalidateQueries({ queryKey: ['entity', id] });
-            queryClient.invalidateQueries({ queryKey: ['mediaAttachments', 'entity', id] });
-          }}
-        />
-      )}
     </div>
   );
 }

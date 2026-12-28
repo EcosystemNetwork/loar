@@ -60,10 +60,7 @@ const ENTITY_KINDS: [string, string][] = [
 ];
 
 /** Pages that work on this universe, plus the standalone studios. */
-export function buildPageCommands(
-  universeId: string,
-  { hasAddress, isOnChain }: { hasAddress: boolean; isOnChain: boolean }
-): EditorCommand[] {
+export function buildPageCommands(universeId: string): EditorCommand[] {
   const u = encodeURIComponent(universeId);
   const page = (
     label: string,
@@ -79,30 +76,26 @@ export function buildPageCommands(
     page('Upload content', `/upload?universeId=${u}`, 'add file video image', 'Create'),
 
     page('Wiki', `/wiki?universe=${u}`, 'characters places lore entities'),
-    page('Characters', `/characters/${u}`, 'cast people'),
+    page('Story', `/story/${u}`, 'read chapters episodes'),
     page('Gallery', `/universe/${u}/gallery`, 'images videos media'),
     page('Style & tone packs', `/universe/${u}/style`, 'look palette lighting'),
     page('Canon', `/canon/${u}`, 'approve official submissions'),
     page('Polls', `/universe/${u}/polls`, 'vote audience'),
     page('World rules', `/universe/${u}/physics`, 'physics laws consistency'),
-    page('Bounties', `/bounties?universeId=${u}`, 'reward tasks'),
     page('Shop', `/shop/${u}`, 'products sell merch'),
     page('Analytics', `/analytics/${u}`, 'views stats audience'),
     page('Play timeline', `/play/${u}`, 'watch preview branching'),
     page('Watch page', `/universe/${u}/watch`, 'public viewer'),
     page('Public profile', `/universe/${u}/profile`, 'about'),
     page('Game & Artist API', `/universe/${u}/api`, 'developer license webhooks'),
-    ...(hasAddress
-      ? [
-          page('Generation settings', `/universe/${u}/gen-config`, 'gen config model defaults'),
-          page('Lineage', `/universe/${u}/lineage`, 'history remix source'),
-          page('Treasury', `/treasury/${u}`, 'funds money'),
-        ]
-      : []),
-    ...(isOnChain ? [page('Governance', `/governance/${u}`, 'proposals votes token')] : []),
+    page('Generation settings', `/universe/${u}/gen-config`, 'gen config model defaults'),
+    page('Lineage', `/universe/${u}/lineage`, 'history remix source'),
+    page('Treasury', `/treasury/${u}`, 'funds money'),
     ...(WORLD_BUILD_ENABLED ? [page('3D world sets', `/universe/${u}/world`, 'build')] : []),
 
     page('Character studio', '/studio/characters', '3d rig animate model', 'Studios'),
+    page('NPCs', '/npcs', 'game characters talk quests', 'Studios'),
+    page('Storyboard', '/storyboard', 'shots frames script', 'Studios'),
     page('Voice studio', '/lab/voice-studio', 'dub captions audio multitrack', 'Studios'),
     page('Asset studio', '/studio', 'image video generate', 'Studios'),
     page('Notebook', '/notebook', 'notes research writing', 'Studios'),

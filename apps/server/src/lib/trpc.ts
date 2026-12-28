@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { initTRPC, TRPCError } from '@trpc/server';
-import { getAddress } from 'viem';
+import { checksumAccountId } from './account-id';
 import type { Context } from './context';
 import { withCostScope } from '../services/cost-tracker/scope';
 import {
@@ -208,8 +208,8 @@ const ADMIN_ADDRESSES: string[] = (() => {
       continue;
     }
     try {
-      // Checksum via getAddress, then lowercase for consistent comparison
-      valid.push(getAddress(addr).toLowerCase());
+      // Checksum via checksumAccountId, then lowercase for consistent comparison
+      valid.push(checksumAccountId(addr).toLowerCase());
     } catch {
       console.warn(`[trpc] Failed to checksum admin address: ${addr}`);
     }
@@ -254,7 +254,7 @@ export const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
   }
   const rawAddress = ctx.user.address;
   if (!rawAddress) {
-    throw new TRPCError({ code: 'FORBIDDEN', message: 'Admin access requires a wallet address' });
+    throw new TRPCError({ code: 'FORBIDDEN', message: 'Admin access requires an account' });
   }
   if (ADMIN_ADDRESSES.length === 0) {
     throw new TRPCError({
@@ -262,14 +262,14 @@ export const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
       message: 'Admin access not configured. Set ADMIN_ADDRESSES or ADMIN_WALLET env var.',
     });
   }
-  // Normalize via getAddress() for checksummed comparison consistency.
+  // Normalize via checksumAccountId() for checksummed comparison consistency.
   // Wrap in try/catch: a legacy JWT issued before the canonical sub
-  // normalization could carry a malformed address, in which case getAddress
+  // normalization could carry a malformed address, in which case checksumAccountId
   // throws — we want a clean FORBIDDEN, not an uncaught 500 that leaks the
   // pre-vs-post-check timing distinction to a probing attacker.
   let address: string;
   try {
-    address = getAddress(rawAddress).toLowerCase();
+    address = checksumAccountId(rawAddress).toLowerCase();
   } catch {
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Admin access required' });
   }

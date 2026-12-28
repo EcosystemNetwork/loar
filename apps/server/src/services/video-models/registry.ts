@@ -14,10 +14,10 @@ import { CREDIT_USD, PLATFORM_MARKUP, creditsForProviderCost } from '../credits/
 /** Price multiplier on provider cost for card / ETH / crypto (LOAR's 20% take). */
 export const FIAT_MARGIN = PLATFORM_MARKUP;
 
-/** Same 20% for $LOAR payments. */
+/** Second price margin. Users pay in credits, not this. */
 export const LOAR_MARGIN = PLATFORM_MARKUP;
 
-/** $LOAR token to USD conversion rate (1 $LOAR = $0.01 = one credit) */
+/** Value of one credit in USD. */
 export const LOAR_TO_USD = CREDIT_USD;
 
 /** Calculate user price from provider cost at fiat margin */
@@ -25,7 +25,7 @@ function withFiatMargin(providerCost: number): number {
   return Math.round(providerCost * FIAT_MARGIN * 100) / 100;
 }
 
-/** Calculate user price from provider cost at $LOAR margin */
+/** Calculate user price from provider cost at the second margin */
 function withLoarMargin(providerCost: number): number {
   return Math.round(providerCost * LOAR_MARGIN * 100) / 100;
 }

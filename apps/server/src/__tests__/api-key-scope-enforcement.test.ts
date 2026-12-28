@@ -103,12 +103,6 @@ describe('API key scope enforcement', () => {
   it('rejects a read-only key on remaining sensitive mutations', async () => {
     const caller = callerWithKey(['entities.read', 'credits.read']);
     await expect(
-      caller.credits.purchaseWithBalance({ packageId: 'starter' })
-    ).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-      message: expect.stringContaining('session'),
-    });
-    await expect(
       caller.universeTreasury.spendFromPool({
         universeId: 'uni-1',
         generationType: 'image',
@@ -124,12 +118,6 @@ describe('API key scope enforcement', () => {
         memberUid: OWNER.uid,
         credits: 1,
       })
-    ).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-      message: expect.stringContaining('session'),
-    });
-    await expect(
-      caller.splits.setConfig({ universeId: 'uni-1', universeCreatorBps: 1000 })
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
       message: expect.stringContaining('session'),

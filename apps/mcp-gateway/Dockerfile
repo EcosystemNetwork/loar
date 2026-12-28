@@ -18,11 +18,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 COPY apps/server/package.json ./apps/server/
 COPY apps/web/package.json ./apps/web/
-COPY apps/indexer/package.json ./apps/indexer/
 COPY apps/mcp/package.json ./apps/mcp/
 COPY apps/mcp-gateway/package.json ./apps/mcp-gateway/
-COPY apps/contracts/package.json ./apps/contracts/
-COPY packages/abis/package.json ./packages/abis/
 COPY packages/shared/package.json ./packages/shared/
 
 # Stub out husky so `pnpm install` doesn't fail without a .git directory.
@@ -51,11 +48,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 COPY apps/server/package.json ./apps/server/
 COPY apps/web/package.json ./apps/web/
-COPY apps/indexer/package.json ./apps/indexer/
 COPY apps/mcp/package.json ./apps/mcp/
 COPY apps/mcp-gateway/package.json ./apps/mcp-gateway/
-COPY apps/contracts/package.json ./apps/contracts/
-COPY packages/abis/package.json ./packages/abis/
 COPY packages/shared/package.json ./packages/shared/
 
 RUN corepack enable && corepack prepare pnpm@9.15.0 --activate && \

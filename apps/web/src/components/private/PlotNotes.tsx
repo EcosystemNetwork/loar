@@ -2,7 +2,7 @@
  * PlotNotes — lightweight private notes for universe planning.
  *
  * Quick-capture for plot ideas, scene outlines, and planning notes.
- * Always team-level access (not visible to token holders).
+ * Always team-level access only.
  */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

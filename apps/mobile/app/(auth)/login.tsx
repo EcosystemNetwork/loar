@@ -1,16 +1,8 @@
 /**
- * Login screen — Circle DCW (email OTP + native Google).
+ * Login screen: a 6-digit code by email or text message, or Google.
  *
- * Flow:
- *   1. User enters email → server sends 6-digit code (`/auth/circle/register`)
- *   2. User enters code → server verifies, provisions Circle wallet, returns JWT
- *      (`/auth/circle/verify-otp`)
- *   3. (Optional) User taps "Continue with Google" → expo-auth-session opens
- *      the native Google flow, returns an ID token → server verifies it and
- *      returns JWT (`/auth/circle/social`)
- *
- * The Circle wallet is server-managed — all contract writes route through
- * `/api/tx/write` server-side, so no private keys ever touch the device.
+ * Phone and Google only appear when they are set up: phone when the server
+ * says so (`/auth/methods`), Google when the app has a client ID.
  */
 import * as Google from 'expo-auth-session/providers/google';
 import { useRouter } from 'expo-router';
@@ -29,6 +21,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/ui/Button';
 import { useAuth } from '../../src/contexts/AuthContext';
+import { getSignInMethods, type CodeChannel } from '../../src/lib/auth-client';
 
 // expo-auth-session uses expo-web-browser under the hood; this call
 // dismisses any lingering auth popup when the app resumes.
@@ -49,13 +42,15 @@ export default function LoginScreen() {
     isAuthenticating,
     error,
     clearError,
-    requestEmailOTP,
-    signInWithEmail,
+    requestCode,
+    signInWithCode,
     signInWithGoogle,
   } = useAuth();
 
-  const [step, setStep] = useState<'email' | 'otp'>('email');
-  const [email, setEmail] = useState('');
+  const [step, setStep] = useState<'contact' | 'otp'>('contact');
+  const [channel, setChannel] = useState<CodeChannel>('email');
+  const [phoneEnabled, setPhoneEnabled] = useState(false);
+  const [contact, setContact] = useState('');
   const [code, setCode] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -66,6 +61,12 @@ export default function LoginScreen() {
     iosClientId: GOOGLE_IOS_CLIENT_ID,
     androidClientId: GOOGLE_ANDROID_CLIENT_ID,
   });
+
+  useEffect(() => {
+    getSignInMethods()
+      .then((methods) => setPhoneEnabled(methods.phone))
+      .catch(() => undefined); // Email still works without the list.
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -102,7 +103,7 @@ export default function LoginScreen() {
     setLocalError(null);
     setIsSending(true);
     try {
-      const result = await requestEmailOTP(email);
+      const result = await requestCode(channel, contact);
       setStep('otp');
       if (result._devOtp) {
         // Dev mode: pre-fill so the flow is one-tap in local testing.
@@ -118,7 +119,7 @@ export default function LoginScreen() {
   const handleVerifyOTP = async () => {
     setLocalError(null);
     try {
-      await signInWithEmail(email, code);
+      await signInWithCode(channel, contact, code);
     } catch {
       // Error is surfaced through AuthContext.error
     }
@@ -134,7 +135,10 @@ export default function LoginScreen() {
   };
 
   const loading = isSending || isAuthenticating;
-  const canContinueEmail = email.includes('@') && email.length <= 255;
+  const isEmail = channel === 'email';
+  const canContinue = isEmail
+    ? contact.includes('@') && contact.length <= 255
+    : contact.replace(/\D/g, '').length >= 8;
   const canSubmitOtp = code.length >= 6 && !isAuthenticating;
 
   return (
@@ -165,7 +169,7 @@ export default function LoginScreen() {
               <View className="items-center gap-2">
                 <Text className="text-text-primary text-3xl font-bold">LOAR</Text>
                 <Text className="text-text-secondary text-base text-center">
-                  Sign in to manage your universes, collectibles, and earnings
+                  Sign in to manage your universes, credits and drafts
                 </Text>
               </View>
             </View>
@@ -174,33 +178,48 @@ export default function LoginScreen() {
 
             {/* Form */}
             <View className="gap-4">
-              {step === 'email' ? (
+              {step === 'contact' ? (
                 <>
-                  <Text className="text-text-secondary text-sm">Email</Text>
+                  <Text className="text-text-secondary text-sm">
+                    {isEmail ? 'Email' : 'Phone number, with country code'}
+                  </Text>
                   <TextInput
-                    value={email}
-                    onChangeText={setEmail}
-                    placeholder="you@example.com"
+                    value={contact}
+                    onChangeText={setContact}
+                    placeholder={isEmail ? 'you@example.com' : '+1 555 123 4567'}
                     placeholderTextColor="#52525b"
                     autoCapitalize="none"
                     autoCorrect={false}
-                    autoComplete="email"
-                    keyboardType="email-address"
-                    inputMode="email"
+                    autoComplete={isEmail ? 'email' : 'tel'}
+                    keyboardType={isEmail ? 'email-address' : 'phone-pad'}
+                    inputMode={isEmail ? 'email' : 'tel'}
                     returnKeyType="next"
                     editable={!loading}
-                    onSubmitEditing={() => canContinueEmail && handleSendOTP()}
+                    onSubmitEditing={() => canContinue && handleSendOTP()}
                     className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-text-primary text-base"
                   />
                   <Button
                     onPress={handleSendOTP}
                     loading={loading}
-                    disabled={!canContinueEmail}
+                    disabled={!canContinue}
                     fullWidth
                     size="lg"
                   >
-                    Continue with Email
+                    {isEmail ? 'Continue with Email' : 'Text me a code'}
                   </Button>
+                  {phoneEnabled ? (
+                    <Button
+                      onPress={() => {
+                        setChannel(isEmail ? 'phone' : 'email');
+                        setContact('');
+                      }}
+                      disabled={loading}
+                      fullWidth
+                      variant="secondary"
+                    >
+                      {isEmail ? 'Use a phone number instead' : 'Use email instead'}
+                    </Button>
+                  ) : null}
 
                   {GOOGLE_ENABLED ? (
                     <>
@@ -228,7 +247,7 @@ export default function LoginScreen() {
                 <>
                   <Text className="text-text-secondary text-sm">
                     Enter the 6-digit code we sent to{'\n'}
-                    <Text className="text-text-primary font-semibold">{email}</Text>
+                    <Text className="text-text-primary font-semibold">{contact}</Text>
                   </Text>
                   <TextInput
                     value={code}
@@ -254,7 +273,7 @@ export default function LoginScreen() {
                   </Button>
                   <Button
                     onPress={() => {
-                      setStep('email');
+                      setStep('contact');
                       setCode('');
                       clearError();
                     }}
@@ -262,14 +281,10 @@ export default function LoginScreen() {
                     fullWidth
                     variant="secondary"
                   >
-                    Use a different email
+                    {isEmail ? 'Use a different email' : 'Use a different number'}
                   </Button>
                 </>
               )}
-
-              <Text className="text-text-tertiary text-xs text-center">
-                Secured by Circle. Your wallet is server-managed — no seed phrase to lose.
-              </Text>
             </View>
           </View>
         </ScrollView>

@@ -26,7 +26,7 @@ const conservationRuleSchema = z.object({
 });
 
 async function assertUniverseCreator(universeAddress: string, caller: string | undefined) {
-  if (!caller) throw new Error('Wallet address required');
+  if (!caller) throw new Error('Sign in to continue');
   const universe = (await getUniverse(universeAddress)).data as
     | { creator?: string; address?: string }
     | undefined;

@@ -20,7 +20,7 @@ import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
-import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { isUniverseCollaborator } from '../../lib/universe-admin';
 
 const layoutsCol = () => {
   if (!db)

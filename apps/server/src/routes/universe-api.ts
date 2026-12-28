@@ -16,10 +16,21 @@
  *   GET    /v1/universes/:id/submissions/:sid   one submission (poll for review)
  *   DELETE /v1/universes/:id/submissions/:sid   withdraw your own pending submission
  *
- *   GET    /v1/universes/:id/offers             license offers you can buy
- *   POST   /v1/universes/:id/licenses           { offerId, txHash? }  buy an offer
+ *   GET    /v1/universes/:id/story-points       moments an NPC can be placed at
+ *   GET    /v1/universes/:id/npcs               characters the owner offers to games
+ *   GET    /v1/universes/:id/characters/:cid/npc   what is missing before a game can use them
+ *   POST   /v1/universes/:id/characters/:cid/dialogue  { message?, history?, storyPoint?, situation?, playerId?, actions?, … }
+ *   POST   /v1/universes/:id/characters/:cid/quests    { count?, storyPoint?, situation? }
+ *   POST   /v1/universes/:id/characters/:cid/barks     { count?, storyPoint?, situation? }
+ *   POST   /v1/universes/:id/scenes             { characterIds, topic?, count? }  NPCs talking
+ *   POST   /v1/universes/:id/hear               { audioBase64, mimeType, modelId? }  a player's words
+ *   GET    /v1/universes/:id/characters/:cid/players/:pid   what they remember of your player
+ *   PATCH  /v1/universes/:id/characters/:cid/players/:pid   { facts?, trustChange? }
+ *   DELETE /v1/universes/:id/characters/:cid/players/:pid   forget them
+ *
+ *   GET    /v1/universes/:id/offers             license offers you can take
+ *   POST   /v1/universes/:id/licenses           { offerId }  take a free offer
  *   GET    /v1/universes/:id/licenses           your licenses (all, for the owner)
- *   POST   /v1/universes/:id/royalties          report a period + on-chain royalty payment
  *   GET    /v1/universes/:id/royalties          your reports (all, for the owner)
  *
  *   POST   /v1/universes/:id/uploads?filename=  raw file body (≤100MB) → { url } for a submission
@@ -265,11 +276,16 @@ universeApiRoutes.delete('/:id/submissions/:submissionId', async (c) => {
 
 function getRoute(
   path: string,
-  pick: (api: Awaited<ReturnType<typeof callerFor>>, id: string) => Promise<unknown>
+  pick: (
+    api: Awaited<ReturnType<typeof callerFor>>,
+    id: string,
+    param: (name: string) => string
+  ) => Promise<unknown>
 ) {
   universeApiRoutes.get(path, async (c) => {
     try {
-      return c.json(await pick(await callerFor(c), c.req.param('id') as string));
+      const param = (name: string) => c.req.param(name) as string;
+      return c.json(await pick(await callerFor(c), param('id'), param));
     } catch (err) {
       return fail(c, err);
     }
@@ -293,11 +309,60 @@ function postRoute(
   });
 }
 
+getRoute('/:id/story-points', (api, universeId) => api.storyPoints({ universeId }));
+
+getRoute('/:id/npcs', (api, universeId) => api.npcs({ universeId }));
+
+getRoute('/:id/characters/:characterId/npc', (api, universeId, param) =>
+  api.npcStatus({ universeId, characterId: param('characterId') })
+);
+
+for (const [path, procedure] of [
+  ['/:id/characters/:characterId/dialogue', 'npcDialogue'],
+  ['/:id/characters/:characterId/quests', 'npcQuests'],
+  ['/:id/characters/:characterId/barks', 'npcBarks'],
+  ['/:id/scenes', 'npcScene'],
+  ['/:id/hear', 'npcHear'],
+] as const) {
+  universeApiRoutes.post(path, async (c) => {
+    try {
+      const body = {
+        ...(await jsonBody(c)),
+        universeId: c.req.param('id'),
+        ...(path.includes(':characterId') ? { characterId: c.req.param('characterId') } : {}),
+      };
+      return c.json(await (await callerFor(c))[procedure](body as never));
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+}
+
+const PLAYER = '/:id/characters/:characterId/players/:playerId';
+for (const [method, procedure] of [
+  ['get', 'npcPlayer'],
+  ['patch', 'npcRemember'],
+  ['delete', 'npcForget'],
+] as const) {
+  universeApiRoutes[method](PLAYER, async (c) => {
+    try {
+      const input = {
+        ...(method === 'patch' ? await jsonBody(c) : {}),
+        universeId: c.req.param('id'),
+        characterId: c.req.param('characterId'),
+        playerId: c.req.param('playerId'),
+      };
+      return c.json(await (await callerFor(c))[procedure](input as never));
+    } catch (err) {
+      return fail(c, err);
+    }
+  });
+}
+
 getRoute('/:id/offers', (api, universeId) => api.listOffers({ universeId }));
 getRoute('/:id/licenses', (api, universeId) => api.listLicenses({ universeId }));
 getRoute('/:id/royalties', (api, universeId) => api.listRoyaltyReports({ universeId }));
 postRoute('/:id/licenses', (api, body) => api.buyLicense(body as never));
-postRoute('/:id/royalties', (api, body) => api.reportRoyalty(body as never));
 postRoute('/:id/webhooks', (api, body) => api.createWebhook(body as never));
 getRoute('/:id/webhooks', (api, universeId) => api.listWebhooks({ universeId }));
 

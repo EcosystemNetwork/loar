@@ -2,7 +2,7 @@
 
 ## Overview
 
-LOAR enables creators to build and monetize AI-generated cinematic universes. Because monetization involves real economic value — NFT sales, token trading, subscriptions, licensing — the platform enforces clear intellectual property rules.
+LOAR enables creators to build and monetize AI-generated cinematic universes. Because monetization involves real economic value — sales, subscriptions, licensing — the platform enforces clear intellectual property rules.
 
 **Core principle:** You can create anything for fun. You can only monetize what you own.
 
@@ -16,7 +16,7 @@ All uploaded content must be classified into one of three categories. These valu
 
 - **Purpose:** Creative expression, fan works, experimentation, learning
 - **IP Rules:** Relaxed — may include copyrighted characters, settings, music references
-- **Monetization:** NOT eligible. Cannot be listed as NFT, included in subscriptions, or licensed
+- **Monetization:** NOT eligible. Cannot be sold, included in subscriptions, or licensed
 - **Use cases:** Fan fiction universes, remix culture, parody, educational projects
 - **Visibility:** Public, private, or unlisted
 
@@ -46,7 +46,7 @@ Content classified as `original` or `licensed` must satisfy ALL of the following
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Must be original**            | Created by you or with explicit documented permission                                                                                                                                                                                                               |
 | **No copyrighted material**     | Cannot include third-party characters, music, logos, or settings without a license                                                                                                                                                                                  |
-| **Not a fan work**              | Cannot be derivative of existing copyrighted franchises (no "Star Wars but on-chain")                                                                                                                                                                               |
+| **Not a fan work**              | Cannot be derivative of existing copyrighted franchises (no "Star Wars but different")                                                                                                                                                                              |
 | **License must be set**         | You must choose a license for your content                                                                                                                                                                                                                          |
 | **AI-generated — with caveats** | AI-generated content using LOAR's tools may be classified as `original`, but the creator must not use target-style prompting to replicate specific copyrighted works. AI models are trained on third-party data; the creator assumes responsibility for the output. |
 
@@ -111,7 +111,7 @@ LOAR uses third-party AI models (FAL, Gemini, OpenAI) for generation. Important 
 
 Regardless of classification, the following is prohibited:
 
-1. **Infringing monetized content** — Copyrighted material sold as NFTs, in subscriptions, or licensed
+1. **Infringing monetized content** — Copyrighted material sold, put in subscriptions, or licensed
 2. **Identity misrepresentation** — Universes or characters impersonating real people without consent
 3. **Illegal content** — Content that violates applicable law in the creator's or platform's jurisdiction
 4. **Malicious content** — Content designed to harm, harass, defraud, or incite violence
@@ -146,9 +146,8 @@ When two universes collaborate:
 
 When licensing to third parties (studios, publishers, game developers):
 
-- Only the universe creator (contract owner) can authorize licenses
+- Only the universe creator (owner) can authorize licenses
 - Licenses specify: type, scope, upfront fee, royalty rate, duration
-- Royalty payments are tracked on-chain
 - **Creator responsibility:** You warrant that you have rights to license all content in your universe
 - **Platform role:** LOAR facilitates the deal structure. LOAR does not verify IP ownership claims beyond the declaration system
 
@@ -189,7 +188,7 @@ By creating monetized content on LOAR, you represent that:
 1. You own or have documented rights to all content in your universe
 2. You have the right to mint, sell, and license that content
 3. You will respond to legitimate IP complaints within 7 days
-4. You understand that on-chain data (hashes, transactions) is permanent and cannot be deleted from the blockchain
+4. You understand that media pinned to IPFS or Filecoin may stay reachable by its hash after LOAR removes it
 5. You accept that reclassification or removal may occur if IP violations are found
 6. You accept that AI-generated content carries inherent IP uncertainty
 

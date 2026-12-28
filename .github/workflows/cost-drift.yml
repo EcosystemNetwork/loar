@@ -2,7 +2,13 @@ name: Cost drift
 
 # Daily walk of the cost ledger. Compares trailing 7 days of per-model
 # $/1k-token (or $/call for non-token providers) against the prior 7 days
-# and opens / updates a GitHub issue when any model drifts beyond ±5%.
+# and fails when any model drifts beyond ±5%. (Issues are disabled on this
+# repository.)
+#
+# This repository is public, so its logs, summaries and artifacts are too.
+# Runs only report HOW MANY models drifted. Never print or upload drift.json:
+# it holds per-model costs and call counts. For the details, run
+# `pnpm cost:check-drift` locally.
 #
 # Catches the kinds of pricing fluctuations that scraping pages can't:
 #   - Provider quietly changed list rates (our ledger uses registry rates,
@@ -45,7 +51,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
   group: ${{ github.workflow }}
@@ -77,6 +82,7 @@ jobs:
         run: |
           if [ -z "$SA" ]; then
             echo "::warning::FIREBASE_SERVICE_ACCOUNT_JSON secret not set — skipping drift audit"
+            echo "**Not checked.** The FIREBASE_SERVICE_ACCOUNT_JSON secret is not set, so cost drift was not audited." >> "$GITHUB_STEP_SUMMARY"
             echo "skip=1" >> "$GITHUB_OUTPUT"
           else
             echo "skip=0" >> "$GITHUB_OUTPUT"
@@ -121,11 +127,11 @@ jobs:
           fi
 
           # Run JSON-mode only (the single source of truth for downstream
-          # logic). Skipping the text run means we don't have to reconcile
-          # two separate exit codes — the JSON output is parsed and printed
-          # below in human-readable form for the job log.
+          # logic). The text mode prints costs and call counts, so it must
+          # not run here.
           set +e
-          pnpm cost:check-drift \
+          # --silent keeps pnpm's banner out of the JSON.
+          pnpm --silent cost:check-drift \
             --window="$WINDOW" --baseline="$BASELINE" \
             --threshold="$THRESHOLD" "${EXTRA[@]}" --json > drift.json
           JSON_EXIT=$?
@@ -136,80 +142,37 @@ jobs:
           # a setup error we must surface, not silently treat as "no drift."
           if [ "$JSON_EXIT" -eq 2 ] || [ ! -s drift.json ] || ! jq -e '.flaggedCount' drift.json >/dev/null 2>&1; then
             echo "::error::cost:check-drift failed to produce valid JSON (exit=$JSON_EXIT)."
-            echo "  See the doctor + script output above. drift.json contents:"
-            cat drift.json 2>/dev/null || echo "(file missing)"
+            echo "  See the doctor + script output above."
             exit 1
           fi
 
-          # Pretty-print the flagged models for the job log (script's own
-          # output is identical to --json minus the JSON shell).
           echo "Drift audit completed (exit=$JSON_EXIT)."
-          jq -r '"flagged=\(.flaggedCount) window=\(.windowDays)d baseline=\(.baselineDays)d threshold=\(.threshold)"' drift.json
-          jq -r '.flagged[] | "  ✗ " + .provider + "/" + .model + " " + .kind + " drift=" + ((.driftPct * 100)|tostring|.[0:5]) + "%"' drift.json || true
-
           FLAGGED_COUNT=$(jq -r '.flaggedCount' drift.json)
           echo "flagged_count=$FLAGGED_COUNT" >> "$GITHUB_OUTPUT"
           echo "Flagged models: $FLAGGED_COUNT"
 
-      - name: Build issue body
+      - name: Report the count and fail
         if: steps.secret-check.outputs.skip == '0' && steps.drift.outputs.flagged_count != '0'
         run: |
+          WIN=$(jq -r '.windowDays' drift.json)
+          BASE=$(jq -r '.baselineDays' drift.json)
+          THR=$(jq -r '.threshold' drift.json)
           {
-            FLAGGED=$(jq -r '.flaggedCount' drift.json)
-            WIN=$(jq -r '.windowDays' drift.json)
-            BASE=$(jq -r '.baselineDays' drift.json)
-            THR=$(jq -r '.threshold * 100' drift.json)
-            echo "Daily cost-drift audit flagged **$FLAGGED** model(s) whose unit cost shifted beyond ±${THR}% between the trailing ${WIN}d window and the prior ${BASE}d baseline."
+            echo "**$FLAGGED** model(s) changed in unit cost between the last ${WIN} days and the ${BASE} days before."
             echo
-            echo "### Flagged models"
+            echo "This repository is public, so the models and numbers are not shown here. To see them, run this with Firebase credentials:"
             echo
-            echo "| Provider | Model | Metric | Baseline | Current | Drift | Sample (cur / base calls) |"
-            echo "| --- | --- | --- | --- | --- | --- | --- |"
-            jq -r '.flagged[] | "| " + .provider + " | `" + .model + "` | " + .kind + " | $" + (.baselineValue|tostring) + " | $" + (.currentValue|tostring) + " | " + ((.driftPct * 100)|tostring|.[0:6]) + "% | " + (.current.calls|tostring) + " / " + (.baseline.calls|tostring) + " |"' drift.json
+            echo '```bash'
+            echo "pnpm cost:check-drift --window=$WIN --baseline=$BASE --threshold=$THR"
+            echo '```'
             echo
-            echo "### Likely causes (top → most common)"
-            echo
-            echo "1. **Provider changed list pricing.** Verify on their dashboard and patch the registry in \`apps/server/src/services/*-models/registry.ts\`, then run \`pnpm docs:pricing\`."
-            echo "2. **Model behavior shift** (more output tokens per request). Confirms with \`gh repo view\` on provider release notes. No registry change needed; metric will normalize."
-            echo "3. **Routing change shifted volume.** Grep \`[llm-router]\` logs for chosen-model frequency around the drift window."
-            echo
-            echo "_Auto-generated by [.github/workflows/cost-drift.yml](../blob/main/.github/workflows/cost-drift.yml). This issue will auto-close once no model drifts._"
-          } > issue-body.md
-
-      - name: Open or update cost-drift issue
-        if: steps.secret-check.outputs.skip == '0' && steps.drift.outputs.flagged_count != '0'
+            echo "Then follow the [playbook](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/ops-pricing-integrity.md#cost-drift-run-failed)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Cost drift detected in $FLAGGED model(s). Run pnpm cost:check-drift locally for details."
+          exit 1
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          EXISTING=$(gh issue list --state open --search 'in:title "Cost drift detected"' --json number --jq '.[0].number // empty')
-          if [ -n "$EXISTING" ]; then
-            gh issue edit "$EXISTING" --body-file issue-body.md
-            echo "Updated #$EXISTING"
-          else
-            gh issue create \
-              --title "Cost drift detected — verify provider pricing or registry rates" \
-              --label "pricing,ops" \
-              --body-file issue-body.md
-          fi
+          FLAGGED: ${{ steps.drift.outputs.flagged_count }}
 
-      - name: Close drift issue if nothing flagged
-        if: steps.secret-check.outputs.skip == '0' && steps.drift.outputs.flagged_count == '0'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          EXISTING=$(gh issue list --state open --search 'in:title "Cost drift detected"' --json number --jq '.[0].number // empty')
-          if [ -n "$EXISTING" ]; then
-            gh issue close "$EXISTING" --comment "No models drift beyond threshold as of $(date -u +%Y-%m-%d). Closing automatically."
-          fi
-
-      - name: Upload drift JSON artifact
-        if: always() && steps.secret-check.outputs.skip == '0'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: cost-drift-${{ github.run_id }}
-          path: drift.json
-          retention-days: 30
-
-      - name: Clean up service account
+      - name: Clean up service account and results
         if: always()
-        run: rm -f firebase-service-account.json
+        run: rm -f firebase-service-account.json drift.json

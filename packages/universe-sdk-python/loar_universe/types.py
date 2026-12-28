@@ -357,13 +357,13 @@ class Offer(TypedDict):
     title: str
     description: str
     dealType: Literal["LICENSE", "BUY"]
-    #: Price in wei, as a decimal string
+    #: Always 0: offers are free
     priceWei: str
     #: null = perpetual
     durationDays: Optional[float]
     terms: UsageTerms
     termsSummary: str
-    #: Send priceWei here from your own wallet
+    #: The universe owner's account id
     payoutAddress: str
     active: bool
     totalSales: float
@@ -479,6 +479,140 @@ class Upload(TypedDict):
     mimeType: str
 
 
+class StoryPoint(TypedDict):
+    #: `start`, or the id of the episode that has just happened
+    id: str
+    title: str
+
+
+class EntityRef(TypedDict):
+    id: str
+    name: str
+
+
+class NpcStatus(TypedDict):
+    character: EntityRef
+    #: Dialogue and quests will work for you now
+    ready: bool
+    blockers: List[NpcStatusBlockersItem]
+    #: The voice the universe's team picked, used by `speak`
+    voice: Optional[NpcStatusVoice]
+    #: What they say first, if the team wrote something
+    greeting: Optional[str]
+    storyPoints: List[StoryPoint]
+
+
+class NpcStatusBlockersItem(TypedDict):
+    reason: Literal["NPC_UNAVAILABLE", "NPC_NOT_OFFERED", "NO_ASSET_ACCESS", "TERMS_NOT_ACCEPTED"]
+    message: str
+
+
+class NpcStatusVoice(TypedDict):
+    modelId: str
+    voiceId: str
+
+
+class NpcReply(TypedDict):
+    reply: str
+    mood: Literal["neutral", "happy", "sad", "angry", "afraid", "surprised"]
+    character: EntityRef
+    storyPoint: StoryPoint
+    #: One of the actions you offered, which your game should now carry out
+    action: Optional[NpcReplyAction]
+    #: What the player could say next, if you asked
+    suggestions: List[str]
+    #: How much they trust this player, 0 to 100. Null without `playerId`.
+    trust: Optional[float]
+    #: The spoken reply, when you asked for it with `speak`
+    audio: Optional[NpcReplyAudio]
+    #: Why there is no audio. The reply is still good.
+    audioError: Optional[str]
+
+
+class NpcReplyAction(TypedDict):
+    name: str
+    args: List[NpcReplyActionArgsItem]
+
+
+class NpcReplyActionArgsItem(TypedDict):
+    name: str
+    value: str
+
+
+class NpcReplyAudio(TypedDict):
+    contentType: str
+    base64: str
+
+
+class Heard(TypedDict):
+    #: Empty when no words were heard
+    text: str
+
+
+class Quest(TypedDict):
+    title: str
+    summary: str
+    #: Spoken by the giver
+    offerLine: str
+    #: Spoken by the giver
+    completeLine: str
+    reward: str
+    objectives: List[QuestObjectivesItem]
+    #: Canon passages the quest grows out of, verbatim
+    canonBasis: List[str]
+
+
+class QuestObjectivesItem(TypedDict):
+    type: Literal["talk", "go", "find", "deliver", "defeat", "other"]
+    description: str
+    #: An entity in the manifest
+    target: Optional[EntityRef]
+    count: int
+
+
+class QuestList(TypedDict):
+    giver: EntityRef
+    storyPoint: StoryPoint
+    #: May be fewer than asked for, or empty
+    quests: List[Quest]
+    #: Drafts dropped because they did not hold up against canon
+    rejected: int
+
+
+class NpcLine(TypedDict):
+    text: str
+    mood: Literal["neutral", "happy", "sad", "angry", "afraid", "surprised"]
+
+
+class BarkList(TypedDict):
+    character: EntityRef
+    storyPoint: StoryPoint
+    #: May be fewer than asked for
+    lines: List[NpcLine]
+
+
+class NpcScene(TypedDict):
+    storyPoint: StoryPoint
+    lines: List[NpcSceneLinesItem]
+
+
+class NpcSceneLinesItem(TypedDict):
+    character: EntityRef
+    text: str
+    mood: Literal["neutral", "happy", "sad", "angry", "afraid", "surprised"]
+
+
+class NpcPlayer(TypedDict):
+    playerId: str
+    #: 0 hostile, 50 neutral, 100 devoted
+    trust: float
+    #: What they remember, oldest first (last 30)
+    facts: List[str]
+    #: How many times they have spoken to this player
+    lines: int
+    updatedAt: Optional[str]
+
+
 class Error(TypedDict):
     error: ErrorError
 
@@ -491,9 +625,120 @@ class _ErrorErrorRequired(TypedDict):
 
 class ErrorError(_ErrorErrorRequired, total=False):
     #: Which rule failed, when there is a specific one. Branch on this, not on message.
-    reason: Literal["MISSING_SCOPE", "NO_SUBMIT_ACCESS", "ENTITY_NOT_FOUND", "URL_NOT_FETCHABLE", "FILE_TOO_LARGE", "UNSUPPORTED_FORMAT", "TOO_MANY_PENDING", "IDEMPOTENCY_KEY_REUSED", "METADATA_TOO_LARGE"]
+    reason: Literal["MISSING_SCOPE", "NO_SUBMIT_ACCESS", "ENTITY_NOT_FOUND", "URL_NOT_FETCHABLE", "FILE_TOO_LARGE", "UNSUPPORTED_FORMAT", "TOO_MANY_PENDING", "IDEMPOTENCY_KEY_REUSED", "METADATA_TOO_LARGE", "NPC_UNAVAILABLE", "NPC_NOT_OFFERED", "NO_ASSET_ACCESS", "TERMS_NOT_ACCEPTED"]
     #: Validation problems, if any
     issues: List[Any]
+
+
+class NpcDialogueInput(TypedDict, total=False):
+    #: From GET /story-points. The character knows nothing later. Default: the latest.
+    storyPoint: str
+    #: What has happened in your game that this character knows about
+    situation: str
+    #: Language to speak, such as `French` or `pt-BR`. Default: the language of the canon.
+    language: str
+    #: What the player says. Leave it out to have the character speak first: the team's greeting, or one written on the spot.
+    message: str
+    #: Earlier lines, oldest first. The player is `visitor`.
+    history: List[NpcDialogueInputHistoryItem]
+    #: Also return MP3 audio. Uses your own voice provider key or your credits.
+    speak: bool
+    #: A stock voice to speak with. Default: the one the universe's team picked.
+    voice: NpcDialogueInputVoice
+    #: Your own id for this player and save game, not a name or an email address. The character then remembers them and trusts them more or less over time.
+    playerId: str
+    #: What the character can do in your game now. They may choose one.
+    actions: List[NpcDialogueInputActionsItem]
+    #: Also suggest this many things the player could say next
+    suggestions: int
+
+
+class NpcDialogueInputHistoryItem(TypedDict):
+    who: Literal["visitor", "character"]
+    text: str
+
+
+class NpcDialogueInputVoice(TypedDict):
+    """A stock voice to speak with. Default: the one the universe's team picked."""
+
+    modelId: str
+    voiceId: str
+
+
+class _NpcDialogueInputActionsItemRequired(TypedDict):
+    name: str
+    #: What it does, and when it is right
+    description: str
+
+
+class NpcDialogueInputActionsItem(_NpcDialogueInputActionsItemRequired, total=False):
+    args: List[NpcDialogueInputActionsItemArgsItem]
+
+
+class _NpcDialogueInputActionsItemArgsItemRequired(TypedDict):
+    name: str
+
+
+class NpcDialogueInputActionsItemArgsItem(_NpcDialogueInputActionsItemArgsItemRequired, total=False):
+    description: str
+    #: The only values allowed, such as the items they carry
+    options: List[str]
+
+
+class NpcQuestsInput(TypedDict, total=False):
+    #: From GET /story-points. The character knows nothing later. Default: the latest.
+    storyPoint: str
+    #: What has happened in your game that this character knows about
+    situation: str
+    #: Language to speak, such as `French` or `pt-BR`. Default: the language of the canon.
+    language: str
+    count: int
+
+
+class NpcBarksInput(TypedDict, total=False):
+    #: From GET /story-points. The character knows nothing later. Default: the latest.
+    storyPoint: str
+    #: What has happened in your game that this character knows about
+    situation: str
+    #: Language to speak, such as `French` or `pt-BR`. Default: the language of the canon.
+    language: str
+    count: int
+
+
+class _NpcSceneInputRequired(TypedDict):
+    #: Two to four characters, in the order they speak
+    characterIds: List[str]
+
+
+class NpcSceneInput(_NpcSceneInputRequired, total=False):
+    #: From GET /story-points. The character knows nothing later. Default: the latest.
+    storyPoint: str
+    #: What has happened in your game that this character knows about
+    situation: str
+    #: Language to speak, such as `French` or `pt-BR`. Default: the language of the canon.
+    language: str
+    #: What they talk about
+    topic: str
+    #: Lines in all. Default 6.
+    count: int
+
+
+class _NpcHearInputRequired(TypedDict):
+    #: One recording, up to 1 MB: about a minute
+    audioBase64: str
+    #: Its type, e.g. `audio/webm` or `audio/mp4`
+    mimeType: str
+
+
+class NpcHearInput(_NpcHearInputRequired, total=False):
+    #: Speech-to-text model. Default: the fastest one your keys or credits cover.
+    modelId: str
+
+
+class NpcRememberInput(TypedDict, total=False):
+    #: Short facts about the player, as the character would remember them
+    facts: List[str]
+    trustChange: int
 
 
 class AcceptTermsInput(TypedDict):
@@ -553,25 +798,8 @@ class SubmitInputMetadataFitCheck(_SubmitInputMetadataFitCheckKw, total=False):
     reportUrl: str
 
 
-class _BuyLicenseInputRequired(TypedDict):
+class BuyLicenseInput(TypedDict):
     offerId: str
-
-
-class BuyLicenseInput(_BuyLicenseInputRequired, total=False):
-    txHash: str
-
-
-class _ReportRoyaltyInputRequired(TypedDict):
-    periodStart: str
-    periodEnd: str
-    grossRevenue: str
-    currency: str
-    amountWei: str
-    txHash: str
-
-
-class ReportRoyaltyInput(_ReportRoyaltyInputRequired, total=False):
-    notes: str
 
 
 class _CreateWebhookInputRequired(TypedDict):

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const isUniverseAdmin = vi.fn();
-vi.mock('../../lib/safe-admin', () => ({
+vi.mock('../../lib/universe-admin', () => ({
   isUniverseAdmin: (...a: unknown[]) => isUniverseAdmin(...a),
 }));
 vi.mock('../../lib/firebase', () => ({ db: null }));

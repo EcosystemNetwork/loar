@@ -107,12 +107,7 @@ export const queryClient = new QueryClient({
       // Skip errors from queries that opt out via meta.silent or skipGlobalErrorHandler
       if (query?.meta?.silent || query?.meta?.skipGlobalErrorHandler) return;
 
-      // Don't toast on contract reverts (expected for some reads like getCanonChain)
-      if (error.message?.includes('reverted') || error.name === 'ContractFunctionExecutionError') {
-        return;
-      }
-
-      // Don't toast on network errors (server/indexer not running)
+      // Don't toast on network errors (server not running)
       if (error.message === 'Failed to fetch' || error.message.includes('ERR_CONNECTION_REFUSED')) {
         return;
       }
@@ -137,8 +132,8 @@ export const queryClient = new QueryClient({
         if (!address) return;
 
         // Local expiry already past → clear immediately. Without this branch,
-        // expired-but-still-stored sessions cause polling queries (LoarBalance,
-        // notifications, etc.) to retry forever: enabled=isAuthenticated stays
+        // expired-but-still-stored sessions cause polling queries
+        // (notifications, etc.) to retry forever: enabled=isAuthenticated stays
         // true because storedAddress is non-null, but every request 401s.
         const expiryMs = expiry ? Number(expiry) : 0;
         if (!expiryMs || Date.now() >= expiryMs) {
@@ -158,8 +153,7 @@ export const queryClient = new QueryClient({
           .then((r) => r.json())
           .then((data) => {
             if (data?.authenticated) return; // Cookie still valid — single-query 401, keep session
-            // Dynamic import avoids a wagmi TDZ from a synchronous
-            // wallet-auth import at module init.
+            // Loaded on demand: this file is imported before wallet-auth is ready.
             return import('../lib/wallet-auth').then(({ clearSiweSession }) => {
               clearSiweSession();
               toast.error('Session expired. Please sign in again.', {

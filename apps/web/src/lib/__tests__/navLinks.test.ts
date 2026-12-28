@@ -53,7 +53,7 @@ describe('navigation IA', () => {
 
   it('keeps global nav short', () => {
     expect(signedOutLinks.length).toBeLessThanOrEqual(4);
-    expect(signedInLinks.length).toBeLessThanOrEqual(5);
+    expect(signedInLinks.length).toBeLessThanOrEqual(6);
     expect(exploreLinks.length).toBeLessThanOrEqual(10);
   });
 
@@ -62,6 +62,13 @@ describe('navigation IA', () => {
     expect(tos).not.toContain('/dashboard');
     expect(tos).not.toContain('/studio');
     expect(visibleExploreLinks(false)).toEqual([]);
+  });
+
+  it('shows NPCs only to signed-in users while they are switched on', () => {
+    const has = (links: NavLink[]) => links.some((l) => l.to === '/npcs');
+    expect(has(primaryLinks(true, { npcs: true }))).toBe(true);
+    expect(has(primaryLinks(true))).toBe(false);
+    expect(has(primaryLinks(false, { npcs: true }))).toBe(false);
   });
 
   it('Studio is primary for every signed-in user', () => {

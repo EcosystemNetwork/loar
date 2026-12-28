@@ -10,8 +10,8 @@
  *   node scripts/check-bundle-size.mjs             # checks with defaults
  *   node scripts/check-bundle-size.mjs --report    # table only, no fail
  *
- * Add a per-chunk override when a chunk is legitimately large (e.g. thirdweb's
- * first party wallet UI). Do not raise the default without discussion —
+ * Add a per-chunk override when a chunk is legitimately large (e.g. a 3D
+ * viewer). Do not raise the default without discussion —
  * the whole point is to catch creeping regressions at 10K user scale.
  */
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -24,12 +24,7 @@ const ASSETS_DIR = path.join(ROOT, 'apps/web/dist/assets');
 
 // Budgets in KB gzipped. Chunks matched by basename prefix (before the hash).
 const DEFAULT_BUDGET_KB = 1500;
-const OVERRIDES = {
-  // Wallet + viem are known-heavy because they carry full chain/crypto code.
-  // Keep these as the ceiling — if they creep, code-split by route first.
-  'wallet-adapters': 2200,
-  viem: 1600,
-};
+const OVERRIDES = {};
 
 const args = new Set(process.argv.slice(2));
 const reportOnly = args.has('--report');

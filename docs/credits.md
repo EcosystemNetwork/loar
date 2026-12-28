@@ -43,13 +43,13 @@ $0.01.
 
 ## Who pays
 
-| Situation                                  | Charged | Key used         |
-| ------------------------------------------ | ------- | ---------------- |
-| User has their own key for the provider    | No      | Theirs           |
-| No own key, credits on, LOAR has a key     | Yes     | LOAR's           |
-| No own key, credits off or LOAR has no key | No      | None ("add key") |
-| Own GPU (`comfyui`) or shared GPU          | No      | n/a (GPU wallet) |
-| Route not opted in (see below)             | No      | Theirs only      |
+| Situation                                  | Charged | Key used          |
+| ------------------------------------------ | ------- | ----------------- |
+| User has their own key for the provider    | No      | Theirs            |
+| No own key, credits on, LOAR has a key     | Yes     | LOAR's            |
+| No own key, credits off or LOAR has no key | No      | None ("add key")  |
+| Own GPU (`comfyui`) or shared GPU          | No      | n/a (GPU balance) |
+| Route not opted in (see below)             | No      | Theirs only       |
 
 A short balance fails with FORBIDDEN, message "Insufficient credits…", and
 `data.insufficientCredits` in the tRPC error. The web shows a "Buy credits"

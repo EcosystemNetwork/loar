@@ -16,7 +16,7 @@ import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { readFileSync } from 'fs';
 import { randomUUID } from 'crypto';
-import { keccak256, toBytes } from 'viem';
+import { hashText } from '../apps/server/src/lib/account-id';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
@@ -174,9 +174,9 @@ async function main() {
     for (const video of missing) {
       const newNodeId = lastNodeId + 1;
       const previousNodeId = lastNodeId;
-      const contentHash = keccak256(toBytes(video.videoUrl!));
+      const contentHash = hashText(video.videoUrl!);
       const plotText = video.fullPrompt || video.prompt || video.sceneTitle || 'Scene';
-      const plotHash = keccak256(toBytes(plotText));
+      const plotHash = hashText(plotText);
       const creator = (video.creatorUid || 'system').toLowerCase();
 
       const docId = randomUUID();

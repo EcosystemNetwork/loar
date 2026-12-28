@@ -14,7 +14,6 @@ function setup(overrides: Partial<React.ComponentProps<typeof BulkOperationsTool
     onPlaySelected: vi.fn(),
     onDuplicateSelected: vi.fn(),
     onDeleteSelected: vi.fn(),
-    onSwapSelected: vi.fn(),
     onClearSelection: vi.fn(),
     onSelectAll: vi.fn(),
     onInvertSelection: vi.fn(),
@@ -32,8 +31,6 @@ function setup(overrides: Partial<React.ComponentProps<typeof BulkOperationsTool
     arcs: [],
     hasVideoInSelection: true,
     selectedClipsCount: 2,
-    canSwapSelected: true,
-    isSwapping: false,
     ...handlers,
     ...overrides,
   };
@@ -50,13 +47,10 @@ describe('BulkOperationsToolbar', () => {
         arcs={[]}
         hasVideoInSelection={false}
         selectedClipsCount={0}
-        canSwapSelected={false}
-        isSwapping={false}
         onOpenTools={vi.fn()}
         onPlaySelected={vi.fn()}
         onDuplicateSelected={vi.fn()}
         onDeleteSelected={vi.fn()}
-        onSwapSelected={vi.fn()}
         onClearSelection={vi.fn()}
         onSelectAll={vi.fn()}
         onInvertSelection={vi.fn()}
@@ -98,41 +92,6 @@ describe('BulkOperationsToolbar', () => {
     expect(screen.getByRole('button', { name: /Music/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /SFX/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Lip Sync/i })).toBeDisabled();
-  });
-
-  it('shows Swap only for a 2-node selection and respects canSwapSelected / isSwapping', () => {
-    const { unmount } = render(
-      <BulkOperationsToolbar
-        {...({
-          selectedNodeIds: new Set(['a', 'b', 'c']),
-          nodes: [],
-          arcs: [],
-          hasVideoInSelection: true,
-          selectedClipsCount: 1,
-          canSwapSelected: true,
-          isSwapping: false,
-          onPlaySelected: vi.fn(),
-          onDuplicateSelected: vi.fn(),
-          onDeleteSelected: vi.fn(),
-          onSwapSelected: vi.fn(),
-          onClearSelection: vi.fn(),
-          onSelectAll: vi.fn(),
-          onInvertSelection: vi.fn(),
-          onToggleCanon: vi.fn(),
-          onAssignToArc: vi.fn(),
-          onCreateArc: vi.fn(),
-          onShowAudioToolbar: vi.fn(),
-          onBuildEpisode: vi.fn(),
-          onScriptToEpisode: vi.fn(),
-          onOpenTools: vi.fn(),
-        } as React.ComponentProps<typeof BulkOperationsToolbar>)}
-      />
-    );
-    expect(screen.queryByRole('button', { name: /Swap/i })).not.toBeInTheDocument();
-    unmount();
-
-    setup({ selectedNodeIds: new Set(['a', 'b']), canSwapSelected: false });
-    expect(screen.getByRole('button', { name: /Swap/i })).toBeDisabled();
   });
 
   it('two-step delete: opens a confirm, Cancel backs out, confirm fires onDeleteSelected', async () => {

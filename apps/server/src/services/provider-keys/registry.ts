@@ -8,6 +8,7 @@
  * provider's API — usually a "list models" or "get balance" route. No
  * generation, no audio upload.
  */
+import { CARTESIA_API_URL, CARTESIA_VERSION } from '../cartesia';
 import {
   KeyVerificationUnavailableError,
   type ProviderId,
@@ -106,6 +107,12 @@ const testTripoKey = (key: string) =>
 const testPolloKey = (key: string) =>
   probeKey('pollo', 'https://pollo.ai/api/platform/v1/credit/balance', { 'x-api-key': key });
 
+const testCartesiaKey = (key: string) =>
+  probeKey('cartesia', `${CARTESIA_API_URL}/voices?limit=1`, {
+    Authorization: `Bearer ${key}`,
+    'Cartesia-Version': CARTESIA_VERSION,
+  });
+
 export const PROVIDER_REGISTRY: Record<ProviderId, ProviderRegistryEntry> = {
   fal: {
     id: 'fal',
@@ -198,6 +205,13 @@ export const PROVIDER_REGISTRY: Record<ProviderId, ProviderRegistryEntry> = {
     apiKeyDocsUrl: 'https://api.pollo.ai/api-keys',
     serverPoolEnvVar: 'POLLO_API_KEY',
     testKey: testPolloKey,
+  },
+  cartesia: {
+    id: 'cartesia',
+    displayName: 'Cartesia',
+    apiKeyDocsUrl: 'https://play.cartesia.ai/keys',
+    serverPoolEnvVar: 'CARTESIA_API_KEY',
+    testKey: testCartesiaKey,
   },
 };
 

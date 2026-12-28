@@ -5,7 +5,7 @@
  * Differs from `button-walker.spec.ts` by:
  *   - Recursing into newly-revealed clickables after each click (DOM diff).
  *   - Walking <a role="button"> and any element with onClick attached.
- *   - Mocking window.ethereum + SIWE session so wallet-gated UIs render real
+ *   - Mocking a session so signed-in pages render real
  *     buttons instead of redirecting to /login.
  *   - Capping per-route click budget to prevent infinite loops.
  *
@@ -21,14 +21,8 @@ const ROUTES_TO_WALK = Array.from(
     ...PUBLIC_ROUTES,
     ...PROTECTED_ROUTES,
     '/leaderboard',
-    '/faucet',
-    '/bridge',
-    '/marketplace/likeness',
     '/marketplace/persona/test',
     '/dashboard/personas',
-    '/dashboard/revenue',
-    '/governance',
-    '/canon',
     '/edit/inpaint',
     '/edit/outpaint',
     '/lab/voice-studio',
@@ -41,16 +35,10 @@ const IGNORED_CONSOLE_PATTERNS = [
   /net::ERR_/i,
   /ResizeObserver/i,
   /Download the React DevTools/i,
-  /\[wagmi\]/i,
   /WebSocket connection/i,
   /401 \(Unauthorized\)/i,
   /403 \(Forbidden\)/i,
   /CORS/i,
-  /coinbase wallet/i,
-  /WalletConnect/i,
-  /unsupported_chain/i,
-  /User rejected the request/i,
-  /Connection request reset/i,
 ];
 
 function shouldIgnoreConsole(text: string): boolean {
@@ -58,14 +46,8 @@ function shouldIgnoreConsole(text: string): boolean {
 }
 
 const IGNORED_PAGEERROR_PATTERNS = [
-  // Mocked window.ethereum doesn't satisfy every wagmi connector probe.
-  /No connector found/i,
-  /connector not found/i,
-  /provider not found/i,
-  // Async signing aborts when we navigate away mid-flow.
-  /User rejected the request/i,
+  // Requests abort when we navigate away mid-flow.
   /AbortError/i,
-  /TransactionExecutionError/i,
   /Failed to fetch/i,
 ];
 

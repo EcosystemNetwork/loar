@@ -266,7 +266,56 @@ namespace Loar.Universe
 
         // ── Terms and access ─────────────────────────────────────────────
 
-        /// <summary>Accept usage terms. Binding on your wallet: only accept what you agreed to.</summary>
+        /// <summary>Moments a character can be placed at, in story order.</summary>
+        public Task<List<StoryPoint>> StoryPointsAsync(CancellationToken ct = default) =>
+            _c.JsonAsync<List<StoryPoint>>(HttpMethod.Get, _base + "/story-points", ct: ct);
+
+        /// <summary>Characters the universe offers to games.</summary>
+        public Task<List<EntityRef>> NpcsAsync(CancellationToken ct = default) =>
+            _c.JsonAsync<List<EntityRef>>(HttpMethod.Get, _base + "/npcs", ct: ct);
+
+        /// <summary>Whether you can use a character as an NPC, and what is missing.</summary>
+        public Task<NpcStatus> NpcStatusAsync(string characterId, CancellationToken ct = default) =>
+            _c.JsonAsync<NpcStatus>(HttpMethod.Get, _base + "/characters/" + Seg(characterId) + "/npc", ct: ct);
+
+        /// <summary>
+        /// What a character says back. They know only what they would know at StoryPoint.
+        /// Nothing is stored: pass History each time. Without a Message they speak first.
+        /// </summary>
+        public Task<NpcReply> DialogueAsync(string characterId, NpcDialogueInput input, CancellationToken ct = default) =>
+            _c.JsonAsync<NpcReply>(HttpMethod.Post, _base + "/characters/" + Seg(characterId) + "/dialogue", input, ct: ct);
+
+        /// <summary>
+        /// Quests a character would give, checked against canon. This can take minutes:
+        /// raise <see cref="LoarClientOptions.Timeout"/> and generate them ahead of play.
+        /// </summary>
+        public Task<QuestList> QuestsAsync(string characterId, NpcQuestsInput? input = null, CancellationToken ct = default) =>
+            _c.JsonAsync<QuestList>(HttpMethod.Post, _base + "/characters/" + Seg(characterId) + "/quests", input ?? new NpcQuestsInput(), ct: ct);
+
+        /// <summary>Short lines a character says as players pass by. Generate them ahead of play.</summary>
+        public Task<BarkList> BarksAsync(string characterId, NpcBarksInput? input = null, CancellationToken ct = default) =>
+            _c.JsonAsync<BarkList>(HttpMethod.Post, _base + "/characters/" + Seg(characterId) + "/barks", input ?? new NpcBarksInput(), ct: ct);
+
+        /// <summary>Two to four characters talking to each other. Generate it ahead of play.</summary>
+        public Task<NpcScene> SceneAsync(NpcSceneInput input, CancellationToken ct = default) =>
+            _c.JsonAsync<NpcScene>(HttpMethod.Post, _base + "/scenes", input, ct: ct);
+
+        /// <summary>What a character remembers about one of your players. playerId is your own id for them.</summary>
+        public Task<NpcPlayer> PlayerAsync(string characterId, string playerId, CancellationToken ct = default) =>
+            _c.JsonAsync<NpcPlayer>(HttpMethod.Get, PlayerPath(characterId, playerId), ct: ct);
+
+        /// <summary>Tell a character what a player did in your game.</summary>
+        public Task<NpcPlayer> RememberPlayerAsync(string characterId, string playerId, NpcRememberInput input, CancellationToken ct = default) =>
+            _c.JsonAsync<NpcPlayer>(new HttpMethod("PATCH"), PlayerPath(characterId, playerId), input, ct: ct);
+
+        /// <summary>Delete what a character remembers about a player.</summary>
+        public Task ForgetPlayerAsync(string characterId, string playerId, CancellationToken ct = default) =>
+            _c.JsonAsync<object>(HttpMethod.Delete, PlayerPath(characterId, playerId), ct: ct);
+
+        private string PlayerPath(string characterId, string playerId) =>
+            _base + "/characters/" + Seg(characterId) + "/players/" + Seg(playerId);
+
+        /// <summary>Accept usage terms. Binding on your account: only accept what you agreed to.</summary>
         public Task<LicenseBlock> AcceptTermsAsync(string termsId, CancellationToken ct = default) =>
             _c.JsonAsync<LicenseBlock>(HttpMethod.Post, _base + "/terms/accept", new AcceptTermsInput { TermsId = termsId }, ct: ct);
 
@@ -321,20 +370,17 @@ namespace Loar.Universe
             return await SubmitAsync(input, ct).ConfigureAwait(false);
         }
 
-        // ── Licenses and royalties ───────────────────────────────────────
+        // ── Licenses ─────────────────────────────────────────────────────
 
         public Task<List<Offer>> OffersAsync(CancellationToken ct = default) =>
             _c.JsonAsync<List<Offer>>(HttpMethod.Get, _base + "/offers", ct: ct);
 
-        /// <summary>Pay the offer's PriceWei to its PayoutAddress first. Free offers need no TxHash.</summary>
+        /// <summary>Take up a free offer.</summary>
         public Task<License> BuyLicenseAsync(BuyLicenseInput input, CancellationToken ct = default) =>
             _c.JsonAsync<License>(HttpMethod.Post, _base + "/licenses", input, ct: ct);
 
         public Task<List<License>> LicensesAsync(CancellationToken ct = default) =>
             _c.JsonAsync<List<License>>(HttpMethod.Get, _base + "/licenses", ct: ct);
-
-        public Task<RoyaltyReport> ReportRoyaltyAsync(ReportRoyaltyInput input, CancellationToken ct = default) =>
-            _c.JsonAsync<RoyaltyReport>(HttpMethod.Post, _base + "/royalties", input, ct: ct);
 
         public Task<List<RoyaltyReport>> RoyaltiesAsync(CancellationToken ct = default) =>
             _c.JsonAsync<List<RoyaltyReport>>(HttpMethod.Get, _base + "/royalties", ct: ct);

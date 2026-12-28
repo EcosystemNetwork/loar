@@ -171,12 +171,8 @@ export function CreditStore({ onClose }: { onClose?: () => void }) {
   });
 
   const purchaseFiatMutation = useMutation({
-    mutationFn: (params: {
-      packageId: string;
-      paymentMethod: 'card' | 'eth' | 'crypto';
-      paymentRef: string;
-      chainId?: number;
-    }) => trpcClient.credits.purchaseWithFiat.mutate(params),
+    mutationFn: (params: { packageId: string; paymentMethod: 'card'; paymentRef: string }) =>
+      trpcClient.credits.purchaseWithFiat.mutate(params),
     onSuccess: (data) => {
       if (data.idempotent) {
         toast.success(`Credits already issued for this payment (${data.creditsAdded}).`);

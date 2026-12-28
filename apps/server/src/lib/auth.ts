@@ -8,7 +8,7 @@
  *
  * Returns a normalized AuthUser for use in tRPC context.
  */
-import { verifySessionToken } from './siwe';
+import { verifySessionToken } from './session';
 import { verifyApiKey, isMcpServerKey, isEndUserAddressAllowed, type ApiKeyDoc } from './apiKeys';
 
 const ETH_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -97,7 +97,7 @@ export async function verifyAuth(headers: Headers, cookieToken?: string): Promis
 }
 
 /**
- * Build an AuthUser from a verified EVM JWT payload. `uid` stays lowercased for
+ * Build an AuthUser from a verified session payload. `uid` stays lowercased for
  * back-compat with Firestore documents keyed by EVM-address-lowercased uids.
  */
 function authUserFromPayload(payload: { sub: string }): AuthUser {

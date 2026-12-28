@@ -408,7 +408,7 @@ export class StorageManager {
       try {
         result = await ipfs.upload(
           buffer,
-          manifest.originalFilename || `nft-${contentHash.slice(0, 12)}`,
+          manifest.originalFilename || `asset-${contentHash.slice(0, 12)}`,
           manifest.mimeType
         );
         break;

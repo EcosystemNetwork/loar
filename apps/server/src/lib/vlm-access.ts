@@ -8,7 +8,7 @@
 
 import { TRPCError } from '@trpc/server';
 import { db, firebaseAvailable } from './firebase';
-import { isUniverseAdmin } from './safe-admin';
+import { isUniverseAdmin } from './universe-admin';
 
 export interface VlmCaller {
   uid: string;

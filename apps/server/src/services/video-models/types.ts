@@ -55,7 +55,7 @@ export interface VideoModelConfig {
   creditCost: number; // internal credits consumed per generation
   providerCostUsd: number; // actual cost to platform from provider
   fiatPriceUsd: number; // provider cost × 1.20 (LOAR's 20% take)
-  loarPriceUsd: number; // provider cost × 1.20 ($LOAR payments)
+  loarPriceUsd: number; // provider cost × 1.20 (second price; users pay in credits)
   /**
    * Seconds of video the prices above cover, for providers that bill per
    * second. A longer clip is charged proportionally (see priceForDuration).

@@ -1,0 +1,89 @@
+/** NPC dialogue and quests over REST, against the sandbox. */
+import { beforeEach, expect, it, vi } from 'vitest';
+import {
+  BarkList,
+  Heard,
+  NpcPlayer,
+  NpcReply,
+  NpcScene,
+  NpcStatus,
+  QuestList,
+  StoryPoint,
+} from './universe-api.openapi';
+
+const who = vi.hoisted(() => ({ perms: ['universes.read'] as string[] | null }));
+vi.mock('../lib/context', () => ({
+  createContext: async () => ({
+    user: who.perms
+      ? { uid: 'dev', address: '0x5', apiKeyId: 'k', apiKeyPermissions: who.perms }
+      : null,
+    clientIp: '127.0.0.1',
+  }),
+}));
+const { universeApiRoutes } = await import('./universe-api');
+
+const ember = '/sandbox/characters/ent_sbx_ember';
+const post = (path: string, body: object) =>
+  universeApiRoutes.request(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+const npcsOf = async () => {
+  const res = await universeApiRoutes.request('/sandbox/npcs');
+  return ((await res.json()) as Array<{ id: string }>).map((n) => n.id);
+};
+
+beforeEach(() => {
+  who.perms = ['universes.read'];
+});
+
+it('answers in the documented shapes', async () => {
+  const points = await universeApiRoutes.request('/sandbox/story-points');
+  StoryPoint.array()
+    .min(1)
+    .parse(await points.json());
+  expect(await npcsOf()).toContain('ent_sbx_ember');
+  const status = await universeApiRoutes.request(`${ember}/npc`);
+  expect(NpcStatus.strict().parse(await status.json()).ready).toBe(true);
+  const reply = await post(`${ember}/dialogue`, { message: 'Hello' });
+  expect(reply.status).toBe(200);
+  expect(NpcReply.strict().parse(await reply.json()).character.name).toBe('Ember');
+  const quests = await post(`${ember}/quests`, {});
+  expect(quests.status).toBe(200);
+  expect(QuestList.strict().parse(await quests.json()).quests).toHaveLength(1);
+  BarkList.strict().parse(await (await post(`${ember}/barks`, {})).json());
+  const people = (await npcsOf()).slice(0, 2);
+  const scene = await post('/sandbox/scenes', { characterIds: people });
+  NpcScene.strict().parse(await scene.json());
+  who.perms = ['universes.read', 'generation.audio'];
+  const clip = { audioBase64: 'AAAA', mimeType: 'audio/webm' };
+  Heard.strict().parse(await (await post('/sandbox/hear', clip)).json());
+  expect((await post('/sandbox/hear', { ...clip, mimeType: 'text/html' })).status).toBe(400);
+  who.perms = ['universes.read'];
+  expect((await post('/sandbox/hear', clip)).status).toBe(403);
+  const player = await universeApiRoutes.request(`${ember}/players/p%2F1`);
+  expect(NpcPlayer.strict().parse(await player.json()).playerId).toBe('p/1');
+  const forgotten = await universeApiRoutes.request(`${ember}/players/p1`, { method: 'DELETE' });
+  expect(await forgotten.json()).toEqual({ playerId: 'p1', deleted: true });
+});
+
+it('takes the character from the path, not the body', async () => {
+  const res = await post(`${ember}/dialogue`, {
+    message: 'Hello',
+    universeId: 'other',
+    characterId: 'ent_sbx_courier',
+  });
+  expect((await res.json()).character.id).toBe('ent_sbx_ember');
+});
+
+it('rejects bad input, unknown characters and keys without read access', async () => {
+  expect((await post(`${ember}/dialogue`, { message: ' ' })).status).toBe(400);
+  expect((await post(`${ember}/dialogue`, {})).status).toBe(200);
+  expect((await post('/sandbox/characters/nope/dialogue', { message: 'Hi' })).status).toBe(404);
+  who.perms = ['universes.submit'];
+  expect((await post(`${ember}/dialogue`, { message: 'Hi' })).status).toBe(403);
+  who.perms = null;
+  expect((await post(`${ember}/quests`, {})).status).toBe(401);
+});
