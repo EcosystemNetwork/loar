@@ -315,7 +315,14 @@ async function openSession(
   // Puts the sign-up in `users` and grants the welcome credits. A database
   // hiccup here must not block sign-in; the reconcile job repairs the row.
   try {
-    await recordLogin({ address, email, provider, connector: provider });
+    await recordLogin({
+      address,
+      email,
+      phone,
+      recoveryEmail: account.recoveryEmail,
+      provider,
+      connector: provider,
+    });
   } catch (err) {
     console.error('[auth] recordLogin failed (non-fatal):', err);
   }

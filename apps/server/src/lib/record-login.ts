@@ -39,6 +39,10 @@ export interface RecordLoginInput {
   connector?: string;
   /** Present for email / Google sessions — persisted on the user doc for support. */
   email?: string;
+  /** Phone accounts: the sign-in number. Not verified. */
+  phone?: string;
+  /** Phone accounts: where password reset codes go, if they gave one. Not verified. */
+  recoveryEmail?: string;
   /** Auth provider label, e.g. 'email' | 'google' | wallet connector name. */
   provider?: string;
 }
@@ -89,6 +93,8 @@ export async function recordLogin(input: RecordLoginInput): Promise<RecordLoginR
         loginCount: (userDoc.data()?.loginCount || 0) + 1,
         chainId,
         ...(input.email ? { email: input.email } : {}),
+        ...(input.phone ? { phone: input.phone } : {}),
+        ...(input.recoveryEmail ? { recoveryEmail: input.recoveryEmail } : {}),
         ...(input.provider ? { authProvider: input.provider } : {}),
       });
       return false;
@@ -103,6 +109,8 @@ export async function recordLogin(input: RecordLoginInput): Promise<RecordLoginR
       connector,
       signupCreditsGranted: 0,
       ...(input.email ? { email: input.email } : {}),
+      ...(input.phone ? { phone: input.phone } : {}),
+      ...(input.recoveryEmail ? { recoveryEmail: input.recoveryEmail } : {}),
       ...(input.provider ? { authProvider: input.provider } : {}),
     });
     return true;
