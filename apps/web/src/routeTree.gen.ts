@@ -95,6 +95,7 @@ import { Route as AnalyticsUniverseIdRouteImport } from './routes/analytics.$uni
 import { Route as AgentsRegisterRouteImport } from './routes/agents/register'
 import { Route as AgentsDashboardRouteImport } from './routes/agents/dashboard'
 import { Route as AgentsUidRouteImport } from './routes/agents/$uid'
+import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminUniversesRouteImport } from './routes/admin/universes'
 import { Route as AdminPromptsRouteImport } from './routes/admin/prompts'
 import { Route as AdminOpsRouteImport } from './routes/admin/ops'
@@ -558,6 +559,11 @@ const AgentsUidRoute = AgentsUidRouteImport.update({
   path: '/agents/$uid',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/admin/users',
+  path: '/admin/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminUniversesRoute = AdminUniversesRouteImport.update({
   id: '/admin/universes',
   path: '/admin/universes',
@@ -774,6 +780,7 @@ export interface FileRoutesByFullPath {
   '/admin/ops': typeof AdminOpsRoute
   '/admin/prompts': typeof AdminPromptsRoute
   '/admin/universes': typeof AdminUniversesRoute
+  '/admin/users': typeof AdminUsersRoute
   '/agents/$uid': typeof AgentsUidRoute
   '/agents/dashboard': typeof AgentsDashboardRoute
   '/agents/register': typeof AgentsRegisterRoute
@@ -894,6 +901,7 @@ export interface FileRoutesByTo {
   '/admin/ops': typeof AdminOpsRoute
   '/admin/prompts': typeof AdminPromptsRoute
   '/admin/universes': typeof AdminUniversesRoute
+  '/admin/users': typeof AdminUsersRoute
   '/agents/$uid': typeof AgentsUidRoute
   '/agents/dashboard': typeof AgentsDashboardRoute
   '/agents/register': typeof AgentsRegisterRoute
@@ -1015,6 +1023,7 @@ export interface FileRoutesById {
   '/admin/ops': typeof AdminOpsRoute
   '/admin/prompts': typeof AdminPromptsRoute
   '/admin/universes': typeof AdminUniversesRoute
+  '/admin/users': typeof AdminUsersRoute
   '/agents/$uid': typeof AgentsUidRoute
   '/agents/dashboard': typeof AgentsDashboardRoute
   '/agents/register': typeof AgentsRegisterRoute
@@ -1137,6 +1146,7 @@ export interface FileRouteTypes {
     | '/admin/ops'
     | '/admin/prompts'
     | '/admin/universes'
+    | '/admin/users'
     | '/agents/$uid'
     | '/agents/dashboard'
     | '/agents/register'
@@ -1257,6 +1267,7 @@ export interface FileRouteTypes {
     | '/admin/ops'
     | '/admin/prompts'
     | '/admin/universes'
+    | '/admin/users'
     | '/agents/$uid'
     | '/agents/dashboard'
     | '/agents/register'
@@ -1377,6 +1388,7 @@ export interface FileRouteTypes {
     | '/admin/ops'
     | '/admin/prompts'
     | '/admin/universes'
+    | '/admin/users'
     | '/agents/$uid'
     | '/agents/dashboard'
     | '/agents/register'
@@ -1498,6 +1510,7 @@ export interface RootRouteChildren {
   AdminOpsRoute: typeof AdminOpsRoute
   AdminPromptsRoute: typeof AdminPromptsRoute
   AdminUniversesRoute: typeof AdminUniversesRoute
+  AdminUsersRoute: typeof AdminUsersRoute
   AgentsUidRoute: typeof AgentsUidRoute
   AgentsDashboardRoute: typeof AgentsDashboardRoute
   AgentsRegisterRoute: typeof AgentsRegisterRoute
@@ -2161,6 +2174,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AgentsUidRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/admin/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/universes': {
       id: '/admin/universes'
       path: '/admin/universes'
@@ -2470,6 +2490,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminOpsRoute: AdminOpsRoute,
   AdminPromptsRoute: AdminPromptsRoute,
   AdminUniversesRoute: AdminUniversesRoute,
+  AdminUsersRoute: AdminUsersRoute,
   AgentsUidRoute: AgentsUidRoute,
   AgentsDashboardRoute: AgentsDashboardRoute,
   AgentsRegisterRoute: AgentsRegisterRoute,
