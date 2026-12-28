@@ -27,6 +27,8 @@
  *   GET    /v1/universes/:id/characters/:cid/players/:pid   what they remember of your player
  *   PATCH  /v1/universes/:id/characters/:cid/players/:pid   { facts?, trustChange? }
  *   DELETE /v1/universes/:id/characters/:cid/players/:pid   forget them
+ *   POST   /v1/universes/:id/characters/:cid/players/:pid/quests       { quest }  give a quest
+ *   PATCH  /v1/universes/:id/characters/:cid/players/:pid/quests/:qid  { progress?, failed? }
  *
  *   GET    /v1/universes/:id/offers             license offers you can take
  *   POST   /v1/universes/:id/licenses           { offerId }  take a free offer
@@ -341,18 +343,21 @@ for (const [path, procedure] of [
 }
 
 const PLAYER = '/:id/characters/:characterId/players/:playerId';
-for (const [method, procedure] of [
-  ['get', 'npcPlayer'],
-  ['patch', 'npcRemember'],
-  ['delete', 'npcForget'],
+for (const [method, path, procedure] of [
+  ['get', PLAYER, 'npcPlayer'],
+  ['patch', PLAYER, 'npcRemember'],
+  ['delete', PLAYER, 'npcForget'],
+  ['post', `${PLAYER}/quests`, 'npcStartQuest'],
+  ['patch', `${PLAYER}/quests/:questId`, 'npcReportQuest'],
 ] as const) {
-  universeApiRoutes[method](PLAYER, async (c) => {
+  universeApiRoutes[method](path, async (c) => {
     try {
       const input = {
-        ...(method === 'patch' ? await jsonBody(c) : {}),
+        ...(method === 'patch' || method === 'post' ? await jsonBody(c) : {}),
         universeId: c.req.param('id'),
         characterId: c.req.param('characterId'),
         playerId: c.req.param('playerId'),
+        ...(path.includes(':questId') ? { questId: c.req.param('questId') } : {}),
       };
       return c.json(await (await callerFor(c))[procedure](input as never));
     } catch (err) {

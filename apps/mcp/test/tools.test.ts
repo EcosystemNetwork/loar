@@ -82,6 +82,9 @@ describe('MCP tools', () => {
     expect(result.model).toBeNull();
     expect(result.voiceNote).toContain('LOAR_VOICE');
     expect(result.steps.join(' ')).toContain('LoarNpc.cs');
+    const unreal = { ...args, engine: 'unreal' };
+    const { steps } = (await findTool('loar_npc_setup').handler(client as any, unreal)) as any;
+    expect(steps.join(' ')).toContain('LoarNpc-unreal.zip');
     expect(result.steps[0]).toContain('Never put a LOAR API key in the game');
   });
 

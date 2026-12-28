@@ -465,6 +465,8 @@ export type NpcReply = {
   suggestions: Array<string>;
   /** How much they trust this player, 0 to 100. Null without `playerId`. */
   trust: number | null;
+  /** The quest the player has just taken, from `quests` */
+  quest: PlayerQuest | null;
   /** The spoken reply, when you asked for it with `speak` */
   audio: {
     contentType: string;
@@ -542,7 +544,38 @@ export type NpcPlayer = {
   facts: Array<string>;
   /** How many times they have spoken to this player */
   lines: number;
+  /** Quests taken from this character, oldest first */
+  quests: Array<PlayerQuest>;
   updatedAt: string | null;
+};
+
+export type PlayerQuest = {
+  /** Your id for the quest */
+  id: string;
+  title: string;
+  summary: string;
+  /** For the giver to say when it is finished. May be empty. */
+  completeLine: string;
+  reward: string;
+  status: 'active' | 'done' | 'failed';
+  objectives: Array<{
+    type: 'talk' | 'go' | 'find' | 'deliver' | 'defeat' | 'other';
+    description: string;
+    target: EntityRef | null;
+    count: number;
+    /** How many of `count` so far */
+    done: number;
+  }>;
+  startedAt: string;
+  endedAt: string | null;
+};
+
+export type QuestReport = {
+  quest: PlayerQuest;
+  /** True only on the call that finished or failed the quest */
+  justEnded: boolean;
+  /** 0 hostile, 50 neutral, 100 devoted */
+  trust: number;
 };
 
 export type Error = {
@@ -550,7 +583,7 @@ export type Error = {
     /** tRPC error code, e.g. FORBIDDEN, NOT_FOUND, CONFLICT */
     code: string;
     /** Which rule failed, when there is a specific one. Branch on this, not on message. */
-    reason?: 'MISSING_SCOPE' | 'NO_SUBMIT_ACCESS' | 'ENTITY_NOT_FOUND' | 'URL_NOT_FETCHABLE' | 'FILE_TOO_LARGE' | 'UNSUPPORTED_FORMAT' | 'TOO_MANY_PENDING' | 'IDEMPOTENCY_KEY_REUSED' | 'METADATA_TOO_LARGE' | 'NPC_UNAVAILABLE' | 'NPC_NOT_OFFERED' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED';
+    reason?: 'MISSING_SCOPE' | 'NO_SUBMIT_ACCESS' | 'ENTITY_NOT_FOUND' | 'URL_NOT_FETCHABLE' | 'FILE_TOO_LARGE' | 'UNSUPPORTED_FORMAT' | 'TOO_MANY_PENDING' | 'IDEMPOTENCY_KEY_REUSED' | 'METADATA_TOO_LARGE' | 'NPC_UNAVAILABLE' | 'NPC_NOT_OFFERED' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED' | 'QUEST_NOT_FOUND' | 'TOO_MANY_QUESTS';
     message: string;
     /** Validation problems, if any */
     issues?: Array<unknown>;
@@ -593,6 +626,26 @@ export type NpcDialogueInput = {
       description?: string;
       /** The only values allowed, such as the items they carry */
       options?: Array<string>;
+    }>;
+  }>;
+  /** Quests the character may hand out now. Needs `playerId`. When the player agrees to one, it is saved for them and returned as `quest`. Ones they already took are skipped. */
+  quests?: Array<{
+    /** Your own id for this quest. The same id is never given to a player twice. */
+    id: string;
+    title: string;
+    summary: string;
+    /** Returned when the quest is finished */
+    completeLine?: string;
+    reward?: string;
+    objectives: Array<{
+      type?: 'talk' | 'go' | 'find' | 'deliver' | 'defeat' | 'other';
+      description: string;
+      target?: {
+        id: string;
+        name: string;
+      } | null;
+      /** Default 1 */
+      count?: number;
     }>;
   }>;
   /** Also suggest this many things the player could say next */
@@ -652,6 +705,37 @@ export type NpcRememberInput = {
   /** Short facts about the player, as the character would remember them */
   facts?: Array<string>;
   trustChange?: number;
+};
+
+/** Body of POST /v1/universes/{id}/characters/{characterId}/players/{playerId}/quests. */
+export type NpcStartQuestInput = {
+  quest: {
+    /** Your own id for this quest. The same id is never given to a player twice. */
+    id: string;
+    title: string;
+    summary: string;
+    /** Returned when the quest is finished */
+    completeLine?: string;
+    reward?: string;
+    objectives: Array<{
+      type?: 'talk' | 'go' | 'find' | 'deliver' | 'defeat' | 'other';
+      description: string;
+      target?: {
+        id: string;
+        name: string;
+      } | null;
+      /** Default 1 */
+      count?: number;
+    }>;
+  };
+};
+
+/** Body of PATCH /v1/universes/{id}/characters/{characterId}/players/{playerId}/quests/{questId}. */
+export type NpcReportQuestInput = {
+  /** How many of each objective are done in all, in order */
+  progress?: Array<number>;
+  /** The player failed or gave up */
+  failed?: boolean;
 };
 
 /** Body of POST /v1/universes/{id}/terms/accept. */

@@ -19,6 +19,9 @@ import type {
   NpcBarksInput,
   NpcDialogueInput,
   NpcPlayer,
+  NpcReportQuestInput,
+  NpcStartQuestInput,
+  QuestReport,
   NpcRememberInput,
   NpcScene,
   NpcSceneInput,
@@ -341,6 +344,27 @@ export class UniverseHandle {
       input: NpcRememberInput
     ): Promise<NpcPlayer> =>
       this.client.json('PATCH', this.playerPath(characterId, playerId), { json: input }),
+    /** Give them a quest without a conversation. Safe to repeat. */
+    startQuest: (
+      characterId: string,
+      playerId: string,
+      quest: NpcStartQuestInput['quest']
+    ): Promise<NpcPlayer> =>
+      this.client.json('POST', `${this.playerPath(characterId, playerId)}/quests`, {
+        json: { quest },
+      }),
+    /** Report how far they are. `progress` holds totals, one for each objective. */
+    reportQuest: (
+      characterId: string,
+      playerId: string,
+      questId: string,
+      input: NpcReportQuestInput
+    ): Promise<QuestReport> =>
+      this.client.json(
+        'PATCH',
+        `${this.playerPath(characterId, playerId)}/quests/${encodeURIComponent(questId)}`,
+        { json: input }
+      ),
     forget: (
       characterId: string,
       playerId: string

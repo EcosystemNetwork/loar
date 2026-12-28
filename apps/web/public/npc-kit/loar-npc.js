@@ -100,8 +100,8 @@ export class LoarNpc {
         { who: 'character', text: line.reply },
       ].slice(-20);
       await this._speak(line, turn);
-      const { reply, mood, action = null, suggestions = [], trust = null } = line;
-      return { reply, mood, action, suggestions, trust };
+      const { reply, mood, action = null, suggestions = [], trust = null, quest = null } = line;
+      return { reply, mood, action, suggestions, trust, quest };
     } finally {
       if (turn === this._turn) this.thinking = false;
     }

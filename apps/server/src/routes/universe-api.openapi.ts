@@ -16,7 +16,7 @@ import { COVERED_KINDS } from '../services/universe-api/terms';
 import { WEBHOOK_EVENTS } from '../services/universe-api/webhooks';
 import { GEAR_SLOTS } from '../services/universe-api/gear';
 import { PIPELINES, PRODUCTION_STAGES, STAGE_STATUSES } from '../services/universe-api/production';
-import { OBJECTIVE_TYPES } from '../services/showrunner/characters';
+import { OBJECTIVE_TYPES } from '../services/showrunner/questlog';
 import { MOODS } from '../services/showrunner/moods';
 import { ERROR_REASONS } from '../services/universe-api/errors';
 import {
@@ -501,6 +501,36 @@ export const NpcStatus = z
   })
   .meta({ id: 'NpcStatus' });
 
+const PlayerQuest = z
+  .object({
+    id: z.string().describe('Your id for the quest'),
+    title: z.string(),
+    summary: z.string(),
+    completeLine: z.string().describe('For the giver to say when it is finished. May be empty.'),
+    reward: z.string(),
+    status: z.enum(['active', 'done', 'failed']),
+    objectives: z.array(
+      z.object({
+        type: z.enum(OBJECTIVE_TYPES),
+        description: z.string(),
+        target: EntityRef.nullable(),
+        count: z.number(),
+        done: z.number().describe('How many of `count` so far'),
+      })
+    ),
+    startedAt: z.string(),
+    endedAt: z.string().nullable(),
+  })
+  .meta({ id: 'PlayerQuest' });
+
+export const QuestReport = z
+  .object({
+    quest: PlayerQuest,
+    justEnded: z.boolean().describe('True only on the call that finished or failed the quest'),
+    trust: z.number().describe('0 hostile, 50 neutral, 100 devoted'),
+  })
+  .meta({ id: 'QuestReport' });
+
 export const NpcReply = z
   .object({
     reply: z.string(),
@@ -519,6 +549,7 @@ export const NpcReply = z
       .number()
       .nullable()
       .describe('How much they trust this player, 0 to 100. Null without `playerId`.'),
+    quest: PlayerQuest.nullable().describe('The quest the player has just taken, from `quests`'),
     audio: z
       .object({
         contentType: z.string(),
@@ -595,6 +626,7 @@ export const NpcPlayer = z
     trust: z.number().describe('0 hostile, 50 neutral, 100 devoted'),
     facts: z.array(z.string()).describe('What they remember, oldest first (last 30)'),
     lines: z.number().int().describe('How many times they have spoken to this player'),
+    quests: z.array(PlayerQuest).describe('Quests taken from this character, oldest first'),
     updatedAt: z.string().nullable(),
   })
   .meta({ id: 'NpcPlayer' });
@@ -629,6 +661,7 @@ const PATH_PARAMS: Record<string, { field: string; description: string }> = {
   entityId: { field: 'entityId', description: 'Entity ID' },
   characterId: { field: 'characterId', description: 'Entity ID of a `person`' },
   playerId: { field: 'playerId', description: 'Your own id for a player' },
+  questId: { field: 'questId', description: 'Your own id for a quest' },
   submissionId: { field: 'submissionId', description: 'Submission ID' },
   webhookId: { field: 'webhookId', description: 'Webhook ID (whk_…)' },
 };
@@ -855,6 +888,43 @@ export const ROUTES: RouteSpec[] = [
     tag: 'NPCs',
     status: 200,
     response: z.object({ playerId: z.string(), deleted: z.boolean() }),
+  },
+  {
+    method: 'post',
+    path: '/:id/characters/:characterId/players/:playerId/quests',
+    operationId: 'npcStartQuest',
+    summary: 'Give a player a quest from a character',
+    description:
+      'For quests handed out by your own UI. In conversation, send `quests` with the dialogue instead. Giving the same id again changes nothing.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcStartQuest',
+    status: 200,
+    response: NpcPlayer,
+    extra: {
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
+      '404': 'No such character',
+      '409': 'Too many unfinished quests from this character',
+      '412': 'NPCs are not enabled on this server',
+    },
+  },
+  {
+    method: 'patch',
+    path: '/:id/characters/:characterId/players/:playerId/quests/:questId',
+    operationId: 'npcReportQuest',
+    summary: 'Report how far a player is with a quest',
+    description:
+      'Send totals, not steps, so a repeated call does no harm. The quest is finished once every objective is. A quest that has ended does not change again.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcReportQuest',
+    status: 200,
+    response: QuestReport,
+    extra: {
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
+      '404': 'No such character, or the player has no such quest',
+      '412': 'NPCs are not enabled on this server',
+    },
   },
   {
     method: 'post',
@@ -1122,6 +1192,8 @@ const COMPONENTS: z.ZodType[] = [
   BarkList,
   NpcScene,
   NpcPlayer,
+  PlayerQuest,
+  QuestReport,
   ApiError,
 ];
 
@@ -1315,6 +1387,8 @@ export type _DriftChecks = [
   Check<Same<z.infer<typeof NpcScene>, Out['npcScene']>>,
   Check<Same<z.infer<typeof NpcPlayer>, Out['npcPlayer']>>,
   Check<Same<z.infer<typeof NpcPlayer>, Out['npcRemember']>>,
+  Check<Same<z.infer<typeof NpcPlayer>, Out['npcStartQuest']>>,
+  Check<Same<z.infer<typeof QuestReport>, Out['npcReportQuest']>>,
   Check<Same<{ playerId: string; deleted: boolean }, Out['npcForget']>>,
   Check<Same<{ id: string; deleted: boolean }, Out['deleteWebhook']>>,
   Check<Same<{ queued: boolean; eventId: string }, Out['testWebhook']>>,

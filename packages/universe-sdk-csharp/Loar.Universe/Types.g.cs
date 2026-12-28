@@ -1183,6 +1183,10 @@ namespace Loar.Universe
         [JsonProperty("trust", NullValueHandling = NullValueHandling.Ignore)]
         public double? Trust { get; set; }
 
+        /// <summary>The quest the player has just taken, from `quests`</summary>
+        [JsonProperty("quest", NullValueHandling = NullValueHandling.Ignore)]
+        public PlayerQuest? Quest { get; set; }
+
         /// <summary>The spoken reply, when you asked for it with `speak`</summary>
         [JsonProperty("audio", NullValueHandling = NullValueHandling.Ignore)]
         public NpcReplyAudio? Audio { get; set; }
@@ -1365,8 +1369,79 @@ namespace Loar.Universe
         [JsonProperty("lines")]
         public int Lines { get; set; }
 
+        /// <summary>Quests taken from this character, oldest first</summary>
+        [JsonProperty("quests")]
+        public List<PlayerQuest> Quests { get; set; } = null!;
+
         [JsonProperty("updatedAt", NullValueHandling = NullValueHandling.Ignore)]
         public string? UpdatedAt { get; set; }
+    }
+
+    public sealed class PlayerQuest
+    {
+        /// <summary>Your id for the quest</summary>
+        [JsonProperty("id")]
+        public string Id { get; set; } = null!;
+
+        [JsonProperty("title")]
+        public string Title { get; set; } = null!;
+
+        [JsonProperty("summary")]
+        public string Summary { get; set; } = null!;
+
+        /// <summary>For the giver to say when it is finished. May be empty.</summary>
+        [JsonProperty("completeLine")]
+        public string CompleteLine { get; set; } = null!;
+
+        [JsonProperty("reward")]
+        public string Reward { get; set; } = null!;
+
+        /// <summary>One of: active, done, failed.</summary>
+        [JsonProperty("status")]
+        public string Status { get; set; } = null!;
+
+        [JsonProperty("objectives")]
+        public List<PlayerQuestObjectivesItem> Objectives { get; set; } = null!;
+
+        [JsonProperty("startedAt")]
+        public string StartedAt { get; set; } = null!;
+
+        [JsonProperty("endedAt", NullValueHandling = NullValueHandling.Ignore)]
+        public string? EndedAt { get; set; }
+    }
+
+    public sealed class PlayerQuestObjectivesItem
+    {
+        /// <summary>One of: talk, go, find, deliver, defeat, other.</summary>
+        [JsonProperty("type")]
+        public string Type { get; set; } = null!;
+
+        [JsonProperty("description")]
+        public string Description { get; set; } = null!;
+
+        [JsonProperty("target", NullValueHandling = NullValueHandling.Ignore)]
+        public EntityRef? Target { get; set; }
+
+        [JsonProperty("count")]
+        public double Count { get; set; }
+
+        /// <summary>How many of `count` so far</summary>
+        [JsonProperty("done")]
+        public double Done { get; set; }
+    }
+
+    public sealed class QuestReport
+    {
+        [JsonProperty("quest")]
+        public PlayerQuest Quest { get; set; } = null!;
+
+        /// <summary>True only on the call that finished or failed the quest</summary>
+        [JsonProperty("justEnded")]
+        public bool JustEnded { get; set; }
+
+        /// <summary>0 hostile, 50 neutral, 100 devoted</summary>
+        [JsonProperty("trust")]
+        public double Trust { get; set; }
     }
 
     public sealed class ApiErrorBody
@@ -1381,7 +1456,7 @@ namespace Loar.Universe
         [JsonProperty("code")]
         public string Code { get; set; } = null!;
 
-        /// <summary>Which rule failed, when there is a specific one. Branch on this, not on message. One of: MISSING_SCOPE, NO_SUBMIT_ACCESS, ENTITY_NOT_FOUND, URL_NOT_FETCHABLE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT, TOO_MANY_PENDING, IDEMPOTENCY_KEY_REUSED, METADATA_TOO_LARGE, NPC_UNAVAILABLE, NPC_NOT_OFFERED, NO_ASSET_ACCESS, TERMS_NOT_ACCEPTED.</summary>
+        /// <summary>Which rule failed, when there is a specific one. Branch on this, not on message. One of: MISSING_SCOPE, NO_SUBMIT_ACCESS, ENTITY_NOT_FOUND, URL_NOT_FETCHABLE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT, TOO_MANY_PENDING, IDEMPOTENCY_KEY_REUSED, METADATA_TOO_LARGE, NPC_UNAVAILABLE, NPC_NOT_OFFERED, NO_ASSET_ACCESS, TERMS_NOT_ACCEPTED, QUEST_NOT_FOUND, TOO_MANY_QUESTS.</summary>
         [JsonProperty("reason", NullValueHandling = NullValueHandling.Ignore)]
         public string? Reason { get; set; }
 
@@ -1435,6 +1510,10 @@ namespace Loar.Universe
         [JsonProperty("actions", NullValueHandling = NullValueHandling.Ignore)]
         public List<NpcDialogueInputActionsItem>? Actions { get; set; }
 
+        /// <summary>Quests the character may hand out now. Needs `playerId`. When the player agrees to one, it is saved for them and returned as `quest`. Ones they already took are skipped.</summary>
+        [JsonProperty("quests", NullValueHandling = NullValueHandling.Ignore)]
+        public List<NpcDialogueInputQuestsItem>? Quests { get; set; }
+
         /// <summary>Also suggest this many things the player could say next</summary>
         [JsonProperty("suggestions", NullValueHandling = NullValueHandling.Ignore)]
         public int? Suggestions { get; set; }
@@ -1484,6 +1563,55 @@ namespace Loar.Universe
         /// <summary>The only values allowed, such as the items they carry</summary>
         [JsonProperty("options", NullValueHandling = NullValueHandling.Ignore)]
         public List<string>? Options { get; set; }
+    }
+
+    public sealed class NpcDialogueInputQuestsItem
+    {
+        /// <summary>Your own id for this quest. The same id is never given to a player twice.</summary>
+        [JsonProperty("id")]
+        public string Id { get; set; } = null!;
+
+        [JsonProperty("title")]
+        public string Title { get; set; } = null!;
+
+        [JsonProperty("summary")]
+        public string Summary { get; set; } = null!;
+
+        /// <summary>Returned when the quest is finished</summary>
+        [JsonProperty("completeLine", NullValueHandling = NullValueHandling.Ignore)]
+        public string? CompleteLine { get; set; }
+
+        [JsonProperty("reward", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Reward { get; set; }
+
+        [JsonProperty("objectives")]
+        public List<NpcDialogueInputQuestsItemObjectivesItem> Objectives { get; set; } = null!;
+    }
+
+    public sealed class NpcDialogueInputQuestsItemObjectivesItem
+    {
+        /// <summary>One of: talk, go, find, deliver, defeat, other.</summary>
+        [JsonProperty("type", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Type { get; set; }
+
+        [JsonProperty("description")]
+        public string Description { get; set; } = null!;
+
+        [JsonProperty("target", NullValueHandling = NullValueHandling.Ignore)]
+        public NpcDialogueInputQuestsItemObjectivesItemTarget? Target { get; set; }
+
+        /// <summary>Default 1</summary>
+        [JsonProperty("count", NullValueHandling = NullValueHandling.Ignore)]
+        public int? Count { get; set; }
+    }
+
+    public sealed class NpcDialogueInputQuestsItemObjectivesItemTarget
+    {
+        [JsonProperty("id")]
+        public string Id { get; set; } = null!;
+
+        [JsonProperty("name")]
+        public string Name { get; set; } = null!;
     }
 
     public sealed class NpcQuestsInput
@@ -1572,6 +1700,72 @@ namespace Loar.Universe
 
         [JsonProperty("trustChange", NullValueHandling = NullValueHandling.Ignore)]
         public int? TrustChange { get; set; }
+    }
+
+    public sealed class NpcStartQuestInput
+    {
+        [JsonProperty("quest")]
+        public NpcStartQuestInputQuest Quest { get; set; } = null!;
+    }
+
+    public sealed class NpcStartQuestInputQuest
+    {
+        /// <summary>Your own id for this quest. The same id is never given to a player twice.</summary>
+        [JsonProperty("id")]
+        public string Id { get; set; } = null!;
+
+        [JsonProperty("title")]
+        public string Title { get; set; } = null!;
+
+        [JsonProperty("summary")]
+        public string Summary { get; set; } = null!;
+
+        /// <summary>Returned when the quest is finished</summary>
+        [JsonProperty("completeLine", NullValueHandling = NullValueHandling.Ignore)]
+        public string? CompleteLine { get; set; }
+
+        [JsonProperty("reward", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Reward { get; set; }
+
+        [JsonProperty("objectives")]
+        public List<NpcStartQuestInputQuestObjectivesItem> Objectives { get; set; } = null!;
+    }
+
+    public sealed class NpcStartQuestInputQuestObjectivesItem
+    {
+        /// <summary>One of: talk, go, find, deliver, defeat, other.</summary>
+        [JsonProperty("type", NullValueHandling = NullValueHandling.Ignore)]
+        public string? Type { get; set; }
+
+        [JsonProperty("description")]
+        public string Description { get; set; } = null!;
+
+        [JsonProperty("target", NullValueHandling = NullValueHandling.Ignore)]
+        public NpcStartQuestInputQuestObjectivesItemTarget? Target { get; set; }
+
+        /// <summary>Default 1</summary>
+        [JsonProperty("count", NullValueHandling = NullValueHandling.Ignore)]
+        public int? Count { get; set; }
+    }
+
+    public sealed class NpcStartQuestInputQuestObjectivesItemTarget
+    {
+        [JsonProperty("id")]
+        public string Id { get; set; } = null!;
+
+        [JsonProperty("name")]
+        public string Name { get; set; } = null!;
+    }
+
+    public sealed class NpcReportQuestInput
+    {
+        /// <summary>How many of each objective are done in all, in order</summary>
+        [JsonProperty("progress", NullValueHandling = NullValueHandling.Ignore)]
+        public List<int>? Progress { get; set; }
+
+        /// <summary>The player failed or gave up</summary>
+        [JsonProperty("failed", NullValueHandling = NullValueHandling.Ignore)]
+        public bool? Failed { get; set; }
     }
 
     public sealed class AcceptTermsInput

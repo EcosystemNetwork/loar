@@ -19,6 +19,8 @@ export const ERROR_REASONS = [
   'NPC_NOT_OFFERED',
   'NO_ASSET_ACCESS',
   'TERMS_NOT_ACCEPTED',
+  'QUEST_NOT_FOUND',
+  'TOO_MANY_QUESTS',
 ] as const;
 export type ErrorReason = (typeof ERROR_REASONS)[number];
 
