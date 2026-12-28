@@ -5,6 +5,7 @@
  * Heavy features (upload, AI gen, full works manager) live on dedicated pages.
  */
 
+import { ActivityRow } from '@/components/ActivityRow';
 import { createFileRoute, redirect, Link as RouterLink } from '@tanstack/react-router';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -567,23 +568,6 @@ function QuickAction({ icon, label }: { icon: React.ReactNode; label: string }) 
 
 // ─── Activity Feed Widget ───────────────────────────────────────────
 
-const ACTIVITY_LABELS: Record<string, string> = {
-  created_universe: 'Created a universe',
-  created_content: 'Published content',
-  created_character: 'Created a character',
-  created_entity: 'Created an entity',
-  voted_proposal: 'Voted on a proposal',
-  created_proposal: 'Created a proposal',
-  followed_user: 'Followed',
-  purchased_credits: 'Purchased credits',
-  subscribed_universe: 'Subscribed',
-  submitted_canon: 'Submitted to canon',
-  canon_accepted: 'Canon accepted',
-  collab_started: 'Started a collab',
-  listed_item: 'Listed an item',
-  sold_item: 'Sold an item',
-};
-
 function parseEventTime(createdAt: any): Date {
   if (!createdAt) return new Date(0);
   if (createdAt.toDate) return new Date(createdAt.toDate());
@@ -608,12 +592,12 @@ function ActivityFeedWidget() {
 
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard-activity-feed'],
-    queryFn: () => trpcClient.social.getGlobalFeed.query({ limit: 8 }),
+    queryFn: () => trpcClient.social.getGlobalFeed.query({ limit: 8, approvedOnly: true }),
     enabled: isAuthenticated,
     staleTime: 60_000,
   });
 
-  const events: any[] = (data as any)?.events ?? [];
+  const events = data?.events ?? [];
 
   if (!isAuthenticated) return null;
 
@@ -651,35 +635,9 @@ function ActivityFeedWidget() {
         </Card>
       ) : (
         <div className="space-y-0.5">
-          {events.map((event: any) => {
-            const time = parseEventTime(event.createdAt);
-            return (
-              <div
-                key={event.id}
-                className="flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-muted/50 transition-colors"
-              >
-                <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-medium text-muted-foreground flex-shrink-0">
-                  {event.actorDisplayName?.[0]?.toUpperCase() || '?'}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm leading-tight">
-                    <span className="font-medium">
-                      {event.actorDisplayName || event.actorUid?.slice(0, 8)}
-                    </span>{' '}
-                    <span className="text-muted-foreground">
-                      {ACTIVITY_LABELS[event.eventType] || event.eventType}
-                    </span>
-                    {event.targetTitle && (
-                      <span className="text-primary"> {event.targetTitle}</span>
-                    )}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">
-                    {time.getTime() > 0 ? relativeTime(time) : ''}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
+          {events.map((event) => (
+            <ActivityRow key={event.id} event={event} />
+          ))}
         </div>
       )}
     </section>
