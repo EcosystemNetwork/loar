@@ -36,6 +36,7 @@ export type CostProvider =
   | 'pollo'
   | 'hume'
   | 'sambanova'
+  | 'mongodb'
   | 'nebius'
   | 'nimble'
   | 'other';

@@ -146,6 +146,7 @@ export async function answerCanonQuery(opts: {
   const context = await buildGenerationContext({
     universeId: opts.universeId,
     entityId: opts.entityId,
+    query: opts.utterance,
   }).catch(() => null);
 
   if (!context) {
