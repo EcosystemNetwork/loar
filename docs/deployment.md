@@ -2,12 +2,12 @@
 
 ## Canonical Deployment Path
 
-| Layer                    | Platform       | How it deploys                                                                                                   |
-| ------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **Web frontend**         | **Netlify**    | Push to `main`, through Netlify's own Git integration                                                            |
-| **Server + MCP gateway** | **Railway**    | Push to `main`, through [`deploy-railway.yml`](../.github/workflows/deploy-railway.yml), when their files change |
-| **Other services**       | **Railway**    | Not deployed by GitHub Actions. Deploy them from Railway                                                         |
-| **Mobile**               | **Expo (EAS)** | `eas build` / `eas submit`                                                                                       |
+| Layer                    | Platform       | How it deploys                                                                                                         |
+| ------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Web frontend**         | **Netlify**    | Push to `main`, through Netlify's own Git integration                                                                  |
+| **Server + MCP gateway** | **Railway**    | CI passing on `main`, through [`deploy-railway.yml`](../.github/workflows/deploy-railway.yml), when their files change |
+| **Other services**       | **Railway**    | Not deployed by GitHub Actions. Deploy them from Railway                                                               |
+| **Mobile**               | **Expo (EAS)** | `eas build` / `eas submit`                                                                                             |
 
 You can also run the server yourself with [Docker Compose](#docker-deployment-self-hosted). Production does not use it.
 
@@ -45,7 +45,7 @@ pnpm dev
 
 ## Railway Deployment (Production)
 
-Railway manages containers, networking, and HTTPS. Pushes to `main` reach it through [GitHub Actions](#deploy-workflow-githubworkflowsdeploy-railwayyml), not through Railway's own GitHub trigger. This section is for setting up a new project.
+Railway manages containers, networking, and HTTPS. Commits on `main` reach it, once CI passes, through [GitHub Actions](#deploy-workflow-githubworkflowsdeploy-railwayyml), not through Railway's own GitHub trigger. This section is for setting up a new project.
 
 ### Setup
 
@@ -158,11 +158,13 @@ curl http://localhost:3000/health   # Server — returns JSON with status, uptim
 
 ### Deploy Workflow (`.github/workflows/deploy-railway.yml`)
 
-**Trigger:** push to `main`, or run it by hand from the Actions tab (choose `loar`, `mcp-gateway` or `both`).
+**Trigger:** CI passing on `main`. If CI fails, nothing is deployed; if it failed by chance, re-run it and the deploy follows.
+
+For an urgent fix, run the workflow by hand from the Actions tab (choose `loar`, `mcp-gateway` or `both`). That deploys straight away, without waiting for CI.
 
 **Process:**
 
-1. Compare the push with the previous commit to see what changed:
+1. Compare the tested commit with the last one this workflow deployed, to see what changed. A newer push cancels the CI run before it, and this way the skipped commits still ship with the next pass.
    - Server: `apps/server/`
    - MCP gateway: `apps/mcp/` or `apps/mcp-gateway/`
    - Both: `packages/`, `package.json`, `pnpm-lock.yaml` or `patches/`
@@ -170,9 +172,9 @@ curl http://localhost:3000/health   # Server — returns JSON with status, uptim
 3. Wait for Railway to report success.
 4. Check `/health` on `api.loar.fun` or `mcp.loar.fun`. The run fails if it is not healthy.
 
-It does not wait for CI and does not roll back. If a run fails, see [Rollback](#rollback).
+It does not roll back. If a run fails, see [Rollback](#rollback).
 
-The storyboard worker and voice pipeline are not part of this workflow.
+The storyboard worker and voice pipeline are not part of this workflow. Neither is the website: Netlify builds it on push, without waiting for CI, so it goes live before the server does. When a page needs a new endpoint, merge the server change first.
 
 ### Required GitHub Secrets
 

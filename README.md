@@ -347,11 +347,11 @@ Netlify (loar.fun, apps/web) ──HTTPS──▶ Railway (api.loar.fun, apps/se
                                         Railway (mcp.loar.fun, apps/mcp-gateway)
 ```
 
-| Service                  | Deployed To          | Trigger                                                        |
-| ------------------------ | -------------------- | -------------------------------------------------------------- |
-| **Web**                  | Netlify              | Push to `main` (Netlify Git integration)                       |
-| **Server + MCP gateway** | Railway              | Push to `main` (`deploy-railway.yml`), when their files change |
-| **Mobile**               | Expo (iOS + Android) | `eas build` / `eas submit`                                     |
+| Service                  | Deployed To          | Trigger                                                              |
+| ------------------------ | -------------------- | -------------------------------------------------------------------- |
+| **Web**                  | Netlify              | Push to `main` (Netlify Git integration)                             |
+| **Server + MCP gateway** | Railway              | CI passing on `main` (`deploy-railway.yml`), when their files change |
+| **Mobile**               | Expo (iOS + Android) | `eas build` / `eas submit`                                           |
 
 ### Web → Netlify
 
@@ -366,7 +366,7 @@ Netlify (loar.fun, apps/web) ──HTTPS──▶ Railway (api.loar.fun, apps/se
 3. Set env vars in the Railway dashboard (see [deployment docs](docs/deployment.md))
 4. Add the custom domain `api.loar.fun`, and set `VITE_SERVER_URL` on Netlify to it
 
-**CI/CD:** on push to `main`, [`deploy-railway.yml`](.github/workflows/deploy-railway.yml) deploys the server and the MCP gateway if their files changed, then checks `/health`. It needs the `RAILWAY_TOKEN` secret (a Railway project token).
+**CI/CD:** once CI passes on `main`, [`deploy-railway.yml`](.github/workflows/deploy-railway.yml) deploys the server and the MCP gateway if their files changed, then checks `/health`. It needs the `RAILWAY_TOKEN` secret (a Railway project token).
 
 ### Server → VPS (Docker, alternative)
 
