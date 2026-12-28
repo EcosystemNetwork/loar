@@ -51,6 +51,7 @@ import { hasScope } from '../lib/apiKeys';
 import { UniverseApiError, reasonOf } from '../services/universe-api/errors';
 import { isReplay } from '../services/universe-api/submissions';
 import { readCapped, resolveUploadType, storeUpload } from '../services/universe-api/uploads';
+import { isOperatorUpload } from '../lib/operator-upload';
 import { assertUploadSafe, UploadBlockedError } from '../lib/upload-gate';
 import {
   SANDBOX_UPLOAD_MAX_BYTES,
@@ -452,7 +453,7 @@ universeApiRoutes.post('/:id/uploads', async (c) => {
     const buffer = await readCapped(c.req.raw.body, declared);
     const stored = await storeUpload(
       { uid: ctx.user.uid, address: ctx.user.address ?? null },
-      { buffer, ...type }
+      { buffer, ...type, operatorOwned: isOperatorUpload(ctx.user) }
     );
     return c.json(stored, 201);
   } catch (err) {
