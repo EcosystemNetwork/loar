@@ -27,6 +27,8 @@ export interface Take {
   action: { name: string; args: Array<{ name: string; value: string }> } | null;
   /** Answers thrown away because they weren't the JSON asked for. */
   malformed: number;
+  /** The start of each one, to see what was wrong with it. */
+  rejected: string[];
   /** Time the model took to write. For the GPU, without loading or the queue. */
   ms: number;
   /** Tokens, where the model reports them. */
@@ -55,6 +57,7 @@ export async function compareLine(
       gaveAway: false,
       action: null,
       malformed: 0,
+      rejected: [],
       ms: 0,
       error: null,
     };
@@ -108,6 +111,7 @@ async function askOwnGpu<T>(o: AskOptions<T>, take: Take): Promise<T> {
     maxTokens: o.maxTokens ?? 2_000,
     temperature: o.temperature ?? 0.4,
     json: true,
+    ...(o.jsonSchema && { schemaJson: JSON.stringify(o.jsonSchema) }),
   };
   for (let attempt = 0; attempt < 2; attempt++) {
     const [answer] = await runOwnGpuText(o.userId, [request]);
@@ -118,6 +122,7 @@ async function askOwnGpu<T>(o: AskOptions<T>, take: Take): Promise<T> {
       return o.schema.parse(extractJson(answer.text));
     } catch {
       take.malformed++;
+      take.rejected.push(answer.text.slice(0, 500));
     }
   }
   throw new Error("The small model didn't give a usable answer in two tries.");

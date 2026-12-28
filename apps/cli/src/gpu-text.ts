@@ -69,6 +69,8 @@ export interface TextRequest {
   temperature: number;
   /** Hold the model to valid JSON, as a game would with a grammar. */
   json: boolean;
+  /** JSON Schema to hold it to instead, as text. */
+  schemaJson?: string;
 }
 export interface TextParams {
   requests: TextRequest[];
@@ -181,7 +183,12 @@ export async function answerTexts(
           max_tokens: r.maxTokens,
           temperature: r.temperature,
           chat_template_kwargs: { enable_thinking: false },
-          ...(r.json && { response_format: { type: 'json_object' } }),
+          ...(r.json && {
+            response_format: {
+              type: 'json_object',
+              ...(r.schemaJson && { schema: JSON.parse(r.schemaJson) }),
+            },
+          }),
         }),
       });
       const body = (await res.json().catch(() => null)) as any;

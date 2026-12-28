@@ -133,6 +133,8 @@ export interface TextJobParams {
     maxTokens: number;
     temperature: number;
     json: boolean;
+    /** JSON Schema the answer must match, as text: Firestore limits nesting. Apps before 0.1.5 ignore it. */
+    schemaJson?: string;
   }>;
 }
 /** What it sends back: one answer per request, in order. */

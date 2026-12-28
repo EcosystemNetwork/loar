@@ -34,7 +34,7 @@ http.createServer(async (req, res) => {
   for await (const c of req) body += c;
   const q = JSON.parse(body);
   if (q.messages[0].content === 'hang') return;
-  const content = JSON.stringify({ heard: q.messages[0].content, format: q.response_format?.type, think: q.chat_template_kwargs.enable_thinking });
+  const content = JSON.stringify({ heard: q.messages[0].content, format: q.response_format?.type, schema: q.response_format?.schema, think: q.chat_template_kwargs.enable_thinking });
   res.end(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 9, completion_tokens: 3 } }));
 }).listen(Number(arg('--port')), arg('--host'));
 `;
@@ -91,6 +91,15 @@ describe.skipIf(process.platform === 'win32')('text on your own GPU', () => {
     expect(answers[0]).toMatchObject({ promptTokens: 9, tokens: 3 });
     expect(seen).toEqual([1, 2]);
     expect(running()).toBe(false);
+  });
+
+  it('holds the answer to the shape LOAR asks for', async () => {
+    const schema = { type: 'object', properties: { reply: { type: 'string' } } };
+    const [answer] = await answerTexts(
+      { requests: [{ ...request('one'), schemaJson: JSON.stringify(schema) }] },
+      { server, model }
+    );
+    expect(JSON.parse(answer.text)).toMatchObject({ format: 'json_object', schema });
   });
 
   it('says why the server would not start', async () => {

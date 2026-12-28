@@ -148,6 +148,7 @@ export async function talkTo(opts: {
   const view = await guardedViewOf(opts, settings);
   const answer = await (opts.ask ?? askJson)({
     schema: replySchema,
+    jsonSchema: replyJsonSchema({ actions, suggestions, remembers: memory !== null }),
     userId: opts.userId,
     maxTokens: 2_000,
     think: false,
@@ -219,6 +220,54 @@ JSON shape: {${shape.join(', ')}}`,
     suggestions: ideas.filter((_, i) => !leaks.has(i + 1)),
     trust: after?.trust ?? memory?.trust ?? null,
   };
+}
+
+/** The fields `talkTo` asks for, as JSON Schema. Same shape as the one in its prompt. */
+export function replyJsonSchema(asked: {
+  actions: NpcAction[];
+  suggestions: number;
+  remembers: boolean;
+}): Record<string, unknown> {
+  const string = { type: 'string' };
+  const object = (properties: Record<string, unknown>) => ({
+    type: 'object',
+    properties,
+    required: Object.keys(properties),
+    additionalProperties: false,
+  });
+  const action = ({ name, args = [] }: NpcAction) =>
+    object({
+      name: { const: name },
+      args: {
+        type: 'array',
+        minItems: args.length,
+        maxItems: args.length,
+        ...(args.length > 0 && {
+          items: {
+            anyOf: args.map((a) =>
+              object({
+                name: { const: a.name },
+                value: a.options?.length ? { enum: a.options } : string,
+              })
+            ),
+          },
+        }),
+      },
+    });
+  return object({
+    reply: { type: 'string', minLength: 1 },
+    mood: { enum: [...MOODS] },
+    ...(asked.actions.length > 0 && {
+      action: { anyOf: [{ type: 'null' }, ...asked.actions.map(action)] },
+    }),
+    ...(asked.suggestions > 0 && {
+      suggestions: { type: 'array', items: string, maxItems: asked.suggestions },
+    }),
+    ...(asked.remembers && {
+      remember: { type: 'array', items: string, maxItems: 2 },
+      trust: { type: 'integer' },
+    }),
+  });
 }
 
 const describeAction = ({ name, description, args = [] }: NpcAction) =>

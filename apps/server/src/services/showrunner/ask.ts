@@ -30,6 +30,11 @@ export interface AskOptions<T> {
    * leave it off for anything a player waits for.
    */
   think?: boolean;
+  /**
+   * The answer as JSON Schema, for a model that can be held to one while it
+   * writes. The hosted model works from the shape in `system` and ignores it.
+   */
+  jsonSchema?: Record<string, unknown>;
 }
 
 export const systemFor = (system: string) =>
