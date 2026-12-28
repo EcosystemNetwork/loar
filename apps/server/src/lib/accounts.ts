@@ -17,9 +17,16 @@ export interface UserAccount {
   walletAddress: string;
   provider: LoginProvider;
   createdAt: Date;
+  /** Phone accounts only. See lib/password.ts. Never send it to a client. */
+  passwordHash?: string;
+  /** Phone accounts only: where password reset codes go. */
+  recoveryEmail?: string;
 }
 
 export type AccountContact = { email: string } | { phone: string };
+
+/** How an email account can be opened. Phone accounts go through createPhoneAccount. */
+type EmailProvider = Exclude<LoginProvider, 'phone'>;
 
 /** Lower-cased, trimmed email, or null when it is not a usable address. `/` would break the document path. */
 export function parseEmail(email: unknown): string | null {
@@ -57,17 +64,17 @@ function requireId(account: UserAccount): UserAccount {
 }
 
 /**
- * Find the account for a contact, or create it. Two first sign-ins at the same
+ * Find the account for an email, or create it. Two first sign-ins at the same
  * moment get the same account: `create()` fails for the loser, which then
  * reads the winner's record.
  */
 export async function getOrCreateAccount(
-  contact: AccountContact,
-  provider: LoginProvider
+  contact: { email: string },
+  provider: EmailProvider
 ): Promise<UserAccount> {
   const key = contactKey(contact);
   const build = (id: string): UserAccount => ({
-    ...('email' in contact ? { email: key } : { phone: contact.phone }),
+    email: key,
     walletAddress: id,
     provider,
     createdAt: new Date(),
@@ -87,14 +94,10 @@ export async function getOrCreateAccount(
 
   // An old sign-up can have an ID on file without an account record, if that
   // last write failed. Reuse it so the person gets their account back.
-  let id = newAccountId();
-  if ('email' in contact) {
-    const legacy = await db.collection('circleWallets').doc(`email:${key}`).get();
-    const legacyId = legacy.exists ? legacy.data()?.address : undefined;
-    if (isAccountId(legacyId)) id = legacyId;
-  }
+  const legacy = await db.collection('circleWallets').doc(`email:${key}`).get();
+  const legacyId = legacy.exists ? legacy.data()?.address : undefined;
 
-  const account = build(id);
+  const account = build(isAccountId(legacyId) ? legacyId : newAccountId());
   try {
     await ref.create(account);
     return account;
@@ -104,4 +107,51 @@ export async function getOrCreateAccount(
     if (!winner.exists) throw err;
     return requireId(winner.data() as UserAccount);
   }
+}
+
+/** The account for a phone number, or null. */
+export async function findPhoneAccount(phone: string): Promise<UserAccount | null> {
+  const key = contactKey({ phone });
+  if (!firebaseAvailable) return memAccounts.get(key) ?? null;
+  const doc = await db.collection('userAccounts').doc(key).get();
+  return doc.exists ? requireId(doc.data() as UserAccount) : null;
+}
+
+/** Open a phone account. Null when the number already has one. */
+export async function createPhoneAccount(input: {
+  phone: string;
+  passwordHash: string;
+  recoveryEmail?: string;
+}): Promise<UserAccount | null> {
+  const key = contactKey(input);
+  const account: UserAccount = {
+    phone: input.phone,
+    passwordHash: input.passwordHash,
+    ...(input.recoveryEmail ? { recoveryEmail: input.recoveryEmail } : {}),
+    walletAddress: newAccountId(),
+    provider: 'phone',
+    createdAt: new Date(),
+  };
+  if (!firebaseAvailable) {
+    if (memAccounts.has(key)) return null;
+    memAccounts.set(key, account);
+    return account;
+  }
+  try {
+    await db.collection('userAccounts').doc(key).create(account);
+    return account;
+  } catch (err) {
+    if (isAlreadyExists(err)) return null;
+    throw err;
+  }
+}
+
+export async function setPhonePassword(phone: string, passwordHash: string): Promise<void> {
+  const key = contactKey({ phone });
+  if (firebaseAvailable) {
+    await db.collection('userAccounts').doc(key).update({ passwordHash });
+    return;
+  }
+  const account = memAccounts.get(key);
+  if (account) memAccounts.set(key, { ...account, passwordHash });
 }

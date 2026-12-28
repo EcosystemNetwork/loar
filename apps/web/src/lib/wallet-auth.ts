@@ -1,5 +1,5 @@
 /**
- * Sign-in: email code, phone code or Google.
+ * Sign-in: email code, phone and password, or Google.
  *
  * The server sets an httpOnly session cookie. The client only keeps the
  * account ID, contact and expiry, for the UI. The file, the hook and the
@@ -297,14 +297,12 @@ export async function fetchAuthMethods(): Promise<AuthMethods> {
 export const requestEmailCode = (email: string) =>
   post<CodeSent>('email/start', { email }, 'Failed to send verification code');
 
-/** `phone` needs its country code. The server tidies spaces and dashes. */
-export const requestPhoneCode = (phone: string) =>
-  post<CodeSent>('phone/start', { phone }, 'Failed to send verification code');
+/** Email a password reset code to the phone account's recovery address, if it has one. */
+export const requestPhoneReset = (phone: string) =>
+  post<CodeSent>('phone/reset/start', { phone }, 'Could not start the password reset');
 
 const verifyEmailCode = (email: string, code: string) =>
   post<SignInResult>('email/verify', { email, code }, 'Invalid verification code');
-const verifyPhoneCode = (phone: string, code: string) =>
-  post<SignInResult>('phone/verify', { phone, code }, 'Invalid verification code');
 // The server reads the email from Google's token, never from the client.
 const verifyGoogleToken = (idToken: string) =>
   post<SignInResult>('google', { idToken }, 'Google sign-in failed');
@@ -350,7 +348,24 @@ export function useWalletAuth() {
     [signIn]
   );
   const signInWithPhone = useCallback(
-    (phone: string, code: string) => signIn('phone', verifyPhoneCode(phone, code)),
+    (phone: string, password: string) =>
+      signIn('phone', post('phone/login', { phone, password }, 'Sign-in failed')),
+    [signIn]
+  );
+  const signUpWithPhone = useCallback(
+    (phone: string, password: string, recoveryEmail: string) =>
+      signIn(
+        'phone',
+        post('phone/signup', { phone, password, recoveryEmail }, 'Could not create the account')
+      ),
+    [signIn]
+  );
+  const resetPhonePassword = useCallback(
+    (phone: string, code: string, password: string) =>
+      signIn(
+        'phone',
+        post('phone/reset/finish', { phone, code, password }, 'Could not reset the password')
+      ),
     [signIn]
   );
   const signInWithGoogle = useCallback(
@@ -379,6 +394,8 @@ export function useWalletAuth() {
     error,
     signInWithEmail,
     signInWithPhone,
+    signUpWithPhone,
+    resetPhonePassword,
     signInWithGoogle,
     signOut,
   };

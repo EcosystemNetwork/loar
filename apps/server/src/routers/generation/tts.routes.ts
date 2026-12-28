@@ -14,6 +14,7 @@ import { randomUUID } from 'crypto';
 import { firebaseStorageService } from '../../services/firebase-storage';
 import { dispatchTts, getVisibleTtsModels, getTtsModelById } from '../../services/tts-models';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
+import { isNpcVoiceProvider } from '../../services/npc-voice-providers';
 import { getCartesiaFeatures } from '../../services/cartesia-features';
 import { withReservation } from '../../services/credits';
 import { TRPCError } from '@trpc/server';
@@ -65,6 +66,8 @@ export const ttsRouter = router({
       supportedFormats: m.supportedFormats,
       supportedLanguages: m.supportedLanguages,
       voices: m.voices,
+      /** Whether NPCs can speak with it. */
+      forNpcs: isNpcVoiceProvider(m.provider),
       supportsVoiceClone: m.supportsVoiceClone,
       supportsStyleSteer: m.supportsStyleSteer,
       supportsStreaming: m.supportsStreaming,

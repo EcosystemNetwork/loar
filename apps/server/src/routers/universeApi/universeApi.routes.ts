@@ -118,6 +118,7 @@ import {
   storyPoints,
   talkTo,
   useQuota,
+  UNKNOWN_VOICE,
   voiceOf,
   voiceSchema,
   type CharacterLine,
@@ -574,7 +575,7 @@ export const universeApiRouter = router({
     .mutation(({ ctx, input }) =>
       run(async (): Promise<SpokenLine> => {
         if (input.voice && !isStockVoice(input.voice)) {
-          throw new UniverseApiError('BAD_REQUEST', 'Unknown voice');
+          throw new UniverseApiError('BAD_REQUEST', UNKNOWN_VOICE);
         }
         if (isSandbox(input.universeId)) {
           return {

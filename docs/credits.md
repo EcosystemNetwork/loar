@@ -61,6 +61,12 @@ Priced from provider cost and every provider call happens inside the
 reservation:
 
 - Video: `generation.generate` (inline and queue worker)
+- Script to Episode: `episodes.generateFromScript`, one reservation per clip.
+  `episodes.quoteScript` returns the price first. A clip is charged when it is
+  delivered; failed clips are refunded, and a clip in progress when the server
+  restarts is refunded and made again. Each reshoot is charged as another clip.
+  Only models with a per-second price (`pricedDurationSec`) can be paid in
+  credits here, because flat prices can be below cost for long clips.
 - Image: `image.generate`
 - Speech: `tts.synthesize`
 - Voice: `voice.synthesize`, `soundEffect`, `designVoice`, `cloneVoice`, `modify`

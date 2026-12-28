@@ -17,10 +17,6 @@ const envSchema = z.object({
       64,
       'SIWE_JWT_SECRET must be at least 64 characters (256-bit). Generate with: openssl rand -hex 32'
     ),
-  /** Phone sign-in by text message (Twilio Verify). Off unless all three are set. */
-  TWILIO_ACCOUNT_SID: z.string().optional(),
-  TWILIO_AUTH_TOKEN: z.string().optional(),
-  TWILIO_VERIFY_SERVICE_SID: z.string().optional(),
   /** Single URL or comma-separated list (e.g. "https://loar.fun,https://staging.loar.fun") */
   CORS_ORIGIN: z.string().optional(),
 

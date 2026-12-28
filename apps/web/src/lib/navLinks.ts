@@ -56,7 +56,6 @@ export const exploreLinks: NavLink[] = [
   { to: '/points-leaderboard', label: 'Leaderboard' },
   { to: '/activity', label: 'Activity' },
   { to: '/compute', label: 'Compute' },
-  { to: '/residency', label: 'Residency' },
 ];
 
 /** Account menu (avatar) — everything that is "mine". */

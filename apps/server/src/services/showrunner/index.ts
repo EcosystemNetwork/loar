@@ -169,4 +169,4 @@ export { forgetPlayer, recallPlayer, rememberPlayer, type PlayerKey } from './pl
 export { countNpcCall, npcUsageOf } from './usage';
 export { npcSettingsInput, npcSettingsOf, saveNpcSettings, type NpcSettings } from './npcs';
 export { useQuota } from './quota';
-export { isStockVoice, storedVoice, voiceOf, voiceSchema } from './voice';
+export { isStockVoice, storedVoice, UNKNOWN_VOICE, voiceOf, voiceSchema } from './voice';

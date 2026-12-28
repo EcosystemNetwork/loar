@@ -4,27 +4,33 @@
  * GET  /auth/methods        Which sign-in methods this server offers
  * POST /auth/email/start    Email a 6-digit code
  * POST /auth/email/verify   Check the code, open a session
- * POST /auth/phone/start    Text a code (Twilio Verify)
- * POST /auth/phone/verify   Check the code, open a session
+ * POST /auth/phone/signup   Open an account with a phone number and password
+ * POST /auth/phone/login    Phone number and password, opens a session
+ * POST /auth/phone/reset/*  Reset the password with a code to the recovery email
  * POST /auth/google         Google ID token, opens a session
  *
- * The first successful sign-in creates the account. See lib/accounts.ts.
+ * The first email or Google sign-in creates the account. See lib/accounts.ts.
  */
 import { Hono, type Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import crypto from 'node:crypto';
 import { issueSessionToken } from '../lib/session';
 import {
+  createPhoneAccount,
+  findPhoneAccount,
   getOrCreateAccount,
   normalizePhone,
   parseEmail,
+  setPhonePassword,
   type AccountContact,
   type LoginProvider,
+  type UserAccount,
 } from '../lib/accounts';
 import { checksumAccountId } from '../lib/account-id';
 import { verifyGoogleIdToken, isGoogleOAuthConfigured } from '../lib/oauth-verify';
 import { sendOtpEmail, isEmailConfigured } from '../lib/email';
-import { checkPhoneCode, isSmsConfigured, sendPhoneCode } from '../lib/sms';
+import { hashPassword, passwordProblem, PASSWORD_MAX, verifyPassword } from '../lib/password';
+import { clearPasswordAttempts, takePasswordAttempt } from '../lib/password-attempts';
 import { recordAuthEvent } from '../lib/metrics';
 import { db, firebaseAvailable } from '../lib/firebase';
 import { recordLogin } from '../lib/record-login';
@@ -42,7 +48,7 @@ const COOKIE_MAX_AGE = 24 * 60 * 60;
 const OTP_TTL = 5 * 60 * 1000; // 5 minutes
 const OTP_LENGTH = 6;
 const OTP_ISSUE_WINDOW_MS = 15 * 60 * 1000; // 15-min rolling issuance cap
-const OTP_ISSUE_MAX = 3; // max codes sent per 15 min per email or phone
+const OTP_ISSUE_MAX = 3; // max codes sent per 15 min per email or phone account
 const OTP_VERIFY_MAX = 5; // max failed guesses per email per issuance window
 
 // HMAC key for OTP hashing — reuses the session secret (SIWE_JWT_SECRET) so we don't introduce a
@@ -197,7 +203,7 @@ async function issueOTPAtomically(identifier: string, code: string): Promise<boo
   });
 }
 
-/** `identifier` is an email, or `phone:+…` for the dev-only phone path. */
+/** `identifier` is an email, or `reset:+…` for a phone account's password reset. */
 async function verifyOTP(identifier: string, code: string): Promise<boolean> {
   const key = identifier.toLowerCase().trim();
   const candidate = hashOTP(code, key);
@@ -295,9 +301,13 @@ async function verifyOTP(identifier: string, code: string): Promise<boolean> {
 
 // ── Session ─────────────────────────────────────────────────────────────────
 
-/** Find or create the account, then open a session and answer the client. */
-async function signIn(c: Context, contact: AccountContact, provider: LoginProvider) {
-  const account = await getOrCreateAccount(contact, provider);
+/** Open a session for an account and answer the client. */
+async function openSession(
+  c: Context,
+  account: UserAccount,
+  contact: AccountContact,
+  provider: LoginProvider
+) {
   const address = checksumAccountId(account.walletAddress);
   const email = 'email' in contact ? contact.email : undefined;
   const phone = 'phone' in contact ? contact.phone : undefined;
@@ -347,7 +357,7 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 loginRoutes.get('/methods', (c) =>
   c.json({
     email: IS_DEV_OR_TEST || isEmailConfigured(),
-    phone: IS_DEV_OR_TEST || isSmsConfigured(),
+    phone: true,
     google: isGoogleOAuthConfigured(),
   })
 );
@@ -393,7 +403,12 @@ async function verifyEmail(c: Context) {
       recordAuthEvent('email_verify', 'failure');
       return c.json({ error: 'Invalid or expired verification code' }, 401);
     }
-    const res = await signIn(c, { email }, 'email');
+    const res = await openSession(
+      c,
+      await getOrCreateAccount({ email }, 'email'),
+      { email },
+      'email'
+    );
     recordAuthEvent('email_verify', 'success');
     return res;
   } catch (err) {
@@ -406,64 +421,129 @@ async function verifyEmail(c: Context) {
 loginRoutes.post('/email/start', startEmail);
 loginRoutes.post('/email/verify', verifyEmail);
 
-loginRoutes.post('/phone/start', async (c) => {
-  const phone = normalizePhone(text((await readJson(c)).phone));
-  if (!phone) {
-    return c.json(
-      { error: 'Enter your phone number with its country code, like +1 555 010 0000' },
-      400
-    );
-  }
-  if (IS_PRODUCTION && !isSmsConfigured()) {
-    return c.json({ error: 'Phone sign-in is not available right now' }, 503);
-  }
+// ── Phone and password ──────────────────────────────────────────────────────
+// We send no texts, so a number is a login name, not proof of who owns it.
+
+const BAD_PHONE = 'Enter your phone number with its country code, like +1 555 010 0000';
+const BAD_LOGIN = 'Wrong phone number or password';
+const TOO_MANY = 'Too many tries for this number. Wait 15 minutes and try again';
+
+/** The password exactly as typed: spaces count. */
+const rawText = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+loginRoutes.post('/phone/signup', async (c) => {
+  const body = await readJson(c);
+  const phone = normalizePhone(text(body.phone));
+  if (!phone) return c.json({ error: BAD_PHONE }, 400);
+  const password = rawText(body.password);
+  const problem = passwordProblem(password, phone);
+  if (problem) return c.json({ error: problem }, 400);
+  const recoveryEmail = text(body.recoveryEmail) ? parseEmail(body.recoveryEmail) : undefined;
+  if (recoveryEmail === null) return c.json({ error: 'Invalid recovery email' }, 400);
 
   try {
-    // Twilio makes its own code in production. Ours is still recorded, so the
-    // per-number cap holds and texts can't be spammed at one number.
+    const passwordHash = await hashPassword(password);
+    const account = await createPhoneAccount({ phone, passwordHash, recoveryEmail });
+    if (!account) {
+      recordAuthEvent('phone_signup', 'failure');
+      return c.json({ error: 'That number already has an account. Sign in instead' }, 409);
+    }
+    const res = await openSession(c, account, { phone }, 'phone');
+    recordAuthEvent('phone_signup', 'success');
+    return res;
+  } catch (err) {
+    recordAuthEvent('phone_signup', 'failure');
+    console.error('[auth] phone sign-up failed:', err);
+    return c.json({ error: 'Could not create the account' }, 500);
+  }
+});
+
+loginRoutes.post('/phone/login', async (c) => {
+  const body = await readJson(c);
+  const phone = normalizePhone(text(body.phone));
+  if (!phone) return c.json({ error: BAD_PHONE }, 400);
+  const password = rawText(body.password);
+  if (!password || password.length > PASSWORD_MAX) return c.json({ error: BAD_LOGIN }, 401);
+
+  try {
+    if (!(await takePasswordAttempt(phone))) {
+      recordAuthEvent('phone_login', 'failure');
+      return c.json({ error: TOO_MANY }, 429);
+    }
+    const account = await findPhoneAccount(phone);
+    const valid = await verifyPassword(password, account?.passwordHash);
+    if (!account || !valid) {
+      recordAuthEvent('phone_login', 'failure');
+      return c.json({ error: BAD_LOGIN }, 401);
+    }
+    await clearPasswordAttempts(phone);
+    const res = await openSession(c, account, { phone }, 'phone');
+    recordAuthEvent('phone_login', 'success');
+    return res;
+  } catch (err) {
+    recordAuthEvent('phone_login', 'failure');
+    console.error('[auth] phone sign-in failed:', err);
+    return c.json({ error: 'Sign-in failed' }, 500);
+  }
+});
+
+/**
+ * Email a reset code to the account's recovery address. The answer is the same
+ * whether or not the number has an account or a recovery email.
+ */
+loginRoutes.post('/phone/reset/start', async (c) => {
+  const phone = normalizePhone(text((await readJson(c)).phone));
+  if (!phone) return c.json({ error: BAD_PHONE }, 400);
+
+  try {
     const code = generateOTP();
-    if (!(await issueOTPAtomically(`phone:${phone}`, code))) {
-      recordAuthEvent('phone_start', 'failure');
+    if (!(await issueOTPAtomically(`reset:${phone}`, code))) {
       return c.json({ ok: true, phone, throttled: true });
     }
     if (IS_DEV_OR_TEST) return c.json({ ok: true, phone, _devOtp: code });
 
-    await sendPhoneCode(phone);
-    recordAuthEvent('phone_start', 'success');
+    const email = (await findPhoneAccount(phone))?.recoveryEmail;
+    // Not awaited: waiting on the email provider would show that one exists.
+    if (email && isEmailConfigured()) {
+      sendOtpEmail(email, code, 'password reset').then(
+        () => recordAuthEvent('phone_reset', 'success'),
+        (err) => {
+          recordAuthEvent('phone_reset', 'failure');
+          console.error('[auth] sending the reset code failed:', err);
+        }
+      );
+    }
     return c.json({ ok: true, phone });
   } catch (err) {
-    recordAuthEvent('phone_start', 'failure');
-    console.error('[auth] sending the phone code failed:', err);
-    return c.json({ error: 'Failed to send verification code' }, 502);
+    console.error('[auth] password reset failed:', err);
+    return c.json({ error: 'Could not start the password reset' }, 500);
   }
 });
 
-loginRoutes.post('/phone/verify', async (c) => {
+loginRoutes.post('/phone/reset/finish', async (c) => {
   const body = await readJson(c);
   const phone = normalizePhone(text(body.phone));
   const code = text(body.code);
-  if (!phone || !/^\d{4,10}$/.test(code)) {
-    return c.json({ error: 'Phone number and code are required' }, 400);
-  }
-  if (IS_PRODUCTION && !isSmsConfigured()) {
-    return c.json({ error: 'Phone sign-in is not available right now' }, 503);
-  }
+  if (!phone || !code) return c.json({ error: 'Phone number and code are required' }, 400);
+  const password = rawText(body.password);
+  const problem = passwordProblem(password, phone);
+  if (problem) return c.json({ error: problem }, 400);
 
   try {
-    const valid = IS_DEV_OR_TEST
-      ? await verifyOTP(`phone:${phone}`, code)
-      : await checkPhoneCode(phone, code);
-    if (!valid) {
-      recordAuthEvent('phone_verify', 'failure');
+    const valid = await verifyOTP(`reset:${phone}`, code);
+    const account = valid ? await findPhoneAccount(phone) : null;
+    // Without a recovery email no code was ever sent, so none can be right.
+    if (!account?.recoveryEmail) {
+      recordAuthEvent('phone_reset', 'failure');
       return c.json({ error: 'Invalid or expired verification code' }, 401);
     }
-    const res = await signIn(c, { phone }, 'phone');
-    recordAuthEvent('phone_verify', 'success');
-    return res;
+    await setPhonePassword(phone, await hashPassword(password));
+    await clearPasswordAttempts(phone);
+    return await openSession(c, account, { phone }, 'phone');
   } catch (err) {
-    recordAuthEvent('phone_verify', 'failure');
-    console.error('[auth] phone sign-in failed:', err);
-    return c.json({ error: 'Verification failed' }, 500);
+    recordAuthEvent('phone_reset', 'failure');
+    console.error('[auth] password reset failed:', err);
+    return c.json({ error: 'Could not reset the password' }, 500);
   }
 });
 
@@ -493,7 +573,12 @@ async function signInWithGoogle(c: Context) {
   }
 
   try {
-    const res = await signIn(c, { email }, 'google');
+    const res = await openSession(
+      c,
+      await getOrCreateAccount({ email }, 'google'),
+      { email },
+      'google'
+    );
     recordAuthEvent('google', 'success');
     return res;
   } catch (err) {

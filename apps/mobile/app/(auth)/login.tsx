@@ -1,5 +1,6 @@
 /**
- * Login screen: a 6-digit code by email or text message, or Google.
+ * Login screen: a 6-digit code by email, a phone number and password, or
+ * Google.
  *
  * Phone and Google only appear when they are set up: phone when the server
  * says so (`/auth/methods`), Google when the app has a client ID.
@@ -21,7 +22,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/ui/Button';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { getSignInMethods, type CodeChannel } from '../../src/lib/auth-client';
+import { getSignInMethods } from '../../src/lib/auth-client';
 
 // expo-auth-session uses expo-web-browser under the hood; this call
 // dismisses any lingering auth popup when the app resumes.
@@ -44,14 +45,19 @@ export default function LoginScreen() {
     clearError,
     requestCode,
     signInWithCode,
+    signInWithPhone,
+    signUpWithPhone,
     signInWithGoogle,
   } = useAuth();
 
   const [step, setStep] = useState<'contact' | 'otp'>('contact');
-  const [channel, setChannel] = useState<CodeChannel>('email');
+  const [channel, setChannel] = useState<'email' | 'phone'>('email');
   const [phoneEnabled, setPhoneEnabled] = useState(false);
   const [contact, setContact] = useState('');
   const [code, setCode] = useState('');
+  const [isNewAccount, setIsNewAccount] = useState(false);
+  const [password, setPassword] = useState('');
+  const [recoveryEmail, setRecoveryEmail] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -103,7 +109,7 @@ export default function LoginScreen() {
     setLocalError(null);
     setIsSending(true);
     try {
-      const result = await requestCode(channel, contact);
+      const result = await requestCode(contact);
       setStep('otp');
       if (result._devOtp) {
         // Dev mode: pre-fill so the flow is one-tap in local testing.
@@ -119,7 +125,17 @@ export default function LoginScreen() {
   const handleVerifyOTP = async () => {
     setLocalError(null);
     try {
-      await signInWithCode(channel, contact, code);
+      await signInWithCode(contact, code);
+    } catch {
+      // Error is surfaced through AuthContext.error
+    }
+  };
+
+  const handlePhone = async () => {
+    setLocalError(null);
+    try {
+      if (isNewAccount) await signUpWithPhone(contact, password, recoveryEmail);
+      else await signInWithPhone(contact, password);
     } catch {
       // Error is surfaced through AuthContext.error
     }
@@ -138,7 +154,7 @@ export default function LoginScreen() {
   const isEmail = channel === 'email';
   const canContinue = isEmail
     ? contact.includes('@') && contact.length <= 255
-    : contact.replace(/\D/g, '').length >= 8;
+    : contact.replace(/\D/g, '').length >= 8 && password.length >= (isNewAccount ? 8 : 1);
   const canSubmitOtp = code.length >= 6 && !isAuthenticating;
 
   return (
@@ -195,23 +211,76 @@ export default function LoginScreen() {
                     inputMode={isEmail ? 'email' : 'tel'}
                     returnKeyType="next"
                     editable={!loading}
-                    onSubmitEditing={() => canContinue && handleSendOTP()}
+                    onSubmitEditing={() => isEmail && canContinue && handleSendOTP()}
                     className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-text-primary text-base"
                   />
+                  {!isEmail ? (
+                    <TextInput
+                      value={password}
+                      onChangeText={setPassword}
+                      placeholder={isNewAccount ? 'Password, at least 8 characters' : 'Password'}
+                      placeholderTextColor="#52525b"
+                      secureTextEntry
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      autoComplete={isNewAccount ? 'new-password' : 'current-password'}
+                      maxLength={128}
+                      editable={!loading}
+                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-text-primary text-base"
+                    />
+                  ) : null}
+                  {!isEmail && isNewAccount ? (
+                    <>
+                      <TextInput
+                        value={recoveryEmail}
+                        onChangeText={setRecoveryEmail}
+                        placeholder="Recovery email (optional)"
+                        placeholderTextColor="#52525b"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        autoComplete="email"
+                        keyboardType="email-address"
+                        editable={!loading}
+                        className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-text-primary text-base"
+                      />
+                      <Text className="text-text-tertiary text-xs">
+                        The only way to reset a forgotten password. Without it, you could lose
+                        access to your account.
+                      </Text>
+                    </>
+                  ) : null}
                   <Button
-                    onPress={handleSendOTP}
+                    onPress={isEmail ? handleSendOTP : handlePhone}
                     loading={loading}
                     disabled={!canContinue}
                     fullWidth
                     size="lg"
                   >
-                    {isEmail ? 'Continue with Email' : 'Text me a code'}
+                    {isEmail ? 'Continue with Email' : isNewAccount ? 'Create account' : 'Sign in'}
                   </Button>
+                  {!isEmail ? (
+                    <>
+                      <Button
+                        onPress={() => setIsNewAccount(!isNewAccount)}
+                        disabled={loading}
+                        fullWidth
+                        variant="secondary"
+                      >
+                        {isNewAccount ? 'I already have an account' : 'Create an account'}
+                      </Button>
+                      {!isNewAccount ? (
+                        <Text className="text-text-tertiary text-xs text-center">
+                          Forgot your password? Reset it at loar.fun/login
+                        </Text>
+                      ) : null}
+                    </>
+                  ) : null}
                   {phoneEnabled ? (
                     <Button
                       onPress={() => {
                         setChannel(isEmail ? 'phone' : 'email');
                         setContact('');
+                        setPassword('');
                       }}
                       disabled={loading}
                       fullWidth
@@ -281,7 +350,7 @@ export default function LoginScreen() {
                     fullWidth
                     variant="secondary"
                   >
-                    {isEmail ? 'Use a different email' : 'Use a different number'}
+                    Use a different email
                   </Button>
                 </>
               )}

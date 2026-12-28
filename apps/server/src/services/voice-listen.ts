@@ -9,11 +9,12 @@ import { getBackend } from './captions-backend';
 import { getCartesiaFeatures } from './cartesia-features';
 import { recordProviderCost, type CostProvider } from './cost-tracker';
 import { getPaidScope, withReservation } from './credits';
+import { isNpcVoiceProvider } from './npc-voice-providers';
 import { computeModelUsability, getByokProviderSet } from './provider-keys';
 import { getModelById, quoteCredits, type TranscriptionModelConfig } from './transcription-models';
 import { transcribeWithDeepgram } from './voice-transcribe';
 
-/** One model per provider, quickest to answer first. */
+/** One model per provider, quickest to answer first. Only `NPC_VOICE_PROVIDERS` are offered. */
 const LISTEN_MODEL_IDS = [
   'nova-3-deepgram',
   'whisper-large-v3-turbo-groq',
@@ -51,7 +52,10 @@ async function listenModels(): Promise<TranscriptionModelConfig[]> {
   const cartesia = (await getCartesiaFeatures()).captions;
   return LISTEN_MODEL_IDS.map((id) => getModelById(id)).filter(
     (m): m is TranscriptionModelConfig =>
-      !!m && m.isEnabled && (m.provider !== 'cartesia' || cartesia)
+      !!m &&
+      m.isEnabled &&
+      isNpcVoiceProvider(m.provider) &&
+      (m.provider !== 'cartesia' || cartesia)
   );
 }
 
@@ -84,7 +88,7 @@ export async function hear(opts: {
       code: 'BAD_REQUEST',
       message: opts.modelId
         ? 'That speech provider is not available.'
-        : 'To talk with this microphone, add a key for a speech provider in Settings → API Keys.',
+        : 'To talk with this microphone, add a Deepgram, ElevenLabs or Cartesia key in Settings → API Keys.',
     });
   }
   const model = getModelById(chosen.modelId)!;

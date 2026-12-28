@@ -113,7 +113,11 @@ describe('MCP tools', () => {
       unusableReason: usableByMe ? null : 'Add a key',
       voices: [{ id: 'v', name: 'V' }],
     });
-    client.query.mockResolvedValue([model('yes', true), model('no', false)]);
+    client.query.mockResolvedValue([
+      model('yes', true),
+      model('no', false),
+      { ...model('other', true), forNpcs: false },
+    ]);
     const voices = (await findTool('loar_npc_voices').handler(client as any, {})) as any;
     expect(voices.usable.map((m: any) => m.modelId)).toEqual(['yes']);
     expect(voices.needsKey).toEqual([{ modelId: 'no', name: 'no', reason: 'Add a key' }]);
