@@ -22,7 +22,7 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent.parent
+ROOT = Path(os.environ.get("LOAR_ROOT", HERE.parent.parent))
 CATALOG = HERE / "catalog.json"
 OUT = ROOT / "assets" / "greenwood" / "models"
 STATE = ROOT / "assets" / "greenwood" / "state"

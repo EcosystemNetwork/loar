@@ -19,18 +19,19 @@ import { trackQuests } from '../services/quest-tracker';
 
 /**
  * One-time signup bonus granted on first login.
- * 500 credits ≈ $5 of generation value at the retail Starter rate.
+ * 100 credits = $1 of generation. All accounts share a daily limit on free
+ * spending (services/credits/funds.ts), so throwaway accounts can't add up.
  *
  * Guarded against a malformed env value: a non-numeric `SIGNUP_CREDIT_GRANT`
  * would otherwise be `NaN`, and a `NaN` credit write throws inside the grant
  * transaction — which historically took the `users` doc down with it and
  * under-reported `/admin/dashboard` growth.
  */
-const RAW_SIGNUP_CREDIT_GRANT = Number(process.env.SIGNUP_CREDIT_GRANT ?? 500);
+const RAW_SIGNUP_CREDIT_GRANT = Number(process.env.SIGNUP_CREDIT_GRANT ?? 100);
 export const SIGNUP_CREDIT_GRANT =
   Number.isFinite(RAW_SIGNUP_CREDIT_GRANT) && RAW_SIGNUP_CREDIT_GRANT >= 0
     ? RAW_SIGNUP_CREDIT_GRANT
-    : 500;
+    : 100;
 
 export interface RecordLoginInput {
   /** Canonical EVM address (the JWT `sub`). Case-insensitive; stored lowercased. */
@@ -39,6 +40,10 @@ export interface RecordLoginInput {
   connector?: string;
   /** Present for email / Google sessions — persisted on the user doc for support. */
   email?: string;
+  /** Phone accounts: the sign-in number. Not verified. */
+  phone?: string;
+  /** Phone accounts: where password reset codes go, if they gave one. Not verified. */
+  recoveryEmail?: string;
   /** Auth provider label, e.g. 'email' | 'google' | wallet connector name. */
   provider?: string;
 }
@@ -89,6 +94,8 @@ export async function recordLogin(input: RecordLoginInput): Promise<RecordLoginR
         loginCount: (userDoc.data()?.loginCount || 0) + 1,
         chainId,
         ...(input.email ? { email: input.email } : {}),
+        ...(input.phone ? { phone: input.phone } : {}),
+        ...(input.recoveryEmail ? { recoveryEmail: input.recoveryEmail } : {}),
         ...(input.provider ? { authProvider: input.provider } : {}),
       });
       return false;
@@ -103,6 +110,8 @@ export async function recordLogin(input: RecordLoginInput): Promise<RecordLoginR
       connector,
       signupCreditsGranted: 0,
       ...(input.email ? { email: input.email } : {}),
+      ...(input.phone ? { phone: input.phone } : {}),
+      ...(input.recoveryEmail ? { recoveryEmail: input.recoveryEmail } : {}),
       ...(input.provider ? { authProvider: input.provider } : {}),
     });
     return true;

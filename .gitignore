@@ -82,3 +82,6 @@ __pycache__/
 # Greenwood game-prep / dress outputs (generated; published to Firebase)
 assets/greenwood/game/
 assets/greenwood/dress-full/
+
+# NPC cost test results (apps/server/scripts/cost-npc.ts)
+npc-cost-results/

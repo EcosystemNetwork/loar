@@ -11,4 +11,5 @@ export { reconcile, cancel } from './reconcile';
 export { metered, meterCost, meteredUser, returnMeteredCredits } from './meter';
 export { withReservation } from './withReservation';
 export { getPaidScope, runInPaidScope, resumePaidScope, type PaidScope } from './scope';
+export * from './funds';
 export { creditsEnabled, poolProviderFor, toProviderId } from './config';

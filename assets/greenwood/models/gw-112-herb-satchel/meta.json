@@ -1,0 +1,29 @@
+{
+  "id": "gw-112-herb-satchel",
+  "name": "Brother Aldo's Herb Satchel",
+  "category": "prop",
+  "slot": "prop",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Brother Aldo's stitched leather apothecary satchel, packed with corked glass tonic vials, bundles of dried woodland herbs, rolled linen bandages, and a small worn brass mortar. It has patched up more outlaws than the Abbey would care to admit.",
+  "task_id": "345364b3-b637-4285-b350-afb4b5e18873",
+  "pipeline": "drawing-v1",
+  "route": "detailed",
+  "check": {
+    "tris": 8426,
+    "warnings": []
+  },
+  "credits_consumed": 85,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "v3.5-20261108",
+    "face_limit": 150000,
+    "retopology": "v4.0"
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F4d%2F4d3d4c3276690169ede4c102319703515eef7b8e77014f57a891b877a0e121ae.glb?alt=media&token=2349a02a4e39f89e8104817f994406fc5ceb64a12b5f078b77872554f3ee44e8",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F80%2F804ffad513a89cd6a4f1887529f9cb994e50bb76a6983e60201d1afb637cd170.png?alt=media&token=98de34e911945f366ab4f48b845f3525cb7c4724b734388d09fa5f0d49559e68"
+}

@@ -94,6 +94,8 @@ Every image publish is scanned by [apps/server/src/services/fingerprint/csam-pro
 | `PHOTODNA_SUBSCRIPTION_KEY` | server | PhotoDNA Azure subscription key.                                             |
 | `HIVE_API_KEY`              | server | Hive AI image-moderation API key. Augments or replaces PhotoDNA.             |
 
+With no provider in production, image and video uploads are refused. The one exception is a site admin (`ADMIN_ADDRESSES`) uploading their own files, by session or API key; those are stored unscanned and logged. Once a provider is set, admin uploads are scanned too.
+
 ### Cost Tracker & Controls (Optional)
 
 Admin-only per-provider cost attribution with gross-margin gauges, daily platform caps, and Slack/email alerts. See [apps/server/src/services/cost-tracker/](../apps/server/src/services/cost-tracker/).
@@ -122,22 +124,23 @@ Finds plot holes in a universe's canon, writes episode scripts, and checks finis
 
 Gemini-backed media-understanding pipeline (moderation, canon checks, multimodal search). See [docs/prd-vlm-subsystem.md](prd-vlm-subsystem.md). Requires `GOOGLE_API_KEY`.
 
-| Variable                        | App    | Description                                                                                |
-| ------------------------------- | ------ | ------------------------------------------------------------------------------------------ |
-| `VLM_WORKER_DISABLED`           | server | `true` skips the in-process VLM worker (use when running a dedicated worker replica).      |
-| `VLM_WORKER_CONCURRENCY`        | server | VLM worker job concurrency. Default `3`.                                                   |
-| `VLM_AUTO_EXTRACT`              | server | Auto-enqueue extract after every generation. Default `true`.                               |
-| `VLM_AUTO_HIDE_HIGH_RISK`       | server | Auto-hide content when risk=high (requires admin review to un-hide). Default `false`.      |
-| `VLM_EMBEDDINGS`                | server | Store `text-embedding-004` vectors on `sceneIndex` for similarity search. Default `false`. |
-| `VLM_EXTRACT_PER_USER_PER_HOUR` | server | Per-user rate limit for `vlm.extract.start`. Default `20`.                                 |
-| `VLM_USER_MONTHLY_USD`          | server | Per-user monthly VLM spend cap, USD. Default `5`.                                          |
-| `VLM_CROSS_MODEL`               | server | Ensemble Gemini + OpenAI for high-stakes checks. Default `false`.                          |
-| `VLM_MODERATION_ON_GENERATION`  | server | Run VLM moderation on every finished generation. Default `false`.                          |
-| `CANON_BLOCK_ON_HIGH`           | server | Hard-block publish on block-severity canon conflicts. Default `false`.                     |
-| `VLM_CONTINUOUS_FILM`           | server | Phase 7 autoplay loop — enable on **ONE replica only**.                                    |
-| `VLM_AUTOPLAY_MAX_PER_DAY`      | server | Autoplay advancements per universe per day. Default `10`.                                  |
-| `VLM_AUTOPLAY_BUDGET_USD`       | server | Per-universe autoplay daily USD cap. Default `20`.                                         |
-| `VLM_AUTOPLAY_REQUIRE_VOTE`     | server | Require a canon vote before advancing autoplay state. Default `true`.                      |
+| Variable                        | App    | Description                                                                                                                                                                         |
+| ------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VLM_WORKER_DISABLED`           | server | `true` skips the in-process VLM worker (use when running a dedicated worker replica).                                                                                               |
+| `VLM_WORKER_CONCURRENCY`        | server | VLM worker job concurrency. Default `3`.                                                                                                                                            |
+| `VLM_AUTO_EXTRACT`              | server | Auto-enqueue extract after every generation. Default `true`.                                                                                                                        |
+| `VLM_AUTO_HIDE_HIGH_RISK`       | server | Auto-hide content when risk=high (requires admin review to un-hide). Default `false`.                                                                                               |
+| `VLM_EMBEDDINGS`                | server | Store Gemini `text-embedding-004` vectors on `sceneIndex` for similarity search. Default `false`. Ignored while the MongoDB switch is on.                                           |
+| `MONGODB_MODEL_API_KEY`         | server | MongoDB Atlas model API key (Voyage embeddings; not a database URI). Powers canon memory and scene search once "MongoDB AI features" is turned on at `/admin/ops` (off by default). |
+| `VLM_EXTRACT_PER_USER_PER_HOUR` | server | Per-user rate limit for `vlm.extract.start`. Default `20`.                                                                                                                          |
+| `VLM_USER_MONTHLY_USD`          | server | Per-user monthly VLM spend cap, USD. Default `5`.                                                                                                                                   |
+| `VLM_CROSS_MODEL`               | server | Ensemble Gemini + OpenAI for high-stakes checks. Default `false`.                                                                                                                   |
+| `VLM_MODERATION_ON_GENERATION`  | server | Run VLM moderation on every finished generation. Default `false`.                                                                                                                   |
+| `CANON_BLOCK_ON_HIGH`           | server | Hard-block publish on block-severity canon conflicts. Default `false`.                                                                                                              |
+| `VLM_CONTINUOUS_FILM`           | server | Phase 7 autoplay loop — enable on **ONE replica only**.                                                                                                                             |
+| `VLM_AUTOPLAY_MAX_PER_DAY`      | server | Autoplay advancements per universe per day. Default `10`.                                                                                                                           |
+| `VLM_AUTOPLAY_BUDGET_USD`       | server | Per-universe autoplay daily USD cap. Default `20`.                                                                                                                                  |
+| `VLM_AUTOPLAY_REQUIRE_VOTE`     | server | Require a canon vote before advancing autoplay state. Default `true`.                                                                                                               |
 
 ### Webhooks (Optional)
 
@@ -192,23 +195,25 @@ When `REDIS_URL` is not set, the server uses an in-memory rate limiter (suitable
 
 ### Observability (Optional)
 
-| Variable                       | App    | Description                                                                                                        |
-| ------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------ |
-| `SENTRY_DSN`                   | server | Sentry DSN for server-side error reporting. When unset, Sentry is inert.                                           |
-| `VITE_SENTRY_DSN`              | web    | Public Sentry DSN for the web bundle. Safe to expose — DSNs are project-scoped write-only keys.                    |
-| `VITE_RELEASE`                 | web    | Release identifier (typically a git SHA) injected at build time so Sentry groups errors by deployed version.       |
-| `LOG_LEVEL`                    | server | pino log level: `trace` \| `debug` \| `info` \| `warn` \| `error` \| `fatal`. Defaults: `debug` dev, `info` prod.  |
-| `METRICS_AUTH_TOKEN`           | server | Bearer token required on `GET /metrics`. When unset, the endpoint returns 404 in production and is open elsewhere. |
-| `SLACK_WEBHOOK_URL`            | server | Incoming webhook URL. Routes kill-switch flips and abuse flags to a Slack channel. No-op when unset.               |
-| `POSTHOG_API_KEY`              | server | PostHog project API key for server-side product analytics events. When unset, server analytics is a silent no-op.  |
-| `POSTHOG_HOST`                 | server | PostHog host (`https://us.i.posthog.com`, `https://eu.i.posthog.com`, or self-hosted).                             |
-| `VITE_POSTHOG_KEY`             | web    | PostHog project API key for the web SDK. Public-safe (write-only, scoped to one project).                          |
-| `VITE_POSTHOG_HOST`            | web    | PostHog host for the web SDK.                                                                                      |
-| `ABUSE_DETECT_ENABLED`         | server | `true` to run the in-process abuse scan every 30 min. Enable on ONE replica only.                                  |
-| `ABUSE_DETECT_DAILY_THRESHOLD` | server | Spend rows in 24h that trigger a flag. Default `100`.                                                              |
-| `ABUSE_DETECT_INTERVAL_MS`     | server | How often the scan runs. Default `1800000` (30 min).                                                               |
-| `ABUSE_DETECT_SCAN_LIMIT`      | server | Most-recent `userCredits` docs to inspect each tick. Default `500`.                                                |
-| `ABUSE_DETECT_COOLDOWN_MS`     | server | Cooldown window that suppresses re-flagging the same account. Default `21600000` (6 hours).                        |
+| Variable                       | App       | Description                                                                                                                     |
+| ------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `SENTRY_DSN`                   | server    | Sentry DSN for server-side error reporting. When unset, Sentry is inert.                                                        |
+| `VITE_SENTRY_DSN`              | web       | Public Sentry DSN for the web bundle. Safe to expose — DSNs are project-scoped write-only keys.                                 |
+| `VITE_RELEASE`                 | web       | Release identifier (typically a git SHA) injected at build time so Sentry groups errors by deployed version.                    |
+| `SENTRY_RELEASE`               | server    | Release identifier for server events. Defaults to `RAILWAY_GIT_COMMIT_SHA`.                                                     |
+| `SENTRY_AUTH_TOKEN`            | web build | Secret. Uploads source maps to Sentry during `vite build`; the maps are deleted from `dist` afterwards. Unset = no source maps. |
+| `LOG_LEVEL`                    | server    | pino log level: `trace` \| `debug` \| `info` \| `warn` \| `error` \| `fatal`. Defaults: `debug` dev, `info` prod.               |
+| `METRICS_AUTH_TOKEN`           | server    | Bearer token required on `GET /metrics`. When unset, the endpoint returns 404 in production and is open elsewhere.              |
+| `SLACK_WEBHOOK_URL`            | server    | Incoming webhook URL. Routes kill-switch flips and abuse flags to a Slack channel. No-op when unset.                            |
+| `POSTHOG_API_KEY`              | server    | PostHog project API key for server-side product analytics events. When unset, server analytics is a silent no-op.               |
+| `POSTHOG_HOST`                 | server    | PostHog host (`https://us.i.posthog.com`, `https://eu.i.posthog.com`, or self-hosted).                                          |
+| `VITE_POSTHOG_KEY`             | web       | PostHog project API key for the web SDK. Public-safe (write-only, scoped to one project).                                       |
+| `VITE_POSTHOG_HOST`            | web       | PostHog host for the web SDK.                                                                                                   |
+| `ABUSE_DETECT_ENABLED`         | server    | `true` to run the in-process abuse scan every 30 min. Enable on ONE replica only.                                               |
+| `ABUSE_DETECT_DAILY_THRESHOLD` | server    | Spend rows in 24h that trigger a flag. Default `100`.                                                                           |
+| `ABUSE_DETECT_INTERVAL_MS`     | server    | How often the scan runs. Default `1800000` (30 min).                                                                            |
+| `ABUSE_DETECT_SCAN_LIMIT`      | server    | Most-recent `userCredits` docs to inspect each tick. Default `500`.                                                             |
+| `ABUSE_DETECT_COOLDOWN_MS`     | server    | Cooldown window that suppresses re-flagging the same account. Default `21600000` (6 hours).                                     |
 
 The `/metrics` endpoint emits Prometheus exposition-format text and is intended to be scraped every 15–60s. It bypasses the global rate limit. In addition to the default Node process metrics (prefix `loar_`), the server exports counters for HTTP requests, AI generations, storage uploads, credits transactions, and auth events, plus live gauges for queue depth and circuit breaker state.
 

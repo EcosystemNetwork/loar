@@ -1,0 +1,28 @@
+{
+  "id": "gw-110-ash-buckler",
+  "name": "Outlaw Ash Buckler",
+  "category": "shield",
+  "slot": "off_hand",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Ash Buckler: A small round buckler of layered ash planks bound with an iron rim, a dented iron boss, and a leather forearm strap, its face painted with a faded green oak leaf. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "2a723f24-3a25-43cb-8319-2fee13fe627f",
+  "pipeline": "drawing-v1",
+  "route": "light",
+  "check": {
+    "tris": 7478,
+    "warnings": []
+  },
+  "credits_consumed": 60,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P1-20260311",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F08%2F08feada50e34c39d14031c902055c6d198e78490d12e18594ab340a9fab7bc62.glb?alt=media&token=fe2e65f0756318e116e0f5115c76e627921d7cfe2bff15607cc336c712311b7b",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F49%2F49138fd6b85a9c0496b9c77bd303326e7fd4017bce7745496a33834fb19dee4c.png?alt=media&token=142a1685eb286f3fa73dbad8aa51b8ee14a5827ed6584606f003990746cd3d37"
+}

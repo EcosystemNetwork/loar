@@ -1,0 +1,28 @@
+{
+  "id": "gw-125-wolf-pelt-mantle",
+  "name": "Outlaw Wolf-Pelt Mantle",
+  "category": "back",
+  "slot": "back",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Wolf-Pelt Mantle: A shoulder mantle of grey wolf fur over green wool, fastened at the throat with a carved antler clasp. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "2eeeed54-f77d-4da8-a2b4-a5c438b5e9a4",
+  "pipeline": "drawing-v1",
+  "route": "soft",
+  "check": {
+    "tris": 6218,
+    "warnings": []
+  },
+  "credits_consumed": 120,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P2-20260801",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F00%2F00f0b787410e52ab564661944ef957f474eece1b4da78acd8a38bed9435a0545.glb?alt=media&token=d3745cec26ac2c30c1951ffe1f5d7f8b5e0692de44831cac75e2ff963c6b8db0",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F92%2F9258e87bb78862152eea2449ffdd54f525866842a0f7774e21e345464a11e69f.png?alt=media&token=f9318a75863c74288c5bf47a848caa010772b0237a61798267e8e90ebd23dff8"
+}

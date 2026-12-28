@@ -1,0 +1,29 @@
+{
+  "id": "gw-120-birch-bark-arrow-sheaf",
+  "name": "Outlaw Birch-Bark Arrow Sheaf",
+  "category": "quiver",
+  "slot": "quiver",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Birch-Bark Arrow Sheaf: A cylindrical arrow sheaf of stitched birch bark holding a bundle of goose-fletched arrows, with a braided shoulder cord. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "e1f39b08-0af7-4d0c-8563-5c0b02157a00",
+  "pipeline": "drawing-v1",
+  "route": "detailed",
+  "check": {
+    "tris": 9952,
+    "warnings": []
+  },
+  "credits_consumed": 85,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "v3.5-20261108",
+    "face_limit": 150000,
+    "retopology": "v4.0"
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F43%2F43cd7b27b0d74215fd8ff7c6737c9e5c9a8be56bdbccbe6dbd29d157d9ce2fa7.glb?alt=media&token=261ab2153ffd715dfc6d0fe021a4efc463aa2227ad81233bbaa09c00b6f93323",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fcf%2Fcf86f96bfbf2a93d2714e168f6ca11cbc1ec1f6d49dea0e51f1c36319c6f782f.png?alt=media&token=6d4ee5f5afb220ffed84f7dce00cd2262944eb7e83c32790165bd6a7d8d2e239"
+}

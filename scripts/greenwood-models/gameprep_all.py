@@ -10,10 +10,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = Path(os.environ.get("LOAR_ROOT", "/home/god/Desktop/loar/loar"))
+ROOT = Path(os.environ.get("LOAR_ROOT", Path(__file__).resolve().parents[2]))
 GW = ROOT / "assets" / "greenwood"
 GAME = GW / "game"
-CATALOG = {i["id"]: i for i in json.load(open(HERE / "catalog.json"))["items"]}
+# catalog.json: the first text-prompt items. designs.json: drawing-first items made by pipeline.py.
+CATALOG = {i["id"]: i for f in ("catalog.json", "designs.json") for i in json.load(open(HERE / f))["items"]}
 
 # Standing height in metres by archetype and sex (matches the prompt's build/height words).
 HEIGHT = {"archer": (1.76, 1.66), "brawler": (1.88, 1.76), "rogue": (1.64, 1.55),
@@ -75,7 +76,7 @@ def char_spec(cid, meta):
 
 
 def item_spec(iid):
-    it = CATALOG[iid]; st = stem(iid); size = SIZE[st]
+    it = CATALOG[iid]; st = stem(iid); size = it.get("size_m") or SIZE[st]
     prop = it["slot"] == "prop"
     big = size >= 1.5
     if prop:
@@ -83,7 +84,9 @@ def item_spec(iid):
     else:
         lods, tex = [8000, 3000, 1000], [1024, 512, 256]
     grip = None
-    if it["slot"] == "off_hand":
+    if it.get("grip"):
+        grip = it["grip"]
+    elif it["slot"] == "off_hand":
         grip = {"mode": "shield"}
     elif it["slot"] == "main_hand":
         grip = {"mode": "blade"} if st == "dagger" else {"mode": "haft", "t": GRIP[st]}
@@ -100,6 +103,18 @@ def grid_cells(size_xyz):
     return [w, h]
 
 
+def pack_web(out, iid):
+    """Rigged models: replace the Draco + WebP web files with Meshopt + KTX2 (web_pack.mjs)."""
+    st = json.loads((out / "stats.json").read_text())
+    names = [f"{iid}_LOD{l['lod']}.glb" for l in st["lods"]]
+    subprocess.run(["node", str(HERE / "web_pack.mjs"), *(str(p) for n in names for p in (out / n, out / "web" / n))],
+                   check=True, capture_output=True, text=True, timeout=1800)
+    for l, n in zip(st["lods"], names):
+        l["web_bytes"] = (out / "web" / n).stat().st_size
+    st["web_compression"] = "meshopt+ktx2"
+    (out / "stats.json").write_text(json.dumps(st, indent=1))
+
+
 def run(job, force):
     src, out, spec = job
     if (out / "stats.json").exists() and not force:
@@ -111,6 +126,12 @@ def run(job, force):
                        capture_output=True, text=True, timeout=1800)
     ok = "GAMEPREP OK" in r.stdout
     (out / "blender.log").write_text(r.stdout[-20000:] + "\n--- stderr ---\n" + r.stderr[-8000:])
+    if ok and spec["kind"] == "character":
+        try:
+            pack_web(out, spec["id"])
+        except (subprocess.SubprocessError, OSError) as e:
+            (out / "stats.json").unlink()  # so the next run does it again
+            return spec["id"], "FAIL", f"web pack: {getattr(e, 'stderr', '') or e}"[-1500:]
     return spec["id"], "ok" if ok else "FAIL", None if ok else (r.stderr or r.stdout)[-1500:]
 
 
@@ -122,11 +143,11 @@ def main():
     only = set(a.only.split(",")) if a.only else None
 
     jobs = []
-    for d in sorted((GW / "characters").iterdir()):
+    for d in sorted((GW / "characters").glob("*")):
         if (d / "rigged.glb").exists() and (not only or d.name in only):
             meta = json.load(open(d / "meta.json"))
             jobs.append((d / "rigged.glb", GAME / "characters" / d.name, char_spec(d.name, meta)))
-    for d in sorted((GW / "models").iterdir()):
+    for d in sorted((GW / "models").glob("*")):
         if (d / "model.glb").exists() and d.name in CATALOG and (not only or d.name in only):
             jobs.append((d / "model.glb", GAME / "items" / d.name, item_spec(d.name)))
 
@@ -151,9 +172,12 @@ def main():
                            "glb": [rel(f"{spec['id']}_LOD{l['lod']}.glb") for l in st["lods"]],
                            "web": [rel(f"web/{spec['id']}_LOD{l['lod']}.glb") for l in st["lods"]],
                            "icon": rel("icon.png")},
-                 "lods": st["lods"]}
+                 "lods": st["lods"], "web_compression": st.get("web_compression", "draco+webp")}
             if spec["kind"] == "character":
-                e.update(archetype=spec["archetype"], sex=spec["sex"], skeleton="tripo-biped-41",
+                known = set(HUMANOID.values()) <= set(st.get("bones", []))
+                if not known:
+                    print(f"CHECK {spec['id']}: bones differ from tripo-biped-41, so the humanoid map does not fit it")
+                e.update(archetype=spec["archetype"], sex=spec["sex"], skeleton="tripo-biped-41" if known else "unmapped",
                          height_m=spec["size_m"])
             else:
                 carry = spec["slot"] != "prop" or stem(spec["id"]) in CARRYABLE_PROPS
@@ -170,6 +194,7 @@ def main():
         "lod_screen_size": [0.5, 0.2, 0.05],
         "assets": entries,
     }
+    GAME.mkdir(parents=True, exist_ok=True)
     (GAME / "manifest.json").write_text(json.dumps(manifest, indent=1))
     print(f"manifest: {len(entries)} assets -> {GAME / 'manifest.json'}")
 

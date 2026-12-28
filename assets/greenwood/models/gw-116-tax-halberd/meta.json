@@ -1,0 +1,29 @@
+{
+  "id": "gw-116-tax-halberd",
+  "name": "Tithe-Men Tax Halberd",
+  "category": "weapon",
+  "slot": "main_hand",
+  "faction": "tithe-men",
+  "rarity": "common",
+  "prompt": "A tax-enforcer polearm carried by the Sheriff's Tithe-Men: a broad curved iron axe blade, rear hook, and top spike, with a tattered crimson wool tassel and the Sheriff's black key emblem on the blade. Every one the outlaws take back is a small victory.",
+  "task_id": "9e1aa403-9ded-4be0-b0bf-5d451a37f18d",
+  "pipeline": "drawing-v1",
+  "route": "detailed",
+  "check": {
+    "tris": 9842,
+    "warnings": []
+  },
+  "credits_consumed": 85,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "v3.5-20261108",
+    "face_limit": 150000,
+    "retopology": "v4.0"
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fba%2Fbad7b7c9770ac55cafa20f92445f7e7a2a239dca2572a06b0de1882c9d297b08.glb?alt=media&token=16a884e47c71a58454a47cd5923df69084594f967fae4aa36f6f12259e92fdc5",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Ff7%2Ff74f11fa761c50d9353f95a079ad12e09b2d7531efffe8b8670695a59bd5c306.png?alt=media&token=ba47f0d9bb1b3cf52911979b3a3d74a3f5fdf62e0764661034986f1573596bf0"
+}

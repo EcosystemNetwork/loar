@@ -38,6 +38,7 @@ export type CostProvider =
   | 'sambanova'
   | 'nebius'
   | 'nimble'
+  | 'mongodb'
   | 'other';
 
 export type CostKind =

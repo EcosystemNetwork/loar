@@ -17,6 +17,7 @@ import {
 } from '../../lib/listings-purchase-payment';
 import { trackQuests } from '../../services/quest-tracker';
 import { canReadUniverse, onlyReadable, readableUniverse } from '../../lib/universe-access';
+import { debitPatch } from '../../services/credits/funds';
 
 export const PRODUCT_TYPES = [
   'EPISODE_NFT',
@@ -320,7 +321,7 @@ export const listingsRouter = router({
                 creditsRef,
                 {
                   uid: ctx.user.uid,
-                  balance: balance - creditsCost,
+                  ...debitPatch(creditsDoc.data(), creditsCost),
                   totalSpent: Number(creditsDoc.data()?.totalSpent ?? 0) + creditsCost,
                   updatedAt: now,
                 },

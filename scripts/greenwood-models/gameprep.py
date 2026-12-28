@@ -94,6 +94,13 @@ mesh.data.name = f"{ID}_LOD0"
 if arm:
     arm.name = f"{ID}_rig"
 
+# Items: remember Tripo's shading normals. The normal map was baked against them, and welding loses them
+# (large flat faces then shade in dark streaks).
+shading = None
+if not arm:
+    shading = mesh.copy(); shading.data = mesh.data.copy(); shading.name = "shading_source"
+    scene.collection.objects.link(shading)
+
 # 4. Clean mesh: merge seams that Tripo splits, recalc normals outward.
 bm = bmesh.new(); bm.from_mesh(mesh.data)
 bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
@@ -138,6 +145,12 @@ if rule:
             t = rule["t"]  # fraction from the butt toward the head
             t_bin = int((t if head_hi else 1 - t) * (N - 1))
         sl = [v for i in range(max(0, t_bin - 1), min(N, t_bin + 2)) for v in bins[i]]
+        if not sl:  # a plain shaft can have no vertices here: cut its edges at that height instead
+            cut = lo[ax] + dims[ax] * (t_bin + 0.5) / N
+            for e in mesh.data.edges:
+                p, r = (vs[i] for i in e.vertices)
+                if (p[ax] - cut) * (r[ax] - cut) < 0:
+                    sl.append(p.lerp(r, (cut - p[ax]) / (r[ax] - p[ax])))
         pos = sum(sl, Vector()) / len(sl)
         axis = Vector((0, 0, 0)); axis[ax] = 1 if head_hi else -1
         grip = {"pos": pos, "axis": axis, "mode": rule["mode"]}
@@ -166,6 +179,16 @@ mesh.name = mesh.data.name = f"{ID}_src"
 base = make_lod(mesh, SPEC["lods"][0], 0)  # LOD0 may also be reduced
 bpy.data.objects.remove(mesh)
 lods = [base] + [make_lod(base, t, i) for i, t in enumerate(SPEC["lods"][1:], 1)]
+
+if shading:
+    for o in lods:
+        m = o.modifiers.new("normals", "DATA_TRANSFER")
+        m.object = shading; m.use_loop_data = True; m.data_types_loops = {"CUSTOM_NORMAL"}
+        m.loop_mapping = "NEAREST_POLYNOR"  # nearest corner on the same side, so thin cloth keeps its two sides
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier="normals")
+    bpy.data.objects.remove(shading)
 
 # 6. Materials: one material per LOD so each LOD can carry its own texture size.
 src_mat = base.data.materials[0]

@@ -29,7 +29,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from generate import BASE, ROOT, OutOfCredits, api, balance, download  # noqa: E402
 
 RIG_MODEL = os.environ.get("GW_RIG_MODEL", "v1.0-20240301")  # biped rig model
-SPEC = os.environ.get("GW_RIG_SPEC", "tripo")  # tripo | mixamo (bone naming)
+SPEC = os.environ.get("GW_RIG_SPEC", "tripo")  # bone naming: tripo | mixamo; v3 adds unity | unreal | actorcore | vrm
+RIG_V3 = "v3.0-20260909"  # better humanoid rigs, but not the 41-bone skeleton the existing cast was dressed on
 
 
 def upload(path, key):
@@ -52,6 +53,25 @@ def submit(inp, key):
     }, tries=1)["data"]["task_id"]
 
 
+def rig_check(d, meta, key):
+    """Tripo's free check. Returns None when the body can be rigged as a biped, else the reason."""
+    def ask(inp):
+        return api("POST", "/animations/rig-check", key, {"input": inp}, tries=1)["data"]["task_id"]
+    try:
+        tid = ask(meta["task_id"])
+    except RuntimeError as e:
+        if "HTTP 4" not in str(e):
+            raise
+        tid = ask(upload(d / "model.glb", key))
+    end = time.time() + 600
+    while (t := api("GET", f"/tasks/{tid}", key)["data"]).get("status") != "success":
+        if t.get("status") in ("failed", "cancelled", "banned", "expired") or time.time() > end:
+            return f"check {t.get('status')}"
+        time.sleep(3)
+    o = t.get("output") or {}
+    return None if o.get("riggable") and o.get("rig_type") == "biped" else f"riggable={o.get('riggable')}, type={o.get('rig_type')}"
+
+
 def rig_one(d, key, state_dir):
     meta_p = d / "meta.json"
     meta = json.loads(meta_p.read_text())
@@ -60,7 +80,11 @@ def rig_one(d, key, state_dir):
         return sid, "skip"
     sf = state_dir / f"{sid}.json"
     st = json.loads(sf.read_text()) if sf.exists() else {}
+    if RIG_MODEL == RIG_V3 and meta.get("rig") and not st.get("task_id"):
+        return sid, "SKIP: already rigged on the old skeleton; its clothes and clips depend on it"
     if not st.get("task_id"):
+        if RIG_MODEL == RIG_V3 and (why := rig_check(d, meta, key)):
+            return sid, f"NOT RIGGABLE ({why}); nothing was charged"
         try:
             tid = submit(meta["task_id"], key)
             src = "task"
@@ -111,7 +135,11 @@ def main():
     g.add_argument("--ids")
     ap.add_argument("--dir", default="characters", help="assets/greenwood/<dir> (default characters)")
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--v3", action="store_true", help="rig v3.0, for NEW characters only")
+    ap.add_argument("--spec", help="bone names: tripo, mixamo; with --v3 also unity, unreal, actorcore, vrm")
     a = ap.parse_args()
+    global RIG_MODEL, SPEC
+    RIG_MODEL, SPEC = RIG_V3 if a.v3 else RIG_MODEL, a.spec or SPEC
 
     key = os.environ.get("TRIPO_API_KEY", "")
     if not key.startswith("tsk_"):

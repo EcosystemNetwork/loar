@@ -1,0 +1,28 @@
+{
+  "id": "gw-124-skinning-knife",
+  "name": "Outlaw Skinning Knife",
+  "category": "weapon",
+  "slot": "main_hand",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Skinning Knife: A short curved skinning knife with a bone handle and a worn leather sheath, the blade darkened by years of use. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "4b396105-5c4a-4bf2-9303-06f705de9c88",
+  "pipeline": "drawing-v1",
+  "route": "light",
+  "check": {
+    "tris": 9188,
+    "warnings": []
+  },
+  "credits_consumed": 60,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P1-20260311",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F86%2F86ed2f038ddb0f2a7a5b2fd7c7550218d29662b51011f69ad8c44d33d84c8e07.glb?alt=media&token=ddcb308363850a2985ea877c07c2fb73732630fd8455fe29047b5e1c6488ab35",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F30%2F30795883455604f68a98c91f2a41fc0c2de49916532bcacc18edf0c7fbe678bb.png?alt=media&token=f4a6bf17475c2355e576b5c15c342a874e4af6643cb980a28ab3f8bfc6ff4aa1"
+}

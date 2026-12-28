@@ -6,7 +6,7 @@ import { QuestsPanel } from '@/components/QuestsPanel';
 import { pageHead } from '@/lib/page-head';
 
 export const Route = createFileRoute('/quests')({
-  head: () => pageHead('Quests', 'Try every part of LOAR and earn credits.'),
+  head: () => pageHead('Quests', 'Try every part of LOAR.'),
   beforeLoad: ({ context }) => {
     if (!context.hasSession()) {
       throw redirect({ to: '/login', search: { redirect: '/quests' } });

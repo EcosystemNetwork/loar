@@ -1,0 +1,28 @@
+{
+  "id": "gw-118-yew-longbow",
+  "name": "Wren's Yew Longbow",
+  "category": "weapon",
+  "slot": "main_hand",
+  "faction": "outlaw",
+  "rarity": "rare",
+  "prompt": "Wren Ashby's hand-carved English yew longbow, wrapped with a forest-green linen grip and stitched leather bindings and strung with twisted hemp cord. Battle notches along the limbs mark the shots that kept the Sheriff's Tithe-Men out of the Greenwood.",
+  "task_id": "32630843-c841-45bf-b498-95526a26a80a",
+  "pipeline": "drawing-v1",
+  "route": "light",
+  "check": {
+    "tris": 7871,
+    "warnings": []
+  },
+  "credits_consumed": 60,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P1-20260311",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F27%2F27ae8ac77ad637ba83d9b31334e1a36b65e7bbcfdccc72013510439dcdfe2490.glb?alt=media&token=90699346df63d4979351a0f24c9e3f5787a473067dcf55f475ff2146c87dffc7",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F34%2F34b0449749cbaa7676699eedd158998628db17e3a5a15045bf61928a1061eb78.png?alt=media&token=2706659f28a71b72b559eedaff4e683a60106ac00e0132d4d3747117e807756a"
+}

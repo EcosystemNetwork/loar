@@ -1,0 +1,29 @@
+{
+  "id": "gw-119-bark-soled-shoes",
+  "name": "Outlaw Bark-Soled Shoes",
+  "category": "feet",
+  "slot": "feet",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Bark-Soled Shoes: A pair of low shoes with thick bark soles and woven bast uppers, tied at the ankle, silent on leaf litter. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "98acda2d-524e-4650-a773-2253e7c94376",
+  "pipeline": "drawing-v1",
+  "route": "detailed",
+  "check": {
+    "tris": 8583,
+    "warnings": []
+  },
+  "credits_consumed": 85,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "v3.5-20261108",
+    "face_limit": 150000,
+    "retopology": "v4.0"
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Faa%2Faa1759b62e063eaa0114270934b34428d3f7a36fa735b6270a8b3f624791f32f.glb?alt=media&token=4df8b3ab5ca1a1a26bf464328135d9345669ebb2f42659699ec6a8e35459753e",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Ff6%2Ff68174ef3665dbf0df78b17b31b1128073285aa30635692b9c77d19d3f8436ba.png?alt=media&token=227271ac1eb632234e030839614994b66a49c70ea10c05f245905d605ea3d8d0"
+}

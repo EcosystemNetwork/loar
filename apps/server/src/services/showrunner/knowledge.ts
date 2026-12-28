@@ -13,6 +13,7 @@ import { db } from '../../lib/firebase';
 import { askJson } from './ask';
 import { canonAt, type Canon, type CanonSource, type StoryPoint } from './canon';
 import { toParts } from './parts';
+import { allFinished, savedPicks } from './saved';
 
 /** Raise when the sorting prompt changes, so old results aren't reused. */
 const VERSION = 2;
@@ -82,34 +83,45 @@ export async function viewOf(opts: {
     // A short reason before each verdict does the work of thinking first, which
     // took up to half a minute and often ran out of room.
     const starts = Array.from({ length: Math.ceil(lines.length / BATCH) }, (_, i) => i * BATCH);
-    const batches = await Promise.all(
+    const batches = await allFinished(
       starts.map(async (start) => {
         const batch = lines.slice(start, start + BATCH);
-        const { lines: verdicts } = await askJson({
-          schema: verdictsSchema,
-          userId: opts.userId,
-          maxTokens: 4_000,
-          temperature: 0,
-          think: false,
-          system: `Decide what the character "${character.title}" knows at one moment in a story: ${point.title === 'Before the first episode' ? 'before the first episode' : `right after "${point.title}"`}.
+        const input = [
+          VERSION,
+          character.refId,
+          character.title,
+          point,
+          batch.map((l) => [l.source.title, l.text]),
+          future.map((s) => [s.title, s.text]),
+        ];
+        const picks = await savedPicks('characterKnowledge', input, async () => {
+          const { lines: verdicts } = await askJson({
+            schema: verdictsSchema,
+            userId: opts.userId,
+            maxTokens: 4_000,
+            temperature: 0,
+            think: false,
+            system: `Decide what the character "${character.title}" knows at one moment in a story: ${point.title === 'Before the first episode' ? 'before the first episode' : `right after "${point.title}"`}.
 Go through the numbered lines and keep those the character knows then: who they are, how they look, their personality and past; common knowledge in their world; and events they took part in, saw, or would have heard about.
 Leave out anything that happens in LATER EVENTS or only becomes true because of them, even if it is in the character's own entry; secrets nobody has told them; and what only a narrator would know. When unsure, leave the line out.
 Judge every line in order. For each, give its number, a reason of at most six words, and whether the character knows it.
 JSON shape: {"lines": [[1, "her own trade", true], [2, "secret, nobody told her", false]]}`,
-          parts: [
-            ...toParts(
-              'LINES',
-              batch.map((l, i) => `${start + i + 1}. (${l.source.title.slice(0, 100)}) ${l.text}`)
-            ),
-            ...toParts(
-              'LATER EVENTS',
-              future.length > 0 ? future.map((s) => `${s.title}\n${s.text}`) : ['None yet.']
-            ),
-          ],
+            parts: [
+              ...toParts(
+                'LINES',
+                batch.map((l, i) => `${start + i + 1}. (${l.source.title.slice(0, 100)}) ${l.text}`)
+              ),
+              ...toParts(
+                'LATER EVENTS',
+                future.length > 0 ? future.map((s) => `${s.title}\n${s.text}`) : ['None yet.']
+              ),
+            ],
+          });
+          return verdicts
+            .filter(([n, , knows]) => knows && n > start && n <= start + batch.length)
+            .map(([n]) => n - 1 - start);
         });
-        return verdicts
-          .filter(([n, , knows]) => knows && n > start && n <= start + batch.length)
-          .map(([n]) => n - 1);
+        return picks.map((i) => start + i);
       })
     );
     const keep = new Set(batches.flat());

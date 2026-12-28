@@ -33,6 +33,10 @@ export interface CreditReservation {
   /** Net delta refunded (+) or charged (-) by reconcile(). */
   reconciledDelta: number | null;
   status: ReservationStatus;
+  /** UTC day whose spend counters this job was added to. */
+  spendDay?: string;
+  /** How many of `reservedCredits` were free credits. The rest were paid. */
+  freeCredits?: number;
   /** Free-form metadata for audit (e.g. caption project id, episode id). */
   meta: Record<string, string | number | boolean | null>;
   createdAt: Date;

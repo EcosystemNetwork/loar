@@ -67,7 +67,7 @@ export const vlmExtractRouter = router({
 
       // VLM runs on the platform GOOGLE_API_KEY, so every extract is metered.
       const credits = VLM_CREDITS[input.model];
-      await deductCredits(ctx.user.uid, credits);
+      const paidCredits = await deductCredits(ctx.user.uid, credits, { platformKey: true });
 
       const jobId = `vlm_${randomUUID()}`;
       try {
@@ -129,7 +129,7 @@ export const vlmExtractRouter = router({
           { jobId }
         );
       } catch (err) {
-        await refundCredits(ctx.user.uid, credits);
+        await refundCredits(ctx.user.uid, credits, paidCredits);
         throw err;
       }
 

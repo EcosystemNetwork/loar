@@ -56,6 +56,13 @@ const envSchema = z.object({
   MAX_QUEUED_GENERATIONS: z.string().default('400'),
   WORKER_CONCURRENCY: z.string().default('5'),
 
+  // ── Credits ──
+  // Credit spend limits per UTC day (services/credits/funds.ts, docs/credits.md)
+  CREDITS_DAILY_NEW_BUYER_CAP: z.string().optional(),
+  CREDITS_DAILY_USER_CAP: z.string().optional(),
+  CREDITS_DAILY_PLATFORM_CAP: z.string().optional(),
+  CREDITS_DAILY_FREE_CAP: z.string().optional(),
+
   // ── AI services ───────────────────────────────────────────────────────────
   FAL_KEY: z.string().optional(),
   GOOGLE_API_KEY: z.string().optional(),
@@ -132,6 +139,8 @@ const envSchema = z.object({
   VLM_AUTO_EXTRACT: z.enum(['true', 'false']).optional(),
   VLM_AUTO_HIDE_HIGH_RISK: z.enum(['true', 'false']).optional(),
   VLM_EMBEDDINGS: z.enum(['true', 'false']).optional(),
+  /** MongoDB Atlas model API key (Voyage embeddings). Not a database URI. */
+  MONGODB_MODEL_API_KEY: z.string().optional(),
   VLM_EXTRACT_PER_USER_PER_HOUR: z.string().default('10'),
   VLM_USER_MONTHLY_USD: z.string().default('5'),
   VLM_CROSS_MODEL: z.enum(['true', 'false']).optional(),
