@@ -328,6 +328,57 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     expect(h.calls.map((c) => c.thinks)).toEqual([false, false, false, false]);
   });
 
+  it('repeats only the part of the sorting that failed', async () => {
+    const run = `retry-${Date.now()}`;
+    const facts = Array.from({ length: 80 }, (_, i) => `Fact number ${i} is public.`);
+    const source = (refId: string, title: string, entityKind: string, text: string) => ({
+      id: refId,
+      refId,
+      title,
+      entityKind,
+      text,
+      kind: 'wiki' as const,
+    });
+    const canon = {
+      universeName: 'Retries',
+      omitted: 0,
+      sources: [
+        source(run, 'Ada', 'person', 'Ada is a clockmaker.'),
+        source(`${run}-town`, 'Town', 'place', `${facts.join(' ')} The mayor is a secret spy.`),
+      ],
+    } as unknown as Canon;
+    await db!.doc(`npcSettings/${run}`).set({ offLimits: ['Fact number 7'] });
+    const say = () => talkTo({ canon, characterId: run, userId: run, message: 'Hi', history: [] });
+    const known = keep('Ada', 'public');
+    const secret = keep('number 7 ');
+
+    // Three calls sort the canon. One of them has no answer.
+    h.replies.know = [known, known];
+    await expect(say()).rejects.toThrow();
+    expect(callsFor('know')).toHaveLength(3);
+    expect(callsFor('hide')).toHaveLength(0);
+
+    // Then the same for the three that look for secrets.
+    h.replies.know = [known];
+    h.replies.hide = [secret, secret];
+    await expect(say()).rejects.toThrow();
+    expect(callsFor('know')).toHaveLength(4);
+    expect(callsFor('hide')).toHaveLength(3);
+    expect(callsFor('talk')).toHaveLength(0);
+
+    h.replies.hide = [secret];
+    h.replies.talk = [{ reply: 'Hello.', mood: 'happy' }];
+    h.replies.leaks = [{ why: '', reveals: [] }];
+    expect((await say()).reply).toBe('Hello.');
+    expect(callsFor('know')).toHaveLength(4);
+    expect(callsFor('hide')).toHaveLength(4);
+    // Every line lands where it belongs, whichever try it came from.
+    const said = callsFor('talk')[0].text;
+    for (const fact of facts.filter((_, i) => i !== 7)) expect(said).toContain(fact);
+    expect(said).not.toContain(facts[7]);
+    expect(said).not.toContain('secret spy');
+  });
+
   it('says nothing when it cannot work out what a character knows', async () => {
     h.replies.talk = [{ reply: 'Spoiler!', mood: 'happy' }];
     await expect(
