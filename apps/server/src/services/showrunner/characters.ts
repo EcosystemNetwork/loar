@@ -7,7 +7,7 @@ import { MOODS, MOOD_SHAPE } from './moods';
 import { directionFor, npcSettingsOf } from './npcs';
 import { toParts } from './parts';
 import { givesAway, guardedViewOf, safeLine } from './secrets';
-import { lookUp } from './search';
+import { canSearchWeb, lookUp } from './search';
 import { memoryOf, recallPlayer, rememberPlayer, type PlayerKey } from './players';
 
 const text = (max: number) => z.string().transform((s) => s.trim().slice(0, max));
@@ -137,6 +137,12 @@ export async function talkTo(opts: {
       `"thought" comes first and is private: under 50 words on what the visitor really wants, what ${name} knows or was told earlier that bears on it, and what ${name} would rather not tell this visitor yet. Work out any sum or plan there, one step at a time. The reply follows from it and never mentions it.`
     );
     shape.unshift(`"thought": string`);
+  }
+  if (settings.search && canSearchWeb()) {
+    // Otherwise they deny it in character, right after having done it.
+    rules.push(
+      `${name} can look things up in the outside world for a visitor. Asked whether you can, say so and ask what they want to know.`
+    );
   }
   if (actions.length > 0) {
     rules.push(
