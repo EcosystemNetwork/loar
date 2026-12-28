@@ -22,10 +22,10 @@ vi.mock('../services/tts-models', async (original) => ({
   ...(await original<object>()),
   dispatchTts: async (options: Record<string, unknown>) => {
     h.spoken.push(options);
-    if (options.voiceId === 'onyx') throw new Error('No key for this voice');
+    if (options.voiceId === 'aura-2-orion-en') throw new Error('No key for this voice');
     return {
       modelId: options.modelId,
-      provider: 'openai',
+      provider: 'deepgram',
       contentType: 'audio/mpeg',
       audioBuffer: Buffer.from('mp3'),
     };
@@ -350,15 +350,24 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
   });
 
   it("lets only the universe's team set a stock voice", async () => {
-    const voice = { modelId: 'gpt-4o-mini-tts', voiceId: 'nova' };
+    const voice = { modelId: 'aura-2-deepgram', voiceId: 'aura-2-luna-en' };
     const input = { universeId, characterId: 'st-mira', voice };
     await expect(viewer().showrunner.setVoice(input)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(
       owner().showrunner.setVoice({ ...input, voice: { ...voice, voiceId: 'my-clone' } })
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    const openai = { modelId: 'gpt-4o-mini-tts', voiceId: 'nova' };
+    await expect(owner().showrunner.setVoice({ ...input, voice: openai })).rejects.toThrow(
+      /ElevenLabs, Cartesia or Deepgram/
+    );
     await owner().showrunner.setVoice(input);
-    const { characters } = await viewer().showrunner.cast({ universeId });
-    expect(characters.find((c) => c.id === 'st-mira')?.voice).toEqual(voice);
+    const saved = async () =>
+      (await viewer().showrunner.cast({ universeId })).characters.find((c) => c.id === 'st-mira')
+        ?.voice;
+    expect(await saved()).toEqual(voice);
+    // Picked before the providers were limited.
+    await db.collection('entities').doc('st-mira').update({ characterVoice: openai });
+    expect(await saved()).toBeNull();
   });
 
   it("lets only the universe's team see and change how its NPCs behave", async () => {
@@ -837,20 +846,22 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     const line = { universeId, characterId: 'st-mira', message: 'Here.' };
     const say = (extra: object, caller = viewer()) =>
       caller.universeApi.npcDialogue({ ...line, ...extra });
-    const nova = { modelId: 'gpt-4o-mini-tts', voiceId: 'nova' };
+    const luna = { modelId: 'aura-2-deepgram', voiceId: 'aura-2-luna-en' };
 
     expect(await say({})).toMatchObject({ audio: null, audioError: null });
     expect(h.spoken).toHaveLength(0);
 
     expect((await say({ speak: true })).audioError).toContain('no voice');
-    await owner().showrunner.setVoice({ universeId, characterId: 'st-mira', voice: nova });
+    await owner().showrunner.setVoice({ universeId, characterId: 'st-mira', voice: luna });
     expect(await say({ speak: true })).toMatchObject({
       audio: { contentType: 'audio/mpeg', base64: Buffer.from('mp3').toString('base64') },
       audioError: null,
     });
-    expect(h.spoken[0]).toMatchObject({ ...nova, text: 'My lute!', userId: 'story-viewer' });
+    expect(h.spoken[0]).toMatchObject({ ...luna, text: 'My lute!', userId: 'story-viewer' });
 
-    expect(await say({ speak: true, voice: { ...nova, voiceId: 'onyx' } })).toMatchObject({
+    expect(
+      await say({ speak: true, voice: { ...luna, voiceId: 'aura-2-orion-en' } })
+    ).toMatchObject({
       reply: 'My lute!',
       audio: null,
       audioError: 'No key for this voice',
@@ -868,7 +879,7 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     expect(h.spoken).toHaveLength(2);
 
     await expect(
-      say({ speak: true, voice: { ...nova, voiceId: 'my-clone' } })
+      say({ speak: true, voice: { ...luna, voiceId: 'my-clone' } })
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 

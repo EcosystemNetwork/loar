@@ -25,6 +25,7 @@ import {
   storyPoints,
   talkTo,
   useQuota,
+  UNKNOWN_VOICE,
   voiceSchema,
   writeEpisode,
 } from '../../services/showrunner';
@@ -173,7 +174,7 @@ export const showrunnerRouter = router({
     .input(z.object({ voice: voiceSchema.nullable() }))
     .mutation(async ({ input: { characterId, voice } }) => {
       if (voice && !isStockVoice(voice)) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Unknown voice' });
+        throw new TRPCError({ code: 'BAD_REQUEST', message: UNKNOWN_VOICE });
       }
       await db.collection('entities').doc(characterId).update({ characterVoice: voice });
       return { ok: true };

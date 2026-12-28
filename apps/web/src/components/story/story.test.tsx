@@ -32,7 +32,7 @@ vi.mock('@/utils/trpc', () => ({
       listenOptions: {
         query: async () => [
           { modelId: 'dg', provider: 'deepgram', name: 'Deepgram', usable: false },
-          { modelId: 'oai', provider: 'openai', name: 'OpenAI', usable: true },
+          { modelId: 'el', provider: 'elevenlabs', name: 'ElevenLabs', usable: true },
         ],
       },
     },
@@ -42,12 +42,20 @@ vi.mock('@/utils/trpc', () => ({
         query: async () => [
           {
             id: 'm',
-            provider: 'google',
+            provider: 'deepgram',
             displayName: 'M',
+            forNpcs: true,
             voices: [
               { id: 'v', name: 'V' },
               { id: 'w', name: 'W' },
             ],
+          },
+          {
+            id: 'other',
+            provider: 'google',
+            displayName: 'Other',
+            forNpcs: false,
+            voices: [{ id: 'x', name: 'X' }],
           },
         ],
       },
@@ -259,8 +267,8 @@ it('sends what is said, recording it when the browser cannot recognize speech', 
   expect(stopTrack).toHaveBeenCalled();
 
   // Providers without a key are listed but can't be picked. The choice is remembered.
-  expect((await screen.findByText<HTMLOptionElement>(/Deepgram/)).disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText('Speech to text'), { target: { value: 'oai' } });
+  expect((await screen.findByText<HTMLOptionElement>(/^Deepgram/)).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('Speech to text'), { target: { value: 'el' } });
   const microphones = screen.getByLabelText<HTMLSelectElement>('Microphone');
   expect([...microphones.options].map((o) => o.text)).toEqual(['System default', 'USB microphone']);
   fireEvent.change(microphones, { target: { value: 'usb' } });
@@ -269,10 +277,10 @@ it('sends what is said, recording it when the browser cannot recognize speech', 
   fireEvent.click(await screen.findByLabelText('Stop and send'));
   await new Promise((r) => setTimeout(r, 100));
   if (api.hear.mock.calls.length < 2) fireEvent.click(screen.getByLabelText('Stop and send'));
-  await waitFor(() => expect(api.hear.mock.calls[1]?.[0].modelId).toBe('oai'));
+  await waitFor(() => expect(api.hear.mock.calls[1]?.[0].modelId).toBe('el'));
   expect(getUserMedia.mock.lastCall?.[0].audio).toMatchObject({ deviceId: { ideal: 'usb' } });
   expect(localStorage.getItem('loar:microphone')).toBe('usb');
-  expect(localStorage.getItem('loar:listen-with')).toBe('oai');
+  expect(localStorage.getItem('loar:listen-with')).toBe('el');
   localStorage.clear();
   Reflect.deleteProperty(navigator, 'mediaDevices');
 }, 10_000);
@@ -350,9 +358,10 @@ it('says which provider each voice is from', async () => {
     { characterId: 'mira', name: 'Mira', enabled: false, style: '', offLimits: [], greeting: '' },
   ]);
   show(<NpcSettings universeId="u1" cast={cast} />);
-  expect(await screen.findByRole('option', { name: 'V · Google AI' })).toBeTruthy();
+  expect(await screen.findByRole('option', { name: 'V · Deepgram' })).toBeTruthy();
+  expect(screen.queryByRole('option', { name: /^X/ })).toBeNull();
   expect(
-    screen.getByRole('option', { name: "Mira's voice · Google AI (your key or credits)" })
+    screen.getByRole('option', { name: "Mira's voice · Deepgram (your key or credits)" })
   ).toBeTruthy();
 });
 

@@ -382,7 +382,7 @@ POST /v1/universes/:id/characters/:characterId/quests
 - **Suggestions.** Send `"suggestions": 3` for things the player could say next, for a dialogue wheel or a controller.
 - **Language.** Send `"language": "French"` (or a code such as `pt-BR`) to have everything spoken in it. This also works for quests, barks and scenes.
 - **Dialogue** returns `{ reply, mood, character, storyPoint, action, suggestions, trust, audio, audioError }`. LOAR stores no conversation: send `history` (up to 30 lines) each time. `mood` is `neutral`, `happy`, `sad`, `angry`, `afraid` or `surprised`, for picking an animation.
-- **Audio.** Send `"speak": true` to get the reply spoken as well: `audio` is `{ contentType, base64 }`, an MP3. It uses the voice the universe's team picked for the character, or a stock voice you pass as `"voice": {"modelId": "...", "voiceId": "..."}` (ids from the tRPC query `tts.listModels`). It is paid by your account: your own key for that voice provider, or your credits. The API key also needs the `generation.audio` scope. If the voice fails you still get the text, with the cause in `audioError`. The sandbox has no audio.
+- **Audio.** Send `"speak": true` to get the reply spoken as well: `audio` is `{ contentType, base64 }`, an MP3. It uses the voice the universe's team picked for the character, or a stock voice you pass as `"voice": {"modelId": "...", "voiceId": "..."}` (ids from the tRPC query `tts.listModels`, from the models marked `forNpcs`: ElevenLabs, Cartesia and Deepgram). It is paid by your account: your own key for that voice provider, or your credits. The API key also needs the `generation.audio` scope. If the voice fails you still get the text, with the cause in `audioError`. The sandbox has no audio.
 - **Quests** return `{ giver, storyPoint, quests[], rejected }`. Each quest has spoken lines, objectives and `canonBasis`, the canon passages it grows out of, word for word. An objective's `target` is a real entity from the manifest, or `null` when it has no named target. Quests that contradict canon are dropped and counted in `rejected`, so you may get fewer than you asked for.
 
 ### Lines written ahead of play
@@ -424,12 +424,12 @@ An API key must never be inside a shipped game. The NPC kit puts a small relay b
 | [example.html](https://loar.fun/npc-kit/example.html)             | Next to the relay: a page where you talk to the character. Open it through the relay, not on loar.fun. |
 
 1. Check the character with `GET …/characters/:characterId/npc` and clear any `blockers`.
-2. Create an API key with the scopes `universes.read` and `generation.audio`. To pay for the voice, add your own voice provider key in LOAR's settings, or use credits.
+2. Create an API key with the scopes `universes.read` and `generation.audio`. To pay for the voice, add your own ElevenLabs, Cartesia or Deepgram key in LOAR's settings, or use credits.
 3. Put `loar-npc-relay.mjs`, `loar-npc.js` and `example.html` in one folder and run:
 
    ```bash
    LOAR_API_KEY=loar_… LOAR_UNIVERSE=0x… LOAR_CHARACTERS=ent_ari \
-     LOAR_VOICE=gpt-4o-mini-tts:nova node loar-npc-relay.mjs
+     LOAR_VOICE=aura-2-deepgram:aura-2-luna-en node loar-npc-relay.mjs
    ```
 
    Open `http://localhost:8787` and talk. `LOAR_VOICE` is only needed when the universe's team hasn't picked a voice. With `LOAR_UNIVERSE=sandbox LOAR_CHARACTERS=ent_sbx_ember` you can try it without access to a universe, using the browser's own voice.
@@ -451,7 +451,7 @@ An API key must never be inside a shipped game. The NPC kit puts a small relay b
 
    In Godot, add `loar_npc.gd` as a node under the character, set `relay_url`, `character_id` and `voice_player`, call `greet()` and `say(text)`, and connect the `line`, `mood_changed`, `action` and `suggested` signals.
 
-   To let players talk through the microphone in a web game: `const words = await npc.listen(); if (words) await npc.say(words);`. It ends when they stop talking, or when you call `npc.doneListening()`. To let them choose a microphone, fill a list from `await npc.microphones()` and pass the `deviceId` to `listen`. Where the browser has its own speech recognition it is used, free (Chrome sends the sound to Google). In Firefox and Brave, or with a chosen microphone, the relay sends the recording to `POST …/hear`, which also needs the `generation.audio` scope and uses your speech provider key or credits. Set `LOAR_LISTEN_WITH` to pick the speech-to-text model.
+   To let players talk through the microphone in a web game: `const words = await npc.listen(); if (words) await npc.say(words);`. It ends when they stop talking, or when you call `npc.doneListening()`. To let them choose a microphone, fill a list from `await npc.microphones()` and pass the `deviceId` to `listen`. Where the browser has its own speech recognition it is used, free (Chrome sends the sound to Google). In Firefox and Brave, or with a chosen microphone, the relay sends the recording to `POST …/hear`, which also needs the `generation.audio` scope and uses your speech provider key or credits. Set `LOAR_LISTEN_WITH` to pick the speech-to-text model: `nova-3-deepgram`, `scribe-v2-elevenlabs` or `ink-whisper-cartesia`.
 
 For a real game, import `createRelay` and pass `context`. It checks the player's login and takes the story point from their saved progress. The `player` id it returns also gives the character a memory of that player. Pass `actions` to let characters act, and do anything valuable, such as adding an item to an inventory, in `onLine`: it runs on your server with the player and the chosen action, and if it fails the game isn't told to carry the action out.
 
