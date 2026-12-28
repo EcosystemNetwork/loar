@@ -10,7 +10,8 @@
  * takes a few at a time, uses them up from memory, and puts what is left in
  * `creditTabs/{uid}` for the next line, wherever that runs.
  *
- * Work that fails is free. Nothing is charged while credits are switched off.
+ * Taking them goes through `planPlatformSpend`, so account holds and the daily
+ * limits apply. Work that fails is free. Nothing is charged while credits are switched off.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { TRPCError } from '@trpc/server';
@@ -18,7 +19,9 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { db } from '../../lib/firebase';
 import { assertGenerationAllowed } from '../../lib/generation-guards';
 import { creditsEnabled } from './config';
+import { assertNotHeld, DailyCreditLimitError } from './funds';
 import { CREDIT_USD, PLATFORM_MARKUP } from './pricing';
+import { planPlatformSpend } from './spend';
 import { InsufficientCreditsError } from './types';
 
 /** Taken from the balance at a time, at least. */
@@ -51,47 +54,69 @@ export function meterCost(usd: number): void {
   if (meter && usd > 0) meter.usd += usd;
 }
 
+/** No credits left, or none that may be spent before tomorrow. */
+export const isOutOfCredits = (err: unknown): boolean =>
+  [err, (err as { cause?: unknown } | null)?.cause].some(
+    (e) => e instanceof InsufficientCreditsError || e instanceof DailyCreditLimitError
+  );
+
 export const creditsForUsage = (usd: number) => (usd * PLATFORM_MARKUP) / CREDIT_USD;
 
-/** Moves whole credits from the balance to this server. Returns how many it got. */
+/**
+ * Moves whole credits from the balance to this server. Returns how many it got;
+ * throws when the account has none it may spend now.
+ */
 async function takeCredits(tab: Tab): Promise<number> {
   const need = (tab.running + tab.waiting) * HOLD - tab.left;
   // The kill switch, and the account's own monthly limit.
   await assertGenerationAllowed(tab.uid, Math.ceil(Math.max(TOP_UP, need)));
   const balanceRef = db.collection('userCredits').doc(tab.uid);
   const tabRef = db.collection('creditTabs').doc(tab.uid);
-  return db.runTransaction(async (tx) => {
-    const [account, saved] = await tx.getAll(balanceRef, tabRef);
-    const balance = (account.data()?.balance as number) ?? 0;
-    // Below zero when the last line cost more than was left.
-    const before = (saved.data()?.left as number) ?? 0;
-    const bought =
-      before >= need
-        ? 0
-        : Math.min(Math.floor(balance), Math.ceil(Math.max(TOP_UP, need - before)));
-    if (bought <= 0 && before <= 0) return 0;
-    if (before !== 0) tx.set(tabRef, { left: 0, updatedAt: new Date() }, { merge: true });
-    if (bought > 0) {
-      tx.set(
-        balanceRef,
-        {
-          balance: balance - bought,
-          totalSpent: ((account.data()?.totalSpent as number) ?? 0) + bought,
-          updatedAt: new Date(),
-        },
-        { merge: true }
-      );
+  try {
+    return await db.runTransaction(async (tx) => {
+      const [account, saved] = await tx.getAll(balanceRef, tabRef);
+      assertNotHeld(account.data());
+      // Below zero when the last line cost more than was left.
+      const before = (saved.data()?.left as number) ?? 0;
+      const spend =
+        before >= need
+          ? null
+          : await planPlatformSpend(tx, tab.uid, Math.ceil(Math.max(TOP_UP, need - before)), {
+              orLess: true,
+            }).catch((err) => {
+              // Use up what was put back before saying no.
+              if (before > 0 && isOutOfCredits(err)) return null;
+              throw err;
+            });
+      if (before !== 0) tx.set(tabRef, { left: 0, updatedAt: new Date() }, { merge: true });
+      if (!spend) return before;
+      spend.commit();
       tx.set(db.collection('creditTransactions').doc(), {
         uid: tab.uid,
         type: 'spend',
         generationType: tab.kind,
-        credits: -bought,
+        credits: -spend.credits,
         source: 'meter',
         createdAt: new Date(),
       });
+      return before + spend.credits;
+    });
+  } catch (err) {
+    if (err instanceof InsufficientCreditsError) {
+      throw new TRPCError({
+        code: 'FORBIDDEN',
+        message: 'Out of credits. Add credits at /credits to keep going.',
+        cause: err,
+      });
     }
-    return before + bought;
-  });
+    if (err instanceof DailyCreditLimitError) {
+      if (err.scope !== 'user') {
+        console.error(`[credits] ${err.scope} daily limit of ${err.limit} credits reached`);
+      }
+      throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: err.message, cause: err });
+    }
+    throw err;
+  }
 }
 
 /** Lets one piece of work start, once it is covered. */
@@ -108,13 +133,7 @@ async function enter(tab: Tab): Promise<void> {
           return got;
         })
         .finally(() => (tab.topUp = null));
-      if ((await tab.topUp) === 0) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Out of credits. Add credits at /credits to keep going.',
-          cause: new InsufficientCreditsError(1, 0),
-        });
-      }
+      await tab.topUp;
     }
     tab.running++;
   } finally {

@@ -109,6 +109,9 @@ describe.skipIf(!emulatorUp)('NPCs without credits', { timeout: 60_000 }, () => 
     h.gpu.length = h.hosted.length = 0;
     h.gpuSays = null;
     vi.stubEnv('NEBIUS_API_KEY', 'k');
+    vi.stubEnv('CREDITS_DAILY_NEW_BUYER_CAP', '');
+    vi.stubEnv('CREDITS_DAILY_FREE_CAP', '1000000000');
+    vi.stubEnv('CREDITS_DAILY_PLATFORM_CAP', '1000000000');
     vi.stubEnv('CREDITS_ENABLED', 'true');
     vi.stubEnv('NPC_ALLOWED_EMAILS', `fallback${n}@example.com`);
     await set(`userAccounts/fallback${n}@example.com`, { walletAddress: uid() });
@@ -215,5 +218,18 @@ describe.skipIf(!emulatorUp)('NPCs without credits', { timeout: 60_000 }, () => 
     await expect.poll(notes, { timeout: 5_000 }).toEqual(['credits_out']);
     await set(`userCredits/${uid()}`, { balance: 20 });
     expect(await say()).toMatchObject({ reply: 'Stew.', source: 'ai' });
+  });
+
+  it('also keeps talking past a daily limit, without telling them to buy credits', async () => {
+    await warmUp();
+    await returnMeteredCredits();
+    await set(`creditTabs/${uid()}`, { left: 0 });
+    vi.stubEnv('CREDITS_DAILY_NEW_BUYER_CAP', '0');
+    h.hosted.length = 0;
+    expect(await say()).toMatchObject({ source: 'written' });
+    expect(h.hosted).toEqual([]);
+    await new Promise((r) => setTimeout(r, 300));
+    const notes = await db!.collection('notifications').where('recipientUid', '==', uid()).get();
+    expect(notes.size).toBe(0);
   });
 });

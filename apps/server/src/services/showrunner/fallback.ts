@@ -1,7 +1,7 @@
 /**
- * What a character says when the developer's credits have run out. Costs LOAR
- * nothing: first the small model on the developer's own GPU, then a line
- * written ahead, while there were credits.
+ * What a character says when the developer's credits have run out, or a daily
+ * credit limit is reached. Costs LOAR nothing: first the small model on the
+ * developer's own GPU, then a line written ahead, while there were credits.
  */
 import { createHash } from 'crypto';
 import { z } from 'zod';
@@ -160,10 +160,10 @@ async function ownGpuLine(opts: LineOptions): Promise<CharacterLine | null> {
  * the team wrote about the character in private.
  */
 export async function lineWithoutCredits(
-  opts: LineOptions & { team: boolean }
+  opts: LineOptions & { team: boolean; tell?: boolean }
 ): Promise<{ line: CharacterLine; source: LineSource } | null> {
-  const { team, ...rest } = opts;
-  void tellThem(opts.userId);
+  const { team, tell = true, ...rest } = opts;
+  if (tell) void tellThem(opts.userId);
   const [settings] = await npcSettingsOf([opts.characterId]);
   // The small model gives secrets away, and checking it takes the one that costs money.
   if (team && settings.offLimits.length === 0) {

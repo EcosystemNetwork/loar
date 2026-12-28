@@ -103,7 +103,7 @@ import {
   sandboxStoryPoints,
 } from '../../services/universe-api/sandbox';
 
-import { metered } from '../../services/credits';
+import { isOutOfCredits, metered } from '../../services/credits';
 import { NPC_CLOSED_MESSAGE, canUseNpcs } from '../../services/npc-access';
 import { isShowrunnerEnabled } from '../../services/platformConfig';
 import {
@@ -674,8 +674,13 @@ export const universeApiRouter = router({
           void prepareSpareLines(ask);
           return spoken;
         } catch (err) {
-          if (reasonOf(err) !== 'INSUFFICIENT_CREDITS') throw err;
-          const spare = await lineWithoutCredits({ ...ask, team: npc.team });
+          if (!isOutOfCredits(err)) throw err;
+          const spare = await lineWithoutCredits({
+            ...ask,
+            team: npc.team,
+            // A daily limit passes by itself: no need to tell them to buy more.
+            tell: reasonOf(err) === 'INSUFFICIENT_CREDITS',
+          });
           if (!spare) throw err;
           return voiced(spare.line, spare.source);
         }

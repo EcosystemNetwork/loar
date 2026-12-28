@@ -19,6 +19,7 @@ vi.mock('../services/provider-keys', async (original) => ({
 import { db } from '../lib/firebase';
 import {
   getPaidScope,
+  isOutOfCredits,
   metered,
   meterCost,
   returnMeteredCredits,
@@ -56,7 +57,11 @@ const rows = async () =>
 
 describe.skipIf(!emulatorUp)('credit meter', { timeout: 30_000 }, () => {
   beforeEach(() => {
+    vi.unstubAllEnvs();
     vi.stubEnv('CREDITS_ENABLED', 'true');
+    // Shared by every account in the emulator, so other tests would use it up.
+    vi.stubEnv('CREDITS_DAILY_FREE_CAP', '1000000000');
+    vi.stubEnv('CREDITS_DAILY_PLATFORM_CAP', '1000000000');
     uid = `meter-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   });
 
@@ -146,5 +151,51 @@ describe.skipIf(!emulatorUp)('credit meter', { timeout: 30_000 }, () => {
     await give(10);
     expect(await speak()).toBe(false);
     expect(await worth()).toBe(10);
+  });
+
+  const account = async () => (await db!.collection('userCredits').doc(uid).get()).data()!;
+
+  it('uses free credits before bought ones', async () => {
+    await db!.collection('userCredits').doc(uid).set({ balance: 10, paidBalance: 7 });
+    await line();
+    expect(await account()).toMatchObject({ balance: 5, paidBalance: 5, spendDayCredits: 5 });
+  });
+
+  it("leaves bought credits usable when today's free ones are gone", async () => {
+    vi.stubEnv('CREDITS_DAILY_FREE_CAP', '0');
+    await db!.collection('userCredits').doc(uid).set({ balance: 10, paidBalance: 7 });
+    await line();
+    expect(await account()).toMatchObject({ balance: 5, paidBalance: 2 });
+    uid = `${uid}-free`;
+    await give(10);
+    await expect(line()).rejects.toThrow(/free credits are all used up/);
+    expect(await worth()).toBe(10);
+  });
+
+  it("stops at the account's daily limit, after using up what it allows", async () => {
+    vi.stubEnv('CREDITS_DAILY_NEW_BUYER_CAP', '7');
+    await give(100);
+    let lines = 0;
+    let stopped: unknown;
+    while (lines < 60 && !stopped)
+      await line().then(
+        () => lines++,
+        (err) => (stopped = err)
+      );
+    expect(String(stopped)).toMatch(/Daily limit reached/);
+    expect(isOutOfCredits(stopped)).toBe(true);
+    expect(await balance()).toBe(93);
+    expect(await worth()).toBeCloseTo(100 - lines * LINE, 6);
+    expect(lines).toBeGreaterThanOrEqual(24); // 7 credits, less the last half
+  });
+
+  it('gives an account on hold nothing, not even what was put back', async () => {
+    await give(100);
+    await line();
+    await returnMeteredCredits();
+    await db!.collection('userCredits').doc(uid).update({ creditHold: true });
+    const held = await line().catch((err) => err);
+    expect(String(held)).toMatch(/on hold/);
+    expect(isOutOfCredits(held)).toBe(false);
   });
 });

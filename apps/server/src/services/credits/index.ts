@@ -8,7 +8,7 @@
 export * from './types';
 export { reserve, willCharge, isPaidReservationId, BYOK_RESERVATION_PREFIX } from './reserve';
 export { reconcile, cancel } from './reconcile';
-export { metered, meterCost, meteredUser, returnMeteredCredits } from './meter';
+export { isOutOfCredits, metered, meterCost, meteredUser, returnMeteredCredits } from './meter';
 export { withReservation } from './withReservation';
 export { getPaidScope, runInPaidScope, resumePaidScope, type PaidScope } from './scope';
 export * from './funds';

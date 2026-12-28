@@ -140,7 +140,7 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
       const text = messages[1].content.map((p: { text?: string }) => p.text ?? '').join('\n');
       h.calls.push({ step, text, system, thinks: chat_template_kwargs?.enable_thinking !== false });
       const next = h.replies[step]?.shift();
-      if (next === undefined) return new Response('overloaded', { status: 503 });
+      if (next === undefined) return new Response('no answer', { status: 500 });
       const content = JSON.stringify(typeof next === 'function' ? next(text) : next);
       return Response.json({ choices: [{ message: { content }, finish_reason: 'stop' }] });
     });
