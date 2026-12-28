@@ -308,6 +308,14 @@ namespace Loar.Universe
         public Task<NpcPlayer> RememberPlayerAsync(string characterId, string playerId, NpcRememberInput input, CancellationToken ct = default) =>
             _c.JsonAsync<NpcPlayer>(new HttpMethod("PATCH"), PlayerPath(characterId, playerId), input, ct: ct);
 
+        /// <summary>Give a player a quest without a conversation. Safe to repeat.</summary>
+        public Task<NpcPlayer> StartQuestAsync(string characterId, string playerId, NpcStartQuestInput input, CancellationToken ct = default) =>
+            _c.JsonAsync<NpcPlayer>(HttpMethod.Post, PlayerPath(characterId, playerId) + "/quests", input, ct: ct);
+
+        /// <summary>Report how far a player is with a quest. Progress holds totals, one for each objective.</summary>
+        public Task<QuestReport> ReportQuestAsync(string characterId, string playerId, string questId, NpcReportQuestInput input, CancellationToken ct = default) =>
+            _c.JsonAsync<QuestReport>(new HttpMethod("PATCH"), PlayerPath(characterId, playerId) + "/quests/" + Seg(questId), input, ct: ct);
+
         /// <summary>Delete what a character remembers about a player.</summary>
         public Task ForgetPlayerAsync(string characterId, string playerId, CancellationToken ct = default) =>
             _c.JsonAsync<object>(HttpMethod.Delete, PlayerPath(characterId, playerId), ct: ct);

@@ -83,7 +83,7 @@ function ConnectGame({ universeId, character }: { universeId: string; character:
       <p className="text-xs text-muted-foreground">
         Without an assistant, follow{' '}
         <a href={DOCS} target="_blank" rel="noreferrer" className="text-violet-500 underline">
-          the guide for web, Unity and Godot
+          the guide for web, Unity, Unreal and Godot
         </a>
         . Developers outside your team also need access to your universe.
       </p>

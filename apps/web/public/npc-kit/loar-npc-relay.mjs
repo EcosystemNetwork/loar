@@ -27,7 +27,16 @@
  *     onLine: async ({ player, action }) => {
  *       if (action?.name === 'give_item') await addToInventory(player, action.args);
  *     },
+ *     // Quests they can hand out in conversation, once `context` returns a player.
+ *     quests: { ent_a: [{ id: 'lute', title: 'The Missing Lute', summary: '…',
+ *                         objectives: [{ description: 'Find the lute' }] }] },
  *   });
+ *
+ * When a player gets somewhere, tell LOAR from your server, never from the game:
+ *
+ *   const { quest, justEnded } = await relay.reportQuest({
+ *     player: player.id, characterId: 'ent_a', questId: 'lute', progress: [1] });
+ *   if (justEnded && quest.status === 'done') await payReward(player, quest);
  */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -48,6 +57,7 @@ const MAX_HISTORY = 20;
  * @param {{modelId: string, voiceId: string}} [options.voice] default: the voice picked on LOAR
  * @param {string} [options.listenWith] speech-to-text model; default: the fastest your LOAR account can use
  * @param {object[] | Record<string, object[]>} [options.actions] what characters can do, for all of them or by id
+ * @param {object[] | Record<string, object[]>} [options.quests] quests to hand out, for all of them or by id (up to 5 each)
  * @param {number} [options.suggestions] also suggest 1 to 4 things the player could say
  * @param {string} [options.language] default for players whose game sends none
  * @param {boolean} [options.speak] return audio too; default true
@@ -57,7 +67,7 @@ const MAX_HISTORY = 20;
  * @param {(request: Request) => Promise<null | {player?: string, storyPoint?: string, situation?: string}>} [options.context]
  * @param {string} [options.baseUrl]
  * @param {typeof fetch} [options.fetch]
- * @returns {(request: Request, ip?: string) => Promise<Response>}
+ * @returns {((request: Request, ip?: string) => Promise<Response>) & {reportQuest: Function}}
  */
 export function createRelay(options) {
   const {
@@ -68,6 +78,7 @@ export function createRelay(options) {
     voice,
     listenWith,
     actions,
+    quests,
     suggestions,
     language,
     onLine,
@@ -136,7 +147,7 @@ export function createRelay(options) {
     }
   }
 
-  return async function relay(request, ip = 'unknown') {
+  async function relay(request, ip = 'unknown') {
     const { pathname, searchParams } = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
@@ -208,6 +219,11 @@ export function createRelay(options) {
           // could read another player's relationship.
           playerId: ctx.player === undefined ? undefined : String(ctx.player).slice(0, 128),
           actions: ctx.actions ?? (Array.isArray(actions) ? actions : actions?.[characterId]),
+          // Only a player LOAR can remember can take a quest.
+          quests:
+            ctx.player === undefined
+              ? undefined
+              : (ctx.quests ?? (Array.isArray(quests) ? quests : quests?.[characterId])),
           suggestions,
           language: ctx.language ?? spokenIn(body.language) ?? language,
         }),
@@ -230,6 +246,7 @@ export function createRelay(options) {
       action: line.action ?? null,
       suggestions: line.suggestions ?? [],
       trust: line.trust ?? null,
+      quest: line.quest ?? null,
     };
     if (onLine) {
       try {
@@ -241,7 +258,29 @@ export function createRelay(options) {
       }
     }
     return json(200, { ...answer, audio: line.audio ?? null });
+  }
+
+  /**
+   * How far a player is with a quest, for your server to call. `progress` is how
+   * many of each objective are done in all. Resolves with `{ quest, justEnded, trust }`.
+   */
+  relay.reportQuest = async ({ player, characterId, questId, progress, failed }) => {
+    const id = encodeURIComponent(String(player).slice(0, 128));
+    const res = await fetchImpl(
+      `${base}/characters/${encodeURIComponent(characterId)}/players/${id}/quests/${encodeURIComponent(questId)}`,
+      {
+        method: 'PATCH',
+        headers: { ...auth, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ progress, failed }),
+        signal: AbortSignal.timeout(30_000),
+      }
+    );
+    if (!res.ok) {
+      throw new Error(`LOAR answered ${res.status}: ${(await res.text()).slice(0, 500)}`);
+    }
+    return res.json();
   };
+  return relay;
 }
 
 /** A language name or code the player's game sent, if it looks like one. */

@@ -8,6 +8,7 @@ import {
   NpcScene,
   NpcStatus,
   QuestList,
+  QuestReport,
   StoryPoint,
 } from './universe-api.openapi';
 
@@ -67,6 +68,25 @@ it('answers in the documented shapes', async () => {
   expect(NpcPlayer.strict().parse(await player.json()).playerId).toBe('p/1');
   const forgotten = await universeApiRoutes.request(`${ember}/players/p1`, { method: 'DELETE' });
   expect(await forgotten.json()).toEqual({ playerId: 'p1', deleted: true });
+});
+
+it('gives and tracks quests in the documented shapes', async () => {
+  const quest = { id: 'q1', title: 'T', summary: 'S', objectives: [{ description: 'Go' }] };
+  const body = { message: 'Yes', playerId: 'p1', quests: [quest] };
+  const reply = await (await post(`${ember}/dialogue`, body)).json();
+  expect(NpcReply.strict().parse(reply).quest).toMatchObject({ id: 'q1', status: 'active' });
+  const player = await post(`${ember}/players/p1/quests`, { quest });
+  expect(NpcPlayer.strict().parse(await player.json()).quests).toHaveLength(1);
+  const report = (change: object) =>
+    universeApiRoutes.request(`${ember}/players/p1/quests/q%2F1`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...change, questId: 'other' }),
+    });
+  const done = QuestReport.strict().parse(await (await report({ progress: [1] })).json());
+  expect(done).toMatchObject({ justEnded: true, quest: { id: 'q/1', status: 'done' } });
+  expect((await report({ progress: [-1] })).status).toBe(400);
+  expect((await post(`${ember}/dialogue`, { ...body, playerId: undefined })).status).toBe(400);
 });
 
 it('takes the character from the path, not the body', async () => {

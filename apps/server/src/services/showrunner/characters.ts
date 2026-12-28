@@ -6,6 +6,14 @@ import { knownParts, placeCharacter, type CharacterView } from './knowledge';
 import { MOODS, MOOD_SHAPE } from './moods';
 import { directionFor, npcSettingsOf } from './npcs';
 import { toParts } from './parts';
+import {
+  describeLog,
+  describeOffer,
+  isFull,
+  OBJECTIVE_TYPES,
+  type PlayerQuest,
+  type QuestInput,
+} from './questlog';
 import { givesAway, guardedViewOf, safeLine } from './secrets';
 import { memoryOf, recallPlayer, rememberPlayer, type PlayerKey } from './players';
 
@@ -51,6 +59,7 @@ const replySchema = z.object({
   suggestions: z.array(text(200)).catch([]),
   remember: z.array(text(200)).catch([]),
   trust: z.coerce.number().catch(0),
+  quest: z.string().nullable().catch(null),
 });
 
 /** The model's choice, if it is one the game offered, filled in as asked. */
@@ -80,6 +89,8 @@ export interface CharacterLine {
   suggestions: string[];
   /** 0 to 100, when the visitor is a known player. */
   trust: number | null;
+  /** The quest the visitor has just taken on, or null. */
+  quest: PlayerQuest | null;
 }
 
 export async function talkTo(opts: {
@@ -98,6 +109,8 @@ export async function talkTo(opts: {
   suggestions?: number;
   /** Whom to remember. Leave out for a visitor who is always a stranger. */
   player?: PlayerKey;
+  /** Quests the character may hand out. Only a known player can take one. */
+  quests?: QuestInput[];
 }): Promise<CharacterLine> {
   const { character, point } = placeCharacter(opts);
   const name = character.title;
@@ -119,6 +132,7 @@ export async function talkTo(opts: {
       action: null,
       suggestions: [],
       trust: memory?.trust ?? null,
+      quest: null,
     };
   }
 
@@ -143,6 +157,23 @@ export async function talkTo(opts: {
     shape.push(`"remember": string[]`, `"trust": number`);
   }
 
+  const log = memory?.quests ?? [];
+  if (log.length > 0) {
+    rules.push(
+      `VISITOR'S QUESTS says how far the visitor is with what ${name} asked of them. It is always right: if the visitor claims more, they are mistaken or lying.`
+    );
+  }
+  const offers =
+    memory && !isFull(log)
+      ? (opts.quests ?? []).filter((q) => !log.some((taken) => taken.id === q.id))
+      : [];
+  if (offers.length > 0) {
+    rules.push(
+      `${name} has QUESTS TO OFFER. Bring one up when it fits the conversation, one at a time, and say what needs doing. "quest" is the id in brackets of a quest the visitor clearly agrees to do in their last message. Otherwise it is null, also when you are only offering it. Never say an id.`
+    );
+    shape.push(`"quest": string | null`);
+  }
+
   const view = await guardedViewOf(opts, settings);
   const answer = await askJson({
     schema: replySchema,
@@ -156,6 +187,8 @@ JSON shape: {${shape.join(', ')}}`,
       ...knownParts(view),
       ...situationPart(opts.situation),
       ...(memory ? [memoryOf(name, memory)] : []),
+      ...(log.length > 0 ? toParts("VISITOR'S QUESTS", describeLog(log)) : []),
+      ...(offers.length > 0 ? toParts('QUESTS TO OFFER', offers.map(describeOffer)) : []),
       ...(actions.length > 0 ? toParts('ACTIONS', actions.map(describeAction)) : []),
       ...toParts('CONVERSATION', [
         ...opts.history.map((t) => `${t.who === 'visitor' ? 'Visitor' : name}: ${t.text}`),
@@ -200,13 +233,18 @@ JSON shape: {${shape.join(', ')}}`,
       action: null,
       suggestions: [],
       trust: player?.trust ?? memory?.trust ?? null,
+      quest: null,
     };
   }
+  // Nobody has agreed to anything before the visitor has spoken.
+  const wanted = answer.quest?.replace(/[[\]]/g, '').trim();
+  const taken = opts.message ? offers.find((q) => q.id === wanted) : undefined;
   const after = opts.player
     ? await remember(opts.player, {
         facts: facts.filter((_, i) => !leaks.has(factsAt + i)),
         trustChange: Math.max(-10, Math.min(10, Math.round(answer.trust))),
         lines: 1,
+        quest: taken,
       })
     : null;
   return {
@@ -216,6 +254,8 @@ JSON shape: {${shape.join(', ')}}`,
     action: invented.some((_, i) => leaks.has(inventedAt + i)) ? null : action,
     suggestions: ideas.filter((_, i) => !leaks.has(i + 1)),
     trust: after?.trust ?? memory?.trust ?? null,
+    // From what was stored, so the game never starts a quest that wasn't.
+    quest: (taken && after?.quests.find((q) => q.id === taken.id)) ?? null,
   };
 }
 
@@ -239,8 +279,6 @@ async function remember(player: PlayerKey, change: Parameters<typeof rememberPla
 }
 
 // ── Quests ─────────────────────────────────────────────────────────────
-
-export const OBJECTIVE_TYPES = ['talk', 'go', 'find', 'deliver', 'defeat', 'other'] as const;
 
 const questsSchema = z.object({
   quests: z.array(

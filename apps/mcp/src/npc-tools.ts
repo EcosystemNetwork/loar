@@ -54,7 +54,7 @@ const list: ToolDefinition = {
 const setup: ToolDefinition = {
   name: 'loar_npc_setup',
   description:
-    'Put a LOAR character in a game as a talking NPC. Says whether the user may use the character and what is still missing, and returns its 3D model, voice, story points, and the files and steps to connect it for web (three.js and others), Unity, Godot, or another engine.',
+    'Put a LOAR character in a game as a talking NPC. Says whether the user may use the character and what is still missing, and returns its 3D model, voice, story points, and the files and steps to connect it for web (three.js and others), Unity, Unreal, Godot, or another engine.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -63,7 +63,7 @@ const setup: ToolDefinition = {
       engine: {
         type: 'string',
         description: 'The game engine (default web)',
-        enum: ['web', 'unity', 'godot', 'other'],
+        enum: ['web', 'unity', 'unreal', 'godot', 'other'],
       },
     },
     required: ['universeId', 'characterId'],
@@ -83,7 +83,8 @@ const setup: ToolDefinition = {
     const engine = args.engine ?? 'web';
     const connect: Record<string, string> = {
       web: `Copy ${KIT}/loar-npc.js into the game. const npc = new LoarNpc({ relay: RELAY_URL, characterId: '${status.character.id}' }); await npc.greet() when the player walks up, and await npc.say(playerText) after that; both return { reply, mood } and plays the voice. For three.js: const mouth = mouthOf(model), then each frame after mixer.update() call mouth(npc.level()). Pass \`output\` (an AudioNode) to place the sound in the world. ${KIT}/example.html is a complete page.`,
-      unity: `Copy ${KIT}/LoarNpc.cs into Assets. Add it to the character with an AudioSource (spatial blend 1 for 3D sound), set relayUrl and characterId (${status.character.id}), and pick a mouth blend shape or jaw bone. Call Greet() when the player walks up and Say(playerText) from the dialogue UI and connect OnLine to subtitles and OnMood to the Animator. Import the GLB with glTFast.`,
+      unity: `Copy ${KIT}/LoarNpc.cs into Assets. Add it to the character with an AudioSource (spatial blend 1 for 3D sound), set relayUrl and characterId (${status.character.id}), and pick a mouth blend shape or jaw bone. Call Greet() when the player walks up and Say(playerText) from the dialogue UI and connect OnLine to subtitles and OnMood to the Animator. For the microphone, call StartListening() and StopListening() from a push-to-talk key. Import the GLB with glTFast.`,
+      unreal: `Unzip ${KIT}/LoarNpc-unreal.zip into the project's Plugins folder (Unreal Engine 5, C++ tools installed) and rebuild. Add the Loar Npc component to the character, set RelayUrl, CharacterId (${status.character.id}), an Attenuation for 3D sound and the MouthMorphTarget. Call Greet when the player walks up and Say from the dialogue UI, in Blueprint or C++, and bind OnLine to subtitles and OnMood to the Animation Blueprint. A character with a jaw bone and no morph target can read GetMouthOpen there. SayRecording takes a WAV of the player's voice. Import the GLB with Interchange.`,
       godot: `Copy ${KIT}/loar_npc.gd into the project (Godot 4). Add it as a node under the character with an AudioStreamPlayer3D, set relay_url, character_id (${status.character.id}) and voice_player, and a mouth blend shape. Call greet() when the player walks up and say(text) from the dialogue UI, and connect the line, mood_changed, action and failed signals.`,
       other: `POST RELAY_URL/talk with {"characterId":"${status.character.id}","message":"…","history":[{"who":"visitor","text":"…"},{"who":"character","text":"…"}]}. The answer is {"reply","mood","action","suggestions","trust","audio":{"contentType","base64"}|null}. Send "greet":true instead of a message to have them speak first. Play the MP3 from the character's position and open the mouth with its loudness.`,
     };
@@ -101,6 +102,7 @@ const setup: ToolDefinition = {
         connect[engine as string] ?? connect.other,
         "To let the character act, pass `actions` to createRelay (what they can do in the game), and carry out `action` when an answer has one. Grant anything valuable in the relay's `onLine` on the server, never in the game client.",
         "For memory between sessions, return a `player` id from the relay's `context`. Use an id of your own, not a name or email.",
+        "For quests, generate them with loar_npc_quests, have the user review them, give each an `id`, and pass them as `quests` to createRelay. A player takes one by agreeing to it in conversation, and the answer's `quest` says so. Report progress with `relay.reportQuest` from the game's server, never from the game client. It needs the `player` id.",
         'For lines that play all the time, generate them once with loar_npc_barks and loar_npc_scene and ship them with the game.',
         'Try a few lines with loar_npc_talk before shipping, especially about later events.',
       ],

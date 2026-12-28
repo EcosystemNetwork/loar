@@ -165,7 +165,15 @@ export { listBranches, nextScene } from './branches';
 export { loadCanon, storyPoints, type Canon } from './canon';
 export { barksFrom, sceneBetween } from './ambient';
 export { questsFrom, talkTo, type CharacterLine } from './characters';
-export { forgetPlayer, recallPlayer, rememberPlayer, type PlayerKey } from './players';
+export {
+  forgetPlayer,
+  recallPlayer,
+  rememberPlayer,
+  reportQuest,
+  startQuest,
+  type PlayerKey,
+} from './players';
+export { questIdSchema, questInput, type QuestInput } from './questlog';
 export { countNpcCall, npcUsageOf } from './usage';
 export { npcSettingsInput, npcSettingsOf, saveNpcSettings, type NpcSettings } from './npcs';
 export { useQuota } from './quota';
