@@ -111,11 +111,12 @@ Admin-only per-provider cost attribution with gross-margin gauges, daily platfor
 
 Finds plot holes in a universe's canon, writes episode scripts, and checks finished shots, inside Script to Episode. Also lets viewers branch the story at `/story/:universeId`. Talking to characters, and NPC dialogue and quests through the [Universe API](universe-api.md#npc-dialogue-and-quests), are open only to the accounts in `NPC_ALLOWED_EMAILS`. Runs on Nebius Token Factory with the platform's key. Off by default: set the key, then turn on "AI showrunner" at `/admin/ops`. Turning it off stops every call to Nebius within about 60 seconds; Script to Episode keeps working without it.
 
-| Variable             | App    | Description                                                                                           |
-| -------------------- | ------ | ----------------------------------------------------------------------------------------------------- |
-| `NEBIUS_API_KEY`     | server | Nebius Token Factory API key. The admin switch does nothing without it.                               |
-| `NIMBLE_API_KEY`     | server | [Nimble](https://online.nimbleway.com) key for NPCs that may search the web. Without it none can.     |
-| `NPC_ALLOWED_EMAILS` | server | Comma-separated sign-in emails that may use NPCs. An API key counts as its owner. Unset means nobody. |
+| Variable             | App    | Description                                                                                                                                                                                                   |
+| -------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEBIUS_API_KEY`     | server | Nebius Token Factory API key. The admin switch does nothing without it.                                                                                                                                       |
+| `NIMBLE_API_KEY`     | server | [Nimble](https://online.nimbleway.com) key for NPCs that may search the web. Without it none can.                                                                                                             |
+| `NPC_ALLOWED_EMAILS` | server | Comma-separated sign-in emails that may use NPCs. An API key counts as its owner. Unset means nobody.                                                                                                         |
+| `NPC_LINES_PER_HOUR` | server | Lines of dialogue one developer account gets an hour, all its players together (default 300). Each player gets at most 120. LOAR pays for every line, so check the daily Nebius cost cap before you raise it. |
 
 ### VLM Subsystem (Optional)
 

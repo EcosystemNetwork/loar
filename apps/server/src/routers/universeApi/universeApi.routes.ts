@@ -111,6 +111,7 @@ import {
   forgetPlayer,
   isStockVoice,
   loadCanon,
+  canonForGames,
   npcSettingsOf,
   questsFrom,
   recallPlayer,
@@ -327,7 +328,7 @@ function npcCharacter(canon: Awaited<ReturnType<typeof loadCanon>>, characterId:
 /** Canon for an NPC call, once the caller may use every character in it. */
 async function npcCanon(id: string, characterIds: string[], user: Caller) {
   const r = await resolveUniverseAccess(id, user);
-  const canon = await loadCanon(r.id);
+  const canon = await canonForGames(r.id);
   characterIds.forEach((c) => npcCharacter(canon, c));
   const enabled = (await npcSettingsOf(characterIds)).every((s) => s.enabled);
   const [blocker] = await npcBlockers(r, user, enabled);
@@ -608,6 +609,7 @@ export const universeApiRouter = router({
           };
         }
         const npc = await npcCanon(input.universeId, [input.characterId], asCaller(ctx.user));
+        if (input.playerId) await useQuota(`${ctx.user.uid}:${input.playerId}`, 'npcPlayer');
         await useQuota(ctx.user.uid, 'npc');
         const line = await talkTo({
           canon: npc.canon,

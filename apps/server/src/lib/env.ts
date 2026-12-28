@@ -71,6 +71,8 @@ const envSchema = z.object({
   NIMBLE_API_KEY: z.string().optional(),
   /** Comma-separated emails that may use NPCs. Unset = nobody. */
   NPC_ALLOWED_EMAILS: z.string().optional(),
+  /** Lines of NPC dialogue one developer account gets an hour, all its players together. */
+  NPC_LINES_PER_HOUR: z.string().optional(),
   TRIPO_API_KEY: z.string().optional(),
   DEEPGRAM_API_KEY: z.string().optional(),
   CARTESIA_API_KEY: z.string().optional(),

@@ -174,7 +174,7 @@ Errors come back as `{"error":{"code":"FORBIDDEN","reason":"MISSING_SCOPE","mess
 | `TOO_MANY_QUESTS`        | 409    | This player already has 10 unfinished quests from this character.                                       |
 | `TERMS_NOT_ACCEPTED`     | 403    | Accept the current usage terms first.                                                                   |
 
-Each key gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE).
+Each address gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE). Calls about characters (`/characters/…`, `/npcs`, `/scenes`, `/hear`) don't count towards that: your server may send 1,200 of them a minute, because it speaks for all of your players.
 
 Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `production`, `entity`, `storyPoints`, `npcs`, `npcStatus`, `npcDialogue`, `npcQuests`, `npcBarks`, `npcScene`, `npcHear`, `npcPlayer`, `npcRemember`, `npcForget`, `npcStartQuest`, `npcReportQuest`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
 
@@ -427,7 +427,7 @@ Generate both once, read them, and ship them with your game. Playing them again 
 
 ### Limits
 
-The first call for a character at a story point is the slowest, and quests can take minutes. Generate quests ahead of play and review them before you ship. Limits are 300 lines of dialogue, 40 quest calls, and 40 barks and scenes together an hour per account, on top of the 20 writes a minute per key. Call from your own server: never put the key in a game.
+The first call for a character at a story point is the slowest, and quests can take minutes. Generate quests ahead of play and review them before you ship. Limits are 300 lines of dialogue, 40 quest calls, and 40 barks and scenes together an hour per account. With `playerId`, each player gets at most 120 lines an hour, so one of them can't use up everyone's. A `503` with `Retry-After` means the model is overloaded for the moment: try again after that many seconds. Edits to the wiki reach characters within 30 seconds. Call from your own server: never put the key in a game.
 
 ### Setting up your own characters
 
