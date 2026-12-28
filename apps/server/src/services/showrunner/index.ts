@@ -164,6 +164,7 @@ JSON shape: {"score": number, "problems": string[], "revisedPrompt": string}`,
 export { listBranches, nextScene } from './branches';
 export { loadCanon, storyPoints, type Canon } from './canon';
 export { barksFrom, sceneBetween } from './ambient';
+export { compareLine } from './compare';
 export { questsFrom, talkTo, type CharacterLine } from './characters';
 export { forgetPlayer, recallPlayer, rememberPlayer, type PlayerKey } from './players';
 export { countNpcCall, npcUsageOf } from './usage';

@@ -67,6 +67,27 @@ Not yet run on a real card. Not on Macs, and not in the LOAR GPU desktop app's
 setup yet: use the CLI. ComfyUI is not needed for storyboards alone: without it,
 `loar gpu start` takes storyboards only.
 
+## Game characters
+
+Hear how your characters would do in a game that runs its AI on the player's own
+computer. LOAR sends the same line to its hosted model and to a small one on your
+card (Qwen 3.5 4B in llama.cpp, the versions LLM for Unity 3.0.3 uses), and shows
+both answers.
+
+1. In LOAR GPU, press **Add game characters**. With the CLI, run
+   `loar gpu text install`. Either downloads 2.8 GB to `~/.loar/text` (set
+   `LOAR_TEXT_DIR` to move it) and asks for a test line. It needs a card with 6 GB
+   or more, on 64-bit Windows or Linux.
+2. With the CLI, restart `loar gpu start`.
+3. Ask an assistant connected to LOAR's MCP server to use `loar_npc_compare` on a
+   character from a universe your team runs.
+
+What the character knows is worked out on LOAR's server, with off-limits topics
+taken out, before either model sees it. The small model runs only while it
+answers, only for you, and never on a shared GPU. It listens on this computer only.
+
+Not yet run on a real card.
+
 ## How it works
 
 ```

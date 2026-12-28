@@ -11,6 +11,7 @@ import { isUniverseCollaborator } from '../../lib/universe-admin';
 import { NPC_CLOSED_MESSAGE, canUseNpcs } from '../../services/npc-access';
 import { isShowrunnerEnabled } from '../../services/platformConfig';
 import {
+  compareLine,
   findPlotHoles,
   getStoryMemory,
   isStockVoice,
@@ -31,6 +32,7 @@ import {
   writeEpisode,
 } from '../../services/showrunner';
 import { listCharacters } from '../../services/showrunner/directory';
+import { withTrpcErrors } from '../../services/gpu-agent';
 import { assertMayGenerate, loadGenRules } from '../../services/universe-gen-rules';
 
 const universeInput = z.object({ universeId: z.string().min(1).max(200) });
@@ -63,6 +65,10 @@ const paidProcedure = showrunnerProcedure.use(async (opts) => {
 });
 
 const id = z.string().min(1).max(200);
+const history = z
+  .array(z.object({ who: z.enum(['visitor', 'character']), text: z.string().max(1_500) }))
+  .max(30)
+  .default([]);
 
 /** NPCs are open to a few accounts only. Branching a story is not an NPC feature. */
 const requireNpcAccess = t.middleware(async ({ ctx, next }) => {
@@ -174,10 +180,7 @@ export const showrunnerRouter = router({
         /** A story point id from `cast`. Defaults to the latest. */
         at: id.optional(),
         message: z.string().trim().min(1).max(1_000),
-        history: z
-          .array(z.object({ who: z.enum(['visitor', 'character']), text: z.string().max(1_500) }))
-          .max(30)
-          .default([]),
+        history,
       })
     )
     .mutation(async ({ input, ctx }) => {
@@ -187,6 +190,53 @@ export const showrunnerRouter = router({
         canon: await loadCanon(input.universeId),
         userId: ctx.user.uid,
       });
+    }),
+
+  /**
+   * One line from our model and from a small one on the caller's own GPU, to see
+   * whether a game could run the character on the player's computer. Team only:
+   * it shows what each model said before the secrets check.
+   */
+  compareLocal: teamProcedure
+    .input(
+      z.object({
+        characterId: id,
+        at: id.optional(),
+        message: z.string().trim().min(1).max(1_000),
+        history,
+        /** The small model's own conversation so far. Defaults to `history`. */
+        localHistory: history.optional(),
+        situation: z.string().trim().max(1_000).optional(),
+        actions: z
+          .array(
+            z.object({
+              name: z.string().min(1).max(60),
+              description: z.string().min(1).max(300),
+              args: z
+                .array(
+                  z.object({
+                    name: z.string().min(1).max(60),
+                    description: z.string().max(300).optional(),
+                    options: z.array(z.string().min(1).max(100)).min(1).max(50).optional(),
+                  })
+                )
+                .max(5)
+                .optional(),
+            })
+          )
+          .max(20)
+          .optional(),
+      })
+    )
+    .mutation(async ({ input, ctx }) => {
+      await useQuota(ctx.user.uid, 'talk');
+      return withTrpcErrors(async () =>
+        compareLine({
+          ...input,
+          canon: await loadCanon(input.universeId),
+          userId: ctx.user.uid,
+        })
+      );
     }),
 
   /** Give a character a stock voice. Cloned voices aren't offered: they belong to people. */

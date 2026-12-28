@@ -10,9 +10,10 @@
  */
 import { buildGraph as buildWanGraph, FAST_WORKFLOW, type JobParams } from './gpu-workflows.js';
 import type { StoryboardParams } from './gpu-blender.js';
+import type { TextParams } from './gpu-text.js';
 import type { VoiceEngine, VoiceParams } from './gpu-voice.js';
 
-export type ModelKind = 'image' | 'video' | 'music' | 'voice' | 'storyboard';
+export type ModelKind = 'image' | 'video' | 'music' | 'voice' | 'storyboard' | 'text';
 export type ModelFolder = 'diffusion_models' | 'text_encoders' | 'vae' | 'loras' | 'upscale_models';
 
 export interface ModelFile {
@@ -39,11 +40,11 @@ export interface GpuModel {
   /** ComfyUI nodes the graph needs beyond the loaders. */
   nodes: string[];
   /**
-   * Runs outside ComfyUI in its own Python (gpu-voice.ts, gpu-blender.ts), so
-   * `files` and `nodes` are empty: `loar gpu voice|blender install` fetches it.
+   * Runs outside ComfyUI (gpu-voice.ts, gpu-blender.ts, gpu-text.ts), so
+   * `files` and `nodes` are empty: `loar gpu voice|blender|text install` fetches it.
    * Own GPU only.
    */
-  engine?: VoiceEngine | 'blender';
+  engine?: VoiceEngine | 'blender' | 'llama';
 }
 
 const HF = 'https://huggingface.co/Comfy-Org';
@@ -292,6 +293,20 @@ export const MODELS = [
     nodes: [],
     files: [],
   },
+  {
+    id: 'qwen3.5-4b-q4',
+    label: 'Qwen 3.5 4B',
+    kind: 'text',
+    blurb: "Speaks as a character the way a game could on the player's own computer.",
+    licence: 'apache-2.0',
+    minVramGb: 6,
+    // Not yet run on a real card. Installing it has the model say a line, and a
+    // machine reports it only after that works.
+    tested: false,
+    engine: 'llama',
+    nodes: [],
+    files: [],
+  },
 ] as const satisfies readonly GpuModel[];
 
 export type ModelId = (typeof MODELS)[number]['id'];
@@ -305,6 +320,7 @@ export const OUTPUT = {
   voice: { ext: '.mp3', mime: 'audio/mpeg' },
   /** The contact sheet. Panels go up one by one before it. */
   storyboard: { ext: '.png', mime: 'image/png' },
+  text: { ext: '.json', mime: 'application/json' },
 } as const satisfies Record<ModelKind, { ext: string; mime: string }>;
 
 /** Older Wan ids are all video. */
@@ -357,7 +373,13 @@ export interface MusicParams {
   bpm: number;
   seed: number;
 }
-export type ModelParams = ImageParams | JobParams | MusicParams | VoiceParams | StoryboardParams;
+export type ModelParams =
+  | ImageParams
+  | JobParams
+  | MusicParams
+  | VoiceParams
+  | StoryboardParams
+  | TextParams;
 
 const int = (name: string, v: unknown, min: number, max: number): number => {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) {

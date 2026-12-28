@@ -16,6 +16,8 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { connectGpu, startGpu, type GpuConfig } from '../../cli/src/gpu';
+import { textReady, TEXT_BYTES } from '../../cli/src/gpu-text';
+import { addCharacters, canPlayCharacters } from './characters';
 import { clearOutput, speedTest, startComfy, type SpeedTest } from './comfy';
 import { estimate } from './earnings';
 import { GpuGate } from './gpu-gate';
@@ -110,7 +112,8 @@ let machine: Machine | null = null;
 let verdict: Verdict | null = null;
 let installed = false;
 let account: GpuConfig | null = null;
-let busy: { kind: 'setup' | 'test' | 'connect'; stop: AbortController } | null = null;
+let busy: { kind: 'setup' | 'test' | 'connect' | 'characters'; stop: AbortController } | null =
+  null;
 let progress: Progress | null = null;
 let connectLines: string[] = [];
 let problem: string | null = null;
@@ -150,6 +153,7 @@ const view = () => ({
   settings,
   plan: verdict?.ok ? planFor(verdict, settings.skip) : [],
   runtimeBytes: RUNTIME_BYTES,
+  characters: canPlayCharacters(machine) ? { ready: textReady(), bytes: TEXT_BYTES } : null,
   estimate: settings.speed
     ? estimate(settings.speed.seconds, settings.speed.watts, settings.usdPerKwh)
     : null,
@@ -275,6 +279,18 @@ const actions: Record<string, (value: unknown) => unknown> = {
         const seconds = settings.speed?.seconds ?? 150;
         const stages = [{ id: 'test', label: 'Rendering a test clip', seconds }];
         await runTest(signal, new Plan(stages, show));
+      } finally {
+        if (!quitting) await worker.setAccount(was);
+      }
+    }),
+  /** Also repairs an install. The worker restarts after, and then offers it. */
+  characters: () =>
+    task('characters', async (signal) => {
+      if (!canPlayCharacters(machine)) throw new Error('This needs an NVIDIA graphics card.');
+      const was = account;
+      await worker.setAccount(null);
+      try {
+        await addCharacters({ signal, onProgress: show, log: (line) => log.push(line) });
       } finally {
         if (!quitting) await worker.setAccount(was);
       }

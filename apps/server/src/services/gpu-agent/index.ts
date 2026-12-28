@@ -22,6 +22,8 @@ import {
   LOCAL_MODELS,
   sharedModel,
   type SharedOrder,
+  type TextAnswer,
+  type TextJobParams,
 } from './models';
 import {
   createGpuStore,
@@ -325,16 +327,16 @@ export async function runGpuGenerationInline(
 }
 
 /**
- * Run one image or voice job on the caller's own GPU and wait for the file.
- * Free: nothing is held or charged. Throws GpuAgentError when no machine of
- * theirs can run `workflow`, or when the job fails or takes too long.
+ * Run one job on the caller's own GPU and wait for it. Free: nothing is held or
+ * charged. Throws GpuAgentError when no machine of theirs can run `workflow`,
+ * or when the job fails or takes too long.
  */
-export async function runOwnGpuJob(
+async function runOwnJob(
   ownerUid: string,
   workflow: GpuWorkflow,
   params: AnyJobParams,
   opts: { imageUrl?: string; timeoutMs?: number } = {}
-): Promise<{ id: string; url: string }> {
+): Promise<{ id: string; job: FirebaseFirestore.DocumentData }> {
   const refusal = await ownGpuRefusal(ownerUid, workflow);
   if (refusal) throw new GpuAgentError(409, refusal);
   const { randomUUID } = await import('node:crypto');
@@ -350,13 +352,33 @@ export async function runOwnGpuJob(
   while (Date.now() < giveUpAt) {
     await new Promise((r) => setTimeout(r, 1_500));
     const job = await gpuStore().getJob(id);
-    if (job?.status === 'completed' && job.resultUrl) return { id, url: job.resultUrl };
+    if (job?.status === 'completed') return { id, job };
     if (!job || job.status === 'failed' || job.status === 'cancelled') {
       throw new GpuAgentError(409, job?.error ?? 'Your GPU job was cancelled.');
     }
   }
   await gpuStore().abandonJob(id, 'Your GPU did not finish this in time.');
   throw new GpuAgentError(409, 'Your GPU did not finish this in time.');
+}
+
+/** An image or voice job; resolves with its file. */
+export async function runOwnGpuJob(
+  ...args: Parameters<typeof runOwnJob>
+): Promise<{ id: string; url: string }> {
+  const { id, job } = await runOwnJob(...args);
+  return { id, url: job.resultUrl };
+}
+
+export const TEXT_WORKFLOW = 'qwen3.5-4b-q4' satisfies GpuWorkflow;
+
+/** Have the small language model on the caller's own GPU answer. */
+export async function runOwnGpuText(
+  ownerUid: string,
+  requests: TextJobParams['requests'],
+  timeoutMs = 4 * 60_000
+): Promise<TextAnswer[]> {
+  const { job } = await runOwnJob(ownerUid, TEXT_WORKFLOW, { requests }, { timeoutMs });
+  return job.answers;
 }
 
 /**
@@ -377,6 +399,9 @@ export function ownGpuMissing(workflow: string): string {
   const voice = LOCAL_MODELS.find((m) => m.id === workflow);
   if (voice?.kind === 'storyboard') {
     return `${voice.label} aren't set up on your GPU. On that computer run \`loar gpu blender install\`, then restart \`loar gpu start\`.`;
+  }
+  if (voice?.kind === 'text') {
+    return `${voice.label} isn't set up on your GPU. In LOAR GPU on that computer press "Add game characters", or run \`loar gpu text install\` and restart \`loar gpu start\`.`;
   }
   if (voice) {
     const engine = voice.id === 'kokoro-82m' ? 'kokoro' : 'chatterbox';
