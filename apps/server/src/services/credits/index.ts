@@ -10,4 +10,5 @@ export { reserve, willCharge, isPaidReservationId, BYOK_RESERVATION_PREFIX } fro
 export { reconcile, cancel } from './reconcile';
 export { withReservation } from './withReservation';
 export { getPaidScope, runInPaidScope, resumePaidScope, type PaidScope } from './scope';
+export * from './funds';
 export { creditsEnabled, poolProviderFor, toProviderId } from './config';

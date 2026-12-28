@@ -9,6 +9,7 @@ import { db } from '../lib/firebase';
 import { TRPCError } from '@trpc/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { logFailedRefund } from '../lib/refund-audit';
+import { debitPatch } from './credits/funds';
 
 const userCreditsCol = () => {
   if (!db)
@@ -53,7 +54,7 @@ export async function allocateCreditsToAgent(
 
     // Deduct from owner
     tx.update(ownerRef, {
-      balance: ownerBalance - amount,
+      ...debitPatch(ownerDoc.data(), amount),
       totalSpent: (ownerDoc.data()?.totalSpent ?? 0) + amount,
       updatedAt: new Date(),
     });

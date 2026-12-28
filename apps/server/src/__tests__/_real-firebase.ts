@@ -21,7 +21,7 @@
  */
 import { vi, beforeAll, afterEach } from 'vitest';
 
-const EMULATOR_HOST = '127.0.0.1:8080';
+const EMULATOR_HOST = process.env.FIRESTORE_TEST_HOST ?? '127.0.0.1:8080';
 const PROJECT_ID = 'loar-db';
 
 // Steer firebase-admin to the emulator on every dynamic import. Must happen

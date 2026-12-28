@@ -55,6 +55,18 @@ async function getPoolData(universeId: string) {
 
 // ── Router ────────────────────────────────────────────────────────────────
 
+/**
+ * Credits come from plans and credit packs, and belong to the person who paid.
+ * Universes hold none, so pools take no new money and pay nothing out.
+ */
+function assertPoolsOpen(): void {
+  if ((process.env.UNIVERSE_POOLS_ENABLED ?? '').toLowerCase() === 'true') return;
+  throw new TRPCError({
+    code: 'FORBIDDEN',
+    message: 'Universes no longer have their own credits. Buy credits or a plan at /pricing.',
+  });
+}
+
 export const universeTreasuryRouter = router({
   // ── Pool balance (public) ─────────────────────────────────────────
 
@@ -222,6 +234,7 @@ export const universeTreasuryRouter = router({
           message: 'Only the universe admin can allocate credits to members',
         });
       }
+      assertPoolsOpen();
 
       const memberUid = input.memberUid.toLowerCase();
 

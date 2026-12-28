@@ -1,18 +1,17 @@
 /**
- * /treasury/:universeId page: a universe's shared credit pool. Shows the
- * balance, history, per-member credit allocation and monthly allowances.
+ * /treasury/:universeId page: a universe's credit treasury. Read-only: shows
+ * the old pool balance, its history and the treasury rules.
  */
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { trpc } from '@/utils/trpc';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, PiggyBank, History, Users, Settings, Banknote, Shield } from 'lucide-react';
+import { ArrowLeft, PiggyBank, History, Settings, Banknote } from 'lucide-react';
 import { TreasuryBalanceCard } from '@/components/treasury/TreasuryBalanceCard';
 import { TreasuryHistoryTable } from '@/components/treasury/TreasuryHistoryTable';
-import { AllocateCreditsForm } from '@/components/treasury/AllocateCreditsForm';
 import { TreasuryRulesPanel } from '@/components/treasury/TreasuryRulesPanel';
 
 export const Route = createFileRoute('/treasury/$universeId')({
@@ -21,6 +20,7 @@ export const Route = createFileRoute('/treasury/$universeId')({
 
 function TreasuryPage() {
   const { universeId } = Route.useParams();
+
   const { data: universeData } = useQuery(trpc.universes.get.queryOptions({ id: universeId }));
 
   const universeName =
@@ -49,7 +49,7 @@ function TreasuryPage() {
                 </Badge>
               </div>
               <p className="text-muted-foreground mt-1">
-                Manage your universe's shared credit pool and who can use it
+                This universe's past credit pool activity
               </p>
             </div>
           </div>
@@ -78,13 +78,6 @@ function TreasuryPage() {
               History
             </TabsTrigger>
             <TabsTrigger
-              value="allocate"
-              className="data-[state=active]:bg-muted data-[state=active]:text-foreground"
-            >
-              <Users className="h-4 w-4 mr-2" />
-              Allocate
-            </TabsTrigger>
-            <TabsTrigger
               value="rules"
               className="data-[state=active]:bg-muted data-[state=active]:text-foreground"
             >
@@ -96,37 +89,12 @@ function TreasuryPage() {
           {/* Overview Tab */}
           <TabsContent value="overview">
             <Card className="bg-card/50 border-border">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm flex items-center gap-2 text-foreground/80">
-                  <Shield className="h-4 w-4 text-violet-400" />
-                  How Treasury Works
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-xs text-muted-foreground">
-                <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
-                  <div className="w-6 h-6 rounded-full bg-blue-900/50 flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <span className="text-blue-400 text-xs font-bold">1</span>
-                  </div>
-                  <div>
-                    <p className="text-foreground/80 font-medium">Team Generates Content</p>
-                    <p>
-                      Team members draw from the pool for AI generation within their monthly
-                      allowance.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
-                  <div className="w-6 h-6 rounded-full bg-violet-900/50 flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <span className="text-violet-400 text-xs font-bold">2</span>
-                  </div>
-                  <div>
-                    <p className="text-foreground/80 font-medium">Allocate to Members</p>
-                    <p>
-                      Directly transfer credits from the pool to individual member balances as
-                      bonuses.
-                    </p>
-                  </div>
-                </div>
+              <CardContent className="pt-6 text-sm text-muted-foreground">
+                Universes no longer hold their own credits. Credits come from a plan or a credit
+                pack and belong to the person who bought them.{' '}
+                <Link to="/pricing" className="text-violet-400 hover:underline">
+                  See plans and credits
+                </Link>
               </CardContent>
             </Card>
           </TabsContent>
@@ -134,11 +102,6 @@ function TreasuryPage() {
           {/* History Tab */}
           <TabsContent value="history">
             <TreasuryHistoryTable universeId={universeId} />
-          </TabsContent>
-
-          {/* Allocate Tab */}
-          <TabsContent value="allocate">
-            <AllocateCreditsForm universeId={universeId} />
           </TabsContent>
 
           {/* Rules Tab */}

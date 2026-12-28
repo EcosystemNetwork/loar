@@ -48,7 +48,10 @@ beforeEach(async () => {
   byok.clear();
   process.env.CREDITS_ENABLED = 'true';
   process.env.FAL_KEY = 'loar-fal-server-key';
-  await fs.collection('userCredits').doc(uid).set({ balance: 100, totalSpent: 0 });
+  await fs
+    .collection('userCredits')
+    .doc(uid)
+    .set({ balance: 100, paidBalance: 100, totalSpent: 0 });
 });
 afterEach(() => {
   delete process.env.CREDITS_ENABLED;
@@ -269,5 +272,79 @@ describe('cancelling never creates credits', () => {
     // Settled, so a later failure sweep cannot hand the credits back.
     await credits.cancel(r.reservationId, 'late failure');
     expect(await balance()).toBe(70);
+  });
+});
+
+describe('raid limits', () => {
+  const user = () => fs.collection('userCredits').doc(uid);
+  const day = () => fs.collection('creditDailySpend').doc(credits.spendDay());
+
+  const freeUser = () => user().set({ balance: 100, paidBalance: 0, totalSpent: 0 });
+
+  it('lets a new account spend its free credits, up to the shared daily allowance', async () => {
+    await freeUser();
+    const r = await credits.reserve(job());
+    expect(r).toMatchObject({ paid: true, balanceAfter: 70 });
+    await credits.cancel(r.reservationId, 'test');
+    expect((await user().get()).data()).toMatchObject({ balance: 100, paidBalance: 0 });
+
+    process.env.CREDITS_DAILY_FREE_CAP = '0';
+    try {
+      await expect(credits.reserve(job())).rejects.toThrow(/free credits are all used up/);
+      // Paid credits still work when the free allowance is gone.
+      await user().set({ balance: 200, paidBalance: 100 }, { merge: true });
+      await credits.reserve(job());
+      expect((await user().get()).data()).toMatchObject({ balance: 170, paidBalance: 70 });
+    } finally {
+      delete process.env.CREDITS_DAILY_FREE_CAP;
+    }
+  });
+
+  it('refunds a mixed job without turning free credits into paid ones', async () => {
+    await user().set({ balance: 50, paidBalance: 30, totalSpent: 0 });
+    const r = await credits.reserve(job({ estimatedCredits: 40 })); // 20 free + 20 paid
+    expect((await user().get()).data()).toMatchObject({ balance: 10, paidBalance: 10 });
+    await credits.reconcile({ reservationId: r.reservationId, actualCredits: 10 });
+    expect((await user().get()).data()).toMatchObject({ balance: 40, paidBalance: 30 });
+  });
+
+  it('refuses an account on hold', async () => {
+    await user().set({ creditHold: true }, { merge: true });
+    await expect(credits.reserve(job())).rejects.toThrow(/on hold/);
+    expect(await balance()).toBe(100);
+  });
+
+  it('holds the daily limit against parallel requests', async () => {
+    await user().set({ balance: 9000, paidBalance: 9000, totalSpent: 0 });
+    const results = await Promise.allSettled(
+      Array.from({ length: 5 }, () => credits.reserve(job({ estimatedCredits: 1000 })))
+    );
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(2); // 2,500 a day
+    expect(await balance()).toBe(7000);
+    for (const r of results) {
+      if (r.status === 'fulfilled') await credits.cancel(r.value.reservationId, 'test');
+    }
+  });
+
+  it('stops every account at the platform limit', async () => {
+    process.env.CREDITS_DAILY_PLATFORM_CAP = '0';
+    try {
+      await expect(credits.reserve(job())).rejects.toThrow(/LOAR has reached/);
+    } finally {
+      delete process.env.CREDITS_DAILY_PLATFORM_CAP;
+    }
+    expect(await balance()).toBe(100);
+  });
+
+  it('a failed job returns paid credits and frees the daily limits', async () => {
+    const r = await credits.reserve(job());
+    const during = (await day().get()).data()?.credits as number;
+    await credits.cancel(r.reservationId, 'provider error');
+    expect((await user().get()).data()).toMatchObject({
+      balance: 100,
+      paidBalance: 100,
+      spendDayCredits: 0,
+    });
+    expect((await day().get()).data()?.credits).toBeLessThanOrEqual(during - 30);
   });
 });
