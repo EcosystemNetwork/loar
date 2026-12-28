@@ -15,6 +15,7 @@ import { MOODS, MOOD_SHAPE, type Mood } from './moods';
 import { knownParts, sentences, viewOf, type CharacterView } from './knowledge';
 import type { NpcSettings } from './npcs';
 import { toParts } from './parts';
+import { allFinished, savedPicks } from './saved';
 
 /** Raise when the prompt changes, so old results aren't reused. */
 const VERSION = 1;
@@ -49,31 +50,35 @@ export async function guardedViewOf(
       { length: Math.ceil(view.known.length / BATCH) },
       (_, i) => i * BATCH
     );
-    const found = await Promise.all(
+    const found = await allFinished(
       starts.map(async (start) => {
         const batch = view.known.slice(start, start + BATCH);
-        const { lines } = await askJson({
-          schema: z.object({
-            lines: z.array(z.tuple([z.number().int(), z.string(), z.boolean()])),
-          }),
-          userId: opts.userId,
-          maxTokens: 4_000,
-          temperature: 0,
-          think: false,
-          system: `Find the lines that touch on any of the TOPICS: they state it, hint at it, or would help someone guess it. When unsure, say they do.
+        const input = [VERSION, offLimits, batch.map((k) => [k.source.title, k.text])];
+        const picks = await savedPicks('characterSecrets', input, async () => {
+          const { lines } = await askJson({
+            schema: z.object({
+              lines: z.array(z.tuple([z.number().int(), z.string(), z.boolean()])),
+            }),
+            userId: opts.userId,
+            maxTokens: 4_000,
+            temperature: 0,
+            think: false,
+            system: `Find the lines that touch on any of the TOPICS: they state it, hint at it, or would help someone guess it. When unsure, say they do.
 Judge every line in order. For each, give its number, a reason of at most six words, and whether it touches on a topic.
 JSON shape: {"lines": [[1, "names the person", true], [2, "her trade, unrelated", false]]}`,
-          parts: [
-            topicList(offLimits),
-            ...toParts(
-              'LINES',
-              batch.map((k, i) => `${start + i + 1}. (${k.source.title.slice(0, 100)}) ${k.text}`)
-            ),
-          ],
+            parts: [
+              topicList(offLimits),
+              ...toParts(
+                'LINES',
+                batch.map((k, i) => `${start + i + 1}. (${k.source.title.slice(0, 100)}) ${k.text}`)
+              ),
+            ],
+          });
+          // A line the model skipped was not cleared.
+          const cleared = new Set(lines.filter(([, , touches]) => !touches).map(([n]) => n));
+          return batch.map((_, i) => i).filter((i) => !cleared.has(start + i + 1));
         });
-        // A line the model skipped was not cleared.
-        const cleared = new Set(lines.filter(([, , touches]) => !touches).map(([n]) => n));
-        return batch.map((_, i) => start + i).filter((i) => !cleared.has(i + 1));
+        return picks.map((i) => start + i);
       })
     );
     about = found.flat();
