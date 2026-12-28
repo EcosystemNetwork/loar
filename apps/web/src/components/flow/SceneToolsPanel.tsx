@@ -24,6 +24,7 @@ import { OutpaintStudio } from '@/components/editing/OutpaintStudio';
 import { RelightPanel } from '@/components/RelightPanel';
 import { CaptionsPanel } from '@/components/voice-studio/CaptionsPanel';
 import { SmartImage } from '@/components/SmartImage';
+import type { useDubTracks } from '@/hooks/useDubTracks';
 import { useVideoEditing } from '@/hooks/useVideoEditing';
 import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 
@@ -46,6 +47,8 @@ export interface SceneToolsPanelProps {
   sceneImageUrl: string | null;
   results: SceneToolResult[];
   generationEnabled: boolean;
+  /** Held by the editor, so dubs finish with this panel closed. */
+  dub?: ReturnType<typeof useDubTracks>;
   onResult: (result: Omit<SceneToolResult, 'id'>) => void;
   onReplaceVideo: (result: SceneToolResult) => void;
   onAddAsNextScene: (result: SceneToolResult) => void;
@@ -76,6 +79,7 @@ export function SceneToolsPanel({
   sceneImageUrl,
   results,
   generationEnabled,
+  dub,
   onResult,
   onReplaceVideo,
   onAddAsNextScene,
@@ -256,7 +260,7 @@ export function SceneToolsPanel({
               )}
             </TabsContent>
 
-            {/* forceMount: this tab polls its dub jobs, which unmounting would drop. */}
+            {/* forceMount: keeps the picked languages when switching tabs. */}
             <TabsContent
               value="dub"
               forceMount
@@ -274,13 +278,15 @@ export function SceneToolsPanel({
                     }}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Dubbing takes a few minutes. Keep this panel open on this scene until it
-                    finishes.
+                    Dubbing takes a few minutes. You can close this panel; the result is added here
+                    when it’s done.
                   </p>
                   <DubLipsyncPanel
                     videoUrl={video}
                     durationSec={durationSec ?? undefined}
                     onVideoReplaced={report('video', 'Dub')}
+                    dub={dub}
+                    sceneId={dub ? eventId : undefined}
                   />
                 </>
               ) : (

@@ -14,7 +14,7 @@
  *     replaces the editor's video URL so subsequent edits operate on the
  *     lipsynced clip; lineage is preserved server-side.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, Globe, Mic2, Check, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { trpcClient } from '@/utils/trpc';
+import { useDubTracks, type DubTrack } from '@/hooks/useDubTracks';
 
 const LANGUAGES = [
   { code: 'es', label: 'Spanish' },
@@ -37,28 +38,27 @@ const LANGUAGES = [
 ] as const;
 type LangCode = (typeof LANGUAGES)[number]['code'];
 
-interface DubTrack {
-  langCode: LangCode;
-  jobId: string;
-  status: 'queued' | 'dubbing' | 'complete' | 'failed';
-  outputAudioUrl?: string;
-  outputVideoUrl?: string;
-  failureReason?: string;
-}
-
 interface DubLipsyncPanelProps {
   videoUrl: string | null;
   durationSec?: number;
   onVideoReplaced: (newVideoUrl: string) => void;
+  /** Jobs owned by the caller, so they finish after this panel closes. */
+  dub?: ReturnType<typeof useDubTracks>;
+  /** With `dub`: the scene this panel is working on. */
+  sceneId?: string;
 }
 
 export function DubLipsyncPanel({
   videoUrl,
   durationSec = 8,
   onVideoReplaced,
+  dub: sharedDub,
+  sceneId,
 }: DubLipsyncPanelProps) {
   const [selectedLangs, setSelectedLangs] = useState<LangCode[]>([]);
-  const [dubTracks, setDubTracks] = useState<DubTrack[]>([]);
+  const ownDub = useDubTracks();
+  const { tracks, setTracks: setDubTracks } = sharedDub ?? ownDub;
+  const dubTracks = tracks.filter((t) => t.sceneId === sceneId);
   const [activeDubLang, setActiveDubLang] = useState<LangCode | null>(null);
 
   // E2: kick off the dub job (returns N per-lang job ids)
@@ -79,14 +79,22 @@ export function DubLipsyncPanel({
 
       // Add new tracks for each successfully started job.
       setDubTracks((prev) => {
-        const next = [...prev];
-        for (const job of res.jobs ?? []) {
-          const lang = job.targetLang as LangCode;
-          if (!next.some((t) => t.langCode === lang)) {
-            next.push({ langCode: lang, jobId: job.id, status: 'queued' });
-          }
-        }
-        return next;
+        const started = (res.jobs ?? []).map(
+          (job): DubTrack => ({
+            langCode: job.targetLang,
+            jobId: job.id,
+            status: 'queued',
+            sceneId,
+            startedAt: Date.now(),
+          })
+        );
+        // A new dub replaces the last one in that language.
+        return [
+          ...prev.filter(
+            (t) => t.sceneId !== sceneId || !started.some((s) => s.langCode === t.langCode)
+          ),
+          ...started,
+        ];
       });
       if (res.failures?.length) {
         toast.warning(
@@ -98,38 +106,6 @@ export function DubLipsyncPanel({
     onSuccess: () => toast.success('Dubbing started — tracks will appear when ready'),
     onError: (err: unknown) => toast.error(err instanceof Error ? err.message : 'Dubbing failed'),
   });
-
-  // Poll each non-terminal job. The server's `status` endpoint is a mutation
-  // because it drives state transitions (downloads output, refunds on fail).
-  useEffect(() => {
-    const pending = dubTracks.filter((t) => t.status === 'queued' || t.status === 'dubbing');
-    if (pending.length === 0) return;
-
-    const handle = setInterval(async () => {
-      for (const track of pending) {
-        try {
-          const res = (await trpcClient.multilingualDub.status.mutate({
-            id: track.jobId,
-          } as never)) as Record<string, unknown>;
-          const status = (res.status as DubTrack['status']) ?? 'queued';
-          const outputAudioUrl = (res.outputAudioUrl as string | undefined) ?? undefined;
-          const outputVideoUrl = (res.outputVideoUrl as string | undefined) ?? undefined;
-          const failureReason = (res.failureReason as string | undefined) ?? undefined;
-          setDubTracks((prev) =>
-            prev.map((t) =>
-              t.jobId === track.jobId
-                ? { ...t, status, outputAudioUrl, outputVideoUrl, failureReason }
-                : t
-            )
-          );
-        } catch (err) {
-          console.error('[DubLipsyncPanel] status poll failed:', err);
-        }
-      }
-    }, 6000);
-
-    return () => clearInterval(handle);
-  }, [dubTracks]);
 
   // E3: lipsync the editor's current video to a selected dub track
   const lipsyncMutation = useMutation({
@@ -225,7 +201,9 @@ export function DubLipsyncPanel({
               return (
                 <button
                   key={t.jobId}
-                  onClick={() => ready && setActiveDubLang(active ? null : t.langCode)}
+                  onClick={() =>
+                    ready && setActiveDubLang(active ? null : (t.langCode as LangCode))
+                  }
                   disabled={!ready}
                   title={t.failureReason}
                   className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs border transition-colors ${

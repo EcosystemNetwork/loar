@@ -85,6 +85,7 @@ import ReactFlow, {
   type Node,
   type Edge,
   type Connection,
+  type NodeChange,
   type OnSelectionChangeParams,
 } from 'reactflow';
 /** Live zoom % — subscribes to the viewport itself so panning/zooming only re-renders this label. */
@@ -123,6 +124,19 @@ import { AudioToolbar, type SelectedClip } from '@/components/AudioToolbar';
 import { calculateTreeLayout, normalizeNodeId } from '@/utils/treeLayout';
 import { nextSceneEventId } from '@/lib/sceneEventId';
 import {
+  isItemId,
+  promoteDraft,
+  sceneReferences,
+  vacateSceneId,
+  type CanvasItem,
+} from '@/lib/canvasItems';
+import { CanvasItemNode } from '@/components/flow/CanvasItemNode';
+import { useCanvasItems } from '@/hooks/useCanvasItems';
+import { useCanvasDrop, type DroppedClip } from '@/hooks/useCanvasDrop';
+import { useDubTracks, type DubTrack } from '@/hooks/useDubTracks';
+import { universeGraphKey } from '@/hooks/useUniverseGraph';
+import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
+import {
   buildSceneFlowGraph,
   mergeDraftNodes,
   getNewNodePosition,
@@ -135,7 +149,7 @@ import {
 import { useVideoGeneration, type StatusMessage } from '@/hooks/useVideoGeneration';
 import { useCharacterGeneration } from '@/hooks/useCharacterGeneration';
 import { CastStrip } from '@/components/characters/CastStrip';
-import { useSaveScene } from '@/hooks/useSaveScene';
+import { createSavedScene, leadingNumber, useSaveScene } from '@/hooks/useSaveScene';
 import { useUniverseGraph } from '@/hooks/useUniverseGraph';
 import { toast } from 'sonner';
 import { PrivateSection } from '@/components/private/PrivateSection';
@@ -285,7 +299,11 @@ function MiniMapNode({
 // Register custom node types
 const nodeTypes = {
   timelineEvent: TimelineEventNode,
+  canvasItem: CanvasItemNode,
 };
+
+const EVENT_ID_PREFIX_SAVED = 'blockchain-node-';
+const isCanvasOnlyId = (nodeId: string) => isItemId(nodeId) || nodeId.startsWith('upload-');
 
 /**
  * A `<video>` whose `src` is resolved through the async gateway path
@@ -556,8 +574,17 @@ function UniverseTimelineEditorInner() {
 
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const { fitView, zoomIn, zoomOut, setCenter, getZoom, getNodes, getEdges, getViewport } =
-    useReactFlow();
+  const {
+    fitView,
+    zoomIn,
+    zoomOut,
+    setCenter,
+    getZoom,
+    getNodes,
+    getEdges,
+    getViewport,
+    screenToFlowPosition,
+  } = useReactFlow();
 
   // Fit the selection when there is one (so you can zoom into a few nodes),
   // otherwise the whole graph. Capped at 100% so a sparse graph doesn't blow up.
@@ -621,15 +648,66 @@ function UniverseTimelineEditorInner() {
     setTimelineDescription(universe.description || '');
   }, [universe]);
 
+  const { getStoredEvents, setStoredEvents, hydratedAt } = useUniverseEvents(id);
+
+  // Characters, places, images and audio on the canvas, linked to scenes. The
+  // handlers need code declared further down, so they go through a ref.
+  const itemActionsRef = useRef<{
+    onNewScene: (item: CanvasItem) => void;
+    onLipsync: (item: CanvasItem, sceneId: string) => void;
+    onRemove: (item: CanvasItem) => void;
+  } | null>(null);
+  const itemActions = useMemo(
+    () => ({
+      onNewScene: (item: CanvasItem) => itemActionsRef.current?.onNewScene(item),
+      onLipsync: (item: CanvasItem, sceneId: string) =>
+        itemActionsRef.current?.onLipsync(item, sceneId),
+      onRemove: (item: CanvasItem) => itemActionsRef.current?.onRemove(item),
+    }),
+    []
+  );
+  const [lipsyncing, setLipsyncing] = useState<string | null>(null);
+  const canvas = useCanvasItems({
+    getStoredEvents,
+    setStoredEvents,
+    hydratedAt,
+    sceneNodes: nodes,
+    actions: itemActions,
+    lipsyncing,
+  });
+  const { itemsRef } = canvas;
+  const handleSaveDraftRef = useRef<(eventId: string) => void>(() => {});
+  const onSaveDraft = useCallback((eventId: string) => handleSaveDraftRef.current(eventId), []);
+  // Bumped after a scene is written to the event store, to redraw the graph.
+  const [sceneStoreVersion, setSceneStoreVersion] = useState(0);
+  const keepViewportRef = useRef(false);
+
   // Fetch available characters for this universe
   const {
-    data: charactersData,
+    data: wikiCharacters,
     isLoading: isLoadingCharacters,
     refetch: refetchCharacters,
   } = useQuery({
     queryKey: ['characters', id],
     queryFn: () => trpcClient.wiki.characters.query({ universeId: id }),
   });
+  // Pictures on the canvas can be picked in the create panel like characters.
+  const charactersData = useMemo(() => {
+    const fromCanvas = canvas.items
+      .filter((i) => i.kind !== 'audio' && i.url)
+      .map((i) => ({
+        id: i.id,
+        character_name: i.name,
+        image_url: resolveIpfsUrlPreferred(i.url),
+        description: i.description ?? '',
+        user_description: i.description ?? '',
+      }));
+    if (fromCanvas.length === 0) return wikiCharacters;
+    return {
+      ...wikiCharacters,
+      characters: [...fromCanvas, ...(wikiCharacters?.characters ?? [])],
+    };
+  }, [wikiCharacters, canvas.items]);
 
   // Fetch cast members for the universe (Feature 3 - Character Consistency)
   const { data: castMembersData } = useQuery({
@@ -930,9 +1008,20 @@ function UniverseTimelineEditorInner() {
     description: videoDescription,
     additionType,
     sourceNodeId,
-    characterIds: selectedImageCharacters.length > 0 ? selectedImageCharacters : selectedCharacters,
+    // Canvas items aren't in the wiki's character list.
+    characterIds: (selectedImageCharacters.length > 0
+      ? selectedImageCharacters
+      : selectedCharacters
+    ).filter((c) => !isItemId(c)),
     graphData,
     onStored: setGeneratedVideoUrl,
+    onCreated: (nodeId, videoUrl) => {
+      const savedId = String(nodeId);
+      const events = getStoredEvents();
+      if (events[savedId] && events[savedId].videoUrl !== videoUrl)
+        setStoredEvents(vacateSceneId(events, savedId, freeSceneIdRef.current()));
+      canvas.link(selectedImageCharacters.filter(isItemId), savedId);
+    },
   });
 
   const queryClient = useQueryClient();
@@ -963,6 +1052,18 @@ function UniverseTimelineEditorInner() {
     }, []),
   });
 
+  // An event id no scene is using, saved or not.
+  const freeSceneIdRef = useRef<() => string>(() => '');
+  freeSceneIdRef.current = () => {
+    const existingIds = new Set<string>(Object.keys(getStoredEvents()));
+    for (const n of nodesRef.current) {
+      existingIds.add(n.id);
+      if (n.data.eventId) existingIds.add(String(n.data.eventId));
+    }
+    for (const nid of graphData.nodeIds) existingIds.add(normalizeNodeId(nid).toString());
+    return nextSceneEventId({ additionType: 'after', existingIds });
+  };
+
   // Get archived node IDs from localStorage
   const getArchivedNodeIds = useCallback((): Set<string> => {
     try {
@@ -985,7 +1086,6 @@ function UniverseTimelineEditorInner() {
 
   // Locally-cached event data (titles, descriptions, resolved media URLs,
   // generation context) — see useUniverseEvents for the storage contract.
-  const { getStoredEvents, setStoredEvents } = useUniverseEvents(id);
 
   // Delete a single node
   const handleDeleteNode = useCallback(
@@ -1514,7 +1614,8 @@ function UniverseTimelineEditorInner() {
       const duration = eventData.videoDuration || 8;
       const ratio = eventData.videoRatio || '16:9';
       const negPrompt = eventData.negativePrompt || '';
-      const imageUrl = eventData.imageUrl || null;
+      let imageUrl = eventData.imageUrl || null;
+      const references = sceneReferences(itemsRef.current, eventId);
 
       if (!prompt) {
         toast.error('No prompt found for this event. Use Edit to change the video instead.');
@@ -1534,6 +1635,29 @@ function UniverseTimelineEditorInner() {
       );
 
       try {
+        // Linked characters, places and images go into a new first frame, the
+        // same way the create panel puts characters in a scene.
+        if (references.length > 0) {
+          const names = references.map((i) => i.name).join(' and ');
+          toast.info(`Making a frame with ${names} first`, {
+            description: 'It is billed as one image, on top of the video.',
+          });
+          const frame = await trpcClient.image.imageToImage.mutate({
+            prompt:
+              `Create a cinematic frame: ${names} ${prompt}, cinematic scene, high quality, detailed environment`.slice(
+                0,
+                2000
+              ),
+            imageUrls: references.map((i) => resolveIpfsUrlPreferred(i.url)),
+            imageSize:
+              ratio === '9:16' ? 'portrait_16_9' : ratio === '1:1' ? 'square_hd' : 'landscape_16_9',
+            numImages: 1,
+          });
+          if (frame.status !== 'completed' || !frame.imageUrl)
+            throw new Error(frame.error || 'Could not make a frame from the linked items');
+          imageUrl = frame.imageUrl;
+        }
+
         // Build model-specific call — same logic as useVideoGeneration
         const modelMap: Record<string, string> = {
           'fal-veo3': imageUrl ? 'fal-ai/veo3.1/fast/image-to-video' : 'fal-ai/veo3.1/fast',
@@ -1582,13 +1706,17 @@ function UniverseTimelineEditorInner() {
             duration: duration,
             aspectRatio: ratio,
             negativePrompt: negPrompt,
-            imageUrl: imageUrl,
+            imageUrl: eventData.imageUrl || null,
             versionNumber: versions.length + 1,
           });
 
-          // Update localStorage with new video and version history
-          eventsData[eventId] = {
-            ...eventData,
+          // Update localStorage with new video and version history. Read it again:
+          // this took minutes, and writing back the old copy would delete
+          // everything added to the canvas since.
+          const latest = getStoredEvents();
+          latest[eventId] = {
+            ...(latest[eventId] ?? eventData),
+            imageUrl,
             videoUrl: result.videoUrl,
             latestVideoUrl: result.videoUrl,
             videoRemoved: undefined,
@@ -1597,7 +1725,7 @@ function UniverseTimelineEditorInner() {
             createdAt: eventData.createdAt ?? eventData.timestamp,
             timestamp: Date.now(),
           };
-          setStoredEvents(eventsData);
+          setStoredEvents(latest);
 
           // Update the node in the flow
           setNodes((nds: any) =>
@@ -1646,7 +1774,7 @@ function UniverseTimelineEditorInner() {
         setRegeneratingEventId(null);
       }
     },
-    [getStoredEvents, setStoredEvents, setNodes, regeneratingEventId, generationEnabled]
+    [getStoredEvents, setStoredEvents, setNodes, regeneratingEventId, generationEnabled, itemsRef]
   );
 
   // Switch to a different version of a video on a node
@@ -2020,6 +2148,7 @@ function UniverseTimelineEditorInner() {
         n.data.onRegenerateScene = handleRegenerateScene;
         n.data.onSwitchVersion = handleSwitchVersion;
         n.data.onDeleteNode = handleDeleteNode;
+        n.data.onSaveDraft = onSaveDraft;
       }
       return n;
     });
@@ -2305,6 +2434,29 @@ function UniverseTimelineEditorInner() {
 
   // ── AI tools ──────────────────────────────────────────────────────
 
+  // Held here rather than in the panel, so a dub finishes with it closed.
+  const handleDubSettled = (track: DubTrack) => {
+    const language =
+      new Intl.DisplayNames(['en'], { type: 'language' }).of(track.langCode) ?? track.langCode;
+    if (track.status === 'failed') {
+      toast.error(`${language} dub failed`, { description: track.failureReason });
+      return;
+    }
+    if (!track.sceneId) return;
+    if (track.outputVideoUrl)
+      handleToolResult({
+        eventId: track.sceneId,
+        kind: 'video',
+        url: track.outputVideoUrl,
+        label: `${language} dub`,
+      });
+    else
+      toast.success(`${language} dub is ready`, {
+        action: { label: 'Show', onClick: () => openSceneTools(track.sceneId) },
+      });
+  };
+  const dub = useDubTracks({ storageKey: `loar_dub_jobs_${id}`, onSettled: handleDubSettled });
+
   const showSceneTools = !!toolsEventId && !showCreatorsRoom && !showCastManager;
   const visibleToolsEventIdRef = useRef<string | null>(null);
   visibleToolsEventIdRef.current = showSceneTools ? toolsEventId : null;
@@ -2506,28 +2658,163 @@ function UniverseTimelineEditorInner() {
     []
   );
 
-  // Handle drop from generations panel onto the ReactFlow canvas
-  const handleDrop = useCallback(
-    (event: React.DragEvent) => {
-      event.preventDefault();
-      const data = event.dataTransfer.getData('application/json');
-      if (!data) return;
-      try {
-        const gen = JSON.parse(data);
-        if (gen.videoUrl) {
-          handleSelectGeneration(gen);
-        }
-      } catch {
-        // Not a valid generation drop
-      }
+  // ── Drag and drop, and the items it leaves on the canvas ──────────
+
+  const addDroppedClip = useCallback(
+    ({ videoUrl, title, description, position, inStorage }: DroppedClip) => {
+      const eventId = freeSceneIdRef.current();
+      const events = getStoredEvents();
+      const now = Date.now();
+      events[eventId] = {
+        eventId,
+        title,
+        description: description ?? '',
+        videoUrl,
+        position,
+        inStorage,
+        additionType: 'after',
+        timestamp: now,
+        createdAt: now,
+      };
+      setStoredEvents(events);
+      keepViewportRef.current = true;
+      setSceneStoreVersion((v) => v + 1);
     },
-    [handleSelectGeneration]
+    [getStoredEvents, setStoredEvents]
   );
 
-  const handleDragOver = useCallback((event: React.DragEvent) => {
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
-  }, []);
+  const drop = useCanvasDrop({
+    screenToFlowPosition,
+    nodesRef,
+    addClip: addDroppedClip,
+    replaceClip: (eventId, videoUrl) =>
+      applySceneVideo(eventId, videoUrl, { model: 'Added by hand', resetTrim: true }),
+    addItem: canvas.addItem,
+    placeEntity: canvas.placeEntity,
+    setUploads: canvas.setUploads,
+    itemsRef,
+  });
+
+  const newSceneWith = useCallback(
+    (item: CanvasItem) => {
+      handleAddEvent('after');
+      if (item.kind === 'image') {
+        setSelectedImageCharacters([]);
+        setGeneratedImageUrl(resolveIpfsUrlPreferred(item.url));
+        setShowVideoStep(true);
+      } else setSelectedImageCharacters([item.id]);
+    },
+    [handleAddEvent]
+  );
+
+  itemActionsRef.current = {
+    onNewScene: newSceneWith,
+    onRemove: (item) => {
+      const restore = canvas.removeItem(item.id);
+      setSelectedImageCharacters((prev) => prev.filter((c) => c !== item.id));
+      toast(`${item.name} removed from the canvas`, {
+        action: { label: 'Undo', onClick: restore },
+      });
+    },
+    onLipsync: async (item, sceneId) => {
+      const videoUrl = nodesRef.current.find((n) => n.data.eventId === sceneId)?.data.videoUrl;
+      if (!videoUrl) {
+        toast.error('This scene has no video to lip-sync');
+        return;
+      }
+      if (!generationEnabled) {
+        toast.error('AI generation is temporarily disabled. Please check back soon.');
+        return;
+      }
+      setLipsyncing(`${item.id}:${sceneId}`);
+      try {
+        const res = await trpcClient.lipsync.sync.mutate({
+          videoUrl: resolveIpfsUrlPreferred(videoUrl),
+          audioUrl: resolveIpfsUrlPreferred(item.url),
+          autoPublish: false,
+        });
+        if (!res.videoUrl) throw new Error('Lip-sync returned no video');
+        handleToolResult({
+          eventId: sceneId,
+          kind: 'video',
+          url: res.videoUrl,
+          label: 'Lip-sync',
+        });
+      } catch (err) {
+        toast.error('Lip-sync failed', {
+          description: err instanceof Error ? err.message : undefined,
+        });
+      } finally {
+        setLipsyncing(null);
+      }
+    },
+  };
+
+  // Save an unsaved scene to the timeline, where viewers can see it.
+  const savingDraftRef = useRef(false);
+  const handleSaveDraft = useCallback(
+    async (draftId: string) => {
+      const draft = getStoredEvents()[draftId];
+      if (!draft?.videoUrl) return;
+      // One at a time: the server hands out the scene numbers.
+      if (savingDraftRef.current) {
+        toast.info('Another scene is still saving');
+        return;
+      }
+      savingDraftRef.current = true;
+      const setSaving = (isSaving: boolean) =>
+        setNodes((nds: any) =>
+          nds.map((n: any) =>
+            n.data.eventId === draftId ? { ...n, data: { ...n.data, isSaving } } : n
+          )
+        );
+      setSaving(true);
+      try {
+        const saved = graphData.nodeIds.map((n) => Number(normalizeNodeId(n)));
+        const source = leadingNumber(draft.sourceNodeId);
+        const title = draft.title || 'Untitled scene';
+        const { nodeId, storedUrl } = await createSavedScene({
+          universeId: id,
+          videoUrl: draft.videoUrl,
+          title,
+          description: draft.description || title,
+          previousNodeId: saved.includes(source) ? source : Math.max(0, ...saved),
+          characterIds: (draft.characterIds ?? []).filter((c: string) => !isItemId(c)),
+          graphData,
+          inStorage: draft.inStorage === true,
+        });
+        const savedId = String(nodeId);
+        const position = nodesRef.current.find((n) => n.data.eventId === draftId)?.position;
+        const events = promoteDraft(getStoredEvents(), draftId, savedId, freeSceneIdRef.current());
+        if (events[savedId]?.videoUrl === draft.videoUrl)
+          events[savedId] = { ...events[savedId], videoUrl: storedUrl };
+        setStoredEvents(events);
+        canvas.reload();
+        if (position) savePosition(`${EVENT_ID_PREFIX_SAVED}${savedId}`, position);
+        keepViewportRef.current = true;
+        await queryClient.invalidateQueries({ queryKey: universeGraphKey(id) });
+        toast.success('Scene saved to the timeline');
+      } catch (err) {
+        toast.error('Could not save the scene', {
+          description: err instanceof Error ? err.message : undefined,
+        });
+      } finally {
+        savingDraftRef.current = false;
+        setSaving(false);
+      }
+    },
+    [
+      id,
+      graphData,
+      getStoredEvents,
+      setStoredEvents,
+      setNodes,
+      savePosition,
+      queryClient,
+      canvas.reload,
+    ]
+  );
+  handleSaveDraftRef.current = handleSaveDraft;
 
   // Handle creating actual event after dialog submission - Keep universe branch logic
   const handleCreateEvent = useCallback(
@@ -2608,6 +2895,8 @@ function UniverseTimelineEditorInner() {
           onRegenerateScene: handleRegenerateScene,
           onSwitchVersion: handleSwitchVersion,
           onDeleteNode: handleDeleteNode,
+          onSaveDraft,
+          isDraft: true,
           isSelected: false,
         },
       };
@@ -2717,6 +3006,7 @@ function UniverseTimelineEditorInner() {
 
       eventsData[newEventId] = eventData;
       setStoredEvents(eventsData);
+      canvas.link(selectedImageCharacters.filter(isItemId), newEventId);
 
       // Close dialog and reset
       setShowVideoDialog(false);
@@ -2746,6 +3036,8 @@ function UniverseTimelineEditorInner() {
       getStoredEvents,
       setStoredEvents,
       graphData.nodeIds,
+      selectedImageCharacters,
+      canvas.link,
     ]
   );
 
@@ -2760,7 +3052,13 @@ function UniverseTimelineEditorInner() {
 
   // Convert saved nodes to timeline nodes
   useEffect(() => {
-    if (!graphData.nodeIds.length) return;
+    if (isLoadingGraph || isGraphError) return;
+    // A universe with nothing saved yet can still have unsaved scenes.
+    if (
+      !graphData.nodeIds.length &&
+      !Object.values(getStoredEvents()).some((e) => e?.videoUrl || e?.videoRemoved)
+    )
+      return;
 
     const builtNodes: Node<TimelineNodeData>[] = [];
     const builtEdges: Edge[] = [];
@@ -2846,6 +3144,7 @@ function UniverseTimelineEditorInner() {
         n.data.onRegenerateScene = handleRegenerateScene;
         n.data.onSwitchVersion = handleSwitchVersion;
         n.data.onDeleteNode = handleDeleteNode;
+        n.data.onSaveDraft = onSaveDraft;
       }
     }
 
@@ -2871,7 +3170,11 @@ function UniverseTimelineEditorInner() {
       .map((n) => n.id)
       .sort()
       .join(',');
-    if (lastFitSignatureRef.current !== fitSignature) {
+    // Dropped or saved in place: the user is already looking at it.
+    if (keepViewportRef.current) {
+      keepViewportRef.current = false;
+      lastFitSignatureRef.current = fitSignature;
+    } else if (lastFitSignatureRef.current !== fitSignature) {
       lastFitSignatureRef.current = fitSignature;
 
       // If this rebuild was triggered by a node the user was just working on
@@ -2911,6 +3214,11 @@ function UniverseTimelineEditorInner() {
     fitView,
     setCenter,
     applySavedPositions,
+    onSaveDraft,
+    isLoadingGraph,
+    isGraphError,
+    sceneStoreVersion,
+    hydratedAt,
   ]);
 
   // Media-loading diagnostics — probes every node's resolved gateway
@@ -2930,6 +3238,18 @@ function UniverseTimelineEditorInner() {
   // Handle connections between nodes
   const onConnect = useCallback(
     (connection: Connection) => {
+      const ends = [connection.source, connection.target];
+      const itemId = ends.find((e) => isItemId(e));
+      if (itemId) {
+        const other = nodesRef.current.find((n) => ends.includes(n.id));
+        const item = itemsRef.current.find((i) => i.id === itemId);
+        if (other && isSelectableScene(other) && other.data.eventId)
+          canvas.link([itemId], String(other.data.eventId));
+        else if (other?.data.nodeType === 'add' && item && item.kind !== 'audio' && item.url)
+          newSceneWith(item);
+        return;
+      }
+      pushUndoState();
       setEdges((eds) =>
         addEdge(
           {
@@ -2945,7 +3265,7 @@ function UniverseTimelineEditorInner() {
         )
       );
     },
-    [setEdges]
+    [setEdges, canvas.link, itemsRef, newSceneWith, pushUndoState]
   );
 
   // Sync isSelected + dimmed flags on node data when selection/filter changes.
@@ -2986,8 +3306,29 @@ function UniverseTimelineEditorInner() {
     });
   }, [nodes]);
 
+  // React Flow's last change of a drag carries no position, so the saving in
+  // onNodesChange only ever sees keyboard moves.
+  const saveMoved = (moved: Node[]) => {
+    canvas.moveItems(moved.filter((n) => isItemId(n.id)));
+    for (const n of moved)
+      if (!isCanvasOnlyId(n.id) && n.id !== ADD_FINAL_NODE_ID) savePosition(n.id, n.position);
+  };
+
+  const dropSceneId = drop.dropHint?.sceneFlowId;
+  const flowNodes = useMemo(
+    () => [
+      ...nodes.map((n) =>
+        n.id === dropSceneId ? { ...n, className: 'rounded-lg ring-4 ring-violet-500' } : n
+      ),
+      ...canvas.itemNodes,
+    ],
+    [nodes, canvas.itemNodes, dropSceneId]
+  );
+  const flowEdges = useMemo(() => [...edges, ...canvas.itemEdges], [edges, canvas.itemEdges]);
+
   // Handle node selection — shift+click toggles multi-select without navigating
   const onNodeClick = useCallback((event: React.MouseEvent, node: any) => {
+    if (node.type === 'canvasItem') return;
     // Still-generating placeholder — total no-op, same as the old
     // per-node handler. Checked first (before shift-toggle too) so a
     // pending node can't be shift-selected into a bulk op, and never
@@ -3159,6 +3500,14 @@ function UniverseTimelineEditorInner() {
         keywords: 'redo again',
         disabledReason: needsOne ?? (regeneratingEventId ? 'Already regenerating' : undefined),
         run: () => void handleRegenerateScene(eventId!),
+      },
+      {
+        id: 'scene:save',
+        label: 'Save scene to the timeline',
+        group: 'Selected scene',
+        keywords: 'draft unsaved publish',
+        disabledReason: needsOne ?? (scene?.data.isDraft ? undefined : 'Already saved'),
+        run: () => void handleSaveDraft(eventId!),
       },
       {
         id: 'scene:branch',
@@ -3380,11 +3729,16 @@ function UniverseTimelineEditorInner() {
       <div
         className={`flex-1 flex flex-col min-w-0 overflow-hidden transition-all duration-300 ease-in-out ${isFullscreen ? 'fixed inset-0 z-50' : ''}`}
       >
-        <div className="flex-1 relative overflow-hidden w-full h-full">
+        <div ref={reactFlowWrapper} className="flex-1 relative overflow-hidden w-full h-full">
           <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            onNodesChange={(changes) => {
+            nodes={flowNodes}
+            edges={flowEdges}
+            onNodesChange={(allChanges) => {
+              const isItemChange = (c: NodeChange) => 'id' in c && isCanvasOnlyId(c.id);
+              const changes = allChanges.filter((c) => !isItemChange(c));
+              if (changes.length < allChanges.length)
+                canvas.onItemNodesChange(allChanges.filter(isItemChange));
+              if (changes.length === 0) return;
               if (!isUndoRedoAction.current) {
                 if (
                   !dragUndoPushedRef.current &&
@@ -3410,12 +3764,13 @@ function UniverseTimelineEditorInner() {
               onNodesChangeBase(changes);
             }}
             onEdgesChange={onEdgesChange}
-            onConnect={(connection) => {
-              pushUndoState();
-              onConnect(connection);
-            }}
-            onDrop={handleDrop}
-            onDragOver={handleDragOver}
+            onConnect={onConnect}
+            connectionRadius={60}
+            onDrop={drop.onDrop}
+            onDragOver={drop.onDragOver}
+            onDragLeave={drop.onDragLeave}
+            onNodeDragStop={(_event, _node, moved) => saveMoved(moved)}
+            onSelectionDragStop={(_event, moved) => saveMoved(moved)}
             nodeTypes={nodeTypes}
             onNodeClick={onNodeClick}
             onNodeContextMenu={handleNodeContextMenu}
@@ -3810,7 +4165,31 @@ function UniverseTimelineEditorInner() {
             {/* Cast — the universe's characters, docked on the canvas */}
             {!showShortcutsHelp && (
               <Panel position="bottom-center" className="z-30 mb-2">
-                <CastStrip universeId={id} />
+                <CastStrip
+                  universeId={id}
+                  onAdd={(entity) => {
+                    const box = reactFlowWrapper.current?.getBoundingClientRect();
+                    if (!box) return;
+                    drop.addEntity(
+                      entity,
+                      screenToFlowPosition({
+                        x: box.left + box.width / 2,
+                        y: box.top + box.height / 3,
+                      })
+                    );
+                  }}
+                />
+              </Panel>
+            )}
+
+            {drop.dropHint && (
+              <Panel position="top-center" className="pointer-events-none z-50">
+                <p
+                  role="status"
+                  className="mt-12 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white shadow-lg"
+                >
+                  {drop.dropHint.text}
+                </p>
               </Panel>
             )}
 
@@ -4421,6 +4800,7 @@ function UniverseTimelineEditorInner() {
           sceneImageUrl={getStoredEvents()[toolsEventId]?.imageUrl ?? null}
           results={toolResults.filter((r) => r.eventId === toolsEventId)}
           generationEnabled={generationEnabled}
+          dub={dub}
           onResult={handleToolResult}
           onReplaceVideo={handleToolReplaceVideo}
           onAddAsNextScene={handleToolAddAsNextScene}

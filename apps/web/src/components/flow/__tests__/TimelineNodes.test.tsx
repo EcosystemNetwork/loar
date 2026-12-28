@@ -277,11 +277,11 @@ describe('TimelineEventNode — video resolution', () => {
     expect(screen.queryByText('Loading…')).toBeNull();
   });
 
-  it('a <video> load error swaps to the Add Video state so the node is never a black box', async () => {
+  it('a <video> load error says so and offers a replacement, so the node is never a black box', async () => {
     const { container } = await renderWithVideo();
     fireEvent.error(video(container)!);
     expect(video(container)).toBeNull();
-    expect(screen.getByText('Add Video')).toBeInTheDocument();
+    expect(screen.getByText('This video won’t play')).toBeInTheDocument();
   });
 
   it('a new videoUrl clears a previous load error', async () => {
@@ -508,7 +508,7 @@ describe('TimelineEventNode — status badges', () => {
   it('Canon / Unsaved / clips badges render over the video', async () => {
     await renderWithVideo({ isInCanonChain: true, isDraft: true, segmentCount: 4 });
     expect(screen.getByText('Canon')).toBeInTheDocument();
-    expect(screen.getByText('Unsaved')).toBeInTheDocument();
+    expect(screen.getByText('Unsaved · Save')).toBeInTheDocument();
     expect(screen.getByText('4 clips')).toBeInTheDocument();
   });
 

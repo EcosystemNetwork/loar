@@ -211,6 +211,19 @@ export function FlowCreationPanel({
   const setSelectedImageCharacters =
     externalSetSelectedImageCharacters ?? setInternalSelectedImageCharacters;
 
+  // Opened with characters already picked (from the canvas): they are only used
+  // when a frame is made first.
+  useEffect(() => {
+    if (
+      showVideoDialog &&
+      selectedImageCharacters.length > 0 &&
+      generationMode === 'text-to-video'
+    ) {
+      setGenerationMode('image-to-video');
+      setImageSource('create-frame');
+    }
+  }, [showVideoDialog, selectedImageCharacters.length, generationMode]);
+
   // Local state for event description (separate from videoDescription which is for prompts)
   const [eventDescription, setEventDescription] = useState('');
 
