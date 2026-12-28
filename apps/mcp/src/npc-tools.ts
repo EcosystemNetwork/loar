@@ -227,7 +227,7 @@ const scene: ToolDefinition = {
 const voices: ToolDefinition = {
   name: 'loar_npc_voices',
   description:
-    'Stock voices a character can speak with, from the providers the user can use now (their own key or credits). Returns modelId and voiceId pairs.',
+    'Stock ElevenLabs, Cartesia and Deepgram voices a character can speak with, from the providers the user can use now (their own key or credits). Returns modelId and voiceId pairs.',
   inputSchema: { type: 'object', properties: {} },
   handler: async (client) => {
     const models = (await client.query('tts.listModels')) as Array<{
@@ -235,9 +235,11 @@ const voices: ToolDefinition = {
       displayName: string;
       usableByMe: boolean;
       unusableReason: string | null;
+      /** Missing on servers that don't limit NPC voices. */
+      forNpcs?: boolean;
       voices: Array<{ id: string; name: string; gender?: string; style?: string }>;
     }>;
-    const withVoices = models.filter((m) => m.voices.length > 0);
+    const withVoices = models.filter((m) => m.forNpcs !== false && m.voices.length > 0);
     return {
       usable: withVoices
         .filter((m) => m.usableByMe)

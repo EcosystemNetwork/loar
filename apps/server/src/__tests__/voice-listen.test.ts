@@ -5,7 +5,6 @@ const h = vi.hoisted(() => ({
   keys: new Set<string>(),
   cartesia: false,
   deepgram: vi.fn(async (_: unknown) => ({ text: 'hello', durationSec: 1, model: 'nova-3' })),
-  fal: vi.fn(async (_: unknown) => ({ status: 'completed', text: 'hello', segments: [] })),
 }));
 vi.mock('../lib/byok', () => ({
   resolveProviderKey: async (_: string, p: string) => (h.keys.has(p) ? `key-${p}` : undefined),
@@ -27,7 +26,6 @@ vi.mock('../services/deepgram', async (original) => ({
   ...(await original<object>()),
   deepgramClient: { listen: h.deepgram },
 }));
-vi.mock('../services/transcription', () => ({ transcriptionService: { transcribe: h.fal } }));
 
 import { hear, listenOptions, MAX_CLIP_BYTES } from '../services/voice-listen';
 
@@ -41,48 +39,27 @@ beforeEach(() => {
     calls.push({ url: String(url), init });
     return Response.json({
       text: ' hello ',
-      // AssemblyAI
-      id: 't1',
-      status: 'completed',
-      upload_url: 'https://cdn.assemblyai.com/upload/1',
-      // Gemini
-      candidates: [
-        { content: { parts: [{ text: '{"segments":[{"start":0,"end":1,"text":"hello"}]}' }] } },
-      ],
     });
   });
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it('lists every provider, and marks the ones this user has a key for', async () => {
-  h.keys = new Set(['openai']);
+it('lists only the NPC voice providers, and marks the ones this user has a key for', async () => {
+  h.keys = new Set(['openai', 'elevenlabs']);
   const options = await listenOptions('u');
-  expect(options.map((o) => o.provider)).toEqual([
-    'deepgram',
-    'groq',
-    'elevenlabs',
-    'openai',
-    'google',
-    'fal',
-    'assemblyai',
-  ]);
-  expect(options.filter((o) => o.usable).map((o) => o.provider)).toEqual(['openai']);
+  expect(options.map((o) => o.provider)).toEqual(['deepgram', 'elevenlabs']);
+  expect(options.filter((o) => o.usable).map((o) => o.provider)).toEqual(['elevenlabs']);
   h.cartesia = true;
   expect((await listenOptions('u')).map((o) => o.provider)).toContain('cartesia');
 });
 
-it.each(['deepgram', 'groq', 'elevenlabs', 'openai', 'cartesia', 'google', 'fal', 'assemblyai'])(
+it.each(['deepgram', 'elevenlabs', 'cartesia'])(
   'hears through %s with the user’s own key',
   async (provider) => {
     h.keys = new Set([provider]);
     h.cartesia = true;
     expect(await hear(clip)).toMatchObject({ text: 'hello', provider });
-    if (provider === 'fal') {
-      expect(h.fal.mock.calls[0][0]).toMatchObject({
-        apiKey: 'key-fal',
-        audioUrl: `data:audio/webm;base64,${clip.audio.toString('base64')}`,
-      });
-    } else if (provider === 'deepgram') {
+    if (provider === 'deepgram') {
       expect(h.deepgram.mock.calls[0][0]).toMatchObject({
         apiKey: 'key-deepgram',
         audioBuffer: clip.audio,
@@ -90,17 +67,19 @@ it.each(['deepgram', 'groq', 'elevenlabs', 'openai', 'cartesia', 'google', 'fal'
     } else {
       expect(JSON.stringify(calls[0].init.headers)).toContain(`key-${provider}`);
     }
-    if (['groq', 'elevenlabs', 'openai'].includes(provider)) {
+    if (provider === 'elevenlabs') {
       expect(((calls[0].init.body as FormData).get('file') as File).name).toBe('audio.webm');
-    }
-    if (provider === 'openai') {
-      expect((calls[0].init.body as FormData).get('response_format')).toBe('json');
     }
   }
 );
 
 it('explains what is missing, and refuses clips that are too long', async () => {
-  await expect(hear(clip)).rejects.toThrow(/add a key/i);
+  // A key for another provider doesn't count.
+  h.keys = new Set(['openai']);
+  await expect(hear(clip)).rejects.toThrow(/add a Deepgram/);
+  await expect(hear({ ...clip, modelId: 'gpt-4o-mini-transcribe-openai' })).rejects.toThrow(
+    /not available/
+  );
   await expect(hear({ ...clip, modelId: 'scribe-v2-elevenlabs' })).rejects.toThrow(/your own key/);
   await expect(hear({ ...clip, modelId: 'nope' })).rejects.toThrow(/not available/);
   await expect(hear({ ...clip, audio: Buffer.alloc(MAX_CLIP_BYTES + 1) })).rejects.toThrow(/long/);

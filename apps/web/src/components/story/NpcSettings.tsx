@@ -297,7 +297,7 @@ export function NpcSettings({
             >
               <option value="">None</option>
               {voiceModels
-                .filter((m) => m.voices.length > 0)
+                .filter((m) => m.forNpcs && m.voices.length > 0)
                 .sort((a, b) => Number(b.usableByMe) - Number(a.usableByMe))
                 .map((m) => (
                   <optgroup
