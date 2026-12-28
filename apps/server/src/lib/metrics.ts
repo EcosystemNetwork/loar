@@ -126,8 +126,9 @@ export function recordAuthEvent(
     | 'refresh'
     | 'email_start'
     | 'email_verify'
-    | 'phone_start'
-    | 'phone_verify'
+    | 'phone_signup'
+    | 'phone_login'
+    | 'phone_reset'
     | 'google'
     | 'mcp_consent',
   status: 'success' | 'failure'

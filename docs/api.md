@@ -6,27 +6,29 @@
 
 ### REST Endpoints
 
-| Method | Path                             | Auth   | Description                                                              |
-| ------ | -------------------------------- | ------ | ------------------------------------------------------------------------ |
-| `GET`  | `/`                              | No     | Returns `"OK"` (simple health check)                                     |
-| `GET`  | `/health`                        | No     | JSON health status: `{ status, checks, uptime, env }`                    |
-| `GET`  | `/metrics`                       | Bearer | Prometheus exposition. Bearer = `METRICS_AUTH_TOKEN` (or open if unset). |
-| `GET`  | `/auth/methods`                  | No     | Which sign-in methods this server offers                                 |
-| `POST` | `/auth/email/start`              | No     | Email a 6-digit code                                                     |
-| `POST` | `/auth/email/verify`             | No     | Check the code, open a session                                           |
-| `POST` | `/auth/phone/start`              | No     | Text a 6-digit code                                                      |
-| `POST` | `/auth/phone/verify`             | No     | Check the code, open a session                                           |
-| `POST` | `/auth/google`                   | No     | Google ID token, opens a session                                         |
-| `POST` | `/auth/refresh`                  | Bearer | Refresh session — returns new JWT if current is valid                    |
-| `POST` | `/auth/revoke`                   | Bearer | Revoke the current session token (server-side logout)                    |
-| `POST` | `/api/upload`                    | Bearer | Direct file upload (multipart form, max 200MB)                           |
-| `POST` | `/api/stripe/webhook`            | Stripe | Stripe webhook for `payment_intent.succeeded` events                     |
-| `GET`  | `/api/admin/cost/export.csv`     | Admin  | CSV cost-attribution export for accounting. Admin session required.      |
-| `GET`  | `/api/content/:contentId/status` | No     | Public content moderation status (`active`/`flagged`/`hidden`/...).      |
-| `POST` | `/api/takedown`                  | No     | Public DMCA takedown submission. Rate-limited.                           |
-| `GET`  | `/api/job-status/:jobId`         | Bearer | Poll async job state (used by sandbox + extract flows).                  |
-| `GET`  | `/images/*`                      | No     | Serve stored images                                                      |
-| `GET`  | `/api/filecoin/:pieceCid`        | No     | Stream content from Filecoin by PieceCID                                 |
+| Method | Path                             | Auth   | Description                                                               |
+| ------ | -------------------------------- | ------ | ------------------------------------------------------------------------- |
+| `GET`  | `/`                              | No     | Returns `"OK"` (simple health check)                                      |
+| `GET`  | `/health`                        | No     | JSON health status: `{ status, checks, uptime, env }`                     |
+| `GET`  | `/metrics`                       | Bearer | Prometheus exposition. Bearer = `METRICS_AUTH_TOKEN` (or open if unset).  |
+| `GET`  | `/auth/methods`                  | No     | Which sign-in methods this server offers                                  |
+| `POST` | `/auth/email/start`              | No     | Email a 6-digit code                                                      |
+| `POST` | `/auth/email/verify`             | No     | Check the code, open a session                                            |
+| `POST` | `/auth/phone/signup`             | No     | Open an account with a phone number, password and optional recovery email |
+| `POST` | `/auth/phone/login`              | No     | Phone number and password, opens a session                                |
+| `POST` | `/auth/phone/reset/start`        | No     | Email a reset code to the recovery address                                |
+| `POST` | `/auth/phone/reset/finish`       | No     | Check the code, set a new password, open a session                        |
+| `POST` | `/auth/google`                   | No     | Google ID token, opens a session                                          |
+| `POST` | `/auth/refresh`                  | Bearer | Refresh session — returns new JWT if current is valid                     |
+| `POST` | `/auth/revoke`                   | Bearer | Revoke the current session token (server-side logout)                     |
+| `POST` | `/api/upload`                    | Bearer | Direct file upload (multipart form, max 200MB)                            |
+| `POST` | `/api/stripe/webhook`            | Stripe | Stripe webhook for `payment_intent.succeeded` events                      |
+| `GET`  | `/api/admin/cost/export.csv`     | Admin  | CSV cost-attribution export for accounting. Admin session required.       |
+| `GET`  | `/api/content/:contentId/status` | No     | Public content moderation status (`active`/`flagged`/`hidden`/...).       |
+| `POST` | `/api/takedown`                  | No     | Public DMCA takedown submission. Rate-limited.                            |
+| `GET`  | `/api/job-status/:jobId`         | Bearer | Poll async job state (used by sandbox + extract flows).                   |
+| `GET`  | `/images/*`                      | No     | Serve stored images                                                       |
+| `GET`  | `/api/filecoin/:pieceCid`        | No     | Stream content from Filecoin by PieceCID                                  |
 
 The Universe API for game developers and artists (`/v1/universes/*`, tRPC `universeApi.*`) has its own reference: [universe-api.md](universe-api.md).
 

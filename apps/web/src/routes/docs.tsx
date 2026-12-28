@@ -379,7 +379,7 @@ function DocsPage() {
                 ['Backend', 'Hono, tRPC, Firebase Admin, Node.js 20'],
                 ['Storage', 'Pinata (IPFS), Lighthouse (Filecoin), Firebase Storage'],
                 ['AI', 'FAL (Flux, Veo3, Kling, Wan25, Sora), Google Gemini, OpenAI'],
-                ['Auth', 'Email or phone code, or Google, with JWT sessions'],
+                ['Auth', 'Email code, phone and password, or Google, with JWT sessions'],
                 ['Database', 'Firebase Firestore'],
                 ['Infra', 'Docker, Turborepo, pnpm workspaces'],
               ]}
@@ -400,7 +400,11 @@ function DocsPage() {
               headers={['Path', 'Component', 'Description']}
               rows={[
                 ['/', 'HomeComponent', 'Landing page with universe explorer and activity feed'],
-                ['/login', 'LoginPage', 'Sign-in with an email code, phone code or Google'],
+                [
+                  '/login',
+                  'LoginPage',
+                  'Sign-in with an email code, phone and password, or Google',
+                ],
                 [
                   '/dashboard',
                   'Dashboard',
@@ -624,13 +628,14 @@ function DocsPage() {
           {/* Authentication */}
           <Section id="auth" title="Authentication" icon={Shield}>
             <p>
-              People sign in with a one-time code sent to their email or phone, or with Google.
-              There are no passwords.
+              People sign in with a one-time code sent to their email, with a phone number and
+              password, or with Google.
             </p>
 
             <h3 className="text-foreground font-semibold mt-4">Auth Flow</h3>
-            <CodeBlock>{`1. POST /auth/email/start or /auth/phone/start sends a code
-2. POST /auth/email/verify or /auth/phone/verify checks it
+            <CodeBlock>{`1. POST /auth/email/start sends a code
+2. POST /auth/email/verify checks it
+   (Phone: POST /auth/phone/signup or /auth/phone/login with a password)
    (Google: POST /auth/google with the Google ID token)
 3. The server sets an httpOnly session cookie (JWT)
 4. tRPC requests send that cookie; the server verifies it
@@ -771,12 +776,7 @@ const result = await trpcClient.image.generateImage.mutate({
             <h3 className="text-foreground font-semibold mt-4">Sign-in</h3>
             <Table
               headers={['Variable', 'Description']}
-              rows={[
-                ['SIWE_JWT_SECRET', 'Secret that signs session cookies'],
-                ['TWILIO_ACCOUNT_SID', 'Twilio account, for phone codes'],
-                ['TWILIO_AUTH_TOKEN', 'Twilio token, for phone codes'],
-                ['TWILIO_VERIFY_SERVICE_SID', 'Twilio Verify service, for phone codes'],
-              ]}
+              rows={[['SIWE_JWT_SECRET', 'Secret that signs session cookies']]}
             />
 
             <h3 className="text-foreground font-semibold mt-4">Storage</h3>

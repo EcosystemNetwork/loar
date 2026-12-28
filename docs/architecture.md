@@ -154,7 +154,7 @@ LOAR ships a React Native client alongside the web SPA. It reuses the same serve
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Runtime**       | Expo 52 (iOS + Android), JS engine: Hermes                                                                                                                                                                                                                                                    |
 | **Bundle**        | Production Hermes bytecode builds end-to-end (~16.6MB `.hbc`, 7083 modules). Metro serializer rewrites `import.meta.<x>` → `(undefined)` because Hermes refuses `import.meta` and `brotli_wasm` ships it in its published ESM                                                                 |
-| **Sign-in**       | Email code, phone code or Google, through the same `/auth/*` routes as the web                                                                                                                                                                                                                |
+| **Sign-in**       | Email code, phone and password, or Google, through the same `/auth/*` routes as the web                                                                                                                                                                                                       |
 | **Observability** | `@sentry/react-native` scaffold wired via side-effect import from [app/\_layout.tsx](../apps/mobile/app/_layout.tsx) → [src/lib/sentry.ts](../apps/mobile/src/lib/sentry.ts). Captures JS-layer crashes today; native (iOS/Android) crash capture requires `expo prebuild` + a native rebuild |
 
 ## Authentication Flow
@@ -164,21 +164,24 @@ sequenceDiagram
     participant User
     participant Web as Web App
     participant Server as API Server
-    participant Sender as Resend / Twilio Verify
+    participant Sender as Resend
 
-    User->>Web: Enter email or phone number
-    Web->>Server: POST /auth/email/start or /auth/phone/start
+    User->>Web: Enter email
+    Web->>Server: POST /auth/email/start
     Server->>Sender: Send a 6-digit code
     User->>Web: Enter the code
-    Web->>Server: POST /auth/email/verify or /auth/phone/verify
+    Web->>Server: POST /auth/email/verify
     Server->>Server: Find or create the account, issue a session token
     Server-->>Web: Session cookie + account ID
 
+    Note over Web,Server: Phone: POST /auth/phone/signup or /auth/phone/login with a password
     Note over Web,Server: Google: POST /auth/google with the Google ID token
     Note over Web,Server: Mobile sends the token as Authorization: Bearer
 ```
 
 An account ID is `0x` followed by 40 hex characters. It is a random identifier, not a wallet; the format is kept because accounts and universes made before the web2 move already use it. `GET /auth/methods` says which sign-in methods the server offers. An email and a phone number open separate accounts.
+
+Phone numbers are not verified: LOAR sends no texts, so a number is only a login name. That is why phone accounts get no welcome credits. Passwords are hashed with scrypt, and guesses are capped per number. A forgotten password can only be reset through the recovery email given at sign-up.
 
 Some names still say "siwe" (`SIWE_JWT_SECRET`, the `siwe-session` cookie). They only name the session now; renaming them would sign everyone out.
 

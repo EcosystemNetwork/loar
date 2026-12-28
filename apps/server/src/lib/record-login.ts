@@ -121,6 +121,10 @@ export async function recordLogin(input: RecordLoginInput): Promise<RecordLoginR
     provider: input.provider ?? null,
   });
 
+  // Phone numbers are not verified, so anyone could make up numbers and
+  // collect the bonus each time.
+  if (input.provider === 'phone') return { ok: true, newUser: true, creditsGranted: 0 };
+
   // 2) Best-effort one-time signup grant. A failure here leaves the user
   //    recorded (step 1) and just logs — the reconcile sweep / a later login
   //    do not retry the grant, so this is the one place it can be lost, which

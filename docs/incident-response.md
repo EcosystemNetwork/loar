@@ -96,8 +96,8 @@ Note: the spend-cap path is fail-closed — a Firestore outage surfaces as a use
 
 1. `/health` → check `redis` and `firebase`. Codes and accounts are stored in Firestore, so sign-in fails while it is down. File SEV1.
 2. "Email delivery not configured" (503) means `RESEND_API_KEY` is missing. If codes are sent but don't arrive, check the Resend dashboard and the sending domain.
-3. Phone codes go through Twilio Verify: check its status page and the account balance. To hide the phone option, unset one of the `TWILIO_*` keys.
-4. Google sign-in is separate and keeps working if email or SMS is down.
+3. Phone accounts use a password and need no outside service. Only their password reset uses email, so it stops when email does.
+4. Google sign-in is separate and keeps working if email is down.
 
 ### Generation queue backing up
 

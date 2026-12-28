@@ -10,7 +10,7 @@ if [[ -z "$PROJECT_ID" ]]; then
   exit 1
 fi
 
-COLLECTIONS=(authOTPs authOTPIssuances jobIdempotency vlmJobs)
+COLLECTIONS=(authOTPs authOTPIssuances authPasswordAttempts jobIdempotency vlmJobs)
 
 for collection in "${COLLECTIONS[@]}"; do
   command=(
