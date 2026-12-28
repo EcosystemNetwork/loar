@@ -135,16 +135,6 @@ vi.mock('../routers/universeTeam/universeTeam.routes', async (importOriginal) =>
   };
 });
 
-// Stub Stripe
-vi.mock('../routers/credits/stripe.routes', async (importOriginal) => {
-  const actual = (await importOriginal()) as any;
-  return {
-    ...actual,
-    verifyStripePayment: vi.fn().mockRejectedValue(new Error('Stripe not configured in tests')),
-    getStripe: vi.fn().mockReturnValue(null),
-  };
-});
-
 // Stub platformConfig
 class MockFeatureDisabledError extends Error {
   readonly code = 'FEATURE_DISABLED';

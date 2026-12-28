@@ -109,18 +109,7 @@ else
   pass "tRPC credits.grant → HTTP $HTTP (protected)"
 fi
 
-# 8. Stripe availability check (informational — not a blocker)
-RESP=$(curl -sf --max-time 10 \
-  "$SERVER_URL/trpc/stripe.isAvailable" 2>/dev/null) || RESP=""
-if echo "$RESP" | grep -q '"available":true'; then
-  pass "Stripe → configured and available"
-elif echo "$RESP" | grep -q '"available":false'; then
-  pass "Stripe → not configured (card payments disabled — expected if no STRIPE_SECRET_KEY)"
-else
-  fail "Stripe → isAvailable endpoint unreachable"
-fi
-
-# 9. Treasury pool balance endpoint (public)
+# 8. Treasury pool balance endpoint (public)
 RESP=$(curl -sf --max-time 10 \
   "$SERVER_URL/trpc/universeTreasury.getPoolBalance?input=%7B%22universeId%22%3A%22test%22%7D" \
   2>/dev/null) || RESP=""

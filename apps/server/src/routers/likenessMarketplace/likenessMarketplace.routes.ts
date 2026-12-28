@@ -13,7 +13,6 @@ import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { randomUUID } from 'crypto';
-import { createVerificationSession } from '../../services/stripe-identity';
 import { createEntity, getEntity, updateEntity } from '../entities/entities.handlers';
 import {
   LIKENESS_MODALITIES,
@@ -359,52 +358,5 @@ export const likenessMarketplaceRouter = router({
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Not your entity' });
       }
       return getActiveConsent(input.entityId);
-    }),
-
-  /**
-   * Phase 4 — start a Stripe Identity verification session for a real-person
-   * entity's active consent. On completion, `stripe-webhook.ts` flips
-   * `consent.verified` and activates any listings that were withheld pending
-   * verification (see `createListing`). No-op target for AI personas —
-   * those never require verification.
-   */
-  startVerification: protectedProcedure
-    .input(z.object({ entityId: z.string(), returnUrl: z.string().url() }))
-    .mutation(async ({ input, ctx }) => {
-      if (!ctx.user.address) {
-        throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Sign in to continue' });
-      }
-      await readOwnedEntity(input.entityId, ctx.user.address);
-      const consent = await getActiveConsent(input.entityId);
-      if (!consent) {
-        throw new TRPCError({
-          code: 'PRECONDITION_FAILED',
-          message: 'Submit consent before starting verification',
-        });
-      }
-      if (!consent.realPerson) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message: 'AI personas do not require identity verification',
-        });
-      }
-      if (consent.verified) {
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'This consent is already verified' });
-      }
-
-      const session = await createVerificationSession({
-        uid: ctx.user.uid,
-        entityId: input.entityId,
-        consentId: consent.id,
-        returnUrl: input.returnUrl,
-      });
-
-      await consentsCol().doc(input.entityId).collection('revisions').doc(consent.id).update({
-        verificationSessionId: session.sessionId,
-        verificationStatus: 'pending',
-        updatedAt: new Date(),
-      });
-
-      return { url: session.url };
     }),
 });

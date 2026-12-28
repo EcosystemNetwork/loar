@@ -2,11 +2,11 @@
  * Universe Treasury Router — community-funded credit pool per universe
  *
  * Flow:
- *   1. The universe admin calls `fundPool` after paying by card to add
- *      shared credits (uses the same packages as personal credit purchase).
- *   2. Active team members call `credits.spend` with `useUniversePool: true`
+ *   1. Active team members call `credits.spend` with `useUniversePool: true`
  *      to draw from the pool instead of their personal balance.
- *   3. The admin can view the pool balance and full transaction log.
+ *   2. The admin can view the pool balance and full transaction log.
+ *
+ * Pools cannot be topped up until a payment provider is connected.
  *
  * Firestore collections:
  *   universeCredits/{universeId}          — shared credit balance
@@ -24,8 +24,6 @@ import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { DEFAULT_PACKAGES, GENERATION_COSTS } from '../credits/credits.routes';
-import { verifyStripePayment } from '../credits/stripe.routes';
-import { readPaymentIntentClaim, writePaymentIntentClaim } from '../../lib/stripe-payment-claim';
 import { getMembership } from '../universeTeam/universeTeam.routes';
 import { isUniverseAdmin } from '../../lib/universe-admin';
 
@@ -70,106 +68,6 @@ export const universeTreasuryRouter = router({
   getPoolPackages: publicProcedure.query(async () => {
     return DEFAULT_PACKAGES;
   }),
-
-  // ── Fund pool from treasury (admin only) ──────────────────────────
-  //
-  // The admin submits the Stripe payment intent. The server records the credits in the
-  // universe's shared pool — not in any individual user balance.
-
-  fundPool: sessionProcedure
-    .input(
-      z.object({
-        universeId: z.string(),
-        packageId: z.string(),
-        paymentMethod: z.literal('card'),
-        /** Stripe payment intent ID */
-        paymentRef: z.string(),
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-      if (!(await isUniverseAdmin(input.universeId, ctx.user.uid))) {
-        throw new TRPCError({
-          code: 'FORBIDDEN',
-          message: 'Only the universe admin can fund the universe credit pool',
-        });
-      }
-
-      const pkg = DEFAULT_PACKAGES.find((p) => p.id === input.packageId);
-      if (!pkg || !pkg.active)
-        throw new TRPCError({ code: 'NOT_FOUND', message: 'Package not found or inactive' });
-
-      // Verify the Stripe PaymentIntent before issuing any credits. Dedup is
-      // enforced atomically inside the transaction below.
-      const expectedCents = Math.round(pkg.fiatPriceUsd * 100);
-      await verifyStripePayment(input.paymentRef, input.packageId, expectedCents, ctx.user.uid);
-
-      const totalCredits = pkg.credits + pkg.bonusCredits;
-
-      const universeId = input.universeId.toLowerCase();
-
-      // Atomic: dedup + pool credit + tx record
-      const paymentRef = input.paymentRef;
-      const txDocId = `fund-${universeId}-${paymentRef}`;
-      const cardClaim = {
-        paymentIntentId: input.paymentRef,
-        purpose: `treasury:fund:${universeId}`,
-        callerUid: ctx.user.uid,
-        replay: 'reject' as const,
-      };
-      const newBalance = await db.runTransaction(async (tx) => {
-        const dedupRef = universeCreditTxCol().doc(txDocId);
-        const poolRef = universeCreditCol().doc(universeId);
-        const dedupDoc = await tx.get(dedupRef);
-        await readPaymentIntentClaim(tx, cardClaim);
-        const poolDoc = await tx.get(poolRef);
-        if (dedupDoc.exists) {
-          throw new TRPCError({
-            code: 'CONFLICT',
-            message: 'This payment reference has already been used to fund a universe pool',
-          });
-        }
-
-        const poolBalance = (poolDoc.data()?.balance as number) || 0;
-        const poolPurchased = (poolDoc.data()?.totalPurchased as number) || 0;
-
-        writePaymentIntentClaim(tx, cardClaim);
-
-        tx.set(
-          poolRef,
-          {
-            universeId,
-            balance: poolBalance + totalCredits,
-            totalPurchased: poolPurchased + totalCredits,
-            lastFundedAt: new Date(),
-            updatedAt: new Date(),
-          },
-          { merge: true }
-        );
-
-        tx.set(dedupRef, {
-          id: txDocId,
-          universeId,
-          type: 'fund',
-          fundedByUid: ctx.user.uid.toLowerCase(),
-          packageId: input.packageId,
-          packageName: pkg.name,
-          paymentMethod: input.paymentMethod,
-          paymentRef,
-          credits: totalCredits,
-          pricePaidUsd: pkg.fiatPriceUsd,
-          marginPercent: 35,
-          createdAt: new Date(),
-        });
-
-        return poolBalance + totalCredits;
-      });
-
-      return {
-        ok: true,
-        creditsAdded: totalCredits,
-        newBalance,
-      };
-    }),
 
   // ── Spend from universe pool (team members only) ──────────────────
   //

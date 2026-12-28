@@ -50,8 +50,7 @@ export function useFeatureFlags(): FeatureFlags & { isLoading: boolean } {
   return {
     generationEnabled: data?.generationEnabled ?? ALL_ENABLED.generationEnabled,
     mintingEnabled: data?.mintingEnabled ?? ALL_ENABLED.mintingEnabled,
-    // Server resolves this from the admin flag and whether Stripe is configured.
-    // Do not hardcode it off here — that hides checkout even after Stripe is live.
+    // Fails closed: the server keeps this off until a payment provider is connected.
     purchaseEnabled: data?.purchaseEnabled ?? false,
     registrationEnabled: data?.registrationEnabled ?? ALL_ENABLED.registrationEnabled,
     // Fails closed: never promise credit payment until the server says it's on.

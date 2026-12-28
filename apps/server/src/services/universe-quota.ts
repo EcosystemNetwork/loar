@@ -22,7 +22,6 @@ export const UNIVERSE_LIMIT_REACHED = 'UNIVERSE_LIMIT_REACHED';
 
 export interface PlatformSubscriptionLike {
   status?: string;
-  stripeSubscriptionId?: string | null;
   currentPeriodEnd?: unknown;
 }
 
@@ -42,23 +41,15 @@ function toMillis(value: unknown): number | null {
 /**
  * Whether a `platformSubscriptions` record is a live paid plan.
  *
- * Stripe plans: Stripe owns the status (the webhook mirrors it), so any
- * status that still renews counts, even if a renewal webhook is late.
- * $LOAR plans never renew and their status stays 'active', so they count
- * only until currentPeriodEnd.
+ * Nothing renews plans at the moment, so a plan counts only until
+ * currentPeriodEnd, however it was bought.
  */
 export function isPaidPlanActive(
   sub: PlatformSubscriptionLike | null | undefined,
   now = Date.now()
 ): boolean {
   if (!sub) return false;
-  const status = sub.status;
-  if (sub.stripeSubscriptionId) {
-    return (
-      status === 'active' || status === 'trialing' || status === 'past_due' || status === 'unpaid'
-    );
-  }
-  if (status !== 'active') return false;
+  if (sub.status !== 'active') return false;
   const end = toMillis(sub.currentPeriodEnd);
   return end !== null && end > now;
 }

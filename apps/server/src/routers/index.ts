@@ -82,7 +82,6 @@ import { likenessMarketplaceRouter } from './likenessMarketplace/likenessMarketp
 import { personaRouter } from './persona/persona.routes';
 import { galleryRouter } from './gallery/gallery.routes';
 import { moderationRouter } from './moderation/moderation.routes';
-import { stripeRouter } from './credits/stripe.routes';
 import { pricingRouter } from './pricing/pricing.routes';
 import { platformSubscriptionsRouter } from './platformSubscriptions/platformSubscriptions.routes';
 import { castRouter } from './cast/cast.routes';
@@ -221,7 +220,6 @@ export const appRouter = router({
   // ── Admin ───────────────────────────────────────────────────────────
   admin: adminRouter,
   moderation: moderationRouter,
-  stripe: stripeRouter,
 
   // ── Portfolio BFF (mobile vault aggregation) ────────────────────────
   portfolio: portfolioRouter,

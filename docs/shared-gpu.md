@@ -14,10 +14,9 @@ Members with a connected GPU can render other members' clips and be paid for it.
 | `GPU_COMMUNITY_PRICE_720P_USD`      | `0.025`  | Price of one clip. Also update `shared-wan-t2v` in registry                                   |
 | `GPU_COMMUNITY_STORYBOARD_SHOT_USD` | unset    | What LOAR pays a host per storyboard shot, up to `0.10`. Unset: no storyboards on shared GPUs |
 
-It also needs `REDIS_URL`, a configured CSAM scanner (without one, production
-rejects every clip), and `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` for card
-top-ups. The webhook must receive `payment_intent.succeeded`, `charge.refunded`
-and `charge.dispute.created`.
+It also needs `REDIS_URL` and a configured CSAM scanner (without one, production
+rejects every clip). Members cannot top up by card: no payment provider is
+connected, so an admin has to grant balances.
 
 Turning it off stops new orders and claims. Clips already being rendered finish;
 waiting ones are refunded at their 2-hour deadline. Reports and payouts keep

@@ -56,11 +56,10 @@ You need **either** `FIREBASE_SERVICE_ACCOUNT` (inline JSON) **or** `FIREBASE_SE
 
 ### Web
 
-| Variable                      | Required | Description                                    | Default                 |
-| ----------------------------- | -------- | ---------------------------------------------- | ----------------------- |
-| `VITE_SERVER_URL`             | Yes      | Server API URL                                 | `http://localhost:3000` |
-| `VITE_ADMIN_ADDRESSES`        | No       | Account IDs shown the admin toolbar            | —                       |
-| `VITE_STRIPE_PUBLISHABLE_KEY` | No       | Stripe publishable key (enables card payments) | —                       |
+| Variable               | Required | Description                         | Default                 |
+| ---------------------- | -------- | ----------------------------------- | ----------------------- |
+| `VITE_SERVER_URL`      | Yes      | Server API URL                      | `http://localhost:3000` |
+| `VITE_ADMIN_ADDRESSES` | No       | Account IDs shown the admin toolbar | —                       |
 
 ### AI Services (Optional)
 
@@ -81,12 +80,9 @@ The server starts without these keys but AI features will throw errors when call
 
 Cartesia features are off until an admin turns them on in `/admin/ops` (one switch per feature, plus a master switch).
 
-### Payments (Optional)
+### Payments
 
-| Variable                | App    | Description                                                          |
-| ----------------------- | ------ | -------------------------------------------------------------------- |
-| `STRIPE_SECRET_KEY`     | server | Stripe secret key — enables card payments for credit purchase        |
-| `STRIPE_WEBHOOK_SECRET` | server | Stripe webhook signing secret — verifies `/api/stripe/webhook` calls |
+No payment provider is connected, so there is nothing to configure.
 
 ### CSAM / Hash-Matching Moderation
 

@@ -26,39 +26,6 @@ function callerWithKey(permissions: string[]) {
 describe('API keys cannot reach billing or account management', () => {
   const low = ['entities.read', 'credits.read'];
 
-  it('rejects platform subscription portal, cancel, and checkout', async () => {
-    const caller = callerWithKey(low);
-    await expect(
-      caller.platformSubscriptions.createPortalSession({ returnUrl: 'https://loar.fun/billing' })
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(caller.platformSubscriptions.cancelSubscription()).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-    });
-    await expect(
-      caller.platformSubscriptions.createCheckoutSession({
-        tierId: 'starter',
-        successUrl: 'https://loar.fun/ok',
-        cancelUrl: 'https://loar.fun/no',
-      })
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  });
-
-  it('rejects stripe payment intents and credit purchases', async () => {
-    const caller = callerWithKey(low);
-    await expect(caller.stripe.createPaymentIntent({ packageId: 'starter' })).rejects.toMatchObject(
-      {
-        code: 'FORBIDDEN',
-      }
-    );
-    await expect(
-      caller.credits.purchaseWithFiat({
-        packageId: 'starter',
-        paymentMethod: 'card',
-        paymentRef: 'pi_test',
-      })
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  });
-
   it('rejects team, treasury, and agent mutations from an API key', async () => {
     const caller = callerWithKey([...low, 'universes.read', 'generation.create']);
     await expect(
@@ -68,11 +35,10 @@ describe('API keys cannot reach billing or account management', () => {
       })
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(
-      caller.universeTreasury.fundPool({
+      caller.universeTreasury.spendFromPool({
         universeId: 'u1',
-        packageId: 'starter',
-        paymentMethod: 'card',
-        paymentRef: 'pi_test',
+        generationType: 'image',
+        cost: 1,
       })
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(

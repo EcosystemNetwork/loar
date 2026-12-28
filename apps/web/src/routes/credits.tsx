@@ -1,7 +1,7 @@
 /**
  * Credits: balance, history and purchase. Hybrid billing: models run free on
  * your own provider keys; without a key (when the server has credits on) they
- * run on LOAR's key and cost credits. Purchase shows when Stripe is live.
+ * run on LOAR's key and cost credits. Buying is off until a payment provider is connected.
  */
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, Zap, TrendingUp, TrendingDown, Gift, Coins, Undo2 } from 'lucide-react';
@@ -121,10 +121,11 @@ function CreditsPage() {
                       {creditsEnabled
                         ? 'Models run free on your own API keys. Without a key, they run on LOAR’s key and use credits. Failed jobs are refunded; cancelled jobs are not.'
                         : 'Generation runs on your own provider keys. No balance required.'}{' '}
-                      <Link to="/pricing" className="text-primary hover:underline">
-                        Get monthly credits with a plan
-                      </Link>
-                      .
+                      {purchaseEnabled && (
+                        <Link to="/pricing" className="text-primary hover:underline">
+                          Get monthly credits with a plan
+                        </Link>
+                      )}
                     </p>
                   </div>
                   <div className="text-right space-y-1 text-xs text-muted-foreground">

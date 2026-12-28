@@ -15,8 +15,9 @@ Off by default. Nothing changes until `CREDITS_ENABLED=true` is set.
    `OPENAI_API_KEY`, `POLLO_API_KEY`. The full list is `serverPoolEnvVar` in
    `apps/server/src/services/provider-keys/registry.ts`. A provider without one
    stays BYOK-only.
-3. Set `STRIPE_SECRET_KEY` (and the webhook) so users can buy credits at
-   `/credits`. Buying with LOAR works without Stripe.
+3. Connect a payment provider so users can buy credits. There is none now:
+   `purchaseAvailable()` in `services/platformConfig.ts` keeps buying off, and
+   users can only spend credits they were given.
 
 ## Pricing: LOAR takes 35%
 

@@ -2,8 +2,8 @@
  * Credits Router — generation credit system
  *
  * Pricing (services/credits/pricing.ts): one credit sells for $0.01 in every
- * package; LOAR's 35% take is built into each model's credit price. Card
- * payments through Stripe are the only way to buy them.
+ * package; LOAR's 35% take is built into each model's credit price. No
+ * payment provider is connected, so credits cannot be bought right now.
  *
  * Credits are the internal unit consumed by all generation actions.
  * Users buy credit packages, then spend credits on generations.
@@ -16,15 +16,11 @@ import {
   publicProcedure,
   requirePermission,
   router,
-  sessionProcedure,
 } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { getPublicFeatureFlags } from '../../services/platformConfig';
-import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
-import { verifyStripePayment } from './stripe.routes';
-import { readPaymentIntentClaim, writePaymentIntentClaim } from '../../lib/stripe-payment-claim';
 
 const creditsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -188,138 +184,6 @@ export const creditsRouter = router({
 
     return DEFAULT_PACKAGES;
   }),
-
-  // ── Purchase by card ($0.01 a credit) ─────────
-
-  purchaseWithFiat: sessionProcedure
-    .input(
-      z.object({
-        packageId: z.string(),
-        paymentMethod: z.literal('card'),
-        /** Stripe payment intent ID */
-        paymentRef: z.string(),
-        amountPaid: z.string().optional(), // USD cents
-      })
-    )
-    .mutation(async ({ input, ctx }) => {
-      await assertFeatureEnabledOrForbidden('purchase');
-
-      const pkg = DEFAULT_PACKAGES.find((p) => p.id === input.packageId);
-      if (!pkg || !pkg.active) throw new Error('Package not found or inactive');
-
-      // Verify the Stripe PaymentIntent succeeded with the right package and amount.
-      // Dedup is enforced atomically inside the transaction below.
-      const expectedCents = Math.round(pkg.fiatPriceUsd * 100);
-      await verifyStripePayment(input.paymentRef, input.packageId, expectedCents, ctx.user.uid);
-
-      const totalCredits = pkg.credits + pkg.bonusCredits;
-
-      // Idempotency: if the same authenticated user re-submits the same paymentRef
-      // (Stripe Elements double-confirm on an already-succeeded intent, page refresh
-      // after success, etc.) we return the originally-issued credits instead of
-      // throwing. A different uid hitting the same ref still gets rejected.
-      const txDocId = `fiat-${input.paymentRef}`;
-      const cardClaim = {
-        paymentIntentId: input.paymentRef,
-        purpose: `credits:${input.packageId}`,
-        callerUid: ctx.user.uid,
-      };
-      const txResult = await db.runTransaction(async (tx) => {
-        const dedupRef = creditTxCol().doc(txDocId);
-        const userRef = creditsCol().doc(ctx.user.uid);
-        const dedupDoc = await tx.get(dedupRef);
-        const claimState = await readPaymentIntentClaim(tx, cardClaim);
-        const userDoc = await tx.get(userRef);
-        if (dedupDoc.exists) {
-          const existing = dedupDoc.data() ?? {};
-          if (existing.uid !== ctx.user.uid) {
-            throw new Error('This payment reference has already been used');
-          }
-          return {
-            idempotent: true as const,
-            totalCredits: (existing.totalCredits as number) ?? totalCredits,
-            baseCredits: (existing.credits as number) ?? pkg.credits,
-            bonusCredits: (existing.bonusCredits as number) ?? pkg.bonusCredits,
-            pricePaid: (existing.pricePaidUsd as number) ?? pkg.fiatPriceUsd,
-          };
-        }
-        if (claimState === 'idempotent') {
-          return {
-            idempotent: true as const,
-            totalCredits,
-            baseCredits: pkg.credits,
-            bonusCredits: pkg.bonusCredits,
-            pricePaid: pkg.fiatPriceUsd,
-          };
-        }
-
-        const prev = userDoc.data() ?? {};
-
-        const updated: Record<string, any> = {
-          uid: ctx.user.uid,
-          balance: (prev.balance || 0) + totalCredits,
-          totalPurchased: (prev.totalPurchased || 0) + pkg.credits,
-          totalBonusReceived: (prev.totalBonusReceived || 0) + pkg.bonusCredits,
-          totalFiatPurchases: (prev.totalFiatPurchases || 0) + 1,
-          totalSpent: prev.totalSpent || 0,
-          totalLoarPurchases: prev.totalLoarPurchases || 0,
-          updatedAt: new Date(),
-          ...(!userDoc.exists && { createdAt: new Date() }),
-        };
-
-        if (claimState === 'fresh') {
-          writePaymentIntentClaim(tx, cardClaim);
-        }
-        tx.set(userRef, updated, { merge: true });
-        tx.set(dedupRef, {
-          id: txDocId,
-          uid: ctx.user.uid,
-          type: 'purchase',
-          paymentMethod: input.paymentMethod,
-          packageId: input.packageId,
-          packageName: pkg.name,
-          credits: pkg.credits,
-          bonusCredits: pkg.bonusCredits,
-          totalCredits,
-          pricePaidUsd: pkg.fiatPriceUsd,
-          marginPercent: 35,
-          paymentRef: input.paymentRef,
-          amountPaid: input.amountPaid || null,
-          createdAt: new Date(),
-        });
-
-        return {
-          idempotent: false as const,
-          totalCredits,
-          baseCredits: pkg.credits,
-          bonusCredits: pkg.bonusCredits,
-          pricePaid: pkg.fiatPriceUsd,
-        };
-      });
-
-      if (!txResult.idempotent) {
-        void import('../../lib/analytics').then(({ captureServerEvent }) =>
-          captureServerEvent('credits:purchase_completed', {
-            distinctId: ctx.user.uid,
-            paymentMethod: input.paymentMethod,
-            packageId: input.packageId,
-            credits: txResult.totalCredits,
-            pricePaidUsd: txResult.pricePaid,
-          })
-        );
-      }
-
-      return {
-        ok: true,
-        creditsAdded: txResult.totalCredits,
-        baseCredits: txResult.baseCredits,
-        bonusCredits: txResult.bonusCredits,
-        pricePaid: txResult.pricePaid,
-        paymentMethod: input.paymentMethod,
-        margin: '35%',
-        idempotent: txResult.idempotent,
-      };
-    }),
 
   // ── Spend Credits ───────────────────────────────────────────────
 

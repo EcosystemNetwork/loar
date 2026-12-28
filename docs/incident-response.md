@@ -35,7 +35,6 @@ Location: [`/admin/ops`](../apps/web/src/routes/admin/ops.tsx). Requires an acco
 | Symptom                                                                    | Flip off                                                                |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | AI spend is hockey-sticking; provider bill is going to hurt                | `generationEnabled`                                                     |
-| Stripe purchase flow is misbehaving (double-charges, wrong totals)         | `purchaseEnabled`                                                       |
 | Automated account creation is running wild (signup abuse)                  | `registrationEnabled`                                                   |
 | Spend cap itself is the problem (legit big-client partner being throttled) | `monthlySpendCapEnabled` — then raise the cap or add a bypass allowlist |
 
@@ -64,7 +63,7 @@ Location: [`/admin/ops`](../apps/web/src/routes/admin/ops.tsx). Requires an acco
 1. Open `/admin/ops` → Abuse Flags → filter `open`.
 2. Find the row by the flag id in the Slack message. Review: is this a known partner? Do they have a pattern of cap-adjacent behaviour or is this a cliff?
 3. **Confirm** only if you've verified abuse — that's the audit trail. **Dismiss** when it's expected. Either way the row stops pinging (6h cooldown already applied).
-4. If you confirm an attacker: rotate any keys they might have touched (storage bucket signing keys, Stripe payment intents, etc.) and add a follow-up Linear task for pattern hardening.
+4. If you confirm an attacker: rotate any keys they might have touched (storage bucket signing keys, etc.) and add a follow-up Linear task for pattern hardening.
 
 ### Kill-switch flipped by someone else
 
