@@ -25,12 +25,10 @@ if (LIVE) {
     process.env.LIVE_SERVICE_ACCOUNT_PATH ??
     path.join(os.homedir(), '.config/loar/loar-db-sa.json');
 }
-import { keccak256, toBytes } from 'viem';
+import { hashText } from '../../apps/server/src/lib/account-id';
 import { initFirebaseAdmin } from '../lib/firebase-admin';
 
-const UNIVERSE_ID = (
-  '0x' + keccak256(toBytes('loar:offchain:greenwood-outlaws')).slice(-40)
-).toLowerCase();
+const UNIVERSE_ID = ('0x' + hashText('loar:offchain:greenwood-outlaws').slice(-40)).toLowerCase();
 const ROOT = path.resolve(process.env.LOAR_ROOT ?? process.cwd(), 'assets/greenwood');
 
 async function main() {
