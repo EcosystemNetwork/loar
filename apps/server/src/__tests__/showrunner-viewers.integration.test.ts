@@ -767,6 +767,7 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
       api.npcDialogue({
         ...id,
         message: 'Did you find a secret door?',
+        situation: 'Rain drips on the Vault door behind her.',
         suggestions: 2,
         actions: [{ name: 'open_door', description: 'Open it' }],
       });
@@ -779,6 +780,8 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
       trust: 50,
     });
     expect((await api.npcPlayer(id)).facts).toEqual([]);
+    // The check knows what the game said was going on, to recognize a hint at it.
+    expect(callsFor('leaks')[0].text).toContain('Rain drips on the Vault door');
     // Her model never saw the line, and the replacement's saw no question or topic either.
     expect(callsFor('talk')[0].text).toContain('plays the lute');
     expect(callsFor('talk')[0].text).not.toContain('finds the Vault');
