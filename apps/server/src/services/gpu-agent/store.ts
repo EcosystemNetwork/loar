@@ -38,6 +38,7 @@ import {
   type ImageJobParams,
   type MusicJobParams,
   type StoryboardJobParams,
+  type TextJobParams,
   type VoiceJobParams,
 } from './models';
 
@@ -79,6 +80,7 @@ export const GPU_WORKFLOWS = [
   'kokoro-82m',
   'chatterbox',
   'blender-storyboard',
+  'qwen3.5-4b-q4',
 ] as const;
 export type GpuWorkflow = (typeof GPU_WORKFLOWS)[number];
 
@@ -91,13 +93,14 @@ export interface GpuJobParams {
   seed: number;
 }
 
-/** Params of any job: a video clip, an image, a song, a voice line or a storyboard. */
+/** Params of any job: a video clip, an image, a song, a voice line, a storyboard or text. */
 export type AnyJobParams =
   | GpuJobParams
   | ImageJobParams
   | MusicJobParams
   | VoiceJobParams
-  | StoryboardJobParams;
+  | StoryboardJobParams
+  | TextJobParams;
 
 /** The host's size limit is about video; images and songs are always small enough. */
 const withinLimits = (limits: ShareLimits, workflow: string, params: any) =>

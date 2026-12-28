@@ -163,6 +163,31 @@ const talk: ToolDefinition = {
   handler: async (client, args) => client.mutate('universeApi.npcDialogue', args),
 };
 
+const compare: ToolDefinition = {
+  name: 'loar_npc_compare',
+  description:
+    "Say one line to a character twice: LOAR's hosted model, and a small model on the user's own GPU, the size a game could run on a player's computer. Shows what each wrote, whether the secrets check had to replace it, the action chosen, and how long it took. Only the universe's own team can. The user's LOAR GPU app must be running with game characters added. Takes up to a few minutes. No credits.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      universeId,
+      characterId,
+      message: { type: 'string', description: 'What the player says' },
+      at: storyPoint,
+      situation,
+      history: talk.inputSchema.properties.history,
+      localHistory: {
+        ...talk.inputSchema.properties.history,
+        description:
+          "The small model's own earlier lines, when the two conversations have drifted apart. Default: history.",
+      },
+      actions: talk.inputSchema.properties.actions,
+    },
+    required: ['universeId', 'characterId', 'message'],
+  },
+  handler: async (client, args) => client.mutate('showrunner.compareLocal', args),
+};
+
 const quests: ToolDefinition = {
   name: 'loar_npc_quests',
   description:
@@ -313,6 +338,7 @@ export const NPC_TOOLS: ToolDefinition[] = [
   list,
   setup,
   talk,
+  compare,
   quests,
   barks,
   scene,

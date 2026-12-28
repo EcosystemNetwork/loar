@@ -72,7 +72,7 @@ function working(s) {
             bar(x.step, x.percent, timeLeft(x.secondsLeft))
           )
         : el('progress', { ariaLabel: 'Getting ready' }),
-    s.busy === 'setup' &&
+    (s.busy === 'setup' || s.busy === 'characters') &&
       el('p', {
         className: 'soft',
         textContent:
@@ -169,6 +169,29 @@ function planList(s, intro) {
         className: 'soft',
         textContent: `About ${gbText(total)} in all, including ${gbText(s.runtimeBytes ?? 0)} for the engine. Files you already have are reused.`,
       })
+  );
+}
+
+/** The small language model is extra: a button to add it, or to repair it. */
+function characters(s) {
+  const c = s.characters;
+  if (!c) return null;
+  return el(
+    'section',
+    {},
+    el('h2', { textContent: 'Game characters' }),
+    el('p', {
+      textContent: c.ready
+        ? 'Ready. LOAR can try your characters on this computer.'
+        : `Try your characters on a small AI model that a game could run on a player's computer. Downloads about ${(c.bytes / 1e9).toFixed(1)} GB, then asks for a test line.`,
+    }),
+    el(
+      'div',
+      { className: 'row' },
+      c.ready
+        ? button('Install again', 'characters', 'link')
+        : button('Add game characters', 'characters')
+    )
   );
 }
 
@@ -320,6 +343,7 @@ function render(s) {
         )
       );
     }
+    parts.push(characters(s));
     parts.push(earnings(s));
     if (s.log.length) {
       const d = el(

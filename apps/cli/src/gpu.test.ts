@@ -7,6 +7,7 @@ import { join as joinPath } from 'node:path';
 
 // Keep this machine's real voice installs (~/.loar/voice) out of the results.
 process.env.LOAR_VOICE_DIR = mkdtempSync(joinPath(tmpdir(), 'loar-voice-none-'));
+process.env.LOAR_TEXT_DIR = mkdtempSync(joinPath(tmpdir(), 'loar-text-none-'));
 import {
   assertSecureServer,
   connectGpu,

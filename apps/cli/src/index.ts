@@ -11,6 +11,7 @@
  *   loar gpu start | status | connect | check          render your clips on your own GPU
  *   loar gpu voice install <engine> | status           voice (Kokoro, Chatterbox) on your GPU
  *   loar gpu blender install | status                  3D storyboards on your GPU
+ *   loar gpu text install | status                     a small game-character model on your GPU
  */
 import { parseArgs } from 'node:util';
 import { ALL_TOOLS, LoarClient, LoarApiError } from '@loar/mcp-server';
@@ -19,6 +20,7 @@ import { runAgent } from './run.js';
 import { getBalance, listPackages } from './credits.js';
 import { connectGpu, describeHost, hostInfo, inspectComfy, startGpu } from './gpu.js';
 import { blenderReady, installBlender } from './gpu-blender.js';
+import { installText, textReady } from './gpu-text.js';
 import { installVoice, VOICE_ENGINES, voiceReady, type VoiceEngine } from './gpu-voice.js';
 import { installSkills, ALL_TARGETS, type AgentTarget } from './skills.js';
 
@@ -45,6 +47,9 @@ const HELP = `loar — drive LOAR (loar.fun) from any agent
   gpu voice status                     Show which voice engines are ready
   gpu blender install                  Render your 3D storyboards on this NVIDIA GPU (needs uv)
   gpu blender status                   Show whether storyboards are ready
+  gpu text install                     Try your characters on a small model a game could ship
+                                       with (2.8 GB)
+  gpu text status                      Show whether the text model is ready
 
 Config: ${configPath()}  (env overrides: LOAR_SERVER_URL, LOAR_API_KEY)
 `;
@@ -246,6 +251,18 @@ async function main(argv: string[]): Promise<number> {
         }
         throw new Error('Usage: loar gpu blender install | status');
       }
+      if (rest[0] === 'text') {
+        if (rest[1] === 'install') {
+          await installText((s) => process.stdout.write(`${s}\n`), { signal: stop.signal });
+          process.stdout.write('Restart `loar gpu start` so LOAR sees it.\n');
+          return 0;
+        }
+        if (rest[1] === 'status') {
+          process.stdout.write(`text model: ${textReady() ? 'ready' : 'not installed'}\n`);
+          return 0;
+        }
+        throw new Error('Usage: loar gpu text install | status');
+      }
       if (rest[0] === 'start') {
         await startGpu(cfg.gpu ?? (await connect()), {
           comfyUrl,
@@ -254,7 +271,7 @@ async function main(argv: string[]): Promise<number> {
         });
         return 0;
       }
-      throw new Error('Usage: loar gpu start | status | connect | check | voice | blender');
+      throw new Error('Usage: loar gpu start | status | connect | check | voice | blender | text');
     }
     default:
       process.stderr.write(`Unknown command "${cmd}"\n\n${HELP}`);

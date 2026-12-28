@@ -1,6 +1,6 @@
 /**
  * The same installer and worker without a window, for servers and testing.
- *   node dist/headless.cjs check | setup | test | run
+ *   node dist/headless.cjs check | setup | characters | test | run
  *     --data DIR  --models DIR (repeatable; an existing ComfyUI models folder)
  */
 import { existsSync } from 'node:fs';
@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { connectGpu, startGpu, type GpuConfig } from '../../cli/src/gpu';
+import { addCharacters, canPlayCharacters } from './characters';
 import { clearOutput, speedTest, startComfy } from './comfy';
 import { estimate } from './earnings';
 import { detectMachine, judge } from './machine';
@@ -49,6 +50,11 @@ async function main() {
         };
       })(),
     });
+    return 0;
+  }
+  if (cmd === 'characters') {
+    if (!canPlayCharacters(machine)) throw new Error('This needs an NVIDIA graphics card.');
+    await addCharacters({ signal: stop.signal, onProgress: () => {}, log: say });
     return 0;
   }
   if (!(await isInstalled(p, verdict))) throw new Error('Run setup first.');
@@ -92,7 +98,7 @@ async function main() {
     await clearOutput(p, 0);
     return 0;
   }
-  throw new Error('Usage: check | setup | test | run');
+  throw new Error('Usage: check | setup | characters | test | run');
 }
 
 main().then(

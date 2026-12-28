@@ -37,6 +37,7 @@ import {
   BLENDER_WORKFLOW,
   blenderCard,
 } from './gpu-blender.js';
+import { answerTexts, textReady, type TextParams } from './gpu-text.js';
 import { synthesize, voiceReady, type VoiceEngine, type VoiceParams } from './gpu-voice.js';
 
 const HEARTBEAT_MS = 20_000;
@@ -280,6 +281,7 @@ export async function inspectComfy(comfyUrl: string): Promise<ComfyInfo> {
     (await nodeInfo(node))?.[node] ? [] : [`node ${node} (update ComfyUI)`];
   const ready = async (m: GpuModel) => {
     if (m.engine === 'blender') return blenderReady();
+    if (m.engine === 'llama') return textReady();
     if (m.engine) return voiceReady(m.engine);
     for (const f of m.files) {
       const { node, input } = LOADERS[f.folder];
@@ -319,6 +321,8 @@ export function describeJob(job: Pick<Job, 'id' | 'workflow' | 'params'>): strin
   if (kind === 'voice') return `voice ${id}: ${job.workflow}, ${String(p.text ?? '').length} chars`;
   if (kind === 'storyboard')
     return `storyboard ${job.id.split('_').pop()!.slice(0, 8)}: ${p.shots} shots`;
+  if (kind === 'text')
+    return `text ${job.id.split('_').pop()!.slice(0, 8)}: ${job.workflow}, ${(p.requests as unknown[]).length} to answer`;
   const size = `${p.width}x${p.height}`;
   if (kind === 'image')
     return `image ${id}: ${job.workflow}, ${size}${p.upscale ? ' then 4x' : ''}`;
@@ -553,6 +557,30 @@ async function storyboard(
   }
 }
 
+/** A text job: a small language model in llama.cpp. Uploads the answers as JSON. */
+async function writeTexts(
+  cfg: GpuConfig,
+  comfyUrl: string,
+  job: Job,
+  signal: AbortSignal,
+  onProgress: (pct: number) => void,
+  log: (s: string) => void
+): Promise<void> {
+  const params = job.params as TextParams;
+  await freeComfy(comfyUrl);
+  const started = Date.now();
+  const answers = await answerTexts(params, {
+    signal,
+    onAnswer: (done) => onProgress(Math.min(95, Math.round((done / params.requests.length) * 95))),
+  }).catch((err) => {
+    if (signal.aborted) throw new JobLostError();
+    throw err;
+  });
+  const renderMs = Date.now() - started;
+  log(`answered in ${Math.round(renderMs / 1000)}s, uploading`);
+  await upload(cfg, job, new TextEncoder().encode(JSON.stringify({ answers })), renderMs);
+}
+
 export async function runJob(
   cfg: GpuConfig,
   comfyUrl: string,
@@ -591,6 +619,10 @@ export async function runJob(
     const model = modelById(job.workflow);
     if (model?.engine === 'blender') {
       await storyboard(cfg, comfyUrl, job, signal, (pct) => (progress = pct), log);
+      return 'done';
+    }
+    if (model?.engine === 'llama') {
+      await writeTexts(cfg, comfyUrl, job, signal, (pct) => (progress = pct), log);
       return 'done';
     }
     if (model?.engine) {

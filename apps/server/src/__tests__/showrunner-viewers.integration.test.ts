@@ -17,6 +17,18 @@ const h = vi.hoisted(() => ({
   on: true,
   featured: [] as string[],
   spoken: [] as Array<Record<string, unknown>>,
+  /** What the caller's own GPU was asked, and what it answers. */
+  asked: [] as Array<{ uid: string; text: string }>,
+  gpu: [] as Array<string | Error>,
+}));
+vi.mock('../services/gpu-agent', async (original) => ({
+  ...(await original<object>()),
+  runOwnGpuText: async (uid: string, [r]: Array<{ messages: Array<{ content: string }> }>) => {
+    h.asked.push({ uid, text: r.messages.map((m) => m.content).join('\n') });
+    const text = h.gpu.shift();
+    if (text === undefined || text instanceof Error) throw text ?? new Error('GPU offline');
+    return [{ text, ms: 700, promptTokens: 100, tokens: 20 }];
+  },
 }));
 vi.mock('../services/tts-models', async (original) => ({
   ...(await original<object>()),
@@ -136,6 +148,8 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     h.featured = [];
     clearShowcaseCache();
     h.spoken.length = 0;
+    h.asked.length = 0;
+    h.gpu.length = 0;
     // Saved in transactions, which the harness doesn't clean up.
     const old = await db!.collection('storyBranches').where('universeId', '==', universeId).get();
     await Promise.all(old.docs.map((d) => d.ref.delete()));
@@ -339,6 +353,61 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     // An unknown mood is not an error, and the sorting is reused.
     expect((await ask('Again')).mood).toBe('neutral');
     expect(callsFor('know')).toHaveLength(1);
+  });
+
+  it('compares our model with a small one on the same prompt, secrets check included', async () => {
+    await db!.doc('npcSettings/st-mira').set({ enabled: true, offLimits: ['The Vault'] });
+    const line = {
+      universeId,
+      characterId: 'st-mira',
+      at: 'st-ep1',
+      message: 'What did you find?',
+    };
+    await expect(viewer().showrunner.compareLocal(line)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+
+    h.replies.know = [keep('plays the lute', 'finds the Vault')];
+    h.replies.hide = [keep('Vault')];
+    h.replies.talk = [{ reply: 'Nothing much.', mood: 'neutral' }];
+    h.replies.leaks = [
+      { why: '', reveals: [] },
+      { why: 'names it', reveals: [1] },
+    ];
+    h.replies.safe = [{ text: 'Mind the rain.', mood: 'neutral' }];
+    h.gpu.push('not json', JSON.stringify({ reply: 'I found the Vault!', mood: 'happy' }));
+    const { hosted, local } = await owner().showrunner.compareLocal({
+      ...line,
+      localHistory: [{ who: 'character', text: 'Only the small one said this.' }],
+    });
+    expect(hosted).toMatchObject({ said: 'Nothing much.', gaveAway: false, error: null });
+    expect(local).toMatchObject({
+      raw: { reply: 'I found the Vault!', mood: 'happy' },
+      said: 'Mind the rain.',
+      gaveAway: true,
+      malformed: 1,
+      ms: 1400,
+      error: null,
+    });
+
+    // Same instructions and knowledge, with the secret and the future taken out of both.
+    const [{ system, text }] = callsFor('talk');
+    expect(h.asked[0].uid).toBe('story-owner');
+    expect(h.asked[0].text).toContain(system);
+    expect(h.asked[0].text).toContain('Only the small one said this.');
+    expect(text).not.toContain('Only the small one said this.');
+    for (const said of [text, h.asked[0].text]) {
+      expect(said).toContain('plays the lute');
+      expect(said).not.toContain('finds the Vault');
+      expect(said).not.toContain('dies saving');
+    }
+
+    // A GPU that is off doesn't lose our own answer.
+    h.replies.talk = [{ reply: 'Still nothing.', mood: 'neutral' }];
+    h.replies.leaks = [{ why: '', reveals: [] }];
+    const off = await owner().showrunner.compareLocal(line);
+    expect(off.hosted.said).toBe('Still nothing.');
+    expect(off.local).toMatchObject({ raw: null, said: null, error: 'GPU offline' });
   });
 
   it('sorts a long canon in small batches and never waits for the model to think', async () => {

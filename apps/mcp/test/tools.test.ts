@@ -23,7 +23,7 @@ function findTool(name: string): ToolDefinition {
 describe('MCP tools', () => {
   it('registers expected tools', () => {
     const names = ALL_TOOLS.map((t) => t.name);
-    expect(ALL_TOOLS).toHaveLength(71);
+    expect(ALL_TOOLS).toHaveLength(72);
     expect(names).toEqual(
       expect.arrayContaining([
         'loar_create_entity',
@@ -90,6 +90,8 @@ describe('MCP tools', () => {
     const line = { universeId: 'u1', characterId: 'a', message: 'Hi' };
     await findTool('loar_npc_talk').handler(client as any, line);
     expect(client.mutate).toHaveBeenLastCalledWith('universeApi.npcDialogue', line);
+    await findTool('loar_npc_compare').handler(client as any, line);
+    expect(client.mutate).toHaveBeenLastCalledWith('showrunner.compareLocal', line);
     await findTool('loar_npc_set_voice').handler(client as any, {
       universeId: 'u1',
       characterId: 'a',

@@ -35,7 +35,7 @@ vi.mock('../services/storage', () => ({
 }));
 
 import { gpuAgentRoutes, isAudio } from '../routes/gpu-agent';
-import { gpuStore, kindOfWorkflow, runOwnGpuJob } from '../services/gpu-agent';
+import { gpuStore, kindOfWorkflow, runOwnGpuJob, runOwnGpuText } from '../services/gpu-agent';
 
 const up = await fetch(HOST).then(
   (r) => r.ok,
@@ -151,6 +151,27 @@ describe.skipIf(!up)('own-GPU images and voice', () => {
     const job = await next(alice.token, ['flux2-klein-4b']);
     expect((await upload(alice.token, job, png(64, 64))).status).toBe(200);
     expect((await result).url).toMatch(/\.png\?type=image\/png$/);
+  });
+
+  it('has the text model answer on the owner’s GPU, one answer per request', async () => {
+    const request = {
+      messages: [{ role: 'user' as const, content: 'Hello?' }],
+      maxTokens: 50,
+      temperature: 0.4,
+      json: true,
+    };
+    const alice = await machine('alice', ['flux2-klein-4b']);
+    await expect(runOwnGpuText('alice', [request])).rejects.toThrow(/Add game characters/);
+    await claim(alice.token, ['qwen3.5-4b-q4']);
+    const result = runOwnGpuText('alice', [request]);
+    const job = await next(alice.token, ['qwen3.5-4b-q4']);
+    expect(job.params).toEqual({ requests: [request] });
+    const answer = { text: '{"reply":"Hi."}', ms: 800, promptTokens: 12, tokens: 5 };
+    const send = (body: unknown) => upload(alice.token, job, Buffer.from(JSON.stringify(body)));
+    expect((await send({ answers: [answer, answer] })).status).toBe(400);
+    expect((await send('nonsense')).status).toBe(400);
+    expect((await send({ answers: [answer] })).status).toBe(200);
+    expect(await result).toEqual([answer]);
   });
 
   it('passes a GPU failure back to the caller', async () => {

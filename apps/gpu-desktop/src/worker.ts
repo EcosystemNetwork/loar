@@ -93,12 +93,12 @@ export class Worker {
           log: (line) => {
             this.deps.log(line);
             // The agent's own words (describeJob): "clip ab12cd34: 832x480, 5.0s",
-            // "image …", "song …" or "voice …", then "clip …: done" for them all.
+            // "image …", "song …", "voice …", "storyboard …" or "text …", then "clip …: done" for them all.
             // Missing one makes our own render look like a game to GpuGate.
             if (/^clip \w+: (done|failed|dropped|returned)/.test(line)) {
               if (line.endsWith('done')) failures = 0;
               if (!signal.aborted) this.set('waiting');
-            } else if (/^(shared )?(clip|image|song|voice) \w+: /.test(line)) {
+            } else if (/^(shared )?(clip|image|song|voice|storyboard|text) \w+: /.test(line)) {
               this.set('rendering');
             }
           },

@@ -98,6 +98,8 @@ export async function talkTo(opts: {
   suggestions?: number;
   /** Whom to remember. Leave out for a visitor who is always a stranger. */
   player?: PlayerKey;
+  /** Has another model play the character. Sorting and checking stay with ours. */
+  ask?: typeof askJson;
 }): Promise<CharacterLine> {
   const { character, point } = placeCharacter(opts);
   const name = character.title;
@@ -144,7 +146,7 @@ export async function talkTo(opts: {
   }
 
   const view = await guardedViewOf(opts, settings);
-  const answer = await askJson({
+  const answer = await (opts.ask ?? askJson)({
     schema: replySchema,
     userId: opts.userId,
     maxTokens: 2_000,

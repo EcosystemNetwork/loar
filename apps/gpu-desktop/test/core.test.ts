@@ -315,6 +315,8 @@ test('knows every kind of job as its own render, so it is not taken for a game',
     { workflow: 'z-image-turbo', params: size },
     { workflow: 'ace-step-1.5', params: { seconds: 60 } },
     { workflow: 'kokoro-82m', params: { text: 'hi' } },
+    { workflow: 'blender-storyboard', params: { shots: 4 } },
+    { workflow: 'qwen3.5-4b-q4', params: { requests: [{}] } },
   ];
   for (const job of jobs) {
     for (const shared of ['', 'shared ']) {

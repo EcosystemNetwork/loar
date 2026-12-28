@@ -13,7 +13,7 @@ export type SharedKind = 'image' | 'video' | 'music';
  * Jobs that are not in the studio. Voice never runs on a stranger's GPU. A storyboard
  * does only when its creator allows it (see storyboardTerms).
  */
-export type GpuKind = SharedKind | 'voice' | 'storyboard';
+export type GpuKind = SharedKind | 'voice' | 'storyboard' | 'text';
 
 export interface SharedModel {
   id: string;
@@ -86,6 +86,7 @@ export const LOCAL_MODELS = [
   { id: 'kokoro-82m', label: 'Kokoro', kind: 'voice' },
   { id: 'chatterbox', label: 'Chatterbox', kind: 'voice' },
   { id: 'blender-storyboard', label: '3D storyboards', kind: 'storyboard' },
+  { id: 'qwen3.5-4b-q4', label: 'Qwen 3.5 4B', kind: 'text' },
 ] as const satisfies readonly { id: string; label: string; kind: GpuKind }[];
 export type LocalModelId = (typeof LOCAL_MODELS)[number]['id'];
 
@@ -125,6 +126,30 @@ export interface StoryboardJobParams {
   width?: number;
   height?: number;
 }
+/** What the agent's text engine reads (TextParams in gpu-text.ts). */
+export interface TextJobParams {
+  requests: Array<{
+    messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
+    maxTokens: number;
+    temperature: number;
+    json: boolean;
+  }>;
+}
+/** What it sends back: one answer per request, in order. */
+export const textAnswers = z.object({
+  answers: z
+    .array(
+      z.object({
+        text: z.string().max(20_000),
+        ms: z.number().min(0),
+        promptTokens: z.number().int().min(0),
+        tokens: z.number().int().min(0),
+      })
+    )
+    .min(1)
+    .max(20),
+});
+export type TextAnswer = z.infer<typeof textAnswers>['answers'][number];
 export const fpsOfWorkflow = (id: string) => (id === 'wan21-1.3b-t2v' ? 16 : 24);
 
 // ── What a creator may ask for ───────────────────────────────────────────

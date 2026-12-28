@@ -28,6 +28,7 @@ import {
   MAX_FAILURES_IN_A_ROW,
   notifyHost,
   GPU_WORKFLOWS,
+  textAnswers,
   GpuAgentError,
   UPLOAD_LEASE_MS,
 } from '../services/gpu-agent';
@@ -38,6 +39,7 @@ import type {
   ImageJobParams,
   MusicJobParams,
   StoryboardJobParams,
+  TextJobParams,
 } from '../services/gpu-agent';
 
 const MAX_RESULT_BYTES = 200 * 1024 * 1024;
@@ -330,6 +332,18 @@ gpuAgentRoutes.put('/jobs/:id/result', bodyLimit({ maxSize: MAX_RESULT_BYTES }),
 
   const raw = Buffer.from(new Uint8Array(await c.req.arrayBuffer()));
   const kind = kindOfWorkflow(job.workflow);
+  if (kind === 'text') {
+    // Kept on the job: it is a few sentences for whoever asked, not a file.
+    const sent = textAnswers.safeParse(await new Response(raw).json().catch(() => null));
+    const asked = (job.params as TextJobParams).requests.length;
+    if (!sent.success || sent.data.answers.length !== asked) {
+      return c.json({ error: 'Result is not one answer per request' }, 400);
+    }
+    const { answers } = sent.data;
+    await gpuStore().settleLeased(agent.id, id, leaseId, 'completed', { answers, renderMs });
+    await gpuStore().recordRender(agent.id, job, renderMs);
+    return c.json({ ok: true });
+  }
   const out = RESULT[kind];
   if (!looksLike(kind, raw)) return c.json({ error: `Result is not ${out.label}` }, 400);
   if (kind === 'storyboard') {

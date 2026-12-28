@@ -471,7 +471,7 @@ Connect LOAR's MCP server, then ask for "Ari from universe 0x… as a talking NP
 claude mcp add --transport http loar https://mcp.loar.fun/mcp
 ```
 
-`loar_npc_list` shows the characters you can use. `loar_npc_setup` says what is missing and returns the model, story points, files and steps for your engine. `loar_npc_talk`, `loar_npc_quests` and `loar_npc_voices` let the assistant try the character first, `loar_npc_barks` and `loar_npc_scene` write lines to ship with the game, and `loar_npc_configure` and `loar_npc_set_voice` set it up if you run the universe. `loar_universe_manifest` brings the rest of the world: models, rigs, animations and lore.
+`loar_npc_list` shows the characters you can use. `loar_npc_setup` says what is missing and returns the model, story points, files and steps for your engine. `loar_npc_talk`, `loar_npc_quests` and `loar_npc_voices` let the assistant try the character first, `loar_npc_barks` and `loar_npc_scene` write lines to ship with the game, `loar_npc_compare` tries a character on a small model on your own GPU ([own-gpu.md](own-gpu.md#game-characters)), and `loar_npc_configure` and `loar_npc_set_voice` set it up if you run the universe. `loar_universe_manifest` brings the rest of the world: models, rigs, animations and lore.
 
 ## Submitting work
 
