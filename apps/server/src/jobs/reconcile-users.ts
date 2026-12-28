@@ -88,6 +88,7 @@ export async function reconcileUsersFromAccounts(): Promise<ReconcileResult> {
           authProvider: a.provider || 'email',
           email: a.email || (doc.id.includes('@') ? doc.id : null),
           ...(a.phone ? { phone: a.phone } : {}),
+          ...(a.recoveryEmail ? { recoveryEmail: a.recoveryEmail } : {}),
           signupCreditsGranted: 0,
           backfilledFrom: 'userAccounts',
           backfilledAt: new Date(),
