@@ -6,9 +6,7 @@ describe('EffectsGallery previews', () => {
   it('renders a lazy preview image for every effect template', () => {
     render(<EffectsGallery onPick={() => {}} />);
 
-    const characterSheet = screen.getByTitle(
-      'Turnaround: front, side, back — pick a photo to start'
-    );
+    const characterSheet = screen.getByTitle('Turnaround: front, side, back — works on your photo');
     const preview = characterSheet.querySelector('img');
     expect(preview).toHaveAttribute('src', '/create/effects/character-sheet.webp');
     expect(preview).toHaveAttribute('loading', 'lazy');
@@ -19,13 +17,25 @@ describe('EffectsGallery previews', () => {
     expect(previews).toHaveLength(20);
   });
 
+  it('collapses the full list but keeps the selected effect visible', () => {
+    render(<EffectsGallery onPick={() => {}} activeId="portal-step" />);
+    const hiddenCards = () =>
+      [...document.querySelectorAll('button[title]')].filter((b) => b.classList.contains('hidden'));
+    const selected = document.querySelector('button[title][aria-pressed="true"]');
+
+    expect(selected).toHaveTextContent('Through the portal');
+    expect(selected).not.toHaveClass('hidden');
+    expect(hiddenCards().length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 20 effects' }));
+    expect(hiddenCards()).toHaveLength(0);
+  });
+
   it('keeps the selected ring and falls back to the gradient if a preview fails', () => {
     const onPick = vi.fn();
     render(<EffectsGallery onPick={onPick} activeId="character-sheet" />);
 
-    const characterSheet = screen.getByTitle(
-      'Turnaround: front, side, back — pick a photo to start'
-    );
+    const characterSheet = screen.getByTitle('Turnaround: front, side, back — works on your photo');
     expect(characterSheet.className).toContain('ring-primary');
 
     const preview = characterSheet.querySelector('img');

@@ -9,11 +9,11 @@
  */
 import { createHash, randomUUID } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
-import { keccak256, toBytes } from 'viem';
+import { hashText } from '../../lib/account-id';
 import { db } from '../../lib/firebase';
 import { assertCanCreateUniverse } from '../universe-quota';
 import { isEvmAddress, normalizeUniverseId } from '../../lib/universe-id';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import {
   createEntity,
@@ -639,8 +639,8 @@ export async function createEpisode(uid: string, input: CreateEpisodeInput) {
           nodeId,
           creator: owner,
           // Placeholder hash until a clip is registered for this scene.
-          contentHash: keccak256(toBytes('')),
-          plotHash: keccak256(toBytes(scene.description)),
+          contentHash: hashText(''),
+          plotHash: hashText(scene.description),
           videoUrl: '',
           audioUrl: null,
           stillUrls: [],
@@ -910,7 +910,7 @@ export async function registerAsset(uid: string, input: RegisterAssetInput) {
       const nodePatch: Record<string, unknown> = { updatedAt: now };
       if (input.kind === 'clip') {
         nodePatch.videoUrl = url;
-        nodePatch.contentHash = keccak256(toBytes(url));
+        nodePatch.contentHash = hashText(url);
       } else if (input.kind === 'voice') {
         nodePatch.audioUrl = url;
       } else {

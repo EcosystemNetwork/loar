@@ -17,7 +17,7 @@ import { useWalletAuth } from '@/lib/wallet-auth';
 import { toast } from 'sonner';
 import { Shield, EyeOff, Eye, Loader2, Search, Trash2, Hash } from 'lucide-react';
 import { SmartImage } from '@/components/SmartImage';
-import { AddressDisplay } from '@/components/tokens/AddressDisplay';
+import { shortAddress } from '@/hooks/useAddressIdentity';
 
 export const Route = createFileRoute('/admin/universes')({
   beforeLoad: ({ context }) => {
@@ -97,9 +97,7 @@ function AdminUniversesDashboard() {
         <div className="text-center space-y-2">
           <Shield className="h-12 w-12 mx-auto text-red-400" />
           <h2 className="text-xl font-bold">Unauthorized</h2>
-          <p className="text-muted-foreground text-sm">
-            Your wallet address does not have admin access.
-          </p>
+          <p className="text-muted-foreground text-sm">Your account does not have admin access.</p>
         </div>
       </div>
     );
@@ -208,7 +206,7 @@ function AdminUniversesDashboard() {
                   <p className="text-xs text-muted-foreground truncate font-mono">{u.id}</p>
                   {u.creator ? (
                     <p className="text-[10px] text-muted-foreground truncate">
-                      creator <AddressDisplay address={u.creator} className="text-[10px]" />
+                      creator {shortAddress(u.creator)}
                     </p>
                   ) : null}
                 </div>

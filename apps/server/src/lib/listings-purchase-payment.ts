@@ -1,23 +1,4 @@
-/**
- * Payment gates for `listings.purchase`.
- *
- * ETH already required a verified tx hash. CREDITS must debit the buyer
- * atomically, and paid USD listings must not complete without a verified
- * checkout — otherwise the order is marked COMPLETED for free.
- */
-
-export function isPaidListingPrice(price: unknown): boolean {
-  const listedPrice = Number.parseFloat(String(price ?? '0'));
-  return Number.isFinite(listedPrice) && listedPrice > 0;
-}
-
-export function assertUsdPurchaseVerifiable(currency: unknown, price: unknown): void {
-  if (currency === 'USD' && isPaidListingPrice(price)) {
-    throw new Error(
-      'USD purchases require a verified checkout session and cannot be completed directly.'
-    );
-  }
-}
+/** Payment gates for `listings.purchase`: credits are debited from the buyer atomically. */
 
 export function parseCreditsListingCost(price: unknown, quantity: number): number {
   const unitPrice = String(price ?? '');

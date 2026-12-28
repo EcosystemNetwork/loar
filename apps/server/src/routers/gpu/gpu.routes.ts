@@ -20,11 +20,10 @@ import {
   hostSharePercent,
   notifyHost,
   shareLimitsSchema,
-  TOPUP_USD,
   withTrpcErrors as run,
 } from '../../services/gpu-agent';
+import { gpuCapabilities } from '../../services/gpu-agent/capabilities';
 import { MICROS } from '../../services/gpu-agent/money';
-import { getStripe } from '../credits/stripe.routes';
 
 const jobId = z.string().min(1).max(200);
 const uid = z.string().min(1).max(200);
@@ -127,6 +126,11 @@ const adminRouter = router({
 export const gpuRouter = router({
   list: protectedProcedure.query(({ ctx }) => run(() => gpuStore().listAgents(ctx.user.uid))),
 
+  /** What the caller's own GPUs can make now, and how to ask for it. For API keys and MCP. */
+  capabilities: protectedProcedure.query(({ ctx }) =>
+    run(async () => gpuCapabilities(await gpuStore().listAgents(ctx.user.uid)))
+  ),
+
   /** Session only: an API key must not be able to attach a machine that sees prompts. */
   connectRequest: sessionProcedure
     .input(z.object({ code: connectCode }))
@@ -168,7 +172,6 @@ export const gpuRouter = router({
           '480p': communityTerms('480p').priceMicros,
           '720p': communityTerms('720p').priceMicros,
         },
-        topupUsd: [...TOPUP_USD],
         wallet,
         clips,
         host,
@@ -200,27 +203,6 @@ export const gpuRouter = router({
     .mutation(({ ctx, input }) => {
       if (input.shared) assertEnabled();
       return run(() => gpuStore().setShared(ctx.user.uid, input.agentId, input.shared));
-    }),
-
-  /** Card top-up. The balance is credited by the Stripe webhook, not here. */
-  createTopup: sessionProcedure
-    .input(z.object({ usd: z.union([z.literal(5), z.literal(10), z.literal(25)]) }))
-    .mutation(async ({ ctx, input }) => {
-      assertEnabled();
-      const stripe = getStripe();
-      if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET) {
-        throw new TRPCError({
-          code: 'PRECONDITION_FAILED',
-          message: 'Card payments are not available yet.',
-        });
-      }
-      const intent = await stripe.paymentIntents.create({
-        amount: input.usd * 100,
-        currency: 'usd',
-        metadata: { kind: 'gpu_topup', userId: ctx.user.uid },
-        automatic_payment_methods: { enabled: true },
-      });
-      return { clientSecret: intent.client_secret };
     }),
 
   /** Models a creator can order now, whether a GPU is online for each, and from what price. */

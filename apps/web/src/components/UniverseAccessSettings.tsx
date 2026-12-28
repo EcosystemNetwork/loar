@@ -1,36 +1,31 @@
 /**
- * UniverseAccessSettings — Universe owner configures access model.
+ * UniverseAccessSettings — who can open a universe.
  *
- * Options:
- *   - Open (free for all)
- *   - Subscription-gated (paid tiers)
- *   - Token-gated (must hold governance token)
- *   - Both (subscription OR token holding grants access)
- *
- * Universe owners configure subscription tiers and/or token gate thresholds.
+ *   - Open: everyone
+ *   - Members: people who join one of its free membership tiers
  */
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { trpcClient } from '@/utils/trpc';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Shield, Crown, Coins, Lock, Unlock, Loader2, Save, EyeOff } from 'lucide-react';
-import { useVocab } from '@/hooks/use-vocab';
+import { Crown, Lock, Unlock, Loader2, Save, EyeOff } from 'lucide-react';
 
 interface UniverseAccessSettingsProps {
   universeId: string;
   onClose: () => void;
 }
 
-type AccessModel = 'open' | 'subscription' | 'token_gate' | 'both';
+type AccessModel = 'open' | 'subscription';
 
 interface TierConfig {
   tier: string;
-  pricePerMonth: string;
+  /** Priced before paid memberships were withdrawn, so nobody can join it now. */
+  wasPaid: boolean;
   earlyAccess: boolean;
   votingBoost: boolean;
   premiumContent: boolean;
@@ -41,7 +36,7 @@ interface TierConfig {
 const DEFAULT_TIERS: Record<string, TierConfig> = {
   BASIC: {
     tier: 'BASIC',
-    pricePerMonth: '0.005',
+    wasPaid: false,
     earlyAccess: true,
     votingBoost: false,
     premiumContent: false,
@@ -50,7 +45,7 @@ const DEFAULT_TIERS: Record<string, TierConfig> = {
   },
   PREMIUM: {
     tier: 'PREMIUM',
-    pricePerMonth: '0.02',
+    wasPaid: false,
     earlyAccess: true,
     votingBoost: true,
     premiumContent: true,
@@ -59,7 +54,7 @@ const DEFAULT_TIERS: Record<string, TierConfig> = {
   },
   VIP: {
     tier: 'VIP',
-    pricePerMonth: '0.05',
+    wasPaid: false,
     earlyAccess: true,
     votingBoost: true,
     premiumContent: true,
@@ -70,11 +65,9 @@ const DEFAULT_TIERS: Record<string, TierConfig> = {
 
 export function UniverseAccessSettings({ universeId, onClose }: UniverseAccessSettingsProps) {
   const queryClient = useQueryClient();
-  const v = useVocab();
   const [accessModel, setAccessModel] = useState<AccessModel>('open');
   const [isPrivate, setIsPrivate] = useState(false);
   const [initialIsPrivate, setInitialIsPrivate] = useState(false);
-  const [tokenThreshold, setTokenThreshold] = useState('1');
   const [tiers, setTiers] = useState<TierConfig[]>([
     { ...DEFAULT_TIERS.BASIC },
     { ...DEFAULT_TIERS.PREMIUM },
@@ -100,7 +93,8 @@ export function UniverseAccessSettings({ universeId, onClose }: UniverseAccessSe
   // Sync state when data loads
   useEffect(() => {
     if (currentAccessModel?.accessModel) {
-      setAccessModel(currentAccessModel.accessModel as AccessModel);
+      // Older universes may still be saved as `both` or `token_gate`.
+      setAccessModel(currentAccessModel.accessModel === 'open' ? 'open' : 'subscription');
     }
   }, [currentAccessModel]);
 
@@ -121,7 +115,7 @@ export function UniverseAccessSettings({ universeId, onClose }: UniverseAccessSe
       setTiers(
         existingTiers.map((t: any) => ({
           tier: t.tier || 'BASIC',
-          pricePerMonth: String(t.pricePerMonth ?? '0'),
+          wasPaid: Number(t.pricePerMonth ?? 0) !== 0,
           earlyAccess: t.earlyAccess ?? false,
           votingBoost: t.votingBoost ?? false,
           premiumContent: t.premiumContent ?? false,
@@ -153,14 +147,14 @@ export function UniverseAccessSettings({ universeId, onClose }: UniverseAccessSe
         accessModel,
       });
 
-      if (accessModel === 'subscription' || accessModel === 'both') {
+      if (accessModel === 'subscription') {
         const tierErrors: string[] = [];
         for (const tier of tiers) {
           try {
             await trpcClient.subscriptions.configureTier.mutate({
               universeId,
               tier: tier.tier as 'FREE' | 'BASIC' | 'PREMIUM' | 'VIP',
-              pricePerMonth: tier.pricePerMonth,
+              pricePerMonth: '0',
               earlyAccess: tier.earlyAccess,
               votingBoost: tier.votingBoost,
               premiumContent: tier.premiumContent,
@@ -174,18 +168,6 @@ export function UniverseAccessSettings({ universeId, onClose }: UniverseAccessSe
         if (tierErrors.length > 0) {
           toast.error(`Some tiers failed to save: ${tierErrors.join(', ')}`);
         }
-      }
-
-      // Update token gate threshold via private section config
-      if (accessModel === 'token_gate' || accessModel === 'both') {
-        await trpcClient.privateSection.updateConfig
-          .mutate({
-            universeId,
-            holderMinPercentage: parseFloat(tokenThreshold) || 1,
-          })
-          .catch(() => {
-            /* Non-critical if config doesn't exist yet */
-          });
       }
 
       queryClient.invalidateQueries({ queryKey: ['subscription-tiers', universeId] });
@@ -206,19 +188,7 @@ export function UniverseAccessSettings({ universeId, onClose }: UniverseAccessSe
   const accessOptions: { value: AccessModel; label: string; icon: typeof Unlock; desc: string }[] =
     [
       { value: 'open', label: 'Open', icon: Unlock, desc: 'Free for everyone' },
-      {
-        value: 'subscription',
-        label: 'Subscription',
-        icon: Crown,
-        desc: 'Paid tiers with benefits',
-      },
-      {
-        value: 'token_gate',
-        label: v('token-gate'),
-        icon: Coins,
-        desc: `Must hold ${v('governance-token').toLowerCase()}`,
-      },
-      { value: 'both', label: 'Sub + Token', icon: Shield, desc: 'Subscribe OR hold tokens' },
+      { value: 'subscription', label: 'Members', icon: Crown, desc: 'Free to join, with tiers' },
     ];
 
   return (
@@ -263,8 +233,7 @@ export function UniverseAccessSettings({ universeId, onClose }: UniverseAccessSe
                     </div>
                     <p className="text-xs text-muted-foreground leading-relaxed">
                       Hide this universe and all of its content (gallery, wiki, search, landing
-                      page) from the public. You will still see everything. On-chain data is
-                      immutable and not affected.
+                      page) from the public. You will still see everything.
                     </p>
                   </div>
                   <button
@@ -312,57 +281,23 @@ export function UniverseAccessSettings({ universeId, onClose }: UniverseAccessSe
               })}
             </div>
 
-            {/* Token Gate Config */}
-            {(accessModel === 'token_gate' || accessModel === 'both') && (
-              <Card className="mb-4 border-border bg-muted/50">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm flex items-center gap-2">
-                    <Coins className="w-4 h-4 text-violet-500" />
-                    {v('token-gate-threshold')}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center gap-3">
-                    <Input
-                      type="number"
-                      step="0.1"
-                      min="0.01"
-                      max="100"
-                      value={tokenThreshold}
-                      onChange={(e) => setTokenThreshold(e.target.value)}
-                      className="w-24 bg-card border-border"
-                    />
-                    <span className="text-sm text-muted-foreground">
-                      % of total token supply required
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
             {/* Subscription Tiers Config */}
-            {(accessModel === 'subscription' || accessModel === 'both') && (
+            {accessModel === 'subscription' && (
               <div className="space-y-3 mb-6">
                 <h3 className="text-sm font-semibold text-foreground/80 flex items-center gap-2">
                   <Crown className="w-4 h-4 text-purple-500" />
-                  Subscription Tiers
+                  Membership tiers
                 </h3>
                 {tiers.map((tier, i) => (
                   <Card key={tier.tier} className="border-border bg-muted/50">
                     <CardContent className="p-4 space-y-3">
                       <div className="flex items-center justify-between">
                         <Badge variant="outline">{tier.tier}</Badge>
-                        <div className="flex items-center gap-2">
-                          <Input
-                            type="number"
-                            step="0.001"
-                            min="0"
-                            value={tier.pricePerMonth}
-                            onChange={(e) => updateTier(i, 'pricePerMonth', e.target.value)}
-                            className="w-28 h-8 text-xs bg-card border-border"
-                          />
-                          <span className="text-xs text-muted-foreground">ETH/mo</span>
-                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {tier.wasPaid
+                            ? 'Was paid. Saving makes it free to join.'
+                            : 'Free to join'}
+                        </span>
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {(

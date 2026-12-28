@@ -155,7 +155,7 @@ export async function upsertGrant(
 export async function revokeGrant(universeId: string, owner: Caller, grantee: string) {
   const ref = col().doc(grantDocId(universeId, grantee));
   const existing = await ref.get();
-  if (!existing.exists) throw new UniverseApiError('NOT_FOUND', 'No grant for that wallet');
+  if (!existing.exists) throw new UniverseApiError('NOT_FOUND', 'No grant for that account');
   const now = new Date();
   await ref.update({ status: 'revoked', revokedBy: callerId(owner), updatedAt: now });
   return view({ ...(existing.data() ?? {}), status: 'revoked', updatedAt: now });

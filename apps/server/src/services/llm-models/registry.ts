@@ -4,7 +4,7 @@
  * Covers every model that drives the canon-check, script-gen, agent
  * runtime, and worldbuilding helpers. Pricing units are USD per million
  * tokens — split into input / cached-input / output, with margin-derived
- * fiat + $LOAR rates.
+ * credit rates.
  */
 import type { LlmModelConfig } from './types';
 
@@ -735,6 +735,33 @@ export const LLM_MODELS: LlmModelConfig[] = [
     serverPoolAvailable: true,
     tags: ['sambanova', 'llama', '3.3', '70b', 'rdu'],
     bestFor: 'LOAR Voice Director reasoning core — SambaNova-required path',
+  },
+
+  // ── Nebius Token Factory ─────────────────────────────────────────────
+  // Platform key (NEBIUS_API_KEY) behind the admin showrunner switch, so it is
+  // hidden from users and from the router (`serverPoolAvailable: false`).
+  // Nebius retires models often: check its deprecation notices before changing
+  // the id. Prices are from benchlm.ai, not Nebius's own (sign-in only) page.
+  {
+    id: 'nemotron-3-5-super-vl-nebius',
+    provider: 'nebius',
+    displayName: 'Nemotron 3.5 Super VL (Nebius)',
+    shortDescription: 'NVIDIA open model for text and images on Nebius Token Factory',
+    providerModelId: 'nvidia/Nemotron-3.5-Super-VL',
+    contextTokens: 1_000_000,
+    maxOutputTokens: null,
+    capabilities: ['chat', 'reasoning', 'vision', 'json_mode', 'long_context'],
+    qualityTier: 'standard',
+    speedTier: 'medium',
+    priceTier: 'low',
+    ...pricing({ inputUsd: 0.3, cachedInputUsd: 0.06, outputUsd: 0.9 }),
+    lastVerified: '2026-12-25',
+    isEnabled: true,
+    isVisibleToUsers: false,
+    allowedPlans: [],
+    serverPoolAvailable: false,
+    tags: ['nebius', 'nvidia', 'nemotron', 'vision', 'long-context'],
+    bestFor: 'AI showrunner: canon review, episode writing and shot checks',
   },
 ];
 

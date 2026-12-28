@@ -15,4 +15,17 @@ describe('VoiceTierSelector', () => {
     await userEvent.click(screen.getByRole('button', { name: /Pro Voice/ }));
     expect(onChange).toHaveBeenCalledWith('pro');
   });
+
+  it('offers Cartesia only where its availability is known, and only with a key', async () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<VoiceTierSelector value="standard" onChange={onChange} />);
+    expect(screen.queryByRole('button', { name: /Cartesia/ })).toBeNull();
+
+    rerender(<VoiceTierSelector value="standard" onChange={onChange} cartesiaAvailable={false} />);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /Cartesia/ }).disabled).toBe(true);
+
+    rerender(<VoiceTierSelector value="standard" onChange={onChange} cartesiaAvailable />);
+    await userEvent.click(screen.getByRole('button', { name: /Cartesia/ }));
+    expect(onChange).toHaveBeenCalledWith('cartesia');
+  });
 });

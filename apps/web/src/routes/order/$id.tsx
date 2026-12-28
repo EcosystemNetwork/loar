@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useOrder } from '@/hooks/useListings';
 import { toast } from 'sonner';
+import { formatOrderPrice, productTypeLabel } from '@/lib/listings';
 import { SmartImage } from '@/components/SmartImage';
 
 export const Route = createFileRoute('/order/$id')({
@@ -64,22 +65,15 @@ function OrderConfirmationPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-sm truncate">{o.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {o.productType?.replace(/_/g, ' ')}
-                  </p>
+                  <p className="text-xs text-muted-foreground">{productTypeLabel(o.productType)}</p>
                 </div>
                 <Badge variant="default" className="shrink-0">
-                  {o.price === '0' ? 'Free' : `${o.price} ${o.currency}`}
+                  {formatOrderPrice(o.price, o.currency)}
                 </Badge>
               </div>
               <div className="text-xs text-muted-foreground pt-2 border-t">
                 Order ID: <span className="font-mono">{id.slice(0, 12)}…</span>
               </div>
-              {o.txHash && (
-                <div className="text-xs text-muted-foreground">
-                  TX: <span className="font-mono">{o.txHash.slice(0, 12)}…</span>
-                </div>
-              )}
             </CardContent>
           </Card>
         )}

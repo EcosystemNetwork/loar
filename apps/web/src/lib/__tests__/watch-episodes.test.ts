@@ -4,7 +4,7 @@ import { buildWatchEpisodes, railOrder, startEpisode } from '../watch-episodes';
 const universeId = '0x6c3ae0be32a7200f73ba59f1fe95ed9e06d15abe';
 
 describe('buildWatchEpisodes', () => {
-  it('renders Firestore episodes when the indexer has no nodes', () => {
+  it('renders Firestore episodes when there are no timeline nodes', () => {
     const rail = buildWatchEpisodes({
       universeId,
       fsEpisodes: [
@@ -29,8 +29,7 @@ describe('buildWatchEpisodes', () => {
           ],
         },
       ],
-      nodes: [],
-      nodeContents: [],
+      offChainNodes: [],
     });
 
     expect(rail.map((ep) => ep.fsEpisodeId)).toEqual(['ep-2', 'ep-1']);
@@ -39,7 +38,7 @@ describe('buildWatchEpisodes', () => {
     expect(startEpisode(rail)?.fsEpisodeId).toBe('ep-1');
   });
 
-  it('does not require ponder nodes to be loaded before showing episodes', () => {
+  it('does not require timeline nodes to be loaded before showing episodes', () => {
     const rail = buildWatchEpisodes({
       universeId,
       fsEpisodes: [
@@ -50,7 +49,7 @@ describe('buildWatchEpisodes', () => {
           clips: [{ videoUrl: 'https://cdn.example/pilot.mp4' }],
         },
       ],
-      nodes: undefined,
+      offChainNodes: undefined,
     });
     expect(rail).toHaveLength(1);
     expect(rail[0]?.videoLink).toBe('https://cdn.example/pilot.mp4');
@@ -67,27 +66,9 @@ describe('buildWatchEpisodes', () => {
           clips: [{ nodeId: '3', videoUrl: 'ipfs://ep' }],
         },
       ],
-      nodes: [
-        {
-          id: `${universeId}:3`,
-          universeAddress: universeId,
-          nodeId: 3,
-          previousNodeId: 0,
-          creator: '0xabc',
-          createdAt: 1,
-        },
-        {
-          id: `${universeId}:9`,
-          universeAddress: universeId,
-          nodeId: 9,
-          previousNodeId: 3,
-          creator: '0xabc',
-          createdAt: 2,
-        },
-      ],
-      nodeContents: [
-        { id: `${universeId}:3`, videoLink: 'ipfs://ep', plot: 'claimed' },
-        { id: `${universeId}:9`, videoLink: 'ipfs://loose', plot: 'standalone' },
+      offChainNodes: [
+        { id: 'n3', nodeId: 3, videoUrl: 'ipfs://ep', plot: 'claimed' },
+        { id: 'n9', nodeId: 9, previousNodeId: 3, videoUrl: 'ipfs://loose', plot: 'standalone' },
       ],
     });
 

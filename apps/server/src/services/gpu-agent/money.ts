@@ -5,7 +5,7 @@
  *   gpuWallets/{uid}     available + held
  *   gpuLedger/{id}       append-only; `available` always equals the sum of a
  *                        user's `micros`. Ids are derived from the event
- *                        (`topup:<pi>`, `hold:<job>`…) and written with
+ *                        (`topup:<payment>`, `hold:<job>`…) and written with
  *                        `create`, so replaying an event aborts instead of
  *                        moving money twice.
  *   gpuEarnings/{jobId}  what one clip earned its host
@@ -149,7 +149,7 @@ export function createGpuMoney(db: Firestore) {
 
   /**
    * Take back a refunded or disputed payment. `totalCents` is the cumulative
-   * amount returned so far, as Stripe reports it; null means all of it. The
+   * amount returned so far, as the payment provider reports it; null means all of it. The
    * balance may go negative, which blocks new shared clips until it is repaid.
    * Returns false if the payment was not a top-up.
    */

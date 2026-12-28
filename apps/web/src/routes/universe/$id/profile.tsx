@@ -2,7 +2,7 @@
  * Universe Profile Page — public landing for a single universe.
  *
  * Renders the off-chain profile (name, description, cover, portrait) plus
- * surface stats (episode count, token symbol, public/private status). The
+ * surface stats (episode count, public/private status). The
  * editor lives at `/universe/$id`; the consumer-facing player is at
  * `/universe/$id/watch`. This page is the front door — the first thing
  * casual visitors and discoverers see.
@@ -38,12 +38,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { trpcClient } from '@/utils/trpc';
 import { normalizeUniverseId } from '@/lib/utils';
 import { SmartImage } from '@/components/SmartImage';
-import {
-  ponderGql,
-  ponderQueryDefaults,
-  type Token as PonderToken,
-  type Universe as PonderUniverse,
-} from '@/utils/ponder-api';
 import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
 import { UniverseProfileEditor } from '@/components/UniverseProfileEditor';
 import { universeShareUrl } from '@/lib/share-url';
@@ -75,17 +69,6 @@ function UniverseProfilePage() {
   });
 
   const universe = universeQuery.data;
-  const isOnChain = (universe?.universeType ?? 'monetized') !== 'fun';
-
-  const ponderUniverseQuery = useQuery({
-    queryKey: ['universe', 'profile', 'ponder', idLower],
-    queryFn: () =>
-      ponderGql<{ universe: PonderUniverse | null }>(`{
-        universe(id: "${idLower}") { id nodeCount tokenAddress }
-      }`).then((d) => d.universe),
-    ...ponderQueryDefaults,
-    enabled: isOnChain,
-  });
 
   const episodesQuery = useQuery({
     queryKey: ['universe', 'profile', 'episodes', idLower],
@@ -108,20 +91,8 @@ function UniverseProfilePage() {
       trpcClient.offChainNodes.list.query({ universeId: idLower }) as Promise<{
         total: number;
       }>,
-    enabled: !!universe && !isOnChain,
+    enabled: !!universe,
     staleTime: 30_000,
-  });
-
-  const tokenQuery = useQuery({
-    queryKey: ['universe', 'profile', 'token', idLower],
-    queryFn: () =>
-      ponderGql<{ tokens: { items: PonderToken[] } }>(`{
-        tokens(where: { universeAddress: "${idLower}" }, limit: 1) {
-          items { id symbol name imageURL }
-        }
-      }`).then((d) => d.tokens.items[0] ?? null),
-    ...ponderQueryDefaults,
-    enabled: isOnChain,
   });
 
   const admin = useIsUniverseAdmin(idLower as `0x${string}`);
@@ -176,18 +147,10 @@ function UniverseProfilePage() {
     (universe.image_url as string | undefined) ?? (universe.imageURL as string | undefined);
   const portrait = universe.portrait_image_url as string | undefined;
   const creator = (universe.creator as string | undefined) ?? undefined;
-  const universeType: 'fun' | 'monetized' = (universe.universeType as any) ?? 'monetized';
   const isPrivate = Boolean(universe.isPrivate);
-  const unstoppableDomain = universe.unstoppableDomain as string | undefined;
 
   const listedEpisodes = episodesQuery.data ?? [];
-  const episodeCount = Math.max(
-    listedEpisodes.length,
-    isOnChain
-      ? Number(ponderUniverseQuery.data?.nodeCount ?? 0)
-      : Number(offChainNodesQuery.data?.total ?? 0)
-  );
-  const token = tokenQuery.data;
+  const episodeCount = Math.max(listedEpisodes.length, Number(offChainNodesQuery.data?.total ?? 0));
   const isOwner = admin.isAdmin && !admin.isLoading;
 
   return (
@@ -224,16 +187,6 @@ function UniverseProfilePage() {
                 <Badge
                   variant="outline"
                   className={
-                    universeType === 'monetized'
-                      ? 'border-primary/40 bg-primary/10 text-primary'
-                      : 'border-violet-500/40 bg-violet-500/10 text-violet-300'
-                  }
-                >
-                  {universeType === 'monetized' ? 'Launchpad' : 'Sandbox'}
-                </Badge>
-                <Badge
-                  variant="outline"
-                  className={
                     isPrivate
                       ? 'border-violet-500/40 bg-violet-500/10 text-violet-300'
                       : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
@@ -249,9 +202,6 @@ function UniverseProfilePage() {
                     </>
                   )}
                 </Badge>
-                {token?.symbol && (
-                  <Badge className="border-0 bg-primary/80 text-white">${token.symbol}</Badge>
-                )}
                 {episodeCount > 0 && (
                   <Badge variant="outline" className="border-white/20 bg-white/5 text-white">
                     <Film className="mr-1 h-3 w-3" />
@@ -269,9 +219,6 @@ function UniverseProfilePage() {
                   <Globe className="h-3 w-3" />
                   by {shortenAddress(creator)}
                 </span>
-                {unstoppableDomain && (
-                  <span className="font-mono text-emerald-400">{unstoppableDomain}</span>
-                )}
               </div>
             </div>
           </div>
@@ -415,13 +362,10 @@ function UniverseProfilePage() {
 
           <aside className="space-y-4 rounded-lg border border-white/10 bg-white/[0.02] p-5">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-white/60">Details</h3>
-            <Detail label="Type" value={universeType === 'monetized' ? 'Launchpad' : 'Sandbox'} />
             <Detail label="Visibility" value={isPrivate ? 'Private' : 'Public'} />
             <Detail label="Episodes" value={String(episodeCount)} />
-            {token?.symbol && <Detail label="Token" value={`$${token.symbol}`} />}
             <Detail label="Creator" value={shortenAddress(creator)} mono />
             <Detail label="Universe" value={shortenAddress(idLower)} mono />
-            {unstoppableDomain && <Detail label="Domain" value={unstoppableDomain} mono />}
 
             {isOwner && (
               <div className="border-t border-white/10 pt-4">
@@ -451,7 +395,6 @@ function UniverseProfilePage() {
             image_url: universe.image_url as string | undefined,
             portrait_image_url: universe.portrait_image_url as string | undefined,
             isPrivate: Boolean(universe.isPrivate),
-            universeType,
           }}
         />
       )}

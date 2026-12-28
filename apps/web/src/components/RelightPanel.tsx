@@ -164,163 +164,167 @@ export function RelightPanel({
   };
 
   return (
-    <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Wand2 className="h-4 w-4" />
-            Source Image
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="aspect-square overflow-hidden rounded-md border bg-muted">
-            {imageUrl ? (
-              <img
-                src={imageUrl}
-                alt="Source"
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                No source image
+    <div className="@container">
+      <div className="grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Wand2 className="h-4 w-4" />
+              Source Image
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="aspect-square overflow-hidden rounded-md border bg-muted">
+              {imageUrl ? (
+                <img
+                  src={imageUrl}
+                  alt="Source"
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                  No source image
+                </div>
+              )}
+            </div>
+            {results.length > 0 && (
+              <div className="mt-4 space-y-2">
+                <div className="text-sm font-medium">Output{results.length > 1 ? 's' : ''}</div>
+                <div className={results.length > 1 ? 'grid grid-cols-2 gap-2' : ''}>
+                  {results.map((url) => (
+                    <a
+                      key={url}
+                      href={url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block aspect-square overflow-hidden rounded-md border"
+                    >
+                      <img
+                        src={url}
+                        alt="Relit"
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover"
+                      />
+                    </a>
+                  ))}
+                </div>
               </div>
             )}
-          </div>
-          {results.length > 0 && (
-            <div className="mt-4 space-y-2">
-              <div className="text-sm font-medium">Output{results.length > 1 ? 's' : ''}</div>
-              <div className={results.length > 1 ? 'grid grid-cols-2 gap-2' : ''}>
-                {results.map((url) => (
-                  <a
-                    key={url}
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block aspect-square overflow-hidden rounded-md border"
-                  >
-                    <img
-                      src={url}
-                      alt="Relit"
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover"
-                    />
-                  </a>
-                ))}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Sparkles className="h-4 w-4" />
+              Relight Recipe
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {presetsQuery.isLoading ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading presets…
               </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            ) : (
+              <>
+                {renderGroup('lighting', presets.lighting)}
+                {renderGroup('time', presets.time)}
+                {renderGroup('backdrop', presets.backdrop)}
+                {renderGroup('mood', presets.mood)}
+              </>
+            )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Sparkles className="h-4 w-4" />
-            Relight Recipe
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          {presetsQuery.isLoading ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading presets…
-            </div>
-          ) : (
-            <>
-              {renderGroup('lighting', presets.lighting)}
-              {renderGroup('time', presets.time)}
-              {renderGroup('backdrop', presets.backdrop)}
-              {renderGroup('mood', presets.mood)}
-            </>
-          )}
+            {universeAddress && (tonePacksQuery.data?.length ?? 0) > 0 && (
+              <div className="space-y-2">
+                <Label>House Look (Tone Pack)</Label>
+                <Select
+                  value={tonePackId ?? '__none__'}
+                  onValueChange={(v) => setTonePackId(v === '__none__' ? undefined : v)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="None" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">None</SelectItem>
+                    {(tonePacksQuery.data ?? []).map((pack: any) => (
+                      <SelectItem key={pack.id} value={pack.id}>
+                        {pack.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
-          {universeAddress && (tonePacksQuery.data?.length ?? 0) > 0 && (
             <div className="space-y-2">
-              <Label>House Look (Tone Pack)</Label>
-              <Select
-                value={tonePackId ?? '__none__'}
-                onValueChange={(v) => setTonePackId(v === '__none__' ? undefined : v)}
-              >
+              <Label htmlFor="relight-freetext">Free-Text Refinement (optional)</Label>
+              <Textarea
+                id="relight-freetext"
+                value={freeText}
+                onChange={(e) => setFreeText(e.target.value.slice(0, 500))}
+                placeholder="e.g. add a soft fog, slightly tilt key light, push contrast on midtones"
+                rows={3}
+              />
+              <div className="text-right text-xs text-muted-foreground">{freeText.length}/500</div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Variations</Label>
+              <Select value={String(numImages)} onValueChange={(v) => setNumImages(Number(v))}>
                 <SelectTrigger>
-                  <SelectValue placeholder="None" />
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__none__">None</SelectItem>
-                  {(tonePacksQuery.data ?? []).map((pack: any) => (
-                    <SelectItem key={pack.id} value={pack.id}>
-                      {pack.name}
+                  {[1, 2, 3, 4].map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      {n}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
-          )}
 
-          <div className="space-y-2">
-            <Label htmlFor="relight-freetext">Free-Text Refinement (optional)</Label>
-            <Textarea
-              id="relight-freetext"
-              value={freeText}
-              onChange={(e) => setFreeText(e.target.value.slice(0, 500))}
-              placeholder="e.g. add a soft fog, slightly tilt key light, push contrast on midtones"
-              rows={3}
-            />
-            <div className="text-right text-xs text-muted-foreground">{freeText.length}/500</div>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Variations</Label>
-            <Select value={String(numImages)} onValueChange={(v) => setNumImages(Number(v))}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[1, 2, 3, 4].map((n) => (
-                  <SelectItem key={n} value={String(n)}>
-                    {n}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {selected.size > 0 && (
-            <div className="space-y-1">
-              <div className="text-xs text-muted-foreground">Stacked presets ({selected.size})</div>
-              <div className="flex flex-wrap gap-1">
-                {Array.from(selected).map((id) => (
-                  <Badge
-                    key={id}
-                    variant="secondary"
-                    className="cursor-pointer"
-                    onClick={() => togglePreset(id)}
-                  >
-                    {id} ×
-                  </Badge>
-                ))}
+            {selected.size > 0 && (
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">
+                  Stacked presets ({selected.size})
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {Array.from(selected).map((id) => (
+                    <Badge
+                      key={id}
+                      variant="secondary"
+                      className="cursor-pointer"
+                      onClick={() => togglePreset(id)}
+                    >
+                      {id} ×
+                    </Badge>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-
-          <Button
-            onClick={handleSubmit}
-            disabled={!canSubmit || relightMutation.isPending}
-            className="w-full"
-          >
-            {relightMutation.isPending ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Relighting…
-              </>
-            ) : (
-              <>
-                <Wand2 className="mr-2 h-4 w-4" /> Apply Relight
-              </>
             )}
-          </Button>
-        </CardContent>
-      </Card>
+
+            <Button
+              onClick={handleSubmit}
+              disabled={!canSubmit || relightMutation.isPending}
+              className="w-full"
+            >
+              {relightMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Relighting…
+                </>
+              ) : (
+                <>
+                  <Wand2 className="mr-2 h-4 w-4" /> Apply Relight
+                </>
+              )}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

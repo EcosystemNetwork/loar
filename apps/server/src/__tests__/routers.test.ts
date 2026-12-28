@@ -27,29 +27,6 @@ describe('Top-level procedures', () => {
     expect(result.user).toHaveProperty('uid', 'test-uid');
     expect(result.user).toHaveProperty('address');
   });
-
-  it('trackWalletLogin requires auth (audit R4-6)', async () => {
-    const caller = createPublicCaller();
-    await expect(
-      caller.trackWalletLogin({
-        address: '0x1234567890abcdef1234567890abcdef12345678',
-        chainId: 11155111,
-        connector: 'injected',
-      })
-    ).rejects.toThrow();
-  });
-
-  it('trackWalletLogin records the session address, not the input', async () => {
-    const caller = createAuthCaller();
-    const result = await caller.trackWalletLogin({
-      address: '0x1234567890abcdef1234567890abcdef12345678',
-      chainId: 11155111,
-      connector: 'injected',
-    });
-    expect(result.ok).toBe(true);
-    expect(result).toHaveProperty('newUser');
-    expect(result).toHaveProperty('creditsGranted');
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -174,36 +151,6 @@ describe('storage router', () => {
 // ---------------------------------------------------------------------------
 // nft
 // ---------------------------------------------------------------------------
-describe('nft router', () => {
-  it('getEpisodesByUniverse is public', async () => {
-    const caller = createPublicCaller();
-    const result = await caller.nft.getEpisodesByUniverse({ universeId: 'test-universe' });
-    expect(Array.isArray(result)).toBe(true);
-  });
-
-  it('createEpisodeListing rejects unauthenticated callers', async () => {
-    const caller = createPublicCaller();
-    await expect(
-      caller.nft.createEpisodeListing({
-        universeId: 'u1',
-        nodeId: 1,
-        contentHash: 'hash',
-        title: 'Ep1',
-        description: 'desc',
-        mediaUrl: 'https://example.com/vid.mp4',
-        mintPrice: '0.01',
-        metadataURI: 'ipfs://meta',
-      })
-    ).rejects.toThrow(TRPCError);
-  });
-
-  it('getMyNFTs rejects unauthenticated callers', async () => {
-    const caller = createPublicCaller();
-    await expect(caller.nft.getMyNFTs()).rejects.toThrow(TRPCError);
-  });
-});
-
-// ---------------------------------------------------------------------------
 // firebaseStorage (legacy minio → renamed)
 // ---------------------------------------------------------------------------
 describe('firebaseStorage router', () => {
@@ -224,23 +171,6 @@ describe('firebaseStorage router', () => {
 
 // ---------------------------------------------------------------------------
 // synapse
-// ---------------------------------------------------------------------------
-describe('synapse router', () => {
-  it('getHttpUrl rejects callers who do not own the piece', async () => {
-    const caller = createPublicCaller();
-    await expect(
-      caller.synapse.getHttpUrl({ pieceCid: 'test-cid', contentHash: 'ab'.repeat(32) })
-    ).rejects.toThrow(TRPCError);
-  });
-
-  it('uploadFromUrl rejects unauthenticated callers', async () => {
-    const caller = createPublicCaller();
-    await expect(
-      caller.synapse.uploadFromUrl({ url: 'https://example.com/file.mp4' })
-    ).rejects.toThrow(TRPCError);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // points (gamification leaderboard — read-only)
 // ---------------------------------------------------------------------------

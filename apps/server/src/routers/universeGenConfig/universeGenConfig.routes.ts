@@ -9,9 +9,10 @@ import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 import { universeGenConfigSchema } from './universeGenConfig.types';
 import { getVisibleModels } from '../../services/video-models';
+import { readableUniverse } from '../../lib/universe-access';
 
 const genConfigsCol = () => {
   if (!db)
@@ -21,11 +22,14 @@ const genConfigsCol = () => {
 
 export const universeGenConfigRouter = router({
   /** Get generation config for a universe (public — generators need to see constraints) */
-  get: publicProcedure.input(z.object({ universeId: z.string() })).query(async ({ input }) => {
-    const doc = await genConfigsCol().doc(input.universeId.toLowerCase()).get();
-    if (!doc.exists) return null;
-    return { id: doc.id, ...doc.data() };
-  }),
+  get: publicProcedure
+    .input(z.object({ universeId: z.string() }))
+    .use(readableUniverse('universeId'))
+    .query(async ({ input }) => {
+      const doc = await genConfigsCol().doc(input.universeId.toLowerCase()).get();
+      if (!doc.exists) return null;
+      return { id: doc.id, ...doc.data() };
+    }),
 
   /** Create or update generation config (universe admin only) */
   upsert: protectedProcedure.input(universeGenConfigSchema).mutation(async ({ input, ctx }) => {
@@ -105,14 +109,12 @@ export const universeGenConfigRouter = router({
       }
 
       if (config.accessType === 'HOLDERS') {
-        // Token balance check is done client-side (on-chain read).
-        // Server returns the requirement so the client can validate.
-        return {
-          hasAccess: null, // client must verify on-chain
-          reason: 'Token holder check required',
-          requiredTokenBalance: config.requiredTokenBalance || 1,
-          universeAddress: config.universeAddress,
-        };
+        // Set back when universes had tokens. Nobody can prove they hold one
+        // now, so this stays closed until the owner picks another setting.
+        const isAdmin = await isUniverseAdmin(input.universeId, ctx.user.uid);
+        return isAdmin
+          ? { hasAccess: true, reason: 'Universe admin' }
+          : { hasAccess: false, reason: 'Generation is limited to the universe owner' };
       }
 
       return { hasAccess: true, reason: 'Unknown access type — defaulting to public' };
@@ -121,6 +123,7 @@ export const universeGenConfigRouter = router({
   /** Get approved models for this universe (filtered from available models) */
   getApprovedModels: publicProcedure
     .input(z.object({ universeId: z.string() }))
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       const doc = await genConfigsCol().doc(input.universeId.toLowerCase()).get();
       const allModels = getVisibleModels();

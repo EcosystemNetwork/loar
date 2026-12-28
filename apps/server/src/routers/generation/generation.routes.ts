@@ -2192,66 +2192,6 @@ export const generationRouter = router({
       return rows.slice(0, input.limit);
     }),
 
-  /**
-   * Public gallery of all completed video generations.
-   * Returns items shaped like content feed entries so the frontend can
-   * merge them with the content.feed results and de-duplicate by generationId.
-   */
-  gallery: publicProcedure
-    .input(
-      z.object({
-        limit: z.number().min(1).max(100).default(50),
-        cursor: z.string().optional(),
-      })
-    )
-    .query(async ({ input }) => {
-      const snapshot = await generationsCol().where('status', '==', 'completed').limit(1000).get();
-
-      const items = snapshot.docs
-        .map((doc) => {
-          const d = doc.data();
-          if (!d.videoUrl) return null;
-          const createdAt = d.createdAt?.toDate?.()?.toISOString?.() ?? null;
-          return {
-            id: `gen:${doc.id}`,
-            generationId: doc.id,
-            title: (d.originalPrompt || d.prompt || '').slice(0, 100) || 'Generated Video',
-            description: d.originalPrompt || d.prompt || '',
-            mediaUrl: d.permanentVideoUrl || d.videoUrl,
-            thumbnailUrl: (d.imageUrl as string) || null,
-            mediaType: 'ai-video' as const,
-            format: null as string | null,
-            classification: 'original' as const,
-            tags: [] as string[],
-            creatorUid: d.userId || '',
-            views: 0,
-            likes: 0,
-            createdAt,
-            _createdAtMs: d.createdAt?.toMillis?.() ?? 0,
-            generationModel: d.finalModelId || d.model || null,
-          };
-        })
-        .filter(Boolean) as any[];
-
-      // Sort by creation time descending
-      items.sort((a: any, b: any) => (b._createdAtMs ?? 0) - (a._createdAtMs ?? 0));
-
-      // Cursor-based pagination
-      let startIdx = 0;
-      if (input.cursor) {
-        const idx = items.findIndex((i: any) => i.id === input.cursor);
-        if (idx >= 0) startIdx = idx + 1;
-      }
-
-      const page = items.slice(startIdx, startIdx + input.limit + 1);
-      const hasMore = page.length > input.limit;
-
-      return {
-        items: page.slice(0, input.limit).map(({ _createdAtMs, ...rest }: any) => rest),
-        nextCursor: hasMore ? page[input.limit - 1]?.id : null,
-      };
-    }),
-
   // ── Admin Endpoints ───────────────────────────────────────────────
 
   /**

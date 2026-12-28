@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../lib/firebase', () => ({ db: null }));
-vi.mock('../lib/circle-solana', () => ({ getUserSolanaWallet: async () => null }));
 
 import {
   computeAllowance,
@@ -20,27 +19,17 @@ describe('isPaidPlanActive', () => {
     expect(isPaidPlanActive(undefined, NOW)).toBe(false);
   });
 
-  it('Stripe plans follow the Stripe status', () => {
-    const stripe = { stripeSubscriptionId: 'sub_1', currentPeriodEnd: new Date(NOW - DAY) };
-    for (const status of ['active', 'trialing', 'past_due', 'unpaid']) {
-      expect(isPaidPlanActive({ ...stripe, status }, NOW)).toBe(true);
-    }
-    for (const status of ['canceled', 'incomplete', 'incomplete_expired', 'paused']) {
-      expect(isPaidPlanActive({ ...stripe, status }, NOW)).toBe(false);
-    }
-  });
-
-  it('$LOAR plans count only until the period ends', () => {
-    const loar = { stripeSubscriptionId: null, status: 'active' };
-    expect(isPaidPlanActive({ ...loar, currentPeriodEnd: new Date(NOW + DAY) }, NOW)).toBe(true);
-    expect(isPaidPlanActive({ ...loar, currentPeriodEnd: new Date(NOW - DAY) }, NOW)).toBe(false);
-    expect(isPaidPlanActive({ ...loar, currentPeriodEnd: null }, NOW)).toBe(false);
+  it('plans count only until the period ends', () => {
+    const plan = { status: 'active' };
+    expect(isPaidPlanActive({ ...plan, currentPeriodEnd: new Date(NOW + DAY) }, NOW)).toBe(true);
+    expect(isPaidPlanActive({ ...plan, currentPeriodEnd: new Date(NOW - DAY) }, NOW)).toBe(false);
+    expect(isPaidPlanActive({ ...plan, currentPeriodEnd: null }, NOW)).toBe(false);
     // Firestore Timestamp shape
     expect(
-      isPaidPlanActive({ ...loar, currentPeriodEnd: { toMillis: () => NOW + DAY } }, NOW)
+      isPaidPlanActive({ ...plan, currentPeriodEnd: { toMillis: () => NOW + DAY } }, NOW)
     ).toBe(true);
     expect(
-      isPaidPlanActive({ ...loar, status: 'canceled', currentPeriodEnd: new Date(NOW + DAY) }, NOW)
+      isPaidPlanActive({ ...plan, status: 'canceled', currentPeriodEnd: new Date(NOW + DAY) }, NOW)
     ).toBe(false);
   });
 });
@@ -91,8 +80,8 @@ describe('freeUniverseLimit', () => {
 });
 
 describe('creatorIdsFor', () => {
-  it('covers the raw uid, the lowercased address and extra wallets, without duplicates', () => {
-    expect(creatorIdsFor('0xAbC', ['So1anaWa11et'])).toEqual(['0xAbC', '0xabc', 'So1anaWa11et']);
+  it('covers the raw and lowercased uid, without duplicates', () => {
+    expect(creatorIdsFor('0xAbC')).toEqual(['0xAbC', '0xabc']);
     expect(creatorIdsFor('0xabc')).toEqual(['0xabc']);
   });
 });

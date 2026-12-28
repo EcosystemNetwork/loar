@@ -99,7 +99,7 @@ function GptImageLabPage() {
     return (
       <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="text-2xl font-bold">GPT Image Lab</h1>
-        <p className="text-muted-foreground mt-2">Connect a wallet to use the GPT Image lab.</p>
+        <p className="text-muted-foreground mt-2">Sign in to use the GPT Image lab.</p>
       </div>
     );
   }

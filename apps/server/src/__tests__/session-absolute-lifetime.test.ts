@@ -11,7 +11,7 @@ import {
   refreshSessionToken,
   sessionMaxLifetimeSec,
   verifySessionToken,
-} from '../lib/siwe';
+} from '../lib/session';
 
 const ADDR = '0x1234567890abcdef1234567890abcdef12345678';
 const DAY = 24 * 60 * 60;

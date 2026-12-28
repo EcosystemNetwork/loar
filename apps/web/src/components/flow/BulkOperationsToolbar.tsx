@@ -24,7 +24,7 @@ import {
   CheckCheck,
   Film,
   ScrollText,
-  ArrowLeftRight,
+  Wand2,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -44,12 +44,9 @@ interface BulkOperationsToolbarProps {
   arcs: ArcDefinition[];
   hasVideoInSelection: boolean;
   selectedClipsCount: number;
-  canSwapSelected: boolean;
-  isSwapping: boolean;
   onPlaySelected: () => void;
   onDuplicateSelected: () => void;
   onDeleteSelected: () => void;
-  onSwapSelected: () => void;
   onClearSelection: () => void;
   onSelectAll: () => void;
   onInvertSelection: () => void;
@@ -59,6 +56,8 @@ interface BulkOperationsToolbarProps {
   onShowAudioToolbar: () => void;
   onBuildEpisode: () => void;
   onScriptToEpisode: () => void;
+  /** AI tools work on one scene, so the button only shows for one. */
+  onOpenTools: () => void;
 }
 
 function BulkOperationsToolbarImpl({
@@ -67,12 +66,9 @@ function BulkOperationsToolbarImpl({
   arcs,
   hasVideoInSelection,
   selectedClipsCount,
-  canSwapSelected,
-  isSwapping,
   onPlaySelected,
   onDuplicateSelected,
   onDeleteSelected,
-  onSwapSelected,
   onClearSelection,
   onSelectAll,
   onInvertSelection,
@@ -82,6 +78,7 @@ function BulkOperationsToolbarImpl({
   onShowAudioToolbar,
   onBuildEpisode,
   onScriptToEpisode,
+  onOpenTools,
 }: BulkOperationsToolbarProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [newArcName, setNewArcName] = useState('');
@@ -96,8 +93,7 @@ function BulkOperationsToolbarImpl({
           {selectedNodeIds.size > 1 ? 's' : ''}?
         </p>
         <p className="text-xs text-muted-foreground max-w-xs text-center">
-          Blockchain nodes will be hidden from your timeline. Local-only nodes will be permanently
-          removed.
+          Saved nodes will be hidden from your timeline. Unsaved nodes will be permanently removed.
         </p>
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={() => setShowDeleteConfirm(false)}>
@@ -176,21 +172,16 @@ function BulkOperationsToolbarImpl({
         Duplicate
       </Button>
 
-      {selectedNodeIds.size === 2 && (
+      {selectedNodeIds.size === 1 && (
         <Button
           variant="ghost"
           size="sm"
-          className="gap-1.5 text-orange-400 hover:text-orange-300 hover:bg-orange-500/10"
-          onClick={onSwapSelected}
-          disabled={!canSwapSelected || isSwapping}
-          title={
-            canSwapSelected
-              ? 'Swap positions of the two selected nodes on-chain'
-              : 'Both nodes must be saved on-chain to swap'
-          }
+          className="gap-1.5 text-violet-400 hover:text-violet-300 hover:bg-violet-500/10"
+          onClick={onOpenTools}
+          title="Restyle, extend, dub, relight and more (T)"
         >
-          <ArrowLeftRight className="h-4 w-4" />
-          {isSwapping ? 'Swapping…' : 'Swap'}
+          <Wand2 className="h-4 w-4" />
+          AI tools
         </Button>
       )}
 

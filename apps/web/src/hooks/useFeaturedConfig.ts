@@ -1,7 +1,7 @@
 /**
  * useFeaturedConfig — the admin-curated featured slots for every page
- * (`/admin/featured`): homepage universes, discover/videos content, the wiki
- * featured entry and the launchpad's featured token.
+ * (`/admin/featured`): homepage universes, discover/videos content and the wiki
+ * featured entry.
  *
  * Every field reads as "no curation" (empty) while loading or on error, so
  * each page falls back to its automatic pick instead of waiting on this.
@@ -22,7 +22,6 @@ export function useFeaturedConfig() {
     featuredDiscoverContentIds: data?.featuredDiscoverContentIds ?? [],
     featuredVideoContentIds: data?.featuredVideoContentIds ?? [],
     featuredWikiEntityId: data?.featuredWikiEntityId || undefined,
-    featuredTokenAddress: data?.featuredTokenAddress || undefined,
     isLoading,
   };
 }

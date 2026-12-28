@@ -2,9 +2,10 @@
  * Dashboard — Creator command center.
  *
  * Focused layout: stats → actions → your stuff.
- * Heavy features (upload, AI gen, full works manager, LP yield) live on dedicated pages.
+ * Heavy features (upload, AI gen, full works manager) live on dedicated pages.
  */
 
+import { ActivityRow } from '@/components/ActivityRow';
 import { createFileRoute, redirect, Link as RouterLink } from '@tanstack/react-router';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,14 +15,9 @@ import {
   Play,
   Plus,
   Wand2,
-  Film,
-  Rocket,
-  TrendingUp,
   Globe,
   Coins,
-  BarChart3,
   ArrowUpRight,
-  ArrowDownRight,
   ShoppingBag,
   Activity,
   Bell,
@@ -39,15 +35,11 @@ import { GpuStatus } from '@/components/gpu/GpuStatus';
 import { UserText } from '@/components/user-text';
 import { DailyCheckin } from '@/components/DailyCheckin';
 import { ContentLaneBadge } from '@/components/ContentLaneBadge';
-import { FaucetBanner } from '@/components/FaucetBanner';
 import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 import { SmartImage } from '@/components/SmartImage';
-import { Price, usePriceText } from '@/components/Price';
-import { useCreditBalance, useMyNFTs, useUniversesMetricsBatch } from '@/hooks/useRevenue';
-import { useTokenListData, type EnrichedToken } from '@/hooks/useTokens';
+import { useCreditBalance, useUniversesMetricsBatch } from '@/hooks/useRevenue';
 
 import { useWalletAuth } from '@/lib/wallet-auth';
-import { normalizeUniverseId } from '@/lib/utils';
 import { useMemo } from 'react';
 
 export const Route = createFileRoute('/dashboard/')({
@@ -65,9 +57,6 @@ function RouteComponent() {
 
   // ── Data hooks ──────────────────────────────────────────────────────
   const { data: creditData } = useCreditBalance();
-  const { data: myNfts } = useMyNFTs();
-  const { data: tokenList } = useTokenListData();
-  const priceText = usePriceText();
 
   const { data: portfolioData } = useQuery({
     queryKey: ['portfolio-summary'],
@@ -76,14 +65,7 @@ function RouteComponent() {
     staleTime: 60_000,
   });
 
-  const { data: revenueData } = useQuery({
-    queryKey: ['revenue-dashboard'],
-    queryFn: () => trpcClient.revenue.getDashboard.query(),
-    enabled: isAuthenticated,
-    staleTime: 60_000,
-  });
-
-  // DEMO: show every universe under "Your Universes" so any wallet can browse the
+  // DEMO: show every universe under "Your Universes" so anyone can browse the
   // full catalog as if they owned it. Swap back to `getByCreator` for real ownership.
   const { data: myUniverses } = useQuery({
     queryKey: ['my-universes', 'demo-all'],
@@ -105,14 +87,6 @@ function RouteComponent() {
   const myUniverseList: any[] = (myUniverses as any)?.data ?? [];
   const recentWorks: any[] = (recentWorksData as any)?.items ?? [];
 
-  // Token portfolio (must be declared before any early return)
-  const myTokens = useMemo(() => {
-    if (!tokenList?.length || !address) return [];
-    return tokenList.filter(
-      (t: EnrichedToken) => t.deployer?.toLowerCase() === address.toLowerCase()
-    );
-  }, [tokenList, address]);
-
   // Batch metrics — single round-trip for all universe cards (vs N+1 per card).
   const universeIds = useMemo(
     () => myUniverseList.map((u: any) => u.id).filter(Boolean),
@@ -127,24 +101,13 @@ function RouteComponent() {
   // Derived stats
   const creditBalance = creditData?.balance ?? 0;
   const totalSpent = creditData?.totalSpent ?? 0;
-  const revenue30d = (revenueData as any)?.totalEarned30d ?? 0;
-  const revenueTxCount = (revenueData as any)?.transactionCount30d ?? 0;
   // DEMO: reflect the full visible list (see myUniverses query above) instead of
-  // the wallet's real portfolio count, so the stat matches what's rendered below.
+  // the account's real count, so the stat matches what's rendered below.
   const universesOwned = myUniverseList.length;
   const activeSubscriptions = (portfolioData as any)?.activeSubscriptions ?? 0;
   const totalCollectibles = (portfolioData as any)?.totalCollectibles ?? 0;
-  const episodesListed = myNfts?.createdEpisodes?.length ?? 0;
-  const nftsCollected = myNfts?.mintedEpisodes?.length ?? 0;
-
-  const totalTokenMarketCap = myTokens.reduce(
-    (sum: number, t: EnrichedToken) => sum + (t.marketCap ?? 0),
-    0
-  );
-
   // Is this a brand-new user with nothing yet?
-  const isNewUser =
-    myUniverseList.length === 0 && recentWorks.length === 0 && myTokens.length === 0;
+  const isNewUser = myUniverseList.length === 0 && recentWorks.length === 0;
 
   return (
     <div className="min-h-screen bg-background">
@@ -184,9 +147,6 @@ function RouteComponent() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex gap-6 pb-bottom-nav md:pb-12">
         {/* ── Main Content ─────────────────────────────────────────── */}
         <div className="flex-1 min-w-0 space-y-6 md:space-y-8">
-          {/* ── Faucet prompt for empty wallets ─────────────────────── */}
-          <FaucetBanner address={address} />
-
           {/* ── New User Onboarding ───────────────────────────────── */}
           {isNewUser && (
             <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-orange-500/5">
@@ -198,7 +158,7 @@ function RouteComponent() {
                   <h2 className="text-xl font-bold mb-1">Start creating</h2>
                   <p className="text-sm text-muted-foreground max-w-md">
                     Generate images and videos in the Lab, or create a Universe to build a full
-                    narrative world with characters, episodes, and governance.
+                    narrative world with characters, episodes and lore.
                   </p>
                 </div>
                 <div className="flex gap-3">
@@ -221,7 +181,7 @@ function RouteComponent() {
 
           {/* ── Stats ─────────────────────────────────────────────── */}
           {!isNewUser && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <StatCard
                 icon={<Coins className="h-4 w-4 text-violet-500" />}
                 label="Credits"
@@ -230,29 +190,10 @@ function RouteComponent() {
                 accent="amber"
               />
               <StatCard
-                icon={<TrendingUp className="h-4 w-4 text-green-500" />}
-                label="Revenue (30d)"
-                value={revenue30d > 0 ? priceText({ eth: revenue30d }, { hideChain: true }) : '--'}
-                sub={revenueTxCount > 0 ? `${revenueTxCount} txns` : undefined}
-                accent="green"
-              />
-              <StatCard
                 icon={<Globe className="h-4 w-4 text-blue-500" />}
                 label="Universes"
                 value={String(universesOwned)}
-                sub={myTokens.length > 0 ? `${myTokens.length} tokenized` : undefined}
                 accent="blue"
-              />
-              <StatCard
-                icon={<Film className="h-4 w-4 text-orange-500" />}
-                label="Episodes"
-                value={String(episodesListed + nftsCollected)}
-                sub={
-                  episodesListed > 0
-                    ? `${episodesListed} listed · ${nftsCollected} owned`
-                    : undefined
-                }
-                accent="purple"
               />
               <StatCard
                 icon={<ShoppingBag className="h-4 w-4 text-pink-500" />}
@@ -307,33 +248,6 @@ function RouteComponent() {
                 onSelect={selectUniverse}
                 metricsByUniverseId={(metricsByUniverseId as Record<string, any>) ?? {}}
               />
-            </section>
-          )}
-
-          {/* ── Your Tokens (only if has deployed tokens) ─────────── */}
-          {myTokens.length > 0 && (
-            <section>
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <BarChart3 className="h-5 w-5" />
-                  <h2 className="text-lg font-semibold">Your Tokens</h2>
-                  {totalTokenMarketCap > 0 && (
-                    <Badge variant="secondary" className="text-xs">
-                      <Price eth={totalTokenMarketCap} hideChain compact /> MCap
-                    </Badge>
-                  )}
-                </div>
-                <RouterLink to="/tokens/portfolio">
-                  <Button variant="ghost" size="sm" className="text-xs gap-1">
-                    Full Portfolio <ArrowUpRight className="h-3 w-3" />
-                  </Button>
-                </RouterLink>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {myTokens.slice(0, 6).map((token: EnrichedToken) => (
-                  <TokenMiniCard key={token.id} token={token} />
-                ))}
-              </div>
             </section>
           )}
 
@@ -439,65 +353,6 @@ function StatCard({
   );
 }
 
-// ─── Token Mini Card ─────────────────────────────────────────────────
-
-function TokenMiniCard({ token }: { token: EnrichedToken }) {
-  return (
-    <RouterLink to="/tokens/$address" params={{ address: token.id }}>
-      <Card className="hover:border-primary/40 transition-all cursor-pointer group">
-        <CardContent className="p-3">
-          <div className="flex items-center gap-3">
-            {token.imageURL ? (
-              <img
-                src={token.imageURL}
-                alt={token.name}
-                className="w-10 h-10 rounded-lg object-cover"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/20 to-orange-500/20 flex items-center justify-center">
-                <span className="text-xs font-bold text-primary/60">${token.symbol}</span>
-              </div>
-            )}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-semibold truncate">{token.name}</span>
-                <Badge variant="outline" className="text-[9px] px-1 py-0">
-                  ${token.symbol}
-                </Badge>
-              </div>
-              <div className="flex items-center gap-3 mt-0.5 text-[10px] text-muted-foreground">
-                <span className="tabular-nums">{token.holderCount} holders</span>
-                <span className="tabular-nums">{token.totalSwaps} swaps</span>
-              </div>
-            </div>
-            <div className="text-right">
-              {token.priceChange24h !== null && (
-                <div
-                  className={`flex items-center gap-0.5 text-xs font-semibold ${
-                    token.priceChange24h >= 0 ? 'text-green-500' : 'text-red-500'
-                  }`}
-                >
-                  {token.priceChange24h >= 0 ? (
-                    <ArrowUpRight className="h-3 w-3" />
-                  ) : (
-                    <ArrowDownRight className="h-3 w-3" />
-                  )}
-                  {Math.abs(token.priceChange24h).toFixed(1)}%
-                </div>
-              )}
-              {token.marketCap != null && token.marketCap > 0 && (
-                <span className="text-[10px] text-muted-foreground tabular-nums">
-                  <Price eth={token.marketCap} hideChain compact />
-                </span>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </RouterLink>
-  );
-}
-
 // ─── Recent Work Card (compact, view-only) ──────────────────────────
 
 function RecentWorkCard({ item }: { item: any }) {
@@ -583,10 +438,9 @@ function UniverseCard({
 }) {
   const m = metrics ?? null;
   const views = m?.totalViews ?? 0;
-  const mints = m?.totalMints ?? 0;
   const subscribers = m?.totalSubscribers ?? 0;
   const votes = m?.totalVotes ?? 0;
-  const hasAnyActivity = views > 0 || mints > 0 || subscribers > 0 || votes > 0;
+  const hasAnyActivity = views > 0 || subscribers > 0 || votes > 0;
 
   return (
     <Card
@@ -608,18 +462,6 @@ function UniverseCard({
               {universe.name}
             </h3>
           </div>
-          <div className="absolute top-2 right-2 flex gap-1">
-            {universe.tokenAddress &&
-            universe.tokenAddress !== '0x0000000000000000000000000000000000000000' ? (
-              <Badge className="bg-green-600/80 text-white border-0 text-[9px] px-1.5 py-0">
-                Token Live
-              </Badge>
-            ) : (
-              <Badge className="bg-foreground/80 text-foreground border-0 text-[9px] px-1.5 py-0">
-                No Token
-              </Badge>
-            )}
-          </div>
         </div>
         <div className="p-3">
           <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
@@ -627,16 +469,11 @@ function UniverseCard({
           </p>
 
           {/* Per-universe analytics breakdown */}
-          <div className="grid grid-cols-4 gap-1 mb-3">
+          <div className="grid grid-cols-3 gap-1 mb-3">
             <MetricChip
               icon={<Eye className="h-2.5 w-2.5" />}
               label="views"
               value={formatCount(views)}
-            />
-            <MetricChip
-              icon={<Film className="h-2.5 w-2.5" />}
-              label="mints"
-              value={formatCount(mints)}
             />
             <MetricChip
               icon={<Users className="h-2.5 w-2.5" />}
@@ -650,14 +487,7 @@ function UniverseCard({
             />
           </div>
           <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-3">
-            <span className="flex items-center gap-1">
-              <Coins className="h-2.5 w-2.5" />
-              {hasAnyActivity ? (
-                <Price wei={m?.totalRevenue ?? '0'} hideChain decimals={3} />
-              ) : (
-                'No activity yet'
-              )}
-            </span>
+            <span>{hasAnyActivity ? '' : 'No activity yet'}</span>
             <RouterLink
               to="/analytics/$universeId"
               params={{ universeId: universe.id }}
@@ -674,19 +504,6 @@ function UniverseCard({
               {universe.createdAt ? new Date(universe.createdAt).toLocaleDateString() : ''}
             </span>
             <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-              {(!universe.tokenAddress ||
-                universe.tokenAddress === '0x0000000000000000000000000000000000000000') && (
-                <RouterLink
-                  to="/universe/$id/deploy-token"
-                  params={{ id: normalizeUniverseId(universe.address || universe.id) }}
-                  onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                >
-                  <Button size="sm" variant="outline" className="text-[10px] h-6 px-2 gap-1">
-                    <Rocket className="h-2.5 w-2.5" />
-                    Launch Token
-                  </Button>
-                </RouterLink>
-              )}
               <Button
                 size="sm"
                 variant="ghost"
@@ -751,24 +568,6 @@ function QuickAction({ icon, label }: { icon: React.ReactNode; label: string }) 
 
 // ─── Activity Feed Widget ───────────────────────────────────────────
 
-const ACTIVITY_LABELS: Record<string, string> = {
-  created_universe: 'Created a universe',
-  created_content: 'Published content',
-  created_character: 'Created a character',
-  created_entity: 'Created an entity',
-  minted_nft: 'Minted an NFT',
-  voted_proposal: 'Voted on a proposal',
-  created_proposal: 'Created a proposal',
-  followed_user: 'Followed',
-  purchased_credits: 'Purchased credits',
-  subscribed_universe: 'Subscribed',
-  submitted_canon: 'Submitted to canon',
-  canon_accepted: 'Canon accepted',
-  collab_started: 'Started a collab',
-  listed_item: 'Listed an item',
-  sold_item: 'Sold an item',
-};
-
 function parseEventTime(createdAt: any): Date {
   if (!createdAt) return new Date(0);
   if (createdAt.toDate) return new Date(createdAt.toDate());
@@ -793,12 +592,12 @@ function ActivityFeedWidget() {
 
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard-activity-feed'],
-    queryFn: () => trpcClient.social.getGlobalFeed.query({ limit: 8 }),
+    queryFn: () => trpcClient.social.getGlobalFeed.query({ limit: 8, approvedOnly: true }),
     enabled: isAuthenticated,
     staleTime: 60_000,
   });
 
-  const events: any[] = (data as any)?.events ?? [];
+  const events = data?.events ?? [];
 
   if (!isAuthenticated) return null;
 
@@ -836,35 +635,9 @@ function ActivityFeedWidget() {
         </Card>
       ) : (
         <div className="space-y-0.5">
-          {events.map((event: any) => {
-            const time = parseEventTime(event.createdAt);
-            return (
-              <div
-                key={event.id}
-                className="flex items-start gap-2.5 p-2.5 rounded-lg hover:bg-muted/50 transition-colors"
-              >
-                <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-medium text-muted-foreground flex-shrink-0">
-                  {event.actorDisplayName?.[0]?.toUpperCase() || '?'}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm leading-tight">
-                    <span className="font-medium">
-                      {event.actorDisplayName || event.actorUid?.slice(0, 8)}
-                    </span>{' '}
-                    <span className="text-muted-foreground">
-                      {ACTIVITY_LABELS[event.eventType] || event.eventType}
-                    </span>
-                    {event.targetTitle && (
-                      <span className="text-primary"> {event.targetTitle}</span>
-                    )}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">
-                    {time.getTime() > 0 ? relativeTime(time) : ''}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
+          {events.map((event) => (
+            <ActivityRow key={event.id} event={event} />
+          ))}
         </div>
       )}
     </section>
@@ -988,8 +761,8 @@ function DashboardSkeleton() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex gap-6 pb-bottom-nav md:pb-12">
         <div className="flex-1 min-w-0 space-y-6 md:space-y-8">
           {/* Stats skeleton */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {Array.from({ length: 6 }).map((_, i) => (
+          <div className="grid grid-cols-3 gap-3">
+            {Array.from({ length: 3 }).map((_, i) => (
               <Card key={i}>
                 <CardContent className="p-3 space-y-2">
                   <div className="flex items-center gap-2">

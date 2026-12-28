@@ -2,7 +2,7 @@
  * TypeScript client for the LOAR Universe API (default https://api.loar.fun).
  * LoarClient handles auth and requests; UniverseHandle scopes calls to one
  * universe (manifest, access requests, terms, licenses, uploads, submissions,
- * royalty reports, webhooks). Errors are thrown as LoarApiError.
+ * webhooks). Errors are thrown as LoarApiError.
  */
 import type {
   AccessSummary,
@@ -11,14 +11,29 @@ import type {
   CreateWebhookInput,
   License,
   LicenseBlock,
+  EntityRef,
   Manifest,
   ManifestEntity,
   Offer,
+  BarkList,
+  NpcBarksInput,
+  NpcDialogueInput,
+  NpcPlayer,
+  NpcReportQuestInput,
+  NpcStartQuestInput,
+  QuestReport,
+  NpcRememberInput,
+  NpcScene,
+  NpcSceneInput,
+  NpcQuestsInput,
+  NpcReply,
+  NpcStatus,
   ProductionReport,
-  ReportRoyaltyInput,
+  QuestList,
   RequestAccessInput,
   RoyaltyReport,
   Grant,
+  StoryPoint,
   Submission,
   SubmitInput,
   UpdateWebhookInput,
@@ -29,6 +44,9 @@ import type {
 } from './types.gen';
 
 export const DEFAULT_BASE_URL = 'https://api.loar.fun';
+
+/** AI calls can take minutes. */
+const SLOW_MS = 300_000;
 
 export interface LoarClientOptions {
   /** A LOAR API key (`loar_…`). Keep it out of player builds and repos. */
@@ -72,6 +90,8 @@ export type UploadBody = Blob | ArrayBuffer | Uint8Array | ReadableStream<Uint8A
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 interface RequestOptions {
+  /** Wait at least this long, for calls that are slower than usual. */
+  minTimeoutMs?: number;
   query?: Record<string, string | undefined>;
   json?: unknown;
   body?: BodyInit;
@@ -137,7 +157,10 @@ export class LoarClient {
     let last: Response | null = null;
     for (let attempt = 0; attempt < attempts; attempt++) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+      const timer = setTimeout(
+        () => controller.abort(),
+        Math.max(this.timeoutMs, opts.minTimeoutMs ?? 0)
+      );
       try {
         last = await this.fetchImpl(url, {
           method,
@@ -253,7 +276,107 @@ export class UniverseHandle {
     return this.client.json('GET', `${this.base}/entities/${encodeURIComponent(entityId)}`);
   }
 
-  /** Accept usage terms. Binding on your wallet: only accept what you agreed to. */
+  /** Moments a character can be placed at, in story order. */
+  storyPoints(): Promise<StoryPoint[]> {
+    return this.client.json('GET', `${this.base}/story-points`);
+  }
+
+  /** Characters the universe offers to games. */
+  npcs(): Promise<EntityRef[]> {
+    return this.client.json('GET', `${this.base}/npcs`);
+  }
+
+  /** Whether you can use a character as an NPC, and what is missing. */
+  npcStatus(characterId: string): Promise<NpcStatus> {
+    return this.client.json(
+      'GET',
+      `${this.base}/characters/${encodeURIComponent(characterId)}/npc`
+    );
+  }
+
+  /**
+   * What a character says back. They know only what they would know at
+   * `storyPoint`. Nothing is stored: pass `history` each time. Without a
+   * `message` they speak first.
+   */
+  dialogue(characterId: string, input: NpcDialogueInput = {}): Promise<NpcReply> {
+    return this.client.json(
+      'POST',
+      `${this.base}/characters/${encodeURIComponent(characterId)}/dialogue`,
+      { json: input, minTimeoutMs: SLOW_MS }
+    );
+  }
+
+  /** Quests a character would give, checked against canon. Generate them ahead of play. */
+  quests(characterId: string, input: NpcQuestsInput = {}): Promise<QuestList> {
+    return this.client.json(
+      'POST',
+      `${this.base}/characters/${encodeURIComponent(characterId)}/quests`,
+      { json: input, minTimeoutMs: SLOW_MS }
+    );
+  }
+
+  /** Short lines a character says as players pass by. Generate them ahead of play. */
+  barks(characterId: string, input: NpcBarksInput = {}): Promise<BarkList> {
+    return this.client.json(
+      'POST',
+      `${this.base}/characters/${encodeURIComponent(characterId)}/barks`,
+      { json: input, minTimeoutMs: SLOW_MS }
+    );
+  }
+
+  /** Two to four characters talking to each other. Generate it ahead of play. */
+  scene(input: NpcSceneInput): Promise<NpcScene> {
+    return this.client.json('POST', `${this.base}/scenes`, {
+      json: input,
+      minTimeoutMs: SLOW_MS,
+    });
+  }
+
+  /** What characters remember about your players. `playerId` is your own id for them. */
+  readonly players = {
+    get: (characterId: string, playerId: string): Promise<NpcPlayer> =>
+      this.client.json('GET', this.playerPath(characterId, playerId)),
+    /** Tell a character what a player did in your game. */
+    remember: (
+      characterId: string,
+      playerId: string,
+      input: NpcRememberInput
+    ): Promise<NpcPlayer> =>
+      this.client.json('PATCH', this.playerPath(characterId, playerId), { json: input }),
+    /** Give them a quest without a conversation. Safe to repeat. */
+    startQuest: (
+      characterId: string,
+      playerId: string,
+      quest: NpcStartQuestInput['quest']
+    ): Promise<NpcPlayer> =>
+      this.client.json('POST', `${this.playerPath(characterId, playerId)}/quests`, {
+        json: { quest },
+      }),
+    /** Report how far they are. `progress` holds totals, one for each objective. */
+    reportQuest: (
+      characterId: string,
+      playerId: string,
+      questId: string,
+      input: NpcReportQuestInput
+    ): Promise<QuestReport> =>
+      this.client.json(
+        'PATCH',
+        `${this.playerPath(characterId, playerId)}/quests/${encodeURIComponent(questId)}`,
+        { json: input }
+      ),
+    forget: (
+      characterId: string,
+      playerId: string
+    ): Promise<{ playerId: string; deleted: boolean }> =>
+      this.client.json('DELETE', this.playerPath(characterId, playerId)),
+  };
+
+  private playerPath(characterId: string, playerId: string) {
+    return `${this.base}/characters/${encodeURIComponent(characterId)}/players/${encodeURIComponent(playerId)}`;
+  }
+
+  /** Accept usage terms. Binding on your account: only accept what you agreed to. */
   acceptTerms(termsId: AcceptTermsInput['termsId']): Promise<LicenseBlock> {
     return this.client.json('POST', `${this.base}/terms/accept`, { json: { termsId } });
   }
@@ -311,15 +434,13 @@ export class UniverseHandle {
 
   readonly licenses = {
     list: () => this.client.json<License[]>('GET', `${this.base}/licenses`),
-    /** Pay the offer's priceWei to its payoutAddress first; free offers need no txHash. */
+    /** Take up a free offer. */
     buy: (input: BuyLicenseInput) =>
       this.client.json<License>('POST', `${this.base}/licenses`, { json: input }),
   };
 
   readonly royalties = {
     list: () => this.client.json<RoyaltyReport[]>('GET', `${this.base}/royalties`),
-    report: (input: ReportRoyaltyInput) =>
-      this.client.json<RoyaltyReport>('POST', `${this.base}/royalties`, { json: input }),
   };
 
   readonly webhooks = {

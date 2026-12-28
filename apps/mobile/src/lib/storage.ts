@@ -1,13 +1,13 @@
 /**
  * Secure storage helpers using expo-secure-store.
  *
- * Persists the Circle session: JWT + wallet address + email. Each value
+ * Persists the session: token, account ID and email. Each value
  * is pinned to `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY` so the bearer token
  * can't iCloud-sync off-device.
  */
 import * as SecureStore from 'expo-secure-store';
 
-const TOKEN_KEY = 'siwe-token'; // kept for continuity with old builds
+const TOKEN_KEY = 'siwe-token'; // key names kept so old installs stay signed in
 const ADDRESS_KEY = 'siwe-address';
 const EMAIL_KEY = 'circle-email';
 const EXPIRY_KEY = 'circle-expiry';

@@ -65,24 +65,17 @@ vi.mock('../../lib/firebase', () => {
 });
 
 // setup.ts stubs isUniverseAdmin to false; here it compares with the creator.
-vi.mock('../../lib/safe-admin', () => ({
+vi.mock('../../lib/universe-admin', () => ({
   isUniverseAdmin: async (id: string, caller: string) =>
     store.get('cinematicUniverses')?.get(id)?.creator === caller.toLowerCase(),
 }));
 
-const verifyAndClaimTx = vi.hoisted(() => vi.fn());
-vi.mock('../tx-verify', () => ({ verifyAndClaimTx }));
-vi.mock('../revenue-recorder', () => ({
-  recordRevenueEvent: vi.fn().mockResolvedValue(undefined),
-}));
-
 const OWNER = '0x1111111111111111111111111111111111111111';
 const DEV = '0x2222222222222222222222222222222222222222';
-const TX = `0x${'a'.repeat(64)}`;
 
 const { router } = await import('../../lib/trpc');
 const { universeApiRouter } = await import('../../routers/universeApi/universeApi.routes');
-const { payoutAddressFor, validateRoyaltyReport } = await import('./licensing');
+const { payoutAddressFor } = await import('./licensing');
 
 const call = (address: string, perms?: string[]) =>
   router({ universeApi: universeApiRouter }).createCaller({
@@ -114,25 +107,23 @@ function seedUniverse(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   store.clear();
-  verifyAndClaimTx.mockReset();
-  verifyAndClaimTx.mockResolvedValue({ receipt: {}, tx: {} });
   seedUniverse();
 });
 
-describe('paid universe licenses', () => {
+describe('universe licenses', () => {
   async function createOffer(over: Record<string, unknown> = {}) {
     return call(OWNER).createOffer({
       universeId: 'u1',
       title: 'Indie game license',
       dealType: 'LICENSE',
-      priceWei: '5000000000000000',
+      priceWei: '0',
       durationDays: 365,
       terms: { royaltyBps: 500 },
       ...over,
     });
   }
 
-  it('owner creates an offer that pays out to the owner wallet', async () => {
+  it('owner creates an offer that is granted by the owner', async () => {
     const offer = await createOffer();
     expect(offer).toMatchObject({
       payoutAddress: OWNER,
@@ -140,47 +131,43 @@ describe('paid universe licenses', () => {
       terms: { commercial: true, royaltyBps: 500 },
     });
     await expect(
-      call(DEV).createOffer({ universeId: 'u1', title: 'x', dealType: 'BUY', priceWei: '1' })
+      call(DEV).createOffer({ universeId: 'u1', title: 'x', dealType: 'BUY', priceWei: '0' })
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
-  it('verifies payment against the offer price and payout, not the client', async () => {
+  it('taking an offer starts a timed license, once per person', async () => {
     const offer = await createOffer();
-    const deal = await call(DEV).buyLicense({ universeId: 'u1', offerId: offer.id, txHash: TX });
-    expect(verifyAndClaimTx).toHaveBeenCalledWith(TX, `universe-license:${offer.id}`, DEV, {
-      expectedFrom: DEV,
-      expectedTo: OWNER,
-      minValueWei: '5000000000000000',
-    });
-    expect(deal).toMatchObject({ buyer: DEV, pricePaid: '5000000000000000', status: 'ACTIVE' });
+    const deal = await call(DEV).buyLicense({ universeId: 'u1', offerId: offer.id });
+    expect(deal).toMatchObject({ buyer: DEV, pricePaid: '0', txHash: null, status: 'ACTIVE' });
     const days = (Date.parse(deal.endTime!) - Date.parse(deal.startTime!)) / 86_400_000;
     expect(Math.round(days)).toBe(365);
+    const again = await call(DEV).buyLicense({ universeId: 'u1', offerId: offer.id });
+    expect(again.id).toBe(deal.id);
   });
 
-  it('a failed payment check buys nothing', async () => {
+  it('refuses a price on new offers', async () => {
+    await expect(createOffer({ priceWei: '1' })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('an older priced offer cannot be taken up, but its owner can switch it off', async () => {
     const offer = await createOffer();
-    verifyAndClaimTx.mockRejectedValueOnce(new Error('tx value below minimum'));
+    const row = store.get('universeApiOffers')!.get(offer.id)!;
+    store.get('universeApiOffers')!.set(offer.id, { ...row, priceWei: '5000000000000000' });
     await expect(
-      call(DEV).buyLicense({ universeId: 'u1', offerId: offer.id, txHash: TX })
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST', message: 'tx value below minimum' });
+      call(DEV).buyLicense({ universeId: 'u1', offerId: offer.id })
+    ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
     expect([...(store.get('contentDeals')?.values() ?? [])]).toHaveLength(0);
-  });
-
-  it('a priced offer needs a txHash; a free one does not, and is idempotent', async () => {
-    const paid = await createOffer();
-    await expect(call(DEV).buyLicense({ universeId: 'u1', offerId: paid.id })).rejects.toThrow(
-      /txHash/
-    );
-    const free = await createOffer({ priceWei: '0', title: 'Jam license' });
-    const a = await call(DEV).buyLicense({ universeId: 'u1', offerId: free.id });
-    const b = await call(DEV).buyLicense({ universeId: 'u1', offerId: free.id });
-    expect(a.id).toBe(b.id);
-    expect(verifyAndClaimTx).not.toHaveBeenCalled();
+    const off = await call(OWNER).updateOffer({
+      universeId: 'u1',
+      offerId: offer.id,
+      active: false,
+    });
+    expect(off.active).toBe(false);
   });
 
   it('a bought license gives license access, its frozen terms, and assets after acceptance', async () => {
     const offer = await createOffer();
-    await call(DEV).buyLicense({ universeId: 'u1', offerId: offer.id, txHash: TX });
+    await call(DEV).buyLicense({ universeId: 'u1', offerId: offer.id });
     // Owner edits the offer afterwards; the dev keeps what they bought.
     await call(OWNER).updateOffer({
       universeId: 'u1',
@@ -226,7 +213,7 @@ describe('paid universe licenses', () => {
     expect(await call(DEV).listOffers({ universeId: 'u1' })).toHaveLength(0);
     expect(await call(OWNER).listOffers({ universeId: 'u1' })).toHaveLength(1);
     await expect(
-      call(DEV).buyLicense({ universeId: 'u1', offerId: offer.id, txHash: TX })
+      call(DEV).buyLicense({ universeId: 'u1', offerId: offer.id })
     ).rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
   });
 
@@ -236,59 +223,13 @@ describe('paid universe licenses', () => {
       call(DEV, ['universes.read', 'universes.submit']).buyLicense({
         universeId: 'u1',
         offerId: offer.id,
-        txHash: TX,
       })
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 });
 
-describe('royalties', () => {
-  const report = {
-    universeId: 'u1',
-    periodStart: '2026-10-01T00:00:00.000Z',
-    periodEnd: '2026-11-01T00:00:00.000Z',
-    grossRevenue: '12000.00',
-    currency: 'usd',
-    amountWei: '200000000000000000',
-    txHash: TX,
-  };
-
-  it('a licensee with a royalty reports a verified payment to the owner', async () => {
-    const offer = await call(OWNER).createOffer({
-      universeId: 'u1',
-      title: 'Commercial',
-      dealType: 'BUY',
-      priceWei: '0',
-      terms: { royaltyBps: 500 },
-    });
-    await call(DEV).buyLicense({ universeId: 'u1', offerId: offer.id });
-    const saved = await call(DEV).reportRoyalty(report);
-    expect(verifyAndClaimTx).toHaveBeenCalledWith(TX, 'universe-royalty:u1', DEV, {
-      expectedFrom: DEV,
-      expectedTo: OWNER,
-      minValueWei: '200000000000000000',
-    });
-    expect(saved).toMatchObject({ licensee: DEV, royaltyBps: 500, currency: 'USD' });
-    expect(await call(OWNER).listRoyaltyReports({ universeId: 'u1' })).toHaveLength(1);
-  });
-
-  it('refuses callers whose terms have no royalty', async () => {
-    await expect(call(DEV).reportRoyalty(report)).rejects.toThrow(/no royalty/);
-  });
-
-  it('validates the period and amounts', () => {
-    expect(() => validateRoyaltyReport({ ...report, periodEnd: report.periodStart })).toThrow();
-    expect(() => validateRoyaltyReport({ ...report, amountWei: '0' })).toThrow();
-    expect(() => validateRoyaltyReport({ ...report, grossRevenue: '12,000' })).toThrow();
-  });
-});
-
 describe('payoutAddressFor', () => {
-  it('pays the Safe for a multi-sig universe and refuses non-EVM owners', () => {
-    const safe = '0x3333333333333333333333333333333333333333';
-    expect(payoutAddressFor({ creator: OWNER, isMultiSig: true, multiSigAddress: safe })).toBe(
-      safe
-    );
-    expect(() => payoutAddressFor({ creator: 'So1anaBase58Address' })).toThrow(/EVM/);
+  it('is the universe owner, whatever the shape of their id', () => {
+    expect(payoutAddressFor({ creator: OWNER })).toBe(OWNER);
   });
 });

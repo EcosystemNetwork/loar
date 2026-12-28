@@ -43,7 +43,7 @@ vi.mock('../lib/firebase', () => {
   };
 });
 
-vi.mock('../lib/safe-admin', () => ({
+vi.mock('../lib/universe-admin', () => ({
   isUniverseAdmin: vi.fn(async (universe: string, caller: string) => {
     const u = store.get(`cinematicUniverses/${universe.toLowerCase()}`);
     return !!u && u.creator?.toLowerCase() === caller.toLowerCase();

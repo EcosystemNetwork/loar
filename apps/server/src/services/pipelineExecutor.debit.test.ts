@@ -7,7 +7,6 @@ const ctx: AgentContext = {
   universeId: null,
   permissions: [],
   useBYOK: false,
-  chainId: 11155111,
 };
 
 describe('runStepHandlerWithDebit', () => {

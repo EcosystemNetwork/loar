@@ -7,6 +7,7 @@ import { join as joinPath } from 'node:path';
 
 // Keep this machine's real voice installs (~/.loar/voice) out of the results.
 process.env.LOAR_VOICE_DIR = mkdtempSync(joinPath(tmpdir(), 'loar-voice-none-'));
+process.env.LOAR_TEXT_DIR = mkdtempSync(joinPath(tmpdir(), 'loar-text-none-'));
 import {
   assertSecureServer,
   connectGpu,
@@ -345,6 +346,39 @@ it('asks only for its own clips while ComfyUI is busy', async () => {
   });
   await startGpu(cfgFor(loar.url), { comfyUrl: c.url, log: quiet, signal: stop.signal });
   expect(JSON.parse(loar.hits[0].body.toString())).toMatchObject({ busy: true });
+});
+
+it('makes storyboards without ComfyUI once Blender is installed', async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = await mkdtemp(join(tmpdir(), 'loar-blender-test-'));
+  const before = process.env.LOAR_BLENDER_DIR;
+  process.env.LOAR_BLENDER_DIR = dir;
+  const stop = new AbortController();
+  const loar = await serve(() => {
+    stop.abort();
+    return { json: { job: null } };
+  });
+  const start = () =>
+    startGpu(cfgFor(loar.url), { comfyUrl: 'http://127.0.0.1:9', log: quiet, signal: stop.signal });
+  try {
+    await expect(start()).rejects.toThrow('ComfyUI is not reachable');
+    const win = process.platform === 'win32';
+    const bin = join(dir, 'venv', win ? 'Scripts' : 'bin');
+    await mkdir(bin, { recursive: true });
+    await writeFile(join(bin, win ? 'python.exe' : 'python'), '');
+    await writeFile(join(dir, 'ready.json'), '{"device":["RTX 4070"]}');
+    await start();
+    expect(JSON.parse(loar.hits[0].body.toString())).toMatchObject({
+      gpuName: 'RTX 4070',
+      workflows: ['blender-storyboard'],
+    });
+  } finally {
+    if (before === undefined) delete process.env.LOAR_BLENDER_DIR;
+    else process.env.LOAR_BLENDER_DIR = before;
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 describe('catalog models', () => {

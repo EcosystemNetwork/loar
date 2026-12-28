@@ -123,19 +123,13 @@ describe('sandbox universe', () => {
     );
     expect(await dev.manifest({ universeId })).toMatchObject({ version: after.version });
 
-    // A simulated paid license: any well-formed tx, never checked.
+    // Offers are free. This one's terms carry a royalty, for testing how code reads them.
     const offers = await dev.listOffers({ universeId });
-    const paid = offers.find((o) => o.priceWei !== '0')!;
-    expect(paid.payoutAddress).toBe(SANDBOX_PAYOUT);
-    await expect(dev.buyLicense({ universeId, offerId: paid.id })).rejects.toMatchObject({
-      code: 'BAD_REQUEST',
-    });
-    const license = await dev.buyLicense({
-      universeId,
-      offerId: paid.id,
-      txHash: `0x${'ab'.repeat(32)}`,
-    });
-    expect(license).toMatchObject({ offerId: paid.id, buyer: DEV, status: 'ACTIVE' });
+    expect(offers.every((o) => o.priceWei === '0')).toBe(true);
+    const offer = offers.find((o) => o.terms.royaltyBps > 0)!;
+    expect(offer.payoutAddress).toBe(SANDBOX_PAYOUT);
+    const license = await dev.buyLicense({ universeId, offerId: offer.id });
+    expect(license).toMatchObject({ offerId: offer.id, buyer: DEV, status: 'ACTIVE' });
     expect(await dev.listLicenses({ universeId })).toHaveLength(1);
 
     // The license replaces the grant, with its own terms to accept.
@@ -144,17 +138,7 @@ describe('sandbox universe', () => {
     expect(licensed.license.terms?.royaltyBps).toBe(500);
     expect(licensed.license.accepted).toBe(false);
 
-    const report = await dev.reportRoyalty({
-      universeId,
-      periodStart: '2026-10-01T00:00:00Z',
-      periodEnd: '2026-11-01T00:00:00Z',
-      grossRevenue: '1200.00',
-      currency: 'USD',
-      amountWei: '1000',
-      txHash: `0x${'cd'.repeat(32)}`,
-    });
-    expect(report).toMatchObject({ licensee: DEV, royaltyBps: 500 });
-    expect(await dev.listRoyaltyReports({ universeId })).toHaveLength(1);
+    expect(await dev.listRoyaltyReports({ universeId })).toEqual([]);
   });
 
   it('keeps each caller to their own records', async () => {

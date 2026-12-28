@@ -89,11 +89,9 @@ function DmcaPage() {
 
         <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-4 mb-8 text-sm text-muted-foreground space-y-3">
           <p>
-            <strong className="text-foreground">On-chain permanence:</strong> Content metadata
-            hashes stored on the blockchain cannot be deleted. While infringing content will be
-            removed from the platform interface, on-chain records (content hashes, transaction
-            history, NFT metadata) are immutable and persist on the Base L2 public ledger
-            indefinitely.
+            <strong className="text-foreground">Copies elsewhere:</strong> We remove infringing
+            content from the platform. Copies already pinned to IPFS or Filecoin by others, and
+            records written to public blockchains before December 2026, are outside our control.
           </p>
           <p>
             <strong className="text-foreground">Designated DMCA Agent:</strong> [DMCA Agent Name —

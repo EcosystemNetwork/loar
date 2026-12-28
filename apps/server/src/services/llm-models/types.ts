@@ -22,7 +22,15 @@ export type LlmCapability =
 
 export interface LlmModelConfig {
   id: string;
-  provider: 'openai' | 'google' | 'zai' | 'bytedance' | 'groq' | 'anthropic-via-aai' | 'sambanova';
+  provider:
+    | 'openai'
+    | 'google'
+    | 'zai'
+    | 'bytedance'
+    | 'groq'
+    | 'anthropic-via-aai'
+    | 'sambanova'
+    | 'nebius';
 
   displayName: string;
   shortDescription: string;
@@ -49,7 +57,7 @@ export interface LlmModelConfig {
   /** Customer-facing fiat price per Mtok (input). */
   fiatInputUsdPerMtok: number;
   fiatOutputUsdPerMtok: number;
-  /** $LOAR-paid price per Mtok (input). */
+  /** Discounted price (second price; users pay in credits) per Mtok (input). */
   loarInputUsdPerMtok: number;
   loarOutputUsdPerMtok: number;
   /** Credit charge per 1k tokens (input).  Output is typically 4× input. */

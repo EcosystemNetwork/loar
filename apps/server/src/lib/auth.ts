@@ -8,7 +8,7 @@
  *
  * Returns a normalized AuthUser for use in tRPC context.
  */
-import { verifySessionToken } from './siwe';
+import { verifySessionToken } from './session';
 import { verifyApiKey, isMcpServerKey, isEndUserAddressAllowed, type ApiKeyDoc } from './apiKeys';
 
 const ETH_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -23,6 +23,11 @@ export interface AuthUser {
   aiAgentId?: string;
   /** Permissions scoped to this API key (empty = full access via JWT) */
   apiKeyPermissions?: string[];
+  /**
+   * Set by `protectedProcedure` once a key has been cleared for a mutation, so
+   * that route can call other procedures. Never read from the request.
+   */
+  apiKeyMutationAllowed?: boolean;
   /**
    * End-user wallet address passed through by an MCP relay. Only populated
    * when the API key has the `mcp_server` scope AND the request includes
@@ -97,7 +102,7 @@ export async function verifyAuth(headers: Headers, cookieToken?: string): Promis
 }
 
 /**
- * Build an AuthUser from a verified EVM JWT payload. `uid` stays lowercased for
+ * Build an AuthUser from a verified session payload. `uid` stays lowercased for
  * back-compat with Firestore documents keyed by EVM-address-lowercased uids.
  */
 function authUserFromPayload(payload: { sub: string }): AuthUser {

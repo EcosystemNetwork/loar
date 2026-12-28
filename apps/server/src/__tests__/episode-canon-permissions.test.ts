@@ -19,7 +19,7 @@ vi.mock('../lib/firebase', async () => {
   };
   return mod;
 });
-vi.unmock('../lib/safe-admin');
+vi.unmock('../lib/universe-admin');
 vi.mock('../services/canon-check', () => ({
   runEpisodeCanonCheck: vi.fn().mockResolvedValue(null),
   shouldBlockCanonPublish: () => false,
@@ -98,16 +98,6 @@ describe('who can publish canon', () => {
     expect(isCanon(id)).toBe(true);
   });
 
-  it('recognises a Solana owner, whose uid is lowercased but wallet is not', async () => {
-    const SOL_U = 'H9E6T6KyaL4xZMhttKAprcayQGonswqUnvXmtcb8a9kL';
-    const SOL_OWNER = '3a7KJKXcKXq1vZ9f5Yb8Wn2mTsLrPd4Eg6HuJkQxRaVt';
-    mem.store.set(`cinematicUniverses/${SOL_U}`, { creator: SOL_OWNER, universeType: 'fun' });
-    const owner = as(SOL_OWNER.toLowerCase(), { address: SOL_OWNER });
-    const { id } = await owner.episodes.create({ universeId: SOL_U, title: 'Ep', clips: [clip] });
-    await owner.episodes.publishAsCanon({ episodeId: id });
-    expect(isCanon(id)).toBe(true);
-  });
-
   it('lets the owner, but not the author, approve a backfilled canon episode once', async () => {
     const at = '2026-08-01T00:00:00.000Z';
     mem.store.set('episodes/auto', {
@@ -132,5 +122,49 @@ describe('who can publish canon', () => {
       /Only the universe owner/
     );
     expect(mem.store.get(`episodes/${id}`).title).toBe('Still a draft');
+  });
+});
+
+describe('publishing a dub onto an episode', () => {
+  const dubBy = (uid: string, episodeId: string) =>
+    mem.store.set('multilingualDubs/dub1', {
+      userId: uid,
+      episodeId,
+      status: 'complete',
+      targetLang: 'es',
+      outputVideoUrl: 'https://x.test/es.mp4',
+    });
+  const tracks = (id: string) => mem.store.get(`episodes/${id}`).languageTracks;
+
+  beforeEach(() => {
+    mem.store.clear();
+    mem.store.set(`cinematicUniverses/${U}`, { creator: OWNER, universeType: 'fun' });
+  });
+
+  it("refuses a dub on someone else's episode", async () => {
+    const id = await draftBy(OWNER);
+    dubBy(STRANGER, id);
+    await expect(as(STRANGER).multilingualDub.publish({ id: 'dub1' })).rejects.toThrow(
+      /Not the episode creator/
+    );
+    expect(tracks(id)).toBeUndefined();
+    expect(mem.store.get('multilingualDubs/dub1').publishedToEpisode).toBeUndefined();
+  });
+
+  it('lets the creator publish onto their own draft', async () => {
+    const id = await draftBy(STRANGER);
+    dubBy(STRANGER, id);
+    await as(STRANGER).multilingualDub.publish({ id: 'dub1' });
+    expect(tracks(id)).toMatchObject([{ lang: 'es', videoUrl: 'https://x.test/es.mp4' }]);
+  });
+
+  it('needs canon rights once the episode is canon', async () => {
+    const id = await draftBy(STRANGER);
+    await as(OWNER).episodes.publishAsCanon({ episodeId: id });
+    dubBy(STRANGER, id);
+    await expect(as(STRANGER).multilingualDub.publish({ id: 'dub1' })).rejects.toThrow(
+      /Only the universe owner/
+    );
+    expect(tracks(id)).toBeUndefined();
   });
 });

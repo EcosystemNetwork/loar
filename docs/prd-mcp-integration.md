@@ -1,5 +1,7 @@
 # PRD: MCP-First Agent Integration (OpenClaw + Hermes + Standard MCP)
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 > Status: Planned — scaffolding in place ([apps/mcp/](../apps/mcp/)), production surface TBD
 > Date: 2026-04-18
 > Priority: Distribution-gate for agent ecosystem (OpenClaw / Hermes / Claude Desktop / Cursor / Copilot)

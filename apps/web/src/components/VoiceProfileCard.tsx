@@ -289,7 +289,9 @@ export function VoiceProfileCard({
                 <Volume2 className="w-3.5 h-3.5 text-primary" />
                 <span className="font-medium">{profile.characterName}</span>
                 <Badge variant="outline" className="text-[10px]">
-                  {profile.gender} / {profile.age?.replace('_', ' ')} / {profile.accent}
+                  {[profile.gender, profile.age?.replace('_', ' '), profile.accent]
+                    .filter(Boolean)
+                    .join(' / ')}
                 </Badge>
               </div>
               {isOwner && (
@@ -315,6 +317,12 @@ export function VoiceProfileCard({
                 title={`${profile.characterName} — Voice Sample`}
                 compact
               />
+            )}
+
+            {profile.cartesiaVoiceId && profile.voiceId && (
+              <p className="text-xs text-muted-foreground">
+                Cartesia voice: {profile.cartesiaVoiceName}
+              </p>
             )}
 
             {profile.description && (

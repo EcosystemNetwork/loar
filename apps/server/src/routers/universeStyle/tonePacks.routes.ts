@@ -16,6 +16,7 @@ import { randomUUID } from 'crypto';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { ALL_RELIGHT_PRESETS } from '../../services/relight/presets';
+import { readableUniverse } from '../../lib/universe-access';
 
 const tonePacksCol = () => {
   if (!db)
@@ -79,6 +80,7 @@ export const universeTonePacksRouter = router({
   /** List all tone packs for a universe (public — relight UI needs to read these). */
   list: publicProcedure
     .input(z.object({ universeAddress: z.string().min(1) }))
+    .use(readableUniverse('universeAddress'))
     .query(async ({ input }) => {
       const snap = await tonePacksCol()
         .where('universeAddress', '==', input.universeAddress.toLowerCase())

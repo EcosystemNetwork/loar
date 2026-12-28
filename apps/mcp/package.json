@@ -1,7 +1,7 @@
 {
   "name": "@loar/mcp-server",
   "version": "0.3.0",
-  "description": "LOAR platform MCP server — AI agent tools for tokenized AI story universes (loar.fun)",
+  "description": "LOAR platform MCP server — AI agent tools for AI story universes (loar.fun)",
   "private": false,
   "type": "module",
   "bin": {

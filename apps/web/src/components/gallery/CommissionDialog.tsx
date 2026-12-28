@@ -93,7 +93,7 @@ export function CommissionDialog({
             <Input
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
-              placeholder="e.g. 0.1 ETH or 500 credits"
+              placeholder="e.g. 500 credits"
               className="mt-1"
             />
           </div>

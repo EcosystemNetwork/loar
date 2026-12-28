@@ -12,7 +12,7 @@
 import { db } from '../../lib/firebase';
 import { rehostEphemeralUrl } from '../../lib/rehost-ephemeral';
 import { normalizeUniverseId } from '../../lib/universe-id';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 import {
   type Entity,
   type CreateEntityInput,
@@ -39,28 +39,6 @@ async function pinEntityImage(
 
 function entitiesCol() {
   return db.collection('entities');
-}
-
-/**
- * Assert that an entity is eligible for minting as an NFT.
- * Only monetized entities with a valid rights declaration can be minted.
- */
-export async function assertMintEligible(entityId: string): Promise<Entity> {
-  const doc = await entitiesCol().doc(entityId).get();
-  if (!doc.exists) throw new Error('Entity not found');
-  const entity = { id: doc.id, ...doc.data() } as Entity;
-
-  if (!entity.monetized) {
-    throw new Error(
-      'Only monetized entities can be minted as NFTs. Update this entity to monetized first.'
-    );
-  }
-  if (!entity.rightsDeclaration) {
-    throw new Error(
-      'Rights declaration is required before minting. Declare this as original or licensed work.'
-    );
-  }
-  return entity;
 }
 
 /** Validate parent-child relationship for structural kinds only. */

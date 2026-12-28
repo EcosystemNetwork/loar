@@ -19,10 +19,7 @@ const TRUSTED_CONNECT = [
   'https://*.firebaseio.com',
   'https://firestore.googleapis.com',
   'https://*.googleapis.com',
-  'https://rpc.sepolia.org',
-  'https://sepolia.base.org',
   'https://*.meshy.ai',
-  'https://api.coingecko.com',
   'https://*.ingest.us.sentry.io',
   // IPFS gateways — raceIpfsGateways() HEAD-probes these directly from the
   // client (apps/web/src/utils/ipfs-url.ts). Mirrors netlify.toml/index.html,

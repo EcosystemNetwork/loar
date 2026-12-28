@@ -1,7 +1,7 @@
 /**
  * Transactional email via Resend.
  *
- * Called from /auth/circle/register to deliver OTP codes. Intentionally
+ * Called from /auth/email/start to deliver sign-in codes. Intentionally
  * uses the REST API directly (not @resend/node) to keep dependencies lean.
  *
  * Env:
@@ -57,11 +57,15 @@ async function sendViaResend(args: SendArgs): Promise<void> {
   }
 }
 
-/** Send a 6-digit OTP code for email sign-in. */
-export async function sendOtpEmail(to: string, code: string): Promise<void> {
-  const subject = `Your LOAR sign-in code: ${code}`;
+/** Send a 6-digit code for signing in, or for resetting a phone account's password. */
+export async function sendOtpEmail(
+  to: string,
+  code: string,
+  purpose: 'sign-in' | 'password reset' = 'sign-in'
+): Promise<void> {
+  const subject = `Your LOAR ${purpose} code: ${code}`;
   const text = [
-    `Your LOAR sign-in code is: ${code}`,
+    `Your LOAR ${purpose} code is: ${code}`,
     '',
     'This code expires in 5 minutes. If you did not request it, ignore this email.',
     '',
@@ -74,8 +78,8 @@ export async function sendOtpEmail(to: string, code: string): Promise<void> {
     <div style="text-align:center; margin-bottom: 24px;">
       <span style="font-family: Georgia, serif; font-style: italic; font-size: 28px; color: #6366f1;">LOAR</span>
     </div>
-    <h1 style="font-size: 20px; margin: 0 0 16px 0;">Your sign-in code</h1>
-    <p style="font-size: 15px; line-height: 1.5; color: #333;">Enter this code to finish signing in to LOAR:</p>
+    <h1 style="font-size: 20px; margin: 0 0 16px 0;">Your ${purpose} code</h1>
+    <p style="font-size: 15px; line-height: 1.5; color: #333;">Enter this code on LOAR to continue:</p>
     <div style="font-family: 'SF Mono', Menlo, monospace; font-size: 32px; letter-spacing: 8px; font-weight: 600; background: #f4f4f7; border-radius: 12px; padding: 20px 0; text-align: center; margin: 20px 0; color: #111;">
       ${code}
     </div>

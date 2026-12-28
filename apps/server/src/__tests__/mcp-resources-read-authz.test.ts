@@ -15,7 +15,8 @@ const mem = vi.hoisted(() => ({
 vi.mock('../lib/firebase', async () =>
   (await import('./_memory-firestore')).memoryFirebase(mem.store)
 );
-vi.mock('../lib/universe-access', () => ({
+vi.mock('../lib/universe-access', async (orig) => ({
+  ...(await orig<typeof import('../lib/universe-access')>()),
   canReadUniverse: vi.fn(async (id: string) => mem.readable.has(id.toLowerCase())),
 }));
 vi.mock('../routers/universes/universes.handlers', async (orig) => ({

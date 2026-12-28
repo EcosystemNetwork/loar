@@ -4,7 +4,6 @@
  * Bootstraps the React app with:
  * - TanStack Router (file-based routing with code-gen route tree)
  * - TanStack React Query (via QueryClientProvider)
- * - Wagmi wallet provider (WalletProvider)
  *
  * The router's Wrap component nests all global providers so that
  * route loaders have access to tRPC and the query client.
@@ -54,6 +53,7 @@ void primeIpfsGatewayConfig();
 import { registerOfflineWorker } from './lib/offline-cache';
 void registerOfflineWorker();
 
+import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createRouter } from '@tanstack/react-router';
 import ReactDOM from 'react-dom/client';
 import Loader from './components/loader';
@@ -64,7 +64,7 @@ import { queryClient, trpc } from './utils/trpc';
 // M-1: one-shot stale-cache invalidation across deploys. Bumping CACHE_VERSION
 // flushes only the persona cache (the M1-affected key) for any user whose
 // localStorage was hydrated before this deploy. We use removeQueries rather
-// than queryClient.clear() so unrelated cached data (wallet balances, gallery,
+// than queryClient.clear() so unrelated cached data (gallery, credits,
 // etc.) is preserved across the upgrade.
 const CACHE_VERSION = '2026-05-17-v1';
 const CACHE_VERSION_KEY = 'loar_query_cache_version';
@@ -80,10 +80,7 @@ try {
 
 import { trackPageView } from './lib/ga';
 import { reportError } from './lib/report-error';
-import { WalletProvider } from './lib/wallet-provider';
-import { Web3ModeProvider } from './lib/web3-mode';
 import { hasSession } from './lib/wallet-auth';
-import { TxConfirmRoot } from './components/tx-confirm';
 
 const router = createRouter({
   routeTree,
@@ -92,17 +89,7 @@ const router = createRouter({
   context: { trpc, queryClient, hasSession },
   defaultOnCatch: (error) => reportError(error),
   Wrap: function WrapComponent({ children }: { children: React.ReactNode }) {
-    return (
-      <WalletProvider queryClient={queryClient}>
-        <Web3ModeProvider>
-          {children}
-          {/* WEB-4: singleton tx-confirm modal mounted once at the root.
-              Hooks across the app call `confirmTx({...})` before every
-              writeContractAsync / sendTransaction. */}
-          <TxConfirmRoot />
-        </Web3ModeProvider>
-      </WalletProvider>
-    );
+    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
   },
 });
 

@@ -8,7 +8,6 @@
  *   Discover  front of the trending row         → featuredDiscoverContentIds
  *   Videos    "Featured" row atop the page      → featuredVideoContentIds
  *   Wiki      front page featured entry         → featuredWikiEntityId
- *   Tokens    hero (replaces King of the Hill)  → featuredTokenAddress
  *
  * Empty slot = that page keeps its automatic pick, except Home, which shows
  * curated universes only and nothing when the list is empty. Public pages cache the
@@ -24,7 +23,6 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
-  Coins,
   Compass,
   ExternalLink,
   Film,
@@ -41,7 +39,6 @@ import { Label } from '@/components/ui/label';
 import { SmartImage } from '@/components/SmartImage';
 import { trpcClient } from '@/utils/trpc';
 import { useWalletAuth } from '@/lib/wallet-auth';
-import { useTokenListData } from '@/hooks/useTokens';
 import { FEATURED_CONFIG_QUERY_KEY } from '@/hooks/useFeaturedConfig';
 
 export const Route = createFileRoute('/admin/featured')({
@@ -62,7 +59,7 @@ interface PickItem {
 }
 
 type ListField = 'featuredUniverseIds' | 'featuredDiscoverContentIds' | 'featuredVideoContentIds';
-type SingleField = 'featuredWikiEntityId' | 'featuredTokenAddress';
+type SingleField = 'featuredWikiEntityId';
 type AdminConfig = Awaited<ReturnType<typeof trpcClient.admin.getConfig.query>>;
 
 const VIDEO_MEDIA_TYPES = new Set(['video', 'ai-video']);
@@ -82,7 +79,7 @@ function useDebounced<T>(value: T, ms = 300): T {
  */
 function useSlotDraft(cfg: AdminConfig, field: ListField | SingleField, label: string) {
   const queryClient = useQueryClient();
-  const single = field === 'featuredWikiEntityId' || field === 'featuredTokenAddress';
+  const single = field === 'featuredWikiEntityId';
   const raw = cfg[field] as string[] | string | undefined;
   const saved = Array.isArray(raw) ? raw : raw ? [raw] : [];
   const [draft, setDraft] = useState<string[] | null>(null);
@@ -141,7 +138,7 @@ function FeaturedAdmin() {
           <CardContent className="flex items-center gap-3 p-6">
             <AlertTriangle className="h-5 w-5 text-destructive" />
             <p>
-              Your wallet is not in <code className="mx-1">VITE_ADMIN_ADDRESSES</code>. Access
+              Your account is not in <code className="mx-1">VITE_ADMIN_ADDRESSES</code>. Access
               denied.
             </p>
           </CardContent>
@@ -193,7 +190,6 @@ function FeaturedAdmin() {
         emptyText="Nothing pinned. The Featured row is hidden."
       />
       <WikiEntitySlot cfg={cfg} />
-      <TokenSlot cfg={cfg} />
     </div>
   );
 }
@@ -365,55 +361,6 @@ function WikiEntitySlot({ cfg }: { cfg: AdminConfig }) {
       searchPlaceholder="Search wiki entries…"
       results={results}
       searching={searchQuery.isFetching}
-    />
-  );
-}
-
-function TokenSlot({ cfg }: { cfg: AdminConfig }) {
-  const slot = useSlotDraft(cfg, 'featuredTokenAddress', 'Featured token');
-  const [search, setSearch] = useState('');
-  const { data: tokens, isLoading } = useTokenListData();
-
-  const toItem = (t: (typeof tokens)[number]): PickItem => ({
-    id: t.id,
-    title: `${t.name} ($${t.symbol})`,
-    subtitle: `${t.stage} · ${t.id}`,
-    thumb: t.imageURL,
-  });
-  const byId = useMemo(() => new Map(tokens.map((t) => [t.id.toLowerCase(), t])), [tokens]);
-
-  const term = search.trim().toLowerCase();
-  const results = term
-    ? tokens
-        .filter(
-          (t) =>
-            t.name.toLowerCase().includes(term) ||
-            t.symbol.toLowerCase().includes(term) ||
-            t.id.toLowerCase().includes(term)
-        )
-        .slice(0, 8)
-        .map(toItem)
-    : [];
-
-  return (
-    <PinnedPicker
-      {...slot}
-      icon={<Coins className="h-5 w-5" />}
-      title="Tokens: launchpad hero"
-      page="/tokens"
-      description="Takes the hero spot at the top of the launchpad, labelled “Featured”, in place of King of the Hill."
-      emptyText="Nothing pinned. King of the Hill (highest market cap still on its bonding curve)."
-      max={1}
-      resolve={(id) => {
-        const t = byId.get(id.toLowerCase());
-        return t ? toItem(t) : undefined;
-      }}
-      resolving={isLoading}
-      search={search}
-      onSearch={setSearch}
-      searchPlaceholder="Search tokens by name, symbol or address…"
-      results={results}
-      searching={false}
     />
   );
 }

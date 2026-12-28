@@ -1,12 +1,12 @@
 # 10K-User Readiness Plan
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 **Created**: 2026-04-18
 **Scope**: What's required to safely support up to 10,000 concurrent/active users on LOAR.
 
 This document is a **scale-readiness** plan. It does not repeat content already tracked in:
 
-- [docs/audit-fix-tracker.md](./audit-fix-tracker.md) — contract/security findings (93/117 fixed)
-- [docs/pre-launch-checklist.md](./pre-launch-checklist.md) — Phase 1/2 launch checklist
 - [docs/disaster-recovery.md](./disaster-recovery.md) — DR runbook
 
 It identifies **only the gaps those docs don't cover** and sequences them alongside the remaining blockers.
@@ -17,17 +17,17 @@ It identifies **only the gaps those docs don't cover** and sequences them alongs
 
 ### What we have
 
-- Contract fixes: 93 of 117 findings resolved; only operational handoff + external audit remain ([tracker](./audit-fix-tracker.md))
+- Contract fixes: 93 of 117 findings resolved; only operational handoff + external audit remain (tracker)
 - Server-side rate limiting: 100/min IP, 20/min auth, 10/min uploads, **10/min per-wallet AI + 200/day ceiling** ([rate-limit.ts:181-260](../apps/server/src/middleware/rate-limit.ts#L181-L260))
 - Firestore: 51 composite indexes ([firestore.indexes.json](../firestore.indexes.json)) + deny-all default rules ([firestore.rules](../firestore.rules))
 - Circuit breakers per provider (FAL, Bytedance, ElevenLabs, Meshy, Pinata, Lighthouse, RPC) ([circuit-breaker.ts](../apps/server/src/lib/circuit-breaker.ts))
 - Health endpoint exposes queue metrics + breaker state ([apps/server/src/index.ts](../apps/server/src/index.ts))
 - Smoke harness: 7 layers, CI-integrated ([scripts/smoke/](../scripts/smoke/))
-- Docker + docker-compose.prod.yml + SSH-deploy workflow ([.github/workflows/deploy.yml](../.github/workflows/deploy.yml))
+- Railway deploys from GitHub Actions ([.github/workflows/deploy-railway.yml](../.github/workflows/deploy-railway.yml)); `docker-compose.prod.yml` for self-hosting
 - Moderation queue live ([PRD 10](./prd-moderation-rights-ops.md))
 - Disaster recovery runbook ([docs/disaster-recovery.md](./disaster-recovery.md))
 - Sentry SDK installed on server (DSN-conditional) ([apps/server/src/lib/sentry.ts](../apps/server/src/lib/sentry.ts))
-- **Phase 0 additions (2026-04-18)**: web Sentry ([apps/web/src/lib/sentry.ts](../apps/web/src/lib/sentry.ts)), Prometheus `/metrics` endpoint + HTTP middleware ([apps/server/src/lib/metrics.ts](../apps/server/src/lib/metrics.ts), [apps/server/src/middleware/metrics.ts](../apps/server/src/middleware/metrics.ts)), pino structured logger ([apps/server/src/lib/logger.ts](../apps/server/src/lib/logger.ts)), mobile Sentry scaffold ([apps/mobile/src/lib/sentry.ts](../apps/mobile/src/lib/sentry.ts), side-effect imported from [apps/mobile/app/\_layout.tsx](../apps/mobile/app/_layout.tsx)).
+- **Phase 0 additions (2026-04-18)**: web Sentry ([apps/web/src/lib/sentry.ts](../apps/web/src/lib/sentry.ts)), Prometheus `/metrics` endpoint + HTTP middleware ([apps/server/src/lib/metrics.ts](../apps/server/src/lib/metrics.ts), [apps/server/src/middleware/metrics.ts](../apps/server/src/middleware/metrics.ts)), mobile Sentry scaffold ([apps/mobile/src/lib/sentry.ts](../apps/mobile/src/lib/sentry.ts), side-effect imported from [apps/mobile/app/\_layout.tsx](../apps/mobile/app/_layout.tsx)).
 
 ### Remaining scale-specific gaps
 
@@ -59,7 +59,7 @@ Why first: you can't manage 10K users on a system where you can't see what's hap
 | 0.3 | Prometheus `/metrics` endpoint with HTTP + AI + storage + credits counters, live queue/breaker gauges, optional `METRICS_AUTH_TOKEN`     | BE     | DONE                                                                                | [apps/server/src/lib/metrics.ts](../apps/server/src/lib/metrics.ts), [apps/server/src/middleware/metrics.ts](../apps/server/src/middleware/metrics.ts), [apps/server/src/index.ts](../apps/server/src/index.ts) |
 | 0.4 | Grafana Cloud (free tier) or Datadog trial; Board 1 RPS + p95 latency, Board 2 AI $ spend, Board 3 Firestore reads + breaker state       | DevOps | DONE (dashboard-as-code shipped; ops needs to import + configure Prometheus scrape) | [ops/grafana/dashboards/loar-platform.json](../ops/grafana/dashboards/loar-platform.json), [ops/grafana/README.md](../ops/grafana/README.md)                                                                    |
 | 0.5 | Wire `SENTRY_DSN` / `VITE_SENTRY_DSN` / `LOG_LEVEL` / `METRICS_AUTH_TOKEN` into `.env.example` + [docs/environment.md](./environment.md) | DevOps | DONE                                                                                | —                                                                                                                                                                                                               |
-| 0.6 | Structured logging via pino; JSON to stdout in prod, pretty-print in dev; redact secret fields                                           | BE     | DONE (module) / follow-up needed to migrate existing `console.log` call sites       | [apps/server/src/lib/logger.ts](../apps/server/src/lib/logger.ts)                                                                                                                                               |
+| 0.6 | Structured logging via pino; JSON to stdout in prod, pretty-print in dev; redact secret fields                                           | BE     | NOT DONE — the unused logger module was removed; the server logs with `console`     | —                                                                                                                                                                                                               |
 
 **Exit gate**: front-end errors appear in Sentry; a Grafana board shows server p95 latency and today's AI spend; paging on `api_error_rate > 5%` fires a test alert to Slack/PagerDuty.
 
@@ -84,31 +84,20 @@ Why second: even a 100-user private beta can torch your AI budget if one account
 
 ### Phase 2 — Load test and tune (Weeks 3–4, parallel with Phase 1)
 
-| #   | Task                                                                                                                                                                                    | Owner  | Files                                                 |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------- |
-| 2.1 | Author [k6](https://k6.io) scenarios: (a) 1K concurrent wiki browsers, (b) 500 concurrent AI generation queue, (c) 200 concurrent SIWE auths. Target: p95 < 500ms read, < 2s tRPC write | BE     | `scripts/loadtest/` (new)                             |
-| 2.2 | Run against staging; identify top 3 slow queries via Firestore usage dashboard; add missing composite indexes to [firestore.indexes.json](../firestore.indexes.json)                    | BE     | —                                                     |
-| 2.3 | Add `rollup-plugin-visualizer` to [apps/web/vite.config.ts](../apps/web/vite.config.ts); commit baseline bundle report; set CI threshold: fail if main chunk > 1.5MB gzipped            | FE     | vite.config.ts                                        |
-| 2.4 | Code-split the wallet/wagmi chunks per route (they only need to load on `/create`, `/universe/*`, `/mint` — not on marketing pages)                                                     | FE     | [apps/web/src/router.tsx](../apps/web/src/router.tsx) |
-| 2.5 | Verify Redis is not the bottleneck — rate-limit uses Redis; at 10K users peak is ~500 RPS; ensure Redis is not on a single small instance                                               | DevOps | docker-compose.prod.yml                               |
+| #   | Task                                                                                                                                                                                    | Owner  | Files                     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------- |
+| 2.1 | Author [k6](https://k6.io) scenarios: (a) 1K concurrent wiki browsers, (b) 500 concurrent AI generation queue, (c) 200 concurrent SIWE auths. Target: p95 < 500ms read, < 2s tRPC write | BE     | `scripts/loadtest/` (new) |
+| 2.2 | Run against staging; identify top 3 slow queries via Firestore usage dashboard; add missing composite indexes to [firestore.indexes.json](../firestore.indexes.json)                    | BE     | —                         |
+| 2.3 | Add `rollup-plugin-visualizer` to [apps/web/vite.config.ts](../apps/web/vite.config.ts); commit baseline bundle report; set CI threshold: fail if main chunk > 1.5MB gzipped            | FE     | vite.config.ts            |
+| 2.5 | Verify Redis is not the bottleneck — rate-limit uses Redis; at 10K users peak is ~500 RPS; ensure Redis is not on a single small instance                                               | DevOps | Railway `Redis` service   |
 
 **Exit gate**: k6 run sustains 1K virtual users for 5 min with p95 < 500ms on read paths and zero 5xx. Web landing page LCP < 2.5s on mid-tier mobile (Moto G).
 
 ---
 
-### Phase 3 — Contract governance handoff (Weeks 4–6)
+### Phase 3 — Contract governance handoff
 
-Directly from the tracker's "Remaining Mainnet Blockers." Not scale-specific but the hard gate before any user funds.
-
-| #   | Task                                                                                                                | Tracker ID      | Files                                                                                               |
-| --- | ------------------------------------------------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------- |
-| 3.1 | Deploy Gnosis Safe (3/5) on Base; collect signer keys in hardware wallets                                           | GOV-01          | —                                                                                                   |
-| 3.2 | Deploy OZ `TimelockController` (48h delay); wire Safe as PROPOSER + EXECUTOR                                        | GOV-01          | [apps/contracts/script/TransferToMultisig.s.sol](../apps/contracts/script/TransferToMultisig.s.sol) |
-| 3.3 | Run `TransferToMultisig.s.sol` dry-run → review → mainnet; verify `owner()` on every UUPS + beacon returns Timelock | GOV-01          | —                                                                                                   |
-| 3.4 | Rotate `SIWE_JWT_SECRET` into Doppler/Infisical/GCP Secret Manager; add 90-day rotation calendar reminder           | INFRA-02        | [apps/server/src/lib/siwe.ts](../apps/server/src/lib/siwe.ts)                                       |
-| 3.5 | Deploy a dedicated community-treasury address; call `UniverseTokenDeployerV3.setCommunityRecipient(addr)`           | TOKEN-04 config | —                                                                                                   |
-
-**Exit gate**: no contract is owned by the deployer EOA; Safe UI shows pending timelock operations; rotation runbook committed to [docs/](./).
+Dropped: LOAR no longer runs contracts.
 
 ---
 
@@ -163,7 +152,7 @@ Directly from the tracker's "Remaining Mainnet Blockers." Not scale-specific but
 | 7.3 | Gate each wave on: zero SEV1 in the preceding 72h, p95 < target, breaker opens ≤ 3, spend per active user within 20% of forecast            |
 | 7.4 | Post-mortem doc on every wave — what broke, what scaled, what needs tuning                                                                  |
 
-**Exit gate**: 10K active users, 7-day rolling window with zero SEV1, p95 within target, cost per active user within business-model forecast ([project_model_routing.md](../../../.claude/projects/-home-god-Desktop-LOAR-loar/memory/project_model_routing.md)).
+**Exit gate**: 10K active users, 7-day rolling window with zero SEV1, p95 within target, cost per active user within business-model forecast.
 
 ---
 
@@ -193,18 +182,20 @@ These are **not** implementation choices — they are product / business calls t
 
 1. **Beta vs mainnet scope for "10K users"** — do we need 10K on mainnet (Phase 5 required, ~12 weeks) or 10K on testnet beta (Phase 4 complete, ~4 weeks)?
 2. **Audit budget** — 2-firm pass + contest + bounty is realistically $80-150K. If budget is tighter, do 1 firm + contest, accept higher residual risk.
-3. **NYSE:LOAR ticker** — rename is disruptive (marketing, contract redeploy consideration, memory already notes [project_launch_audit_2026_04_16.md]). C&D risk is real but historically enforcement has been slow for unrelated Web3 tickers. Need counsel view.
+3. **NYSE:LOAR ticker** — rename is disruptive (marketing, contract redeploy consideration). C&D risk is real but historically enforcement has been slow for unrelated Web3 tickers. Need counsel view.
 4. **Observability spend** — Datadog for the full stack at 10K users is ~$500-1500/mo. Grafana Cloud free tier covers most of it. Decision: eat the vendor cost or self-host Prometheus + Loki.
 
 ---
 
 ## Horizontal Scaling Playbook
 
-Production uses [`docker-compose.prod.yml`](../docker-compose.prod.yml) with nginx load-balancing across `N` server replicas and `M` worker replicas, all sharing one Redis for rate limits + BullMQ. Replica counts are env-driven: set `SERVER_REPLICAS` and `WORKER_REPLICAS` in `.env`, the deploy workflow passes them as `docker compose up --scale`.
+Production runs on Railway as a single `loar` service, which serves the API and also runs generation jobs (`WORKER_CONCURRENCY`, default 5). It shares one Redis for rate limits and BullMQ. To scale past that, split generation into its own worker service first, then add replicas to each. See [deployment.md](./deployment.md#service-2-optional-loar-generation-worker).
+
+The tables below use "replicas" for either platform. [`docker-compose.prod.yml`](../docker-compose.prod.yml) is the self-hosted version, with nginx in front of the server replicas.
 
 ### Sizing math
 
-**Server replicas** — each Node/Hono instance handles ~500 RPS sustained on a 1-vCPU / 2GB box before p95 degrades. nginx round-robins.
+**Server replicas** — each Node/Hono instance handles ~500 RPS sustained on a 1-vCPU / 2GB box before p95 degrades. Railway spreads requests across replicas; nginx does it when self-hosted.
 
 | Active users (peak concurrent) | Server replicas | Memory / CPU total |
 | ------------------------------ | --------------- | ------------------ |
@@ -213,7 +204,7 @@ Production uses [`docker-compose.prod.yml`](../docker-compose.prod.yml) with ngi
 | 2,000 – 5,000                  | 3               | 6GB / 3 vCPU       |
 | 5,000 – 10,000                 | 4–6             | 8–12GB / 4–6 vCPU  |
 
-**Worker replicas** — total concurrent AI jobs = `WORKER_REPLICAS × WORKER_CONCURRENCY`. Each job pegs ~1 CPU during video encode/upload. Keep the product ≤ `vCPUs - 1` per host so the scheduler has headroom.
+**Worker replicas** — total concurrent AI jobs = worker replicas × `WORKER_CONCURRENCY`. Each job pegs ~1 CPU during video encode/upload. Keep the product ≤ `vCPUs - 1` per host so the scheduler has headroom.
 
 | Expected concurrent generations | Config (replicas × concurrency) | Throughput @ 2-min avg job |
 | ------------------------------- | ------------------------------- | -------------------------- |
@@ -222,9 +213,16 @@ Production uses [`docker-compose.prod.yml`](../docker-compose.prod.yml) with ngi
 | ≤ 25                            | 5 × 5                           | ~750 jobs/hour             |
 | ≤ 50                            | 10 × 5                          | ~1,500 jobs/hour           |
 
-**10K users, 5% active, 10% of active queue a generation** → ~50 concurrent generations at peak. Plan for `WORKER_REPLICAS=10 WORKER_CONCURRENCY=5` minimum, which also assumes AI providers (FAL, Seedance, ElevenLabs) accept your sustained QPS. If they rate-limit, workers idle — bottleneck moves upstream.
+**10K users, 5% active, 10% of active queue a generation** → ~50 concurrent generations at peak. Plan for at least 10 worker replicas with `WORKER_CONCURRENCY=5`, which also assumes AI providers (FAL, Seedance, ElevenLabs) accept your sustained QPS. If they rate-limit, workers idle — bottleneck moves upstream.
 
-### Scaling commands
+### Scaling on Railway
+
+1. **More jobs, no new service:** raise `WORKER_CONCURRENCY` on `loar`. Jobs share the API's CPU and memory, so watch both.
+2. **Separate worker:** add the worker service, then set `GENERATION_WORKER_DISABLED=true` on `loar`. In that order, or jobs stop running.
+3. **Replicas:** set the replica count in the service's settings.
+4. **Stop new jobs:** turn off `generationEnabled` in `/admin/ops`.
+
+### Scaling commands (self-hosted Docker)
 
 ```bash
 # Scale up before a traffic spike (no downtime)

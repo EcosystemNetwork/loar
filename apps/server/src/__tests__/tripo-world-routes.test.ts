@@ -13,7 +13,8 @@ import { randomUUID } from 'node:crypto';
 import './_real-firebase';
 
 const PORT = vi.hoisted(() => {
-  const port = 40000 + Math.floor(Math.random() * 20000);
+  // Below the range Linux gives outgoing connections, or it may be taken already.
+  const port = 20000 + Math.floor(Math.random() * 10000);
   process.env.TRIPO_API_HOST = `http://127.0.0.1:${port}`;
   process.env.REDIS_URL ||= 'redis://127.0.0.1:6379';
   return port;
@@ -45,8 +46,8 @@ vi.mock('../services/tripo-world/optimize', async (orig) => ({
     url ? url.replace(/\.glb$/, '-web.glb') : null,
 }));
 // Universe-manager checks: Alice manages every universe in this suite.
-vi.mock('../lib/safe-admin', async (orig) => ({
-  ...(await orig<typeof import('../lib/safe-admin')>()),
+vi.mock('../lib/universe-admin', async (orig) => ({
+  ...(await orig<typeof import('../lib/universe-admin')>()),
   isUniverseAdmin: async (_universeId: string, address: string) =>
     address.toLowerCase() === '0x1111111111111111111111111111111111111111',
 }));

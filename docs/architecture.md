@@ -10,7 +10,6 @@ graph TD
 
     subgraph Backend
         SERVER[API Server<br/>Hono + tRPC<br/>:3000]
-        INDEXER[Blockchain Indexer<br/>Ponder v0.15<br/>:42069]
         MCP[MCP Server<br/>AI Agent Gateway<br/>stdio]
     end
 
@@ -24,15 +23,7 @@ graph TD
         LIGHTHOUSE[Lighthouse<br/>Filecoin/IPFS]
     end
 
-    subgraph Blockchain
-        SEPOLIA[Ethereum Sepolia Testnet<br/>Smart Contracts]
-        MAINNET[Ethereum Mainnet<br/>Target Mainnet]
-    end
-
     WEB -->|tRPC over HTTP| SERVER
-    WEB -->|GraphQL| INDEXER
-    WEB -->|wagmi reads| SEPOLIA
-    SERVER -->|Circle KMS sign| SEPOLIA
 
     SERVER --> FIREBASE
     SERVER --> FAL
@@ -41,7 +32,6 @@ graph TD
     SERVER --> OPENAI
     SERVER --> PINATA
     SERVER --> LIGHTHOUSE
-    INDEXER -->|RPC polling| SEPOLIA
 
     MCP -->|X-API-Key| SERVER
 ```
@@ -50,12 +40,12 @@ graph TD
 
 LOAR supports two agent systems with programmatic access:
 
-| System                 | Type       | Description                                           |
-| ---------------------- | ---------- | ----------------------------------------------------- |
-| **Talent Agents**      | Human      | Represent creators, broker deals, earn commissions    |
-| **AI Agent Pipelines** | Autonomous | Multi-step content creation and universe management   |
-| **API Keys**           | Auth       | Programmatic access via `X-API-Key` header            |
-| **MCP Server**         | Gateway    | Exposes LOAR as 25 tools for MCP-compatible AI agents |
+| System                 | Type       | Description                                            |
+| ---------------------- | ---------- | ------------------------------------------------------ |
+| **Talent Agents**      | Human      | Represent creators, broker deals, earn commissions     |
+| **AI Agent Pipelines** | Autonomous | Multi-step content creation and universe management    |
+| **API Keys**           | Auth       | Programmatic access via `X-API-Key` header             |
+| **MCP Server**         | Gateway    | Exposes LOAR as 80+ tools for MCP-compatible AI agents |
 
 See [docs/agents.md](agents.md) for full documentation.
 
@@ -72,7 +62,7 @@ LOAR layers a VLM pipeline over generation + upload + canon to turn passive medi
 | **Multimodal search**               | `vlm.search.query`                                                      | Lexical over `sceneIndex` tags+captions; optional text-embedding-004 behind `VLM_EMBEDDINGS=true`.        |
 | **Generation copilot**              | `vlm.copilot.{improvePrompt,extractStyleBible,scoreOutput}`             | Reference-aware prompt coaching + output scoring + moodboard → style pack.                                |
 | **Trailer / recap / SEO**           | `vlm.recap.generate`                                                    | Chapters, trailer beats, social cuts, title, SEO description, thumbnail suggestions.                      |
-| **Governance canon draft**          | `vlm.governance.{draftProposal,listDrafts}`                             | Grounded proposals with timestamps + pro/con framing; voting remains the canonical governance path.       |
+| **Canon proposal draft**            | `vlm.governance.{draftProposal,listDrafts}`                             | Grounded proposals with timestamps + pro/con framing; the owner and team still vote.                      |
 | **Editing graph / continuous film** | `VLM_GRAPH_NODES` (workflows) + `autoplay.*` (daemon)                   | Feature-flagged behind `VLM_CONTINUOUS_FILM=true`. Node primitives: Planner, Judge, Continuity, Stitcher. |
 
 ### Data flow
@@ -137,15 +127,6 @@ Admin-only cost attribution layer. Every paid provider call (Fal, ByteDance, Gem
 
 Hard cap behaviour: when today's platform spend reaches `COST_DAILY_PLATFORM_CAP_USD`, every paid provider call fails fast with `CostCapExceededError` until day rollover or an admin raises the cap via `admin.cost.controls.update`.
 
-## ERC-4337 Paymaster (Gas Sponsorship)
-
-Meta-transaction sponsorship for user actions (mint, vote, universe creation). Lets new users take on-chain actions without holding gas. See [apps/server/src/routes/paymaster.ts](../apps/server/src/routes/paymaster.ts).
-
-- **Provider resolution** (first match wins): `PIMLICO_API_KEY` → `BICONOMY_API_KEY`. When none set, `/api/paymaster` returns 501.
-- **Endpoints**: `POST /api/paymaster/sponsorUserOp`, `POST /api/paymaster/getUserOperationGasPrice`, `POST /api/paymaster/estimateUserOperationGas`.
-- **Quota**: `PAYMASTER_DAILY_LIMIT` sponsored ops per wallet per rolling 24h window.
-- **Frontend**: [apps/web/src/hooks/useSponsoredTransaction.ts](../apps/web/src/hooks/useSponsoredTransaction.ts) falls back to user-paid gas when sponsorship is unavailable.
-
 ## Webhooks
 
 Outbound webhook delivery for external integrations (agents, partner integrations, analytics sinks).
@@ -167,18 +148,14 @@ At least one external provider (`PHOTODNA_*` or `HIVE_API_KEY`) is required in p
 
 ## Mobile App (apps/mobile)
 
-LOAR ships a React Native client alongside the web SPA. It reuses the same server contract (tRPC + SIWE JWT) and the same on-chain address set, so all Firestore docs, credits, and wallet activity are shared between web and mobile.
+LOAR ships a React Native client alongside the web SPA. It reuses the same server contract (tRPC and the same session tokens), so accounts, universes and credits are shared between web and mobile.
 
-| Layer                | Choice                                                                                                                                                                                                                                                                                        |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Runtime**          | Expo 52 (iOS + Android), JS engine: Hermes                                                                                                                                                                                                                                                    |
-| **Bundle**           | Production Hermes bytecode builds end-to-end (~16.6MB `.hbc`, 7083 modules). Metro serializer rewrites `import.meta.<x>` → `(undefined)` because Hermes refuses `import.meta` and `brotli_wasm` ships it in its published ESM                                                                 |
-| **Wallet auth**      | Server-provisioned Circle Developer-Controlled Wallet (email / google / apple / passkey); the client calls `/auth/login` and receives a SIWE-style JWT — no keys live on the device                                                                                                           |
-| **Crypto polyfill**  | `react-native-get-random-values` imported at the top of [app/\_layout.tsx](../apps/mobile/app/_layout.tsx) before any crypto consumer loads                                                                                                                                                   |
-| **Stubbed adapters** | Unused wallet adapters (`@mobile-wallet-protocol/client`, `@coinbase/wallet-mobile-sdk`) resolved to [src/shims/empty.js](../apps/mobile/src/shims/empty.js) via Metro `resolveRequest` to keep the bundle clean                                                                              |
-| **Observability**    | `@sentry/react-native` scaffold wired via side-effect import from [app/\_layout.tsx](../apps/mobile/app/_layout.tsx) → [src/lib/sentry.ts](../apps/mobile/src/lib/sentry.ts). Captures JS-layer crashes today; native (iOS/Android) crash capture requires `expo prebuild` + a native rebuild |
-
-Mobile workstreams (feed/create, portfolio/wallet, market/shop) are tracked in the `prd-mobile-*.md` docs.
+| Layer             | Choice                                                                                                                                                                                                                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Runtime**       | Expo 52 (iOS + Android), JS engine: Hermes                                                                                                                                                                                                                                                    |
+| **Bundle**        | Production Hermes bytecode builds end-to-end (~16.6MB `.hbc`, 7083 modules). Metro serializer rewrites `import.meta.<x>` → `(undefined)` because Hermes refuses `import.meta` and `brotli_wasm` ships it in its published ESM                                                                 |
+| **Sign-in**       | Email code, phone and password, or Google, through the same `/auth/*` routes as the web                                                                                                                                                                                                       |
+| **Observability** | `@sentry/react-native` scaffold wired via side-effect import from [app/\_layout.tsx](../apps/mobile/app/_layout.tsx) → [src/lib/sentry.ts](../apps/mobile/src/lib/sentry.ts). Captures JS-layer crashes today; native (iOS/Android) crash capture requires `expo prebuild` + a native rebuild |
 
 ## Authentication Flow
 
@@ -187,42 +164,45 @@ sequenceDiagram
     participant User
     participant Web as Web App
     participant Server as API Server
-    participant Circle as Circle DCW (KMS)
+    participant Sender as Resend
 
-    User->>Web: Sign in (email / google / apple / passkey)
-    Web->>Server: POST /auth/login { email | provider }
-    Server->>Circle: Provision or fetch developer-controlled wallet
-    Circle-->>Server: Wallet address (0x...)
-    Server->>Circle: Request signature for SIWE message
-    Circle-->>Server: Signature
-    Server->>Server: Verify SIWE signature, issue JWT
-    Server-->>Web: { token (JWT), address, chain: "evm" }
-    Web->>Web: Store token in localStorage
+    User->>Web: Enter email
+    Web->>Server: POST /auth/email/start
+    Server->>Sender: Send a 6-digit code
+    User->>Web: Enter the code
+    Web->>Server: POST /auth/email/verify
+    Server->>Server: Find or create the account, issue a session token
+    Server-->>Web: Session cookie + account ID
 
-    Note over Web,Server: On each tRPC request:
-    Web->>Server: tRPC request + Authorization: Bearer <session-token>
-    Server->>Server: verifySessionToken(token) → { sub: address }
-    Server->>Server: ctx.user = { uid: address, address }
-    Server-->>Web: Response
+    Note over Web,Server: Phone: POST /auth/phone/signup or /auth/phone/login with a password
+    Note over Web,Server: Google: POST /auth/google with the Google ID token
+    Note over Web,Server: Mobile sends the token as Authorization: Bearer
 ```
+
+An account ID is `0x` followed by 40 hex characters. It is a random identifier, not a wallet; the format is kept because accounts and universes made before the web2 move already use it. `GET /auth/methods` says which sign-in methods the server offers. An email and a phone number open separate accounts.
+
+Phone numbers are not verified: LOAR sends no texts, so a number is only a login name. That is why phone accounts get no welcome credits. Passwords are hashed with scrypt, and guesses are capped per number. A forgotten password can only be reset through the recovery email given at sign-up.
+
+Some names still say "siwe" (`SIWE_JWT_SECRET`, the `siwe-session` cookie). They only name the session now; renaming them would sign everyone out.
 
 ### Key Auth Files
 
-| File                              | Role                                                    |
-| --------------------------------- | ------------------------------------------------------- |
-| `apps/web/src/lib/wallet-auth.ts` | `useWalletAuth()` hook — SIWE sign-in/sign-out          |
-| `apps/web/src/utils/trpc.ts`      | Attaches Bearer token to tRPC requests                  |
-| `apps/server/src/lib/siwe.ts`     | SIWE message verification, JWT signing/verification     |
-| `apps/server/src/lib/auth.ts`     | `verifyAuth()` — supports SIWE JWT + API key auth       |
-| `apps/server/src/lib/apiKeys.ts`  | API key generation, verification, rate limiting         |
-| `apps/server/src/lib/context.ts`  | `createContext()` — sets `ctx.user` from verified token |
-| `apps/server/src/lib/firebase.ts` | Firebase Admin SDK init (exports `db` — Firestore only) |
-| `apps/server/src/lib/trpc.ts`     | Defines `publicProcedure` and `protectedProcedure`      |
+| File                              | Role                                                       |
+| --------------------------------- | ---------------------------------------------------------- |
+| `apps/web/src/lib/wallet-auth.ts` | `useWalletAuth()` hook: sign in, sign out, current account |
+| `apps/web/src/utils/trpc.ts`      | tRPC client, sends the session with each request           |
+| `apps/server/src/routes/login.ts` | Email, phone and Google sign-in routes                     |
+| `apps/server/src/lib/accounts.ts` | Finds or creates the account for an email or phone number  |
+| `apps/server/src/lib/session.ts`  | Session token signing, checking, refresh and revocation    |
+| `apps/server/src/lib/auth.ts`     | `verifyAuth()`: session token or API key                   |
+| `apps/server/src/lib/apiKeys.ts`  | API key creation, checking, rate limits                    |
+| `apps/server/src/lib/context.ts`  | `createContext()`: sets `ctx.user`                         |
+| `apps/server/src/lib/trpc.ts`     | `publicProcedure`, `protectedProcedure`, admin procedures  |
 
 ### Access Control
 
 - **`publicProcedure`** — No authentication required. Used for read-only queries.
-- **`protectedProcedure`** — Requires SIWE JWT or valid API key. Rejects with UNAUTHORIZED if `ctx.user` is null.
+- **`protectedProcedure`** — Requires a session token or valid API key. Rejects with UNAUTHORIZED if `ctx.user` is null.
 - **API Key auth** — `X-API-Key: loar_...` header. Keys are SHA-256 hashed, rate-limited, and scoped with permissions. See `apps/server/src/lib/apiKeys.ts`.
 
 ## Server Architecture
@@ -234,39 +214,31 @@ The server uses [Hono](https://hono.dev/) as the HTTP framework with middleware:
 1. **Logger** — Request/response logging
 2. **CORS** — Origin restricted to `CORS_ORIGIN` env var
 3. **Image routes** — `GET /images/*` serves stored images
-4. **Filecoin route** — `GET /api/filecoin/:pieceCid` streams content from Filecoin/Synapse
+4. **Filecoin route** — `GET /api/filecoin/:pieceCid` streams content from Filecoin
 5. **tRPC** — `POST /trpc/*` handles all tRPC procedures
 6. **Health** — `GET /` returns "OK", `GET /health` returns JSON status
 
 ### tRPC Router Tree
 
 ```
-appRouter (61+ routers, 400+ procedures)
+appRouter (main routers)
 ├── healthCheck              (query, public)
 ├── privateData              (query, protected)
 ├── admin                    (sub-router) — platform configuration
-├── ads                      (sub-router) — ad slots and sponsorships
-├── adSeeds                  (sub-router) — Seed Dance (ad bounties for filmmakers)
 ├── aiAgents                 (sub-router) — AI agent management
 ├── aiPipelines              (sub-router) — AI agent pipeline execution
 ├── analytics                (sub-router) — views, engagement, trending
 ├── apiKeys                  (sub-router) — API key management
-├── bounties                 (sub-router) — story bounties
-├── collabs                  (sub-router) — cross-universe collaborations
 ├── content                  (sub-router) — user content, wiki/lore generation
-├── contentLicensing         (sub-router) — content licensing deals
 ├── credits                  (sub-router) — credit packages and balances
 ├── entities                 (sub-router) — characters, locations, items (10+ kinds)
 ├── feed                     (sub-router) — content feed
 ├── gallery                  (sub-router) — universe galleries
 ├── generation               (sub-router) — AI video with smart routing + billing
-├── governance               (sub-router) — governance queries
-├── licensing                (sub-router) — IP licensing and royalties
 ├── listings                 (sub-router) — content listings
 ├── marketplace              (sub-router) — canon submissions, voting
 ├── media                    (sub-router) — media management
 ├── moderation               (sub-router) — content moderation
-├── nft                      (sub-router) — NFT minting and metadata
 ├── platformSubscriptions    (sub-router) — platform-level subscriptions
 ├── player                   (sub-router) — narrative player/gameplay
 ├── portfolio                (sub-router) — user portfolio
@@ -274,17 +246,12 @@ appRouter (61+ routers, 400+ procedures)
 ├── privateSection           (sub-router) — private/gated content
 ├── profiles                 (sub-router) — user profiles and discovery
 ├── quests                   (sub-router) — quest system, daily check-ins, affiliates
-├── revenue                  (sub-router) — revenue tracking and splits
 ├── sandbox                  (sub-router) — draft creations
 ├── social                   (sub-router) — social features
-├── splits                   (sub-router) — revenue split configuration
-├── staking                  (sub-router) — token staking
 ├── storage                  (sub-router) — decentralized storage
 ├── studio                   (sub-router) — entity asset pack orchestrator
 ├── subscriptions            (sub-router) — universe subscription tiers
 ├── talentAgents             (sub-router) — talent agent management
-├── tokenGates               (sub-router) — token-gated content
-├── tokenSocial              (sub-router) — token social features
 ├── universeGenConfig        (sub-router) — per-universe AI generation config
 ├── universes                (sub-router) — CRUD, team, treasury
 ├── universeTeam             (sub-router) — universe team management
@@ -295,6 +262,7 @@ appRouter (61+ routers, 400+ procedures)
 ├── voice                    (sub-router) — TTS, voice cloning, sound effects
 ├── audio                    (sub-router) — music generation
 ├── threed                   (sub-router) — 3D asset generation (Meshy)
+├── storyboard3d             (sub-router) — Prompt to 3D storyboard panels + .blend (apps/storyboard-worker)
 ├── characterPipeline        (sub-router) — character generation pipeline
 ├── lora                     (sub-router) — LoRA fine-tuning
 ├── lipsync                  (sub-router) — lip-sync video generation
@@ -303,24 +271,20 @@ appRouter (61+ routers, 400+ procedures)
 ├── wiki                     (sub-router) — wiki generation + character analysis
 ├── comments                 (sub-router) — threaded comments
 ├── notifications            (sub-router) — push/email notifications
-├── revenueDashboard         (sub-router) — creator revenue analytics
-├── collaboration            (sub-router) — multi-creator collaboration
-└── stripe                   (sub-router) — Stripe payment integration
+└── collaboration            (sub-router) — multi-creator collaboration
 ```
 
 ### Services
 
-| Service    | File                  | External API          | Purpose                             |
-| ---------- | --------------------- | --------------------- | ----------------------------------- |
-| Fal AI     | `services/fal.ts`     | fal.ai                | Image and video generation          |
-| Gemini     | `services/gemini.ts`  | Google Gemini 2.5 Pro | Wiki generation from video analysis |
-| MinIO\*    | `services/minio.ts`   | Firebase Storage      | File upload/download                |
-| Synapse    | `services/synapse.ts` | Filecoin/Synapse      | Decentralized video storage         |
-| Wikia      | `services/wikia.ts`   | OpenAI                | Storyline generation                |
-| Pinata     | `services/storage/`   | Pinata                | IPFS pinning (primary hot storage)  |
-| Lighthouse | `services/storage/`   | Lighthouse            | Filecoin permanent storage          |
+| Service    | File                 | External API          | Purpose                             |
+| ---------- | -------------------- | --------------------- | ----------------------------------- |
+| Fal AI     | `services/fal.ts`    | fal.ai                | Image and video generation          |
+| Gemini     | `services/gemini.ts` | Google Gemini 2.5 Pro | Wiki generation from video analysis |
+| Wikia      | `services/wikia.ts`  | OpenAI                | Storyline generation                |
+| Pinata     | `services/storage/`  | Pinata                | IPFS pinning (primary hot storage)  |
+| Lighthouse | `services/storage/`  | Lighthouse            | Filecoin permanent storage          |
 
-_Note: `minio.ts` uses Firebase Storage (migrated from MinIO, filename preserved). Storage providers are managed by `StorageManager` with priority-based fallback._
+_Storage providers are managed by `StorageManager` with priority-based fallback._
 
 ### Observability & Product Analytics
 
@@ -328,7 +292,7 @@ _Note: `minio.ts` uses Firebase Storage (migrated from MinIO, filename preserved
 | ------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
 | Error tracking      | Sentry (server + web + mobile)             | Exception capture, release tagging via `VITE_RELEASE` / `EXPO_PUBLIC_RELEASE`.                                      |
 | Infra metrics       | Prometheus `/metrics` + Grafana            | HTTP, AI generation, storage, credits, auth counters + queue/breaker gauges. Bearer token via `METRICS_AUTH_TOKEN`. |
-| Product analytics   | PostHog (server + web + mobile)            | Autocapture + explicit events (`auth:siwe_verified`, `generation:admitted`, `credits:purchase_completed`, etc.).    |
+| Product analytics   | PostHog (server + web + mobile)            | Autocapture + explicit events (`auth:login_succeeded`, `generation:admitted`, `credits:purchase_completed`, etc.).  |
 | Ops alerts          | Slack incoming webhook                     | Kill-switch flips, abuse flags, cost-cap breach.                                                                    |
 | Kill switch & quota | `platformConfig` Firestore doc + abuse job | Per-feature kill switches + monthly spend caps + auto-flagging.                                                     |
 
@@ -338,58 +302,16 @@ PostHog docs: [docs/analytics.md](analytics.md). Event catalogue and privacy pos
 
 **Entry point:** `apps/web/src/main.tsx`
 
-| Layer          | Technology                           | Purpose                                                                                                                |
-| -------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| Bundler        | Vite                                 | Dev server (port 3001), build                                                                                          |
-| Routing        | TanStack Router                      | File-based routing (`src/routes/`)                                                                                     |
-| Data Fetching  | TanStack Query + tRPC                | Server state management                                                                                                |
-| Web3           | wagmi (read) + server-proxied writes | Read-only contract calls in the client; writes via `/api/tx/write` signed by Circle KMS                                |
-| Auth           | Circle DCW + SIWE                    | Server-custodied wallet, email/social/passkey onboarding, SIWE-style JWT session                                       |
-| UI             | Tailwind CSS + shadcn/ui             | Component library                                                                                                      |
-| Flow Editor    | ReactFlow                            | Narrative node visualization with MiniMap, search, undo/redo, auto-layout, keyboard shortcuts, fullscreen, edge labels |
-| Scene Controls | Custom panels                        | Camera, style, VFX presets, cast assignment, motion brush, keyframe handoff                                            |
-| Audio/3D       | ElevenLabs + Meshy                   | Voice, music, sound effects, 3D assets                                                                                 |
-
-### Route Map
-
-| Route                        | Description                                          |
-| ---------------------------- | ---------------------------------------------------- |
-| `/`                          | Home / landing page                                  |
-| `/login`                     | Authentication (wallet connect)                      |
-| `/dashboard`                 | User dashboard (universes, AI gen, LP yield, quests) |
-| `/market`                    | Token marketplace                                    |
-| `/create`                    | Create hub (universe, entities)                      |
-| `/create/$kind`              | Per-kind creation form                               |
-| `/cinematicUniverseCreate`   | Full universe creation wizard                        |
-| `/universe/$id`              | Universe detail view                                 |
-| `/universe/$id/deploy-token` | Deploy token for existing universe                   |
-| `/universe/$id/gen-config`   | AI generation configuration                          |
-| `/universe/$id/gallery`      | Universe gallery                                     |
-| `/governance/$universeId`    | Governance voting (proposals, timelock)              |
-| `/treasury/$universeId`      | Treasury management                                  |
-| `/play/$universeId`          | Narrative gameplay                                   |
-| `/wiki`                      | Worldbuilding encyclopedia                           |
-| `/wiki/entity/$id`           | Entity detail page                                   |
-| `/wiki/character/$id`        | Character detail page                                |
-| `/tokens/`                   | Token dashboard                                      |
-| `/tokens/$address`           | Token details                                        |
-| `/tokens/portfolio`          | Token portfolio                                      |
-| `/staking`                   | $LOAR staking                                        |
-| `/credits`                   | Credit balance and purchase                          |
-| `/sell/`                     | Content selling hub                                  |
-| `/licensing/`                | IP licensing hub                                     |
-| `/collabs/`                  | Collaboration hub                                    |
-| `/ads/`                      | Ad management                                        |
-| `/ads/seeds/`                | Seed Dance hub (ad bounties for filmmakers)          |
-| `/ads/seeds/new`             | Plant a new ad seed (brand creative + bounty)        |
-| `/ads/seeds/$seedId`         | Seed detail + placement submissions                  |
-| `/canon/$universeId`         | Canon marketplace                                    |
-| `/bounties/`                 | Bounty hub                                           |
-| `/agents/`                   | AI agent marketplace                                 |
-| `/profile/$username`         | User profiles                                        |
-| `/admin/moderation`          | Content moderation queue                             |
-| `/dmca`                      | DMCA takedown form                                   |
-| `/event.$universe.$event`    | Event detail within universe                         |
+| Layer          | Technology               | Purpose                                                                                                                |
+| -------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Bundler        | Vite                     | Dev server (port 3001), build                                                                                          |
+| Routing        | TanStack Router          | File-based routing (`src/routes/`)                                                                                     |
+| Data Fetching  | TanStack Query + tRPC    | Server state management                                                                                                |
+| Auth           | Email, phone or Google   | Session cookie issued by the API server                                                                                |
+| UI             | Tailwind CSS + shadcn/ui | Component library                                                                                                      |
+| Flow Editor    | ReactFlow                | Narrative node visualization with MiniMap, search, undo/redo, auto-layout, keyboard shortcuts, fullscreen, edge labels |
+| Scene Controls | Custom panels            | Camera, style, VFX presets, cast assignment, motion brush, keyframe handoff                                            |
+| Audio/3D       | ElevenLabs + Meshy       | Voice, music, sound effects, 3D assets                                                                                 |
 
 ### IPFS Gateway Resolution & Fallback
 
@@ -404,29 +326,3 @@ Components rendering media should call `resolveIpfsUrl()` on the source up front
 ### Environment Variable Loading
 
 The web app reads env vars from the root `.env` file via Vite's `envDir` config in `vite.config.ts`. Only variables prefixed with `VITE_` are exposed to the browser.
-
-## Indexer Architecture
-
-**Framework:** [Ponder v0.15](https://ponder.sh/)
-
-The indexer watches Sepolia blockchain events and builds a queryable GraphQL API.
-
-### Factory Pattern
-
-The indexer uses Ponder's factory pattern:
-
-1. **UniverseManager** is the root contract (fixed address)
-2. When `UniverseCreated` fires, Ponder dynamically tracks the new **Universe** contract
-3. When `TokenCreated` fires, Ponder tracks the new **GovernanceERC20** and **UniverseGovernor** contracts
-
-### Indexed Data
-
-- **Universes** — Creator, name, description, image, token/governor addresses
-- **Nodes** — Narrative nodes forming a tree (previousNodeId links)
-- **Tokens** — ERC20 governance tokens, transfers, holders, balances
-- **Pools** — Uniswap v4 pools, swaps
-- **Proposals** — Governance proposals, votes, executions, cancellations
-
-### GraphQL API
-
-Available at `http://localhost:42069/graphql` during development. See [docs/api.md](api.md) for query examples.

@@ -206,8 +206,7 @@ export function PublishEpisodeDialog({ open, onOpenChange, videoUrl }: PublishEp
             <span>
               <span className="font-medium">Also publish as canon</span>
               <span className="block text-xs text-muted-foreground">
-                One-way: makes this episode official universe canon. Monetized universes require a
-                separate on-chain mint after publish.
+                One-way: makes this episode official universe canon.
               </span>
             </span>
           </label>

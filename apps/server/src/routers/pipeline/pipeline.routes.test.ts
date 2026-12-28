@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getStorageManager } from '../../services/storage';
 import { TRPCError } from '@trpc/server';
+import { registerScopedMutations } from '../../lib/api-key-guard';
 import { router } from '../../lib/trpc';
 import { pipelineRouter } from './pipeline.routes';
 import { assertCanCreateUniverse } from '../../services/universe-quota';
@@ -17,8 +18,9 @@ vi.mock('../../services/universe-quota', () => ({
 }));
 
 function caller(user: Record<string, unknown> | null) {
-  return router({ pipeline: pipelineRouter }).createCaller({ user, clientIp: '127.0.0.1' } as never)
-    .pipeline;
+  const root = router({ pipeline: pipelineRouter });
+  registerScopedMutations(root);
+  return root.createCaller({ user, clientIp: '127.0.0.1' } as never).pipeline;
 }
 
 const owner = { uid: 'test-uid', address: 'test-uid' };

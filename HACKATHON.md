@@ -1,5 +1,7 @@
 # LOAR — AI Lab: Seed Agents Challenge submission
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 > Beta University · BytePlus · AI Valley
 > Track 5 — Most Creative (Multimodal Focus)
 > Hard deadline: April 27, 2026 · In-person finale: May 2, 2026 (Silicon Valley)
@@ -147,7 +149,6 @@ This means **judges can demo on their own credits**, and any builder watching ca
 
 - Mainnet deployment (testnet only — see [README.md](README.md#planned-not-implemented))
 - Mobile app (Expo build works but not store-published)
-- Real-money Stripe path (in test mode)
 
 ## Status checks before submission (preserved — submission complete)
 

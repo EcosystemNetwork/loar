@@ -72,15 +72,17 @@ export const SERVER_VERSION = '0.3.0';
  * Sent to the client at initialize. Hosts put this in the model's context,
  * so it carries the rules an agent needs before its first call.
  */
-export const SERVER_INSTRUCTIONS = `LOAR: a cinematic universe studio. Tokenized story universes (characters, places, lore) plus AI image, video, voice, music and 3D generation and editing.
+export const SERVER_INSTRUCTIONS = `LOAR: a cinematic universe studio. Story universes (characters, places, lore) plus AI image, video, voice, music and 3D generation and editing.
 
 - Generation and edits spend the user's credits. Before any paid call, run loar_estimate_cost and loar_get_credits, show the credit cost, and wait for the user to approve. Pass a new clientToken on every paid call so a retry does not charge twice. INSUFFICIENT_CREDITS means they need to buy credits, not that you should retry.
 - Genre presets (ugc, kids-stories, anime, sci-fi) set models, framing and style; explicit arguments override a preset. Pass castMemberIds and referenceBundleEntityId to keep characters consistent. The kids-stories preset refuses realistic violence.
 - Generation tools return a jobId (or generationId). Ask the client for progress, or call loar_get_job_status once when the user asks; do not poll in a loop. loar_cancel_generation stops a job; credits are not refunded on cancel.
+- The user may have their own GPU connected: loar_gpu_status lists the models it can run. Pass one as model to loar_generate_image, loar_generate_video or loar_generate_music, or use loar_gpu_voice for speech. Use it when the user asks for their GPU or for free generation. If loar_estimate_cost shows 0 credits for that model, no cost approval is needed. A failed GPU job never moves to a paid model by itself; ask before switching.
 - Universes and entities are also readable as resources (loar://universe/<id>, loar://entity/<id>) without spending anything.
 - For characters in 3D: loar_entity_to_3d (model), loar_rig_character or loar_make_character_puppet (rig), loar_animation_catalog then loar_animate_character (clips).
 - Game devs and artists working with someone else's universe: start with loar_universe_access, then loar_universe_manifest.
-- Swaps, payments, minting, licence purchases, accepting terms and creating API keys move money or grant rights. Do them only when the user has asked for that exact action.`;
+- To make a character talk in a game: loar_npc_list to pick one, loar_npc_setup, and follow its steps. A LOAR API key never goes inside a game.
+- Taking a licence, accepting terms, listing for sale and creating API keys grant rights or sell work. Do them only when the user has asked for that exact action.`;
 
 // ── Input Size Validation (defense-in-depth) ───────────────────────────
 
@@ -318,20 +320,12 @@ export function setupHandlers(
       return errorResponse(`Input validation failed: ${sizeError}`, 'INVALID_INPUT');
     }
 
-    // Validate Ethereum addresses in input (format-level check only; the server
-    // does its own checksum + existence checks)
-    const ETH_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
-    const ADDRESS_KEYS = new Set([
-      'universeAddress',
-      'address',
-      'walletAddress',
-      'to',
-      'tokenIn',
-      'tokenOut',
-    ]);
+    // Format check only; the server checks that the ID exists.
+    const ID_RE = /^0x[0-9a-fA-F]{40}$/;
+    const ADDRESS_KEYS = new Set(['universeAddress', 'address', 'walletAddress']);
     for (const [key, value] of Object.entries(inputArgs)) {
-      if (ADDRESS_KEYS.has(key) && typeof value === 'string' && !ETH_ADDRESS_RE.test(value)) {
-        return errorResponse(`Invalid Ethereum address for "${key}": ${value}`, 'INVALID_INPUT');
+      if (ADDRESS_KEYS.has(key) && typeof value === 'string' && !ID_RE.test(value)) {
+        return errorResponse(`Invalid ID for "${key}": ${value}`, 'INVALID_INPUT');
       }
     }
 

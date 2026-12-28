@@ -34,10 +34,14 @@ import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import { elevenLabsService, type ElevenLabsVoiceModel } from '../../services/elevenlabs';
+import { cartesiaService } from '../../services/cartesia';
+import { cartesiaDeliverySchema } from '../../lib/cartesia-schemas';
+import { assertCartesiaFeature } from '../../services/cartesia-features';
 import { DEEPGRAM_AURA_VOICES } from '../../services/deepgram';
 import {
   quoteVoiceSttCredits,
   quoteVoiceTtsCredits,
+  resolveCartesiaKey,
   resolveVoiceRoute,
   synthesizeWithRoute,
   ttsCreditSavingsPer1k,
@@ -45,6 +49,8 @@ import {
   type VoiceTier,
 } from '../../services/voice-provider';
 import { transcribeWithDeepgram } from '../../services/voice-transcribe';
+import { clipInput, hear, listenOptions } from '../../services/voice-listen';
+import { assertFeatureEnabledOrForbidden } from '../../lib/feature-guards';
 import { getStorageManager } from '../../services/storage';
 import { trackQuests } from '../../services/quest-tracker';
 import { validateUploadUrl, safeFetch } from '../../lib/url-validator';
@@ -79,6 +85,9 @@ const CHAR_COST: Record<ElevenLabsVoiceModel, number> = {
   eleven_turbo_v2: 0.00003,
   eleven_v3: 0.00004,
 };
+
+/** Providers with one flat per-character rate (USD). */
+const TIER_CHAR_COST = { deepgram: 0.00003, cartesia: 0.00005 } as const;
 
 const SOUND_EFFECT_COST_USD = 0.08;
 const VOICE_DESIGN_COST_USD = 0.08;
@@ -202,12 +211,14 @@ export const voiceRouter = router({
           voiceId: z.string().min(1),
           preset: z.enum(SUPER_PRESET_IDS).optional(),
           safetyProfile: z.enum(['standard', 'kids']).optional(),
-          /** Standard = Deepgram Aura (lower credits). Pro = ElevenLabs. */
-          tier: z.enum(['standard', 'pro']).default('standard'),
+          /** Standard = Deepgram Aura (lower credits). Pro = ElevenLabs. Cartesia = Sonic. */
+          tier: z.enum(['standard', 'pro', 'cartesia']).default('standard'),
           modelId: voiceModelSchema.default('eleven_flash_v2_5'),
           stability: z.number().min(0).max(1).optional(),
           similarityBoost: z.number().min(0).max(1).optional(),
           style: z.number().min(0).max(1).optional(),
+          /** Cartesia tier only: emotion, speed and volume. */
+          delivery: cartesiaDeliverySchema.optional(),
           entityId: z.string().optional(),
           universeId: z.string().optional(),
           clientToken: clientTokenSchema,
@@ -217,6 +228,7 @@ export const voiceRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       input.text = sanitizePrompt(input.text);
+      if (input.delivery) await assertCartesiaFeature('delivery');
       if (input.safetyProfile === 'kids') {
         const verdict = assessKidsPrompt(input.text);
         if (!verdict.ok) {
@@ -275,7 +287,10 @@ export const voiceRouter = router({
       }
 
       const { fiatMargin, loarMargin } = await getMargins();
-      const charCost = route.provider === 'deepgram' ? 0.00003 : CHAR_COST[input.modelId];
+      // Only ElevenLabs lets the caller pick the model.
+      const billedModelId = route.provider === 'elevenlabs' ? input.modelId : route.modelId;
+      const charCost =
+        route.provider === 'elevenlabs' ? CHAR_COST[input.modelId] : TIER_CHAR_COST[route.provider];
       const providerCost = charCost * input.text.length;
       const fiatPrice = withFiat(providerCost, fiatMargin);
       const loarPrice = withLoar(providerCost, loarMargin);
@@ -292,7 +307,7 @@ export const voiceRouter = router({
           type: 'tts',
           provider: route.provider,
           tier: route.tier,
-          modelId: route.provider === 'deepgram' ? route.modelId : input.modelId,
+          modelId: billedModelId,
           voiceId: input.voiceId,
           characterCount: input.text.length,
           providerCostUsd: providerCost,
@@ -309,7 +324,7 @@ export const voiceRouter = router({
         return await withReservation(
           {
             userId: ctx.user.uid,
-            modelId: route.provider === 'deepgram' ? route.modelId : input.modelId,
+            modelId: billedModelId,
             provider: route.provider,
             estimatedCredits: credits,
             creditsPayable: true,
@@ -331,6 +346,7 @@ export const voiceRouter = router({
               stability: input.stability,
               similarityBoost: input.similarityBoost,
               style: input.style,
+              delivery: input.delivery,
             });
 
             if (!result.audioBuffer || result.audioBuffer.length === 0) {
@@ -368,7 +384,7 @@ export const voiceRouter = router({
               description: input.text,
               universeId: input.universeId || null,
               generationId: genId,
-              generationModel: `${route.provider}:${route.provider === 'deepgram' ? route.modelId : input.modelId}`,
+              generationModel: `${route.provider}:${billedModelId}`,
             });
 
             fireJobWebhook({
@@ -381,7 +397,7 @@ export const voiceRouter = router({
               payload: {
                 status: 'completed',
                 audioUrl,
-                modelId: route.provider === 'deepgram' ? route.modelId : input.modelId,
+                modelId: billedModelId,
                 characterCount: input.text.length,
                 creditsCharged: credits,
               },
@@ -392,7 +408,7 @@ export const voiceRouter = router({
                 generationId: genId,
                 status: 'completed' as const,
                 audioUrl: audioUrl as string | null,
-                modelId: (route.provider === 'deepgram' ? route.modelId : input.modelId) as string,
+                modelId: billedModelId as string,
                 characterCount: input.text.length,
                 provider: route.provider,
                 tier: route.tier,
@@ -437,7 +453,11 @@ export const voiceRouter = router({
     const agents = await gpuStore().listAgents(ctx.user.uid);
     const ready = new Set(agents.filter((a) => a.online).flatMap((a) => a.workflows as string[]));
     return {
-      models: LOCAL_MODELS.map((m) => ({ id: m.id, label: m.label, ready: ready.has(m.id) })),
+      models: LOCAL_MODELS.filter((m) => m.kind === 'voice').map((m) => ({
+        id: m.id,
+        label: m.label,
+        ready: ready.has(m.id),
+      })),
       kokoroVoices: KOKORO_VOICES,
     };
   }),
@@ -1251,7 +1271,7 @@ export const voiceRouter = router({
   }),
 
   listVoices: publicProcedure
-    .input(z.object({ tier: z.enum(['standard', 'pro']).optional() }).optional())
+    .input(z.object({ tier: z.enum(['standard', 'pro', 'cartesia']).optional() }).optional())
     .query(async ({ input, ctx }) => {
       const availability = await voiceProviderAvailability(ctx.user?.uid);
       const tier = input?.tier ?? availability.defaultTier ?? 'standard';
@@ -1263,6 +1283,23 @@ export const voiceRouter = router({
           gender: v.gender,
           language: v.language,
         }));
+      }
+      if (tier === 'cartesia') {
+        const key =
+          ctx.user && availability.cartesia ? await resolveCartesiaKey(ctx.user.uid) : null;
+        if (!key) return [];
+        try {
+          const voices = await cartesiaService.listVoices(key.apiKey);
+          return (
+            voices
+              // On LOAR's key, "owned" voices are LOAR's private ones.
+              .filter((v) => key.byok || !v.isOwner)
+              .map((v) => ({ voice_id: v.id, ...v }))
+          );
+        } catch (err) {
+          console.warn('[voice.listVoices] Cartesia catalog unavailable:', err);
+          return [];
+        }
       }
       if (!elevenLabsService.isConfigured() && !availability.elevenlabs) return [];
       // Catalog browse is best-effort: a bad/expired platform key must not 500
@@ -1293,6 +1330,7 @@ export const voiceRouter = router({
         })
     )
     .mutation(async ({ input, ctx }) => {
+      if (input.purpose === 'prompt') await assertFeatureEnabledOrForbidden('voiceDictation');
       const previewCredits = quoteVoiceSttCredits(1, false);
       return withReservation(
         {
@@ -1300,6 +1338,7 @@ export const voiceRouter = router({
           modelId: input.model === 'nova-2' ? 'nova-2-deepgram' : 'nova-3-deepgram',
           provider: 'deepgram',
           estimatedCredits: previewCredits,
+          creditsPayable: true,
           byok: false,
           meta: { purpose: input.purpose },
         },
@@ -1332,6 +1371,22 @@ export const voiceRouter = router({
       );
     }),
 
+  // ── Listen: one short microphone clip to text, with any speech provider ──
+
+  listenOptions: protectedProcedure.query(({ ctx }) => listenOptions(ctx.user.uid)),
+
+  hear: expensiveProcedure
+    .use(requirePermission('generation.voice'))
+    .input(z.object(clipInput))
+    .mutation(({ input, ctx }) =>
+      hear({
+        userId: ctx.user.uid,
+        audio: Buffer.from(input.audioBase64, 'base64'),
+        mimeType: input.mimeType,
+        modelId: input.modelId,
+      })
+    ),
+
   // ── Cost estimate ─────────────────────────────────────────────────────
 
   estimateCost: publicProcedure
@@ -1347,7 +1402,7 @@ export const voiceRouter = router({
         ]),
         characterCount: z.number().min(1).optional(), // for TTS
         modelId: voiceModelSchema.optional(),
-        tier: z.enum(['standard', 'pro']).optional(),
+        tier: z.enum(['standard', 'pro', 'cartesia']).optional(),
         minutes: z.number().positive().max(240).optional(),
       })
     )
@@ -1359,7 +1414,7 @@ export const voiceRouter = router({
         case 'tts': {
           const chars = input.characterCount || 100;
           if ((input.tier ?? 'standard') === 'standard') {
-            providerCost = 0.00003 * chars;
+            providerCost = TIER_CHAR_COST.deepgram * chars;
             const credits = quoteVoiceTtsCredits('standard', chars);
             return {
               providerCostUsd: providerCost,
@@ -1368,6 +1423,16 @@ export const voiceRouter = router({
               credits,
               tier: 'standard' as const,
               savings: ttsCreditSavingsPer1k(),
+            };
+          }
+          if (input.tier === 'cartesia') {
+            providerCost = TIER_CHAR_COST.cartesia * chars;
+            return {
+              providerCostUsd: providerCost,
+              fiatPriceUsd: withFiat(providerCost, fiatMargin),
+              loarPriceUsd: withLoar(providerCost, loarMargin),
+              credits: quoteVoiceTtsCredits('cartesia', chars),
+              tier: 'cartesia' as const,
             };
           }
           const model = input.modelId || 'eleven_flash_v2_5';

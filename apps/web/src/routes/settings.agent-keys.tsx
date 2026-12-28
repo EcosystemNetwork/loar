@@ -3,7 +3,7 @@
  *
  * These are the `loar_`-prefixed keys you HAND TO an external agent (e.g. a
  * Hermes agent, the MCP server, a script) so it can control LOAR on your
- * behalf — create entities, generate media, mint, submit canon, etc. Each key
+ * behalf — create entities, generate media, submit canon, etc. Each key
  * is scoped to a set of permissions and a rate limit.
  *
  * This is the OPPOSITE direction of /settings/api-keys (BYOK), where you give
@@ -33,9 +33,7 @@ function AgentKeysPage() {
     return (
       <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="text-2xl font-bold">Agent API Keys</h1>
-        <p className="text-muted-foreground mt-2">
-          Connect a wallet to issue keys for your agents.
-        </p>
+        <p className="text-muted-foreground mt-2">Sign in to issue keys for your agents.</p>
       </div>
     );
   }

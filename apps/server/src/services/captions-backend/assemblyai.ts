@@ -108,8 +108,26 @@ function buildAssemblyAIBackend(modelId: string, speechModel: string): CaptionBa
     modelId,
     provider: 'assemblyai',
     async transcribe(input: CaptionBackendInput): Promise<CaptionBackendResult> {
+      let audioUrl = input.audioUrl;
+      if (input.audio) {
+        const upload = await fetch(`${AAI_BASE}/upload`, {
+          method: 'POST',
+          headers: { Authorization: input.apiKey, 'Content-Type': 'application/octet-stream' },
+          body: new Uint8Array(input.audio.data),
+          signal: AbortSignal.timeout(30_000),
+        }).catch(() => null);
+        if (!upload?.ok) {
+          return {
+            status: 'failed',
+            hasWordTimings: false,
+            hasSpeakers: false,
+            error: `AssemblyAI upload failed (${upload?.status ?? 'network error'})`,
+          };
+        }
+        audioUrl = ((await upload.json()) as { upload_url: string }).upload_url;
+      }
       const body: Record<string, unknown> = {
-        audio_url: input.audioUrl,
+        audio_url: audioUrl,
         speech_model: speechModel,
         punctuate: true,
         format_text: true,
@@ -152,7 +170,7 @@ function buildAssemblyAIBackend(modelId: string, speechModel: string): CaptionBa
       const created = (await create.json()) as AAITranscript;
 
       for (let i = 0; i < POLL_MAX_ATTEMPTS; i++) {
-        await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+        await new Promise((r) => setTimeout(r, input.audio ? 500 : POLL_INTERVAL_MS));
         const pollRes = await fetch(`${AAI_BASE}/transcript/${created.id}`, {
           headers: { Authorization: input.apiKey },
           signal: AbortSignal.timeout(15_000),

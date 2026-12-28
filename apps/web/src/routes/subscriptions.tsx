@@ -40,7 +40,7 @@ const TIER_ICONS: Record<string, React.ReactNode> = {
 
 /**
  * LOAR platform plan (Starter/Plus/Ultra/Business). Shows the current plan
- * with a billing link, or the plans on offer with a path to /pricing —
+ * or the plans on offer with a path to /pricing —
  * this page used to list only fan subscriptions to universes.
  */
 type PlanTier = {
@@ -61,64 +61,36 @@ function LoarPlanSection() {
     queryKey: ['my-subscription'],
     queryFn: () => trpcClient.platformSubscriptions.getMySubscription.query(),
   });
-  const portal = useMutation({
-    mutationFn: () =>
-      trpcClient.platformSubscriptions.createPortalSession.mutate({
-        returnUrl: `${window.location.origin}/subscriptions`,
-      }),
-    onSuccess: (data) => {
-      if (data.url) window.location.href = data.url;
-      else toast.error('Stripe did not return a billing portal URL');
-    },
-    onError: (err: Error) => toast.error(err.message || 'Could not open billing'),
-  });
-
   const list = (tiers ?? []) as PlanTier[];
-  const sub = mySub as any;
-  const status = sub?.status as string | undefined;
-  const live =
-    status === 'active' || status === 'trialing' || status === 'past_due' || status === 'unpaid';
-  const current = live ? list.find((t) => t.id === sub?.tierId) : undefined;
+  const current = mySub?.active ? list.find((t) => t.id === mySub.tierId) : undefined;
 
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold text-foreground">Your LOAR plan</h2>
       {isLoading ? (
         <div className="h-24 rounded-xl bg-muted animate-pulse" />
-      ) : live ? (
+      ) : mySub?.active ? (
         <Card className="bg-muted border-primary/40">
           <CardContent className="p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
                 <Crown className="h-4 w-4 text-primary" />
                 <span className="font-semibold text-foreground">
-                  {current?.name ?? sub?.tierName ?? sub?.tierId}
+                  {current?.name ?? mySub.tierId}
                 </span>
                 <Badge className="bg-emerald-600/80 text-emerald-100 border-transparent">
-                  {status === 'trialing' ? 'Trial' : status === 'active' ? 'Active' : 'Payment due'}
+                  Active
                 </Badge>
               </div>
               {current && (
                 <p className="text-sm text-muted-foreground mt-1">
                   {current.monthlyCredits.toLocaleString()} credits/month
-                  {sub?.cancelAtPeriodEnd ? ' · ends at period end' : ''}
                 </p>
               )}
             </div>
             <div className="flex gap-2">
-              {sub?.stripeSubscriptionId && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={portal.isPending}
-                  onClick={() => portal.mutate()}
-                >
-                  {portal.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Manage billing
-                </Button>
-              )}
               <Button size="sm" asChild>
-                <Link to="/pricing">Change plan</Link>
+                <Link to="/pricing">See plans</Link>
               </Button>
             </div>
           </CardContent>
@@ -130,7 +102,7 @@ function LoarPlanSection() {
               <div>
                 <p className="font-semibold text-foreground">You&apos;re on the free plan</p>
                 <p className="text-sm text-muted-foreground">
-                  Plans add monthly credits and remove the universe limit. Cancel anytime.
+                  Plans add monthly credits and remove the universe limit.
                 </p>
               </div>
               <Button size="sm" asChild>

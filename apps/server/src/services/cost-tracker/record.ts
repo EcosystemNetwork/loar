@@ -24,17 +24,20 @@ export type CostProvider =
   | 'pinata'
   | 'lighthouse'
   | 'firebase_storage'
-  | 'stripe_fee'
+  | 'card_fee'
   | 'unstoppable_domains'
   | 'groq'
   | 'zai'
   | 'assemblyai'
   | 'deepgram'
+  | 'cartesia'
   | 'tripo'
   | 'minimax'
   | 'pollo'
   | 'hume'
   | 'sambanova'
+  | 'nebius'
+  | 'nimble'
   | 'other';
 
 export type CostKind =

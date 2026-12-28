@@ -122,7 +122,15 @@ export function recordCreditsTx(
 }
 
 export function recordAuthEvent(
-  kind: 'nonce' | 'verify' | 'refresh' | 'circle_register' | 'circle_verify' | 'circle_social',
+  kind:
+    | 'refresh'
+    | 'email_start'
+    | 'email_verify'
+    | 'phone_signup'
+    | 'phone_login'
+    | 'phone_reset'
+    | 'google'
+    | 'mcp_consent',
   status: 'success' | 'failure'
 ): void {
   authEventsTotal.labels(kind, status).inc();

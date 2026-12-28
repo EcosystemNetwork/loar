@@ -5,10 +5,13 @@ vi.mock('../lib/byok', () => ({
 }));
 
 import { resolveProviderKey } from '../lib/byok';
+import { runInPaidScope } from './credits';
 import {
+  assertPaidFor,
   quoteVoiceSttCredits,
   quoteVoiceTtsCredits,
   resolveVoiceRoute,
+  synthesizeWithRoute,
   ttsCreditSavingsPer1k,
 } from './voice-provider';
 
@@ -41,6 +44,7 @@ describe('voice credit routing', () => {
 describe('resolveVoiceRoute', () => {
   it('defaults to Deepgram Standard when the platform key is set', async () => {
     resolveMock.mockResolvedValue(undefined);
+    process.env.CREDITS_ENABLED = 'true';
     process.env.DEEPGRAM_API_KEY = 'dg-platform';
     const route = await resolveVoiceRoute('user-1', 'standard');
     expect(route.provider).toBe('deepgram');
@@ -53,6 +57,7 @@ describe('resolveVoiceRoute', () => {
     resolveMock.mockImplementation(async (_uid, provider) =>
       provider === 'elevenlabs' ? 'el-byok' : undefined
     );
+    process.env.CREDITS_ENABLED = 'true';
     process.env.DEEPGRAM_API_KEY = 'dg-platform';
     const route = await resolveVoiceRoute('user-1', 'pro');
     expect(route.provider).toBe('elevenlabs');
@@ -77,6 +82,7 @@ describe('resolveVoiceRoute', () => {
 
   it('falls back to Deepgram when Pro Voice has no ElevenLabs key', async () => {
     resolveMock.mockResolvedValue(undefined);
+    process.env.CREDITS_ENABLED = 'true';
     process.env.DEEPGRAM_API_KEY = 'dg-platform';
     const route = await resolveVoiceRoute('user-1', 'pro');
     expect(route.provider).toBe('deepgram');
@@ -88,5 +94,34 @@ describe('resolveVoiceRoute', () => {
     delete process.env.DEEPGRAM_SERVER_API_KEY;
     resolveMock.mockResolvedValue(undefined);
     await expect(resolveVoiceRoute('user-1', 'standard')).rejects.toThrow(/No voice provider/);
+  });
+
+  it('never offers the platform key while credits are off', async () => {
+    resolveMock.mockResolvedValue(undefined);
+    process.env.CREDITS_ENABLED = 'false';
+    process.env.DEEPGRAM_API_KEY = 'dg-platform';
+    await expect(resolveVoiceRoute('user-1', 'standard')).rejects.toThrow(/No voice provider/);
+  });
+});
+
+describe('platform key spend', () => {
+  it('refuses unpaid work, allows paid or BYOK work', async () => {
+    expect(() => assertPaidFor(false)).toThrow(/needs credits/);
+    expect(() => assertPaidFor(true)).not.toThrow();
+    await runInPaidScope({ userId: 'user-1', reservationId: 'r1' }, async () => {
+      expect(() => assertPaidFor(false)).not.toThrow();
+    });
+  });
+
+  it('will not synthesize on the platform key outside a reservation', async () => {
+    const route = {
+      tier: 'standard' as const,
+      provider: 'deepgram' as const,
+      modelId: 'aura-2-deepgram',
+      apiKey: 'dg-platform',
+      byok: false,
+      fallback: false,
+    };
+    await expect(synthesizeWithRoute({ route, text: 'hi' })).rejects.toThrow(/needs credits/);
   });
 });

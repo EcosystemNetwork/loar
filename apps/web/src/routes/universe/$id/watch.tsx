@@ -2,29 +2,20 @@
  * Universe Watch Page — Public consumer title page.
  *
  * Netflix-style: hero art + synopsis + episode rail + character grid +
- * token link. The producer/editor canvas lives at /universe/$id; this
+ * wiki link. The producer/editor canvas lives at /universe/$id; this
  * route is the front-door for viewers and fans.
  */
 
 import { createFileRoute, Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { UniverseUnavailable } from '@/components/UniverseUnavailable';
 import { useMemo, useRef, useEffect, useState } from 'react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { trpcClient } from '@/utils/trpc';
 import { normalizeUniverseId } from '@/lib/utils';
 import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 import { SmartImage } from '@/components/SmartImage';
-import {
-  ponderGql,
-  ponderQueryDefaults,
-  type Node as PonderNode,
-  type NodeContent as PonderNodeContent,
-  type Token as PonderToken,
-  type Universe as PonderUniverse,
-} from '@/utils/ponder-api';
 import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
 import { UniverseProfileEditor } from '@/components/UniverseProfileEditor';
 import { universeShareUrl } from '@/lib/share-url';
@@ -41,13 +32,11 @@ import {
   Wand2,
   Film,
   Users,
-  Coins,
   BookOpen,
   Share2,
   Info,
   Pencil,
   Loader2,
-  RefreshCw,
   CheckCircle2,
 } from 'lucide-react';
 
@@ -72,51 +61,7 @@ function WatchPage() {
     retry: false,
   });
 
-  // Fun-mode universes have no Universe.sol contract — their address field is
-  // a synthetic placeholder (not a deployed EVM address), so Ponder has no
-  // events for them. Read offChainNodes from Firestore instead. Default to
-  // on-chain (matches server-side default `universeType: monetized`).
-  const isOnChain = (universe as any)?.universeType !== 'fun';
-
-  // Ponder enrichment (nodes, token) — on-chain universes only.
-  const { data: ponderUniverse } = useQuery({
-    queryKey: ['universe', 'watch', 'ponder', idLower],
-    queryFn: () =>
-      ponderGql<{ universe: PonderUniverse | null }>(`{
-        universe(id: "${idLower}") {
-          id nodeCount tokenAddress governorAddress name description imageURL
-        }
-      }`).then((d) => d.universe),
-    ...ponderQueryDefaults,
-    enabled: isOnChain,
-  });
-
-  const { data: nodes } = useQuery({
-    queryKey: ['universe', 'watch', 'nodes', idLower],
-    queryFn: () =>
-      ponderGql<{ nodes: { items: PonderNode[] } }>(`{
-        nodes(where: { universeAddress: "${idLower}" }, orderBy: "createdAt", orderDirection: "desc", limit: 50) {
-          items { id universeAddress nodeId previousNodeId creator createdAt }
-        }
-      }`).then((d) => d.nodes.items),
-    ...ponderQueryDefaults,
-    enabled: isOnChain,
-  });
-
-  const { data: nodeContents } = useQuery({
-    queryKey: ['universe', 'watch', 'node-contents', idLower],
-    queryFn: () =>
-      ponderGql<{ nodeContents: { items: PonderNodeContent[] } }>(`{
-        nodeContents(limit: 1000) {
-          items { id videoLink plot }
-        }
-      }`).then((d) => d.nodeContents.items),
-    ...ponderQueryDefaults,
-    enabled: isOnChain,
-  });
-
-  // Off-chain timeline (fun-mode universes). Mirrors createNode shape but
-  // lives in Firestore, so the rail can render without a deployed contract.
+  // Timeline clips, for the ones no episode includes yet.
   const { data: offChainNodes } = useQuery({
     queryKey: ['universe', 'watch', 'off-chain-nodes', idLower],
     queryFn: () =>
@@ -134,16 +79,11 @@ function WatchPage() {
         }>;
         total: number;
       }>,
-    // On-chain universes (Orange Pills and the rest of the launch set) still
-    // keep their clips in offChainNodes. Fetch them for every universe so a
-    // node the indexer never saw can still play.
     enabled: !universeLoading,
     staleTime: 15_000,
   });
 
-  // Curated Firestore episodes (titles, descriptions, canon status). Merged
-  // onto the on-chain node list below so the rail prefers editor-authored
-  // metadata when present and falls back to raw plot otherwise.
+  // Curated episodes (titles, descriptions, canon status).
   const { data: fsEpisodes, isFetched: episodesFetched } = useQuery({
     queryKey: ['universe', 'watch', 'fs-episodes', idLower],
     queryFn: () =>
@@ -166,55 +106,19 @@ function WatchPage() {
     staleTime: 15_000,
   });
 
-  const { data: token } = useQuery({
-    queryKey: ['universe', 'watch', 'token', idLower],
-    queryFn: () =>
-      ponderGql<{ tokens: { items: PonderToken[] } }>(`{
-        tokens(where: { universeAddress: "${idLower}" }, limit: 1) {
-          items { id universeAddress symbol name imageURL }
-        }
-      }`).then((d) => d.tokens.items[0] ?? null),
-    ...ponderQueryDefaults,
-  });
-
   // Admin check so managers can pivot to the editor from here
   const admin = useIsUniverseAdmin(idLower as `0x${string}`);
   const [profileEditorOpen, setProfileEditorOpen] = useState(false);
 
-  // Firestore episodes are the catalog viewers actually have. Joining them
-  // onto Ponder nodes dropped every on-chain universe whose clips were never
-  // indexed (Orange Pills, Techno Antichrist, Voidborn) and left Watch disabled.
   const episodes = useMemo(
     () =>
       buildWatchEpisodes({
         universeId: idLower,
         fsEpisodes,
-        nodes: isOnChain ? nodes : undefined,
-        nodeContents: isOnChain ? nodeContents : undefined,
         offChainNodes: offChainNodes?.nodes,
       }),
-    [isOnChain, nodes, nodeContents, offChainNodes, fsEpisodes, idLower]
+    [offChainNodes, fsEpisodes, idLower]
   );
-
-  // Nodes on-chain that have no matching Firestore episode yet — the count
-  // drives the admin Sync banner. Fun universes have no on-chain nodes to
-  // sync, so the banner is suppressed for them.
-  const unsyncedCount = useMemo(() => {
-    if (!isOnChain) return 0;
-    if (!nodes || !fsEpisodes) return 0;
-    const claimed = new Set<string>();
-    for (const ep of fsEpisodes) {
-      for (const id of ep.sourceNodeIds || []) if (id) claimed.add(String(id));
-      for (const c of ep.clips || []) if (c?.nodeId) claimed.add(String(c.nodeId));
-      if (ep.sourceNodeId) claimed.add(String(ep.sourceNodeId));
-    }
-    const contentMap = new Map<string, PonderNodeContent>();
-    (nodeContents || []).forEach((c) => contentMap.set(c.id, c));
-    return nodes.filter((n) => {
-      const c = contentMap.get(`${n.universeAddress.toLowerCase()}:${n.nodeId}`);
-      return !!c?.videoLink && !claimed.has(String(n.nodeId));
-    }).length;
-  }, [isOnChain, nodes, nodeContents, fsEpisodes]);
 
   if (universeLoading) {
     return (
@@ -228,15 +132,10 @@ function WatchPage() {
     return <UniverseUnavailable />;
   }
 
-  const title = universe.name || ponderUniverse?.name || `Universe ${idLower.slice(0, 8)}`;
-  const description = universe.description || ponderUniverse?.description || '';
-  const cover =
-    universe.image_url || universe.imageURL || ponderUniverse?.imageURL || token?.imageURL;
-  const episodeCount = Math.max(
-    fsEpisodes?.length ?? 0,
-    episodes.length,
-    ponderUniverse?.nodeCount ?? 0
-  );
+  const title = universe.name || `Universe ${idLower.slice(0, 8)}`;
+  const description = universe.description || '';
+  const cover = universe.image_url || universe.imageURL;
+  const episodeCount = Math.max(fsEpisodes?.length ?? 0, episodes.length);
   const firstEpisode = startEpisode(episodes);
   const latestEpisode = episodes[0];
 
@@ -300,11 +199,6 @@ function WatchPage() {
                   <Badge className="bg-white/10 text-white border-0 backdrop-blur-sm">
                     <Film className="h-3 w-3 mr-1" />
                     {episodeCount} episode{episodeCount === 1 ? '' : 's'}
-                  </Badge>
-                )}
-                {token?.symbol && (
-                  <Badge className="bg-primary/80 text-white border-0 backdrop-blur-sm">
-                    ${token.symbol}
                   </Badge>
                 )}
               </div>
@@ -373,26 +267,12 @@ function WatchPage() {
         </div>
       </section>
 
-      {/* ── Admin sync banner ───────────────────────── */}
-      {admin.isAdmin && !admin.isLoading && unsyncedCount > 0 && (
-        <SyncEpisodesBanner
-          universeId={idLower}
-          unsyncedCount={unsyncedCount}
-          nodes={nodes || []}
-          nodeContents={nodeContents || []}
-        />
-      )}
-
       {/* ── Episode rail ────────────────────────────── */}
       {episodes.length > 0 && <EpisodeRail universeId={idLower} episodes={episodes} />}
 
       {/* ── Secondary rows ──────────────────────────── */}
       <div className="max-w-[1440px] mx-auto px-4 md:px-12 pb-bottom-nav md:pb-20 space-y-10 md:space-y-12">
-        <QuickLinks
-          universeId={idLower}
-          tokenAddress={token?.id || universe.tokenAddress}
-          hasToken={Boolean(token?.symbol)}
-        />
+        <QuickLinks universeId={idLower} />
 
         {description && (
           <section>
@@ -697,167 +577,34 @@ function EpisodeRail({
 }
 
 /* ──────────────────────────────────────────
- * Admin-only sync banner — backfills canon episodes
- * from on-chain video nodes that have no Firestore
- * episode yet. One-click, idempotent.
+ * Quick link tiles (Characters, Wiki)
  * ────────────────────────────────────────── */
-function SyncEpisodesBanner({
-  universeId,
-  unsyncedCount,
-  nodes,
-  nodeContents,
-}: {
-  universeId: string;
-  unsyncedCount: number;
-  nodes: PonderNode[];
-  nodeContents: PonderNodeContent[];
-}) {
-  const qc = useQueryClient();
-
-  const backfill = useMutation({
-    mutationFn: async () => {
-      const contentMap = new Map<string, PonderNodeContent>();
-      nodeContents.forEach((c) => contentMap.set(c.id, c));
-
-      const payload = nodes
-        .map((n) => {
-          const c = contentMap.get(`${n.universeAddress.toLowerCase()}:${n.nodeId}`);
-          if (!c?.videoLink) return null;
-          return {
-            nodeId: String(n.nodeId),
-            videoUrl: resolveIpfsUrlPreferred(c.videoLink),
-            plot: c.plot || '',
-            creator: n.creator,
-            createdAt: n.createdAt,
-          };
-        })
-        .filter((x): x is NonNullable<typeof x> => !!x);
-
-      if (payload.length === 0) {
-        throw new Error('No video nodes with content to sync');
-      }
-
-      return trpcClient.episodes.backfillFromNodes.mutate({
-        universeId,
-        nodes: payload,
-      }) as Promise<{
-        created: number;
-        skipped: number;
-        universeType: string;
-        autoCanoned: number;
-      }>;
-    },
-    onSuccess: (res) => {
-      qc.invalidateQueries({ queryKey: ['universe', 'watch', 'fs-episodes', universeId] });
-      if (res.created > 0) {
-        const autoCanon = res.autoCanoned > 0 ? ` (${res.autoCanoned} auto-canoned)` : '';
-        toast.success(`Created ${res.created} episode${res.created === 1 ? '' : 's'}${autoCanon}`);
-      } else {
-        toast.message('All nodes are already synced');
-      }
-    },
-    onError: (err) => {
-      toast.error(err instanceof Error ? err.message : 'Sync failed');
-    },
-  });
-
-  return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-12 -mt-8 mb-2 relative z-10">
-      <div className="flex items-center justify-between gap-4 rounded-xl border border-primary/30 bg-primary/[0.08] backdrop-blur-sm px-4 py-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-primary/20 border border-primary/40 flex items-center justify-center flex-shrink-0">
-            <Film className="h-4 w-4 text-primary" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-white">
-              {unsyncedCount} on-chain video node{unsyncedCount === 1 ? '' : 's'} not yet listed as
-              episodes
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Sync to create curated episode entries viewers can browse.
-            </p>
-          </div>
-        </div>
-        <Button
-          size="sm"
-          className="rounded-full flex-shrink-0"
-          onClick={() => backfill.mutate()}
-          disabled={backfill.isPending}
-        >
-          {backfill.isPending ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4 mr-2" />
-          )}
-          {backfill.isPending ? 'Syncing…' : 'Sync episodes'}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/* ──────────────────────────────────────────
- * Quick link tiles (Characters, Token, Wiki)
- * ────────────────────────────────────────── */
-function QuickLinks({
-  universeId,
-  tokenAddress,
-  hasToken,
-}: {
-  universeId: string;
-  tokenAddress?: string;
-  hasToken: boolean;
-}) {
+function QuickLinks({ universeId }: { universeId: string }) {
+  // Both open the wiki scoped to this universe, not the global encyclopedia.
   const tiles = [
     {
-      to: '/characters/$universeId',
-      params: { universeId } as any,
-      search: undefined as any,
+      search: { universe: universeId, tab: 'character-profiles' },
       label: 'Characters',
-      subtitle: 'Cast & likeness',
+      subtitle: 'The cast',
       Icon: Users,
     },
-    hasToken && tokenAddress
-      ? {
-          to: '/tokens/$address',
-          params: { address: tokenAddress } as any,
-          search: undefined as any,
-          label: 'Token',
-          subtitle: 'Trade & hold',
-          Icon: Coins,
-        }
-      : null,
     {
-      to: '/wiki',
-      params: undefined,
-      // Scope the wiki to this universe so "Wiki" opens its lore, not the
-      // global encyclopedia.
-      search: { universe: universeId } as any,
+      search: { universe: universeId },
       label: 'Wiki',
       subtitle: 'Lore, places, events',
       Icon: BookOpen,
     },
-  ].filter(Boolean) as Array<{
-    to: string;
-    params: any;
-    search: any;
-    label: string;
-    subtitle: string;
-    Icon: React.ComponentType<{ className?: string }>;
-  }>;
-
-  if (tiles.length === 0) return null;
+  ];
 
   return (
     <section>
       <h2 className="text-xl md:text-2xl font-display font-semibold mb-4">Explore</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {tiles.map(({ to, params, search, label, subtitle, Icon }) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {tiles.map(({ search, label, subtitle, Icon }) => (
           <Link
             key={label}
-            to={to as any}
-            params={params}
-            search={search}
+            to="/wiki"
+            search={search as any}
             className="group flex items-center gap-4 p-4 rounded-xl bg-white/[0.02] border border-white/5 hover:border-primary/40 hover:bg-white/[0.04] transition-all"
           >
             <div className="w-11 h-11 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center flex-shrink-0">

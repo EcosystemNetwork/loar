@@ -1,8 +1,8 @@
 /**
- * Auth Flow Tests — Wallet connection, session guards, and redirects.
+ * Auth Flow Tests — sign-in, session guards, and redirects.
  *
  * Verifies:
- * - Login page renders wallet connect UI
+ * - Login page renders sign-in UI
  * - Protected routes redirect unauthenticated users to /login
  * - Redirect param preserves intended destination
  * - Authenticated users can access protected routes
@@ -15,7 +15,7 @@ test.describe('Login Page', () => {
   test('renders sign-in UI', async ({ page }) => {
     await page.goto('/login');
     await expect(page).toHaveURL(/\/login/);
-    // Login uses Circle email OTP — check the page rendered the sign-in flow.
+    // Sign-in uses an emailed code: check the page rendered the sign-in flow.
     await expect(page.locator('body')).toContainText(/sign in/i);
   });
 

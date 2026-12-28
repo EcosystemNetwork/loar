@@ -53,6 +53,27 @@ def client(*responses: Response, **kwargs) -> tuple:
 
 
 class ClientTests(unittest.TestCase):
+    def test_npc_calls(self):
+        loar, fake = client(ok({"reply": "Hello."}))
+        npc = loar.universe("sandbox")
+        npc.dialogue("a/b", "Hi", story_point="start")
+        npc.quests("a/b", count=2)
+        npc.scene(["a", "b"], topic="Rain")
+        npc.remember_player("a", "p/1", trust_change=5)
+        npc.forget_player("a", "p/1")
+        npc.report_quest("a", "p/1", "q/1", progress=[2])
+        self.assertEqual(
+            [(c["method"], c["url"].split("/sandbox")[1], json.loads(c["body"] or "null")) for c in fake.calls],
+            [
+                ("POST", "/characters/a%2Fb/dialogue", {"message": "Hi", "storyPoint": "start"}),
+                ("POST", "/characters/a%2Fb/quests", {"count": 2}),
+                ("POST", "/scenes", {"characterIds": ["a", "b"], "topic": "Rain"}),
+                ("PATCH", "/characters/a/players/p%2F1", {"trustChange": 5}),
+                ("DELETE", "/characters/a/players/p%2F1", None),
+                ("PATCH", "/characters/a/players/p%2F1/quests/q%2F1", {"progress": [2]}),
+            ],
+        )
+
     def test_sends_key_and_quotes_ids(self):
         loar, fake = client(ok({"level": "grant"}))
         self.assertEqual(loar.universe("0xAbC/evil").access()["level"], "grant")
@@ -102,7 +123,7 @@ class ClientTests(unittest.TestCase):
 
         loar, fake = client(ok({}, 503), max_retries=2)
         with self.assertRaises(LoarApiError):
-            loar.universe("u1").buy_license("o1", tx_hash="0x" + "ab" * 32)
+            loar.universe("u1").buy_license("o1")
         self.assertEqual(len(fake.calls), 1)
 
     def test_buy_license_drops_missing_tx(self):

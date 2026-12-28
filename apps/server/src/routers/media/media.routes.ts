@@ -28,13 +28,41 @@ import {
   reorderAttachments,
   deleteAttachment,
 } from './media.handlers';
-import { isUniverseAdmin, isUniverseCollaborator } from '../../lib/safe-admin';
+import { isUniverseAdmin, isUniverseCollaborator } from '../../lib/universe-admin';
 import { db } from '../../lib/firebase';
 import { assertAttachableMediaUrl } from '../../lib/attach-media-url';
 import { TRPCError } from '@trpc/server';
+import { canReadEntityId, canReadUniverse } from '../../lib/universe-access';
 
 const mediaCategoryEnum = z.enum(MEDIA_CATEGORIES);
 const targetTypeEnum = z.enum(ATTACHMENT_TARGET_TYPES);
+
+type Viewer = { uid: string; address?: string } | null;
+
+/** An attachment is as private as the universe or entity it hangs on. */
+async function canReadTarget(
+  target: { targetType: string; targetId: string },
+  viewer: Viewer
+): Promise<boolean> {
+  return target.targetType === 'universe'
+    ? canReadUniverse(target.targetId, viewer)
+    : canReadEntityId(target.targetId, viewer);
+}
+
+async function onlyReadableMedia<T extends { targetType: string; targetId: string }>(
+  items: T[],
+  viewer: Viewer
+): Promise<T[]> {
+  const verdicts = new Map<string, Promise<boolean>>();
+  const keep = await Promise.all(
+    items.map((item) => {
+      const key = `${item.targetType}:${item.targetId}`;
+      if (!verdicts.has(key)) verdicts.set(key, canReadTarget(item, viewer));
+      return verdicts.get(key)!;
+    })
+  );
+  return items.filter((_, i) => keep[i]);
+}
 
 export const mediaRouter = router({
   /** Attach an uploaded file (by contentHash) to a universe or entity. */
@@ -61,7 +89,7 @@ export const mediaRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       if (!ctx.user.address) {
-        throw new Error('Wallet address is required to attach media');
+        throw new Error('Sign in to attach media');
       }
       const caller = ctx.user.address.toLowerCase();
       if (input.targetType === 'universe') {
@@ -105,7 +133,7 @@ export const mediaRouter = router({
     .input(z.object({ id: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
       if (!ctx.user.address) {
-        throw new Error('Wallet address is required to detach media');
+        throw new Error('Sign in to detach media');
       }
 
       // Look up attachment to check universe admin status
@@ -144,22 +172,24 @@ export const mediaRouter = router({
         targetId: z.string().min(1),
       })
     )
-    .query(async ({ input }) => {
-      return getAttachmentsByTarget(input.targetType, input.targetId);
+    .query(async ({ input, ctx }) => {
+      return (await canReadTarget(input, ctx.user))
+        ? getAttachmentsByTarget(input.targetType, input.targetId)
+        : [];
     }),
 
   /** List all media attached by a creator address. */
   listByCreator: publicProcedure
     .input(z.object({ creator: z.string().min(1) }))
-    .query(async ({ input }) => {
-      return getAttachmentsByCreator(input.creator);
+    .query(async ({ input, ctx }) => {
+      return onlyReadableMedia(await getAttachmentsByCreator(input.creator), ctx.user);
     }),
 
   /** Get all variants of a specific attachment. */
   variants: publicProcedure
     .input(z.object({ attachmentId: z.string().min(1) }))
-    .query(async ({ input }) => {
-      return getVariants(input.attachmentId);
+    .query(async ({ input, ctx }) => {
+      return onlyReadableMedia(await getVariants(input.attachmentId), ctx.user);
     }),
 
   /** Update an attachment's label, category, variant info, or re-attach to a different target. */
@@ -181,7 +211,7 @@ export const mediaRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       if (!ctx.user.address) {
-        throw new Error('Wallet address is required to update media');
+        throw new Error('Sign in to update media');
       }
       return updateAttachment(ctx.user.address, input);
     }),
@@ -200,7 +230,7 @@ export const mediaRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       if (!ctx.user.address) {
-        throw new Error('Wallet address is required to reorder media');
+        throw new Error('Sign in to reorder media');
       }
       await reorderAttachments(ctx.user.address, input.items);
       return { ok: true };

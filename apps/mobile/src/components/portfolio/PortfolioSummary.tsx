@@ -16,7 +16,7 @@ export function PortfolioSummaryRow({ summary }: PortfolioSummaryProps) {
           value={summary.creditsBalance.toLocaleString()}
           accent="text-primary-light"
         />
-        <StatCard label="Collectibles" value={summary.totalCollectibles} accent="text-accent" />
+        <StatCard label="Universes" value={summary.universesOwned} accent="text-accent" />
       </View>
       <View className="flex-row gap-3">
         <StatCard
@@ -25,11 +25,7 @@ export function PortfolioSummaryRow({ summary }: PortfolioSummaryProps) {
           subtitle="active"
           accent="text-success"
         />
-        <StatCard
-          label="Pending Earnings"
-          value={`$${summary.pendingEarnings.toFixed(2)}`}
-          accent="text-warning"
-        />
+        <StatCard label="Drafts" value={summary.draftsCount} accent="text-warning" />
       </View>
     </View>
   );

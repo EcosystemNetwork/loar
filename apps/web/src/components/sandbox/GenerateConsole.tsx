@@ -102,7 +102,6 @@ type WorldKind =
   | 'organization';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { WalletConnectButton } from '@/components/wallet-connect-button';
-import { SUPPORTED_CHAINS, type ChainSelection, DEFAULT_CHAIN_SELECTION } from '@/configs/chains';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -126,7 +125,6 @@ import {
   ImageIcon,
   Loader2,
   Pencil,
-  Check,
   X,
   Globe,
   AlertCircle,
@@ -158,8 +156,9 @@ import {
   Globe2,
 } from 'lucide-react';
 import { ModelSelector } from '@/components/ModelSelector';
-import { VoiceModifyPanel } from '@/components/editing/VoiceModifyPanel';
 import { SpeakPromptButton } from '@/components/voice/SpeakPromptButton';
+import { DeliveryControls, type CartesiaDelivery } from '@/components/cartesia/DeliveryControls';
+import { useCartesiaFeatures } from '@/hooks/useCartesiaFeatures';
 import { VoiceTierSelector, type VoiceTier } from '@/components/voice/VoiceTierSelector';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { resolveIpfsUrl } from '@/utils/ipfs-url';
@@ -397,7 +396,7 @@ function StylePresetTile({
       title={preset.suffix}
       aria-pressed={selected}
       className={cn(
-        'group relative h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br ring-2 transition',
+        'group relative h-16 min-w-0 overflow-hidden rounded-xl bg-gradient-to-br ring-2 transition',
         preset.swatch ?? 'from-muted to-muted-foreground/30',
         selected ? 'ring-primary' : 'ring-transparent hover:ring-border'
       )}
@@ -413,7 +412,7 @@ function StylePresetTile({
           onError={() => setPreviewFailed(true)}
         />
       )}
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/80 via-black/45 to-transparent px-1.5 pb-1 pt-4 text-left text-[10px] font-medium text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/80 via-black/45 to-transparent px-1.5 pb-1 pt-4 text-left text-[10px] font-medium leading-tight text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
         {preset.label}
       </span>
     </button>
@@ -472,6 +471,15 @@ export function GenerateConsole({
       ? { url: initialImageUrl, prompt: '', mode: initialMode === 'video' ? 'animate' : 'style' }
       : null
   );
+  // Model for the attached style photo (picked by an effect or by hand). Kept
+  // apart from imageModel because photo-editing models can't run a plain
+  // prompt, so the choice must not outlive the photo. '' means Auto.
+  const [styleModel, setStyleModel] = useState<string | null>(null);
+  useEffect(() => {
+    if (!referenceImage) setStyleModel(null);
+  }, [referenceImage]);
+  const hasStyleRef = referenceImage?.mode === 'style';
+  const activeImageModel = hasStyleRef ? (styleModel ?? imageModel) : imageModel;
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [isUploadingRef, setIsUploadingRef] = useState(false);
   const [isEnhancing, setIsEnhancing] = useState(false);
@@ -505,7 +513,6 @@ export function GenerateConsole({
   const AUTO_SEND_KEY = `sandbox.autoSendTarget.${variant}`;
   const AUTO_SEND_CLASSIFICATION_KEY = 'sandbox.autoSendClassification';
   const AUTO_SEND_VISIBILITY_KEY = 'sandbox.autoSendVisibility';
-  const TARGET_CHAIN_KEY = 'sandbox.targetChain';
 
   const readLocal = (key: string, fallback: string) => {
     if (typeof window === 'undefined') return fallback;
@@ -530,45 +537,30 @@ export function GenerateConsole({
     () => readLocal(AUTO_SEND_VISIBILITY_KEY, 'unlisted') as 'public' | 'unlisted' | 'private'
   );
 
-  // Target chain — picks where generated items will eventually live (drafts get
-  // a `targetChain` stamp, propagated on promote into content/universe). Stored
-  // as a CAIP-2 ChainOption.id ("eip155:11155111" | "solana:devnet").
-  const [targetChainId, setTargetChainId] = useState<string>(() => {
-    const stored = readLocal(TARGET_CHAIN_KEY, '');
-    if (stored && SUPPORTED_CHAINS.some((c) => c.id === stored)) return stored;
-    const def = SUPPORTED_CHAINS[0]?.id;
-    return def ?? '';
-  });
-  const targetChainSelection: ChainSelection =
-    SUPPORTED_CHAINS.find((c) => c.id === targetChainId)?.selection ?? DEFAULT_CHAIN_SELECTION;
-
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(AUTO_SEND_KEY, autoSendTarget);
       window.localStorage.setItem(AUTO_SEND_CLASSIFICATION_KEY, autoSendClassification);
       window.localStorage.setItem(AUTO_SEND_VISIBILITY_KEY, autoSendVisibility);
-      window.localStorage.setItem(TARGET_CHAIN_KEY, targetChainId);
     } catch {
       // localStorage may be unavailable (SSR, private mode) — settings won't persist this turn.
     }
-  }, [autoSendTarget, autoSendClassification, autoSendVisibility, targetChainId, AUTO_SEND_KEY]);
+  }, [autoSendTarget, autoSendClassification, autoSendVisibility, AUTO_SEND_KEY]);
 
   // Refs so autoSaveDraft reads the latest values without re-building every
   // run* callback (and their long dep chains) when settings change.
   const autoSendTargetRef = React.useRef(autoSendTarget);
   const autoSendClassificationRef = React.useRef(autoSendClassification);
   const autoSendVisibilityRef = React.useRef(autoSendVisibility);
-  const targetChainIdRef = React.useRef(targetChainId);
   React.useEffect(() => {
     autoSendTargetRef.current = autoSendTarget;
     autoSendClassificationRef.current = autoSendClassification;
     autoSendVisibilityRef.current = autoSendVisibility;
-    targetChainIdRef.current = targetChainId;
-  }, [autoSendTarget, autoSendClassification, autoSendVisibility, targetChainId]);
+  }, [autoSendTarget, autoSendClassification, autoSendVisibility]);
 
   // Only list universes the caller can actually promote into — server does the
-  // creator-match + multi-sig owner check.
+  // owner and team check.
   const { data: autoSendUniversesResult } = useQuery({
     queryKey: ['sandbox-promotable-universes'],
     queryFn: () => trpcClient.sandbox.myPromotableUniverses.query(),
@@ -623,9 +615,13 @@ export function GenerateConsole({
     enabled: isAuthenticated,
     staleTime: 60 * 1000,
   });
+  const cartesiaFeatures = useCartesiaFeatures();
+  const [delivery, setDelivery] = useState<CartesiaDelivery>({});
+  // Talking scenes always speak through ElevenLabs, whatever the speech tab uses.
+  const listTier: VoiceTier = mode === 'talking' ? 'pro' : voiceTier;
   const { data: voicesList } = useQuery({
-    queryKey: ['sandbox-voices', voiceTier],
-    queryFn: () => trpcClient.voice.listVoices.query({ tier: voiceTier }),
+    queryKey: ['sandbox-voices', listTier],
+    queryFn: () => trpcClient.voice.listVoices.query({ tier: listTier }),
     enabled: isAuthenticated && (mode === 'voice' || mode === 'talking'),
     staleTime: 5 * 60 * 1000,
   });
@@ -643,6 +639,9 @@ export function GenerateConsole({
       if (!voiceId || !ids.includes(voiceId)) {
         setVoiceId(ids[0] || '');
       }
+    } else if (Array.isArray(voicesList) && voiceId) {
+      // Empty catalog: don't send a voice id left over from another provider.
+      setVoiceId('');
     }
   }, [voicesList, voiceId]);
 
@@ -689,6 +688,17 @@ export function GenerateConsole({
         characterCount: Math.max(1, prompt.length),
       }),
     enabled: mode === 'voice' && voiceMode === 'tts',
+  });
+  const { data: cartesiaCost } = useQuery({
+    queryKey: ['voice-cost', 'cartesia', prompt.length],
+    queryFn: () =>
+      trpcClient.voice.estimateCost.query({
+        type: 'tts',
+        tier: 'cartesia',
+        characterCount: Math.max(1, prompt.length),
+      }),
+    enabled: mode === 'voice' && voiceMode === 'tts' && voiceCaps?.cartesia === true,
+    staleTime: 15_000,
   });
   const { data: proCost } = useQuery({
     queryKey: ['voice-cost', 'pro', prompt.length],
@@ -931,9 +941,6 @@ export function GenerateConsole({
           thumbnailUrl: gen.thumbnailUrl,
           kind: draftKind,
           model: gen.kind === 'video' ? gen.videoModel : gen.imageModel || undefined,
-          // Stamp the user's currently-selected target chain so promote → content
-          // carries the chain forward without a second decision.
-          targetChain: targetChainIdRef.current || undefined,
         });
         updateGen(gen.id, { draftId: result.id, draftSaveError: undefined });
         queryClient.invalidateQueries({ queryKey: ['sandbox-drafts'] });
@@ -1145,6 +1152,7 @@ export function GenerateConsole({
         flavor: 'tts' | 'sfx';
         sfxDurationSec?: number;
         tier?: VoiceTier;
+        delivery?: CartesiaDelivery;
         local?: LocalVoiceState;
       }
     ) => {
@@ -1185,6 +1193,7 @@ export function GenerateConsole({
             text,
             voiceId: opts.voiceId,
             tier: opts.tier ?? 'standard',
+            ...(opts.tier === 'cartesia' && opts.delivery ? { delivery: opts.delivery } : {}),
           });
           outUrl = r?.audioUrl ?? null;
           if (!outUrl) throw new Error('TTS returned no audio (try again)');
@@ -1868,9 +1877,9 @@ export function GenerateConsole({
   );
 
   // ── Effects: one-click templates ("photo in, effect out") ─────────
-  const [activeEffectId, setActiveEffectId] = useState<string | null>(null);
-  const pendingEffectRef = useRef<EffectTemplate | null>(null);
-  const effectFileInputRef = useRef<HTMLInputElement>(null);
+  // Picking one only fills in the prompt + model. It never opens the system
+  // file dialog; adding a photo is its own button.
+  const [activeEffect, setActiveEffect] = useState<EffectTemplate | null>(null);
   const applyEffect = useCallback(
     (effect: EffectTemplate) => {
       setWorldKind(null);
@@ -1879,18 +1888,14 @@ export function GenerateConsole({
       if (effect.mode === 'video') {
         setVideoModel(videoModelFromRegistryId(effect.modelId) ?? 'seedance');
       } else {
-        setImageModel(effect.modelId);
+        setStyleModel(effect.modelId);
       }
-      setActiveEffectId(effect.id);
-      pendingEffectRef.current = effect;
+      setActiveEffect(effect);
       const refMode: ReferenceMode = effect.mode === 'video' ? 'animate' : 'style';
       if (referenceImage) {
         // Already have a photo attached — reuse it, just retarget its role.
         setReferenceImage({ ...referenceImage, mode: refMode });
         toast(`${effect.name} ready — hit Generate`, { duration: 2500 });
-      } else {
-        toast(`Pick a photo for ${effect.name}`, { duration: 2500 });
-        effectFileInputRef.current?.click();
       }
     },
     [referenceImage, setPromptFor]
@@ -1951,8 +1956,8 @@ export function GenerateConsole({
 
   const canGenerate = prompt.trim().length > 0;
   const imageCost = useImageCostEstimate({
-    imageModel,
-    styleRef: referenceImage?.mode === 'style',
+    imageModel: activeImageModel,
+    styleRef: hasStyleRef,
   });
   const videoCost = useVideoCostEstimate({
     videoModel,
@@ -2056,7 +2061,7 @@ export function GenerateConsole({
       for (let i = 0; i < slots; i++) {
         runImageGen(finalPrompt, {
           imageSize,
-          imageModel,
+          imageModel: activeImageModel,
           negativePrompt: negativePrompt.trim() || undefined,
           seed: variations > 1 && i > 0 ? null : seed,
           styleRefImageUrl: isStyleRef ? referenceImage!.url : undefined,
@@ -2092,6 +2097,8 @@ export function GenerateConsole({
         voiceId,
         flavor: voiceMode,
         sfxDurationSec: voiceMode === 'sfx' ? sfxDuration : undefined,
+        tier: voiceTier,
+        delivery: cartesiaFeatures.delivery ? delivery : undefined,
         local: localVoice,
       });
       setPrompt('');
@@ -2146,7 +2153,7 @@ export function GenerateConsole({
     stylePreset,
     referenceImage,
     imageSize,
-    imageModel,
+    activeImageModel,
     negativePrompt,
     seed,
     runImageGen,
@@ -2163,6 +2170,9 @@ export function GenerateConsole({
     ttsBlocked,
     sfxDuration,
     runVoiceGen,
+    voiceTier,
+    delivery,
+    cartesiaFeatures.delivery,
     audioDuration,
     audioGenre,
     audioOnMyGpu,
@@ -2447,7 +2457,7 @@ export function GenerateConsole({
                     )}
                 </SelectContent>
               </Select>
-              {(autoSendTarget !== '__off__' || SUPPORTED_CHAINS.length > 1) && (
+              {autoSendTarget !== '__off__' && (
                 <button
                   type="button"
                   onClick={() => setShowPublish((v) => !v)}
@@ -2457,13 +2467,11 @@ export function GenerateConsole({
                     'h-9 px-3.5',
                     showPublish && 'border-primary/40 bg-primary/10 text-foreground'
                   )}
-                  title="Rights, visibility and target chain"
+                  title="Rights and visibility"
                 >
                   <Settings2 className="h-3.5 w-3.5" />
                   <span className="capitalize">
-                    {autoSendTarget !== '__off__'
-                      ? `${autoSendClassification} · ${autoSendVisibility}`
-                      : 'Publish settings'}
+                    {autoSendClassification} · {autoSendVisibility}
                   </span>
                   <ChevronDown
                     className={cn('h-3 w-3 transition-transform', showPublish && 'rotate-180')}
@@ -2485,57 +2493,34 @@ export function GenerateConsole({
           )}
         </div>
 
-        {/* Publish settings drawer — rights + visibility for whatever's auto-sent, plus chain */}
-        {isAuthenticated && showPublish && (
-          <div className="mb-6 grid gap-4 rounded-2xl border border-border bg-card/60 p-4 sm:grid-cols-3">
-            {autoSendTarget !== '__off__' && (
-              <>
-                <Field label="Rights">
-                  <Segmented
-                    options={(['fan', 'original', 'licensed'] as const).map((c) => ({
-                      value: c,
-                      label: c,
-                    }))}
-                    value={autoSendClassification}
-                    onChange={setAutoSendClassification}
-                  />
-                  {autoSendClassification === 'licensed' && (
-                    <p className="text-[10px] leading-snug text-violet-600 dark:text-violet-500">
-                      Licensed content enters pending review before it appears publicly.
-                    </p>
-                  )}
-                </Field>
-                <Field label="Visibility">
-                  <Segmented
-                    options={(['public', 'unlisted', 'private'] as const).map((v) => ({
-                      value: v,
-                      label: v,
-                    }))}
-                    value={autoSendVisibility}
-                    onChange={(v) => setAutoSendVisibility(v as typeof autoSendVisibility)}
-                  />
-                </Field>
-              </>
-            )}
-            {SUPPORTED_CHAINS.length > 1 && (
-              <Field label="Target chain">
-                <Select value={targetChainId} onValueChange={setTargetChainId}>
-                  <SelectTrigger className="h-8 text-xs">
-                    <SelectValue placeholder="Select chain" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SUPPORTED_CHAINS.map((opt) => (
-                      <SelectItem key={opt.id} value={opt.id} className="text-xs">
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-[10px] leading-relaxed text-muted-foreground">
-                  Saved generations stamp this chain; minting lands on EVM.
+        {/* Publish settings drawer — rights + visibility for whatever's auto-sent */}
+        {isAuthenticated && showPublish && autoSendTarget !== '__off__' && (
+          <div className="mb-6 grid gap-4 rounded-2xl border border-border bg-card/60 p-4 sm:grid-cols-2">
+            <Field label="Rights">
+              <Segmented
+                options={(['fan', 'original', 'licensed'] as const).map((c) => ({
+                  value: c,
+                  label: c,
+                }))}
+                value={autoSendClassification}
+                onChange={setAutoSendClassification}
+              />
+              {autoSendClassification === 'licensed' && (
+                <p className="text-[10px] leading-snug text-violet-600 dark:text-violet-500">
+                  Licensed content enters pending review before it appears publicly.
                 </p>
-              </Field>
-            )}
+              )}
+            </Field>
+            <Field label="Visibility">
+              <Segmented
+                options={(['public', 'unlisted', 'private'] as const).map((v) => ({
+                  value: v,
+                  label: v,
+                }))}
+                value={autoSendVisibility}
+                onChange={(v) => setAutoSendVisibility(v as typeof autoSendVisibility)}
+              />
+            </Field>
           </div>
         )}
 
@@ -2853,7 +2838,7 @@ export function GenerateConsole({
                                 for (let i = 0; i < slots; i++) {
                                   runImageGen(finalPrompt, {
                                     imageSize,
-                                    imageModel,
+                                    imageModel: activeImageModel,
                                     negativePrompt: negativePrompt.trim() || undefined,
                                     // For variations we want each result distinct — only
                                     // fix the seed for the first one when N>1.
@@ -2936,21 +2921,25 @@ export function GenerateConsole({
 
                       <EffectsGallery
                         onPick={applyEffect}
-                        activeId={activeEffectId}
+                        activeId={activeEffect?.id}
                         disabled={isUploadingRef}
                       />
-                      <input
-                        ref={effectFileInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          const effect = pendingEffectRef.current;
-                          if (f) uploadAsset(f, effect?.mode === 'video' ? 'animate' : 'style');
-                          e.target.value = '';
-                        }}
-                      />
+                      {activeEffect &&
+                        activeEffect.mode === mode &&
+                        prompt === activeEffect.prompt &&
+                        !referenceImage && (
+                          <p className="-mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                            <span>{activeEffect.name} selected. It works best on a photo.</span>
+                            <button
+                              type="button"
+                              disabled={isUploadingRef}
+                              onClick={() => refFileInputRef.current?.click()}
+                              className="font-medium text-primary hover:underline disabled:opacity-50"
+                            >
+                              {isUploadingRef ? 'Uploading…' : 'Add a photo'}
+                            </button>
+                          </p>
+                        )}
 
                       {/* Settings */}
                       <div className="flex flex-wrap gap-4">
@@ -2968,10 +2957,10 @@ export function GenerateConsole({
                           <div className="min-w-[160px] flex-1">
                             <ModelSelector
                               type="image"
-                              value={imageModel}
-                              onChange={setImageModel}
+                              value={activeImageModel}
+                              onChange={hasStyleRef ? setStyleModel : setImageModel}
                               label="Image model"
-                              task="text_to_image"
+                              task={hasStyleRef ? 'image_to_image' : 'text_to_image'}
                               compact
                             />
                           </div>
@@ -3020,15 +3009,16 @@ export function GenerateConsole({
                         )}
                       </div>
 
-                      {/* Style preset strip — swatch tiles, horizontal scroll */}
+                      {/* Style presets: a wrapping grid, so no tile or selected ring is cut off */}
                       <Field label="Style">
-                        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                        <div className="grid grid-cols-4 gap-2.5 pt-0.5 sm:grid-cols-6 xl:grid-cols-9">
                           <button
                             type="button"
                             onClick={() => setStylePreset(null)}
                             title="No style suffix"
+                            aria-pressed={stylePreset === null}
                             className={cn(
-                              'relative flex h-14 w-20 shrink-0 items-center justify-center rounded-xl bg-muted/50 ring-2 transition',
+                              'relative flex h-16 min-w-0 items-center justify-center rounded-xl bg-muted/50 ring-2 transition',
                               stylePreset === null
                                 ? 'ring-primary'
                                 : 'ring-transparent hover:ring-border'
@@ -3210,8 +3200,18 @@ export function GenerateConsole({
                           proCredits={proCost?.credits}
                           deepgramAvailable={voiceCaps?.deepgram}
                           elevenLabsAvailable={voiceCaps?.elevenlabs}
+                          cartesiaCredits={cartesiaCost?.credits}
+                          cartesiaAvailable={
+                            cartesiaFeatures.voices ? voiceCaps?.cartesia : undefined
+                          }
                         />
                       )}
+                      {voiceMode === 'tts' &&
+                        !ttsLocal &&
+                        voiceTier === 'cartesia' &&
+                        cartesiaFeatures.delivery && (
+                          <DeliveryControls value={delivery} onChange={setDelivery} />
+                        )}
                       <PromptSurface
                         onSpeakTranscript={appendSpokenPrompt}
                         toolbar={
@@ -3225,8 +3225,9 @@ export function GenerateConsole({
                               {ttsLocal ? null : Array.isArray(voicesList) &&
                                 voicesList.length === 0 ? (
                                 <p className="text-[11px] text-destructive">
-                                  No voices available — set DEEPGRAM_API_KEY for Standard voice or
-                                  add an ElevenLabs key for Pro Voice.
+                                  {voiceTier === 'cartesia'
+                                    ? 'Could not load Cartesia voices — check your key in Settings → API keys.'
+                                    : 'No voices available — set DEEPGRAM_API_KEY for Standard voice or add an ElevenLabs key for Pro Voice.'}
                                 </p>
                               ) : (
                                 <Select value={voiceId} onValueChange={setVoiceId}>
@@ -3277,6 +3278,7 @@ export function GenerateConsole({
                                 flavor: voiceMode,
                                 sfxDurationSec: voiceMode === 'sfx' ? sfxDuration : undefined,
                                 tier: voiceTier,
+                                delivery: cartesiaFeatures.delivery ? delivery : undefined,
                                 local: localVoice,
                               });
                               setPrompt('');

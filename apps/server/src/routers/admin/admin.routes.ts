@@ -16,6 +16,7 @@ import {
   DEFAULT_PLATFORM_CONFIG,
   type PlatformConfig,
 } from '../../services/platformConfig';
+import { CARTESIA_FLAGS, type CartesiaConfigKey } from '../../lib/cartesia-flags';
 import { sendSlackAlert } from '../../lib/slack';
 import { adminCostRouter } from './cost.routes';
 import { adminMcpUsageRouter } from './mcpUsage.routes';
@@ -29,8 +30,14 @@ const ALERT_FIELDS = [
   'purchaseEnabled',
   'registrationEnabled',
   'monthlySpendCapEnabled',
+  'showrunnerEnabled',
 ] as const;
 type AlertField = (typeof ALERT_FIELDS)[number];
+/** Turning these off isn't an incident. */
+const NON_CRITICAL_ALERT_FIELDS = new Set<AlertField>([
+  'monthlySpendCapEnabled',
+  'showrunnerEnabled',
+]);
 
 const configCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -49,18 +56,11 @@ const docIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, 'Invalid id');
 const configPatchSchema = z.object({
   fiatMargin: z.number().min(1).max(3).optional(),
   loarMargin: z.number().min(1).max(3).optional(),
-  loarCreditBonusFraction: z.number().min(0).max(1).optional(),
-  baseCreditCostUsd: z.number().min(0.001).max(1).optional(),
-
-  universeMintFeeEth: z.number().min(0).optional(),
-  mintFeeLpFraction: z.number().min(0).max(1).optional(),
-  universeMintCredits: z.number().min(0).optional(),
 
   marketplacePlatformFeeBps: z.number().int().min(0).max(5000).optional(), // max 50%
 
   collabPlatformFeeBps: z.number().int().min(0).max(5000).optional(),
   subscriptionPlatformFeeBps: z.number().int().min(0).max(5000).optional(),
-  nftPlatformFeeBps: z.number().int().min(0).max(5000).optional(),
 
   affiliateReferrerLoar: z.number().min(0).optional(),
   affiliateNewUserLoar: z.number().min(0).optional(),
@@ -71,21 +71,29 @@ const configPatchSchema = z.object({
   purchaseEnabled: z.boolean().optional(),
   registrationEnabled: z.boolean().optional(),
 
+  // Cartesia voice features (lib/cartesia-flags.ts), all off by default.
+  ...(Object.fromEntries(
+    Object.values(CARTESIA_FLAGS).map((key) => [key, z.boolean().optional()])
+  ) as Record<CartesiaConfigKey, z.ZodOptional<z.ZodBoolean>>),
+  // Deepgram voice features — see PlatformConfig.
+  voiceDictationEnabled: z.boolean().optional(),
+  characterTalkEnabled: z.boolean().optional(),
+  draftVoicesEnabled: z.boolean().optional(),
+  sharedDeepgramKeyEnabled: z.boolean().optional(),
+  // AI showrunner on Nebius Token Factory.
+  showrunnerEnabled: z.boolean().optional(),
+
   // Per-wallet monthly spend cap (measured in credits across a rolling 30 days).
   monthlySpendCapEnabled: z.boolean().optional(),
   monthlySpendCapCredits: z.number().int().min(0).max(1_000_000).optional(),
 
-  // Every universe on the homepage, in display order: EVM addresses, Solana
-  // ids or off-chain `fun_…` ids. Empty array = homepage shows no universes.
+  // Every universe on the homepage, in display order. Empty array = homepage shows no universes.
   featuredUniverseIds: z.array(docIdSchema).max(10).optional(),
 
   // Per-page featured slots — see PlatformConfig. Empty / '' = automatic pick.
   featuredDiscoverContentIds: z.array(docIdSchema).max(6).optional(),
   featuredVideoContentIds: z.array(docIdSchema).max(12).optional(),
   featuredWikiEntityId: z.union([docIdSchema, z.literal('')]).optional(),
-  featuredTokenAddress: z
-    .union([z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'Invalid token address'), z.literal('')])
-    .optional(),
 });
 
 // ── Router ────────────────────────────────────────────────────────────────
@@ -113,6 +121,11 @@ export const adminRouter = router({
   getConfigDefaults: adminProcedure.query(async () => {
     return DEFAULT_PLATFORM_CONFIG;
   }),
+
+  /** Whether the server has a Nebius key; the showrunner switch does nothing without one. */
+  getShowrunnerStatus: adminProcedure.query(() => ({
+    configured: Boolean(process.env.NEBIUS_API_KEY),
+  })),
 
   // ── Patch individual fields ───────────────────────────────────────
 
@@ -147,7 +160,7 @@ export const adminRouter = router({
       }
     }
     if (flips.length > 0) {
-      const critical = flips.some((f) => f.to === false && f.field !== 'monthlySpendCapEnabled');
+      const critical = flips.some((f) => f.to === false && !NON_CRITICAL_ALERT_FIELDS.has(f.field));
       void sendSlackAlert({
         title: critical
           ? `Kill switch flipped OFF: ${flips.map((f) => f.field).join(', ')}`

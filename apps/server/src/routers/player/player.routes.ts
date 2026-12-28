@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
+import { readableUniverse } from '../../lib/universe-access';
 
 const sessionsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -130,6 +131,7 @@ export const playerRouter = router({
         nodeId: z.number(),
       })
     )
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       const docId = `${input.universeId}_${input.nodeId}`;
       const doc = await branchAnalyticsCol().doc(docId).get();

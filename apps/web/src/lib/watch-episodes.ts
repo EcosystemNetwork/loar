@@ -1,11 +1,9 @@
 /**
  * Episode rail for universe Watch / Profile.
  *
- * Curated Firestore episodes are the viewer-facing catalog (home "New
- * Episodes" reads the same docs). On-chain universes such as Orange Pills
- * were minted with zero Ponder nodes — their clips live in Firestore — so
- * the rail must render those episodes even when the indexer has nothing to
- * join. Standalone timeline nodes that no episode claims are still appended.
+ * Curated episodes are the viewer-facing catalog (the home page's "New
+ * Episodes" reads the same docs). Timeline clips that no episode claims are
+ * appended after them.
  */
 
 export interface WatchFsEpisode {
@@ -23,21 +21,6 @@ export interface WatchFsEpisode {
   episodeNumber?: number;
 }
 
-export interface WatchTimelineNode {
-  id: string;
-  universeAddress: string;
-  nodeId: number;
-  previousNodeId: number;
-  creator: string;
-  createdAt: number;
-}
-
-export interface WatchNodeContent {
-  id: string;
-  videoLink?: string;
-  plot?: string;
-}
-
 export interface WatchOffChainNode {
   id: string;
   nodeId: number;
@@ -48,7 +31,13 @@ export interface WatchOffChainNode {
   title?: string;
 }
 
-export interface WatchRailItem extends WatchTimelineNode {
+export interface WatchRailItem {
+  id: string;
+  universeAddress: string;
+  nodeId: number;
+  previousNodeId: number;
+  creator: string;
+  createdAt: number;
   videoLink?: string;
   plot?: string;
   thumbnailUrl?: string;
@@ -82,8 +71,6 @@ function stylePriority(item: WatchRailItem): number {
 export function buildWatchEpisodes(args: {
   universeId: string;
   fsEpisodes: WatchFsEpisode[] | undefined;
-  nodes?: WatchTimelineNode[] | undefined;
-  nodeContents?: WatchNodeContent[] | undefined;
   offChainNodes?: WatchOffChainNode[] | undefined;
 }): WatchRailItem[] {
   const claimed = new Set<string>();
@@ -111,22 +98,6 @@ export function buildWatchEpisodes(args: {
   });
 
   const standalone: WatchRailItem[] = [];
-
-  if (args.nodes) {
-    const contentMap = new Map<string, WatchNodeContent>();
-    for (const content of args.nodeContents || []) contentMap.set(content.id, content);
-    for (const node of args.nodes) {
-      if (claimed.has(String(node.nodeId))) continue;
-      const content = contentMap.get(`${node.universeAddress.toLowerCase()}:${node.nodeId}`);
-      if (!content?.videoLink && !content?.plot) continue;
-      standalone.push({
-        ...node,
-        videoLink: content?.videoLink,
-        plot: content?.plot,
-        fsClipCount: 1,
-      });
-    }
-  }
 
   for (const node of args.offChainNodes || []) {
     if (claimed.has(String(node.nodeId))) continue;

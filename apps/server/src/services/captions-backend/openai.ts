@@ -16,7 +16,7 @@
  */
 import type { CaptionSegment, CaptionWord } from '../../lib/captions-format';
 import type { CaptionBackend, CaptionBackendInput, CaptionBackendResult } from './types';
-import { safeFetch } from '../../lib/url-validator';
+import { audioFileName, openAudio } from './audio';
 import { redactSecrets } from '../../lib/redact-secrets';
 
 const OPENAI_ENDPOINT = 'https://api.openai.com/v1/audio/transcriptions';
@@ -107,9 +107,7 @@ function buildBackend(spec: OpenAIModelSpec): CaptionBackend {
       let audioBuf: ArrayBuffer;
       let mimeType: string;
       try {
-        // SSRF guard before server-side audio fetch.
-        // safeFetch: SSRF validation + IP pinning (no DNS-rebinding window).
-        const audioRes = await safeFetch(input.audioUrl, { signal: AbortSignal.timeout(120_000) });
+        const audioRes = await openAudio(input);
         if (!audioRes.ok) {
           return {
             status: 'failed',
@@ -138,7 +136,7 @@ function buildBackend(spec: OpenAIModelSpec): CaptionBackend {
       }
 
       const form = new FormData();
-      form.append('file', new Blob([audioBuf], { type: mimeType }), 'audio');
+      form.append('file', new Blob([audioBuf], { type: mimeType }), audioFileName(mimeType));
       form.append('model', spec.openaiModelId);
       if (spec.diarize) {
         // The diarize model rejects verbose_json + timestamp_granularities
@@ -146,6 +144,10 @@ function buildBackend(spec: OpenAIModelSpec): CaptionBackend {
         // on segments/words by default; no per-call flag needed.
         form.append('response_format', 'json');
         form.append('chunking_strategy', 'auto');
+        if (input.language) form.append('language', input.language);
+      } else if (input.audio) {
+        // Only the words are needed, and the gpt-4o models reject verbose_json.
+        form.append('response_format', 'json');
         if (input.language) form.append('language', input.language);
       } else {
         form.append('response_format', 'verbose_json');

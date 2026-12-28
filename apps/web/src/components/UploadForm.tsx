@@ -6,7 +6,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
-import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
+import { useWalletAuth } from '@/lib/wallet-auth';
 import { ContentLaneBadge } from '@/components/ContentLaneBadge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -125,7 +125,7 @@ export function UploadForm({
   const [documentUrl, setDocumentUrl] = useState('');
 
   // Universe + Entity linking
-  const { address } = useAccount();
+  const { address } = useWalletAuth();
   const [universeId, setUniverseId] = useState(defaultUniverseId ?? '');
   const [entityId, setEntityId] = useState(defaultEntityId ?? '');
   const [entityName, setEntityName] = useState('');
@@ -506,7 +506,7 @@ export function UploadForm({
               </p>
               <div className="space-y-1 text-xs">
                 <div className="text-green-500">+ Full monetization</div>
-                <div className="text-green-500">+ NFT, subscribe, license</div>
+                <div className="text-green-500">+ Sell, subscribe, license</div>
                 <div className="text-red-400">! Must be original IP</div>
               </div>
             </div>
@@ -537,9 +537,9 @@ export function UploadForm({
           {classification === 'fan' && (
             <div className="mt-4 p-3 rounded-lg bg-violet-500/10 border border-violet-500/20 text-xs text-violet-700 dark:text-violet-400">
               <Info className="h-3.5 w-3.5 inline mr-1.5" />
-              Non-Commercial content cannot be minted, sold, or licensed. Fan and parody use is
-              permitted as a platform policy — this is not a legal opinion. Third-party rights
-              holders may still object to specific content.
+              Non-Commercial content cannot be sold or licensed. Fan and parody use is permitted as
+              a platform policy — this is not a legal opinion. Third-party rights holders may still
+              object to specific content.
             </div>
           )}
           {classification === 'original' && (
@@ -996,7 +996,7 @@ export function UploadForm({
             <div className="space-y-2">
               <Label>Approved Uses *</Label>
               <div className="flex flex-wrap gap-2">
-                {['nft', 'subscription', 'merch', 'licensing', 'ads'].map((use) => (
+                {['subscription', 'merch', 'licensing'].map((use) => (
                   <button
                     key={use}
                     type="button"

@@ -44,7 +44,7 @@ function ZaiDiagnosticPage() {
     return (
       <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="text-2xl font-bold">Model Lab Diagnostic</h1>
-        <p className="text-muted-foreground mt-2">Connect a wallet to run the smoke harness.</p>
+        <p className="text-muted-foreground mt-2">Sign in to run the smoke harness.</p>
       </div>
     );
   }

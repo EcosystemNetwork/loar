@@ -1,5 +1,7 @@
 # PRD: LOAR Worldbuilding Studio
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 **Entity-first creation + world-encyclopedia wiki**
 Status: Draft — 2026-03-27
 

@@ -1,12 +1,12 @@
 /**
  * At-a-glance use of this universe through the API: who has access, what has
- * been submitted, what licenses and royalties have brought in, and the latest
+ * been submitted, how many licenses were given, and the latest
  * activity. Built from the same owner queries the other tabs use.
  */
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { trpc } from '@/utils/trpc';
-import { errorMessage, formatDate, formatEth, shortWallet } from './shared';
+import { errorMessage, formatDate, shortAccount } from './shared';
 
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
@@ -18,16 +18,6 @@ function Stat({ label, value, hint }: { label: string; value: string | number; h
   );
 }
 
-function sumWei(values: string[]): bigint {
-  return values.reduce((acc, v) => {
-    try {
-      return acc + BigInt(v);
-    } catch {
-      return acc;
-    }
-  }, 0n);
-}
-
 interface Activity {
   at: string;
   text: string;
@@ -37,8 +27,7 @@ export function OverviewTab({ universeId }: { universeId: string }) {
   const grants = useQuery(trpc.universeApi.listGrants.queryOptions({ universeId }));
   const submissions = useQuery(trpc.universeApi.listSubmissions.queryOptions({ universeId }));
   const licenses = useQuery(trpc.universeApi.listLicenses.queryOptions({ universeId }));
-  const royalties = useQuery(trpc.universeApi.listRoyaltyReports.queryOptions({ universeId }));
-  const all = [grants, submissions, licenses, royalties];
+  const all = [grants, submissions, licenses];
 
   if (all.some((q) => q.isLoading)) {
     return <Loader2 className="mx-auto my-12 h-6 w-6 animate-spin text-muted-foreground" />;
@@ -50,30 +39,23 @@ export function OverviewTab({ universeId }: { universeId: string }) {
   const g = grants.data ?? [];
   const s = submissions.data ?? [];
   const l = licenses.data ?? [];
-  const r = royalties.data ?? [];
   const count = <T,>(xs: T[], pred: (x: T) => boolean) => xs.filter(pred).length;
 
   const activity: Activity[] = [
     ...g
       .filter((x) => x.status === 'pending' && x.createdAt)
-      .map((x) => ({ at: x.createdAt!, text: `${shortWallet(x.grantee)} asked for access` })),
+      .map((x) => ({ at: x.createdAt!, text: `${shortAccount(x.grantee)} asked for access` })),
     ...s
       .filter((x) => x.createdAt)
       .map((x) => ({
         at: x.createdAt!,
-        text: `${shortWallet(x.submitter)} submitted “${x.title}” (${x.status})`,
+        text: `${shortAccount(x.submitter)} submitted “${x.title}” (${x.status})`,
       })),
     ...l
       .filter((x) => x.startTime)
       .map((x) => ({
         at: x.startTime!,
-        text: `${shortWallet(x.buyer)} bought a license for ${formatEth(x.pricePaid)}`,
-      })),
-    ...r
-      .filter((x) => x.createdAt)
-      .map((x) => ({
-        at: x.createdAt!,
-        text: `${shortWallet(x.licensee)} reported royalties of ${formatEth(x.amountWei)}`,
+        text: `${shortAccount(x.buyer)} took a license`,
       })),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
@@ -81,7 +63,7 @@ export function OverviewTab({ universeId }: { universeId: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Stat
           label="Developers with access"
           value={count(g, (x) => x.status === 'active')}
@@ -92,16 +74,7 @@ export function OverviewTab({ universeId }: { universeId: string }) {
           value={s.length}
           hint={`${count(s, (x) => x.status === 'approved')} approved · ${count(s, (x) => x.status === 'pending')} to review`}
         />
-        <Stat
-          label="Licenses sold"
-          value={l.length}
-          hint={formatEth(sumWei(l.map((x) => x.pricePaid)).toString())}
-        />
-        <Stat
-          label="Royalties reported"
-          value={r.length}
-          hint={formatEth(sumWei(r.map((x) => x.amountWei)).toString())}
-        />
+        <Stat label="Licenses given" value={l.length} />
       </div>
 
       <section className="space-y-2">

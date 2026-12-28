@@ -8,11 +8,11 @@ import { visualizer } from 'rollup-plugin-visualizer';
 
 /**
  * Vite plugin that fails the build if browser code imports Node.js builtins
- * or server-only packages (ponder, @ponder/*).
+ * or server-only packages.
  */
 function browserBoundaryGuard(): Plugin {
-  const BANNED = /^(node:|ponder|@ponder\/|firebase-admin|hono)/;
-  const CROSS_APP = /\/apps\/(server|indexer)\//;
+  const BANNED = /^(node:|firebase-admin|hono)/;
+  const CROSS_APP = /\/apps\/server\//;
   return {
     name: 'browser-boundary-guard',
     enforce: 'pre',
@@ -27,7 +27,7 @@ function browserBoundaryGuard(): Plugin {
         }
         if (CROSS_APP.test(source)) {
           throw new Error(
-            `[browser-boundary-guard] Browser code cannot import from apps/server or apps/indexer.\n` +
+            `[browser-boundary-guard] Browser code cannot import from apps/server.\n` +
               `  Import: "${source}"\n` +
               `  Imported from: ${importer}\n` +
               `  Use @loar/shared for shared types instead.`
@@ -122,8 +122,8 @@ export default defineConfig({
     // autoCodeSplitting splits each file-based route into its own chunk. Without
     // this every route's component + imports land in the main entry bundle,
     // which pushes the index chunk past 1.5MB gzipped. With it, marketing pages
-    // (landing, pricing) don't pay for wallet/wagmi code until the user
-    // navigates to a route that actually needs it.
+    // (landing, pricing) don't pay for the editor or 3D code until the user
+    // navigates to a route that needs it.
     tanstackRouter({ autoCodeSplitting: true }),
     react(),
     // Bundle analyzer — only when BUNDLE_ANALYZE=1 so normal builds stay fast.
@@ -154,31 +154,23 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
-      '@loar/abis/addresses': path.resolve(__dirname, '../../packages/abis/src/addresses.ts'),
-      '@loar/abis/generated': path.resolve(__dirname, '../../packages/abis/src/generated.ts'),
       '@loar/shared/trpc': path.resolve(__dirname, '../../packages/shared/src/trpc.ts'),
     },
-    dedupe: ['wagmi', 'viem', '@tanstack/react-query', 'react', 'react-dom'],
+    dedupe: ['@tanstack/react-query', 'react', 'react-dom'],
   },
   build: {
     // 'hidden': no sourceMappingURL comment; the maps are deleted after upload.
     sourcemap: uploadSourceMaps ? 'hidden' : false,
     // Initial load is ~258KB gzip (entry ~210KB + react-vendor ~48KB) after splitting
-    // MetaMask/WalletConnect and Sentry/hls.js/three.js off the boot path.
-    // Further splitting (radix, wagmi) risks dual-React-instance crashes and
-    // is deferred to a post-testnet pass. Bumping the warn limit to 1700KB
+    // Sentry/hls.js/three.js off the boot path.
+    // Further splitting (radix) risks dual-React-instance crashes. Bumping the warn limit to 1700KB
     // to silence the noisy warning on chunks we've audited.
     chunkSizeWarningLimit: 1700,
     rollupOptions: {
       output: {
         // Split large non-React deps into their own chunks to reduce initial
-        // bundle size. viem/@noble/abitype and @safe-global are deliberately NOT
-        // listed: forcing them into manual chunks made the entry statically
-        // depend on the whole 170KB viem chunk (signing crypto and all) even
-        // though it only needs createConfig/getAddress/formatUnits, and a `safe`
-        // chunk swallowed viem when `viem` was removed alone. Let Rollup split
-        // them naturally — the entry keeps only the tree-shaken pieces it uses.
-        // IMPORTANT: @radix-ui, wagmi, @tanstack/* and anything
+        // bundle size.
+        // IMPORTANT: @radix-ui, @tanstack/* and anything
         // that calls React hooks at load time must stay in the default chunk
         // with React to avoid dual-React-instance crashes (React error #310).
         manualChunks(id) {
@@ -195,14 +187,6 @@ export default defineConfig({
             return 'react-vendor';
           }
           if (id.includes('node_modules')) {
-            // Heavy crypto/wallet libs that don't import React directly.
-            if (
-              id.includes('@metamask') ||
-              id.includes('@walletconnect') ||
-              id.includes('/qrcode.react/')
-            ) {
-              return 'wallet-adapters';
-            }
             // Waveform lib — pure non-React, used only by the voice studio.
             // (hls.js is dynamically imported by useHlsVideo, so it splits on
             // its own; lumping it in here made the voice studio pay for it.)

@@ -28,7 +28,6 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { LoarIcon } from '@/components/loar-icons';
 import {
   Dialog,
   DialogContent,
@@ -97,12 +96,9 @@ interface FlowCreationPanelProps {
   negativePrompt: string;
   setNegativePrompt: (prompt: string) => void;
   handleGenerateVideo: () => void;
-  isSavingToContract: boolean;
-  contractSaved: boolean;
-  isSavingToFilecoin: boolean;
-  filecoinSaved: boolean;
-  pieceCid: string | null;
-  handleSaveToContract: () => void;
+  isSavingScene: boolean;
+  sceneSaved: boolean;
+  handleSaveScene: () => void;
   handleCreateEvent: () => void;
   previousEventVideoUrl?: string | null;
   previousEventDescription?: string | null;
@@ -159,12 +155,9 @@ export function FlowCreationPanel({
   selectedVideoDuration,
   setSelectedVideoDuration,
   handleGenerateVideo,
-  isSavingToContract,
-  contractSaved,
-  isSavingToFilecoin,
-  filecoinSaved,
-  pieceCid,
-  handleSaveToContract,
+  isSavingScene,
+  sceneSaved,
+  handleSaveScene,
   statusMessage,
   setStatusMessage,
   selectedImageCharacters: externalSelectedImageCharacters,
@@ -200,6 +193,14 @@ export function FlowCreationPanel({
   // Image source selection: 'last-frame' or 'create-frame'
   const [imageSource, setImageSource] = useState<'last-frame' | 'create-frame'>('create-frame');
 
+  // A frame can arrive from outside this panel (AI tools → "Animate as next
+  // scene"). Text mode would hide it, so switch to the mode that uses it.
+  useEffect(() => {
+    if (!generatedImageUrl || generationMode !== 'text-to-video') return;
+    setImageSource('create-frame');
+    setGenerationMode('image-to-video');
+  }, [generatedImageUrl, generationMode]);
+
   // Local state for image-to-video character selection (1-2 characters max)
   // Use external state if provided, otherwise use local state
   const [internalSelectedImageCharacters, setInternalSelectedImageCharacters] = useState<string[]>(
@@ -209,6 +210,19 @@ export function FlowCreationPanel({
     externalSelectedImageCharacters ?? internalSelectedImageCharacters;
   const setSelectedImageCharacters =
     externalSetSelectedImageCharacters ?? setInternalSelectedImageCharacters;
+
+  // Opened with characters already picked (from the canvas): they are only used
+  // when a frame is made first.
+  useEffect(() => {
+    if (
+      showVideoDialog &&
+      selectedImageCharacters.length > 0 &&
+      generationMode === 'text-to-video'
+    ) {
+      setGenerationMode('image-to-video');
+      setImageSource('create-frame');
+    }
+  }, [showVideoDialog, selectedImageCharacters.length, generationMode]);
 
   // Local state for event description (separate from videoDescription which is for prompts)
   const [eventDescription, setEventDescription] = useState('');
@@ -685,14 +699,14 @@ export function FlowCreationPanel({
 
                     // Call save after a short delay to ensure state is updated in parent
                     setTimeout(() => {
-                      handleSaveToContract();
+                      handleSaveScene();
                     }, 100);
                   }
                 }}
-                disabled={!videoTitle.trim() || !eventDescription.trim() || isSavingToContract}
+                disabled={!videoTitle.trim() || !eventDescription.trim() || isSavingScene}
                 className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700"
               >
-                {isSavingToContract ? (
+                {isSavingScene ? (
                   <>
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                     Creating...
@@ -1423,16 +1437,16 @@ export function FlowCreationPanel({
                 /* Show "Create Event" button when video is generated */
                 <Button
                   onClick={() => setShowSaveDialog(true)}
-                  disabled={isSavingToContract || contractSaved}
+                  disabled={isSavingScene || sceneSaved}
                   size="lg"
                   className="h-12 w-full bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white text-base font-semibold"
                 >
-                  {isSavingToContract ? (
+                  {isSavingScene ? (
                     <>
                       <Loader2 className="h-5 w-5 mr-2 animate-spin" />
                       Creating Event...
                     </>
-                  ) : contractSaved ? (
+                  ) : sceneSaved ? (
                     <>
                       <CheckCircle2 className="h-5 w-5 mr-2" />
                       Event Created
@@ -1444,14 +1458,6 @@ export function FlowCreationPanel({
                     </>
                   )}
                 </Button>
-              )}
-
-              {/* Success Footer */}
-              {contractSaved && filecoinSaved && pieceCid && (
-                <div className="text-xs text-center text-muted-foreground pt-2 border-t">
-                  <LoarIcon name="check" size={12} className="inline-block align-[-0.125em] mr-1" />
-                  Saved to blockchain & Filecoin • CID: {pieceCid.substring(0, 16)}...
-                </div>
               )}
             </div>
           </Card>

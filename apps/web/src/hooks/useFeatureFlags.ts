@@ -17,6 +17,16 @@ export interface FeatureFlags {
   registrationEnabled: boolean;
   /** Hybrid credits: models without your own key can be paid for in credits. */
   creditsEnabled: boolean;
+  /** "Speak" buttons on prompt and script fields. */
+  voiceDictationEnabled: boolean;
+  /** Hands-free spoken conversations with characters. */
+  characterTalkEnabled: boolean;
+  /** Cheap draft takes in Voice Studio's script editor. */
+  draftVoicesEnabled: boolean;
+  /** AI showrunner: script checks and branching stories. */
+  showrunnerEnabled: boolean;
+  /** NPCs and talking to characters: only for accounts the server lists. */
+  npcsEnabled: boolean;
 }
 
 const ALL_ENABLED: FeatureFlags = {
@@ -25,6 +35,11 @@ const ALL_ENABLED: FeatureFlags = {
   purchaseEnabled: true,
   registrationEnabled: true,
   creditsEnabled: false,
+  voiceDictationEnabled: false,
+  characterTalkEnabled: false,
+  draftVoicesEnabled: false,
+  showrunnerEnabled: false,
+  npcsEnabled: false,
 };
 
 export function useFeatureFlags(): FeatureFlags & { isLoading: boolean } {
@@ -38,12 +53,18 @@ export function useFeatureFlags(): FeatureFlags & { isLoading: boolean } {
   return {
     generationEnabled: data?.generationEnabled ?? ALL_ENABLED.generationEnabled,
     mintingEnabled: data?.mintingEnabled ?? ALL_ENABLED.mintingEnabled,
-    // Server resolves this from the admin flag and whether Stripe is configured.
-    // Do not hardcode it off here — that hides checkout even after Stripe is live.
+    // Fails closed: the server keeps this off until a payment provider is connected.
     purchaseEnabled: data?.purchaseEnabled ?? false,
     registrationEnabled: data?.registrationEnabled ?? ALL_ENABLED.registrationEnabled,
     // Fails closed: never promise credit payment until the server says it's on.
     creditsEnabled: data?.creditsEnabled ?? false,
+    // Opt-in features also fail closed.
+    voiceDictationEnabled: data?.voiceDictationEnabled ?? false,
+    characterTalkEnabled: data?.characterTalkEnabled ?? false,
+    draftVoicesEnabled: data?.draftVoicesEnabled ?? false,
+    // Fails closed: off unless an admin turned it on.
+    showrunnerEnabled: data?.showrunnerEnabled ?? false,
+    npcsEnabled: data?.npcsEnabled ?? false,
     isLoading,
   };
 }

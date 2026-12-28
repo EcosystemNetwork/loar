@@ -15,6 +15,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { TRPCError } from '@trpc/server';
 import { emitActivity, sendNotification } from '../../services/activity';
 import { trackQuests } from '../../services/quest-tracker';
+import { assertUniverseReadable, readableUniverse } from '../../lib/universe-access';
 
 // ── Firestore collections (lazy-init) ──────────────────────────────────
 const pollsCol = () => {
@@ -201,6 +202,7 @@ export const pollsRouter = router({
         cursor: z.string().optional(),
       })
     )
+    .use(readableUniverse('universeAddress'))
     .query(async ({ input }) => {
       let query = pollsCol()
         .where('universeAddress', '==', input.universeAddress)
@@ -265,6 +267,7 @@ export const pollsRouter = router({
       }
 
       const data = doc.data()!;
+      await assertUniverseReadable(data.universeAddress, ctx.user);
 
       // Check if authenticated user has voted
       let userVote = null;
@@ -391,35 +394,38 @@ export const pollsRouter = router({
     }),
 
   /** Get detailed vote breakdown for a poll */
-  getResults: publicProcedure.input(z.object({ pollId: z.string() })).query(async ({ input }) => {
-    const doc = await pollsCol().doc(input.pollId).get();
-    if (!doc.exists) {
-      throw new TRPCError({ code: 'NOT_FOUND', message: 'Poll not found' });
-    }
+  getResults: publicProcedure
+    .input(z.object({ pollId: z.string() }))
+    .query(async ({ input, ctx }) => {
+      const doc = await pollsCol().doc(input.pollId).get();
+      if (!doc.exists) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Poll not found' });
+      }
 
-    const poll = doc.data()!;
-    const totalVotes = poll.totalVotes || 0;
+      const poll = doc.data()!;
+      await assertUniverseReadable(poll.universeAddress, ctx.user);
+      const totalVotes = poll.totalVotes || 0;
 
-    const options = (poll.options as { id: string; text: string; voteCount: number }[]).map(
-      (opt) => ({
-        ...opt,
-        percentage: totalVotes > 0 ? Math.round((opt.voteCount / totalVotes) * 10000) / 100 : 0,
-      })
-    );
+      const options = (poll.options as { id: string; text: string; voteCount: number }[]).map(
+        (opt) => ({
+          ...opt,
+          percentage: totalVotes > 0 ? Math.round((opt.voteCount / totalVotes) * 10000) / 100 : 0,
+        })
+      );
 
-    return {
-      id: doc.id,
-      title: poll.title,
-      description: poll.description,
-      type: poll.type,
-      status: poll.status,
-      universeAddress: poll.universeAddress,
-      totalVotes,
-      options,
-      endsAt: poll.endsAt,
-      createdAt: poll.createdAt,
-      linkedEntityId: poll.linkedEntityId,
-      linkedContentId: poll.linkedContentId,
-    };
-  }),
+      return {
+        id: doc.id,
+        title: poll.title,
+        description: poll.description,
+        type: poll.type,
+        status: poll.status,
+        universeAddress: poll.universeAddress,
+        totalVotes,
+        options,
+        endsAt: poll.endsAt,
+        createdAt: poll.createdAt,
+        linkedEntityId: poll.linkedEntityId,
+        linkedContentId: poll.linkedContentId,
+      };
+    }),
 });

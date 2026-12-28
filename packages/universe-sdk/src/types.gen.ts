@@ -306,13 +306,13 @@ export type Offer = {
   title: string;
   description: string;
   dealType: 'LICENSE' | 'BUY';
-  /** Price in wei, as a decimal string */
+  /** Always 0: offers are free */
   priceWei: string;
   /** null = perpetual */
   durationDays: number | null;
   terms: UsageTerms;
   termsSummary: string;
-  /** Send priceWei here from your own wallet */
+  /** The universe owner's account id */
   payoutAddress: string;
   active: boolean;
   totalSales: number;
@@ -419,16 +419,323 @@ export type Upload = {
   mimeType: string;
 };
 
+export type StoryPoint = {
+  /** `start`, or the id of the episode that has just happened */
+  id: string;
+  title: string;
+};
+
+export type EntityRef = {
+  id: string;
+  name: string;
+};
+
+export type NpcStatus = {
+  character: EntityRef;
+  /** Dialogue and quests will work for you now */
+  ready: boolean;
+  blockers: Array<{
+    reason: 'NPC_UNAVAILABLE' | 'NPC_NOT_OFFERED' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED';
+    message: string;
+  }>;
+  /** The voice the universe's team picked, used by `speak` */
+  voice: {
+    modelId: string;
+    voiceId: string;
+  } | null;
+  /** What they say first, if the team wrote something */
+  greeting: string | null;
+  storyPoints: Array<StoryPoint>;
+};
+
+export type NpcReply = {
+  reply: string;
+  mood: 'neutral' | 'happy' | 'sad' | 'angry' | 'afraid' | 'surprised';
+  character: EntityRef;
+  storyPoint: StoryPoint;
+  /** One of the actions you offered, which your game should now carry out */
+  action: {
+    name: string;
+    args: Array<{
+      name: string;
+      value: string;
+    }>;
+  } | null;
+  /** What the player could say next, if you asked */
+  suggestions: Array<string>;
+  /** How much they trust this player, 0 to 100. Null without `playerId`. */
+  trust: number | null;
+  /** The quest the player has just taken, from `quests` */
+  quest: PlayerQuest | null;
+  /** The spoken reply, when you asked for it with `speak` */
+  audio: {
+    contentType: string;
+    base64: string;
+    /** With `timings`: when each word is said, in seconds from the start of the audio. Null when the voice gives none (Deepgram). */
+    timings?: Array<{
+      word: string;
+      start: number;
+      end: number;
+    }> | null;
+  } | null;
+  /** Why there is no audio. The reply is still good. */
+  audioError: string | null;
+};
+
+export type Heard = {
+  /** Empty when no words were heard */
+  text: string;
+};
+
+export type Quest = {
+  title: string;
+  summary: string;
+  /** Spoken by the giver */
+  offerLine: string;
+  /** Spoken by the giver */
+  completeLine: string;
+  reward: string;
+  objectives: Array<{
+    type: 'talk' | 'go' | 'find' | 'deliver' | 'defeat' | 'other';
+    description: string;
+    /** An entity in the manifest */
+    target: EntityRef | null;
+    count: number;
+  }>;
+  /** Canon passages the quest grows out of, verbatim */
+  canonBasis: Array<string>;
+};
+
+export type QuestList = {
+  giver: EntityRef;
+  storyPoint: StoryPoint;
+  /** May be fewer than asked for, or empty */
+  quests: Array<Quest>;
+  /** Drafts dropped because they did not hold up against canon */
+  rejected: number;
+};
+
+export type NpcLine = {
+  text: string;
+  mood: 'neutral' | 'happy' | 'sad' | 'angry' | 'afraid' | 'surprised';
+};
+
+export type BarkList = {
+  character: EntityRef;
+  storyPoint: StoryPoint;
+  /** May be fewer than asked for */
+  lines: Array<NpcLine>;
+};
+
+export type NpcScene = {
+  storyPoint: StoryPoint;
+  lines: Array<{
+    character: EntityRef;
+    text: string;
+    mood: 'neutral' | 'happy' | 'sad' | 'angry' | 'afraid' | 'surprised';
+  }>;
+};
+
+export type NpcPlayer = {
+  playerId: string;
+  /** 0 hostile, 50 neutral, 100 devoted */
+  trust: number;
+  /** What they remember, oldest first (last 30) */
+  facts: Array<string>;
+  /** How many times they have spoken to this player */
+  lines: number;
+  /** Quests taken from this character, oldest first */
+  quests: Array<PlayerQuest>;
+  updatedAt: string | null;
+};
+
+export type PlayerQuest = {
+  /** Your id for the quest */
+  id: string;
+  title: string;
+  summary: string;
+  /** For the giver to say when it is finished. May be empty. */
+  completeLine: string;
+  reward: string;
+  status: 'active' | 'done' | 'failed';
+  objectives: Array<{
+    type: 'talk' | 'go' | 'find' | 'deliver' | 'defeat' | 'other';
+    description: string;
+    target: EntityRef | null;
+    count: number;
+    /** How many of `count` so far */
+    done: number;
+  }>;
+  startedAt: string;
+  endedAt: string | null;
+};
+
+export type QuestReport = {
+  quest: PlayerQuest;
+  /** True only on the call that finished or failed the quest */
+  justEnded: boolean;
+  /** 0 hostile, 50 neutral, 100 devoted */
+  trust: number;
+};
+
 export type Error = {
   error: {
     /** tRPC error code, e.g. FORBIDDEN, NOT_FOUND, CONFLICT */
     code: string;
     /** Which rule failed, when there is a specific one. Branch on this, not on message. */
-    reason?: 'MISSING_SCOPE' | 'NO_SUBMIT_ACCESS' | 'ENTITY_NOT_FOUND' | 'URL_NOT_FETCHABLE' | 'FILE_TOO_LARGE' | 'UNSUPPORTED_FORMAT' | 'TOO_MANY_PENDING' | 'IDEMPOTENCY_KEY_REUSED' | 'METADATA_TOO_LARGE';
+    reason?: 'MISSING_SCOPE' | 'NO_SUBMIT_ACCESS' | 'ENTITY_NOT_FOUND' | 'URL_NOT_FETCHABLE' | 'FILE_TOO_LARGE' | 'UNSUPPORTED_FORMAT' | 'TOO_MANY_PENDING' | 'IDEMPOTENCY_KEY_REUSED' | 'METADATA_TOO_LARGE' | 'NPC_UNAVAILABLE' | 'NPC_NOT_OFFERED' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED' | 'QUEST_NOT_FOUND' | 'TOO_MANY_QUESTS';
     message: string;
     /** Validation problems, if any */
     issues?: Array<unknown>;
   };
+};
+
+/** Body of POST /v1/universes/{id}/characters/{characterId}/dialogue. */
+export type NpcDialogueInput = {
+  /** From GET /story-points. The character knows nothing later. Default: the latest. */
+  storyPoint?: string;
+  /** What has happened in your game that this character knows about */
+  situation?: string;
+  /** Language to speak, such as `French` or `pt-BR`. Default: the language of the canon. */
+  language?: string;
+  /** What the player says. Leave it out to have the character speak first: the team's greeting, or one written on the spot. */
+  message?: string;
+  /** Earlier lines, oldest first. The player is `visitor`. */
+  history?: Array<{
+    who: 'visitor' | 'character';
+    text: string;
+  }>;
+  /** Also return MP3 audio. Uses your own voice provider key or your credits. */
+  speak?: boolean;
+  /** With `speak`: also return when each word is said, to move the mouth. ElevenLabs and Cartesia voices; with Cartesia the audio is then WAV. */
+  timings?: boolean;
+  /** A stock voice to speak with. Default: the one the universe's team picked. */
+  voice?: {
+    modelId: string;
+    voiceId: string;
+  };
+  /** Your own id for this player and save game, not a name or an email address. The character then remembers them and trusts them more or less over time. */
+  playerId?: string;
+  /** What the character can do in your game now. They may choose one. */
+  actions?: Array<{
+    name: string;
+    /** What it does, and when it is right */
+    description: string;
+    args?: Array<{
+      name: string;
+      description?: string;
+      /** The only values allowed, such as the items they carry */
+      options?: Array<string>;
+    }>;
+  }>;
+  /** Quests the character may hand out now. Needs `playerId`. When the player agrees to one, it is saved for them and returned as `quest`. Ones they already took are skipped. */
+  quests?: Array<{
+    /** Your own id for this quest. The same id is never given to a player twice. */
+    id: string;
+    title: string;
+    summary: string;
+    /** Returned when the quest is finished */
+    completeLine?: string;
+    reward?: string;
+    objectives: Array<{
+      type?: 'talk' | 'go' | 'find' | 'deliver' | 'defeat' | 'other';
+      description: string;
+      target?: {
+        id: string;
+        name: string;
+      } | null;
+      /** Default 1 */
+      count?: number;
+    }>;
+  }>;
+  /** Also suggest this many things the player could say next */
+  suggestions?: number;
+};
+
+/** Body of POST /v1/universes/{id}/characters/{characterId}/quests. */
+export type NpcQuestsInput = {
+  /** From GET /story-points. The character knows nothing later. Default: the latest. */
+  storyPoint?: string;
+  /** What has happened in your game that this character knows about */
+  situation?: string;
+  /** Language to speak, such as `French` or `pt-BR`. Default: the language of the canon. */
+  language?: string;
+  count?: number;
+};
+
+/** Body of POST /v1/universes/{id}/characters/{characterId}/barks. */
+export type NpcBarksInput = {
+  /** From GET /story-points. The character knows nothing later. Default: the latest. */
+  storyPoint?: string;
+  /** What has happened in your game that this character knows about */
+  situation?: string;
+  /** Language to speak, such as `French` or `pt-BR`. Default: the language of the canon. */
+  language?: string;
+  count?: number;
+};
+
+/** Body of POST /v1/universes/{id}/scenes. */
+export type NpcSceneInput = {
+  /** From GET /story-points. The character knows nothing later. Default: the latest. */
+  storyPoint?: string;
+  /** What has happened in your game that this character knows about */
+  situation?: string;
+  /** Language to speak, such as `French` or `pt-BR`. Default: the language of the canon. */
+  language?: string;
+  /** Two to four characters, in the order they speak */
+  characterIds: Array<string>;
+  /** What they talk about */
+  topic?: string;
+  /** Lines in all. Default 6. */
+  count?: number;
+};
+
+/** Body of POST /v1/universes/{id}/hear. */
+export type NpcHearInput = {
+  /** One recording, up to 1 MB: about a minute */
+  audioBase64: string;
+  /** Its type, e.g. `audio/webm` or `audio/mp4` */
+  mimeType: string;
+  /** Speech-to-text model. Default: the fastest one your keys or credits cover. */
+  modelId?: string;
+};
+
+/** Body of PATCH /v1/universes/{id}/characters/{characterId}/players/{playerId}. */
+export type NpcRememberInput = {
+  /** Short facts about the player, as the character would remember them */
+  facts?: Array<string>;
+  trustChange?: number;
+};
+
+/** Body of POST /v1/universes/{id}/characters/{characterId}/players/{playerId}/quests. */
+export type NpcStartQuestInput = {
+  quest: {
+    /** Your own id for this quest. The same id is never given to a player twice. */
+    id: string;
+    title: string;
+    summary: string;
+    /** Returned when the quest is finished */
+    completeLine?: string;
+    reward?: string;
+    objectives: Array<{
+      type?: 'talk' | 'go' | 'find' | 'deliver' | 'defeat' | 'other';
+      description: string;
+      target?: {
+        id: string;
+        name: string;
+      } | null;
+      /** Default 1 */
+      count?: number;
+    }>;
+  };
+};
+
+/** Body of PATCH /v1/universes/{id}/characters/{characterId}/players/{playerId}/quests/{questId}. */
+export type NpcReportQuestInput = {
+  /** How many of each objective are done in all, in order */
+  progress?: Array<number>;
+  /** The player failed or gave up */
+  failed?: boolean;
 };
 
 /** Body of POST /v1/universes/{id}/terms/accept. */
@@ -481,18 +788,6 @@ export type SubmitInput = {
 /** Body of POST /v1/universes/{id}/licenses. */
 export type BuyLicenseInput = {
   offerId: string;
-  txHash?: string;
-};
-
-/** Body of POST /v1/universes/{id}/royalties. */
-export type ReportRoyaltyInput = {
-  periodStart: string;
-  periodEnd: string;
-  grossRevenue: string;
-  currency: string;
-  amountWei: string;
-  txHash: string;
-  notes?: string;
 };
 
 /** Body of POST /v1/universes/{id}/webhooks. */

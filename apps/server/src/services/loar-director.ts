@@ -19,6 +19,8 @@ import { buildGenerationContext } from './wiki-context';
 import { humeService, HUME_TTS_COST_PER_1K_CHARS_USD } from './hume';
 import { getStorageManager } from './storage';
 import { assertProviderAllowed, recordProviderCost } from './cost-tracker';
+import { deductCredits, refundCredits } from '../lib/credits-ledger';
+import { creditsForProviderCost } from './credits/pricing';
 
 export type DirectorIntent = 'canon_query' | 'story_action';
 export type StoryActionKind = 'create_node' | 'branch_story' | 'update_node' | 'generate_scene';
@@ -237,6 +239,8 @@ export interface CharacterVoiceResult {
 
 /**
  * Voice a director/character response through Hume (Character Voice → HUME).
+ * Hume runs on LOAR's key, so it costs credits, refunded if it fails; without
+ * enough credits the reply is text only.
  * Best-effort: when Hume isn't configured, the admin kill-switch/cost caps
  * reject it, or the call fails, degrades to `audioUrl: null` so the caller
  * falls back to text — never blocks the response the way `canon-check`'s
@@ -245,19 +249,26 @@ export interface CharacterVoiceResult {
  * Gated on the same `assertProviderAllowed` kill-switch/cap check every
  * other paid provider dispatch goes through, and records actual spend via
  * `recordProviderCost` so it shows up in the admin cost/margin dashboards —
- * this is a server-pool key (not BYOK/user-credit-billed), so cost-tracker
- * observability is the only spend guardrail it has.
+ * on top of the credits charged here.
  */
 export async function synthesizeCharacterVoice(opts: {
   text: string;
   humeVoiceId?: string;
   humeVoiceName?: string;
   description?: string;
+  userId: string;
 }): Promise<CharacterVoiceResult> {
   if (!humeService.isConfigured()) return { audioUrl: null };
 
+  const credits = creditsForProviderCost(
+    (opts.text.length / 1000) * HUME_TTS_COST_PER_1K_CHARS_USD
+  );
+  let charged = false;
+
   try {
     await assertProviderAllowed({ provider: 'hume' });
+    await deductCredits(opts.userId, credits);
+    charged = true;
 
     const result = await humeService.textToSpeech({
       text: opts.text,
@@ -285,6 +296,11 @@ export async function synthesizeCharacterVoice(opts: {
       '[loar-director] Hume synthesis failed:',
       err instanceof Error ? err.message : err
     );
+    if (charged) {
+      await refundCredits(opts.userId, credits).catch((e) =>
+        console.error(`CRITICAL: Hume refund of ${credits} failed for ${opts.userId}:`, e)
+      );
+    }
     return { audioUrl: null };
   }
 }
@@ -337,6 +353,7 @@ export async function resolveAndSynthesizeCharacterVoice(opts: {
   text: string;
   entityId?: string;
   override?: { humeVoiceId?: string; humeVoiceName?: string; description?: string };
+  userId: string;
 }): Promise<CharacterVoiceResult> {
   let profile: EntityVoiceProfile | null = null;
   if (opts.override?.humeVoiceId || opts.override?.humeVoiceName) {
@@ -351,6 +368,7 @@ export async function resolveAndSynthesizeCharacterVoice(opts: {
     humeVoiceId: profile.humeVoiceId,
     humeVoiceName: profile.humeVoiceName,
     description: opts.override?.description ?? profile.description,
+    userId: opts.userId,
   });
 }
 

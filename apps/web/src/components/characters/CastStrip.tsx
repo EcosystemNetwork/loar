@@ -1,21 +1,23 @@
 /**
- * Cast strip — every person in the universe, docked on the editor canvas.
+ * Cast strip — the universe's characters, places, items and lore, docked on
+ * the editor canvas.
  *
- * Read-only overlay (not React Flow nodes, so it never touches scene layout,
- * selection or the on-chain node graph). Each card shows the character's art
- * and its 3D state (model / rigged), and links to the wiki page and the
- * Character Studio.
+ * Drag a card onto the canvas or a scene, or press its + button. Character
+ * cards show their 3D state (model / rigged) and open the Character Studio;
+ * the rest open their wiki page.
  */
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Box, ChevronDown, ChevronUp, PersonStanding, Bone } from 'lucide-react';
+import { Bone, Box, ChevronDown, ChevronUp, PersonStanding, Plus } from 'lucide-react';
 import { trpcClient } from '@/utils/trpc';
 import { SmartImage } from '@/components/SmartImage';
+import { setEntityDrag, toEntityDrag, type EntityDrag } from '@/lib/canvasItems';
 
 interface CastEntity {
   id: string;
   name: string;
+  description?: string;
   imageUrl?: string | null;
   metadata?: Record<string, any> | null;
 }
@@ -38,42 +40,76 @@ export function sortCast<T extends CastEntity>(list: T[]): T[] {
   });
 }
 
-export function CastStrip({ universeId }: { universeId: string }) {
+const KINDS = [
+  ['person', 'Cast'],
+  ['place', 'Places'],
+  ['thing', 'Items'],
+  ['lore', 'Lore'],
+] as const;
+
+export function CastStrip({
+  universeId,
+  onAdd,
+}: {
+  universeId: string;
+  onAdd: (entity: EntityDrag) => void;
+}) {
   const [open, setOpen] = useState(true);
+  const [kind, setKind] = useState<(typeof KINDS)[number][0]>('person');
   const { data, isLoading } = useQuery({
-    queryKey: ['entities', 'cast', universeId],
+    queryKey: ['entities', 'cast', universeId, kind],
     queryFn: () =>
-      trpcClient.entities.list.query({ universeAddress: universeId, kind: 'person', limit: 200 }),
+      trpcClient.entities.list.query({ universeAddress: universeId, kind, limit: 200 }),
     enabled: !!universeId,
     staleTime: 30_000,
   });
   const cast = sortCast(((data?.entities ?? []) as CastEntity[]).filter(Boolean));
 
-  if (!isLoading && cast.length === 0) return null;
-
   return (
     <div className="pointer-events-auto max-w-[min(56rem,calc(100vw-2rem))] rounded-xl border border-border bg-card/85 shadow-lg backdrop-blur-sm">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-2 px-3 py-1.5 text-sm font-medium text-foreground/80 hover:text-foreground"
-        aria-expanded={open}
-      >
+      <div className="flex w-full items-center gap-1 px-3 py-1.5 text-sm">
         <PersonStanding className="h-4 w-4 text-primary" />
-        Cast
+        {KINDS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={kind === id}
+            onClick={() => {
+              setKind(id);
+              setOpen(true);
+            }}
+            className={`rounded px-2 py-0.5 font-medium ${
+              kind === id
+                ? 'bg-primary/15 text-primary'
+                : 'text-foreground/70 hover:text-foreground'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
         <span className="text-xs text-muted-foreground tabular-nums">
           {isLoading ? '…' : cast.length}
+        </span>
+        <span className="ml-3 hidden text-xs text-muted-foreground md:inline">
+          Drag onto the canvas or a scene
         </span>
         <Link
           to="/studio/characters"
           search={{ universe: universeId } as never}
-          onClick={(e) => e.stopPropagation()}
-          className="ml-auto text-xs font-normal text-primary hover:underline"
+          className="ml-auto pl-3 text-xs text-primary hover:underline"
         >
           Character Studio
         </Link>
-        {open ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-      </button>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-label={open ? 'Collapse' : 'Expand'}
+          className="text-foreground/70 hover:text-foreground"
+        >
+          {open ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+        </button>
+      </div>
 
       {open && (
         <ul className="flex gap-2 overflow-x-auto px-3 pb-3">
@@ -81,15 +117,42 @@ export function CastStrip({ universeId }: { universeId: string }) {
             Array.from({ length: 6 }).map((_, i) => (
               <li key={i} className="h-36 w-24 shrink-0 animate-pulse rounded-lg bg-muted" />
             ))}
+          {!isLoading && cast.length === 0 && (
+            <li className="py-2 text-xs text-muted-foreground">
+              Nothing here yet.{' '}
+              <Link
+                to="/create/$kind"
+                params={{ kind }}
+                search={{ universe: universeId } as never}
+                className="text-primary hover:underline"
+              >
+                Create one
+              </Link>
+            </li>
+          )}
           {cast.map((e) => {
             const status = castStatus(e);
             return (
-              <li key={e.id} className="w-24 shrink-0">
+              <li key={e.id} className="relative w-24 shrink-0">
+                <button
+                  type="button"
+                  aria-label={`Add ${e.name} to the canvas`}
+                  title="Add to the canvas"
+                  onClick={() => onAdd(toEntityDrag({ ...e, kind }))}
+                  className="absolute bottom-7 right-1 z-10 rounded-full bg-primary p-1 text-primary-foreground shadow hover:opacity-90"
+                >
+                  <Plus className="h-3 w-3" />
+                </button>
                 <Link
-                  to="/studio/characters"
-                  search={{ universe: universeId, entity: e.id } as never}
+                  {...(kind === 'person'
+                    ? {
+                        to: '/studio/characters',
+                        search: { universe: universeId, entity: e.id } as never,
+                      }
+                    : { to: '/wiki/entity/$id', params: { id: e.id } as never })}
+                  onDragStart={(ev) => setEntityDrag(ev.dataTransfer, { ...e, kind })}
                   className="group block overflow-hidden rounded-lg border border-border bg-background/60 hover:border-primary/60"
-                  title={`${e.name} — open in Character Studio`}
+                  title={`${e.name}. Click to open, or drag onto the canvas`}
                 >
                   <div className="relative h-28 w-full bg-muted">
                     {e.imageUrl ? (

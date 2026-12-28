@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { router, publicProcedure } from '../../lib/trpc';
 import { searchScenes } from '../../services/vlm';
+import { canViewContentId, readableUniverse } from '../../lib/universe-access';
 
 export const vlmSearchRouter = router({
   query: publicProcedure
@@ -16,12 +17,16 @@ export const vlmSearchRouter = router({
         limit: z.number().min(1).max(100).default(20),
       })
     )
-    .query(async ({ input }) => {
+    .use(readableUniverse('universeAddress'))
+    .query(async ({ input, ctx }) => {
       const hits = await searchScenes({
         query: input.q,
         universeAddress: input.universeAddress ?? null,
-        limit: input.limit,
+        limit: 100,
       });
-      return hits;
+      const ids = [...new Set(hits.map((h) => h.contentId))];
+      const visible = await Promise.all(ids.map((id) => canViewContentId(id, ctx.user)));
+      const allowed = new Set(ids.filter((_, i) => visible[i]));
+      return hits.filter((h) => allowed.has(h.contentId)).slice(0, input.limit);
     }),
 });

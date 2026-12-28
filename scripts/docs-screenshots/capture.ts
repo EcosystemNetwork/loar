@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'apps/web/public/docs/tutorials');
 const BASE = (process.env.DOCS_BASE ?? 'https://loar.fun').replace(/\/$/, '');
-const DEMO_WALLET = '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF';
+const DEMO_ACCOUNT = '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF';
 // A public universe with released episodes, used for the watch and wiki tutorials.
 const DEMO_UNIVERSE = process.env.DOCS_UNIVERSE ?? '0x6c3ae0be32a7200f73ba59f1fe95ed9e06d15abe';
 
@@ -105,8 +105,6 @@ const SHOTS: Shot[] = [
   },
   { name: 'credits', path: '/credits', signedIn: true },
   { name: 'api-keys', path: '/settings/api-keys', signedIn: true },
-  { name: 'tokens', path: '/tokens' },
-  { name: 'tokens-launch', path: '/tokens/launch' },
   { name: 'market', path: '/market' },
   { name: 'status', path: '/status' },
 ];
@@ -118,8 +116,8 @@ async function fakeSession(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         authenticated: true,
-        address: DEMO_WALLET,
-        provider: 'siwe',
+        address: DEMO_ACCOUNT,
+        provider: 'email',
         expiresAt: Date.now() + 86_400_000,
       }),
     })
@@ -135,8 +133,7 @@ async function fakeSession(page: Page) {
     // Keys match apps/web/src/lib/wallet-auth.ts.
     localStorage.setItem('siwe-address', addr);
     localStorage.setItem('siwe-expiry', String(Date.now() + 86_400_000));
-    localStorage.setItem('auth-provider', 'siwe');
-  }, DEMO_WALLET);
+  }, DEMO_ACCOUNT);
 }
 
 async function main() {

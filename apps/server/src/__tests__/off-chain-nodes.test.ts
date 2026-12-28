@@ -8,12 +8,12 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TRPCError } from '@trpc/server';
-import { keccak256, toBytes } from 'viem';
+import { hashText } from '../lib/account-id';
 import './_real-firebase';
 
-// setup.ts stubs lib/safe-admin (every check -> false). Node creation is gated
+// setup.ts stubs lib/universe-admin (every check -> false). Node creation is gated
 // on the real collaborator check, so this suite has to use the real module.
-vi.unmock('../lib/safe-admin');
+vi.unmock('../lib/universe-admin');
 
 const ALICE = '0x1234567890abcdef1234567890abcdef12345678';
 const BOB = '0x2222222222222222222222222222222222222222';
@@ -91,8 +91,8 @@ describe('offChainNodes.create', () => {
     expect(n.children).toEqual([]);
     expect(n.title).toBe('Ep 1');
     expect(n.creator).toBe(ALICE);
-    expect(n.contentHash).toBe(keccak256(toBytes('https://example.com/v.mp4')));
-    expect(n.plotHash).toBe(keccak256(toBytes('Opening')));
+    expect(n.contentHash).toBe(hashText('https://example.com/v.mp4'));
+    expect(n.plotHash).toBe(hashText('Opening'));
     expect(n.id).toBeTruthy();
   });
 
@@ -276,11 +276,11 @@ describe('offChainNodes.update', () => {
     });
     expect(u.title).toBe('New');
     expect(u.plot).toBe('new plot');
-    expect(u.plotHash).toBe(keccak256(toBytes('new plot')));
+    expect(u.plotHash).toBe(hashText('new plot'));
     expect(u.canon).toBe(false);
     const stored = await a.get({ universeId, nodeId: 1 });
     expect(stored?.plot).toBe('new plot');
-    expect(stored?.plotHash).toBe(keccak256(toBytes('new plot')));
+    expect(stored?.plotHash).toBe(hashText('new plot'));
     expect(stored?.canon).toBe(false);
   });
 

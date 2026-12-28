@@ -3,35 +3,31 @@
  * Unit tests for the read-only session getters in lib/wallet-auth.ts —
  * localStorage-backed UI hints (the real token lives in an httpOnly cookie).
  */
+import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   getAuthEmail,
-  getAuthProvider,
-  getAuthSolanaAddress,
+  getAuthPhone,
   getSiweAddress,
   getSiweToken,
   hasSession,
+  useWalletAuth,
 } from '../wallet-auth';
 
 beforeEach(() => localStorage.clear());
 
-describe('getSiweAddress / getAuthSolanaAddress / getAuthEmail / getAuthProvider', () => {
+describe('getSiweAddress / getAuthEmail', () => {
   it('return null when unset', () => {
     expect(getSiweAddress()).toBeNull();
-    expect(getAuthSolanaAddress()).toBeNull();
     expect(getAuthEmail()).toBeNull();
-    expect(getAuthProvider()).toBeNull();
+    expect(getAuthPhone()).toBeNull();
   });
 
   it('return the stored values', () => {
     localStorage.setItem('siwe-address', '0xabc');
-    localStorage.setItem('circle-solana-address', 'SoLaNa123');
     localStorage.setItem('circle-email', 'a@b.com');
-    localStorage.setItem('auth-provider', 'circle');
     expect(getSiweAddress()).toBe('0xabc');
-    expect(getAuthSolanaAddress()).toBe('SoLaNa123');
     expect(getAuthEmail()).toBe('a@b.com');
-    expect(getAuthProvider()).toBe('circle');
   });
 });
 
@@ -69,5 +65,12 @@ describe('getSiweToken (deprecated shim)', () => {
     expect(getSiweToken()).toBe('__httpOnly__');
     localStorage.setItem('siwe-expiry', String(Date.now() - 1));
     expect(getSiweToken()).toBeNull();
+  });
+});
+
+describe('useWalletAuth', () => {
+  it('gives an undefined address when signed out, because the API rejects null', () => {
+    const { result } = renderHook(() => useWalletAuth());
+    expect(result.current.address).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Floating admin debug toolbar (toggle with Ctrl+Shift+A). Only renders for a
- * signed-in admin wallet (see isAdminAddress). Shows page performance metrics,
- * FPS, navigation and network history, storage usage, wallet/chain info, and
+ * signed-in admin account (see isAdminAddress). Shows page performance metrics,
+ * FPS, navigation and network history, storage usage and
  * model analytics. Lazy-loaded from AdminToolbarGate so normal users never
  * download it.
  */
@@ -9,8 +9,6 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useWalletAuth, getSiweAddress } from '@/lib/wallet-auth';
 import { useRouterState, useNavigate } from '@tanstack/react-router';
 import { QA_EVENTS, fireQaEvent } from '@/lib/qa-events';
-import { useChainId, useBalance } from 'wagmi';
-import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import {
@@ -18,7 +16,6 @@ import {
   Bug,
   Database,
   Globe,
-  Wallet,
   User,
   Trash2,
   RefreshCw,
@@ -177,9 +174,6 @@ export default function AdminToolbar() {
   const { address: walletAddress, isAuthenticated, signOut } = useWalletAuth();
   const routerState = useRouterState();
   const navigate = useNavigate();
-  const { address, isConnected, connector } = useAccount();
-  const chainId = useChainId();
-  const { data: balance } = useBalance({ address });
 
   const toggle = useCallback(() => setOpen((o) => !o), []);
 
@@ -475,7 +469,7 @@ export default function AdminToolbar() {
       <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-xs border-b border-border bg-card/50">
         <div className="flex items-center gap-1.5">
           <User className="h-3 w-3 text-blue-400" />
-          <span className="text-muted-foreground">Wallet:</span>
+          <span className="text-muted-foreground">Account:</span>
           <span className="font-mono">
             {walletAddress ? `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}` : 'N/A'}
           </span>
@@ -492,34 +486,6 @@ export default function AdminToolbar() {
           <Globe className="h-3 w-3 text-green-400" />
           <span className="text-muted-foreground">Route:</span>
           <span className="font-mono">{routerState.location.pathname}</span>
-        </div>
-        <span className="text-muted-foreground/50">|</span>
-        <div className="flex items-center gap-1.5">
-          <Wallet className="h-3 w-3 text-purple-400" />
-          <span className="text-muted-foreground">Wallet:</span>
-          {isConnected ? (
-            <>
-              <span className="font-mono">
-                {address?.slice(0, 6)}...{address?.slice(-4)}
-              </span>
-              <button
-                onClick={() => copyToClipboard(address ?? '', 'address')}
-                className="text-muted-foreground hover:text-foreground/80"
-              >
-                <Copy className="h-3 w-3" />
-              </button>
-              <Badge variant="outline" className="text-[10px] border-border">
-                Chain {chainId}
-              </Badge>
-              {balance && (
-                <span className="text-muted-foreground">
-                  {parseFloat(balance.formatted).toFixed(4)} {balance.symbol}
-                </span>
-              )}
-            </>
-          ) : (
-            <span className="text-muted-foreground">Not connected</span>
-          )}
         </div>
       </div>
 
@@ -538,7 +504,7 @@ export default function AdminToolbar() {
                 variant="outline"
                 className="text-[9px] border-violet-700 text-violet-400 ml-1"
               >
-                $LOAR
+                Credits
               </Badge>
             }
           />
@@ -963,19 +929,11 @@ export default function AdminToolbar() {
             <div className="ml-5 space-y-1 pb-2 text-[11px] font-mono">
               <div>
                 <span className="text-muted-foreground">address: </span>
-                <span>{walletAddress || '(not connected)'}</span>
+                <span>{walletAddress || '(signed out)'}</span>
               </div>
               <div>
                 <span className="text-muted-foreground">authenticated: </span>
                 <span>{String(isAuthenticated)}</span>
-              </div>
-              <div>
-                <span className="text-muted-foreground">chain: </span>
-                <span>{chainId}</span>
-              </div>
-              <div>
-                <span className="text-muted-foreground">connector: </span>
-                <span>{connector?.name ?? 'unknown'}</span>
               </div>
               <div className="pt-1">
                 <Button
@@ -984,7 +942,7 @@ export default function AdminToolbar() {
                   className="h-6 text-[10px] bg-muted border-border"
                   onClick={() => {
                     const addr = getSiweAddress();
-                    if (addr) copyToClipboard(addr, 'Wallet address');
+                    if (addr) copyToClipboard(addr, 'Account ID');
                     else toast.info('No session found');
                   }}
                 >
@@ -993,43 +951,6 @@ export default function AdminToolbar() {
                 </Button>
               </div>
             </div>
-          )}
-
-          {/* Wallet Details */}
-          {isConnected && (
-            <>
-              <SectionToggle
-                label="Wallet Details"
-                icon={Wallet}
-                section="wallet"
-                expanded={expandedSection}
-                onToggle={toggleSection}
-              />
-              {expandedSection === 'wallet' && (
-                <div className="ml-5 space-y-1 pb-2 text-[11px] font-mono">
-                  <div>
-                    <span className="text-muted-foreground">address: </span>
-                    <span>{address}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">connector: </span>
-                    <span>{connector?.name ?? 'unknown'}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">chainId: </span>
-                    <span>{chainId}</span>
-                  </div>
-                  {balance && (
-                    <div>
-                      <span className="text-muted-foreground">balance: </span>
-                      <span>
-                        {balance.formatted} {balance.symbol}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
           )}
 
           {/* Browser Info */}
@@ -1209,7 +1130,6 @@ export default function AdminToolbar() {
                 '/studio',
                 '/wiki',
                 '/dashboard',
-                '/tokens',
                 '/market',
                 '/gallery',
                 '/activity',
@@ -1219,7 +1139,6 @@ export default function AdminToolbar() {
                 '/subscriptions',
                 '/pricing',
                 '/sell',
-                '/faucet',
                 '/dmca',
                 '/admin/moderation',
                 '/privacy',
@@ -1378,11 +1297,9 @@ export default function AdminToolbar() {
           className="h-6 text-[10px] bg-muted border-border hover:bg-foreground/10"
           onClick={() => {
             console.log({
-              wallet: {
+              account: {
                 address: walletAddress,
                 authenticated: isAuthenticated,
-                chainId,
-                connector: connector?.name,
               },
               route: routerState.location,
               env: envVars,

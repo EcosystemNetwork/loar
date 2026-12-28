@@ -48,7 +48,7 @@ export interface ThreedModelConfig {
   providerCostUsd: number;
   fiatPriceUsd: number;
   loarPriceUsd: number;
-  /** Our internal $LOAR credits charged per generation. */
+  /** Our internal credits charged per generation. */
   creditCost: number;
   lastVerified: string;
 
