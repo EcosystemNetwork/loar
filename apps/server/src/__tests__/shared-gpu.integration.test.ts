@@ -6,7 +6,6 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import Stripe from 'stripe';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { PROJECT, HOST, queueAdd, scan } = vi.hoisted(() => {
@@ -44,12 +43,9 @@ vi.mock('../services/storage', () => ({
   }),
 }));
 
-vi.unmock('../routers/credits/stripe.routes'); // the shared setup stubs it out
-
 import { db } from '../lib/firebase';
 import { UploadBlockedError } from '../lib/upload-gate';
 import { gpuAgentRoutes } from '../routes/gpu-agent';
-import { stripeWebhookRoutes } from '../routes/stripe-webhook';
 import {
   assertPromptShareable,
   assertShareable,
@@ -439,54 +435,22 @@ describe.skipIf(!up)('shared GPUs', () => {
     vi.unstubAllEnvs();
   });
 
-  describe('card top-ups', () => {
-    const secret = 'whsec_test';
-    const send = (type: string, object: Record<string, unknown>) => {
-      const payload = JSON.stringify({ id: 'evt', object: 'event', type, data: { object } });
-      const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret });
-      return stripeWebhookRoutes.request('/webhook', {
-        method: 'POST',
-        headers: { 'stripe-signature': signature },
-        body: payload,
-      });
-    };
-    const metadata = { kind: 'gpu_topup', userId: 'alice' };
-    const paid = () =>
-      send('payment_intent.succeeded', {
-        id: 'pi_1',
-        currency: 'usd',
-        amount: 1000,
-        amount_received: 1000,
-        metadata,
-      });
-    const refunded = (cents: number) =>
-      send('charge.refunded', {
-        id: 'ch_1',
-        payment_intent: 'pi_1',
-        amount_refunded: cents,
-        metadata,
-      });
-    beforeEach(() => {
-      vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_x');
-      vi.stubEnv('STRIPE_WEBHOOK_SECRET', secret);
-    });
+  describe('top-ups', () => {
+    const paid = () => money().creditTopup('pay_1', 'alice', 1000);
 
-    it('credits once however often Stripe retries', async () => {
-      const all = await Promise.all([paid(), paid(), paid()]);
-      expect(all.some((r) => r.status === 200)).toBe(true);
-      expect((await paid()).status).toBe(200);
+    it('credits a payment once however often it is reported', async () => {
+      await Promise.allSettled([paid(), paid(), paid()]);
+      expect(await paid()).toBe(false);
       await expectBalance('alice', 10_000_000);
     });
 
     it('takes back partial refunds, then the rest on a dispute', async () => {
-      expect((await refunded(400)).status).toBe(500); // before the credit: retry later
+      expect(await money().clawbackTopup('pay_1', 400)).toBe(false); // not credited yet
       await paid();
-      await refunded(400);
-      await refunded(400);
+      await money().clawbackTopup('pay_1', 400);
+      await money().clawbackTopup('pay_1', 400);
       await expectBalance('alice', 6_000_000);
-      await refunded(700);
-      await expectBalance('alice', 3_000_000);
-      await send('charge.dispute.created', { id: 'dp_1', payment_intent: 'pi_1' });
+      await money().clawbackTopup('pay_1', null);
       await expectBalance('alice', 0);
     });
   });

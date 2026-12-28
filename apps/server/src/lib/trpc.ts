@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { initTRPC, TRPCError } from '@trpc/server';
-import { getAddress } from 'viem';
+import { checksumAccountId } from './account-id';
 import type { Context } from './context';
 import { withCostScope } from '../services/cost-tracker/scope';
 import {
@@ -14,6 +14,7 @@ import {
   acquireKeyConcurrencySlot,
   releaseKeyConcurrencySlot,
 } from './apiKeys';
+import { apiKeyMutationRefusal, markScopeMiddleware } from './api-key-guard';
 import { NoKeyAvailableError } from '../services/provider-keys';
 import { InsufficientCreditsError } from '../services/credits/types';
 
@@ -102,20 +103,27 @@ const costScopeMiddleware = t.middleware(async ({ ctx, path, next }) => {
 
 export const publicProcedure = t.procedure.use(costScopeMiddleware);
 
-export const protectedProcedure = t.procedure.use(costScopeMiddleware).use(({ ctx, next }) => {
-  if (!ctx.user) {
-    throw new TRPCError({
-      code: 'UNAUTHORIZED',
-      message: 'Authentication required',
-    });
-  }
-  return next({
-    ctx: {
-      ...ctx,
-      user: ctx.user,
-    },
+/**
+ * Signed-in callers. An API key may only call a *mutation* that also declares
+ * a scope with `requirePermission(...)`; see ./api-key-guard.ts.
+ */
+export const protectedProcedure = t.procedure
+  .use(costScopeMiddleware)
+  .use(({ ctx, next, type, path }) => {
+    if (!ctx.user) {
+      throw new TRPCError({
+        code: 'UNAUTHORIZED',
+        message: 'Authentication required',
+      });
+    }
+    let user = ctx.user;
+    if (type === 'mutation' && user.apiKeyId) {
+      const refusal = apiKeyMutationRefusal(user, path);
+      if (refusal) throw new TRPCError({ code: 'FORBIDDEN', message: refusal });
+      user = { ...user, apiKeyMutationAllowed: true };
+    }
+    return next({ ctx: { ...ctx, user } });
   });
-});
 
 /** Session cookie or bearer JWT. API keys cannot call these — they move
  *  credentials or platform funds that a limited key must not touch. */
@@ -208,8 +216,8 @@ const ADMIN_ADDRESSES: string[] = (() => {
       continue;
     }
     try {
-      // Checksum via getAddress, then lowercase for consistent comparison
-      valid.push(getAddress(addr).toLowerCase());
+      // Checksum via checksumAccountId, then lowercase for consistent comparison
+      valid.push(checksumAccountId(addr).toLowerCase());
     } catch {
       console.warn(`[trpc] Failed to checksum admin address: ${addr}`);
     }
@@ -222,7 +230,7 @@ const ADMIN_ADDRESSES: string[] = (() => {
  * Use in routes: `protectedProcedure.use(requirePermission('entities.update'))`.
  */
 export function requirePermission(permission: string) {
-  return t.middleware(({ ctx, next }) => {
+  const middleware = t.middleware(({ ctx, next }) => {
     // ctx.user is guaranteed non-null here (chained after protectedProcedure)
     const user = ctx.user as NonNullable<typeof ctx.user>;
     const perms = user.apiKeyPermissions;
@@ -236,6 +244,8 @@ export function requirePermission(permission: string) {
     }
     return next({ ctx: { ...ctx, user } });
   });
+  middleware._middlewares.forEach((fn) => markScopeMiddleware(fn));
+  return middleware;
 }
 
 /** Protected procedure that also requires admin role */
@@ -254,7 +264,7 @@ export const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
   }
   const rawAddress = ctx.user.address;
   if (!rawAddress) {
-    throw new TRPCError({ code: 'FORBIDDEN', message: 'Admin access requires a wallet address' });
+    throw new TRPCError({ code: 'FORBIDDEN', message: 'Admin access requires an account' });
   }
   if (ADMIN_ADDRESSES.length === 0) {
     throw new TRPCError({
@@ -262,14 +272,14 @@ export const adminProcedure = protectedProcedure.use(({ ctx, next }) => {
       message: 'Admin access not configured. Set ADMIN_ADDRESSES or ADMIN_WALLET env var.',
     });
   }
-  // Normalize via getAddress() for checksummed comparison consistency.
+  // Normalize via checksumAccountId() for checksummed comparison consistency.
   // Wrap in try/catch: a legacy JWT issued before the canonical sub
-  // normalization could carry a malformed address, in which case getAddress
+  // normalization could carry a malformed address, in which case checksumAccountId
   // throws — we want a clean FORBIDDEN, not an uncaught 500 that leaks the
   // pre-vs-post-check timing distinction to a probing attacker.
   let address: string;
   try {
-    address = getAddress(rawAddress).toLowerCase();
+    address = checksumAccountId(rawAddress).toLowerCase();
   } catch {
     throw new TRPCError({ code: 'FORBIDDEN', message: 'Admin access required' });
   }

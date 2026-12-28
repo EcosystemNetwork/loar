@@ -29,8 +29,12 @@ import {
   StopCircle,
   PauseCircle,
 } from 'lucide-react';
+import { SpeakPromptButton } from '@/components/voice/SpeakPromptButton';
+import { Link } from '@tanstack/react-router';
 import { trpcClient } from '@/utils/trpc';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
+import { ShowrunnerPanel } from './ShowrunnerPanel';
 import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 
 interface ScriptToEpisodeProps {
@@ -40,6 +44,16 @@ interface ScriptToEpisodeProps {
 }
 
 type ClipDuration = 5 | 10 | 15 | 20;
+
+const SHOT_CHECKS = [
+  { id: 'off', label: 'Off', shotCheck: false, maxReshoots: 0 },
+  { id: 'check', label: 'Check only', shotCheck: true, maxReshoots: 0 },
+  { id: 'fix1', label: 'Reshoot once', shotCheck: true, maxReshoots: 1 },
+  { id: 'fix2', label: 'Reshoot up to twice', shotCheck: true, maxReshoots: 2 },
+] as const;
+
+/** Server limit on scenes per episode. */
+const MAX_SCENES = 200;
 
 /** Server limit on `castMemberIds`. */
 const MAX_CAST = 5;
@@ -57,6 +71,8 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
   const [maxRetries, setMaxRetries] = useState(10);
   const [audio, setAudio] = useState(true);
   const [castMemberIds, setCastMemberIds] = useState<string[]>([]);
+  const { showrunnerEnabled } = useFeatureFlags();
+  const [shotCheckId, setShotCheckId] = useState<(typeof SHOT_CHECKS)[number]['id']>('check');
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -97,6 +113,29 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
 
   // ── Mutations ────────────────────────────────────────────────────────
 
+  const shotCheck = SHOT_CHECKS.find((c) => c.id === shotCheckId)!;
+
+  // Same inputs as `generateFromScript`, so the price shown is the price charged.
+  const quoteInput = {
+    universeId,
+    sceneCount: Math.min(sceneCount, MAX_SCENES),
+    clipDurationSec: clipDuration,
+    mode,
+    resolution: '720p',
+    qualityTarget,
+    audio,
+    hasCast: castMemberIds.length > 0,
+    maxReshoots: showrunnerEnabled ? shotCheck.maxReshoots : 0,
+  };
+  const { data: quote, isError: quoteFailed } = useQuery({
+    queryKey: ['episodes.quoteScript', quoteInput],
+    queryFn: () => trpcClient.episodes.quoteScript.query(quoteInput),
+    enabled: !jobId,
+    placeholderData: keepPreviousData,
+    meta: { silent: true },
+  });
+  const tooExpensive = quote?.payment === 'credits' && quote.balance < quote.totalCredits;
+
   const generateMutation = useMutation({
     mutationFn: async () => {
       const result = await trpcClient.episodes.generateFromScript.mutate({
@@ -112,6 +151,14 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
         maxRetries,
         audio,
         ...(stylePreset ? { stylePreset } : {}),
+        ...(showrunnerEnabled
+          ? {
+              showrunner: {
+                shotCheck: shotCheck.shotCheck,
+                maxReshoots: shotCheck.maxReshoots,
+              },
+            }
+          : {}),
         ...(castMemberIds.length > 0 ? { castMemberIds } : {}),
       });
       return result;
@@ -187,6 +234,18 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
           {!jobId ? (
             /* ── Phase 1: Input ──────────────────────────────────────── */
             <>
+              {showrunnerEnabled && (
+                <ShowrunnerPanel
+                  universeId={universeId}
+                  clipDurationSec={clipDuration}
+                  scenes={parsedScenes}
+                  onScript={(nextScript, nextTitle) => {
+                    setScript(nextScript);
+                    if (nextTitle) setTitle(nextTitle);
+                  }}
+                />
+              )}
+
               {/* Title */}
               <div>
                 <label className="text-xs font-medium text-muted-foreground mb-1 block">
@@ -216,6 +275,12 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                   className="w-full rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500/50 resize-y min-h-[120px]"
                 />
                 <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground">
+                  <SpeakPromptButton
+                    idleLabel="Speak a scene"
+                    onTranscript={(text) =>
+                      setScript((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text))
+                    }
+                  />
                   <span>
                     {isMultiScene
                       ? `${parsedScenes.length} scenes detected`
@@ -307,8 +372,8 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                     <div className="flex-1 min-w-0">
                       <div className="text-xs font-medium">Independent</div>
                       <div className="text-[10px] text-muted-foreground leading-snug mt-0.5">
-                        Scenes generated standalone. Failed scenes are refunded and skipped. Faster,
-                        no visual chain.
+                        Scenes generated standalone. Failed scenes are skipped. Faster, no visual
+                        chain.
                       </div>
                     </div>
                   </button>
@@ -374,6 +439,39 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                   </span>
                 </span>
               </label>
+
+              {/* Shot check */}
+              {showrunnerEnabled && (
+                <fieldset>
+                  <legend className="text-xs font-medium text-muted-foreground mb-1.5">
+                    Check finished shots against canon
+                  </legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SHOT_CHECKS.map(({ id, label }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={shotCheckId === id}
+                        onClick={() => setShotCheckId(id)}
+                        className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
+                          shotCheckId === id
+                            ? 'bg-violet-600 text-white'
+                            : 'bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground/80'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  {shotCheck.maxReshoots > 0 && (
+                    <p className="text-[11px] text-muted-foreground mt-1.5">
+                      Each reshoot is another paid video. At most{' '}
+                      {sceneCount * (1 + shotCheck.maxReshoots)} videos for this episode instead of{' '}
+                      {sceneCount}, before any retries.
+                    </p>
+                  )}
+                </fieldset>
+              )}
 
               {/* Cast (optional) */}
               {castMembers && castMembers.length > 0 && (
@@ -443,7 +541,46 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                     <span className="text-muted-foreground">total</span>
                   </div>
                 </div>
+                {quote && !quoteFailed && (
+                  <div className="text-sm font-medium text-foreground/80" data-testid="quote">
+                    {quote.payment === 'credits' &&
+                      `${quote.totalCredits.toLocaleString()} credits`}
+                    {quote.payment === 'own_key' && 'No LOAR credits'}
+                    {quote.payment === 'unavailable' && 'Needs a provider key'}
+                  </div>
+                )}
               </div>
+              {quoteFailed ? (
+                <p className="text-xs text-muted-foreground">
+                  The price could not be loaded. Nothing is charged until you generate.
+                </p>
+              ) : quote?.payment === 'credits' ? (
+                <p className="text-xs text-muted-foreground">
+                  You have {quote.balance.toLocaleString()} credits. Failed clips are not charged.
+                  {quote.maxCredits > quote.totalCredits &&
+                    ` Reshoots can bring it to ${quote.maxCredits.toLocaleString()} credits.`}
+                  {tooExpensive && (
+                    <>
+                      {' '}
+                      <Link to="/credits" className="text-primary underline">
+                        Get more credits
+                      </Link>{' '}
+                      or shorten the episode.
+                    </>
+                  )}
+                </p>
+              ) : quote?.payment === 'own_key' ? (
+                <p className="text-xs text-muted-foreground">
+                  This runs on your own setup. Your provider may bill you, including for retries.
+                </p>
+              ) : quote?.payment === 'unavailable' ? (
+                <p className="text-xs text-muted-foreground">
+                  <Link to="/settings/api-keys" className="text-primary underline">
+                    Add a provider key
+                  </Link>{' '}
+                  to generate this episode.
+                </p>
+              ) : null}
             </>
           ) : (
             /* ── Phase 2: Progress ─────────────────────────────────── */
@@ -495,9 +632,9 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                     </span>
                   </div>
                 ) : null}
-                {jobStatus?.creditsRefunded ? (
+                {jobStatus?.creditsUsed ? (
                   <p className="text-xs text-violet-400">
-                    {jobStatus.creditsRefunded} credits refunded for failed clips
+                    {jobStatus.creditsUsed.toLocaleString()} credits used so far
                   </p>
                 ) : null}
               </div>
@@ -628,6 +765,20 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
                                 : `Retry ${clip.retryAttempt ?? 0}/${jobStatus?.maxRetries ?? 10}`}
                           </div>
                         ) : null}
+                        {clip.shotCheck && clip.status !== 'failed' && (
+                          <div className="text-[11px] text-muted-foreground mt-0.5">
+                            {clip.shotCheck.status === 'checking' && 'Checking the shot…'}
+                            {clip.shotCheck.status === 'reshooting' &&
+                              `Reshooting: ${clip.shotCheck.problems.join('; ')}`}
+                            {clip.shotCheck.status === 'passed' &&
+                              (clip.shotCheck.reshoots > 0
+                                ? 'Matches canon after a reshoot'
+                                : 'Matches canon')}
+                            {clip.shotCheck.status === 'problems' &&
+                              `Possible problems: ${clip.shotCheck.problems.join('; ')}`}
+                            {clip.shotCheck.status === 'unavailable' && 'Shot not checked'}
+                          </div>
+                        )}
                       </div>
 
                       {/* Inline retry-now button during backoff on the active scene */}
@@ -694,7 +845,7 @@ export function ScriptToEpisode({ universeId, onClose, onComplete }: ScriptToEpi
               <Button
                 size="sm"
                 className="bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5"
-                disabled={!script.trim() || generateMutation.isPending}
+                disabled={!script.trim() || generateMutation.isPending || tooExpensive}
                 onClick={() => generateMutation.mutate()}
               >
                 {generateMutation.isPending ? (

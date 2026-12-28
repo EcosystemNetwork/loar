@@ -7,15 +7,9 @@
  * - Coming Soon page renders with message and back link
  * - Activity feed page loads
  * - Videos page loads
- * - Tokens/Launchpad page loads
  * - Market page loads
- * - Staking page loads
- * - Bounties page loads
  * - Agents page loads
  * - Sell page loads
- * - Licensing page loads
- * - Collabs page loads
- * - Ads page loads
  * - My Works page loads
  * - Docs page loads
  */
@@ -116,15 +110,9 @@ test.describe('Feature Pages Load Successfully', () => {
   const featureRoutes = [
     { path: '/activity', name: 'Activity Feed' },
     { path: '/videos', name: 'Videos' },
-    { path: '/tokens', name: 'Token Launchpad' },
     { path: '/market', name: 'Market' },
-    { path: '/staking', name: 'Staking' },
-    { path: '/bounties', name: 'Bounties' },
     { path: '/agents', name: 'Agents' },
     { path: '/sell', name: 'Sell' },
-    { path: '/licensing', name: 'Licensing' },
-    { path: '/collabs', name: 'Collabs' },
-    { path: '/ads', name: 'Ads' },
     { path: '/docs', name: 'Docs' },
   ];
 
@@ -151,48 +139,6 @@ test.describe('My Works Page', () => {
     await page.goto('/my-works');
     await page.waitForTimeout(1000);
     // May require auth or show public content
-    await expect(page.locator('body')).toBeVisible();
-  });
-});
-
-/* -------------------------------------------------------------------------- */
-/*  Token Sub-Routes                                                          */
-/* -------------------------------------------------------------------------- */
-
-test.describe('Token Detail Page', () => {
-  test('token detail page loads for an address', async ({ page }) => {
-    await page.goto('/tokens/0x1234567890abcdef1234567890abcdef12345678');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-  });
-
-  test('token creator page loads', async ({ page }) => {
-    await page.goto('/tokens/creator.0x1234567890abcdef1234567890abcdef12345678');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-  });
-
-  test('token portfolio page loads', async ({ page }) => {
-    await page.goto('/tokens/portfolio');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-  });
-});
-
-/* -------------------------------------------------------------------------- */
-/*  Bounty Sub-Routes                                                         */
-/* -------------------------------------------------------------------------- */
-
-test.describe('Bounty Detail Page', () => {
-  test('bounty detail page loads', async ({ page }) => {
-    await page.goto('/bounties/test-bounty-123');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-  });
-
-  test('my bounties page loads', async ({ page }) => {
-    await page.goto('/bounties/mine');
-    await page.waitForTimeout(1000);
     await expect(page.locator('body')).toBeVisible();
   });
 });
@@ -239,62 +185,6 @@ test.describe('Sell Routes', () => {
 
   test('sell earnings page loads', async ({ page }) => {
     await page.goto('/sell/earnings');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-  });
-});
-
-/* -------------------------------------------------------------------------- */
-/*  Licensing & Collabs Sub-Routes                                            */
-/* -------------------------------------------------------------------------- */
-
-test.describe('Licensing Routes', () => {
-  test('licensing index loads', async ({ page }) => {
-    await page.goto('/licensing');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-  });
-
-  test('new licensing page loads', async ({ page }) => {
-    await page.goto('/licensing/new');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-  });
-});
-
-test.describe('Collabs Routes', () => {
-  test('collabs index loads', async ({ page }) => {
-    await page.goto('/collabs');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-  });
-
-  test('new collab page loads', async ({ page }) => {
-    await page.goto('/collabs/new');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-  });
-});
-
-/* -------------------------------------------------------------------------- */
-/*  Ads Sub-Routes                                                            */
-/* -------------------------------------------------------------------------- */
-
-test.describe('Ads Routes', () => {
-  test('ads index loads', async ({ page }) => {
-    await page.goto('/ads');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-  });
-
-  test('new ad page loads', async ({ page }) => {
-    await page.goto('/ads/new');
-    await page.waitForTimeout(1000);
-    await expect(page.locator('body')).toBeVisible();
-  });
-
-  test('ad slot detail page loads', async ({ page }) => {
-    await page.goto('/ads/test-slot-123');
     await page.waitForTimeout(1000);
     await expect(page.locator('body')).toBeVisible();
   });

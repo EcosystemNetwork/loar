@@ -9,9 +9,11 @@
  * (~/.cache/loar-model-bench). A model with `tested: false` is not offered yet.
  */
 import { buildGraph as buildWanGraph, FAST_WORKFLOW, type JobParams } from './gpu-workflows.js';
+import type { StoryboardParams } from './gpu-blender.js';
+import type { TextParams } from './gpu-text.js';
 import type { VoiceEngine, VoiceParams } from './gpu-voice.js';
 
-export type ModelKind = 'image' | 'video' | 'music' | 'voice';
+export type ModelKind = 'image' | 'video' | 'music' | 'voice' | 'storyboard' | 'text';
 export type ModelFolder = 'diffusion_models' | 'text_encoders' | 'vae' | 'loras' | 'upscale_models';
 
 export interface ModelFile {
@@ -29,7 +31,7 @@ export interface GpuModel {
   kind: ModelKind;
   /** One line a creator sees when choosing. */
   blurb: string;
-  licence: 'apache-2.0' | 'bsd-3-clause' | 'mit';
+  licence: 'apache-2.0' | 'bsd-3-clause' | 'mit' | 'gpl-3.0';
   /** Smallest NVIDIA card it runs on at its default size. */
   minVramGb: number;
   /** Run on a capped card and checked by eye. */
@@ -38,10 +40,11 @@ export interface GpuModel {
   /** ComfyUI nodes the graph needs beyond the loaders. */
   nodes: string[];
   /**
-   * Runs outside ComfyUI in its own Python (gpu-voice.ts), so `files` and
-   * `nodes` are empty: `loar gpu voice install` fetches it. Own GPU only.
+   * Runs outside ComfyUI (gpu-voice.ts, gpu-blender.ts, gpu-text.ts), so
+   * `files` and `nodes` are empty: `loar gpu voice|blender|text install` fetches it.
+   * Own GPU only.
    */
-  engine?: VoiceEngine;
+  engine?: VoiceEngine | 'blender' | 'llama';
 }
 
 const HF = 'https://huggingface.co/Comfy-Org';
@@ -276,6 +279,34 @@ export const MODELS = [
     nodes: [],
     files: [],
   },
+  {
+    id: 'blender-storyboard',
+    label: '3D storyboards',
+    kind: 'storyboard',
+    blurb: 'Stages a scene in Blender, one panel per shot.',
+    licence: 'gpl-3.0',
+    minVramGb: 4,
+    // Not yet run on a real card. Installing it renders a test panel, and a
+    // machine reports it only after that works.
+    tested: false,
+    engine: 'blender',
+    nodes: [],
+    files: [],
+  },
+  {
+    id: 'qwen3.5-4b-q4',
+    label: 'Qwen 3.5 4B',
+    kind: 'text',
+    blurb: "Speaks as a character the way a game could on the player's own computer.",
+    licence: 'apache-2.0',
+    minVramGb: 6,
+    // Not yet run on a real card. Installing it has the model say a line, and a
+    // machine reports it only after that works.
+    tested: false,
+    engine: 'llama',
+    nodes: [],
+    files: [],
+  },
 ] as const satisfies readonly GpuModel[];
 
 export type ModelId = (typeof MODELS)[number]['id'];
@@ -287,6 +318,9 @@ export const OUTPUT = {
   video: { ext: '.mp4', mime: 'video/mp4' },
   music: { ext: '.mp3', mime: 'audio/mpeg' },
   voice: { ext: '.mp3', mime: 'audio/mpeg' },
+  /** The contact sheet. Panels go up one by one before it. */
+  storyboard: { ext: '.png', mime: 'image/png' },
+  text: { ext: '.json', mime: 'application/json' },
 } as const satisfies Record<ModelKind, { ext: string; mime: string }>;
 
 /** Older Wan ids are all video. */
@@ -339,7 +373,13 @@ export interface MusicParams {
   bpm: number;
   seed: number;
 }
-export type ModelParams = ImageParams | JobParams | MusicParams | VoiceParams;
+export type ModelParams =
+  | ImageParams
+  | JobParams
+  | MusicParams
+  | VoiceParams
+  | StoryboardParams
+  | TextParams;
 
 const int = (name: string, v: unknown, min: number, max: number): number => {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) {
@@ -532,6 +572,6 @@ export function buildModelGraph(id: string, params: ModelParams, image?: string)
   if (m.id === FAST_WORKFLOW) return buildWanGraph(id, params as JobParams);
   if (m.kind === 'image') return imageGraph(m, params as ImageParams);
   if (m.kind === 'music') return musicGraph(m, params as MusicParams);
-  if (m.kind === 'voice') throw new Error(`${m.label} runs outside ComfyUI`);
+  if (m.engine) throw new Error(`${m.label} runs outside ComfyUI`);
   return wan13Graph(m, params as JobParams);
 }

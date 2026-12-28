@@ -3,7 +3,7 @@
  *
  * Right-click menu for individual timeline nodes.
  * Provides quick actions: edit, duplicate, branch, canon toggle,
- * arc assignment, delete, view on-chain, copy hash.
+ * arc assignment, delete, copy ID.
  */
 
 import { useEffect, useRef, memo } from 'react';
@@ -14,35 +14,22 @@ import {
   Sparkles,
   Tag,
   Trash2,
-  ExternalLink,
+  Wand2,
   Hash,
   Plus,
   Play,
-  ArrowLeftRight,
-  X,
 } from 'lucide-react';
 import type { Node } from 'reactflow';
 import type { TimelineNodeData } from './TimelineNodes';
 import type { ArcDefinition, ContextMenuState } from './types';
-import { getExplorerAddressUrl } from '@/configs/chains';
 
 interface NodeContextMenuProps {
   state: ContextMenuState;
   node: Node<TimelineNodeData> | null;
   arcs: ArcDefinition[];
-  universeId: string;
-  chainId: number;
-  /** True only for a confirmed EVM on-chain universe — gates swap (an EVM
-   *  contract write) and the "View On-Chain" explorer link, which would
-   *  otherwise be reachable (and broken) for off-chain/fun-mode or
-   *  Solana-on-chain universes: every scene node gets a `blockchainNodeId`
-   *  regardless of data source, so that field alone isn't a safe gate. */
-  isOnChain: boolean;
-  swapMarkNodeId: string | null;
-  swapMarkLabel: string | null;
-  isSwapping: boolean;
   onClose: () => void;
   onEdit: (eventId: string) => void;
+  onOpenTools: (eventId: string) => void;
   onDuplicate: (nodeId: string) => void;
   onBranch: (nodeId: string) => void;
   onToggleCanon: (nodeId: string) => void;
@@ -50,9 +37,6 @@ interface NodeContextMenuProps {
   onAssignToArc: (arcId: string, nodeIds: string[]) => void;
   onCreateArc: (name: string) => void;
   onPlay: (nodeId: string) => void;
-  onMarkForSwap: (nodeId: string) => void;
-  onSwapWithMarked: (nodeId: string) => void;
-  onClearSwapMark: () => void;
 }
 
 interface MenuItemProps {
@@ -99,14 +83,9 @@ function NodeContextMenuImpl({
   state,
   node,
   arcs,
-  universeId,
-  chainId,
-  isOnChain,
-  swapMarkNodeId,
-  swapMarkLabel,
-  isSwapping,
   onClose,
   onEdit,
+  onOpenTools,
   onDuplicate,
   onBranch,
   onToggleCanon,
@@ -114,9 +93,6 @@ function NodeContextMenuImpl({
   onAssignToArc,
   onCreateArc,
   onPlay,
-  onMarkForSwap,
-  onSwapWithMarked,
-  onClearSwapMark,
 }: NodeContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -144,11 +120,7 @@ function NodeContextMenuImpl({
   if (!state.visible || !node) return null;
 
   const eventId = node.data.eventId || '';
-  const isBlockchain = isOnChain && node.id.startsWith('blockchain-node-');
   const hasVideo = !!node.data.videoUrl;
-  const canSwap = isOnChain && node.data.blockchainNodeId !== undefined;
-  const isMarked = swapMarkNodeId === node.id;
-  const hasOtherMark = !!swapMarkNodeId && !isMarked;
 
   // Clamp position to viewport
   const menuWidth = 220;
@@ -192,6 +164,15 @@ function NodeContextMenuImpl({
           }}
         />
         <MenuItem
+          icon={<Wand2 className="h-3.5 w-3.5" />}
+          label="AI Tools"
+          shortcut="T"
+          onClick={() => {
+            onOpenTools(eventId);
+            onClose();
+          }}
+        />
+        <MenuItem
           icon={<Copy className="h-3.5 w-3.5" />}
           label="Duplicate"
           shortcut="D"
@@ -217,41 +198,6 @@ function NodeContextMenuImpl({
           }}
         />
       </div>
-
-      {/* Swap positions — only for on-chain nodes */}
-      {canSwap && (
-        <div className="border-t border-border py-1">
-          {hasOtherMark ? (
-            <MenuItem
-              icon={<ArrowLeftRight className="h-3.5 w-3.5" />}
-              label={isSwapping ? 'Swapping…' : `Swap with ${swapMarkLabel ?? 'marked node'}`}
-              disabled={isSwapping}
-              onClick={() => {
-                onSwapWithMarked(node.id);
-                onClose();
-              }}
-            />
-          ) : isMarked ? (
-            <MenuItem
-              icon={<X className="h-3.5 w-3.5" />}
-              label="Clear Swap Mark"
-              onClick={() => {
-                onClearSwapMark();
-                onClose();
-              }}
-            />
-          ) : (
-            <MenuItem
-              icon={<ArrowLeftRight className="h-3.5 w-3.5" />}
-              label="Mark for Swap"
-              onClick={() => {
-                onMarkForSwap(node.id);
-                onClose();
-              }}
-            />
-          )}
-        </div>
-      )}
 
       <div className="border-t border-border py-1">
         <MenuItem
@@ -294,16 +240,6 @@ function NodeContextMenuImpl({
       </div>
 
       <div className="border-t border-border py-1">
-        {isBlockchain && (
-          <MenuItem
-            icon={<ExternalLink className="h-3.5 w-3.5" />}
-            label="View On-Chain"
-            onClick={() => {
-              window.open(getExplorerAddressUrl(chainId, universeId), '_blank');
-              onClose();
-            }}
-          />
-        )}
         {node.data.blockchainNodeId !== undefined && (
           <MenuItem
             icon={<Hash className="h-3.5 w-3.5" />}

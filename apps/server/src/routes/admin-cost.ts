@@ -9,7 +9,7 @@
 
 import { Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
-import { getAddress } from 'viem';
+import { checksumAccountId } from '../lib/account-id';
 import { verifyAuth } from '../lib/auth';
 import { exportLedgerCsv, withCostScope } from '../services/cost-tracker';
 
@@ -26,7 +26,7 @@ function loadAdminAddresses(): string[] {
   for (const addr of raw) {
     if (!ETH_ADDRESS_RE.test(addr)) continue;
     try {
-      const norm = getAddress(addr).toLowerCase();
+      const norm = checksumAccountId(addr).toLowerCase();
       if (!seen.has(norm)) {
         seen.add(norm);
         out.push(norm);
@@ -51,7 +51,7 @@ adminCostRoutes.get('/export.csv', async (c) => {
     );
   }
   if (!user.address) {
-    return c.json({ code: 'FORBIDDEN', message: 'Admin requires a wallet address' }, 403);
+    return c.json({ code: 'FORBIDDEN', message: 'Admin access requires an account' }, 403);
   }
   const admins = loadAdminAddresses();
   if (admins.length === 0) {
@@ -60,7 +60,7 @@ adminCostRoutes.get('/export.csv', async (c) => {
       403
     );
   }
-  const normalized = getAddress(user.address).toLowerCase();
+  const normalized = checksumAccountId(user.address).toLowerCase();
   if (!admins.includes(normalized)) {
     return c.json({ code: 'FORBIDDEN', message: 'Admin access required' }, 403);
   }

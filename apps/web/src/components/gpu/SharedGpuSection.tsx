@@ -6,7 +6,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { StripeCardForm, stripePromise } from '@/components/StripeCardForm';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { trpcClient } from '@/utils/trpc';
@@ -35,13 +34,7 @@ export function SharedGpuSection({ data }: { data: Sharing }) {
 
 function Balance({ data }: { data: Sharing }) {
   const queryClient = useQueryClient();
-  const [clientSecret, setClientSecret] = useState<string | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['gpu', 'sharing'] });
-  const topup = useMutation({
-    mutationFn: (amount: 5 | 10 | 25) => trpcClient.gpu.createTopup.mutate({ usd: amount }),
-    onSuccess: (r) => setClientSecret(r.clientSecret),
-    onError,
-  });
   const report = useMutation({
     mutationFn: (input: { jobId: string; reason: string }) =>
       trpcClient.gpu.reportClip.mutate(input),
@@ -79,33 +72,8 @@ function Balance({ data }: { data: Sharing }) {
         )}
       </p>
 
-      {data.enabled && stripePromise && !clientSecret && (
-        <div className="flex flex-wrap gap-2">
-          {data.topupUsd.map((amount) => (
-            <Button
-              key={amount}
-              variant="outline"
-              disabled={topup.isPending}
-              onClick={() => topup.mutate(amount)}
-            >
-              Add ${amount}
-            </Button>
-          ))}
-        </div>
-      )}
-      {data.enabled && !stripePromise && (
-        <p className="text-sm text-muted-foreground">Card payments are not available yet.</p>
-      )}
-      {clientSecret && (
-        <StripeCardForm
-          clientSecret={clientSecret}
-          onSuccess={() => {
-            setClientSecret(null);
-            toast.success('Payment received. Your balance updates in a few seconds.');
-            void refresh();
-          }}
-          onCancel={() => setClientSecret(null)}
-        />
+      {data.enabled && (
+        <p className="text-sm text-muted-foreground">Adding money is not available right now.</p>
       )}
 
       {data.clips.length > 0 && (
@@ -205,8 +173,8 @@ function Hosting({ data }: { data: Sharing }) {
       )}
       {hostStatus === 'approved' && (
         <p className="text-sm text-muted-foreground">
-          You're approved. Tick "Render other people's clips" on a GPU above and keep{' '}
-          <code>loar gpu start</code> running. Your own clips always go first.{' '}
+          You're approved. Tick "Render other people's clips and storyboards" on a GPU above and
+          keep <code>loar gpu start</code> running. Your own clips always go first.{' '}
           {data.waitingClips === 0
             ? 'No shared clips are waiting right now.'
             : `${data.waitingClips} shared ${data.waitingClips === 1 ? 'clip is' : 'clips are'} waiting right now.`}

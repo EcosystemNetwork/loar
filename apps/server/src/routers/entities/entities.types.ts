@@ -539,7 +539,7 @@ export interface LikenessConsent {
   realPerson: boolean;
   /** True only after KYC + liveness + biometric match (Phase 4). */
   verified: boolean;
-  /** Stripe Identity verification session id, when one has been started. */
+  /** Identity verification session id, when one was started. */
   verificationSessionId?: string;
   /** Lifecycle of the Phase 4 identity check. Absent = never started. */
   verificationStatus?: 'unverified' | 'pending' | 'verified' | 'failed';
@@ -596,9 +596,8 @@ export interface LikenessListing {
   active: boolean;
   /**
    * True while a real-person listing is created but withheld from `active`
-   * pending Phase 4 identity verification (Stripe Identity). The consent
-   * webhook flips `active: true, pendingVerification: false` together once
-   * verification completes. Distinct from a seller-initiated pause via
+   * pending Phase 4 identity verification. No verification provider is
+   * connected, so these listings stay withheld. Distinct from a seller-initiated pause via
    * `deactivateListing`, which never sets this.
    */
   pendingVerification: boolean;

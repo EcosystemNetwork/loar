@@ -13,7 +13,10 @@ import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { firebaseStorageService } from '../../services/firebase-storage';
 import { dispatchTts, getVisibleTtsModels, getTtsModelById } from '../../services/tts-models';
+import type { WordTiming } from '../../services/tts-models/timings';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
+import { isNpcVoiceProvider } from '../../services/npc-voice-providers';
+import { getCartesiaFeatures } from '../../services/cartesia-features';
 import { withReservation } from '../../services/credits';
 import { TRPCError } from '@trpc/server';
 import { getByokProviderSet, computeModelUsability } from '../../services/provider-keys';
@@ -24,6 +27,8 @@ export interface TtsSynthesizeOutput {
   contentType: string;
   url: string | null;
   audioBase64: string | null;
+  /** When each word is said, if asked for and the provider gives it. */
+  timings: WordTiming[] | null;
 }
 
 async function uploadAudio(buffer: Buffer, filename: string): Promise<string> {
@@ -46,13 +51,17 @@ const synthesizeSchema = z.object({
   format: z.enum(['mp3', 'wav', 'pcm', 'opus', 'flac']).default('mp3'),
   /** Persist the result to storage and return a URL (default true). */
   persist: z.boolean().default(true),
+  /** Also return when each word is said (ElevenLabs, Cartesia). Cartesia then returns WAV. */
+  timings: z.boolean().default(false),
 });
 
 export const ttsRouter = router({
   // ── Discoverable model list (public — no key required to browse) ────
   listModels: publicProcedure.query(async ({ ctx }) => {
     const byokProviders = await getByokProviderSet(ctx.user?.uid);
-    return getVisibleTtsModels().map((m) => ({
+    const { voices: cartesiaOn } = await getCartesiaFeatures();
+    const models = getVisibleTtsModels().filter((m) => m.provider !== 'cartesia' || cartesiaOn);
+    return models.map((m) => ({
       id: m.id,
       provider: m.provider,
       displayName: m.displayName,
@@ -62,6 +71,8 @@ export const ttsRouter = router({
       supportedFormats: m.supportedFormats,
       supportedLanguages: m.supportedLanguages,
       voices: m.voices,
+      /** Whether NPCs can speak with it. */
+      forNpcs: isNpcVoiceProvider(m.provider),
       supportsVoiceClone: m.supportsVoiceClone,
       supportsStyleSteer: m.supportsStyleSteer,
       supportsStreaming: m.supportsStreaming,
@@ -130,13 +141,15 @@ export const ttsRouter = router({
             instructions: input.instructions,
             language: input.language,
             format: input.format,
+            timings: input.timings,
             userId: ctx.user.uid,
           });
 
           let url: string | null = null;
           let audioBase64: string | null = null;
           if (input.persist) {
-            const ext = input.format === 'wav' ? 'wav' : input.format === 'opus' ? 'opus' : 'mp3';
+            const wav = input.format === 'wav' || result.contentType === 'audio/wav';
+            const ext = wav ? 'wav' : input.format === 'opus' ? 'opus' : 'mp3';
             url = await uploadAudio(
               result.audioBuffer,
               `tts/${ctx.user.uid}/${randomUUID()}.${ext}`
@@ -152,6 +165,7 @@ export const ttsRouter = router({
               contentType: result.contentType,
               url,
               audioBase64,
+              timings: result.timings ?? null,
             },
             actualCredits: estimatedCredits,
           };

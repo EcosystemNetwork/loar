@@ -4,14 +4,12 @@
  *
  * v1 entitlement: `byokFeeWaived` — once unlocked, generations that use a
  * BYOK provider key skip the platform credit charge entirely. Acquired via:
- *   - Stripe payment ($25 default, all PMs Stripe supports)
- *   - On-chain crypto payment (native ETH on Sepolia/mainnet, or
- *     USDC via Solana Pay)
  *   - Admin-minted redeem code
  *
- * Non-transferable, non-refundable. Stated in the UI before payment.
+ * Non-transferable.
  */
 
+/** Only 'code' is granted now. The others remain on older records. */
 export type UnlockMethod = 'stripe' | 'eth' | 'usdc-sol' | 'code';
 
 export interface UserEntitlement {
@@ -19,9 +17,9 @@ export interface UserEntitlement {
   byokFeeWaived: boolean;
   unlockedAt: Date | null;
   unlockedVia: UnlockMethod | null;
-  /** Stripe paymentIntentId | EVM tx hash | Solana Pay reference | code id */
+  /** Payment id | EVM tx hash | Solana Pay reference | code id */
   sourceRef: string | null;
-  /** Amount actually paid (USD cents for stripe, wei for ETH, USDC base units for SPL) */
+  /** Amount actually paid (USD cents for card, wei for ETH, USDC base units for SPL) */
   amountPaid: string | null;
   updatedAt: Date;
 }

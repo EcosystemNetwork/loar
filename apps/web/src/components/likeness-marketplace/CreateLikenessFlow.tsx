@@ -1,25 +1,17 @@
 /**
- * CreateLikenessFlow — Create a likeness entity + marketplace listing.
+ * CreateLikenessFlow: register a likeness (/create/likeness).
  *
- * Rendered by both /create/likeness and the "New listing" tab of
- * /marketplace/likeness/my-listings.
- *
- * Multi-step flow:
- *   1. Upload reference assets — face / body photos, optional video clips, optional 3D scan.
- *      These are the private "ground-truth" biometric references. They are stored on Pinata
- *      and exposed to license holders only.
- *   2. (Optional) Generate stylized character renders via image.generate using the uploaded
- *      photos as image-to-image conditioning. The selected render becomes the public
- *      marketplace thumbnail — raw selfies stay behind the license.
- *   3. Subject metadata (gender, age, ethnicity, real-person flag).
- *   4. Consent attestation (shared component).
- *   5. Pricing (shared component).
- *   6. Publish — creates the `likeness` entity, then submits consent, then opens a listing.
+ *   1. Upload reference photos, and optionally video clips or a 3D scan. These
+ *      are private biometric references.
+ *   2. Optionally generate stylized renders from them. The chosen render is the
+ *      public picture; the raw photos stay private.
+ *   3. Describe the subject.
+ *   4. Attest consent and choose the permitted uses.
  */
 
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   Loader2,
@@ -46,19 +38,13 @@ import { Separator } from '@/components/ui/separator';
 import { DirectUpload } from '@/components/DirectUpload';
 import {
   ConsentStep,
-  PricingStep,
   emptyConsentState,
-  emptyPricingState,
   consentStateReady,
-  pricingStateReady,
-  safeParseEther,
-  splitsToBpsPayload,
   type ConsentState,
-  type PricingState,
-} from '@/components/likeness-marketplace/consent-pricing-steps';
+} from '@/components/likeness-marketplace/consent-step';
 import { LIKENESS_ATTESTATION_TEXT_V1, type LikenessModality } from '@/hooks/useEntities';
 
-type Stage = 'upload' | 'render' | 'meta' | 'consent' | 'pricing' | 'submitting' | 'success';
+type Stage = 'upload' | 'render' | 'meta' | 'consent' | 'submitting' | 'success';
 
 interface UploadedAsset {
   /** Durable storage URL — this is what gets saved on the entity and sent to the server. */
@@ -69,21 +55,8 @@ interface UploadedAsset {
   mimeType: string;
 }
 
-interface CreateLikenessFlowProps {
-  /**
-   * Embedded mode (inside My Listings): the page provides the heading, the
-   * first-step Back button calls `onExit` instead of leaving for /create, and
-   * the success screen's "My Listings" actions call `onDone` instead of
-   * navigating to the page we're already on.
-   */
-  embedded?: boolean;
-  onExit?: () => void;
-  onDone?: () => void;
-}
-
-export function CreateLikenessFlow({ embedded, onExit, onDone }: CreateLikenessFlowProps = {}) {
+export function CreateLikenessFlow() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { isAuthenticated } = useWalletAuth();
 
   const [stage, setStage] = useState<Stage>('upload');
@@ -108,7 +81,6 @@ export function CreateLikenessFlow({ embedded, onExit, onDone }: CreateLikenessF
   const [ethnicity, setEthnicity] = useState('');
   const [approximateAge, setApproximateAge] = useState('');
 
-  // Consent + pricing
   const detectedModalities = useMemo<LikenessModality[]>(() => {
     const m: LikenessModality[] = [];
     if (faceImages.length > 0) m.push('face');
@@ -120,9 +92,7 @@ export function CreateLikenessFlow({ embedded, onExit, onDone }: CreateLikenessF
   }, [faceImages.length, bodyImages.length, videoClips.length, threeDAsset]);
 
   const [consent, setConsent] = useState<ConsentState>(() => emptyConsentState());
-  const [pricing, setPricing] = useState<PricingState>(() => emptyPricingState());
-  const [newListingId, setNewListingId] = useState<string | null>(null);
-  const [newListingPendingVerification, setNewListingPendingVerification] = useState(false);
+  const [entityId, setEntityId] = useState<string | null>(null);
 
   // Sync detected modalities into consent state when they first appear, but
   // don't clobber explicit user choices later — only seed on the empty case.
@@ -132,14 +102,6 @@ export function CreateLikenessFlow({ embedded, onExit, onDone }: CreateLikenessF
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detectedModalities.length]);
-
-  // Sync pricing title once user types a name
-  useEffect(() => {
-    if (!pricing.title && name) {
-      setPricing((p) => ({ ...p, title: name, description: shortDescription }));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name]);
 
   const renderMutation = useMutation({
     mutationFn: async () => {
@@ -204,36 +166,15 @@ export function CreateLikenessFlow({ embedded, onExit, onDone }: CreateLikenessF
         attestationText: LIKENESS_ATTESTATION_TEXT_V1,
       });
 
-      const buyWei = consent.permitSale ? safeParseEther(pricing.buyPriceEth) : 0n;
-      const leaseWei = consent.permitLease ? safeParseEther(pricing.leasePerDayEth) : 0n;
-      const licenseWei = consent.permitLicense ? safeParseEther(pricing.licenseFeeEth) : 0n;
-      if (buyWei < 0n || leaseWei < 0n || licenseWei < 0n) {
-        throw new Error('One of the prices is not a valid ETH amount.');
-      }
-      const splitRecipients = splitsToBpsPayload(pricing.splitRecipients) ?? undefined;
-
-      const listing = await trpcClient.likenessMarketplace.createListing.mutate({
-        entityId,
-        title: pricing.title,
-        description: pricing.description,
-        buyPriceWei: buyWei.toString(),
-        leasePricePerDayWei: leaseWei.toString(),
-        licenseFeeWei: licenseWei.toString(),
-        licenseRoyaltyBps: Number(pricing.licenseRoyaltyBps) || 0,
-        maxDurationDays: Math.max(1, Math.min(365, Number(pricing.maxDurationDays) || 30)),
-        ...(splitRecipients ? { splitRecipients } : {}),
-      });
-      return listing;
+      return entityId;
     },
-    onSuccess: (listing) => {
-      setNewListingId(listing.id);
-      setNewListingPendingVerification(listing.pendingVerification);
+    onSuccess: (id) => {
+      setEntityId(id);
       setStage('success');
-      queryClient.invalidateQueries({ queryKey: ['likenessMarketplace'] });
     },
     onError: (err: Error) => {
       toast.error(err.message);
-      setStage('pricing');
+      setStage('consent');
     },
   });
 
@@ -243,64 +184,34 @@ export function CreateLikenessFlow({ embedded, onExit, onDone }: CreateLikenessF
   const uploadStageReady = faceImages.length + bodyImages.length > 0;
   const metaStageReady = name.trim().length > 0 && shortDescription.trim().length > 0;
   const consentReady = consentStateReady(consent, { requireModalities: true });
-  const pricingReady = pricingStateReady(pricing, consent);
 
   if (!isAuthenticated) {
     return (
       <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
         <UserCircle className="size-12 mx-auto mb-4 text-muted-foreground" />
-        <h1 className="text-xl font-bold mb-2">Connect a wallet to continue</h1>
+        <h1 className="text-xl font-bold mb-2">Sign in to continue</h1>
         <p className="text-sm text-muted-foreground">
-          Listing your likeness on the marketplace requires a connected wallet so payouts route to
-          you.
+          Registering a likeness ties it to your account.
         </p>
       </div>
     );
   }
 
-  if (stage === 'success' && newListingId) {
+  if (stage === 'success' && entityId) {
     return (
-      <div
-        className={
-          embedded ? 'py-10 text-center' : 'container mx-auto max-w-2xl px-4 py-16 text-center'
-        }
-      >
+      <div className="container mx-auto max-w-2xl px-4 py-16 text-center">
         <CheckCircle2 className="size-12 mx-auto mb-4 text-green-500" />
-        <h1 className="text-2xl font-bold mb-2">
-          {newListingPendingVerification ? 'Almost live' : 'Likeness listed'}
-        </h1>
+        <h1 className="text-2xl font-bold mb-2">Likeness registered</h1>
         <p className="text-sm text-muted-foreground mb-6">
-          {newListingPendingVerification ? (
-            <>
-              Your listing is created but hidden from the marketplace until you complete identity
-              verification — this confirms the uploaded photos are actually you. Verify from My
-              Listings to go live.
-            </>
-          ) : (
-            <>
-              Your likeness is live on the marketplace under the terms you set. You can update
-              pricing or pause the listing at any time from My Listings.
-            </>
-          )}
+          Your consent terms are on record. You can now use this likeness in a persona.
         </p>
         <div className="flex gap-2 justify-center">
-          {newListingPendingVerification ? (
-            <Button
-              onClick={() =>
-                embedded ? onDone?.() : navigate({ to: '/marketplace/likeness/my-listings' })
-              }
-            >
-              Verify identity
-            </Button>
-          ) : (
-            <Button
-              onClick={() => (embedded ? onDone?.() : navigate({ to: '/marketplace/likeness' }))}
-            >
-              {embedded ? 'See my listings' : 'Browse marketplace'}
-            </Button>
-          )}
-          <Button variant="outline" asChild>
-            <a href={`/marketplace/likeness/${newListingId}`}>View listing</a>
+          <Button onClick={() => navigate({ to: '/create/persona' })}>Create a persona</Button>
+          <Button
+            variant="outline"
+            onClick={() => navigate({ to: '/wiki/entity/$id', params: { id: entityId } })}
+          >
+            View likeness
           </Button>
         </div>
       </div>
@@ -308,20 +219,14 @@ export function CreateLikenessFlow({ embedded, onExit, onDone }: CreateLikenessF
   }
 
   return (
-    <div className={embedded ? '' : 'container mx-auto max-w-3xl px-4 py-8'}>
-      {!embedded && (
-        <header className="mb-6">
-          <Badge variant="secondary" className="text-[10px] mb-2">
-            Verified Likeness Marketplace
-          </Badge>
-          <h1 className="text-3xl font-bold tracking-tight">List your likeness</h1>
-          <p className="text-muted-foreground mt-2">
-            Upload reference photos, optionally generate stylized character renders, then publish
-            under your own terms. Raw biometric assets stay private — only license holders can pull
-            them as conditioning.
-          </p>
-        </header>
-      )}
+    <div className="container mx-auto max-w-3xl px-4 py-8">
+      <header className="mb-6">
+        <h1 className="text-3xl font-bold tracking-tight">Register your likeness</h1>
+        <p className="text-muted-foreground mt-2">
+          Upload reference photos, optionally generate stylized character renders, then set the uses
+          you allow. The reference photos stay private.
+        </p>
+      </header>
 
       {/* Step indicator */}
       <div className="flex items-center gap-1 mb-6 text-xs text-muted-foreground">
@@ -329,7 +234,6 @@ export function CreateLikenessFlow({ embedded, onExit, onDone }: CreateLikenessF
         <StageDot label="2. Render" active={stage === 'render'} done={renderJobs.length > 0} />
         <StageDot label="3. Profile" active={stage === 'meta'} done={metaStageReady} />
         <StageDot label="4. Consent" active={stage === 'consent'} done={consentReady} />
-        <StageDot label="5. Price" active={stage === 'pricing'} done={pricingReady} />
       </div>
 
       {stage === 'upload' && (
@@ -382,27 +286,11 @@ export function CreateLikenessFlow({ embedded, onExit, onDone }: CreateLikenessF
         </Card>
       )}
 
-      {stage === 'pricing' && (
-        <Card>
-          <CardContent className="p-0">
-            <PricingStep
-              state={pricing}
-              onChange={setPricing}
-              permitSale={consent.permitSale}
-              permitLease={consent.permitLease}
-              permitLicense={consent.permitLicense}
-            />
-          </CardContent>
-        </Card>
-      )}
-
       {stage === 'submitting' && (
         <Card>
           <CardContent className="py-16 text-center">
             <Loader2 className="size-8 mx-auto mb-4 animate-spin text-primary" />
-            <p className="text-sm text-muted-foreground">
-              Creating likeness entity, recording consent, publishing listing…
-            </p>
+            <p className="text-sm text-muted-foreground">Saving your likeness and consent…</p>
           </CardContent>
         </Card>
       )}
@@ -416,25 +304,23 @@ export function CreateLikenessFlow({ embedded, onExit, onDone }: CreateLikenessF
               if (stage === 'render') setStage('upload');
               else if (stage === 'meta') setStage('render');
               else if (stage === 'consent') setStage('meta');
-              else if (stage === 'pricing') setStage('consent');
-              else if (embedded) onExit?.();
               else navigate({ to: '/create' });
             }}
           >
             <ChevronLeft className="size-4 mr-1" />
-            {stage === 'upload' ? (embedded ? 'Cancel' : 'Back to /create') : 'Back'}
+            {stage === 'upload' ? 'Back to create' : 'Back'}
           </Button>
 
-          {stage === 'pricing' ? (
+          {stage === 'consent' ? (
             <Button
               onClick={() => {
                 setStage('submitting');
                 publishMutation.mutate();
               }}
-              disabled={!pricingReady || publishMutation.isPending}
+              disabled={!consentReady || publishMutation.isPending}
             >
               {publishMutation.isPending && <Loader2 className="size-4 mr-2 animate-spin" />}
-              Publish listing
+              Register likeness
             </Button>
           ) : (
             <Button
@@ -442,12 +328,9 @@ export function CreateLikenessFlow({ embedded, onExit, onDone }: CreateLikenessF
                 if (stage === 'upload') setStage('render');
                 else if (stage === 'render') setStage('meta');
                 else if (stage === 'meta') setStage('consent');
-                else if (stage === 'consent') setStage('pricing');
               }}
               disabled={
-                (stage === 'upload' && !uploadStageReady) ||
-                (stage === 'meta' && !metaStageReady) ||
-                (stage === 'consent' && !consentReady)
+                (stage === 'upload' && !uploadStageReady) || (stage === 'meta' && !metaStageReady)
               }
             >
               {stage === 'render' && renderJobs.length === 0 ? 'Skip renders' : 'Continue'}
@@ -513,7 +396,7 @@ function UploadStage(p: UploadStageProps) {
       />
       <UploadGroup
         title="Video clips"
-        sub="Optional. 5–15s idle + expression clips for motion / talking-scene licensing."
+        sub="Optional. 5–15s idle + expression clips for motion and talking scenes."
         icon={<Video className="size-4" />}
         accepted={['video/mp4', 'video/webm', 'video/quicktime']}
         max={4}
@@ -522,7 +405,7 @@ function UploadStage(p: UploadStageProps) {
       />
       <UploadGroup
         title="3D scan"
-        sub="Optional. GLB/GLTF/OBJ. Enables 3D / avatar licensing."
+        sub="Optional. GLB/GLTF/OBJ. For 3D and avatar use."
         icon={<Box className="size-4" />}
         accepted={['model/gltf+json', 'model/gltf-binary', 'model/obj']}
         max={1}
@@ -638,7 +521,7 @@ function RenderStage(p: RenderStageProps) {
             <h3 className="font-semibold">Character renders (optional)</h3>
             <p className="text-xs text-muted-foreground">
               Generate stylized renders from your reference photos. The one you select becomes the
-              public marketplace thumbnail — raw selfies stay private.
+              public picture. Raw selfies stay private.
             </p>
           </div>
         </div>
@@ -738,7 +621,7 @@ function MetaStage(p: MetaStageProps) {
             id="lk-name"
             value={p.name}
             onChange={(e) => p.setName(e.target.value)}
-            placeholder="The name buyers see on the marketplace card"
+            placeholder="The name people see"
           />
         </div>
         <div className="space-y-2">

@@ -5,15 +5,7 @@
  * episodes are what the public sees on a launched universe. Publishing is
  * **one-way** — once an episode is canon, it cannot be reversed.
  *
- * Behaviour differs by `universeType`:
- *   - `fun`: universe starts private, owner launches it publicly via this
- *     panel. Canon lives in Firestore only (free, instant).
- *   - `monetized`: universe is public from the launchpad unless the creator
- *     chose a private launch (then launched publicly here). Canon is on-chain
- *     (Universe.sol): the creator signs `setCanonForEpisode(tipNodeId,
- *     episodeHash)` with their wallet, then `episodes.publishAsCanon` verifies
- *     the receipt (success + a matching `EpisodeCanonized` event) before
- *     mirroring canon into Firestore.
+ * A private universe is launched publicly from here.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -27,77 +19,30 @@ import {
   Lock,
   Globe,
   Sparkles,
-  Info,
   ShieldCheck,
   AlertTriangle,
 } from 'lucide-react';
 import { trpcClient } from '@/utils/trpc';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { getAddress, keccak256, toBytes } from 'viem';
-import { useWriteContract } from '@/hooks/useCircleWrite';
 import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
-import { useWalletAccount } from '@/hooks/useWalletAccount';
-
-/**
- * Minimal ABI for `setCanonForEpisode`. Kept inline so the UI doesn't block
- * on regenerating `@loar/abis` after every contract change.
- */
-const SET_CANON_FOR_EPISODE_ABI = [
-  {
-    type: 'function',
-    name: 'setCanonForEpisode',
-    stateMutability: 'nonpayable',
-    inputs: [
-      { name: 'tipNodeId', type: 'uint256' },
-      { name: 'episodeHash', type: 'bytes32' },
-    ],
-    outputs: [],
-  },
-] as const;
 
 interface UniversePublishPanelProps {
   universeId: string;
   onClose: () => void;
 }
 
-interface EpisodeClip {
-  nodeId?: string;
-}
-
 interface EpisodeRow {
   id: string;
   title: string;
   clipCount?: number;
-  clips?: EpisodeClip[];
+  clips?: unknown[];
   isCanon?: boolean;
   canonizedAt?: string | null;
   creatorId?: string | null;
-  /** Made canon by the on-chain backfill rather than by a person. */
+  /** Made canon by a backfill rather than by a person. */
   autoCanon?: boolean;
   canonizedBy?: string;
-}
-
-/**
- * Resolve the canon tip node id for an episode: the last clip whose `nodeId`
- * parses as a positive integer (i.e. corresponds to an on-chain VideoNode).
- * Returns null when no clip has an on-chain node — such an episode can't be
- * canonized on a monetized universe.
- */
-function resolveCanonTipNodeId(clips: EpisodeClip[] | undefined): bigint | null {
-  if (!clips) return null;
-  for (let i = clips.length - 1; i >= 0; i--) {
-    const raw = clips[i]?.nodeId;
-    if (!raw) continue;
-    if (!/^\d+$/.test(raw)) continue;
-    try {
-      const parsed = BigInt(raw);
-      if (parsed > 0n) return parsed;
-    } catch {
-      // fall through
-    }
-  }
-  return null;
 }
 
 export function UniversePublishPanel({ universeId, onClose }: UniversePublishPanelProps) {
@@ -117,23 +62,14 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
   });
 
   const universeData = (universeDoc?.data ?? {}) as {
-    universeType?: 'fun' | 'monetized';
     isPrivate?: boolean;
     creator?: string;
   };
-  const universeType = universeData.universeType ?? 'monetized';
   const isPrivate = Boolean(universeData.isPrivate);
 
-  // On-chain canon is `onlyAdmin` in Universe.sol: anyone but the owner (team
-  // or LOAR admins included) would only get a reverted transaction. A failed
-  // lookup doesn't lock anyone out.
-  const { address } = useWalletAccount();
+  // A failed lookup doesn't lock anyone out. The server has the final say.
   const admin = useIsUniverseAdmin(universeId);
-  const adminKnown = !admin.isLoading && !admin.isError;
-  const isOwner = admin.isSafe
-    ? admin.isAdmin
-    : !!address && admin.adminAddress?.toLowerCase() === address.toLowerCase();
-  const ownerMustSign = universeType === 'monetized' && adminKnown && !isOwner;
+  const canLaunch = admin.isAdmin || admin.isLoading || admin.isError;
 
   // Backfilled canon by an outside author stays off the homepage until approved.
   const awaitsApproval = (ep: EpisodeRow) =>
@@ -149,8 +85,6 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
     }
     return { canon, drafts };
   }, [episodes]);
-
-  const { writeContractAsync } = useWriteContract();
 
   // Z.AI canon-consistency advisory. Triggered on-demand from the confirm
   // dialog ("Preview canon score") and again as a server-side soft gate
@@ -192,46 +126,8 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
     advisory.contradictions.some((c) => c.severity === 'high');
 
   const publishMutation = useMutation({
-    mutationFn: async (episodeId: string) => {
-      // Fun universes: straight Firestore flip.
-      if (universeType === 'fun') {
-        return await trpcClient.episodes.publishAsCanon.mutate({
-          episodeId,
-          bypassCanonCheck: bypassCanon,
-        });
-      }
-
-      // Monetized universes: sign setCanonForEpisode on-chain, then pass the
-      // resulting txHash to the server which verifies the EpisodeCanonized
-      // event and mirrors isCanon.
-      const episode = (episodes ?? []).find((ep) => ep.id === episodeId);
-      const tipNodeId = resolveCanonTipNodeId(episode?.clips);
-      if (!tipNodeId) {
-        throw new Error(
-          'This episode has no on-chain nodes. Save its clips to the timeline before canonizing.'
-        );
-      }
-
-      const episodeHash = keccak256(toBytes(episodeId));
-      // Pin the chain explicitly. Without this the wallet signs against
-      // whatever network it currently shows, which may be a different chain
-      // where the same address resolves to an unrelated contract.
-      const universeChainId = (universeData as { chainId?: number } | undefined)?.chainId;
-      const txHash = await writeContractAsync({
-        address: getAddress(universeId),
-        abi: SET_CANON_FOR_EPISODE_ABI,
-        functionName: 'setCanonForEpisode',
-        args: [tipNodeId, episodeHash],
-        ...(universeChainId ? { chainId: universeChainId } : {}),
-      });
-
-      return await trpcClient.episodes.publishAsCanon.mutate({
-        episodeId,
-        txHash,
-        canonTipNodeId: tipNodeId.toString(),
-        bypassCanonCheck: bypassCanon,
-      });
-    },
+    mutationFn: (episodeId: string) =>
+      trpcClient.episodes.publishAsCanon.mutate({ episodeId, bypassCanonCheck: bypassCanon }),
     onSuccess: (_res, episodeId) => {
       toast.success(approving ? 'Episode approved' : 'Episode published as canon');
       setConfirmingEpisodeId(null);
@@ -283,67 +179,49 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
           </div>
         ) : (
           <>
-            {/* Launch section — fun universes, plus launchpad universes that
-                were launched privately. A public launchpad universe can't go
-                back to private, so it gets an info note instead. */}
-            {universeType === 'fun' || isPrivate ? (
-              <Card className="mb-6 border-zinc-800 bg-zinc-800/50">
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        {isPrivate ? (
-                          <Lock className="w-4 h-4 text-violet-400" />
-                        ) : (
-                          <Globe className="w-4 h-4 text-emerald-400" />
-                        )}
-                        <span className="text-sm font-semibold text-white">
-                          {isPrivate ? 'Private universe' : 'Public universe'}
-                        </span>
-                        <Badge
-                          className={
-                            isPrivate
-                              ? 'bg-violet-500/20 text-violet-300 border-violet-500/40'
-                              : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                          }
-                        >
-                          {isPrivate ? 'Draft' : 'Live'}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-zinc-400 leading-relaxed">
-                        {isPrivate
-                          ? 'Only you and your team can see this universe. Launch it publicly to let viewers discover your canon episodes. Drafts stay team-only.'
-                          : 'Anyone can discover this universe. Only canon episodes are visible to the public; drafts remain team-only.'}
-                      </p>
-                    </div>
-                    {isPrivate && !(adminKnown && !admin.isAdmin) && (
-                      <Button
-                        onClick={() => setConfirmingLaunch(true)}
-                        disabled={launchMutation.isPending}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+            {/* Launch section */}
+            <Card className="mb-6 border-zinc-800 bg-zinc-800/50">
+              <CardContent className="p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      {isPrivate ? (
+                        <Lock className="w-4 h-4 text-violet-400" />
+                      ) : (
+                        <Globe className="w-4 h-4 text-emerald-400" />
+                      )}
+                      <span className="text-sm font-semibold text-white">
+                        {isPrivate ? 'Private universe' : 'Public universe'}
+                      </span>
+                      <Badge
+                        className={
+                          isPrivate
+                            ? 'bg-violet-500/20 text-violet-300 border-violet-500/40'
+                            : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                        }
                       >
-                        <Globe className="w-4 h-4 mr-2" />
-                        Launch Publicly
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            ) : (
-              <Card className="mb-6 border-zinc-800 bg-zinc-800/50">
-                <CardContent className="p-4">
-                  <div className="flex items-start gap-3">
-                    <Info className="w-4 h-4 text-sky-400 mt-0.5 shrink-0" />
-                    <div className="text-xs text-zinc-400 leading-relaxed">
-                      <span className="text-white font-semibold">Launchpad universe.</span>{' '}
-                      Monetized universes are public from mint — their token is trading, so they
-                      can't be hidden. Manage visibility by choosing which episodes you publish as
-                      canon below.
+                        {isPrivate ? 'Draft' : 'Live'}
+                      </Badge>
                     </div>
+                    <p className="text-xs text-zinc-400 leading-relaxed">
+                      {isPrivate
+                        ? 'Only you and your team can see this universe. Launch it publicly to let viewers discover your canon episodes. Drafts stay team-only.'
+                        : 'Anyone can discover this universe. Only canon episodes are visible to the public; drafts remain team-only.'}
+                    </p>
                   </div>
-                </CardContent>
-              </Card>
-            )}
+                  {isPrivate && canLaunch && (
+                    <Button
+                      onClick={() => setConfirmingLaunch(true)}
+                      disabled={launchMutation.isPending}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
+                    >
+                      <Globe className="w-4 h-4 mr-2" />
+                      Launch Publicly
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
 
             {/* Canon episodes */}
             <div className="mb-6">
@@ -385,12 +263,6 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
                   {drafts.length}
                 </Badge>
               </div>
-              {ownerMustSign && drafts.length > 0 && (
-                <p className="text-xs text-muted-foreground px-1 mb-3">
-                  Only the universe owner can publish here, because canon is signed on-chain with
-                  the owner's wallet.
-                </p>
-              )}
               {drafts.length === 0 ? (
                 <p className="text-xs text-zinc-500 px-1">No drafts. New episodes appear here.</p>
               ) : (
@@ -401,7 +273,7 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
                       episode={ep}
                       isCanon={false}
                       publishing={publishMutation.isPending && publishMutation.variables === ep.id}
-                      onPublish={ownerMustSign ? undefined : () => setConfirmingEpisodeId(ep.id)}
+                      onPublish={() => setConfirmingEpisodeId(ep.id)}
                     />
                   ))}
                 </div>
@@ -456,14 +328,6 @@ export function UniversePublishPanel({ universeId, onClose }: UniversePublishPan
                   ? 'This episode was added to canon automatically and someone else made it. Approving it lets it appear on the LOAR homepage when your universe is featured.'
                   : "This episode will become part of your universe's official story. Once canon, it cannot be demoted back to draft — canon is permanent."}
               </p>
-              {universeType === 'monetized' && (
-                <p className="text-xs text-violet-400/80 mb-4">
-                  Monetized universes write canon on-chain. You'll sign a
-                  <code className="mx-1 text-violet-300">setCanonForEpisode</code>
-                  transaction. Gas is paid by your wallet.
-                </p>
-              )}
-
               {/* Z.AI canon advisory — preview the GLM-5V consistency score
                   before committing. Always optional; the server runs the
                   same check inline and soft-blocks only on off-canon-high. */}

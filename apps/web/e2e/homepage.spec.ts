@@ -43,7 +43,7 @@ test.describe('Homepage — Hero Section', () => {
     await page.goto('/');
     // Should contain the main tagline or hero text
     await expect(page.locator('body')).toContainText(
-      /create.*own.*trade|narrative universe|on-chain|cinematic/i
+      /create.*own.*trade|narrative universe|cinematic/i
     );
   });
 
@@ -73,7 +73,6 @@ test.describe('Homepage — Content Sections', () => {
       /new episode/i,
       /binge/i,
       /community/i,
-      /token-powered/i,
       /all universes/i,
       /multiverse/i,
       /loar/i,

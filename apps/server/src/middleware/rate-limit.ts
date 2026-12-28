@@ -361,20 +361,24 @@ export function aiRateLimiter(tiers: AiRateTier[]) {
     // Per-wallet limits — shared across ALL AI procedures, so they use fixed
     // values, never a tier's `max` (a 2/min tier would otherwise cap the
     // wallet bucket for every other AI route in that window).
-    const authHeader = c.req.header('authorization');
+    // Read the session the way verifyAuth does, cookie first. Picking only the
+    // Authorization header let a junk one hide the cookie and skip these caps.
     const { getCookie } = await import('hono/cookie');
-    const tokenSource = authHeader
-      ? authHeader.replace('Bearer ', '')
-      : (getCookie(c, 'siwe-session') ?? null);
-    if (tokenSource) {
+    const tokens = [
+      getCookie(c, 'siwe-session'),
+      c.req.header('authorization')?.replace(/^Bearer\s+/i, ''),
+    ].filter((token): token is string => !!token);
+    if (tokens.length > 0) {
       let wallet = '';
-      try {
-        // Cryptographic verification so a forged token can't pick its wallet bucket.
-        const { verifySessionToken } = await import('../lib/siwe');
-        const payload = await verifySessionToken(tokenSource);
-        wallet = (payload?.sub || '').toLowerCase();
-      } catch {
-        // JWT parse failed — skip wallet rate limiting, IP limit still applies
+      // Cryptographic verification so a forged token can't pick its wallet bucket.
+      const { verifySessionToken } = await import('../lib/session');
+      for (const token of tokens) {
+        try {
+          wallet = ((await verifySessionToken(token))?.sub || '').toLowerCase();
+        } catch {
+          // Not a session (or the check failed): try the next, IP limits still apply.
+        }
+        if (wallet) break;
       }
       if (wallet) {
         for (let i = 0; i < hits.length; i++) {
@@ -386,7 +390,7 @@ export function aiRateLimiter(tiers: AiRateTier[]) {
           if (walletResult.blocked) {
             return aiLimitResponse(
               c,
-              'Per-wallet AI generation rate limit exceeded. Please wait before trying again.',
+              'Per-account AI generation rate limit exceeded. Please wait before trying again.',
               60
             );
           }

@@ -218,7 +218,7 @@ function overallHeadline(overall: Overall): string {
 function overallSub(overall: Overall): string {
   switch (overall) {
     case 'operational':
-      return 'Generation, storage, auth, and on-chain reads are healthy.';
+      return 'Generation, storage, and sign-in are healthy.';
     case 'degraded':
       return 'One or more dependencies are degraded. Some features may be slower or unavailable.';
     case 'major-outage':

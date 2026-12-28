@@ -11,8 +11,8 @@ import { useWalletAuth } from '@/lib/wallet-auth';
 export function UniverseUnavailable({ compact = false }: { compact?: boolean }) {
   const { address } = useWalletAuth();
   const hint = address
-    ? 'It may be private to another wallet, or it no longer exists.'
-    : 'If it is private, sign in with the wallet that owns it to view it.';
+    ? 'It may be private to another account, or it no longer exists.'
+    : 'If it is private, sign in with the account that owns it to view it.';
 
   if (compact) {
     return (

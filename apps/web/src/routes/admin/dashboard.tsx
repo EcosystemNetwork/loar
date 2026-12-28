@@ -165,9 +165,7 @@ function AdminDashboard() {
         <div className="space-y-2 text-center">
           <Shield className="mx-auto h-12 w-12 text-red-400" />
           <h2 className="text-xl font-bold">Unauthorized</h2>
-          <p className="text-sm text-muted-foreground">
-            Your wallet address does not have admin access.
-          </p>
+          <p className="text-sm text-muted-foreground">Your account does not have admin access.</p>
         </div>
       </div>
     );
@@ -223,7 +221,7 @@ function AdminDashboard() {
         <Card>
           <CardContent className="p-4">
             <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
-              <Activity className="h-3 w-3" /> Active wallets (24h)
+              <Activity className="h-3 w-3" /> Active accounts (24h)
             </div>
             <p className="text-2xl font-bold">{fmtNum(o?.dailyActiveWallets)}</p>
             <p className="text-[10px] text-muted-foreground">{fmtNum(o?.loginsLast24h)} logins</p>

@@ -20,7 +20,7 @@ import { TRPCError } from '@trpc/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
-import { isUniverseCollaborator } from '../../lib/safe-admin';
+import { isUniverseCollaborator } from '../../lib/universe-admin';
 import { assertUniverseReadable } from '../../lib/universe-access';
 
 const eventsCol = () => {

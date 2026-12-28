@@ -1,9 +1,9 @@
 # LOAR Bug Bounty Program
 
 > **Status**: Draft — ready to paste into Immunefi / HackerOne / self-hosted page once the
-> treasury allocation is approved.
+> budget is approved.
 >
-> **Last updated**: 2026-04-19
+> **Last updated**: 2026-12-27
 >
 > **Owner**: security@loar.fun
 
@@ -16,18 +16,14 @@ security platform listing; update both in the same PR as this file.
 
 ### In-scope assets
 
-| Asset           | Surface                                                     | Branch / Tag                                        |
-| --------------- | ----------------------------------------------------------- | --------------------------------------------------- |
-| Smart contracts | `apps/contracts/src/**` on Ethereum Mainnet (when deployed) | Latest deployed commit — see `deployments/mainnet/` |
-| Smart contracts | `apps/contracts/src/**` on Ethereum Sepolia                 | Testnet findings count if they reproduce on mainnet |
-| Server          | `apps/server/**` production deploy                          | `main`                                              |
-| Web client      | `apps/web/**` production deploy                             | `main`                                              |
-| Indexer         | `apps/indexer/**` production deploy                         | `main`                                              |
-| Mobile          | `apps/mobile/**` released builds                            | Version in App Store / Play listing                 |
+| Asset      | Surface                            | Branch / Tag                        |
+| ---------- | ---------------------------------- | ----------------------------------- |
+| Server     | `apps/server/**` production deploy | `main`                              |
+| Web client | `apps/web/**` production deploy    | `main`                              |
+| Mobile     | `apps/mobile/**` released builds   | Version in App Store / Play listing |
 
 ### Out of scope
 
-- Testnet-only bugs that do not reproduce on mainnet
 - Third-party dependencies (report upstream; link us the upstream issue)
 - Findings requiring physical access to a victim's device
 - Social engineering against LOAR employees or users
@@ -35,47 +31,35 @@ security platform listing; update both in the same PR as this file.
   a single account's quota
 - Best-practice findings without a concrete exploit (missing rate limit headers,
   lack of subresource integrity, etc.) — report them, but no bounty
-- Issues listed in our published audit findings that are tracked in
-  [audit-fix-tracker.md](audit-fix-tracker.md)
 - Automated scanner output without manual verification
 
 ---
 
 ## Reward tiers
 
-Bounties are paid in USDC on Ethereum. Amounts below are the **maximum** for each severity;
+How a bounty is paid is agreed with you once the report is accepted. Amounts below are the **maximum** for each severity;
 the actual payout is decided by the security committee using the Immunefi severity
 classification v2.3 as a reference.
 
-| Severity | Contracts | Web / Server / Indexer | Mobile |
-| -------- | --------- | ---------------------- | ------ |
-| Critical | $25,000   | $10,000                | $5,000 |
-| High     | $5,000    | $2,500                 | $1,500 |
-| Medium   | $2,000    | $1,000                 | $500   |
-| Low      | $500      | $250                   | $250   |
+| Severity | Web / Server | Mobile |
+| -------- | ------------ | ------ |
+| Critical | $10,000      | $5,000 |
+| High     | $2,500       | $1,500 |
+| Medium   | $1,000       | $500   |
+| Low      | $250         | $250   |
 
-### Critical — on-chain examples
-
-- Theft of user funds or NFTs
-- Unauthorized minting of $LOAR or universe tokens above supply cap
-- Governance bypass that changes treasury ownership or upgrade authority
-- Permanent freezing of funds (> $1k equivalent across affected users)
-- Reentrancy or access control bypass in `PaymentRouter`, `CreditManager`, or any
-  `Treasury*` contract
-
-### Critical — off-chain examples
+### Critical
 
 - Remote code execution on production server
-- Private key / KMS credential exfiltration
-- Mass account takeover (e.g. SIWE signature bypass, JWT forgery)
+- Provider key or KMS credential exfiltration
+- Mass account takeover (e.g. sign-in code bypass, session token forgery)
 - Arbitrary write to Firestore admin collections (`contentAuditLog`,
   `takedownRequests`, `flags`)
-- Full read of another user's credits, session, or wallet linkage
+- Full read of another user's credits, session, email address or phone number
 
 ### High
 
-- Partial theft or one-user fund loss
-- Price oracle manipulation within normal market conditions
+- Partial theft or loss of one user's credits or payment
 - Authorization bypass limited to a specific role (e.g. regular user gaining
   universe-admin rights on one universe)
 - Bypass of rate limits leading to provider cost-abuse at scale
@@ -87,7 +71,6 @@ classification v2.3 as a reference.
 - Information disclosure of non-sensitive internal data
 - XSS in authenticated-only pages
 - DoS of an individual creator's dashboard
-- Incorrect event emission that breaks indexer state
 
 ### Low
 
@@ -138,10 +121,10 @@ large-scale fuzzing, or anything that could degrade service for other users is
 2. **Include**:
    - One-sentence summary
    - Severity self-assessment
-   - Reproduction steps (exact URLs, tx hashes, request/response if HTTP)
+   - Reproduction steps (exact URLs, request and response)
    - Impact assessment — what could an attacker achieve?
-   - Proof-of-concept code, screenshots, or tx hash
-   - Your payout address (USDC on Ethereum) and optional name/handle for credit
+   - Proof-of-concept code, or screenshots
+   - An optional name or handle for credit
 3. **Do not** open a public GitHub issue or post on social media.
 
 ---
@@ -169,19 +152,7 @@ hours, we may split the bounty at the committee's discretion.
 
 ---
 
-## Known issues — do not report
-
-These are tracked in [audit-fix-tracker.md](audit-fix-tracker.md) and are not
-eligible for bounty. Highlights:
-
-- Single-EOA governance on testnet (migrating to Safe multisig pre-mainnet)
-- Pending contract fixes from the 2026-04 audit sweeps (P0 / P1 list)
-- Contract coverage below target — documented, in-progress
-
----
-
 ## Related
 
 - [SECURITY.md](../SECURITY.md) — shorter public-facing policy
-- [audit-fix-tracker.md](audit-fix-tracker.md) — known-issue list
 - [incident-response.md](incident-response.md) — how LOAR handles disclosure

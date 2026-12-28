@@ -17,7 +17,8 @@ import { createAIAgentSchema, updateAIAgentSchema } from './aiAgents.types';
 import { allocateCreditsToAgent, getAgentCreditStats } from '../../services/aiAgentCredits';
 import { emitActivity } from '../../services/activity';
 import { FieldValue } from 'firebase-admin/firestore';
-import { isUniverseAdmin } from '../../lib/safe-admin';
+import { isUniverseAdmin } from '../../lib/universe-admin';
+import { canReadUniverse, readableUniverse } from '../../lib/universe-access';
 
 const aiAgentsCol = () => {
   if (!db)
@@ -189,14 +190,20 @@ export const aiAgentsRouter = router({
 
   // ── Queries ──────────────────────────────────────────────────────────
 
-  get: publicProcedure.input(z.object({ agentId: z.string() })).query(async ({ input }) => {
+  get: publicProcedure.input(z.object({ agentId: z.string() })).query(async ({ input, ctx }) => {
     const doc = await aiAgentsCol().doc(input.agentId).get();
     if (!doc.exists) return null;
+    const { createdByUid, universeId } = doc.data()!;
+    // A personal agent is its owner's; a universe agent follows the universe.
+    if (createdByUid !== ctx.user?.uid) {
+      if (!universeId || !(await canReadUniverse(universeId, ctx.user))) return null;
+    }
     return { id: doc.id, ...doc.data() };
   }),
 
   listByUniverse: publicProcedure
     .input(z.object({ universeId: z.string() }))
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       const snapshot = await aiAgentsCol()
         .where('universeId', '==', input.universeId)
@@ -274,6 +281,7 @@ export const aiAgentsRouter = router({
 
   getUniverseAssignments: publicProcedure
     .input(z.object({ universeId: z.string() }))
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       const doc = await universeAgentAssignmentsCol().doc(input.universeId.toLowerCase()).get();
       if (!doc.exists) {

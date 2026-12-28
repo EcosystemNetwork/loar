@@ -25,7 +25,16 @@ export interface TtsVoicePreset {
 
 export interface TtsModelConfig {
   id: string;
-  provider: 'elevenlabs' | 'openai' | 'deepgram' | 'groq' | 'google' | 'zai' | 'bytedance' | 'fal';
+  provider:
+    | 'elevenlabs'
+    | 'openai'
+    | 'deepgram'
+    | 'cartesia'
+    | 'groq'
+    | 'google'
+    | 'zai'
+    | 'bytedance'
+    | 'fal';
 
   displayName: string;
   shortDescription: string;

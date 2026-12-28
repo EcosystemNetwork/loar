@@ -87,11 +87,11 @@ Add to `~/.claude/claude_desktop_config.json`:
 }
 ```
 
-## Available Tools (60)
+## Available Tools (74)
 
 `loar_list_models` lists video, image, audio, and editing models. `loar_list_presets` lists the UGC, kids-stories, anime, and sci-fi bundles. `loar_estimate_cost` prices a job; paid tools tell the agent to get approval first. Pass `preset` on generate, voice, and music; an explicit model, duration, or aspect ratio overrides the preset. Pass `clientToken` so a retry does not charge twice.
 
-Hosted sessions (OAuth) omit swaps, Arc payments, API-key minting, NFT mint, and marketplace listings unless the token includes `mcp_privileged`.
+Hosted sessions (OAuth) omit API-key creation, licences, webhooks and marketplace listings unless the token includes `mcp_privileged`.
 
 ## Available Tools (detail)
 
@@ -106,6 +106,13 @@ Hosted sessions (OAuth) omit swaps, Arc payments, API-key minting, NFT mint, and
 - `loar_generate_video` — AI video generation with smart routing
 - `loar_generate_image` — AI image generation
 - `loar_create_asset_pack` — Multi-modal entity asset pack
+
+### Your own GPU
+
+- `loar_gpu_status` — Your connected GPUs, and the models they can run now
+- `loar_gpu_voice` — Speech on your GPU
+
+For images, video and music, pass a model id from `loar_gpu_status` as `model` to the normal generate tool.
 
 ### Universes
 
@@ -139,7 +146,6 @@ Hosted sessions (OAuth) omit swaps, Arc payments, API-key minting, NFT mint, and
 ### Content & Commerce
 
 - `loar_create_content` — Create content entry
-- `loar_mint_content_nft` — Mint content as NFT
 - `loar_create_listing` — Create a marketplace listing
 
 ### Credits
@@ -148,7 +154,7 @@ Hosted sessions (OAuth) omit swaps, Arc payments, API-key minting, NFT mint, and
 
 ## Getting an API Key
 
-1. Connect your wallet at [loar.fun](https://loar.fun)
+1. Sign in at [loar.fun](https://loar.fun)
 2. Go to Settings → API Keys
 3. Create a key with the permissions you need
 4. Copy the key (shown only once)
@@ -158,6 +164,6 @@ Or via tRPC:
 ```typescript
 const { rawKey } = await trpc.apiKeys.create.mutate({
   name: 'my-mcp-key',
-  permissions: ['entities.create', 'generation.generate', 'marketplace.read'],
+  permissions: ['entities.create', 'generation.image', 'marketplace.read'],
 });
 ```

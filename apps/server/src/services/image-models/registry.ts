@@ -417,8 +417,8 @@ export const IMAGE_MODELS: ImageModelConfig[] = [
     isEnabled: true,
     isVisibleToUsers: false, // superseded by flux-11-pro / flux-2-pro
     allowedPlans: [],
-    tags: ['premium', 'commercial', 'flux', 'nft', 'final', 'legacy'],
-    bestFor: 'Final renders, NFT art, and premium entity visuals',
+    tags: ['premium', 'commercial', 'flux', 'final', 'legacy'],
+    bestFor: 'Final renders and premium entity visuals',
   },
   {
     id: 'flux-11-pro',

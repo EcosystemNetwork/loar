@@ -15,8 +15,9 @@ Off by default. Nothing changes until `CREDITS_ENABLED=true` is set.
    `OPENAI_API_KEY`, `POLLO_API_KEY`. The full list is `serverPoolEnvVar` in
    `apps/server/src/services/provider-keys/registry.ts`. A provider without one
    stays BYOK-only.
-3. Set `STRIPE_SECRET_KEY` (and the webhook) so users can buy credits at
-   `/credits`. Buying with LOAR works without Stripe.
+3. Connect a payment provider so users can buy credits. There is none now:
+   `purchaseAvailable()` in `services/platformConfig.ts` keeps buying off, and
+   users can only spend credits they were given.
 
 ## Pricing: LOAR takes 35%
 
@@ -43,13 +44,13 @@ $0.01.
 
 ## Who pays
 
-| Situation                                  | Charged | Key used         |
-| ------------------------------------------ | ------- | ---------------- |
-| User has their own key for the provider    | No      | Theirs           |
-| No own key, credits on, LOAR has a key     | Yes     | LOAR's           |
-| No own key, credits off or LOAR has no key | No      | None ("add key") |
-| Own GPU (`comfyui`) or shared GPU          | No      | n/a (GPU wallet) |
-| Route not opted in (see below)             | No      | Theirs only      |
+| Situation                                  | Charged | Key used          |
+| ------------------------------------------ | ------- | ----------------- |
+| User has their own key for the provider    | No      | Theirs            |
+| No own key, credits on, LOAR has a key     | Yes     | LOAR's            |
+| No own key, credits off or LOAR has no key | No      | None ("add key")  |
+| Own GPU (`comfyui`) or shared GPU          | No      | n/a (GPU balance) |
+| Route not opted in (see below)             | No      | Theirs only       |
 
 A short balance fails with FORBIDDEN, message "Insufficient credits…", and
 `data.insufficientCredits` in the tRPC error. The web shows a "Buy credits"
@@ -61,6 +62,12 @@ Priced from provider cost and every provider call happens inside the
 reservation:
 
 - Video: `generation.generate` (inline and queue worker)
+- Script to Episode: `episodes.generateFromScript`, one reservation per clip.
+  `episodes.quoteScript` returns the price first. A clip is charged when it is
+  delivered; failed clips are refunded, and a clip in progress when the server
+  restarts is refunded and made again. Each reshoot is charged as another clip.
+  Only models with a per-second price (`pricedDurationSec`) can be paid in
+  credits here, because flat prices can be below cost for long clips.
 - Image: `image.generate`
 - Speech: `tts.synthesize`
 - Voice: `voice.synthesize`, `soundEffect`, `designVoice`, `cloneVoice`, `modify`

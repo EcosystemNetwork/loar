@@ -5,47 +5,16 @@
  * tall portrait cards, genre discovery, dark cinematic vibe.
  */
 
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { resolveIpfsUrl } from '@/utils/ipfs-url';
+import { createFileRoute } from '@tanstack/react-router';
 
-import {
-  Play,
-  Plus,
-  Search,
-  TrendingUp,
-  Users,
-  ChevronLeft,
-  ChevronRight,
-  Flame,
-  Sparkles,
-  Clock,
-  Star,
-  X,
-  Tv,
-  BookOpen,
-  Zap,
-  Eye,
-} from 'lucide-react';
+import { Search } from 'lucide-react';
 import { GettingStartedPopup } from '@/components/GettingStartedBanner';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ponderGql,
-  ponderQueryDefaults,
-  type Universe,
-  type Token,
-  type Node,
-  type NodeContent,
-  type Swap,
-  type TokenHolder,
-} from '@/utils/ponder-api';
 import type { FirestoreUniverse } from '@/types/firestore';
 import type { EnrichedUniverse } from '@/components/home/types';
 import { useFeaturedConfig } from '@/hooks/useFeaturedConfig';
-import { trpc, trpcClient } from '@/utils/trpc';
-import { useMemo, useState, useEffect, useRef, useCallback } from 'react';
+import { trpcClient } from '@/utils/trpc';
+import { useMemo, useState, useEffect } from 'react';
 
 export const Route = createFileRoute('/')({
   component: HomeComponent,
@@ -85,150 +54,37 @@ function HomeComponent() {
     return () => window.removeEventListener('keydown', handler);
   }, []);
 
-  // ─── Primary: Firestore universes (always available) ───
   const { data: firestoreUniverses, isLoading: universesLoading } = useQuery({
     queryKey: ['universes', 'all'],
     queryFn: () => trpcClient.universes.getAll.query().then((r) => r.data as FirestoreUniverse[]),
     staleTime: 30_000,
   });
 
-  // ─── Optional: Ponder blockchain enrichment (silent fail) ───
-  const { data: ponderUniverses } = useQuery({
-    queryKey: ['ponder', 'universes', 'top-50'],
-    queryFn: () =>
-      ponderGql<{ universes: { items: Universe[] } }>(`{
-        universes(orderBy: "createdAt", orderDirection: "desc", limit: 50) {
-          items { id universeId creator createdAt name description imageURL tokenAddress governorAddress nodeCount }
-        }
-      }`).then((d) => d.universes.items),
-    ...ponderQueryDefaults,
+  // Published episodes per universe, for the counts on cards.
+  const { data: episodeCounts } = useQuery({
+    queryKey: ['episodes', 'topUniverses', 50],
+    queryFn: () => trpcClient.episodes.topUniverses.query({ limit: 50 }),
+    staleTime: 60_000,
+    retry: false,
+    meta: { silent: true },
   });
-
-  const { data: tokensData } = useQuery({
-    queryKey: ['ponder', 'tokens'],
-    queryFn: () =>
-      ponderGql<{ tokens: { items: Token[] } }>(`{
-        tokens(limit: 1000) {
-          items { id universeAddress deployer tokenAdmin name symbol imageURL metadata context startingTick poolHook poolId pairedToken locker createdAt }
-        }
-      }`).then((d) => d.tokens.items),
-    ...ponderQueryDefaults,
-  });
-
-  const { data: swapsData } = useQuery({
-    queryKey: ['ponder', 'swaps'],
-    queryFn: () =>
-      ponderGql<{ swaps: { items: Swap[] } }>(`{
-        swaps(orderBy: "timestamp", orderDirection: "desc", limit: 1000) {
-          items { id poolId sender amount0 amount1 sqrtPriceX96 liquidity tick timestamp blockNumber }
-        }
-      }`).then((d) => d.swaps.items),
-    ...ponderQueryDefaults,
-  });
-
-  const { data: holdersData } = useQuery({
-    queryKey: ['ponder', 'tokenHolders'],
-    queryFn: () =>
-      ponderGql<{ tokenHolders: { items: TokenHolder[] } }>(`{
-        tokenHolders(limit: 1000) {
-          items { id tokenAddress holderAddress balance }
-        }
-      }`).then((d) => d.tokenHolders.items),
-    ...ponderQueryDefaults,
-  });
-
-  const ponderOnline = !!ponderUniverses;
 
   // ─── Admin-curated universes: the only ones this page shows ───
   const { featuredUniverseIds, isLoading: featuredLoading } = useFeaturedConfig();
 
-  // ─── Merge: Firestore base + optional Ponder enrichment ───
-  const universes = useMemo(() => {
-    // Normalize Firestore docs into the shape UI cards expect
-    const base = (firestoreUniverses || []).map((u: FirestoreUniverse) => ({
+  const universes = useMemo<EnrichedUniverse[]>(() => {
+    const counts = new Map((episodeCounts ?? []).map((c) => [c.universeId.toLowerCase(), c.count]));
+    return (firestoreUniverses ?? []).map((u) => ({
       id: u.id,
       name: u.name || u.description?.slice(0, 40) || '',
       description: u.description || '',
       imageURL: u.image_url || u.imageURL || '',
       portraitImageURL: u.portrait_image_url || '',
       creator: u.creator || '',
-      tokenAddress: u.tokenAddress || null,
-      governorAddress: u.governanceAddress || null,
-      nodeCount: 0,
+      nodeCount: counts.get(u.id.toLowerCase()) ?? 0,
       createdAt: u.created_at?._seconds || 0,
     }));
-
-    // Build lookup from Ponder data
-    const ponderMap = new Map<string, Universe>();
-    if (ponderUniverses) {
-      ponderUniverses.forEach((u) => ponderMap.set(u.id.toLowerCase(), u));
-    }
-
-    const tokenMap = new Map<string, Token>();
-    if (tokensData) {
-      tokensData.forEach((t) => tokenMap.set(t.universeAddress.toLowerCase(), t));
-    }
-
-    const now = Date.now() / 1000;
-    const dayAgo = now - 86400;
-    const volumeMap = new Map<string, number>();
-    if (swapsData) {
-      swapsData.forEach((s) => {
-        if (s.timestamp >= dayAgo) {
-          const current = volumeMap.get(s.poolId) || 0;
-          volumeMap.set(s.poolId, current + Math.abs(Number(s.amount0)));
-        }
-      });
-    }
-
-    const holderCountMap = new Map<string, number>();
-    if (holdersData) {
-      holdersData.forEach((h) => {
-        const current = holderCountMap.get(h.tokenAddress.toLowerCase()) || 0;
-        holderCountMap.set(h.tokenAddress.toLowerCase(), current + 1);
-      });
-    }
-
-    // Enrich base with Ponder data where available
-    const enriched = base.map((u) => {
-      const ponder = ponderMap.get(u.id.toLowerCase());
-      let tokenData = tokenMap.get(u.id.toLowerCase());
-      // Fallback: if Ponder doesn't have the token but Firestore has a non-zero tokenAddress,
-      // create a minimal tokenData so the universe shows in Token-Powered section
-      if (
-        !tokenData &&
-        u.tokenAddress &&
-        u.tokenAddress !== '0x0000000000000000000000000000000000000000'
-      ) {
-        tokenData = {
-          id: u.tokenAddress,
-          universeAddress: u.id,
-          name: u.name,
-          symbol: '',
-          imageURL: u.imageURL,
-        } as Token;
-      }
-      const poolId = tokenData?.poolId;
-      const swapVolume = poolId ? volumeMap.get(poolId) || 0 : 0;
-      const holderCount = tokenData ? holderCountMap.get(tokenData.id.toLowerCase()) || 0 : 0;
-      return {
-        ...u,
-        // Override with Ponder fields when available
-        name: ponder?.name || u.name,
-        description: ponder?.description || u.description,
-        imageURL: ponder?.imageURL || u.imageURL,
-        nodeCount: ponder?.nodeCount || u.nodeCount,
-        tokenData,
-        swapVolume,
-        holderCount,
-      };
-    });
-
-    // Firestore is the authoritative set — Ponder only enriches universes that
-    // already have a Firestore doc. Orphan on-chain universes (no Firestore
-    // doc) are skipped so a private-universe flag can't be bypassed via Ponder.
-    return enriched;
-  }, [firestoreUniverses, ponderUniverses, tokensData, swapsData, holdersData]);
+  }, [firestoreUniverses, episodeCounts]);
 
   // The page shows curated universes only (search still covers the whole
   // catalog). Never fall back to `universes`: an empty list shows none.
@@ -241,9 +97,9 @@ function HomeComponent() {
 
   return (
     <div className="min-h-[calc(100svh-3.5rem)] flex flex-col bg-background">
-      {ponderOnline && isAuthenticated && (
+      {isAuthenticated && (
         <div className="shrink-0">
-          <ActivityTicker featuredUniverseIds={featuredUniverseIds} />
+          <ActivityTicker universes={curated} />
         </div>
       )}
 

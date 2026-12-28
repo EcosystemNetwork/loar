@@ -1,28 +1,22 @@
 /**
  * Listings Router — Unified marketplace aggregation layer
  *
- * Abstracts across all product types (NFT, subscription, merch, license, etc.)
+ * Abstracts across all product types (episode, character, merch, license, etc.)
  * into a single listing model for mobile browse/buy/sell flows.
  */
 import { protectedProcedure, publicProcedure, requirePermission, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
-import { parseEther } from 'viem';
-import { sepolia, mainnet } from 'viem/chains';
 import { throwApiError } from '../../lib/errors';
-import { recordRevenueEvent } from '../../services/revenue-recorder';
 import { resolveActingUid } from '../../services/agentAuth';
 import { assertContentOperable, assertCanonReadyForMonetization } from '../../lib/content-status';
-import { verifyAndClaimTx } from '../../services/tx-verify';
 import { canManageEntity } from '../entities/entities.handlers';
 import {
   assertSufficientCredits,
-  assertUsdPurchaseVerifiable,
   parseCreditsListingCost,
 } from '../../lib/listings-purchase-payment';
 import { trackQuests } from '../../services/quest-tracker';
-
-const ALLOWED_CHAIN_IDS: Set<number> = new Set([sepolia.id, mainnet.id]);
+import { canReadUniverse, onlyReadable, readableUniverse } from '../../lib/universe-access';
 
 export const PRODUCT_TYPES = [
   'EPISODE_NFT',
@@ -35,7 +29,8 @@ export const PRODUCT_TYPES = [
   'IP_LICENSE',
 ] as const;
 
-const CURRENCIES = ['ETH', 'LOAR', 'CREDITS', 'USD'] as const;
+/** What a listing can be priced in. '0' is free. */
+const CURRENCIES = ['CREDITS'] as const;
 const RIGHTS_LANES = ['fan', 'original', 'licensed'] as const;
 const LISTING_STATUSES = ['DRAFT', 'ACTIVE', 'SOLD_OUT', 'DELISTED'] as const;
 
@@ -48,6 +43,12 @@ const ordersCol = () => {
   if (!db) throw new Error('Firebase is not configured');
   return db.collection('orders');
 };
+
+function assertPurchasable(listing: FirebaseFirestore.DocumentData): void {
+  if (listing.currency !== 'CREDITS' && Number(listing.price ?? 0) !== 0) {
+    throwApiError('BAD_REQUEST', 'This listing cannot be bought right now');
+  }
+}
 
 export const listingsRouter = router({
   /** Browse all active listings with filters and pagination */
@@ -63,7 +64,8 @@ export const listingsRouter = router({
         cursor: z.string().optional(),
       })
     )
-    .query(async ({ input }) => {
+    .use(readableUniverse('universeId'))
+    .query(async ({ input, ctx }) => {
       if (!db) return { listings: [], nextCursor: null };
 
       // Keep only an indexed equality+sort in Firestore (status[+universeId]+
@@ -76,7 +78,11 @@ export const listingsRouter = router({
       q = q.orderBy('createdAt', 'desc').limit(LISTINGS_READ_CAP);
 
       const snap = await q.get();
-      let docs = snap.docs.map((d) => ({ id: d.id, ...d.data() })) as Record<string, unknown>[];
+      let docs = await onlyReadable(
+        snap.docs.map((d) => ({ id: d.id, ...d.data() })) as Record<string, unknown>[],
+        (d) => d.universeId as string | null,
+        ctx.user
+      );
 
       if (input.productType) docs = docs.filter((d) => d.productType === input.productType);
       if (input.rightsLane) docs = docs.filter((d) => d.rightsLane === input.rightsLane);
@@ -112,10 +118,14 @@ export const listingsRouter = router({
     }),
 
   /** Get a single listing by ID */
-  get: publicProcedure.input(z.object({ listingId: z.string() })).query(async ({ input }) => {
+  get: publicProcedure.input(z.object({ listingId: z.string() })).query(async ({ input, ctx }) => {
     if (!db) throwApiError('INTERNAL_SERVER_ERROR', 'Firebase not configured');
     const doc = await listingsCol().doc(input.listingId).get();
     if (!doc.exists) throwApiError('NOT_FOUND', 'Listing not found');
+    const universeId = doc.data()!.universeId;
+    if (universeId && !(await canReadUniverse(universeId, ctx.user))) {
+      throwApiError('NOT_FOUND', 'Listing not found');
+    }
     return { id: doc.id, ...doc.data() };
   }),
 
@@ -132,7 +142,7 @@ export const listingsRouter = router({
         mediaUrl: z.string().url().nullable().default(null),
         thumbnailUrl: z.string().url().nullable().default(null),
         price: z.string().default('0'),
-        currency: z.enum(CURRENCIES).default('ETH'),
+        currency: z.enum(CURRENCIES).default('CREDITS'),
         supply: z.number().min(0).default(0),
         rightsLane: z.enum(RIGHTS_LANES).default('original'),
         royaltyBps: z.number().min(0).max(10000).default(500),
@@ -257,8 +267,6 @@ export const listingsRouter = router({
       z.object({
         listingId: z.string(),
         quantity: z.number().min(1).default(1),
-        txHash: z.string().optional(),
-        chainId: z.number().optional(),
       })
     )
     .mutation(async ({ input, ctx }) => {
@@ -277,83 +285,9 @@ export const listingsRouter = router({
         throwApiError('BAD_REQUEST', 'Insufficient supply');
       }
 
-      // Block direct ETH/LOAR purchases that bypass a smart contract.
-      // Until an escrow or PaymentRouter integration is live, direct transfers
-      // to seller EOAs are unsafe (no refund path, no dispute mechanism).
-      // Only allow: free claims, CREDITS purchases, and contract-based NFT mints.
-      if (
-        (listing.currency === 'ETH' || listing.currency === 'LOAR') &&
-        parseFloat(listing.price) > 0 &&
-        !listing.contractAddress
-      ) {
-        throwApiError(
-          'BAD_REQUEST',
-          'Direct ETH/LOAR purchases are temporarily disabled. Purchases must go through a smart contract (e.g. NFT mint). This listing needs a contract address configured.'
-        );
-      }
-
-      // USD has no verified checkout on this mutation. Completing a paid USD
-      // order here would grant the asset without collecting payment.
-      try {
-        assertUsdPurchaseVerifiable(listing.currency, listing.price);
-      } catch (err) {
-        throwApiError('BAD_REQUEST', err instanceof Error ? err.message : 'USD payment required');
-      }
-
-      // Verify on-chain payment for ETH-denominated listings
-      if (listing.currency === 'ETH') {
-        if (!input.txHash) {
-          throwApiError('BAD_REQUEST', 'ETH purchases require a transaction hash');
-        }
-
-        // The chain the payment was made on must be one we actually support;
-        // an unknown chainId must NOT silently fall back to Sepolia.
-        if (input.chainId !== undefined && !ALLOWED_CHAIN_IDS.has(input.chainId)) {
-          throwApiError('BAD_REQUEST', `Unsupported chainId: ${input.chainId}`);
-        }
-
-        // The buyer must have an on-chain address so we can bind tx.from to them;
-        // without it, anyone could submit a payment that went to this seller.
-        const buyerAddress = ctx.user.address;
-        if (!buyerAddress || !/^0x[0-9a-fA-F]{40}$/.test(buyerAddress)) {
-          throwApiError(
-            'BAD_REQUEST',
-            'A connected wallet address is required to purchase with ETH'
-          );
-        }
-
-        // Require a real on-chain seller address. We must never fall back to
-        // sellerUid (a Firestore uid, not an address) for recipient binding.
-        const sellerAddress =
-          typeof listing.sellerAddress === 'string' ? listing.sellerAddress : null;
-        if (!sellerAddress || !/^0x[0-9a-fA-F]{40}$/.test(sellerAddress)) {
-          throwApiError(
-            'BAD_REQUEST',
-            'This listing has no valid on-chain seller address and cannot accept ETH payments.'
-          );
-        }
-
-        // Compute expected wei with BigInt — never JS float math on the price.
-        const priceStr = String(listing.price ?? '');
-        if (!/^\d+(\.\d+)?$/.test(priceStr)) {
-          throwApiError('BAD_REQUEST', 'Listing price is not a valid numeric amount');
-        }
-        const expectedWei = parseEther(priceStr) * BigInt(input.quantity);
-
-        // verifyAndClaimTx enforces from/to/value bindings AND atomically dedups
-        // the txHash (throws on mismatch or reuse). This is the sole guard now.
-        try {
-          await verifyAndClaimTx(input.txHash, `listing:${input.listingId}`, ctx.user.uid, {
-            expectedFrom: buyerAddress,
-            expectedTo: sellerAddress,
-            minValueWei: expectedWei.toString(),
-            chainId: input.chainId,
-          });
-        } catch (err: any) {
-          if (err?.code) throw err; // Re-throw our own API errors
-          throwApiError('BAD_REQUEST', err?.message ?? 'Payment verification failed');
-        }
-      }
+      // Older listings may still be priced in a currency there is no checkout
+      // for. Only free ones and credit-priced ones can be claimed.
+      assertPurchasable(listing);
 
       // Atomic: re-validate listing state + create order + update sold counter
       // in a single transaction to prevent price manipulation and quantity oversell.
@@ -373,7 +307,7 @@ export const listingsRouter = router({
             throw new Error('Insufficient supply');
           }
 
-          assertUsdPurchaseVerifiable(freshListing.currency, freshListing.price);
+          assertPurchasable(freshListing);
 
           if (freshListing.currency === 'CREDITS') {
             const creditsCost = parseCreditsListingCost(freshListing.price, input.quantity);
@@ -407,7 +341,6 @@ export const listingsRouter = router({
             price: freshListing.price,
             currency: freshListing.currency,
             quantity: input.quantity,
-            txHash: input.txHash ?? null,
             status: 'COMPLETED',
             createdAt: now,
           };
@@ -429,7 +362,6 @@ export const listingsRouter = router({
           if (
             message.includes('Insufficient credits') ||
             message.includes('CREDITS listing price') ||
-            message.includes('USD purchases require') ||
             message.includes('Insufficient supply') ||
             message.includes('no longer active')
           ) {
@@ -437,26 +369,6 @@ export const listingsRouter = router({
           }
           throw err;
         });
-
-      // Auto-record revenue for the seller
-      const revenueSource =
-        result.productType === 'MERCH'
-          ? 'merch'
-          : result.productType === 'CANON_LICENSE'
-            ? 'canon_royalties'
-            : result.productType === 'IP_LICENSE'
-              ? 'licensing'
-              : result.productType === 'SUBSCRIPTION_TIER'
-                ? 'subscriptions'
-                : ('nft_sales' as const);
-
-      recordRevenueEvent({
-        creatorUid: result.sellerUid,
-        source: revenueSource,
-        amountWei: result.price?.toString() ?? '0',
-        universeId: result.universeId,
-        metadata: { listingId: input.listingId, orderId: result.orderId },
-      }).catch(() => {});
 
       return result;
     }),
@@ -504,7 +416,7 @@ export const listingsRouter = router({
     const totalSold = listings.reduce((sum, l) => sum + ((l.sold as number) || 0), 0);
 
     const totalEarnings = orders
-      .filter((o) => (o as any).currency === 'ETH' || (o as any).currency === 'LOAR')
+      .filter((o) => (o as any).currency === 'CREDITS')
       .reduce(
         (sum, o) => sum + parseFloat(String((o as any).price ?? '0')) * ((o as any).quantity ?? 1),
         0
@@ -517,6 +429,7 @@ export const listingsRouter = router({
   /** Public: all active listings for a universe storefront */
   universeStorefront: publicProcedure
     .input(z.object({ universeId: z.string() }))
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       if (!db) return { listings: [] };
       const snap = await listingsCol()

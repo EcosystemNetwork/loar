@@ -15,7 +15,6 @@ latency and throughput** measurements, not feature correctness.
 | Script               | What it loads                                                                    | Default VUs | Duration |
 | -------------------- | -------------------------------------------------------------------------------- | ----------- | -------- |
 | `wiki-browse.js`     | `/health`, `/` — the traffic pattern of an anonymous browser landing on the site | 1000        | 5m       |
-| `siwe-nonce.js`      | `GET /auth/nonce` — SIWE login cold start                                        | 200         | 2m       |
 | `trpc-read-heavy.js` | `moderation.getContentStatus` + `/health` — logged-out gallery browsing          | 500 peak    | 5m 30s   |
 | `takedown-abuse.js`  | `POST /api/takedown` flood — proves per-IP + per-email rate limits survive       | 50          | 3m       |
 
@@ -27,9 +26,6 @@ k6 run scripts/loadtest/wiki-browse.js
 
 # Override target + load.
 LOAR_SERVER_URL=https://staging.loar.fun k6 run --vus 500 --duration 3m scripts/loadtest/wiki-browse.js
-
-# SIWE nonce.
-k6 run scripts/loadtest/siwe-nonce.js
 ```
 
 ## Interpreting results
@@ -50,5 +46,4 @@ k6 exits non-zero so CI can gate on it.
 
 ## Not included
 
-- **Generation load** — authoring a k6 scenario that burns real AI provider budget is too dangerous to ship without guard rails. When you need to stress the generation pipeline, point a dedicated k6 scenario at a staging `STRIPE_TEST_MODE=1` + `FAL_KEY=<sandbox>` environment with a wallet that has test credits only.
-- **SIWE full sign cycle** — requires EIP-191 signing, which k6's JS runtime doesn't do natively. The existing smoke harness covers the sign/verify path functionally; use that plus the nonce-issuance scenario here to cover the throughput side.
+- **Generation load** — authoring a k6 scenario that burns real AI provider budget is too dangerous to ship without guard rails. When you need to stress the generation pipeline, point a dedicated k6 scenario at a staging `FAL_KEY=<sandbox>` environment with an account that has test credits only.

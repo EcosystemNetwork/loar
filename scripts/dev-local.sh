@@ -3,7 +3,7 @@
 # LOAR — one-command local stack
 # ============================================
 # Brings up the supporting services this repo needs but does not manage itself
-# (Redis + a persistent Firestore emulator), then runs web + server + indexer.
+# (Redis + a persistent Firestore emulator), then runs web + server.
 #
 #   bash scripts/dev-local.sh          # start everything
 #   bash scripts/dev-local.sh --seed   # force re-seed of sample data
@@ -77,7 +77,7 @@ if [ "$FORCE_SEED" = true ] || [ "$NEEDS_SEED" = true ]; then
 fi
 
 # ── Apps ─────────────────────────────────────────────────────────────────────
-info "starting web (:3001), server (:3000), indexer (:42069)"
+info "starting web (:3001), server (:3000)"
 # Deliberately not exec'd: the EXIT trap above has to survive so the emulator
 # gets a SIGTERM on Ctrl-C, which is what triggers its --export-on-exit save.
-pnpm exec turbo -F web -F server -F indexer dev
+pnpm exec turbo -F web -F server dev

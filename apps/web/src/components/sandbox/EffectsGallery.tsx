@@ -1,10 +1,10 @@
 /**
- * Effects strip for the Create console: one-click templates ("photo in,
+ * Effects grid for the Create console: one-click templates ("photo in,
  * effect out"). Purely presentational — the console decides what picking
- * an effect does (attach photo, fill prompt + model).
+ * an effect does (fill prompt + model).
  */
 import { useState } from 'react';
-import { Film, ImageIcon, Sparkles } from 'lucide-react';
+import { ChevronDown, Film, ImageIcon, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   EFFECT_CATEGORIES,
@@ -12,6 +12,10 @@ import {
   type EffectCategory,
   type EffectTemplate,
 } from '@/lib/effect-templates';
+
+/** Cards shown before "Show all": 3 rows of 2 on phones, 2 rows of 5 above that. */
+const COLLAPSED_PHONE = 6;
+const COLLAPSED = 10;
 
 export function EffectsGallery({
   onPick,
@@ -23,8 +27,10 @@ export function EffectsGallery({
   disabled?: boolean;
 }) {
   const [category, setCategory] = useState<EffectCategory | 'all'>('all');
+  const [expanded, setExpanded] = useState(false);
   const items =
     category === 'all' ? EFFECT_TEMPLATES : EFFECT_TEMPLATES.filter((t) => t.category === category);
+  const canExpand = items.length > COLLAPSED;
 
   return (
     <section aria-label="Effects" className="space-y-2">
@@ -36,6 +42,7 @@ export function EffectsGallery({
           <button
             key={c.id}
             type="button"
+            aria-pressed={category === c.id}
             onClick={() => setCategory(c.id)}
             className={cn(
               'rounded-full px-2.5 py-0.5 text-[11px] transition-colors',
@@ -49,17 +56,39 @@ export function EffectsGallery({
         ))}
       </div>
 
-      <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1">
-        {items.map((t) => (
+      {/* A wrapping grid, not a scroller: overflow-x also clips vertically, which cut off
+          the selected ring and the hover lift. */}
+      <div className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-5">
+        {items.map((t, i) => (
           <EffectCard
             key={t.id}
             effect={t}
             active={activeId === t.id}
             disabled={disabled}
             onPick={onPick}
+            className={cn(
+              canExpand &&
+                !expanded &&
+                activeId !== t.id &&
+                (i >= COLLAPSED ? 'hidden' : i >= COLLAPSED_PHONE && 'hidden sm:flex')
+            )}
           />
         ))}
       </div>
+
+      {canExpand && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((v) => !v)}
+          className="inline-flex items-center gap-1 rounded-full py-1 text-xs font-medium text-primary hover:underline"
+        >
+          {expanded ? 'Show fewer effects' : `Show all ${items.length} effects`}
+          <ChevronDown
+            className={cn('h-3.5 w-3.5 transition-transform', expanded && 'rotate-180')}
+          />
+        </button>
+      )}
     </section>
   );
 }
@@ -69,11 +98,13 @@ function EffectCard({
   active,
   disabled,
   onPick,
+  className,
 }: {
   effect: EffectTemplate;
   active: boolean;
   disabled?: boolean;
   onPick: (effect: EffectTemplate) => void;
+  className?: string;
 }) {
   const [previewFailed, setPreviewFailed] = useState(false);
 
@@ -81,13 +112,15 @@ function EffectCard({
     <button
       type="button"
       disabled={disabled}
+      aria-pressed={active}
       onClick={() => onPick(effect)}
-      title={`${effect.blurb} — pick a photo to start`}
+      title={`${effect.blurb} — works on your photo`}
       className={cn(
-        'group relative flex h-24 w-32 shrink-0 snap-start flex-col justify-end overflow-hidden rounded-xl border border-border/60 bg-gradient-to-br p-2 text-left transition-all',
+        'group relative flex aspect-[16/10] min-w-0 flex-col justify-end overflow-hidden rounded-xl border border-border/60 bg-gradient-to-br p-2 text-left transition-all',
         'hover:-translate-y-0.5 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50',
         effect.gradient,
-        active && 'ring-2 ring-primary'
+        active && 'ring-2 ring-primary',
+        className
       )}
     >
       {!previewFailed && (
@@ -108,7 +141,7 @@ function EffectCard({
         <span className="block text-xs font-semibold leading-tight text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
           {effect.name}
         </span>
-        <span className="block truncate text-[10px] text-white/85 drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
+        <span className="line-clamp-2 text-[10px] leading-snug text-white/85 drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
           {effect.blurb}
         </span>
       </span>

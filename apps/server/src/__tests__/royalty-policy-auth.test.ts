@@ -9,8 +9,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import './_real-firebase';
 
-// setup.ts stubs lib/safe-admin (every check -> false); this suite needs the REAL ownership logic.
-vi.unmock('../lib/safe-admin');
+// setup.ts stubs lib/universe-admin (every check -> false); this suite needs the REAL ownership logic.
+vi.unmock('../lib/universe-admin');
 // setup.ts already configures the platform admin before any module loads.
 const ADMIN = '0xad0000000000000000000000000000000000dead';
 
@@ -123,21 +123,6 @@ describe('royaltySplits.setPolicy', () => {
     await expect(
       (await as(SOL_OWNER)).setPolicy({ universeId: pda, config: POLICY })
     ).resolves.toEqual({ ok: true });
-  });
-
-  it("denies the creator when the universe has a contract whose on-chain owner can't be confirmed", async () => {
-    // Strict check: viem's readContract is stubbed to reject in this suite, i.e. the
-    // chain can't confirm owner() — the creator on file alone is NOT enough.
-    await seedUniverse(evmId, {
-      creator: ALICE,
-      contractAddress: '0x3333333333333333333333333333333333333333',
-    });
-    await expect(
-      (await as(ALICE)).setPolicy({ universeId: evmId, config: POLICY })
-    ).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-    });
-    expect(await storedPolicy(evmId)).toBeNull();
   });
 
   it('still validates the policy shape', async () => {

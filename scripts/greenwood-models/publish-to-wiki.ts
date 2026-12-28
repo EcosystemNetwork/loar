@@ -54,15 +54,12 @@ if (LIVE) {
 }
 
 import { randomUUID } from 'crypto';
-import { keccak256, toBytes } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
+import { hashText } from '../../apps/server/src/lib/account-id';
 import { initFirebaseAdmin } from '../lib/firebase-admin';
 import { sampleSeed } from '../lib/greenwood-canon';
 import { ROSTER } from '../lib/greenwood-roster';
 
-const UNIVERSE_ID = (
-  '0x' + keccak256(toBytes('loar:offchain:greenwood-outlaws')).slice(-40)
-).toLowerCase();
+const UNIVERSE_ID = ('0x' + hashText('loar:offchain:greenwood-outlaws').slice(-40)).toLowerCase();
 // --dir=lore-characters: publish another assets/greenwood/<dir> (e.g. the named lore cast).
 const DIR = args.find((a) => a.startsWith('--dir='))?.slice('--dir='.length);
 const MODELS_DIR = path.resolve(
@@ -110,10 +107,10 @@ function describe(m: ItemMeta): string {
 }
 
 async function main() {
-  const rawKey = process.env.PRIVATE_KEY ?? '';
-  const operator = privateKeyToAccount(
-    (rawKey.startsWith('0x') ? rawKey : `0x${rawKey}`) as `0x${string}`
-  ).address.toLowerCase();
+  const operator = (process.env.OPERATOR_ACCOUNT_ID ?? '').toLowerCase();
+  if (!/^0x[0-9a-f]{40}$/.test(operator)) {
+    throw new Error('Set OPERATOR_ACCOUNT_ID to the account ID that should own the entities');
+  }
 
   const { db, projectId } = initFirebaseAdmin();
   // Imported after Firebase Admin is initialised: the service binds the default app.

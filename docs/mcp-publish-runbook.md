@@ -141,6 +141,7 @@ clawhub login
 # From repo root
 clawhub publish skills/loar-video
 clawhub publish skills/loar-universe
+clawhub publish skills/loar-blender-storyboard
 ```
 
 Each `clawhub publish` reads the frontmatter from `SKILL.md`:
@@ -182,6 +183,7 @@ hermes skills login
 ```bash
 hermes skills publish skills/loar-video
 hermes skills publish skills/loar-universe
+hermes skills publish skills/loar-blender-storyboard
 ```
 
 ### Notes

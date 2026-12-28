@@ -214,7 +214,8 @@ export async function runModelMatrixLayer(): Promise<ModelMatrixLayerResult> {
       // `sambanova` is the documented hackathon exception: a server-pool
       // SAMBANOVA_API_KEY (see llm-models/dispatch.ts), deliberately not BYOK.
       // `gpu-community` is members' own GPUs (services/gpu-agent): no API key.
-      const allow = new Set(['comfyui', 'gpu-community', 'sambanova']);
+      // `nebius` runs only the admin-switched AI showrunner, on the platform's key.
+      const allow = new Set(['comfyui', 'gpu-community', 'sambanova', 'nebius']);
       const missing: string[] = [];
       for (const p of providerSeen) {
         if (allow.has(p)) continue;

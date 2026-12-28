@@ -1,7 +1,7 @@
 /**
  * AI Pipelines Router — Define and execute multi-step AI agent workflows
  */
-import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, router, requirePermission } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
@@ -61,18 +61,21 @@ export const aiPipelinesRouter = router({
     return pipeline;
   }),
 
-  update: protectedProcedure.input(updatePipelineSchema).mutation(async ({ input, ctx }) => {
-    const ref = pipelinesCol().doc(input.pipelineId);
-    const doc = await ref.get();
-    if (!doc.exists) throw new TRPCError({ code: 'NOT_FOUND', message: 'Pipeline not found' });
-    if (doc.data()?.createdByUid !== ctx.user.uid) {
-      throw new TRPCError({ code: 'FORBIDDEN', message: 'Not the pipeline owner' });
-    }
+  update: protectedProcedure
+    .use(requirePermission('entities.update'))
+    .input(updatePipelineSchema)
+    .mutation(async ({ input, ctx }) => {
+      const ref = pipelinesCol().doc(input.pipelineId);
+      const doc = await ref.get();
+      if (!doc.exists) throw new TRPCError({ code: 'NOT_FOUND', message: 'Pipeline not found' });
+      if (doc.data()?.createdByUid !== ctx.user.uid) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Not the pipeline owner' });
+      }
 
-    const { pipelineId, ...updates } = input;
-    await ref.update({ ...updates, updatedAt: new Date() });
-    return { ok: true };
-  }),
+      const { pipelineId, ...updates } = input;
+      await ref.update({ ...updates, updatedAt: new Date() });
+      return { ok: true };
+    }),
 
   delete: protectedProcedure
     .input(z.object({ pipelineId: z.string() }))
@@ -90,33 +93,37 @@ export const aiPipelinesRouter = router({
 
   // ── Queries ──────────────────────────────────────────────────────────
 
-  get: publicProcedure.input(z.object({ pipelineId: z.string() })).query(async ({ input }) => {
-    const doc = await pipelinesCol().doc(input.pipelineId).get();
-    if (!doc.exists) return null;
-    return { id: doc.id, ...doc.data() };
-  }),
+  // Pipelines hold prompts and settings, so only their owner reads them.
+  get: protectedProcedure
+    .input(z.object({ pipelineId: z.string() }))
+    .query(async ({ input, ctx }) => {
+      const doc = await pipelinesCol().doc(input.pipelineId).get();
+      if (!doc.exists || doc.data()!.createdByUid !== ctx.user.uid) return null;
+      return { id: doc.id, ...doc.data() };
+    }),
 
-  listByAgent: publicProcedure
+  listByAgent: protectedProcedure
     .input(z.object({ aiAgentId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const snapshot = await pipelinesCol()
         .where('aiAgentId', '==', input.aiAgentId)
         .orderBy('createdAt', 'desc')
         .get();
 
-      return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const own = snapshot.docs.filter((d) => d.data().createdByUid === ctx.user.uid);
+      return own.map((d) => ({ id: d.id, ...d.data() }));
     }),
 
   // ── Execution ────────────────────────────────────────────────────────
 
   run: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         pipelineId: z.string(),
         overrides: z
           .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
           .optional(),
-        chainId: z.number().int().optional(),
       })
     )
     .mutation(async ({ input, ctx }) => {
@@ -192,10 +199,6 @@ export const aiPipelinesRouter = router({
         // G3: BYOK toggle defaults to false for back-compat with agents
         // created before the field existed.
         useBYOK: (agent.useBYOK as boolean | undefined) ?? false,
-        // G1: target chain for any on-chain action steps. Pipeline-level
-        // override via `chainId` config; otherwise falls back to Ethereum
-        // Sepolia (11155111) which is the current Circle DCW default.
-        chainId: (input.chainId as number | undefined) ?? 11155111,
       };
 
       executePipeline(runId, steps, agentContext).catch((err) => {

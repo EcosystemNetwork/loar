@@ -1,0 +1,54 @@
+name: README review
+
+# CI already fails when a checkable README fact is wrong (pnpm docs:readme
+# --check). This covers what a script can't judge: it lists merged changes that
+# may need README edits, and stays red until someone records a review with
+# `pnpm docs:readme --reviewed`. The list is on the run's summary page.
+#
+# It uses a failed run instead of a GitHub issue because issues are disabled on
+# this repository.
+
+on:
+  schedule:
+    # Every Monday at 14:30 UTC.
+    - cron: '30 14 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    name: List changes since the last README review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The report walks history back to the last reviewed commit.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: List changes that may need README edits
+        run: |
+          pnpm --silent docs:readme --report > report.md
+          if [ -s report.md ]; then
+            cat report.md | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error::Merged changes may need README edits. See the run summary."
+            exit 1
+          fi
+          echo "Nothing to review since the last README review." | tee -a "$GITHUB_STEP_SUMMARY"

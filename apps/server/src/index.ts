@@ -26,6 +26,7 @@ const { logger } = await import('hono/logger');
 const { imageRouter } = await import('./routes/image');
 const { authRoutes } = await import('./routes/auth');
 const { verifyAuth } = await import('./lib/auth');
+const { hasScope } = await import('./lib/apiKeys');
 const { securityHeaders } = await import('./middleware/security-headers');
 const { rateLimiter, aiRateLimiter } = await import('./middleware/rate-limit');
 const { errorHandler } = await import('./middleware/error-handler');
@@ -76,12 +77,14 @@ app.use(
 
 // ── Prometheus /metrics — registered BEFORE rate limiting and auth so a
 // scraper hitting it every 15s doesn't get throttled. Protected by bearer
-// token when METRICS_AUTH_TOKEN is set; otherwise open (deploy on a private
-// network or behind a reverse-proxy allowlist).
+// token when METRICS_AUTH_TOKEN is set. Without one it is open in development
+// and off (404) in production.
 const { renderMetrics } = await import('./lib/metrics');
 const { metricsMiddleware } = await import('./middleware/metrics');
 app.get('/metrics', async (c) => {
   const expected = process.env.METRICS_AUTH_TOKEN;
+  // Never public in production: without a token the endpoint does not exist.
+  if (!expected && env.NODE_ENV === 'production') return c.notFound();
   if (expected) {
     const auth = c.req.header('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
@@ -142,12 +145,7 @@ app.use(
 
 // CSRF protection — validate Origin header on mutating requests.
 // Must be AFTER CORS (which sets response headers) but BEFORE route handlers.
-// Stripe webhook is excluded (uses its own signature verification).
 app.use('/*', csrfProtection(allowedOrigins));
-
-// Stripe webhook (must be before body-parsing middleware — needs raw body)
-const { stripeWebhookRoutes } = await import('./routes/stripe-webhook');
-app.route('/api/stripe', stripeWebhookRoutes);
 
 // ── Auth rate limiting ──────────────────────────────────────────────────────
 // Generous blanket backstop across ALL /auth/* routes. This is the ONLY bucket
@@ -166,97 +164,45 @@ app.use('/auth/*', rateLimiter({ windowMs: 60_000, max: 120, name: 'auth' }));
 // be registered before the route mounts below so the middleware wraps the
 // handlers (Hono matches handlers in registration order).
 //
-// nonce: each call is a Firestore write — an attacker on the shared bucket
-//   could otherwise pull ~29k nonces/day per IP, burning quota + outrunning the
-//   15-min cleanup sweep. Legit clients call it once per login, so 6/min is ample.
-app.use('/auth/nonce', rateLimiter({ windowMs: 60_000, max: 6, name: 'auth-nonce' }));
-// verify: SIWE signature verification — wallet-auth entry point. Tighter than
-//   the old 20/min blanket; one honest login needs a single call.
-app.use('/auth/verify', rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-verify' }));
-// register: sends an OTP email — IP backstop for the per-email 3-per-15min cap;
-//   blunts cross-email enumeration / mail-bombing from one source. The per-email
-//   cap is the real mail-bomb guard, so keep this IP limit loose enough that a
-//   few honest retries — or several legit users behind one NAT/CGNAT IP — don't
-//   collide and get 429'd mid-signin.
+// email/start: each call sends an email that costs money and lands in someone's
+//   inbox. The per-contact cap in routes/login.ts is the real guard; the IP limit
+//   is loose enough that several people behind one NAT can sign in.
+app.use('/auth/email/start', rateLimiter({ windowMs: 60_000, max: 20, name: 'auth-email-start' }));
+// phone: hashing a password is slow on purpose, so cap it per IP. signup is per
+//   hour because nothing proves the number is real. login also has a cap per
+//   number (lib/password-attempts.ts).
+app.use(
+  '/auth/phone/signup',
+  rateLimiter({ windowMs: 60 * 60_000, max: 20, name: 'auth-phone-signup' })
+);
+app.use('/auth/phone/login', rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-phone-login' }));
+app.use(
+  '/auth/phone/reset/*',
+  rateLimiter({ windowMs: 60_000, max: 10, name: 'auth-phone-reset' })
+);
+// verify: code brute-force backstop (each code also has its own attempt cap).
+app.use('/auth/*/verify', rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-code-verify' }));
+// google: each call verifies a real Google idToken.
+app.use('/auth/google', rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-google' }));
+// Old names of the routes above, still called by open tabs and the mobile app.
 app.use(
   '/auth/circle/register',
-  rateLimiter({ windowMs: 60_000, max: 20, name: 'auth-circle-register' })
+  rateLimiter({ windowMs: 60_000, max: 20, name: 'auth-email-start' })
 );
-// verify-otp: OTP brute-force backstop (the per-OTP 5-attempt cap also applies).
 app.use(
   '/auth/circle/verify-otp',
-  rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-circle-verify-otp' })
+  rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-code-verify' })
 );
-// social: each call verifies a real Google idToken + provisions/looks-up a
-//   Circle wallet. 15/min leaves room for a few honest retries during a backend
-//   blip without the old lockout, while still capping token-replay abuse.
-app.use(
-  '/auth/circle/social',
-  rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-circle-social' })
-);
+app.use('/auth/circle/social', rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-google' }));
 
 app.route('/auth', authRoutes);
 
-// Circle Developer Controlled Wallet auth routes (email/social login)
-const { circleAuthRoutes } = await import('./routes/circle-auth');
-app.route('/auth/circle', circleAuthRoutes);
-
-// SIWS — Sign-In With Solana. Issues JWTs with ns='solana' for users
-// connecting via Phantom/Solflare/Backpack. Reuses /auth/nonce upstream and
-// the shared /auth/* rate-limit bucket (SIWS verify cost ≈ SIWE verify).
-const { siwsAuthRoutes } = await import('./routes/siws-auth');
-app.route('/auth/solana', siwsAuthRoutes);
-
-// Solana wallet provisioning + tx status (Circle DCW Solana).
-const { solanaRoutes } = await import('./routes/solana');
-app.route('/api/solana', solanaRoutes);
-
-// Solana Pay — payment intents + on-chain settlement detection. Tighter
-// limit: /status hits Helius RPC, /intent does a Firestore write.
-app.use('/api/solana-pay/*', rateLimiter({ windowMs: 60_000, max: 30, name: 'solana-pay' }));
-const { solanaPayRoutes } = await import('./routes/solana-pay');
-app.route('/api/solana-pay', solanaPayRoutes);
-
-// Squads multisig — Solana parity with Gnosis Safe for shared Universe ownership.
-app.use('/api/squads/*', rateLimiter({ windowMs: 60_000, max: 30, name: 'squads' }));
-const { squadsRoutes } = await import('./routes/squads');
-app.route('/api/squads', squadsRoutes);
-
-// $LOAR cross-chain bridge (EVM ↔ Solana). Custodial backend today; returns
-// 503 until bridge env vars are set. Auto-switches to Wormhole NTT when its
-// manager contracts are configured.
-app.use('/api/bridge/*', rateLimiter({ windowMs: 60_000, max: 20, name: 'bridge' }));
-const { bridgeRoutes } = await import('./routes/bridge');
-app.route('/api/bridge', bridgeRoutes);
-// Boot-time audit: warns if bridge env vars are partially set.
-const { auditBridgeConfig } = await import('./lib/bridge-custodial');
-auditBridgeConfig();
-
-// Circle transaction proxy — server-side contract execution via Circle KMS
-const { txProxyRoutes } = await import('./routes/tx-proxy');
-app.route('/api/tx', txProxyRoutes);
+// Email, phone and Google sign-in.
+const { loginRoutes } = await import('./routes/login');
+app.route('/auth', loginRoutes);
 
 // Add image serving routes
 app.route('/images', imageRouter);
-
-// Unstoppable Domains reverse-resolve proxy (browser → server → UD).
-const { unstoppableRoutes } = await import('./routes/unstoppable');
-app.route('/api/ud', unstoppableRoutes);
-
-// ENS — resolver helpers + CCIP-Read gateway for offchain agent subnames.
-const { ensRoutes } = await import('./routes/ens');
-app.route('/api/ens', ensRoutes);
-
-// Agent self-registration — headless sign-up (keypair signature → scoped API
-// key). Unauthenticated and mints keys, so it gets tight per-IP caps; the
-// challenge endpoint writes a nonce doc per call.
-app.use(
-  '/api/agents/challenge',
-  rateLimiter({ windowMs: 60_000, max: 10, name: 'agent-challenge' })
-);
-app.use('/api/agents/register', rateLimiter({ windowMs: 60_000, max: 5, name: 'agent-register' }));
-const { agentRoutes } = await import('./routes/agents');
-app.route('/api/agents', agentRoutes);
 
 // Universe API — REST mirror of the universeApi tRPC router for game engines
 // and art tools (docs/universe-api.md). Reads are cheap; writes can carry up
@@ -278,14 +224,6 @@ app.get('/v1/openapi.json', (c) => {
 });
 const { universeApiRoutes } = await import('./routes/universe-api');
 app.route('/v1/universes', universeApiRoutes);
-
-// x402 — pay-per-call demo settled in USDC on Arc. Each settle is an on-chain
-// `transferWithAuthorization` (RPC + gas paid by the platform signer) on an
-// UNAUTHENTICATED request. An attacker rotating IPs/addresses on the shared
-// 100/min IP bucket could burn RPC quota + gas, so cap /api/x402/* tightly.
-app.use('/api/x402/*', rateLimiter({ windowMs: 60_000, max: 15, name: 'x402' }));
-const { x402Routes } = await import('./routes/x402');
-app.route('/api/x402', x402Routes);
 
 // IPFS URL resolver — server-side Pinata gateway token stays on the server
 // (WEB-1). Clients pass an ipfs:// URL or known gateway URL and get back a
@@ -315,12 +253,6 @@ const { imgResizeRoutes } = await import('./routes/img-resize');
 app.use('/api/img/*', rateLimiter({ windowMs: 60_000, max: 240, name: 'img' }));
 app.route('/api/img', imgResizeRoutes);
 
-// Link-preview pages for social crawlers (Open Graph tags + redirect to the SPA).
-// Public and cheap, but each hit fans out to the indexer, so keep it rate-limited.
-const { shareRoutes } = await import('./routes/share');
-app.use('/share/*', rateLimiter({ windowMs: 60_000, max: 120, name: 'share' }));
-app.route('/share', shareRoutes);
-
 // Admin cost ledger CSV download (admin-address-gated). Lives outside tRPC
 // because tRPC batches JSON — CSV streaming is simpler as a plain REST route.
 const { adminCostRoutes } = await import('./routes/admin-cost');
@@ -341,26 +273,12 @@ app.use('/api/mcp/upload', rateLimiter({ windowMs: 60_000, max: 20, name: 'mcp-u
 const { mcpUploadRoutes } = await import('./routes/mcp-upload');
 app.route('/api', mcpUploadRoutes);
 
-// Paymaster proxy (POST /api/paymaster/sponsor). Pluggable provider —
-// pimlico / biconomy based on env. Stricter rate limit because each call
-// translates to a vendor-side spend.
-app.use('/api/paymaster/*', rateLimiter({ windowMs: 60_000, max: 20, name: 'paymaster' }));
-const { paymasterRoutes } = await import('./routes/paymaster');
-app.route('/api/paymaster', paymasterRoutes);
-
 // Own-GPU agents (`loar gpu start`). Connecting is open to anyone, so it gets
 // its own limits. An agent polls every 3s while its owner decides.
 app.use('/api/gpu/connect', rateLimiter({ windowMs: 60_000, max: 5, name: 'gpu-connect' }));
 app.use('/api/gpu/connect/poll', rateLimiter({ windowMs: 60_000, max: 60, name: 'gpu-poll' }));
 const { gpuAgentRoutes } = await import('./routes/gpu-agent');
 app.route('/api/gpu', gpuAgentRoutes);
-
-// Sepolia ETH drip for empty Circle wallets. No-ops with status
-// `unconfigured` until SEPOLIA_DRIP_PRIVATE_KEY is set. Tight limit: each
-// configured call spends sponsor ETH.
-app.use('/api/faucet/*', rateLimiter({ windowMs: 60_000, max: 10, name: 'faucet-drip' }));
-const { sepoliaDripRoutes } = await import('./routes/sepolia-drip');
-app.route('/api/faucet/sepolia', sepoliaDripRoutes);
 
 /**
  * Sanitize a browser-supplied filename before it reaches any storage backend.
@@ -454,6 +372,13 @@ app.post('/api/upload', async (c) => {
   const user = await verifyAuth(c.req.raw.headers, cookieToken);
   if (!user) {
     return c.json({ code: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
+  }
+  // Same scope as storage.upload, so a read-only key cannot write files.
+  if (!hasScope(user.apiKeyPermissions, 'generation.create')) {
+    return c.json(
+      { code: 'FORBIDDEN', message: 'API key lacks required permission: generation.create' },
+      403
+    );
   }
 
   try {
@@ -897,6 +822,12 @@ app.post('/api/counter-notice', async (c) => {
     if (!authedUser) {
       return c.json({ code: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
     }
+    if (authedUser.apiKeyId) {
+      return c.json(
+        { code: 'FORBIDDEN', message: 'This route requires a session token, not an API key' },
+        403
+      );
+    }
 
     const body = await c.req.json();
     const parsed = counterNoticeSchema.safeParse(body);
@@ -1164,6 +1095,8 @@ app.use(
     { match: 'zai.', windowMs: 60_000, max: 5 },
     // VLM runs on the platform Google key (not BYOK) — audit R4-7.
     { match: 'vlm.', windowMs: 60_000, max: 20 },
+    // Wiki writing and the prompt helpers run on the platform's LLM key.
+    { match: 'wiki.', windowMs: 60_000, max: 15 },
   ])
 );
 
@@ -1583,18 +1516,6 @@ import('./services/gpu-agent')
 import('./jobs/reconcile-users')
   .then(({ startUserReconcileJob }) => startUserReconcileJob())
   .catch((err) => console.warn('[reconcile-users] failed to start:', err));
-
-// Token price-alert sweep (opt-in via TOKEN_ALERT_ENABLED=true, one replica).
-// Pushes FCM notifications when a user's price threshold is crossed.
-import('./jobs/token-alerts')
-  .then(({ startTokenAlertJob }) => startTokenAlertJob())
-  .catch((err) => console.warn('[token-alerts] failed to start:', err));
-
-// Token event notifications — new launch by a followed creator, watched token
-// graduated/halted (opt-in via TOKEN_EVENTS_ENABLED=true, one replica).
-import('./jobs/token-events')
-  .then(({ startTokenEventJob }) => startTokenEventJob())
-  .catch((err) => console.warn('[token-events] failed to start:', err));
 
 const port = env.PORT;
 

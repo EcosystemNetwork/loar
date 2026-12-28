@@ -1,7 +1,7 @@
 /**
  * /create/persona — Create a Persona Package (PRD 9).
  *
- * A persona bundles voice + likeness + 3D + personality into one sellable
+ * A persona bundles voice + likeness + 3D + personality into one
  * identity. Three origin classes (self / parody / fictional) gate verification
  * and moderation paths.
  *
@@ -12,9 +12,6 @@
  *   3. Personality   — bio, system prompt, tone sliders, exemplars, tags
  *   4. Origin attest — parody acknowledgement OR fictional affirmation (skipped for self)
  *   5. Review + Publish — POST persona.create. On success, route to detail page.
- *
- * Listing the persona for sale/lease/license is a follow-up step on the
- * dashboard (uses the existing likenessMarketplace consent+listing flow).
  */
 import { useMemo, useState } from 'react';
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router';
@@ -237,7 +234,7 @@ function CreatePersonaPage() {
         <SignInPrompt
           icon={ShieldAlert}
           title="Sign in to create a persona"
-          description="Bundle your voice, looks, 3D model and personality into a sellable persona."
+          description="Bundle your voice, looks, 3D model and personality into a persona."
         />
       </div>
     );
@@ -248,7 +245,7 @@ function CreatePersonaPage() {
       <div className="mb-6">
         <h1 className="text-3xl font-bold">Create a Persona</h1>
         <p className="mt-1 text-muted-foreground">
-          Bundle voice, looks, 3D model, and personality into one sellable identity.
+          Bundle voice, looks, 3D model, and personality into one identity.
         </p>
       </div>
 
@@ -300,7 +297,7 @@ function CreatePersonaPage() {
                   id="description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="One paragraph summary surfaced on the marketplace card."
+                  placeholder="One paragraph summary shown on the persona's page."
                   rows={3}
                   maxLength={2000}
                 />
@@ -522,7 +519,7 @@ function CreatePersonaPage() {
               <div>
                 <Label htmlFor="bio">Bio / character sheet</Label>
                 <p className="mb-1 text-sm text-muted-foreground">
-                  Public-facing description on the marketplace card.
+                  Public-facing description on the persona's page.
                 </p>
                 <Textarea
                   id="bio"

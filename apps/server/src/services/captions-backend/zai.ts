@@ -11,7 +11,7 @@
  */
 import type { CaptionSegment } from '../../lib/captions-format';
 import type { CaptionBackend, CaptionBackendInput, CaptionBackendResult } from './types';
-import { safeFetch } from '../../lib/url-validator';
+import { audioFileName, openAudio } from './audio';
 import { redactSecrets } from '../../lib/redact-secrets';
 
 const ZAI_ENDPOINT = 'https://api.z.ai/api/paas/v4/audio/transcriptions';
@@ -37,8 +37,7 @@ export const zaiGlmAsrBackend: CaptionBackend = {
     let audioBuf: ArrayBuffer;
     let mimeType: string;
     try {
-      // safeFetch: SSRF validation + IP pinning (no DNS-rebinding window).
-      const audioRes = await safeFetch(input.audioUrl, { signal: AbortSignal.timeout(120_000) });
+      const audioRes = await openAudio(input);
       if (!audioRes.ok) {
         return {
           status: 'failed',
@@ -59,7 +58,7 @@ export const zaiGlmAsrBackend: CaptionBackend = {
     }
 
     const form = new FormData();
-    form.append('file', new Blob([audioBuf], { type: mimeType }), 'audio');
+    form.append('file', new Blob([audioBuf], { type: mimeType }), audioFileName(mimeType));
     form.append('model', 'glm-asr-2512');
     form.append('response_format', 'verbose_json');
     if (input.language) form.append('language', input.language);

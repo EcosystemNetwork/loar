@@ -28,14 +28,11 @@ import {
   Film,
   Image as ImageIcon,
   Loader2,
-  Sparkles,
 } from 'lucide-react';
-import { MintContentDialog } from '@/components/MintContentDialog';
 import { MediaLightbox } from '@/components/gallery/MediaLightbox';
 import { WikiGridSkeleton } from '@/components/wiki/WikiGridSkeleton';
 import { GenerationHistory } from '@/components/GenerationHistory';
 import { SmartImage } from '@/components/SmartImage';
-import { useVocab } from '@/hooks/use-vocab';
 
 export const Route = createFileRoute('/my-works')({
   // WEB-6: wait for /auth/me before the destructive delete mutation becomes
@@ -80,7 +77,6 @@ function MyWorksPage() {
   const [search, setSearch] = useState('');
   const [classFilter, setClassFilter] = useState<Classification>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [mintingItem, setMintingItem] = useState<any>(null);
   const [viewingItem, setViewingItem] = useState<any>(null);
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useInfiniteQuery({
@@ -265,7 +261,6 @@ function MyWorksPage() {
                     item={item}
                     onDelete={() => deleteMutation.mutate(item.id)}
                     deleting={deleteMutation.isPending && deleteMutation.variables === item.id}
-                    onMint={() => setMintingItem(item)}
                     onOpen={() => setViewingItem(item)}
                   />
                 ))}
@@ -278,7 +273,6 @@ function MyWorksPage() {
                     item={item}
                     onDelete={() => deleteMutation.mutate(item.id)}
                     deleting={deleteMutation.isPending && deleteMutation.variables === item.id}
-                    onMint={() => setMintingItem(item)}
                     onOpen={() => setViewingItem(item)}
                   />
                 ))}
@@ -304,17 +298,6 @@ function MyWorksPage() {
       </div>
 
       <MediaLightbox content={viewingItem} onClose={() => setViewingItem(null)} />
-
-      {/* Mint dialog */}
-      {mintingItem && (
-        <MintContentDialog
-          contentId={mintingItem.id}
-          contentTitle={mintingItem.title}
-          universeId={mintingItem.universeId}
-          onClose={() => setMintingItem(null)}
-          onSuccess={() => queryClient.invalidateQueries({ queryKey: ['my-content'] })}
-        />
-      )}
     </div>
   );
 }
@@ -323,16 +306,13 @@ function ContentCard({
   item,
   onDelete,
   deleting,
-  onMint,
   onOpen,
 }: {
   item: any;
   onDelete: () => void;
   deleting: boolean;
-  onMint: () => void;
   onOpen: () => void;
 }) {
-  const v = useVocab();
   const isVideo = item.mediaType === 'video' || item.mediaType === 'ai-video';
 
   return (
@@ -382,7 +362,7 @@ function ContentCard({
           aria-label={`View ${item.title || 'item'}`}
           onClick={onOpen}
           onKeyDown={(e) => {
-            // Enter on the Mint or Delete button must not open the viewer.
+            // Enter on the Delete button must not open the viewer.
             if (e.target !== e.currentTarget) return;
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
@@ -391,16 +371,6 @@ function ContentCard({
           }}
           className="absolute inset-0 cursor-pointer bg-black/50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity flex items-center justify-center gap-2"
         >
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onMint();
-            }}
-            className="p-2 rounded-full bg-violet-600 text-white hover:bg-violet-500 transition-colors"
-            title={v('mint-as-nft')}
-          >
-            <Sparkles className="h-4 w-4" />
-          </button>
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -442,13 +412,11 @@ function ContentRow({
   item,
   onDelete,
   deleting,
-  onMint,
   onOpen,
 }: {
   item: any;
   onDelete: () => void;
   deleting: boolean;
-  onMint: () => void;
   onOpen: () => void;
 }) {
   const isVideo = item.mediaType === 'video' || item.mediaType === 'ai-video';
@@ -516,13 +484,6 @@ function ContentRow({
             </div>
           )}
         </div>
-        <button
-          onClick={onMint}
-          className="p-2 rounded-md text-muted-foreground hover:text-violet-500 hover:bg-violet-500/10 transition-colors flex-shrink-0"
-          title="Mint as NFT"
-        >
-          <Sparkles className="h-4 w-4" />
-        </button>
         <button
           onClick={onDelete}
           disabled={deleting}

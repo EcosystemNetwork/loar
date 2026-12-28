@@ -1,8 +1,0 @@
-{
-  "extends": "./.solhint.json",
-  "rules": {
-    "func-name-mixedcase": "off",
-    "const-name-snakecase": "off",
-    "var-name-mixedcase": "off"
-  }
-}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
 
@@ -112,6 +112,8 @@ export function useUniverseEvents(universeId: string) {
   useEffect(() => flush, [flush]);
 
   const hydratedRef = useRef<string | null>(null);
+  // Bumped when the server copy lands in localStorage, so callers can re-read it.
+  const [hydratedAt, setHydratedAt] = useState(0);
   const serverQuery = useQuery({
     queryKey: ['universeEvents', universeId],
     queryFn: () => trpcClient.universeEvents.get.query({ universeId }),
@@ -128,6 +130,7 @@ export function useUniverseEvents(universeId: string) {
     if (Object.keys(local).length === 0 && Object.keys(serverEvents).length > 0) {
       try {
         localStorage.setItem(storageKey, JSON.stringify(serverEvents));
+        setHydratedAt((n) => n + 1);
       } catch {
         // best-effort
       }
@@ -149,11 +152,12 @@ export function useUniverseEvents(universeId: string) {
     if (merged) {
       try {
         localStorage.setItem(storageKey, JSON.stringify(merged));
+        setHydratedAt((n) => n + 1);
       } catch {
         // best-effort
       }
     }
   }, [serverQuery.data, universeId, storageKey, getStoredEvents]);
 
-  return { getStoredEvents, setStoredEvents };
+  return { getStoredEvents, setStoredEvents, hydratedAt };
 }

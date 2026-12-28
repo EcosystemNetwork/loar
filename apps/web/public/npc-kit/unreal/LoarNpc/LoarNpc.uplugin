@@ -1,0 +1,13 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1.0",
+  "FriendlyName": "LOAR NPC",
+  "Description": "Characters from LOAR universes who talk to players, through your own relay.",
+  "Category": "AI",
+  "CreatedBy": "LOAR",
+  "CreatedByURL": "https://loar.fun",
+  "DocsURL": "https://github.com/EcosystemNetwork/loar/blob/main/docs/universe-api.md#put-a-character-in-your-game",
+  "CanContainContent": false,
+  "Modules": [{ "Name": "LoarNpc", "Type": "Runtime", "LoadingPhase": "Default" }]
+}

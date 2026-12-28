@@ -35,12 +35,7 @@ import {
   type OAuthState,
 } from './oauth-state.js';
 import { sessionStore as defaultSessionStore, type PendingAuthorization } from './sessionStore.js';
-import {
-  buildMcpConsentStatement,
-  hashAuthz,
-  sanitizeConsentField,
-  siweStatementMatches,
-} from './siwe-consent.js';
+import { consentHash, hashAuthz, sanitizeConsentField } from './consent.js';
 
 type SessionStore = typeof defaultSessionStore;
 
@@ -347,10 +342,10 @@ async function handleAuthorize(
     createdAt: Date.now(),
   };
   await sessions.savePendingAuthorization(authzCode, pending);
-  const siweUrl = new URL(`${options.loarWebUrl}/oauth/siwe`);
-  siweUrl.searchParams.set('authz', authzCode);
-  siweUrl.searchParams.set('return_to', `${options.issuer}/callback`);
-  res.writeHead(302, { Location: siweUrl.toString() }).end();
+  const consentUrl = new URL(`${options.loarWebUrl}/oauth/connect`);
+  consentUrl.searchParams.set('authz', authzCode);
+  consentUrl.searchParams.set('return_to', `${options.issuer}/callback`);
+  res.writeHead(302, { Location: consentUrl.toString() }).end();
   void req;
 }
 
@@ -440,40 +435,36 @@ async function handleCallback(
     params = url.searchParams;
   }
   const authzCode = params.get('authz');
-  const address = params.get('address');
-  const signature = params.get('signature');
-  const message = params.get('message');
-  if (!authzCode || !address || !signature || !message) {
-    return oauthError(res, 'invalid_request', 'missing authz/address/signature/message');
+  const grant = params.get('grant');
+  if (!authzCode || !grant) {
+    return oauthError(res, 'invalid_request', 'missing authz or grant');
   }
   const pending = await sessions.peekPendingAuthorization(authzCode);
   if (!pending) return oauthError(res, 'invalid_grant', 'authz code expired or unknown');
 
-  const expectedStatement = buildMcpConsentStatement({
-    authz: authzCode,
-    clientName: pending.clientName || pending.clientId,
-    scope: pending.scope,
-    redirectUri: pending.redirectUri,
-  });
-  if (!siweStatementMatches(message, expectedStatement)) {
-    return oauthError(
-      res,
-      'access_denied',
-      'SIWE statement does not match the pending authorization'
-    );
-  }
-
-  let verifiedAddress = address.toLowerCase();
-  const verifyHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (options.serviceKey) verifyHeaders['X-Gateway-Service-Key'] = options.serviceKey;
-  const verifyRes = await fetchImpl(`${options.loarServerUrl}/auth/verify`, {
+  // The API returns the account only when the grant was issued for this exact request.
+  const redeemRes = await fetchImpl(`${options.loarServerUrl}/auth/mcp-consent/redeem`, {
     method: 'POST',
-    headers: verifyHeaders,
-    body: JSON.stringify({ message, signature }),
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Gateway-Service-Key': options.serviceKey,
+    },
+    body: JSON.stringify({
+      grant,
+      consent: consentHash({
+        authz: authzCode,
+        clientName: pending.clientName || pending.clientId,
+        scope: pending.scope,
+        redirectUri: pending.redirectUri,
+      }),
+    }),
   });
-  if (!verifyRes.ok) return oauthError(res, 'access_denied', 'SIWE verification failed');
-  const data = (await verifyRes.json()) as { address?: string };
-  if (data.address) verifiedAddress = data.address.toLowerCase();
+  if (!redeemRes.ok) {
+    return oauthError(res, 'access_denied', 'The approval is invalid, used or expired');
+  }
+  const { address } = (await redeemRes.json()) as { address?: string };
+  if (!address) return oauthError(res, 'access_denied', 'The approval names no account');
+  const verifiedAddress = address.toLowerCase();
 
   const consumed = await sessions.consumePendingAuthorization(authzCode);
   if (!consumed) return oauthError(res, 'invalid_grant', 'authz code expired or unknown');

@@ -35,6 +35,7 @@ import {
   BYOK_ROUTING_FEE_CREDITS,
 } from '../../services/transcription-models';
 import { reserve, reconcile, cancel } from '../../services/credits';
+import { assertCartesiaFeature } from '../../services/cartesia-features';
 import { getBackend } from '../../services/captions-backend';
 import { resolveProviderKey } from '../../services/provider-keys';
 import { translateCaptions, supportedTranslationLanguages } from '../../services/caption-translate';
@@ -133,6 +134,8 @@ export const captionsRouter = router({
         });
       }
 
+      if (model.provider === 'cartesia') await assertCartesiaFeature('captions');
+
       const captionProjectId = input.projectId ?? randomUUID();
       const startTime = Date.now();
       const expectedMinutes = input.expectedMinutes ?? DEFAULT_EXPECTED_MINUTES;
@@ -144,8 +147,8 @@ export const captionsRouter = router({
         resolvedKey = await resolveProviderKey(ctx.user.uid, model.provider);
       } catch (err) {
         if (model.provider === 'deepgram') {
-          const { platformDeepgramKey } = await import('../../services/deepgram');
-          const platform = platformDeepgramKey();
+          const { sharedDeepgramKey } = await import('../../services/voice-provider');
+          const platform = await sharedDeepgramKey();
           if (platform) {
             resolvedKey = {
               apiKey: platform,
@@ -218,6 +221,7 @@ export const captionsRouter = router({
         modelId,
         provider: model.provider,
         estimatedCredits: reserveCredits,
+        creditsPayable: true,
         byok: isByok,
         meta: { captionProjectId, episodeId: input.episodeId ?? null },
       });

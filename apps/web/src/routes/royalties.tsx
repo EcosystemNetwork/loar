@@ -198,10 +198,7 @@ function RoyaltiesPage() {
           <span className="font-mono">decay_7030</span>,{' '}
           <span className="font-mono">split_50_30_20</span>, or{' '}
           <span className="font-mono">equal_share</span> — and computes basis-point shares for every
-          recipient. Settlement itself happens on-chain via{' '}
-          <span className="font-mono">contentLicensing</span> /{' '}
-          <span className="font-mono">likenessMarketplace</span>; this layer just tells those
-          contracts <em>what</em> to pay.
+          recipient.
         </p>
       </Card>
     </div>

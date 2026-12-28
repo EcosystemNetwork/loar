@@ -25,7 +25,7 @@ import type { Entity } from '../routers/entities/entities.types';
  */
 export const SEEDED_BEFORE_MS = Date.parse('2026-12-13T00:00:00Z');
 
-const HIDDEN_STATUSES = ['flagged', 'under_review', 'hidden', 'removed'];
+export const HIDDEN_STATUSES = ['flagged', 'under_review', 'hidden', 'removed'];
 const CACHE_TTL_MS = Number(process.env.SHOWCASE_CACHE_TTL_MS ?? '30000');
 /** Firestore allows 30 values in one `in` filter. */
 const IN_LIMIT = 30;
@@ -37,10 +37,13 @@ export function createdAtMs(value: any): number {
   return new Date(value).getTime();
 }
 
-function cached<T>(load: () => Promise<T>): (() => Promise<T>) & { clear: () => void } {
+export function cached<T>(
+  load: () => Promise<T>,
+  ttlMs = CACHE_TTL_MS
+): (() => Promise<T>) & { clear: () => void } {
   let entry: { at: number; value: Promise<T> } | null = null;
   const read = () => {
-    if (entry && Date.now() - entry.at < CACHE_TTL_MS) return entry.value;
+    if (entry && Date.now() - entry.at < ttlMs) return entry.value;
     const value = load();
     const mine = (entry = { at: Date.now(), value });
     value.catch(() => {

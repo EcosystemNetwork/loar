@@ -82,7 +82,7 @@ export async function assertCanonReadyForMonetization(contentId: string): Promis
 
   if (canonSnap.empty) {
     throw new Error(
-      'Monetized universe has no canon episodes yet — publish at least one episode as canon before minting or listing.'
+      'Monetized universe has no canon episodes yet — publish at least one episode as canon before listing it.'
     );
   }
 }

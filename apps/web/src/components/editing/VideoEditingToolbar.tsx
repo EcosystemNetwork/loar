@@ -69,6 +69,8 @@ interface VideoEditingToolbarProps {
   getModelsForOperation: (op: EditingOperation) => EditingModel[];
   /** Canvas mask URL from inpaint brush (provided externally) */
   maskUrl?: string;
+  /** Tools to leave out, for hosts that offer them another way. */
+  hiddenTools?: readonly EditingOperation[];
 }
 
 interface ToolConfig {
@@ -153,6 +155,7 @@ export function VideoEditingToolbar({
   models,
   getModelsForOperation,
   maskUrl,
+  hiddenTools,
 }: VideoEditingToolbarProps) {
   const [activeTool, setActiveTool] = useState<EditingOperation | null>(null);
 
@@ -250,7 +253,7 @@ export function VideoEditingToolbar({
     <div className="space-y-3">
       {/* Tool Buttons Row */}
       <div className="flex flex-wrap gap-2">
-        {TOOLS.map((tool) => {
+        {TOOLS.filter((tool) => !hiddenTools?.includes(tool.id)).map((tool) => {
           const available = isToolAvailable(tool);
           const isActive = activeTool === tool.id;
           const isRunning = activeOperation === tool.id;

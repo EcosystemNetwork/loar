@@ -16,6 +16,8 @@ import { COVERED_KINDS } from '../services/universe-api/terms';
 import { WEBHOOK_EVENTS } from '../services/universe-api/webhooks';
 import { GEAR_SLOTS } from '../services/universe-api/gear';
 import { PIPELINES, PRODUCTION_STAGES, STAGE_STATUSES } from '../services/universe-api/production';
+import { OBJECTIVE_TYPES } from '../services/showrunner/questlog';
+import { MOODS } from '../services/showrunner/moods';
 import { ERROR_REASONS } from '../services/universe-api/errors';
 import {
   DAILY_UPLOAD_BYTES,
@@ -359,11 +361,11 @@ export const Offer = z
     title: z.string(),
     description: z.string(),
     dealType: z.enum(['LICENSE', 'BUY']),
-    priceWei: z.string().describe('Price in wei, as a decimal string'),
+    priceWei: z.string().describe('Always 0: offers are free'),
     durationDays: z.number().nullable().describe('null = perpetual'),
     terms: UsageTerms,
     termsSummary: z.string(),
-    payoutAddress: z.string().describe('Send priceWei here from your own wallet'),
+    payoutAddress: z.string().describe("The universe owner's account id"),
     active: z.boolean(),
     totalSales: z.number(),
     createdAt: nullableString,
@@ -466,6 +468,169 @@ export const ApiError = z
 
 // ── Routes ────────────────────────────────────────────────────────────
 
+export const StoryPoint = z
+  .object({
+    id: z.string().describe('`start`, or the id of the episode that has just happened'),
+    title: z.string(),
+  })
+  .meta({ id: 'StoryPoint' });
+
+const EntityRef = z.object({ id: z.string(), name: z.string() }).meta({ id: 'EntityRef' });
+
+export const NpcStatus = z
+  .object({
+    character: EntityRef,
+    ready: z.boolean().describe('Dialogue and quests will work for you now'),
+    blockers: z.array(
+      z.object({
+        reason: z.enum([
+          'NPC_UNAVAILABLE',
+          'NPC_NOT_OFFERED',
+          'NO_ASSET_ACCESS',
+          'TERMS_NOT_ACCEPTED',
+        ]),
+        message: z.string(),
+      })
+    ),
+    voice: z
+      .object({ modelId: z.string(), voiceId: z.string() })
+      .nullable()
+      .describe("The voice the universe's team picked, used by `speak`"),
+    greeting: z.string().nullable().describe('What they say first, if the team wrote something'),
+    storyPoints: z.array(StoryPoint),
+  })
+  .meta({ id: 'NpcStatus' });
+
+const PlayerQuest = z
+  .object({
+    id: z.string().describe('Your id for the quest'),
+    title: z.string(),
+    summary: z.string(),
+    completeLine: z.string().describe('For the giver to say when it is finished. May be empty.'),
+    reward: z.string(),
+    status: z.enum(['active', 'done', 'failed']),
+    objectives: z.array(
+      z.object({
+        type: z.enum(OBJECTIVE_TYPES),
+        description: z.string(),
+        target: EntityRef.nullable(),
+        count: z.number(),
+        done: z.number().describe('How many of `count` so far'),
+      })
+    ),
+    startedAt: z.string(),
+    endedAt: z.string().nullable(),
+  })
+  .meta({ id: 'PlayerQuest' });
+
+export const QuestReport = z
+  .object({
+    quest: PlayerQuest,
+    justEnded: z.boolean().describe('True only on the call that finished or failed the quest'),
+    trust: z.number().describe('0 hostile, 50 neutral, 100 devoted'),
+  })
+  .meta({ id: 'QuestReport' });
+
+export const NpcReply = z
+  .object({
+    reply: z.string(),
+    mood: z.enum(MOODS),
+    character: EntityRef,
+    storyPoint: StoryPoint,
+    action: z
+      .object({
+        name: z.string(),
+        args: z.array(z.object({ name: z.string(), value: z.string() })),
+      })
+      .nullable()
+      .describe('One of the actions you offered, which your game should now carry out'),
+    suggestions: z.array(z.string()).describe('What the player could say next, if you asked'),
+    trust: z
+      .number()
+      .nullable()
+      .describe('How much they trust this player, 0 to 100. Null without `playerId`.'),
+    quest: PlayerQuest.nullable().describe('The quest the player has just taken, from `quests`'),
+    audio: z
+      .object({
+        contentType: z.string(),
+        base64: z.string(),
+        timings: z
+          .array(z.object({ word: z.string(), start: z.number(), end: z.number() }))
+          .nullable()
+          .optional()
+          .describe(
+            'With `timings`: when each word is said, in seconds from the start of the audio. Null when the voice gives none (Deepgram).'
+          ),
+      })
+      .nullable()
+      .describe('The spoken reply, when you asked for it with `speak`'),
+    audioError: z.string().nullable().describe('Why there is no audio. The reply is still good.'),
+  })
+  .meta({ id: 'NpcReply' });
+
+export const Heard = z
+  .object({ text: z.string().describe('Empty when no words were heard') })
+  .meta({ id: 'Heard' });
+
+const Quest = z
+  .object({
+    title: z.string(),
+    summary: z.string(),
+    offerLine: z.string().describe('Spoken by the giver'),
+    completeLine: z.string().describe('Spoken by the giver'),
+    reward: z.string(),
+    objectives: z.array(
+      z.object({
+        type: z.enum(OBJECTIVE_TYPES),
+        description: z.string(),
+        target: EntityRef.nullable().describe('An entity in the manifest'),
+        count: z.number().int(),
+      })
+    ),
+    canonBasis: z.array(z.string()).describe('Canon passages the quest grows out of, verbatim'),
+  })
+  .meta({ id: 'Quest' });
+
+export const QuestList = z
+  .object({
+    giver: EntityRef,
+    storyPoint: StoryPoint,
+    quests: z.array(Quest).describe('May be fewer than asked for, or empty'),
+    rejected: z
+      .number()
+      .int()
+      .describe('Drafts dropped because they did not hold up against canon'),
+  })
+  .meta({ id: 'QuestList' });
+
+const NpcLine = z.object({ text: z.string(), mood: z.enum(MOODS) }).meta({ id: 'NpcLine' });
+
+export const BarkList = z
+  .object({
+    character: EntityRef,
+    storyPoint: StoryPoint,
+    lines: z.array(NpcLine).describe('May be fewer than asked for'),
+  })
+  .meta({ id: 'BarkList' });
+
+export const NpcScene = z
+  .object({
+    storyPoint: StoryPoint,
+    lines: z.array(z.object({ character: EntityRef, text: z.string(), mood: z.enum(MOODS) })),
+  })
+  .meta({ id: 'NpcScene' });
+
+export const NpcPlayer = z
+  .object({
+    playerId: z.string(),
+    trust: z.number().describe('0 hostile, 50 neutral, 100 devoted'),
+    facts: z.array(z.string()).describe('What they remember, oldest first (last 30)'),
+    lines: z.number().int().describe('How many times they have spoken to this player'),
+    quests: z.array(PlayerQuest).describe('Quests taken from this character, oldest first'),
+    updatedAt: z.string().nullable(),
+  })
+  .meta({ id: 'NpcPlayer' });
+
 type Procedure = keyof typeof universeApiRouter._def.procedures;
 
 export interface RouteSpec {
@@ -494,6 +659,9 @@ export interface RouteSpec {
 const PATH_PARAMS: Record<string, { field: string; description: string }> = {
   id: { field: 'universeId', description: 'Universe ID or contract address' },
   entityId: { field: 'entityId', description: 'Entity ID' },
+  characterId: { field: 'characterId', description: 'Entity ID of a `person`' },
+  playerId: { field: 'playerId', description: 'Your own id for a player' },
+  questId: { field: 'questId', description: 'Your own id for a quest' },
   submissionId: { field: 'submissionId', description: 'Submission ID' },
   webhookId: { field: 'webhookId', description: 'Webhook ID (whk_…)' },
 };
@@ -574,12 +742,197 @@ export const ROUTES: RouteSpec[] = [
     response: ManifestEntity,
   },
   {
+    method: 'get',
+    path: '/:id/story-points',
+    operationId: 'listStoryPoints',
+    summary: 'Moments an NPC can be placed at, in story order',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    status: 200,
+    response: StoryPoint,
+    array: true,
+  },
+  {
+    method: 'get',
+    path: '/:id/npcs',
+    operationId: 'listNpcs',
+    summary: 'Characters the universe offers to games',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    status: 200,
+    response: EntityRef,
+    array: true,
+  },
+  {
+    method: 'get',
+    path: '/:id/characters/:characterId/npc',
+    operationId: 'getNpcStatus',
+    summary: 'Whether you can use a character as an NPC, and what is missing',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    status: 200,
+    response: NpcStatus,
+  },
+  {
+    method: 'post',
+    path: '/:id/characters/:characterId/dialogue',
+    operationId: 'npcDialogue',
+    summary: 'What a character says back',
+    description:
+      'The character knows only what they would know at `storyPoint`. Nothing is stored: send `history` with each call. AI generated, so expect a few seconds, more the first time for each character and story point.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcDialogue',
+    status: 200,
+    response: NpcReply,
+    extra: {
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
+      '412': 'NPCs are not enabled on this server',
+    },
+  },
+  {
+    method: 'post',
+    path: '/:id/characters/:characterId/quests',
+    operationId: 'npcQuests',
+    summary: 'Quests a character would give',
+    description:
+      'Every named target is an entity in the manifest, and every quest quotes the canon it grows out of. Slow (it is checked against canon): generate ahead of play and review before shipping.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcQuests',
+    status: 200,
+    response: QuestList,
+    extra: {
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
+      '412': 'NPCs are not enabled on this server',
+    },
+  },
+  {
+    method: 'post',
+    path: '/:id/characters/:characterId/barks',
+    operationId: 'npcBarks',
+    summary: 'Short lines a character says as players pass by',
+    description:
+      'Generate them ahead of play and ship them with your game: they cost nothing to use again.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcBarks',
+    status: 200,
+    response: BarkList,
+    extra: {
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
+      '412': 'NPCs are not enabled on this server',
+    },
+  },
+  {
+    method: 'post',
+    path: '/:id/scenes',
+    operationId: 'npcScene',
+    summary: 'Characters talking to each other',
+    description:
+      'Each line is written from what its speaker knows, so nobody gives away what only another character knows. Slow (one AI call a line): generate ahead of play.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcScene',
+    status: 200,
+    response: NpcScene,
+    extra: {
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
+      '412': 'NPCs are not enabled on this server',
+    },
+  },
+  {
+    method: 'post',
+    path: '/:id/hear',
+    operationId: 'npcHear',
+    summary: 'What a player said into their microphone',
+    description:
+      'Speech to text for browsers and engines without their own. Also needs the `generation.audio` scope. Uses your own speech provider key or your credits. The recording is not stored.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcHear',
+    status: 200,
+    response: Heard,
+  },
+  {
+    method: 'get',
+    path: '/:id/characters/:characterId/players/:playerId',
+    operationId: 'getNpcPlayer',
+    summary: 'What a character remembers about one of your players',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    status: 200,
+    response: NpcPlayer,
+  },
+  {
+    method: 'patch',
+    path: '/:id/characters/:characterId/players/:playerId',
+    operationId: 'npcRemember',
+    summary: 'Tell a character what a player did in your game',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcRemember',
+    status: 200,
+    response: NpcPlayer,
+    extra: {
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
+      '412': 'NPCs are not enabled on this server',
+    },
+  },
+  {
+    method: 'delete',
+    path: '/:id/characters/:characterId/players/:playerId',
+    operationId: 'npcForget',
+    summary: 'Delete what a character remembers about a player',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    status: 200,
+    response: z.object({ playerId: z.string(), deleted: z.boolean() }),
+  },
+  {
+    method: 'post',
+    path: '/:id/characters/:characterId/players/:playerId/quests',
+    operationId: 'npcStartQuest',
+    summary: 'Give a player a quest from a character',
+    description:
+      'For quests handed out by your own UI. In conversation, send `quests` with the dialogue instead. Giving the same id again changes nothing.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcStartQuest',
+    status: 200,
+    response: NpcPlayer,
+    extra: {
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
+      '404': 'No such character',
+      '409': 'Too many unfinished quests from this character',
+      '412': 'NPCs are not enabled on this server',
+    },
+  },
+  {
+    method: 'patch',
+    path: '/:id/characters/:characterId/players/:playerId/quests/:questId',
+    operationId: 'npcReportQuest',
+    summary: 'Report how far a player is with a quest',
+    description:
+      'Send totals, not steps, so a repeated call does no harm. The quest is finished once every objective is. A quest that has ended does not change again.',
+    scope: 'universes.read',
+    tag: 'NPCs',
+    bodyFrom: 'npcReportQuest',
+    status: 200,
+    response: QuestReport,
+    extra: {
+      '403': 'Not offered to games, no asset access, or the usage terms are not accepted',
+      '404': 'No such character, or the player has no such quest',
+      '412': 'NPCs are not enabled on this server',
+    },
+  },
+  {
     method: 'post',
     path: '/:id/terms/accept',
     operationId: 'acceptTerms',
     summary: 'Accept the current usage terms',
     description:
-      'Assets are withheld until you accept. Binding on your wallet. 409 if the terms changed since you read them.',
+      'Assets are withheld until you accept. Binding on your account. 409 if the terms changed since you read them.',
     scope: 'universes.submit',
     tag: 'Terms & licenses',
     bodyFrom: 'acceptTerms',
@@ -664,7 +1017,7 @@ export const ROUTES: RouteSpec[] = [
     path: '/:id/uploads',
     operationId: 'upload',
     summary: 'Upload a file too big for dataBase64',
-    description: `The body is the file itself. Up to ${MAX_UPLOAD_BYTES / 1024 / 1024}MB a file and ${DAILY_UPLOAD_BYTES / 1024 / 1024 / 1024}GB a wallet a day. Allowed: ${Object.keys(UPLOAD_TYPES).join(', ')}. An upload is not a submission.`,
+    description: `The body is the file itself. Up to ${MAX_UPLOAD_BYTES / 1024 / 1024}MB a file and ${DAILY_UPLOAD_BYTES / 1024 / 1024 / 1024}GB an account a day. Allowed: ${Object.keys(UPLOAD_TYPES).join(', ')}. An upload is not a submission.`,
     scope: 'universes.submit',
     tag: 'Submissions',
     binaryBody: true,
@@ -683,7 +1036,7 @@ export const ROUTES: RouteSpec[] = [
     method: 'get',
     path: '/:id/offers',
     operationId: 'listOffers',
-    summary: 'License offers you can buy',
+    summary: 'License offers you can take up',
     scope: 'universes.read',
     tag: 'Terms & licenses',
     status: 200,
@@ -694,9 +1047,7 @@ export const ROUTES: RouteSpec[] = [
     method: 'post',
     path: '/:id/licenses',
     operationId: 'buyLicense',
-    summary: 'Buy a license offer',
-    description:
-      'Pay priceWei to payoutAddress from your wallet first, then send the txHash. Free offers need no txHash.',
+    summary: 'Take up a license offer',
     scope: 'universes.license',
     tag: 'Terms & licenses',
     bodyFrom: 'buyLicense',
@@ -713,17 +1064,6 @@ export const ROUTES: RouteSpec[] = [
     status: 200,
     response: License,
     array: true,
-  },
-  {
-    method: 'post',
-    path: '/:id/royalties',
-    operationId: 'reportRoyalty',
-    summary: 'Report a royalty period and its on-chain payment',
-    scope: 'universes.license',
-    tag: 'Terms & licenses',
-    bodyFrom: 'reportRoyalty',
-    status: 201,
-    response: RoyaltyReport,
   },
   {
     method: 'get',
@@ -841,6 +1181,19 @@ const COMPONENTS: z.ZodType[] = [
   WebhookWithSecret,
   WebhookUpdated,
   Upload,
+  StoryPoint,
+  EntityRef,
+  NpcStatus,
+  NpcReply,
+  Heard,
+  Quest,
+  QuestList,
+  NpcLine,
+  BarkList,
+  NpcScene,
+  NpcPlayer,
+  PlayerQuest,
+  QuestReport,
   ApiError,
 ];
 
@@ -974,12 +1327,13 @@ export function buildOpenApiDocument(): Json {
       title: 'LOAR Universe API',
       version: '1.0.0',
       description:
-        "Pull a LOAR universe's canon and game-ready assets into an engine or art tool, accept its usage terms, buy licenses, report royalties, and send work back for the owner to review. Try any call against the universe id `sandbox`, a built-in demo that works with any key and never takes money. Guide: https://github.com/EcosystemNetwork/loar/blob/main/docs/universe-api.md",
+        "Pull a LOAR universe's canon and game-ready assets into an engine or art tool, accept its usage terms, take a license, and send work back for the owner to review. Try any call against the universe id `sandbox`, a built-in demo that works with any key. Guide: https://github.com/EcosystemNetwork/loar/blob/main/docs/universe-api.md",
     },
     servers: [{ url: 'https://api.loar.fun' }],
     security: [{ bearer: [] }, { apiKey: [] }],
     tags: [
       { name: 'Read' },
+      { name: 'NPCs' },
       { name: 'Terms & licenses' },
       { name: 'Access' },
       { name: 'Submissions' },
@@ -1019,11 +1373,23 @@ export type _DriftChecks = [
   Check<Same<z.infer<typeof Offer>[], Out['listOffers']>>,
   Check<Same<z.infer<typeof License>, Out['buyLicense']>>,
   Check<Same<z.infer<typeof License>[], Out['listLicenses']>>,
-  Check<Same<z.infer<typeof RoyaltyReport>, Out['reportRoyalty']>>,
   Check<Same<z.infer<typeof RoyaltyReport>[], Out['listRoyaltyReports']>>,
   Check<Same<z.infer<typeof Webhook>[], Out['listWebhooks']>>,
   Check<Same<z.infer<typeof WebhookWithSecret>, Out['createWebhook']>>,
   Check<Same<z.infer<typeof WebhookUpdated>, Out['updateWebhook']>>,
+  Check<Same<z.infer<typeof StoryPoint>[], Out['storyPoints']>>,
+  Check<Same<z.infer<typeof EntityRef>[], Out['npcs']>>,
+  Check<Same<z.infer<typeof NpcStatus>, Out['npcStatus']>>,
+  Check<Same<z.infer<typeof NpcReply>, Out['npcDialogue']>>,
+  Check<Same<z.infer<typeof Heard>, Out['npcHear']>>,
+  Check<Same<z.infer<typeof QuestList>, Out['npcQuests']>>,
+  Check<Same<z.infer<typeof BarkList>, Out['npcBarks']>>,
+  Check<Same<z.infer<typeof NpcScene>, Out['npcScene']>>,
+  Check<Same<z.infer<typeof NpcPlayer>, Out['npcPlayer']>>,
+  Check<Same<z.infer<typeof NpcPlayer>, Out['npcRemember']>>,
+  Check<Same<z.infer<typeof NpcPlayer>, Out['npcStartQuest']>>,
+  Check<Same<z.infer<typeof QuestReport>, Out['npcReportQuest']>>,
+  Check<Same<{ playerId: string; deleted: boolean }, Out['npcForget']>>,
   Check<Same<{ id: string; deleted: boolean }, Out['deleteWebhook']>>,
   Check<Same<{ queued: boolean; eventId: string }, Out['testWebhook']>>,
 ];

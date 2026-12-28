@@ -10,7 +10,6 @@
 import { createFileRoute, Link, useNavigate, useSearch, redirect } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useWalletAccount as useAccount } from '@/hooks/useWalletAccount';
 import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
 import { awaitSessionValidation, useWalletAuth } from '@/lib/wallet-auth';
 import { createKindSearch, createPageRedirect, shouldBounceToLogin } from '@/lib/create-scope';
@@ -118,8 +117,7 @@ function EntityCreateForm() {
   const { kind } = Route.useParams() as { kind: string };
   const { universe: universeAddress } = useSearch({ from: '/create/$kind' });
   const navigate = useNavigate();
-  const { address } = useAccount();
-  const { isAuthenticated, isAuthenticating, sessionReady } = useWalletAuth();
+  const { address, isAuthenticated, isAuthenticating, sessionReady } = useWalletAuth();
   const loginRedirect = createPageRedirect(`/create/${kind}`, universeAddress);
 
   useEffect(() => {
@@ -163,7 +161,6 @@ function EntityCreateForm() {
   const [showMusic, setShowMusic] = useState(false);
   const [generatingMusic, setGeneratingMusic] = useState(false);
   const [generatingArt, setGeneratingArt] = useState(false);
-  const [unstoppableDomain, setUnstoppableDomain] = useState('');
   const [styleControls, setStyleControls] = useState<StyleControlsValue>(
     DEFAULT_STYLE_CONTROLS_VALUE
   );
@@ -630,7 +627,6 @@ function EntityCreateForm() {
         metadata,
         monetized,
         rightsDeclaration: monetized ? rightsDeclaration : null,
-        unstoppableDomain: unstoppableDomain.trim() || null,
         universeAddress: universeAddress ?? null,
       });
 
@@ -1146,7 +1142,7 @@ function EntityCreateForm() {
                 <Palette className="w-5 h-5" />
                 <span className="font-medium text-sm">Non-Monetized</span>
                 <span className="text-xs text-muted-foreground">
-                  Personal use, fan art, exploration. Cannot be minted as NFT.
+                  Personal use, fan art, exploration. Cannot be sold.
                 </span>
               </button>
               <button
@@ -1161,7 +1157,7 @@ function EntityCreateForm() {
                 <ShieldCheck className="w-5 h-5" />
                 <span className="font-medium text-sm">Monetized</span>
                 <span className="text-xs text-muted-foreground">
-                  Sell, license, or mint as NFT. Requires rights declaration.
+                  Sell or license. Requires rights declaration.
                 </span>
               </button>
             </div>
@@ -1215,33 +1211,10 @@ function EntityCreateForm() {
                   </label>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  False declarations may result in takedown and loss of minting privileges.
+                  False declarations may result in takedown and loss of selling privileges.
                 </p>
               </div>
             )}
-          </CardContent>
-        </Card>
-
-        {/* Unstoppable Domain (optional) */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Unstoppable Domain</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <p className="text-sm text-muted-foreground">
-              Optionally attach an Unstoppable Domains name to this {label.toLowerCase()} (e.g.
-              mycharacter.crypto, myplace.x).
-            </p>
-            <Input
-              placeholder="e.g. mycharacter.crypto"
-              value={unstoppableDomain}
-              onChange={(e) => setUnstoppableDomain(e.target.value)}
-              maxLength={100}
-            />
-            <p className="text-[10px] text-muted-foreground">
-              Supports .crypto, .nft, .x, .wallet, .bitcoin, .dao, .888 and more. This is optional —
-              you can add or change it later.
-            </p>
           </CardContent>
         </Card>
 

@@ -54,22 +54,6 @@ Example pattern — see `apps/server/src/routers/universes/` for a full sub-rout
 2. Export a `Route` using `createFileRoute`
 3. The route is automatically included in `routeTree.gen.ts`
 
-### Adding a Smart Contract
-
-1. Write the contract in `apps/contracts/src/`
-2. Write tests in `apps/contracts/test/`
-3. Run tests: `make test-contracts` (or `FOUNDRY_PROFILE=test forge build` if you hit the Solc 0.8.30 "Tag too large" IR bug)
-4. **Before any state-changing change to an existing contract**, check the storage layout against `apps/contracts/storage-layouts/baseline/` — the CI security workflow enforces this
-5. After deployment, update `wagmi.config.ts` and run `make codegen`
-
-### Adding an Anchor / Solana Program
-
-1. Write the program in `apps/programs/programs/<name>/`
-2. Add an entry to `apps/programs/Anchor.toml`
-3. `anchor build && anchor test` (devnet config)
-4. Update the corresponding server glue in `apps/server/src/services/solana/`
-5. See [`docs/prd-solana-native-sdk-glue.md`](docs/prd-solana-native-sdk-glue.md) for the glue-layer conventions
-
 ### Adding a Metered AI Pipeline
 
 1. Use the centralized reservation service — `reserve` → invoke provider → `reconcile` — never inline the credit math
@@ -98,14 +82,12 @@ Before submitting a PR:
 
 ```bash
 make check-types    # TypeScript verification (web + server should both pass)
-make test           # Smart contract tests
+make test           # Server and web unit tests
 make lint           # Linting
-pnpm smoke          # Optional: end-to-end testnet smoke harness (7 layers, seeded wallets)
+pnpm smoke          # Optional: smoke test against a running server
 ```
 
 Run [`gitnexus_detect_changes()`](AGENTS.md) before committing if you're touching code paths flagged by `gitnexus_impact` as HIGH/CRITICAL — the project is indexed and the impact graph catches cross-module breakage that the type checker misses.
-
-Before editing a smart contract, also follow the [`AGENTS.md`](AGENTS.md) protocol: run impact analysis, then check the storage layout against the baseline in `apps/contracts/storage-layouts/baseline/`.
 
 ## Pull Request Process
 
@@ -121,13 +103,13 @@ Before editing a smart contract, also follow the [`AGENTS.md`](AGENTS.md) protoc
 apps/web/src/
 ├── components/         # React components (ui/, flow/, voice-studio/, segments/)
 │   └── voice-studio/   # CaptionsPanel, VoiceLibrary, ScriptEditor, MultilingualPanel, etc.
-├── lib/                # wallet-auth (SIWE), tRPC client, Firebase client
+├── lib/                # sign-in state (wallet-auth.ts), tRPC client, Firebase client
 ├── routes/             # File-based routes (TanStack Router, 65+ pages)
-├── hooks/              # Custom React hooks (useWalletAuth, useCircleWrite, useCircleSolanaAddress)
-└── utils/              # trpc, ponder-api
+├── hooks/              # Custom React hooks (use…)
+└── utils/              # trpc, ipfs-url
 
 apps/server/src/
-├── lib/                # Firebase admin, SIWE auth, tRPC config, context, byok
+├── lib/                # Firebase admin, sessions, tRPC config, context, byok
 ├── routers/            # tRPC routers (90+, grouped by domain: universes/, generation/, marketplace/, ...)
 │   └── generation/     # image / video / voice / threed / captions / lipsync / cutdown / talking-scene
 ├── services/           # Business logic
@@ -136,30 +118,10 @@ apps/server/src/
 │   ├── audio-models/   # Registry + types for audio backends
 │   ├── transcription-models/  # 4-backend caption registry (FAL/AssemblyAI/Deepgram/Groq)
 │   ├── storage/        # Pinata / Lighthouse / Firebase fallback chain
-│   ├── solana/         # Anchor program glue, bridge, attestation
 │   └── ...             # gemini, vlm, canon-check, tripo3d, meshy, elevenlabs, etc.
-└── routes/             # Direct Hono REST routes (uploads, Solana writes, webhooks)
+└── routes/             # Direct Hono REST routes (sign-in, uploads, webhooks)
 
-apps/indexer/
-├── src/api/            # Ponder GraphQL API handlers
-├── ponder.config.ts
-└── ponder.schema.ts
-
-apps/contracts/
-├── src/                # Solidity contracts (69, upgradeable via UUPS + Beacon)
-├── test/               # Foundry tests
-├── script/             # Deployment scripts
-└── storage-layouts/baseline/  # 15 layout snapshots — CI diffs against these
-
-apps/programs/          # Anchor / Solana workspace (16 programs on devnet)
-├── programs/
-│   ├── universe/  episode/  payment/  canon_market/  licensing/
-│   ├── staking/   subscription/  credit_manager/  collab_manager/
-│   ├── split_router/  rights/  fee_locker/  bonding_curve/
-│   ├── remix_fees/  premium_actions/
-└── Anchor.toml
-
-apps/mcp/               # MCP server (25+ tools for AI agents, +6 Solana tools)
-apps/mobile/            # Expo 52 / React Native (iOS + Android, Circle DCW)
+apps/mcp/               # MCP server (tools for AI agents)
+apps/mobile/            # Expo 52 / React Native (iOS + Android)
 scripts/                # Ops scripts: smoke harness, reattribution, recovery
 ```

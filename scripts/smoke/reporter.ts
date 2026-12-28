@@ -44,21 +44,15 @@ export class Reporter {
     this.quiet = opts.quiet ?? false;
   }
 
-  header(serverUrl: string, indexerUrl: string, wallet: string | undefined, chainId: number) {
+  header(serverUrl: string) {
     if (this.jsonMode) return;
     const line = '─'.repeat(54);
     console.log('');
     console.log(`${C.bold}╔${'═'.repeat(54)}╗${C.reset}`);
-    console.log(`${C.bold}║  LOAR Testnet Smoke Harness${' '.repeat(27)}║${C.reset}`);
+    console.log(`${C.bold}║  LOAR Smoke Harness${' '.repeat(35)}║${C.reset}`);
     console.log(`${C.bold}╚${'═'.repeat(54)}╝${C.reset}`);
     console.log('');
     console.log(`  ${C.dim}Server ${C.reset} : ${serverUrl}`);
-    console.log(`  ${C.dim}Indexer${C.reset} : ${indexerUrl}`);
-    console.log(`  ${C.dim}Chain  ${C.reset} : Sepolia (${chainId})`);
-    if (wallet) {
-      const short = `${wallet.slice(0, 6)}…${wallet.slice(-4)}`;
-      console.log(`  ${C.dim}Wallet ${C.reset} : ${short}`);
-    }
     console.log('');
     console.log(`  ${C.dim}${line}${C.reset}`);
     console.log('');

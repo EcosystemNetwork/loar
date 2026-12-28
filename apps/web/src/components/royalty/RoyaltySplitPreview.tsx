@@ -44,7 +44,7 @@ function bpsLabel(bps: number): string {
 }
 
 function abbreviateAddress(addr: string | null): string {
-  if (!addr) return 'no wallet';
+  if (!addr) return 'no account';
   return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
 

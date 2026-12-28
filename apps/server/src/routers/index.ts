@@ -8,14 +8,13 @@
  *   image          — Image generation (smart routing + billing + history)
  *   voice          — TTS, sound effects, voice design, voice cloning (ElevenLabs)
  *   threed         — 3D generation text-to-3D / image-to-3D (Meshy)
+ *   storyboard3d   — Prompt → 3D storyboard panels + .blend (Blender worker)
  *   studio         — Entity asset pack orchestrator (fan-out across all modalities)
- *   marketplace    — Canon submissions, voting, NFT listings
+ *   marketplace    — Canon submissions, voting, listings
  *   credits        — Credit packages, balances, spend/purchase
  *   subscriptions  — Universe subscription tiers
- *   analytics      — Views, engagement, trending, wallet tracking
- *   ads            — Ad slots, sponsorships, bidding
- *   licensing      — IP licensing, merch, royalties
- *   storage        — Unified storage, Firebase Storage, Filecoin Synapse
+ *   analytics      — Views, engagement, trending
+ *   storage        — Unified storage, Firebase Storage
  *   profiles       — User profiles, discovery
  *   entities       — Universe entities (characters, locations, items)
  *   quests         — Quest system, affiliates, daily check-ins
@@ -24,9 +23,8 @@
  *
  * See docs/api.md for the full router inventory, auth matrix, and examples.
  */
+import { registerScopedMutations } from '../lib/api-key-guard';
 import { publicProcedure, protectedProcedure, router } from '../lib/trpc';
-import { z } from 'zod';
-import { recordLogin } from '../lib/record-login';
 
 // ── Domain routers ──────────────────────────────────────────────────────
 import { universesRouter } from './universes/universes.routes';
@@ -36,27 +34,18 @@ import { commentsRouter } from './content/comments.routes';
 import { generationRouter } from './generation/generation.routes';
 import { imageRouter } from './generation/image.routes';
 import { marketplaceRouter } from './marketplace/marketplace.routes';
-import { nftRouter } from './nft/nft.routes';
 import { listingsRouter } from './listings/listings.routes';
 import { creditsRouter } from './credits/credits.routes';
 import { subscriptionsRouter } from './subscriptions/subscriptions.routes';
 import { analyticsRouter } from './analytics/analytics.routes';
-import { adsRouter } from './ads/ads.routes';
-import { adSeedsRouter } from './ads/adSeeds.routes';
 import { editorDraftsRouter } from './editorDrafts/editorDrafts.routes';
 import { graphLayoutsRouter } from './graphLayouts/graphLayouts.routes';
 import { universeEventsRouter } from './universeEvents/universeEvents.routes';
 import { storageRouter } from './storage/storage.routes';
 import { firebaseStorageRouter } from './storage/firebase.routes';
-import { synapseRouter } from './storage/synapse.routes';
-import { uniswapRouter } from './uniswap/uniswap.routes';
-import { ensRouter } from './ens/ens.routes';
-import { arcRouter } from './arc/arc.routes';
-import { agentRegistryRouter } from './agentRegistry/agentRegistry.routes';
 import { profilesRouter } from './profiles/profiles.routes';
 import { entitiesRouter } from './entities/entities.index';
 import { offChainNodesRouter } from './offChainNodes/offChainNodes.routes';
-import { nodeMediaRouter } from './nodeMedia/nodeMedia.routes';
 import { questsRouter } from './quests/quests.routes';
 import { sandboxRouter } from './sandbox/sandbox.routes';
 import { universeTeamRouter } from './universeTeam/universeTeam.routes';
@@ -66,9 +55,11 @@ import { portfolioRouter } from './portfolio/portfolio.routes';
 import { mediaRouter } from './media/media.routes';
 import { voiceRouter } from './generation/voice.routes';
 import { ttsRouter } from './generation/tts.routes';
+import { cartesiaRouter } from './generation/cartesia.routes';
 import { threedRouter } from './generation/threed.routes';
 import { tripoRouter } from './generation/tripo.routes';
 import { worldSetsRouter } from './world/worldSets.routes';
+import { storyboard3dRouter } from './storyboard3d/storyboard3d.routes';
 import { audioRouter } from './generation/audio.routes';
 import { editingRouter } from './generation/editing.routes';
 import { editJobsRouter } from './editJobs/editJobs.index';
@@ -76,9 +67,6 @@ import { outpaintRouter } from './generation/outpaint.routes';
 import { characterPipelineRouter } from './generation/character-pipeline.routes';
 import { collaborationRouter } from './collaboration/collaboration.routes';
 import { studioRouter } from './studio/studio.routes';
-import { governanceRouter } from './governance/governance.routes';
-import { revenueRouter } from './revenue/revenue.routes';
-import { tokenGatesRouter } from './tokenGates/tokenGates.routes';
 import { socialRouter } from './social/social.routes';
 import { feedRouter } from './feed/feed.routes';
 import { playerRouter } from './player/player.routes';
@@ -90,26 +78,18 @@ import { aiPipelinesRouter } from './aiPipelines/aiPipelines.routes';
 import { directorRouter } from './director/director.routes';
 import { apiKeysRouter } from './apiKeys/apiKeys.routes';
 import { gpuRouter } from './gpu/gpu.routes';
-import { bountiesRouter } from './bounties/bounties.routes';
-import { splitsRouter } from './splits/splits.routes';
 import { universeGenConfigRouter } from './universeGenConfig/universeGenConfig.routes';
-import { contentLicensingRouter } from './contentLicensing/contentLicensing.routes';
 import { likenessMarketplaceRouter } from './likenessMarketplace/likenessMarketplace.routes';
 import { personaRouter } from './persona/persona.routes';
 import { galleryRouter } from './gallery/gallery.routes';
 import { moderationRouter } from './moderation/moderation.routes';
-import { stripeRouter } from './credits/stripe.routes';
 import { pricingRouter } from './pricing/pricing.routes';
-import { tokenSocialRouter } from './tokenSocial/tokenSocial.routes';
-import { tokenAlertsRouter } from './tokenAlerts/tokenAlerts.routes';
-import { launchpadRouter } from './launchpad/launchpad.routes';
 import { platformSubscriptionsRouter } from './platformSubscriptions/platformSubscriptions.routes';
 import { castRouter } from './cast/cast.routes';
 import { sceneControlsRouter } from './sceneControls/sceneControls.routes';
 import { seriesArcRouter } from './seriesArc/seriesArc.routes';
 import { sceneTemplatesRouter } from './sceneTemplates/sceneTemplates.routes';
 import { cinematicReferencesRouter } from './cinematicReferences/cinematicReferences.routes';
-import { residenciesRouter } from './residencies/residencies.routes';
 import { canvasRouter } from './canvas/canvas.routes';
 import { pollsRouter } from './polls/polls.routes';
 import { notificationsRouter } from './notifications/notifications.routes';
@@ -123,7 +103,6 @@ import { dubbingRouter } from './generation/dubbing.routes';
 import { multilingualDubRouter } from './generation/multilingualDub.routes';
 import { universeStyleRouter } from './universeStyle/universeStyle.routes';
 import { universeTonePacksRouter } from './universeStyle/tonePacks.routes';
-import { revenueDashboardRouter } from './revenueDashboard/revenueDashboard.routes';
 import { episodesRouter } from './episodes/episodes.routes';
 import { pipelineRouter } from './pipeline/pipeline.routes';
 import { universeApiRouter } from './universeApi/universeApi.routes';
@@ -133,7 +112,6 @@ import { lineageRouter } from './lineage/lineage.routes';
 import { mcpRouter } from './mcp/mcp.routes';
 import { jobsRouter } from './jobs/jobs.routes';
 import { vlmRouter } from './vlm/vlm.index';
-import { indexerRouter } from './indexer/indexer.routes';
 import { notebookRouter } from './notebook/notebook.index';
 import { physicsRouter } from './physics/physics.index';
 import { curationRouter } from './curation/curation.index';
@@ -146,7 +124,7 @@ import { entitlementsRouter } from './entitlements/entitlements.routes';
 import { viralityRouter } from './virality/virality.routes';
 import { marketingRouter } from './marketing/marketing.routes';
 import { royaltySplitsRouter } from './royaltySplits/royaltySplits.routes';
-import { mainnetReadinessRouter } from './mainnetReadiness/mainnetReadiness.routes';
+import { showrunnerRouter } from './showrunner/showrunner.routes';
 
 // ── Root router ─────────────────────────────────────────────────────────
 export const appRouter = router({
@@ -157,33 +135,6 @@ export const appRouter = router({
     message: 'This is private',
     user: { uid: ctx.user.uid, address: ctx.user.address, email: ctx.user.email },
   })),
-
-  // Best-effort client backstop. The authoritative call now happens
-  // server-side in the auth handlers (apps/server/src/routes/circle-auth.ts)
-  // via the same `recordLogin` helper, so a swallowed failure here no longer
-  // drops a user from the `/admin/dashboard` counts.
-  //
-  // Authenticated, and records the SESSION's address — never the input's. As a
-  // public procedure it minted `users` docs (and signup grants) for arbitrary
-  // addresses, inflating the admin dashboard counts (audit R4-6).
-  trackWalletLogin: protectedProcedure
-    .input(
-      z.object({
-        address: z.string().regex(/^0x[0-9a-fA-F]{40}$/, 'Invalid Ethereum address'),
-        chainId: z.number(),
-        connector: z.string().optional(),
-      })
-    )
-    .mutation(({ input, ctx }) => {
-      const address = ctx.user.address;
-      if (!address || !/^0x[0-9a-fA-F]{40}$/.test(address)) {
-        return { ok: true, newUser: false, creditsGranted: 0 };
-      }
-      return recordLogin({ ...input, address });
-    }),
-
-  // ── Indexer reads (replaces Ponder GraphQL) ─────────────────────────
-  indexer: indexerRouter,
 
   // ── Universes domain ────────────────────────────────────────────────
   universes: universesRouter,
@@ -196,7 +147,6 @@ export const appRouter = router({
   comments: commentsRouter,
   entities: entitiesRouter,
   offChainNodes: offChainNodesRouter,
-  nodeMedia: nodeMediaRouter,
   media: mediaRouter,
   collaboration: collaborationRouter,
 
@@ -205,10 +155,12 @@ export const appRouter = router({
   image: imageRouter,
   voice: voiceRouter,
   tts: ttsRouter,
+  cartesia: cartesiaRouter,
   audio: audioRouter,
   threed: threedRouter,
   tripo: tripoRouter,
   worldSets: worldSetsRouter,
+  storyboard3d: storyboard3dRouter,
   characterPipeline: characterPipelineRouter,
   editing: editingRouter,
   editJobs: editJobsRouter,
@@ -233,14 +185,11 @@ export const appRouter = router({
 
   // ── Marketplace domain ──────────────────────────────────────────────
   marketplace: marketplaceRouter,
-  nft: nftRouter,
   listings: listingsRouter,
 
   // ── Monetization ────────────────────────────────────────────────────
   credits: creditsRouter,
   subscriptions: subscriptionsRouter,
-  ads: adsRouter,
-  adSeeds: adSeedsRouter,
   editorDrafts: editorDraftsRouter,
   graphLayouts: graphLayoutsRouter,
   universeEvents: universeEventsRouter,
@@ -251,31 +200,11 @@ export const appRouter = router({
   // ── Storage ─────────────────────────────────────────────────────────
   storage: storageRouter,
   firebaseStorage: firebaseStorageRouter,
-  synapse: synapseRouter,
-
-  // ── DeFi (Uniswap Trading API — swaps, swap-to-buy-credits) ──────────
-  uniswap: uniswapRouter,
-
-  // ── Identity (ENS — names + agent subnames) ─────────────────────────
-  ens: ensRouter,
-
-  // ── Agent payments (Arc — USDC settlement + x402) ───────────────────
-  arc: arcRouter,
-
-  // ── Agent discovery + reputation (Google BigQuery / ERC-8004) ───────
-  agentRegistry: agentRegistryRouter,
 
   // ── User ────────────────────────────────────────────────────────────
   profiles: profilesRouter,
   quests: questsRouter,
   sandbox: sandboxRouter,
-
-  // ── Governance ──────────────────────────────────────────────────────
-  governance: governanceRouter,
-  tokenGates: tokenGatesRouter,
-
-  // ── Revenue Dashboard ──────────────────────────────────────────────
-  revenue: revenueRouter,
 
   // ── Social ─────────────────────────────────────────────────────────
   social: socialRouter,
@@ -292,13 +221,9 @@ export const appRouter = router({
   // ── Admin ───────────────────────────────────────────────────────────
   admin: adminRouter,
   moderation: moderationRouter,
-  stripe: stripeRouter,
 
   // ── Portfolio BFF (mobile vault aggregation) ────────────────────────
   portfolio: portfolioRouter,
-
-  // ── $LOAR Token Economy ─────────────────────────────────────────────
-  bounties: bountiesRouter,
 
   // ── Agent Systems ──────────────────────────────────────────────────
   talentAgents: talentAgentsRouter,
@@ -313,10 +238,8 @@ export const appRouter = router({
   pricing: pricingRouter,
 
   // ── Universe Creator Studio ────────────────────────────────────────
-  splits: splitsRouter,
   universeGenConfig: universeGenConfigRouter,
-  contentLicensing: contentLicensingRouter,
-  // Verified Likeness Marketplace — voice/likeness sale/lease/license (PRD 8)
+  // Likeness consent + identity verification
   likenessMarketplace: likenessMarketplaceRouter,
   // Persona Packages — bundle voice + likeness + 3D + personality (PRD 9)
   persona: personaRouter,
@@ -325,18 +248,12 @@ export const appRouter = router({
   // ── Platform Subscriptions ──────────────────────────────────────────
   platformSubscriptions: platformSubscriptionsRouter,
 
-  // ── Token Social (comments, watchlist, portfolio) ──────────────────
-  tokenSocial: tokenSocialRouter,
-  tokenAlerts: tokenAlertsRouter,
-  launchpad: launchpadRouter,
-
   // ── Node Editor Expansion (v1) ────────────────────────────────────
   cast: castRouter,
   sceneControls: sceneControlsRouter,
   seriesArc: seriesArcRouter,
   sceneTemplates: sceneTemplatesRouter,
   cinematicReferences: cinematicReferencesRouter,
-  residencies: residenciesRouter,
   canvas: canvasRouter,
 
   // ── Polls & Fan-Input-to-Canon ────────────────────────────────────
@@ -349,11 +266,9 @@ export const appRouter = router({
   universeStyle: universeStyleRouter,
   universeTonePacks: universeTonePacksRouter,
 
-  // ── Revenue Dashboard (creator analytics) ──────────────────────────
-  revenueDashboard: revenueDashboardRouter,
-
   // ── Episodes (clip arrangement + export) ──────────────────────────
   episodes: episodesRouter,
+  showrunner: showrunnerRouter,
 
   // ── Headless studio (external generation pipelines) ───────────────
   pipeline: pipelineRouter,
@@ -406,9 +321,6 @@ export const appRouter = router({
   // ── Royalty Splits (lineage-aware revenue distribution) ───────────
   royaltySplits: royaltySplitsRouter,
 
-  // ── Mainnet Readiness (live scorecard of launch blockers) ─────────
-  mainnetReadiness: mainnetReadinessRouter,
-
   // ── BYOK provider keys (bring-your-own-key for AI generation) ─────
   providers: providersRouter,
 
@@ -418,5 +330,7 @@ export const appRouter = router({
   // ── Personalized recommendations + Continue Watching ──────────────
   recommendations: recommendationsRouter,
 });
+
+registerScopedMutations(appRouter);
 
 export type AppRouter = typeof appRouter;

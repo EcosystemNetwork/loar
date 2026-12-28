@@ -1,5 +1,7 @@
 # LOAR — Rights Classification UI Spec
 
+> **Design history.** Written before LOAR moved off crypto. Anything here about wallets, tokens, NFTs, contracts or on-chain steps no longer applies.
+
 ## Overview
 
 Three content lanes govern what every piece of content can display, sell, and do. This spec covers how each lane appears across every surface that touches content: upload form, content card, universe marketplace, creator dashboard, and checkout/mint flow. It also covers the data model changes required to support a third lane.

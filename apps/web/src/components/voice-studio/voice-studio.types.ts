@@ -83,6 +83,8 @@ export interface ScriptLine {
   wordTimings?: Array<{ word: string; start: number; end: number }>;
   status: 'pending' | 'generating' | 'ready' | 'failed';
   error?: string;
+  /** Audio is a cheap stand-in voice, not the cast one. */
+  draft?: boolean;
 }
 
 export interface DubbingProject {
@@ -111,7 +113,8 @@ export interface MultilingualDubJob {
   sourceVideoUrl: string;
   sourceLang?: string | null;
   targetLang: string;
-  elevenLabsDubbingId: string;
+  /** Null for Cartesia dubs. */
+  elevenLabsDubbingId: string | null;
   durationSec: number;
   status: 'dubbing' | 'complete' | 'failed';
   creditsCharged: number;

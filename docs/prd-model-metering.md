@@ -36,7 +36,7 @@ silently violate.
 | 1   | Behavior at zero balance | **Hard wall — refuse the job**                               | Overages become collections. Refuse > apologize.                  |
 | 2   | Bucket reset cadence     | **Monthly, on subscription anniversary**                     | Matches billing. Daily creates support tickets.                   |
 | 3   | Bucket granularity       | **One unified bucket per user**                              | No "I have caption credits but no image credits".                 |
-| 4   | Pre-flight strictness    | **Reserve `estimate × 1.20` at job start, reconcile at end** | Stops parallel-job overruns. Stripe-style auth/capture.           |
+| 4   | Pre-flight strictness    | **Reserve `estimate × 1.20` at job start, reconcile at end** | Stops parallel-job overruns. Card-style auth/capture.             |
 | 5   | BYOK billing             | **Flat 0.5 credit / call routing fee**                       | Doesn't require knowing the would-have-been price. Audit-aligned. |
 
 ## Architecture

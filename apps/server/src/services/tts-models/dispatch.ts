@@ -16,13 +16,16 @@ import { resolveProviderKey } from '../../lib/byok';
 import { redactSecrets } from '../../lib/redact-secrets';
 import { withProviderRateLimit } from '../../lib/rate-limit';
 import { sanitizePrompt } from '../../lib/prompt-sanitize';
+import { pcmToWav } from '../../lib/wav';
 import {
   recordProviderCost,
   withSpendHold,
   assertCostCeiling,
   type CostProvider,
 } from '../cost-tracker';
+import type { TTSOptions } from '../elevenlabs';
 import { getTtsModelById } from './registry';
+import type { WordTiming } from './timings';
 import type { TtsModelConfig } from './types';
 
 /** TtsModelConfig.provider → CostProvider for the ledger. */
@@ -42,6 +45,8 @@ function ttsCostProviderFor(p: TtsModelConfig['provider']): CostProvider {
       return 'elevenlabs';
     case 'deepgram':
       return 'deepgram';
+    case 'cartesia':
+      return 'cartesia';
     case 'fal':
       return 'fal';
   }
@@ -88,6 +93,11 @@ export interface TtsDispatchInput {
   speed?: number;
   /** Output container. Defaults to mp3. */
   format?: 'mp3' | 'wav' | 'pcm' | 'opus' | 'flac';
+  /**
+   * Also return when each word is said. ElevenLabs and Cartesia only; Cartesia
+   * then returns WAV, whatever `format` says.
+   */
+  timings?: boolean;
   /** Caller uid for BYOK key resolution. */
   userId?: string | null;
 }
@@ -97,6 +107,8 @@ export interface TtsDispatchResult {
   contentType: string;
   modelId: string;
   provider: TtsModelConfig['provider'];
+  /** Null or missing when not asked for, or when the provider gives none. */
+  timings?: WordTiming[] | null;
 }
 
 function defaultVoiceFor(model: TtsModelConfig, requested?: string): string {
@@ -109,32 +121,6 @@ function defaultVoiceFor(model: TtsModelConfig, requested?: string): string {
     });
   }
   return first.id;
-}
-
-/**
- * Wrap raw little-endian 16-bit PCM in a minimal WAV (RIFF) container so the
- * output is playable by a browser <audio> element. Used for Gemini TTS, which
- * only emits headerless PCM.
- */
-function pcmToWav(pcm: Buffer, sampleRate: number, channels: number): Buffer {
-  const bitsPerSample = 16;
-  const byteRate = (sampleRate * channels * bitsPerSample) / 8;
-  const blockAlign = (channels * bitsPerSample) / 8;
-  const header = Buffer.alloc(44);
-  header.write('RIFF', 0);
-  header.writeUInt32LE(36 + pcm.length, 4);
-  header.write('WAVE', 8);
-  header.write('fmt ', 12);
-  header.writeUInt32LE(16, 16); // PCM fmt chunk size
-  header.writeUInt16LE(1, 20); // audio format = PCM
-  header.writeUInt16LE(channels, 22);
-  header.writeUInt32LE(sampleRate, 24);
-  header.writeUInt32LE(byteRate, 28);
-  header.writeUInt16LE(blockAlign, 32);
-  header.writeUInt16LE(bitsPerSample, 34);
-  header.write('data', 36);
-  header.writeUInt32LE(pcm.length, 40);
-  return Buffer.concat([header, pcm]);
 }
 
 function audioMime(format: TtsDispatchInput['format']): string {
@@ -215,7 +201,7 @@ async function dispatchTtsInner(
       });
     }
     const { elevenLabsService } = await import('../elevenlabs');
-    const result = await elevenLabsService.textToSpeech({
+    const options: TTSOptions = {
       apiKey,
       text: input.text,
       voiceId: defaultVoiceFor(model, input.voiceId),
@@ -226,12 +212,16 @@ async function dispatchTtsInner(
         | 'eleven_v3',
       outputFormat:
         format === 'mp3' ? 'mp3_44100_128' : format === 'pcm' ? 'pcm_24000' : 'mp3_44100_128',
-    });
+    };
+    const result = input.timings
+      ? await elevenLabsService.textToSpeechTimed(options)
+      : { ...(await elevenLabsService.textToSpeech(options)), timings: null };
     return {
       audioBuffer: result.audioBuffer,
       contentType: result.contentType,
       modelId: model.id,
       provider: model.provider,
+      timings: result.timings,
     };
   }
 
@@ -277,7 +267,7 @@ async function dispatchTtsInner(
 
   // ── Deepgram Aura-2 ────────────────────────────────────────────────
   if (model.provider === 'deepgram') {
-    const { resolveDeepgramKey } = await import('../voice-provider');
+    const { assertPaidFor, resolveDeepgramKey } = await import('../voice-provider');
     const resolved = input.userId ? await resolveDeepgramKey(input.userId) : null;
     const apiKey = resolved?.apiKey;
     if (!apiKey) {
@@ -286,6 +276,7 @@ async function dispatchTtsInner(
         message: 'Deepgram key missing — set DEEPGRAM_API_KEY or BYOK',
       });
     }
+    assertPaidFor(resolved!.byok);
     // Voice goes in the model param itself (`aura-2-<voice>-<lang>`).
     const voice = defaultVoiceFor(model, input.voiceId);
     const encoding = format === 'wav' ? 'linear16' : 'mp3';
@@ -307,6 +298,53 @@ async function dispatchTtsInner(
       throw new TRPCError({
         code: 'BAD_GATEWAY',
         message: `Deepgram TTS failed: ${redactSecrets(err instanceof Error ? err.message : String(err)).slice(0, 200)}`,
+      });
+    }
+  }
+
+  // ── Cartesia Sonic ─────────────────────────────────────────────────
+  if (model.provider === 'cartesia') {
+    const { assertCartesiaFeature } = await import('../cartesia-features');
+    await assertCartesiaFeature('voices');
+    const apiKey = await resolveProviderKey(input.userId ?? null, 'cartesia');
+    if (!apiKey) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'Cartesia key missing — add one at /settings/api-keys',
+      });
+    }
+    const { cartesiaService } = await import('../cartesia');
+    try {
+      const options = {
+        apiKey,
+        text: input.text,
+        voiceId: defaultVoiceFor(model, input.voiceId),
+        model: model.providerModelId,
+        language: input.language,
+        speed: input.speed,
+      };
+      const result = input.timings
+        ? await cartesiaService.textToSpeechTimed(options)
+        : {
+            ...(await cartesiaService.textToSpeech({
+              ...options,
+              // No opus/flac output: those requests get mp3.
+              format: format === 'wav' || format === 'pcm' ? format : 'mp3',
+            })),
+            timings: null,
+          };
+      return {
+        audioBuffer: result.audioBuffer,
+        contentType: result.contentType,
+        modelId: model.id,
+        provider: model.provider,
+        timings: result.timings,
+      };
+    } catch (err) {
+      throw new TRPCError({
+        code: 'BAD_GATEWAY',
+        message: err instanceof Error ? err.message : 'Cartesia TTS failed',
+        cause: err,
       });
     }
   }

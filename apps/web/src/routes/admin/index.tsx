@@ -24,12 +24,11 @@ import {
   DollarSign,
   Power,
   FlagTriangleRight,
-  Home,
-  Rocket,
   KeyRound,
   Activity,
   ArrowRight,
   Users,
+  Contact,
   Database,
   Star,
   Cpu,
@@ -81,18 +80,6 @@ function ModerationBadge({ enabled }: { enabled: boolean }) {
   const count = ((flags as any)?.items?.length ?? 0) + ((takedowns as any)?.items?.length ?? 0);
   if (!count) return null;
   return <Badge variant="destructive">{count} pending</Badge>;
-}
-
-function ResidencyBadge({ enabled }: { enabled: boolean }) {
-  const { data } = useQuery({
-    queryKey: ['admin-hub', 'residency'],
-    queryFn: () => trpcClient.residencies.listApplications.query({ status: 'pending', limit: 100 }),
-    enabled,
-    staleTime: 30_000,
-  });
-  const count = ((data as any)?.length ?? (data as any)?.items?.length) || 0;
-  if (!count) return null;
-  return <Badge variant="secondary">{count} pending</Badge>;
 }
 
 function UniversesBadge({ enabled }: { enabled: boolean }) {
@@ -159,18 +146,6 @@ function PromptsBadge({ enabled }: { enabled: boolean }) {
   return <Badge variant="outline">{total.toLocaleString()} prompts</Badge>;
 }
 
-function MainnetBadge({ enabled }: { enabled: boolean }) {
-  const { data } = useQuery({
-    queryKey: ['admin-hub', 'mainnet'],
-    queryFn: () => trpcClient.mainnetReadiness.snapshot.query(),
-    enabled,
-    staleTime: 30_000,
-  });
-  const blocked = (data as any)?.blockedCount ?? 0;
-  if (!blocked) return null;
-  return <Badge variant="destructive">{blocked} blocked</Badge>;
-}
-
 function AdminHub() {
   const { isAuthenticated, isAuthenticating, isAdmin } = useIsAdmin();
   const gated = isAuthenticated && isAdmin;
@@ -179,9 +154,15 @@ function AdminHub() {
     {
       to: '/admin/dashboard',
       title: 'Site Analytics',
-      description: 'Total users, signups over time, active wallets, universes/episodes.',
+      description: 'Total users, signups over time, active accounts, universes/episodes.',
       icon: Users,
       badge: () => <UsersBadge enabled={gated} />,
+    },
+    {
+      to: '/admin/users',
+      title: 'Users',
+      description: 'Emails, phone numbers and last logins. Search and export CSV.',
+      icon: Contact,
     },
     {
       to: '/admin/ops',
@@ -193,7 +174,7 @@ function AdminHub() {
     {
       to: '/admin/featured',
       title: 'Featured',
-      description: 'What each page spotlights: home, discover, videos, wiki, tokens.',
+      description: 'What each page spotlights: home, discover, videos, wiki.',
       icon: Star,
     },
     {
@@ -211,29 +192,15 @@ function AdminHub() {
       badge: () => <UniversesBadge enabled={gated} />,
     },
     {
-      to: '/admin/residency',
-      title: 'Residency',
-      description: 'Review pending residency applications.',
-      icon: Home,
-      badge: () => <ResidencyBadge enabled={gated} />,
-    },
-    {
       to: '/admin/cost',
       title: 'Cost',
       description: 'Margin, revenue, and per-provider cost dashboard.',
       icon: DollarSign,
     },
     {
-      to: '/admin/mainnet',
-      title: 'Mainnet Readiness',
-      description: 'Live scorecard of every launch blocker.',
-      icon: Rocket,
-      badge: () => <MainnetBadge enabled={gated} />,
-    },
-    {
       to: '/admin/byok-codes',
       title: 'BYOK Codes',
-      description: 'Mint and manage fee-waiver unlock codes.',
+      description: 'Create and manage fee-waiver unlock codes.',
       icon: KeyRound,
     },
     {
@@ -274,9 +241,7 @@ function AdminHub() {
         <div className="space-y-2 text-center">
           <Shield className="mx-auto h-12 w-12 text-red-400" />
           <h2 className="text-xl font-bold">Unauthorized</h2>
-          <p className="text-sm text-muted-foreground">
-            Your wallet address does not have admin access.
-          </p>
+          <p className="text-sm text-muted-foreground">Your account does not have admin access.</p>
         </div>
       </div>
     );

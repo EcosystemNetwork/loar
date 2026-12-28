@@ -193,170 +193,172 @@ export function OutpaintStudio({
 
   // ── Render ──────────────────────────────────────────────────────────
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-      {/* Canvas pane */}
-      <Card className="flex flex-col items-center justify-center gap-4 bg-muted/20 p-6">
-        <div
-          className="relative overflow-hidden rounded-md border-2 border-dashed border-primary/40 shadow-xl"
-          style={{
-            width: layout.canvasW,
-            height: layout.canvasH,
-            background:
-              // Checkerboard → indicates "will be generated"
-              'repeating-conic-gradient(rgba(255,255,255,0.04) 0% 25%, rgba(0,0,0,0.2) 0% 50%) 50% 50% / 24px 24px',
-          }}
-        >
-          {sourceSize ? (
-            <div
-              ref={canvasRef}
-              onPointerDown={onDragStart}
-              onPointerMove={onDragMove}
-              onPointerUp={onDragEnd}
-              onPointerCancel={onDragEnd}
-              className={cn(
-                'absolute select-none touch-none',
-                zoomFactor > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
-              )}
-              style={{
-                left: layout.srcX,
-                top: layout.srcY,
-                width: layout.srcW,
-                height: layout.srcH,
-              }}
-            >
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-[1fr_320px]">
+        {/* Canvas pane */}
+        <Card className="flex flex-col items-center justify-center gap-4 bg-muted/20 p-6">
+          <div
+            className="relative overflow-hidden rounded-md border-2 border-dashed border-primary/40 shadow-xl"
+            style={{
+              width: layout.canvasW,
+              height: layout.canvasH,
+              background:
+                // Checkerboard → indicates "will be generated"
+                'repeating-conic-gradient(rgba(255,255,255,0.04) 0% 25%, rgba(0,0,0,0.2) 0% 50%) 50% 50% / 24px 24px',
+            }}
+          >
+            {sourceSize ? (
+              <div
+                ref={canvasRef}
+                onPointerDown={onDragStart}
+                onPointerMove={onDragMove}
+                onPointerUp={onDragEnd}
+                onPointerCancel={onDragEnd}
+                className={cn(
+                  'absolute select-none touch-none',
+                  zoomFactor > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
+                )}
+                style={{
+                  left: layout.srcX,
+                  top: layout.srcY,
+                  width: layout.srcW,
+                  height: layout.srcH,
+                }}
+              >
+                <img
+                  src={sourceImageUrl}
+                  alt="Source"
+                  draggable={false}
+                  className="h-full w-full object-cover shadow-[0_0_0_1px_rgba(255,255,255,0.3)]"
+                />
+              </div>
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-muted-foreground text-sm">
+                Loading source…
+              </div>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Drag the image to reposition · Checkered area will be generated
+          </p>
+
+          {resultUrl && (
+            <div className="mt-2 flex w-full flex-col items-center gap-2">
+              <div className="text-sm font-medium">Result</div>
               <img
-                src={sourceImageUrl}
-                alt="Source"
-                draggable={false}
-                className="h-full w-full object-cover shadow-[0_0_0_1px_rgba(255,255,255,0.3)]"
+                src={resultUrl}
+                alt="Reframed result"
+                className="max-h-80 rounded-md border shadow-lg"
               />
-            </div>
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-muted-foreground text-sm">
-              Loading source…
+              <Button asChild variant="outline" size="sm">
+                <a href={resultUrl} target="_blank" rel="noopener noreferrer">
+                  Open full size <ExternalLink className="ml-2 h-3 w-3" />
+                </a>
+              </Button>
             </div>
           )}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Drag the image to reposition · Checkered area will be generated
-        </p>
+        </Card>
 
-        {resultUrl && (
-          <div className="mt-2 flex w-full flex-col items-center gap-2">
-            <div className="text-sm font-medium">Result</div>
-            <img
-              src={resultUrl}
-              alt="Reframed result"
-              className="max-h-80 rounded-md border shadow-lg"
+        {/* Controls pane */}
+        <div className="space-y-5">
+          <div>
+            <Label className="mb-2 block text-sm">Target aspect</Label>
+            <div className="grid grid-cols-3 gap-2">
+              {ASPECTS.map((a) => (
+                <Button
+                  key={a.id}
+                  variant={targetAspect === a.id ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setTargetAspect(a.id)}
+                >
+                  {a.id}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <Label className="text-sm">Zoom out</Label>
+              <span className="text-xs text-muted-foreground">{zoomFactor.toFixed(2)}×</span>
+            </div>
+            <Slider
+              value={[zoomFactor]}
+              min={1}
+              max={4}
+              step={0.05}
+              onValueChange={([v]) => setZoomFactor(v)}
             />
-            <Button asChild variant="outline" size="sm">
-              <a href={resultUrl} target="_blank" rel="noopener noreferrer">
-                Open full size <ExternalLink className="ml-2 h-3 w-3" />
-              </a>
-            </Button>
+            <p className="mt-1 text-[10px] text-muted-foreground">
+              1× fills the frame · higher values leave more room to outpaint
+            </p>
           </div>
-        )}
-      </Card>
 
-      {/* Controls pane */}
-      <div className="space-y-5">
-        <div>
-          <Label className="mb-2 block text-sm">Target aspect</Label>
-          <div className="grid grid-cols-3 gap-2">
-            {ASPECTS.map((a) => (
+          <div>
+            <Label className="mb-2 block text-sm">Mode</Label>
+            <div className="grid grid-cols-2 gap-2">
               <Button
-                key={a.id}
-                variant={targetAspect === a.id ? 'default' : 'outline'}
+                variant={mode === 'preserve' ? 'default' : 'outline'}
                 size="sm"
-                onClick={() => setTargetAspect(a.id)}
+                onClick={() => setMode('preserve')}
               >
-                {a.id}
+                Preserve
               </Button>
-            ))}
+              <Button
+                variant={mode === 'creative' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setMode('creative')}
+              >
+                Creative
+              </Button>
+            </div>
+            <p className="mt-1 text-[10px] text-muted-foreground">
+              {mode === 'preserve'
+                ? 'Keep original subject untouched — only extend the surroundings.'
+                : 'Use the original as inspiration — let the model enrich details.'}
+            </p>
           </div>
-        </div>
 
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <Label className="text-sm">Zoom out</Label>
-            <span className="text-xs text-muted-foreground">{zoomFactor.toFixed(2)}×</span>
+          <div>
+            <Label htmlFor="outpaint-prompt" className="mb-2 block text-sm">
+              Prompt (optional)
+            </Label>
+            <Textarea
+              id="outpaint-prompt"
+              placeholder="What should appear in the expanded regions? e.g. 'cinematic widescreen shot, dusk sky, distant mountains'"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              maxLength={1000}
+              rows={4}
+            />
+            <div className="mt-1 text-right text-[10px] text-muted-foreground">
+              {prompt.length}/1000
+            </div>
           </div>
-          <Slider
-            value={[zoomFactor]}
-            min={1}
-            max={4}
-            step={0.05}
-            onValueChange={([v]) => setZoomFactor(v)}
-          />
-          <p className="mt-1 text-[10px] text-muted-foreground">
-            1× fills the frame · higher values leave more room to outpaint
-          </p>
-        </div>
 
-        <div>
-          <Label className="mb-2 block text-sm">Mode</Label>
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              variant={mode === 'preserve' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setMode('preserve')}
-            >
-              Preserve
+          <div className="flex gap-2">
+            <Button variant="outline" size="icon" onClick={reset} title="Reset position + zoom">
+              <RotateCcw className="h-4 w-4" />
             </Button>
             <Button
-              variant={mode === 'creative' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setMode('creative')}
+              className="flex-1"
+              disabled={!sourceSize || expandMutation.isPending}
+              onClick={() => expandMutation.mutate()}
             >
-              Creative
+              {expandMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Generating…
+                </>
+              ) : (
+                <>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Reframe
+                  {cost ? ` · ${cost.credits} credits` : ''}
+                </>
+              )}
             </Button>
           </div>
-          <p className="mt-1 text-[10px] text-muted-foreground">
-            {mode === 'preserve'
-              ? 'Keep original subject untouched — only extend the surroundings.'
-              : 'Use the original as inspiration — let the model enrich details.'}
-          </p>
-        </div>
-
-        <div>
-          <Label htmlFor="outpaint-prompt" className="mb-2 block text-sm">
-            Prompt (optional)
-          </Label>
-          <Textarea
-            id="outpaint-prompt"
-            placeholder="What should appear in the expanded regions? e.g. 'cinematic widescreen shot, dusk sky, distant mountains'"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            maxLength={1000}
-            rows={4}
-          />
-          <div className="mt-1 text-right text-[10px] text-muted-foreground">
-            {prompt.length}/1000
-          </div>
-        </div>
-
-        <div className="flex gap-2">
-          <Button variant="outline" size="icon" onClick={reset} title="Reset position + zoom">
-            <RotateCcw className="h-4 w-4" />
-          </Button>
-          <Button
-            className="flex-1"
-            disabled={!sourceSize || expandMutation.isPending}
-            onClick={() => expandMutation.mutate()}
-          >
-            {expandMutation.isPending ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Generating…
-              </>
-            ) : (
-              <>
-                <Sparkles className="mr-2 h-4 w-4" />
-                Reframe
-                {cost ? ` · ${cost.credits} credits` : ''}
-              </>
-            )}
-          </Button>
         </div>
       </div>
     </div>

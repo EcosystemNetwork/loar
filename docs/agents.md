@@ -67,7 +67,7 @@ Autonomous AI agents with their own credit budgets, scoped permissions, and comp
 | `content_creator`         | Generates assets, images, videos     |
 | `universe_manager`        | Manages entities, storylines, lore   |
 | `moderator`               | Reviews and flags content            |
-| `universe_representative` | Negotiates collabs, manages treasury |
+| `universe_representative` | Manages collaborations and the credit pool |
 
 ### Permissions
 
@@ -171,7 +171,7 @@ Include the API key in the `X-API-Key` header:
 X-API-Key: loar_<prefix>_<hex>
 ```
 
-API keys can be used anywhere SIWE JWT auth is accepted. The key authenticates as the key owner's wallet address.
+API keys can be used anywhere a session token is accepted. The key authenticates as the key owner's account.
 
 ### Creating a Key
 
@@ -182,7 +182,7 @@ Authorization: Bearer <jwt>
 {
   "name": "Production Agent",
   "aiAgentId": "uuid-...",  // optional: link to AI agent
-  "permissions": ["entities.create", "generation.generate", "marketplace.read"],
+  "permissions": ["entities.create", "generation.image", "marketplace.read"],
   "rateLimitPerMinute": 60,
   "expiresInDays": 90
 }
@@ -240,7 +240,7 @@ Add to `~/.claude/claude_desktop_config.json`:
 }
 ```
 
-### Available Tools (25)
+### Main Tools
 
 | Tool                          | Description                                   |
 | ----------------------------- | --------------------------------------------- |
@@ -269,8 +269,9 @@ Add to `~/.claude/claude_desktop_config.json`:
 | `loar_animate_character`      | Add clips to a rigged character               |
 | `loar_generate_sound_effect`  | AI sound effect generation                    |
 | `loar_create_content`         | Create content entry                          |
-| `loar_mint_content_nft`       | Mint content as NFT                           |
 | `loar_create_listing`         | Create a marketplace listing                  |
+| `loar_gpu_status`             | Your own GPUs and what they can run now       |
+| `loar_gpu_voice`              | Speech on your own GPU                        |
 | `loar_get_credits`            | Check credit balance                          |
 
 ---

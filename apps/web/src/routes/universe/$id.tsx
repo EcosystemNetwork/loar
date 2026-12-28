@@ -3,8 +3,7 @@
  *
  * Main workspace for a single narrative universe. Renders a ReactFlow-based
  * timeline graph where users can view, create, and branch narrative events.
- * Integrates AI video/image generation, character management, blockchain
- * contract interactions, and governance sidebar.
+ * Integrates AI video/image generation and character management.
  */
 
 import {
@@ -35,7 +34,6 @@ import {
   Locate,
   Undo2,
   Redo2,
-  Keyboard,
   Play,
   Waves,
   Megaphone,
@@ -55,6 +53,7 @@ import {
   ExternalLink,
   Mic,
   Plus,
+  Wand2,
 } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import { MusicGenerationPanel } from '@/components/MusicGenerationPanel';
@@ -86,6 +85,7 @@ import ReactFlow, {
   type Node,
   type Edge,
   type Connection,
+  type NodeChange,
   type OnSelectionChangeParams,
 } from 'reactflow';
 /** Live zoom % — subscribes to the viewport itself so panning/zooming only re-renders this label. */
@@ -114,18 +114,28 @@ import 'reactflow/dist/style.css';
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { TimelineEventNode } from '@/components/flow/TimelineNodes';
 import { trpcClient } from '@/utils/trpc';
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { useChainId } from 'wagmi';
-import { useWriteContract } from '@/hooks/useCircleWrite';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TimelineNodeData } from '@/components/flow/TimelineNodes';
 import { UniverseSidebar } from '@/components/UniverseSidebar';
 import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
 import { FlowCreationPanel } from '@/components/FlowCreationPanel';
-import { GovernanceSidebar } from '@/components/GovernanceSidebar';
 import { GenerationsPanel } from '@/components/GenerationsPanel';
 import { AudioToolbar, type SelectedClip } from '@/components/AudioToolbar';
 import { calculateTreeLayout, normalizeNodeId } from '@/utils/treeLayout';
 import { nextSceneEventId } from '@/lib/sceneEventId';
+import {
+  isItemId,
+  promoteDraft,
+  sceneReferences,
+  vacateSceneId,
+  type CanvasItem,
+} from '@/lib/canvasItems';
+import { CanvasItemNode } from '@/components/flow/CanvasItemNode';
+import { useCanvasItems } from '@/hooks/useCanvasItems';
+import { useCanvasDrop, type DroppedClip } from '@/hooks/useCanvasDrop';
+import { useDubTracks, type DubTrack } from '@/hooks/useDubTracks';
+import { universeGraphKey } from '@/hooks/useUniverseGraph';
+import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 import {
   buildSceneFlowGraph,
   mergeDraftNodes,
@@ -139,12 +149,9 @@ import {
 import { useVideoGeneration, type StatusMessage } from '@/hooks/useVideoGeneration';
 import { useCharacterGeneration } from '@/hooks/useCharacterGeneration';
 import { CastStrip } from '@/components/characters/CastStrip';
-import { useContractSave } from '@/hooks/useContractSave';
-import { useUniverseBlockchain } from '@/hooks/useUniverseBlockchain';
-import { useSwapNodes } from '@/hooks/useTimeline';
-import { isAddressLikeUniverseId } from '@/lib/utils';
+import { createSavedScene, leadingNumber, useSaveScene } from '@/hooks/useSaveScene';
+import { useUniverseGraph } from '@/hooks/useUniverseGraph';
 import { toast } from 'sonner';
-import { TokenGateGuard } from '@/components/governance/TokenGateGuard';
 import { PrivateSection } from '@/components/private/PrivateSection';
 import { SceneControlsPanel } from '@/components/flow/SceneControlsPanel';
 import { CastManager } from '@/components/flow/CastManager';
@@ -157,6 +164,10 @@ import { NodeFilterBar } from '@/components/flow/NodeFilterBar';
 import { BulkOperationsToolbar } from '@/components/flow/BulkOperationsToolbar';
 import { NodeContextMenu } from '@/components/flow/NodeContextMenu';
 import { ShortcutsHelpDialog } from '@/components/flow/ShortcutsHelpDialog';
+import { SceneToolsPanel, type SceneToolResult } from '@/components/flow/SceneToolsPanel';
+import { CommandPalette } from '@/components/flow/CommandPalette';
+import { buildPageCommands, type EditorCommand } from '@/lib/editorCommands';
+import { replaceSceneVideo } from '@/lib/sceneVersions';
 import { NodeArcOverlay } from '@/components/flow/NodeArcOverlay';
 import { NodeCountChip } from '@/components/flow/NodeCountChip';
 import { EpisodeBuilder } from '@/components/episodes/EpisodeBuilder';
@@ -172,7 +183,6 @@ import type { ContextMenuState } from '@/components/flow/types';
 import { getSceneNodes } from '@/components/flow/types';
 import {
   applyNativeSelection,
-  canSwapOnChain,
   isSelectableScene,
   nodeDisplayTitle,
   selectedVideoScenesInFlowOrder,
@@ -289,7 +299,11 @@ function MiniMapNode({
 // Register custom node types
 const nodeTypes = {
   timelineEvent: TimelineEventNode,
+  canvasItem: CanvasItemNode,
 };
+
+const EVENT_ID_PREFIX_SAVED = 'blockchain-node-';
+const isCanvasOnlyId = (nodeId: string) => isItemId(nodeId) || nodeId.startsWith('upload-');
 
 /**
  * A `<video>` whose `src` is resolved through the async gateway path
@@ -335,7 +349,6 @@ function ResolvedThumbnailVideo({
 function UniverseTimelineEditorInner() {
   const { id } = useParams({ from: '/universe/$id' });
   const navigate = useNavigate();
-  const chainId = useChainId();
   const { generationEnabled } = useFeatureFlags();
 
   // Timeline flow state
@@ -470,13 +483,6 @@ function UniverseTimelineEditorInner() {
   // Regeneration state
   const [regeneratingEventId, setRegeneratingEventId] = useState<string | null>(null);
 
-  // Contract integration state
-  const [isSavingToContract, setIsSavingToContract] = useState(false);
-  const [contractSaved, setContractSaved] = useState(false);
-
-  // Governance state
-  const [showGovernanceSidebar, setShowGovernanceSidebar] = useState(false);
-
   // Creator's Room state
   const [showCreatorsRoom, setShowCreatorsRoom] = useState(false);
 
@@ -507,9 +513,6 @@ function UniverseTimelineEditorInner() {
     onConfirm: () => void;
   } | null>(null);
 
-  // Node-swap state — bulk toolbar uses selection, context menu uses a marker
-  const [swapMarkNodeId, setSwapMarkNodeId] = useState<string | null>(null);
-  const [isSwapping, setIsSwapping] = useState(false);
   const [showSelectionPlayer, setShowSelectionPlayer] = useState(false);
   const [showAudioToolbar, setShowAudioToolbar] = useState(false);
   const [showEpisodeBuilder, setShowEpisodeBuilder] = useState(false);
@@ -517,9 +520,6 @@ function UniverseTimelineEditorInner() {
   const [showEpisodeList, setShowEpisodeList] = useState(false);
 
   // Storage integration state
-  const [isSavingToStorage, setIsSavingToStorage] = useState(false);
-  const [storageSaved, setStorageSaved] = useState(false);
-  const [storageKey, setStorageKey] = useState<string | null>(null);
 
   // Music/soundtrack state
   const [soundtrackUrl, setSoundtrackUrl] = useState<string>('');
@@ -528,6 +528,10 @@ function UniverseTimelineEditorInner() {
   // Node Management state
   const [showOutlinePanel, setShowOutlinePanel] = useState(false);
   const [showVoiceDirector, setShowVoiceDirector] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  // AI tools stay on the scene they were opened for, whatever is selected since.
+  const [toolsEventId, setToolsEventId] = useState<string | null>(null);
+  const [toolResults, setToolResults] = useState<SceneToolResult[]>([]);
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({
     visible: false,
     x: 0,
@@ -570,8 +574,17 @@ function UniverseTimelineEditorInner() {
 
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const { fitView, zoomIn, zoomOut, setCenter, getZoom, getNodes, getEdges, getViewport } =
-    useReactFlow();
+  const {
+    fitView,
+    zoomIn,
+    zoomOut,
+    setCenter,
+    getZoom,
+    getNodes,
+    getEdges,
+    getViewport,
+    screenToFlowPosition,
+  } = useReactFlow();
 
   // Fit the selection when there is one (so you can zoom into a few nodes),
   // otherwise the whole graph. Capped at 100% so a sparse graph doesn't blow up.
@@ -601,177 +614,100 @@ function UniverseTimelineEditorInner() {
   edgesRef.current = edges;
   const createNodeFromGeneratedVideoRef = useRef<(videoUrl: string) => void>(() => {});
 
-  // Contract hooks - we'll use the write contract directly for universe-specific contracts
-  const { writeContractAsync } = useWriteContract();
-  const { writeAsync: swapNodesOnChain } = useSwapNodes();
-
-  // For blockchain universes (an EVM `0x…` address or a Solana base58 PDA),
-  // fetch from Firestore-by-address / the indexer. A bare `id?.startsWith('0x')`
-  // check here misclassified every Solana universe as "off-chain" — the
-  // Firestore lookup below and the indexer fallback are both gated on this
-  // flag, so for a Solana PDA neither ever ran, `universe` resolved to null,
-  // and the "Not Found" branch further down (also gated on this flag) fired
-  // instead of opening the editor.
-  const isBlockchainUniverse = !!id && isAddressLikeUniverseId(id);
-
-  // Unified query that checks Firestore, localStorage, and indexer
   const { data: universe, isLoading: isLoadingUniverse } = useQuery({
     queryKey: ['universe-metadata', id],
     queryFn: async () => {
-      // 1. Try Firestore. On-chain ids, Solana PDAs, and app-saved fun
-      // universes (`fun_…`) all live in cinematicUniverses. Gating this on an
-      // address-shaped id made a just-created off-chain universe 404.
-      try {
-        const fsResult = await trpcClient.universes.get.query({ id: id! });
-        if (fsResult?.data) {
-          const d = fsResult.data as Record<string, any>;
-          return {
-            id: d.id,
-            name: d.name ?? d.address,
-            description: d.description,
-            imageUrl: d.image_url ?? d.imageUrl,
-            address: d.address,
-            tokenAddress: d.tokenAddress,
-            governanceAddress: d.governanceAddress,
-            isDefault: false,
-            universeType: (d.universeType as 'fun' | 'monetized') ?? 'monetized',
-            // Dropped here previously — `isOnChain` (below) reads this field off
-            // the mapped object, not the raw Firestore doc. Without it, every
-            // on-chain universe silently fell back to strict off-chain mode
-            // (0 events/leaves) even though its own getFullGraph/getLeaves
-            // reads had already succeeded, because the fallback flag flips
-            // isOnChain to `false` (not `undefined`) once this doc loads.
-            onChainUniverseId: d.onChainUniverseId,
-          };
-        }
-      } catch {
-        // Firestore miss — continue
-      }
-
-      // 2. Check localStorage (just-created universes before Firestore record exists)
-      let found: any;
-      try {
-        const stored = localStorage.getItem('createdUniverses');
-        const universes = stored ? JSON.parse(stored) : [];
-        found = Array.isArray(universes) ? universes.find((u: any) => u?.id === id) : undefined;
-      } catch {
-        // Corrupt/blocked storage — treat as "not found locally" and keep falling through.
-      }
-      if (found) return found;
-
-      // 3. Fall back to indexer (on-chain immutable values)
-      if (isBlockchainUniverse) {
-        try {
-          const ponderUrl = import.meta.env.VITE_PONDER_URL || 'http://localhost:42069';
-          const response = await fetch(`${ponderUrl}/universe/${id}`);
-          if (!response.ok) return null;
-          const data = await response.json();
-          if (data.universe) {
-            return {
-              id: data.universe.id,
-              name: data.universe.name,
-              description: data.universe.description,
-              imageUrl: data.universe.imageURL,
-              address: data.universe.id,
-              tokenAddress: data.universe.tokenAddress,
-              governanceAddress: data.universe.governorAddress,
-              isDefault: false,
-            };
-          }
-        } catch {
-          // Indexer fetch failed; fall through to return null
-        }
-      }
-
-      return null;
+      const doc = (await trpcClient.universes.get.query({ id: id! }))?.data as
+        | Record<string, any>
+        | undefined;
+      if (!doc) return null;
+      return {
+        id: doc.id,
+        name: doc.name ?? doc.address,
+        description: doc.description,
+        imageUrl: doc.image_url ?? doc.imageUrl,
+        address: doc.address,
+        isDefault: false,
+        universeType: (doc.universeType as 'fun' | 'monetized') ?? 'monetized',
+      };
     },
   });
 
-  // Fallback for blockchain universes if not found
-  const finalUniverse =
-    universe ||
-    (isBlockchainUniverse
-      ? {
-          id: id,
-          name: `Universe ${id.slice(0, 8)}...`,
-          description: 'Blockchain-based cinematic universe',
-          address: id,
-          isDefault: false,
-          tokenAddress: null,
-          governanceAddress: null,
-        }
-      : null);
-
-  // Each universe with a 0x address IS its own Timeline contract
-  // So we use the universe ID as the contract address
-  const timelineContractAddress = isBlockchainUniverse
-    ? id // Use the universe ID as the contract address
-    : universe?.address || undefined; // For non-blockchain universes, use the stored address
-
-  // ── Strict on-chain vs off-chain mode ──
-  // The universe doc carries `onChainUniverseId` only if it was actually minted
-  // via UniverseManager. Off-chain "fun mode" universes (script-seeded, fan IP,
-  // playgrounds) have it null/undefined even when their doc ID starts with 0x.
-  // Once the universe doc is loaded:
-  //   - If onChainUniverseId is present → strict on-chain mode
-  //   - If not → strict off-chain (Firestore timeline nodes only)
-  // While the doc is still loading we leave isOnChain undefined so the hook
-  // falls back to the legacy isBlockchainUniverse heuristic for back-compat.
-  const isOnChain = universe === undefined ? undefined : !!(universe as any)?.onChainUniverseId;
-
-  // Blockchain data fetching - using extracted hook
   const {
     graphData,
-    graphSource,
-    rawOnChainNodeCount,
-    latestNodeId,
-    leavesData,
-    isLoadingLeaves,
-    isLoadingFullGraph,
-    isLoadingCanonChain,
-    isLoadingAny,
-    isOffChainError,
-    offChainError,
+    isLoading: isLoadingGraph,
     isError: isGraphError,
-    graphError,
-    graphErrorReason,
-    refetchLeaves,
-    refetchFullGraph,
-    refetchCanonChain,
-    refetchLatestNodeId,
-  } = useUniverseBlockchain({
-    universeId: id,
-    contractAddress: timelineContractAddress,
-    isBlockchainUniverse,
-    isOnChain,
-  });
+    error: graphError,
+    refetch: refetchGraph,
+  } = useUniverseGraph(id);
 
   // Update timeline title when universe data loads
   useEffect(() => {
-    const universeToUse =
-      universe ||
-      (isBlockchainUniverse
-        ? {
-            name: `Universe ${id.slice(0, 8)}...`,
-            description: 'Blockchain-based cinematic universe',
-          }
-        : null);
+    if (!universe?.name) return;
+    setTimelineTitle(universe.name);
+    setTimelineDescription(universe.description || '');
+  }, [universe]);
 
-    if (universeToUse?.name) {
-      setTimelineTitle(universeToUse.name);
-      setTimelineDescription(universeToUse.description || 'Blockchain-powered narrative timeline');
-    }
-  }, [universe, id, isBlockchainUniverse]);
+  const { getStoredEvents, setStoredEvents, hydratedAt } = useUniverseEvents(id);
+
+  // Characters, places, images and audio on the canvas, linked to scenes. The
+  // handlers need code declared further down, so they go through a ref.
+  const itemActionsRef = useRef<{
+    onNewScene: (item: CanvasItem) => void;
+    onLipsync: (item: CanvasItem, sceneId: string) => void;
+    onRemove: (item: CanvasItem) => void;
+  } | null>(null);
+  const itemActions = useMemo(
+    () => ({
+      onNewScene: (item: CanvasItem) => itemActionsRef.current?.onNewScene(item),
+      onLipsync: (item: CanvasItem, sceneId: string) =>
+        itemActionsRef.current?.onLipsync(item, sceneId),
+      onRemove: (item: CanvasItem) => itemActionsRef.current?.onRemove(item),
+    }),
+    []
+  );
+  const [lipsyncing, setLipsyncing] = useState<string | null>(null);
+  const canvas = useCanvasItems({
+    getStoredEvents,
+    setStoredEvents,
+    hydratedAt,
+    sceneNodes: nodes,
+    actions: itemActions,
+    lipsyncing,
+  });
+  const { itemsRef } = canvas;
+  const handleSaveDraftRef = useRef<(eventId: string) => void>(() => {});
+  const onSaveDraft = useCallback((eventId: string) => handleSaveDraftRef.current(eventId), []);
+  // Bumped after a scene is written to the event store, to redraw the graph.
+  const [sceneStoreVersion, setSceneStoreVersion] = useState(0);
+  const keepViewportRef = useRef(false);
 
   // Fetch available characters for this universe
   const {
-    data: charactersData,
+    data: wikiCharacters,
     isLoading: isLoadingCharacters,
     refetch: refetchCharacters,
   } = useQuery({
     queryKey: ['characters', id],
     queryFn: () => trpcClient.wiki.characters.query({ universeId: id }),
   });
+  // Pictures on the canvas can be picked in the create panel like characters.
+  const charactersData = useMemo(() => {
+    const fromCanvas = canvas.items
+      .filter((i) => i.kind !== 'audio' && i.url)
+      .map((i) => ({
+        id: i.id,
+        character_name: i.name,
+        image_url: resolveIpfsUrlPreferred(i.url),
+        description: i.description ?? '',
+        user_description: i.description ?? '',
+      }));
+    if (fromCanvas.length === 0) return wikiCharacters;
+    return {
+      ...wikiCharacters,
+      characters: [...fromCanvas, ...(wikiCharacters?.characters ?? [])],
+    };
+  }, [wikiCharacters, canvas.items]);
 
   // Fetch cast members for the universe (Feature 3 - Character Consistency)
   const { data: castMembersData } = useQuery({
@@ -1061,44 +997,37 @@ function UniverseTimelineEditorInner() {
     }
   }, [generatedImageUrl]);
 
-  // Contract save - using extracted hook
-  const { handleSaveToContract, handleRefreshTimeline, isSaveLocked } = useContractSave({
-    generatedVideoUrl,
-    videoTitle,
-    videoDescription,
+  const {
+    saveScene,
+    isSaving: isSavingScene,
+    saved: sceneSaved,
+  } = useSaveScene({
+    universeId: id,
+    videoUrl: generatedVideoUrl,
+    title: videoTitle,
+    description: videoDescription,
     additionType,
     sourceNodeId,
-    selectedCharacters,
-    selectedImageCharacters,
+    // Canvas items aren't in the wiki's character list.
+    characterIds: (selectedImageCharacters.length > 0
+      ? selectedImageCharacters
+      : selectedCharacters
+    ).filter((c) => !isItemId(c)),
     graphData,
-    latestNodeId,
-    universeId: id,
-    // NOT the raw `isBlockchainUniverse` address-shape heuristic — that's
-    // also true for a Solana-PDA-addressed universe, and useContractSave
-    // casts this straight into an EVM Address for writeContractAsync. Only
-    // a confirmed on-chain (real onChainUniverseId, resolved from data)
-    // universe has its own dedicated EVM contract to write to; everything
-    // else — including a Solana or off-chain universe whose id merely
-    // looks EVM-shaped — must use the shared Timeline contract fallback.
-    isBlockchainUniverse: isOnChain === true,
-    chainId,
-    setGeneratedVideoUrl,
-    setStorageKey,
-    setStorageSaved,
-    setContractSaved,
-    setIsSavingToContract,
-    setIsSavingToStorage,
-    writeContractAsync,
-    refetchLeaves,
-    refetchFullGraph,
-    refetchCanonChain,
-    refetchLatestNodeId,
+    onStored: setGeneratedVideoUrl,
+    onCreated: (nodeId, videoUrl) => {
+      const savedId = String(nodeId);
+      const events = getStoredEvents();
+      if (events[savedId] && events[savedId].videoUrl !== videoUrl)
+        setStoredEvents(vacateSceneId(events, savedId, freeSceneIdRef.current()));
+      canvas.link(selectedImageCharacters.filter(isItemId), savedId);
+    },
   });
 
-  // Handle opening governance sidebar
-  const handleOpenGovernance = useCallback(() => {
-    setShowGovernanceSidebar(true);
-  }, []);
+  const queryClient = useQueryClient();
+  const handleRefreshTimeline = useCallback(() => {
+    void queryClient.invalidateQueries();
+  }, [queryClient]);
 
   // ── Multi-select & Node Management ────────────────────────────────
 
@@ -1123,6 +1052,18 @@ function UniverseTimelineEditorInner() {
     }, []),
   });
 
+  // An event id no scene is using, saved or not.
+  const freeSceneIdRef = useRef<() => string>(() => '');
+  freeSceneIdRef.current = () => {
+    const existingIds = new Set<string>(Object.keys(getStoredEvents()));
+    for (const n of nodesRef.current) {
+      existingIds.add(n.id);
+      if (n.data.eventId) existingIds.add(String(n.data.eventId));
+    }
+    for (const nid of graphData.nodeIds) existingIds.add(normalizeNodeId(nid).toString());
+    return nextSceneEventId({ additionType: 'after', existingIds });
+  };
+
   // Get archived node IDs from localStorage
   const getArchivedNodeIds = useCallback((): Set<string> => {
     try {
@@ -1145,7 +1086,6 @@ function UniverseTimelineEditorInner() {
 
   // Locally-cached event data (titles, descriptions, resolved media URLs,
   // generation context) — see useUniverseEvents for the storage contract.
-  const { getStoredEvents, setStoredEvents } = useUniverseEvents(id);
 
   // Delete a single node
   const handleDeleteNode = useCallback(
@@ -1174,7 +1114,7 @@ function UniverseTimelineEditorInner() {
       pruneArcNodesRef.current([nodeFlowId]);
 
       if (isBlockchain) {
-        // Soft-delete: archive the blockchain node (can't delete from chain)
+        // Soft-delete: keep the saved node, and hide it on this device
         const archived = getArchivedNodeIds();
         archived.add(eventId);
         saveArchivedNodeIds(archived);
@@ -1220,7 +1160,7 @@ function UniverseTimelineEditorInner() {
     if (selectedNodeIds.size === 0) return;
 
     // Refuse a delete that would clear every scene from the canvas. For
-    // on-chain / off-chain nodes "delete" is a local soft-archive, and the
+    // saved nodes "delete" is a local soft-archive, and the
     // archive list has no restore UI — a Select-All → Delete wipes the whole
     // editor on the next load with no error, looking like data loss (this is
     // exactly how universes ended up with a blank editor). The graph rebuild
@@ -1283,130 +1223,6 @@ function UniverseTimelineEditorInner() {
     setNodes,
     setEdges,
   ]);
-
-  // Swap the on-chain content of two ReactFlow nodes. The DAG (parents/positions)
-  // stays put; contentHash + plotHash are exchanged on-chain, and we mirror the
-  // swap in local state so videos/titles move between the two positions.
-  const swapTwoNodes = useCallback(
-    async (flowIdA: string, flowIdB: string) => {
-      if (flowIdA === flowIdB) return;
-      // Authoritative gate for every swap path (bulk toolbar button and the
-      // context-menu "mark for swap" flow both funnel through here):
-      // swapNodesOnChain always issues an EVM writeContractAsync, so this
-      // must never run for an off-chain/fun-mode or Solana-on-chain
-      // universe, even if a caller forgets to check canSwapSelected first.
-      if (isOnChain !== true) {
-        toast.error('Swapping is only available for on-chain universes');
-        return;
-      }
-      const nodeA = nodesRef.current.find((n) => n.id === flowIdA);
-      const nodeB = nodesRef.current.find((n) => n.id === flowIdB);
-      if (!nodeA || !nodeB) {
-        toast.error('Could not find both nodes to swap');
-        return;
-      }
-      const idA = nodeA.data.blockchainNodeId;
-      const idB = nodeB.data.blockchainNodeId;
-      if (idA === undefined || idB === undefined) {
-        toast.error('Both nodes must be saved on-chain before you can swap them');
-        return;
-      }
-      if (idA === idB) return;
-
-      setIsSwapping(true);
-      try {
-        await swapNodesOnChain(idA, idB);
-        setNodes((nds: any) =>
-          nds.map((n: any) => {
-            if (n.id === nodeA.id) {
-              return {
-                ...n,
-                data: {
-                  ...nodeB.data,
-                  eventId: nodeA.data.eventId,
-                  blockchainNodeId: nodeA.data.blockchainNodeId,
-                },
-              };
-            }
-            if (n.id === nodeB.id) {
-              return {
-                ...n,
-                data: {
-                  ...nodeA.data,
-                  eventId: nodeB.data.eventId,
-                  blockchainNodeId: nodeB.data.blockchainNodeId,
-                },
-              };
-            }
-            return n;
-          })
-        );
-        toast.success('Nodes swapped on-chain');
-        setSelectedNodeIds(new Set());
-        setNodes((nds: any) => nds.map((n: any) => ({ ...n, selected: false })));
-        setSwapMarkNodeId(null);
-      } catch (err: any) {
-        console.error('Swap failed:', err);
-        toast.error(err?.shortMessage || err?.message || 'Swap failed');
-      } finally {
-        setIsSwapping(false);
-      }
-    },
-    [isOnChain, swapNodesOnChain, setNodes]
-  );
-
-  // Derive whether the two currently-selected nodes can be swapped on-chain.
-  // Gate on `isOnChain` (not `isBlockchainUniverse`, which is also true for
-  // Solana address-shaped ids): `blockchainNodeId` is set on every scene
-  // node regardless of data source (on-chain, off-chain/fun-mode, or
-  // Solana), and swapNodesOnChain always issues an EVM `writeContractAsync`
-  // — reachable and broken for any non-EVM-on-chain universe without this.
-  const canSwapSelected = useMemo(
-    () => isOnChain === true && canSwapOnChain(nodes, selectedNodeIds),
-    [isOnChain, selectedNodeIds, nodes]
-  );
-
-  const handleSwapSelected = useCallback(() => {
-    if (selectedNodeIds.size !== 2) return;
-    const [a, b] = [...selectedNodeIds];
-    void swapTwoNodes(a, b);
-  }, [selectedNodeIds, swapTwoNodes]);
-
-  const handleMarkForSwap = useCallback((nodeId: string) => {
-    setSwapMarkNodeId(nodeId);
-    toast('Marked for swap — right-click another on-chain node to swap');
-  }, []);
-
-  const handleSwapWithMarked = useCallback(
-    (nodeId: string) => {
-      if (!swapMarkNodeId) return;
-      void swapTwoNodes(swapMarkNodeId, nodeId);
-    },
-    [swapMarkNodeId, swapTwoNodes]
-  );
-
-  const handleClearSwapMark = useCallback(() => {
-    setSwapMarkNodeId(null);
-  }, []);
-
-  // Label shown in the context menu for "Swap with {label}"
-  const swapMarkLabel = useMemo(() => {
-    if (!swapMarkNodeId) return null;
-    const marked = nodes.find((n) => n.id === swapMarkNodeId);
-    if (!marked) return null;
-    const bcId = marked.data.blockchainNodeId;
-    const display = marked.data.displayName || marked.data.label;
-    if (display) return `"${display}"`;
-    if (bcId !== undefined) return `Node #${bcId}`;
-    return 'marked node';
-  }, [swapMarkNodeId, nodes]);
-
-  // Drop the swap mark if the marked node disappears (e.g. deleted)
-  useEffect(() => {
-    if (swapMarkNodeId && !nodes.some((n) => n.id === swapMarkNodeId)) {
-      setSwapMarkNodeId(null);
-    }
-  }, [swapMarkNodeId, nodes]);
 
   // Clear selection
   const handleClearSelection = useCallback(() => {
@@ -1563,8 +1379,6 @@ function UniverseTimelineEditorInner() {
     setGeneratedVideoUrl(null);
     setShowVideoStep(false);
     setUploadedUrl(null);
-    setContractSaved(false);
-    setIsSavingToContract(false);
     setNegativePrompt(''); // Reset negative prompt (scene-specific)
     setVideoPrompt(''); // Reset video prompt (scene-specific)
     setSoundtrackUrl(''); // Reset soundtrack URL
@@ -1578,6 +1392,14 @@ function UniverseTimelineEditorInner() {
     // - selectedCharacters (kept)
     // - selectedImageCharacters (kept)
     setShowVideoDialog(true);
+  }, []);
+
+  // Open the AI tools dock on a scene, in place of the other right-hand panels.
+  const openSceneTools = useCallback((eventId: string | undefined) => {
+    if (!eventId) return;
+    setToolsEventId(eventId);
+    setShowCreatorsRoom(false);
+    setShowCastManager(false);
   }, []);
 
   // Toolbar / hotkey entry point for "add a node". Continues after the single
@@ -1792,7 +1614,8 @@ function UniverseTimelineEditorInner() {
       const duration = eventData.videoDuration || 8;
       const ratio = eventData.videoRatio || '16:9';
       const negPrompt = eventData.negativePrompt || '';
-      const imageUrl = eventData.imageUrl || null;
+      let imageUrl = eventData.imageUrl || null;
+      const references = sceneReferences(itemsRef.current, eventId);
 
       if (!prompt) {
         toast.error('No prompt found for this event. Use Edit to change the video instead.');
@@ -1812,6 +1635,29 @@ function UniverseTimelineEditorInner() {
       );
 
       try {
+        // Linked characters, places and images go into a new first frame, the
+        // same way the create panel puts characters in a scene.
+        if (references.length > 0) {
+          const names = references.map((i) => i.name).join(' and ');
+          toast.info(`Making a frame with ${names} first`, {
+            description: 'It is billed as one image, on top of the video.',
+          });
+          const frame = await trpcClient.image.imageToImage.mutate({
+            prompt:
+              `Create a cinematic frame: ${names} ${prompt}, cinematic scene, high quality, detailed environment`.slice(
+                0,
+                2000
+              ),
+            imageUrls: references.map((i) => resolveIpfsUrlPreferred(i.url)),
+            imageSize:
+              ratio === '9:16' ? 'portrait_16_9' : ratio === '1:1' ? 'square_hd' : 'landscape_16_9',
+            numImages: 1,
+          });
+          if (frame.status !== 'completed' || !frame.imageUrl)
+            throw new Error(frame.error || 'Could not make a frame from the linked items');
+          imageUrl = frame.imageUrl;
+        }
+
         // Build model-specific call — same logic as useVideoGeneration
         const modelMap: Record<string, string> = {
           'fal-veo3': imageUrl ? 'fal-ai/veo3.1/fast/image-to-video' : 'fal-ai/veo3.1/fast',
@@ -1860,21 +1706,26 @@ function UniverseTimelineEditorInner() {
             duration: duration,
             aspectRatio: ratio,
             negativePrompt: negPrompt,
-            imageUrl: imageUrl,
+            imageUrl: eventData.imageUrl || null,
             versionNumber: versions.length + 1,
           });
 
-          // Update localStorage with new video and version history
-          eventsData[eventId] = {
-            ...eventData,
+          // Update localStorage with new video and version history. Read it again:
+          // this took minutes, and writing back the old copy would delete
+          // everything added to the canvas since.
+          const latest = getStoredEvents();
+          latest[eventId] = {
+            ...(latest[eventId] ?? eventData),
+            imageUrl,
             videoUrl: result.videoUrl,
             latestVideoUrl: result.videoUrl,
             videoRemoved: undefined,
             videoVersions: versions,
             currentVersionIndex: -1, // -1 = latest
+            createdAt: eventData.createdAt ?? eventData.timestamp,
             timestamp: Date.now(),
           };
-          setStoredEvents(eventsData);
+          setStoredEvents(latest);
 
           // Update the node in the flow
           setNodes((nds: any) =>
@@ -1923,7 +1774,7 @@ function UniverseTimelineEditorInner() {
         setRegeneratingEventId(null);
       }
     },
-    [getStoredEvents, setStoredEvents, setNodes, regeneratingEventId, generationEnabled]
+    [getStoredEvents, setStoredEvents, setNodes, regeneratingEventId, generationEnabled, itemsRef]
   );
 
   // Switch to a different version of a video on a node
@@ -2297,6 +2148,7 @@ function UniverseTimelineEditorInner() {
         n.data.onRegenerateScene = handleRegenerateScene;
         n.data.onSwitchVersion = handleSwitchVersion;
         n.data.onDeleteNode = handleDeleteNode;
+        n.data.onSaveDraft = onSaveDraft;
       }
       return n;
     });
@@ -2373,6 +2225,21 @@ function UniverseTimelineEditorInner() {
         const nodeId = [...selectedNodeIds][0];
         const node = nodesRef.current.find((n) => n.id === nodeId);
         if (node?.data.eventId) handleEditScene(node.data.eventId);
+        return;
+      }
+
+      // / — all tools
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setShowCommandPalette(true);
+        return;
+      }
+
+      // T — AI tools for the selected scene
+      if (e.key === 't' && !e.metaKey && !e.ctrlKey && selectedNodeIds.size === 1) {
+        e.preventDefault();
+        const nodeId = [...selectedNodeIds][0];
+        openSceneTools(nodesRef.current.find((n) => n.id === nodeId)?.data.eventId);
         return;
       }
 
@@ -2495,6 +2362,7 @@ function UniverseTimelineEditorInner() {
     handleDuplicateSelected,
     handleToggleCanon,
     handleEditScene,
+    openSceneTools,
     handleAddSceneFromToolbar,
     handleDeleteSelected,
     selectedNodeIds,
@@ -2520,6 +2388,119 @@ function UniverseTimelineEditorInner() {
     setEditVideoPreview(URL.createObjectURL(file));
     setEditVideoUrl(''); // Clear URL input when file is selected
   }, []);
+
+  // Give a scene a new video: the old clip becomes a version, and both the
+  // stored event and the canvas node are updated.
+  const applySceneVideo = useCallback(
+    (eventId: string, newVideoUrl: string, opts: { model?: string; resetTrim?: boolean } = {}) => {
+      const isTarget = (n: any) =>
+        n.data.eventId === eventId || n.data.blockchainNodeId?.toString() === eventId;
+      const eventsData = getStoredEvents();
+      const next = replaceSceneVideo({
+        eventId,
+        existing: eventsData[eventId],
+        newVideoUrl,
+        currentVideoUrl: nodesRef.current.find(isTarget)?.data.videoUrl,
+        ...opts,
+      });
+      eventsData[eventId] = next;
+      setStoredEvents(eventsData);
+
+      const videoVersions = next.videoVersions.map((v) => ({
+        videoUrl: v.videoUrl,
+        versionNumber: v.versionNumber,
+        generatedAt: v.generatedAt,
+        model: v.model,
+      }));
+      setNodes((nds: any) =>
+        nds.map((node: any) =>
+          isTarget(node)
+            ? {
+                ...node,
+                data: {
+                  ...node.data,
+                  videoUrl: newVideoUrl,
+                  videoVersions: videoVersions.length > 0 ? videoVersions : undefined,
+                  currentVersionIndex: -1,
+                  ...(opts.resetTrim ? { trimStart: undefined, trimEnd: undefined } : {}),
+                },
+              }
+            : node
+        )
+      );
+    },
+    [getStoredEvents, setStoredEvents, setNodes]
+  );
+
+  // ── AI tools ──────────────────────────────────────────────────────
+
+  // Held here rather than in the panel, so a dub finishes with it closed.
+  const handleDubSettled = (track: DubTrack) => {
+    const language =
+      new Intl.DisplayNames(['en'], { type: 'language' }).of(track.langCode) ?? track.langCode;
+    if (track.status === 'failed') {
+      toast.error(`${language} dub failed`, { description: track.failureReason });
+      return;
+    }
+    if (!track.sceneId) return;
+    if (track.outputVideoUrl)
+      handleToolResult({
+        eventId: track.sceneId,
+        kind: 'video',
+        url: track.outputVideoUrl,
+        label: `${language} dub`,
+      });
+    else
+      toast.success(`${language} dub is ready`, {
+        action: { label: 'Show', onClick: () => openSceneTools(track.sceneId) },
+      });
+  };
+  const dub = useDubTracks({ storageKey: `loar_dub_jobs_${id}`, onSettled: handleDubSettled });
+
+  const showSceneTools = !!toolsEventId && !showCreatorsRoom && !showCastManager;
+  const visibleToolsEventIdRef = useRef<string | null>(null);
+  visibleToolsEventIdRef.current = showSceneTools ? toolsEventId : null;
+
+  const handleToolResult = useCallback(
+    (result: Omit<SceneToolResult, 'id'>) => {
+      const full = { ...result, id: crypto.randomUUID() };
+      setToolResults((prev) => [full, ...prev]);
+      // The panel may have been closed, covered or moved to another scene meanwhile.
+      if (visibleToolsEventIdRef.current !== result.eventId) {
+        toast.success(`${result.label} is ready`, {
+          action: { label: 'Show', onClick: () => openSceneTools(result.eventId) },
+        });
+      }
+    },
+    [openSceneTools]
+  );
+
+  const dismissToolResult = useCallback((resultId: string) => {
+    setToolResults((prev) => prev.filter((r) => r.id !== resultId));
+  }, []);
+
+  const handleToolReplaceVideo = useCallback(
+    (result: SceneToolResult) => {
+      applySceneVideo(result.eventId, result.url, { model: result.label, resetTrim: true });
+      dismissToolResult(result.id);
+      toast.success('Scene video replaced', {
+        description: 'The previous video is still in this scene’s versions.',
+      });
+    },
+    [applySceneVideo, dismissToolResult]
+  );
+
+  // Hand the result to the create panel, so the new scene gets a title and
+  // goes through the same save path as any other scene.
+  const handleToolAddAsNextScene = useCallback(
+    (result: SceneToolResult) => {
+      handleAddEvent('after', result.eventId);
+      if (result.kind === 'video') setGeneratedVideoUrl(result.url);
+      else setGeneratedImageUrl(result.url);
+      setShowVideoStep(true);
+    },
+    [handleAddEvent]
+  );
 
   // Save edited video — upload file if needed, then update localStorage + node
   const handleSaveEditVideo = useCallback(async () => {
@@ -2571,72 +2552,7 @@ function UniverseTimelineEditorInner() {
       return;
     }
 
-    // Update localStorage — save old video as a version if it exists
-    const eventsData = getStoredEvents();
-    const existingEvent = eventsData[editingEventId];
-
-    if (existingEvent) {
-      // If there's an existing video URL and it's different, save as version
-      const oldVideoUrl = existingEvent.latestVideoUrl || existingEvent.videoUrl;
-      if (oldVideoUrl && oldVideoUrl !== finalUrl) {
-        const versions = existingEvent.videoVersions || [];
-        versions.push({
-          videoUrl: oldVideoUrl,
-          generatedAt: existingEvent.timestamp || Date.now(),
-          model: existingEvent.videoModel || 'manual',
-          prompt: existingEvent.videoPrompt || existingEvent.description || '',
-          duration: existingEvent.videoDuration || 0,
-          aspectRatio: existingEvent.videoRatio || '16:9',
-          negativePrompt: existingEvent.negativePrompt || '',
-          imageUrl: existingEvent.imageUrl || null,
-          versionNumber: versions.length + 1,
-        });
-        existingEvent.videoVersions = versions;
-      }
-      existingEvent.videoUrl = finalUrl;
-      existingEvent.latestVideoUrl = finalUrl;
-      delete existingEvent.videoRemoved;
-      existingEvent.currentVersionIndex = -1;
-      eventsData[editingEventId] = existingEvent;
-    } else {
-      eventsData[editingEventId] = {
-        eventId: editingEventId,
-        videoUrl: finalUrl,
-        latestVideoUrl: finalUrl,
-        currentVersionIndex: -1,
-        timestamp: Date.now(),
-      };
-    }
-    setStoredEvents(eventsData);
-
-    // Build version data for the node
-    const versions = eventsData[editingEventId]?.videoVersions || [];
-    const versionData = versions.map((v: any) => ({
-      videoUrl: v.videoUrl,
-      versionNumber: v.versionNumber,
-      generatedAt: v.generatedAt,
-      model: v.model,
-    }));
-
-    // Update the node in the flow
-    setNodes((nds: any) =>
-      nds.map((node: any) => {
-        const nodeEventId = node.data.eventId;
-        const nodeBlockchainId = node.data.blockchainNodeId?.toString();
-        if (nodeEventId === editingEventId || nodeBlockchainId === editingEventId) {
-          return {
-            ...node,
-            data: {
-              ...node.data,
-              videoUrl: finalUrl,
-              videoVersions: versionData.length > 0 ? versionData : undefined,
-              currentVersionIndex: -1,
-            },
-          };
-        }
-        return node;
-      })
-    );
+    applySceneVideo(editingEventId, finalUrl);
 
     // Close dialog
     setEditVideoDialogOpen(false);
@@ -2644,7 +2560,7 @@ function UniverseTimelineEditorInner() {
     setEditVideoUrl('');
     setEditVideoFile(null);
     setEditVideoPreview(null);
-  }, [editingEventId, editVideoUrl, editVideoFile, getStoredEvents, setStoredEvents, setNodes]);
+  }, [editingEventId, editVideoUrl, editVideoFile, applySceneVideo]);
 
   // Remove video from a node without deleting the node itself
   const handleRemoveVideo = useCallback(() => {
@@ -2731,12 +2647,10 @@ function UniverseTimelineEditorInner() {
       setGeneratedImageUrl(null);
       setShowVideoStep(true);
       setUploadedUrl(null);
-      setContractSaved(false);
-      setIsSavingToContract(false);
       setStatusMessage({
         type: 'info',
         title: 'Video Loaded',
-        description: `Loaded "${gen.title.slice(0, 40)}..." from generations. Save to timeline to commit on-chain.`,
+        description: `Loaded "${gen.title.slice(0, 40)}..." from generations. Save it to keep it on the timeline.`,
       });
       setShowGenerationsPanel(false);
       setShowVideoDialog(true);
@@ -2744,28 +2658,163 @@ function UniverseTimelineEditorInner() {
     []
   );
 
-  // Handle drop from generations panel onto the ReactFlow canvas
-  const handleDrop = useCallback(
-    (event: React.DragEvent) => {
-      event.preventDefault();
-      const data = event.dataTransfer.getData('application/json');
-      if (!data) return;
-      try {
-        const gen = JSON.parse(data);
-        if (gen.videoUrl) {
-          handleSelectGeneration(gen);
-        }
-      } catch {
-        // Not a valid generation drop
-      }
+  // ── Drag and drop, and the items it leaves on the canvas ──────────
+
+  const addDroppedClip = useCallback(
+    ({ videoUrl, title, description, position, inStorage }: DroppedClip) => {
+      const eventId = freeSceneIdRef.current();
+      const events = getStoredEvents();
+      const now = Date.now();
+      events[eventId] = {
+        eventId,
+        title,
+        description: description ?? '',
+        videoUrl,
+        position,
+        inStorage,
+        additionType: 'after',
+        timestamp: now,
+        createdAt: now,
+      };
+      setStoredEvents(events);
+      keepViewportRef.current = true;
+      setSceneStoreVersion((v) => v + 1);
     },
-    [handleSelectGeneration]
+    [getStoredEvents, setStoredEvents]
   );
 
-  const handleDragOver = useCallback((event: React.DragEvent) => {
-    event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
-  }, []);
+  const drop = useCanvasDrop({
+    screenToFlowPosition,
+    nodesRef,
+    addClip: addDroppedClip,
+    replaceClip: (eventId, videoUrl) =>
+      applySceneVideo(eventId, videoUrl, { model: 'Added by hand', resetTrim: true }),
+    addItem: canvas.addItem,
+    placeEntity: canvas.placeEntity,
+    setUploads: canvas.setUploads,
+    itemsRef,
+  });
+
+  const newSceneWith = useCallback(
+    (item: CanvasItem) => {
+      handleAddEvent('after');
+      if (item.kind === 'image') {
+        setSelectedImageCharacters([]);
+        setGeneratedImageUrl(resolveIpfsUrlPreferred(item.url));
+        setShowVideoStep(true);
+      } else setSelectedImageCharacters([item.id]);
+    },
+    [handleAddEvent]
+  );
+
+  itemActionsRef.current = {
+    onNewScene: newSceneWith,
+    onRemove: (item) => {
+      const restore = canvas.removeItem(item.id);
+      setSelectedImageCharacters((prev) => prev.filter((c) => c !== item.id));
+      toast(`${item.name} removed from the canvas`, {
+        action: { label: 'Undo', onClick: restore },
+      });
+    },
+    onLipsync: async (item, sceneId) => {
+      const videoUrl = nodesRef.current.find((n) => n.data.eventId === sceneId)?.data.videoUrl;
+      if (!videoUrl) {
+        toast.error('This scene has no video to lip-sync');
+        return;
+      }
+      if (!generationEnabled) {
+        toast.error('AI generation is temporarily disabled. Please check back soon.');
+        return;
+      }
+      setLipsyncing(`${item.id}:${sceneId}`);
+      try {
+        const res = await trpcClient.lipsync.sync.mutate({
+          videoUrl: resolveIpfsUrlPreferred(videoUrl),
+          audioUrl: resolveIpfsUrlPreferred(item.url),
+          autoPublish: false,
+        });
+        if (!res.videoUrl) throw new Error('Lip-sync returned no video');
+        handleToolResult({
+          eventId: sceneId,
+          kind: 'video',
+          url: res.videoUrl,
+          label: 'Lip-sync',
+        });
+      } catch (err) {
+        toast.error('Lip-sync failed', {
+          description: err instanceof Error ? err.message : undefined,
+        });
+      } finally {
+        setLipsyncing(null);
+      }
+    },
+  };
+
+  // Save an unsaved scene to the timeline, where viewers can see it.
+  const savingDraftRef = useRef(false);
+  const handleSaveDraft = useCallback(
+    async (draftId: string) => {
+      const draft = getStoredEvents()[draftId];
+      if (!draft?.videoUrl) return;
+      // One at a time: the server hands out the scene numbers.
+      if (savingDraftRef.current) {
+        toast.info('Another scene is still saving');
+        return;
+      }
+      savingDraftRef.current = true;
+      const setSaving = (isSaving: boolean) =>
+        setNodes((nds: any) =>
+          nds.map((n: any) =>
+            n.data.eventId === draftId ? { ...n, data: { ...n.data, isSaving } } : n
+          )
+        );
+      setSaving(true);
+      try {
+        const saved = graphData.nodeIds.map((n) => Number(normalizeNodeId(n)));
+        const source = leadingNumber(draft.sourceNodeId);
+        const title = draft.title || 'Untitled scene';
+        const { nodeId, storedUrl } = await createSavedScene({
+          universeId: id,
+          videoUrl: draft.videoUrl,
+          title,
+          description: draft.description || title,
+          previousNodeId: saved.includes(source) ? source : Math.max(0, ...saved),
+          characterIds: (draft.characterIds ?? []).filter((c: string) => !isItemId(c)),
+          graphData,
+          inStorage: draft.inStorage === true,
+        });
+        const savedId = String(nodeId);
+        const position = nodesRef.current.find((n) => n.data.eventId === draftId)?.position;
+        const events = promoteDraft(getStoredEvents(), draftId, savedId, freeSceneIdRef.current());
+        if (events[savedId]?.videoUrl === draft.videoUrl)
+          events[savedId] = { ...events[savedId], videoUrl: storedUrl };
+        setStoredEvents(events);
+        canvas.reload();
+        if (position) savePosition(`${EVENT_ID_PREFIX_SAVED}${savedId}`, position);
+        keepViewportRef.current = true;
+        await queryClient.invalidateQueries({ queryKey: universeGraphKey(id) });
+        toast.success('Scene saved to the timeline');
+      } catch (err) {
+        toast.error('Could not save the scene', {
+          description: err instanceof Error ? err.message : undefined,
+        });
+      } finally {
+        savingDraftRef.current = false;
+        setSaving(false);
+      }
+    },
+    [
+      id,
+      graphData,
+      getStoredEvents,
+      setStoredEvents,
+      setNodes,
+      savePosition,
+      queryClient,
+      canvas.reload,
+    ]
+  );
+  handleSaveDraftRef.current = handleSaveDraft;
 
   // Handle creating actual event after dialog submission - Keep universe branch logic
   const handleCreateEvent = useCallback(
@@ -2785,7 +2834,7 @@ function UniverseTimelineEditorInner() {
 
       // Allocate an id that can't collide with anything already in play: canvas
       // nodes, locally stored events (incl. drafts not on the canvas), or the
-      // on-chain ids. See lib/sceneEventId.ts.
+      // saved ids. See lib/sceneEventId.ts.
       const existingIds = new Set<string>();
       for (const n of nodes) {
         if (n.data.eventId) existingIds.add(String(n.data.eventId));
@@ -2846,6 +2895,8 @@ function UniverseTimelineEditorInner() {
           onRegenerateScene: handleRegenerateScene,
           onSwitchVersion: handleSwitchVersion,
           onDeleteNode: handleDeleteNode,
+          onSaveDraft,
+          isDraft: true,
           isSelected: false,
         },
       };
@@ -2955,6 +3006,7 @@ function UniverseTimelineEditorInner() {
 
       eventsData[newEventId] = eventData;
       setStoredEvents(eventsData);
+      canvas.link(selectedImageCharacters.filter(isItemId), newEventId);
 
       // Close dialog and reset
       setShowVideoDialog(false);
@@ -2984,6 +3036,8 @@ function UniverseTimelineEditorInner() {
       getStoredEvents,
       setStoredEvents,
       graphData.nodeIds,
+      selectedImageCharacters,
+      canvas.link,
     ]
   );
 
@@ -2996,21 +3050,18 @@ function UniverseTimelineEditorInner() {
     };
   }, [handleCreateEvent]);
 
-  // A failed off-chain node fetch otherwise renders as a silently empty canvas.
+  // Convert saved nodes to timeline nodes
   useEffect(() => {
-    if (!isOffChainError) return;
-    console.error(`[universe ${id}] offChainNodes.list failed`, offChainError);
-    toast.error("Couldn't load this universe's nodes", {
-      description: 'The node list failed to load, so the canvas may look empty. Try reloading.',
-    });
-  }, [isOffChainError, offChainError, id]);
+    if (isLoadingGraph || isGraphError) return;
+    // A universe with nothing saved yet can still have unsaved scenes.
+    if (
+      !graphData.nodeIds.length &&
+      !Object.values(getStoredEvents()).some((e) => e?.videoUrl || e?.videoRemoved)
+    )
+      return;
 
-  // Convert blockchain data to timeline nodes
-  useEffect(() => {
-    if (!graphData.nodeIds.length) return;
-
-    const blockchainNodes: Node<TimelineNodeData>[] = [];
-    const blockchainEdges: Edge[] = [];
+    const builtNodes: Node<TimelineNodeData>[] = [];
+    const builtEdges: Edge[] = [];
 
     // Load archived (soft-deleted) node IDs. Guard against a stale or
     // accidental "archive everything" (e.g. Select-All → Delete, then a
@@ -3048,12 +3099,10 @@ function UniverseTimelineEditorInner() {
       layout,
       archivedNodeIds,
       localEvents,
-      universeId: finalUniverse?.id || id,
+      universeId: universe?.id || id,
       getSegmentCount: (nodeId) => {
         try {
-          const segData = localStorage.getItem(
-            `event_segments_${finalUniverse?.id || id}_${nodeId}`
-          );
+          const segData = localStorage.getItem(`event_segments_${universe?.id || id}_${nodeId}`);
           return segData ? JSON.parse(segData).length : 0;
         } catch {
           return 0;
@@ -3063,18 +3112,18 @@ function UniverseTimelineEditorInner() {
 
     // Merge unsaved local drafts, then append the trailing "add scene" node —
     // both pure (see lib/timelineFlowGraph.ts). handleCreateEvent() drops a
-    // freshly generated clip onto the canvas before it has an on-chain id;
+    // freshly generated clip onto the canvas before it is saved;
     // without the draft merge it would vanish on the next graphData refetch
     // (the original "clip disappeared" bug).
-    const onChainNodeIds = new Set(
+    const savedNodeIds = new Set(
       graphData.nodeIds.map((nodeIdStr) => normalizeNodeId(nodeIdStr).toString())
     );
     const withDrafts = mergeDraftNodes({
       nodes: scene.nodes,
       edges: scene.edges,
       localEvents,
-      onChainNodeIds,
-      universeId: finalUniverse?.id || id,
+      savedNodeIds,
+      universeId: universe?.id || id,
       timelineId: `timeline-${id}`,
     });
     // Overlay saved positions BEFORE appending the trailing "+" so it anchors
@@ -3095,21 +3144,22 @@ function UniverseTimelineEditorInner() {
         n.data.onRegenerateScene = handleRegenerateScene;
         n.data.onSwitchVersion = handleSwitchVersion;
         n.data.onDeleteNode = handleDeleteNode;
+        n.data.onSaveDraft = onSaveDraft;
       }
     }
 
-    blockchainNodes.push(...withAddNode.nodes);
-    blockchainEdges.push(...withAddNode.edges);
+    builtNodes.push(...withAddNode.nodes);
+    builtEdges.push(...withAddNode.edges);
 
     // Re-inject the in-flight "Generating…" placeholder, if any — this effect
     // rebuilds `nodes` wholesale from graphData/localStorage and would
     // otherwise drop it (e.g. on a graphData refetch mid-generation).
-    const nextNodes = blockchainNodes;
+    const nextNodes = builtNodes;
     const pending = pendingVideoNodeRef.current;
     const finalNodes =
       pending && !nextNodes.some((n) => n.id === pending.id) ? [...nextNodes, pending] : nextNodes;
     setNodes(finalNodes as any);
-    setEdges(blockchainEdges);
+    setEdges(builtEdges);
     setEventCounter(graphData.nodeIds.length + 1);
 
     // Re-fit the viewport only when the node set actually changed (added,
@@ -3120,7 +3170,11 @@ function UniverseTimelineEditorInner() {
       .map((n) => n.id)
       .sort()
       .join(',');
-    if (lastFitSignatureRef.current !== fitSignature) {
+    // Dropped or saved in place: the user is already looking at it.
+    if (keepViewportRef.current) {
+      keepViewportRef.current = false;
+      lastFitSignatureRef.current = fitSignature;
+    } else if (lastFitSignatureRef.current !== fitSignature) {
       lastFitSignatureRef.current = fitSignature;
 
       // If this rebuild was triggered by a node the user was just working on
@@ -3148,7 +3202,7 @@ function UniverseTimelineEditorInner() {
     }
   }, [
     graphData,
-    finalUniverse?.id,
+    universe?.id,
     id,
     handleAddEvent,
     handleEditScene,
@@ -3160,6 +3214,11 @@ function UniverseTimelineEditorInner() {
     fitView,
     setCenter,
     applySavedPositions,
+    onSaveDraft,
+    isLoadingGraph,
+    isGraphError,
+    sceneStoreVersion,
+    hydratedAt,
   ]);
 
   // Media-loading diagnostics — probes every node's resolved gateway
@@ -3179,6 +3238,18 @@ function UniverseTimelineEditorInner() {
   // Handle connections between nodes
   const onConnect = useCallback(
     (connection: Connection) => {
+      const ends = [connection.source, connection.target];
+      const itemId = ends.find((e) => isItemId(e));
+      if (itemId) {
+        const other = nodesRef.current.find((n) => ends.includes(n.id));
+        const item = itemsRef.current.find((i) => i.id === itemId);
+        if (other && isSelectableScene(other) && other.data.eventId)
+          canvas.link([itemId], String(other.data.eventId));
+        else if (other?.data.nodeType === 'add' && item && item.kind !== 'audio' && item.url)
+          newSceneWith(item);
+        return;
+      }
+      pushUndoState();
       setEdges((eds) =>
         addEdge(
           {
@@ -3194,7 +3265,7 @@ function UniverseTimelineEditorInner() {
         )
       );
     },
-    [setEdges]
+    [setEdges, canvas.link, itemsRef, newSceneWith, pushUndoState]
   );
 
   // Sync isSelected + dimmed flags on node data when selection/filter changes.
@@ -3235,8 +3306,29 @@ function UniverseTimelineEditorInner() {
     });
   }, [nodes]);
 
+  // React Flow's last change of a drag carries no position, so the saving in
+  // onNodesChange only ever sees keyboard moves.
+  const saveMoved = (moved: Node[]) => {
+    canvas.moveItems(moved.filter((n) => isItemId(n.id)));
+    for (const n of moved)
+      if (!isCanvasOnlyId(n.id) && n.id !== ADD_FINAL_NODE_ID) savePosition(n.id, n.position);
+  };
+
+  const dropSceneId = drop.dropHint?.sceneFlowId;
+  const flowNodes = useMemo(
+    () => [
+      ...nodes.map((n) =>
+        n.id === dropSceneId ? { ...n, className: 'rounded-lg ring-4 ring-violet-500' } : n
+      ),
+      ...canvas.itemNodes,
+    ],
+    [nodes, canvas.itemNodes, dropSceneId]
+  );
+  const flowEdges = useMemo(() => [...edges, ...canvas.itemEdges], [edges, canvas.itemEdges]);
+
   // Handle node selection — shift+click toggles multi-select without navigating
   const onNodeClick = useCallback((event: React.MouseEvent, node: any) => {
+    if (node.type === 'canvasItem') return;
     // Still-generating placeholder — total no-op, same as the old
     // per-node handler. Checked first (before shift-toggle too) so a
     // pending node can't be shift-selected into a bulk op, and never
@@ -3325,8 +3417,18 @@ function UniverseTimelineEditorInner() {
     }
   }, [selectedNode, selectedEventTitle, selectedEventDescription, setNodes]);
 
-  // Not found state - only for non-blockchain universes
-  if (!isBlockchainUniverse && !finalUniverse) {
+  if (isLoadingUniverse || isLoadingGraph) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+          <p>Loading universe timeline...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!universe) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
@@ -3342,717 +3444,969 @@ function UniverseTimelineEditorInner() {
     );
   }
 
-  // Loading state
-  // NOTE: this used to gate on the static `isBlockchainUniverse` heuristic
-  // (id.startsWith('0x')) rather than the resolved on/off-chain mode. Once
-  // the universe doc loaded, `isOnChain` flips to `false` for off-chain
-  // universes that merely have a 0x-looking id (e.g. script-seeded fun-mode
-  // universes) — which disables the on-chain reads and makes
-  // isLoadingLeaves/isLoadingFullGraph both false immediately, releasing
-  // this spinner before the off-chain fetch (offChainNodes.list) had even
-  // started. The canvas would then render with zero nodes for an instant
-  // before real data arrived, reading as nodes "disappearing right away".
-  // `isLoadingAny` (from useUniverseBlockchain) already accounts for
-  // whichever branch — on-chain or off-chain — is actually active.
-  //
-  // The extra `isOnChain === undefined` gate matters for ids that merely
-  // *look* on-chain (start with 0x) but are script-seeded fun-mode
-  // universes: until the universe doc lands, `isOnChain` is undefined and
-  // the hook runs in on-chain mode, firing contract reads against the id as
-  // if it were a Timeline contract. When the doc resolves `isOnChain` flips
-  // to false and the hook hard-switches its data source to the off-chain
-  // node list. Without this gate the canvas renders once in on-chain mode
-  // (briefly showing stale/partial nodes from an earlier deploy, then
-  // nothing) before the off-chain list arrives — the reported "content
-  // loads, nodes vanish, then everything pops back in" flash.
-  if (isLoadingUniverse || (isBlockchainUniverse && isOnChain === undefined) || isLoadingAny) {
+  // Without this a failed load looks like a universe with no scenes.
+  if (isGraphError) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-          <p>Loading universe timeline...</p>
+        <div className="text-center space-y-4 max-w-md px-6">
+          <p className="text-lg font-medium">Couldn&apos;t load this universe&apos;s story</p>
+          <p className="text-sm text-muted-foreground">{graphError?.message}</p>
+          <Button variant="outline" onClick={() => refetchGraph()}>
+            Retry
+          </Button>
         </div>
       </div>
     );
   }
 
-  // On-chain graph fetch failed — this used to render an *empty* canvas with
-  // zero indication anything had gone wrong (isError/graphError were fetched
-  // by useUniverseBlockchain but never read here). The most common trigger:
-  // `getFullGraph()` hard-reverts once a universe passes 500 total nodes
-  // ever created (Universe.sol), and if this universe's contract predates
-  // the getGraphPage() pagination fallback, that fallback fails too — see
-  // graphErrorReason's doc comment in useUniverseBlockchain.ts.
-  // Guard on `isOnChain` too: a universe that resolved to off-chain mode has
-  // no meaningful on-chain graph error (see useUniverseBlockchain, which now
-  // masks this — belt-and-braces here so a future regression there can't
-  // blank the editor for off-chain fun-mode universes).
-  if (isGraphError && isOnChain) {
-    const isLegacyContract = graphErrorReason === 'pagination-unsupported';
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center space-y-4 max-w-md px-6">
-          <p className="text-lg font-medium">Couldn&apos;t load this universe&apos;s story graph</p>
-          <p className="text-sm text-muted-foreground">
-            {isLegacyContract
-              ? "This universe has grown too large for its deployed contract's data reader, and its on-chain contract doesn't support the newer paginated one either. Retrying won't help — this needs a fix on our end."
-              : 'The on-chain data provider returned an error. This is usually transient (a rate-limited or momentarily unreachable RPC provider).'}
-          </p>
-          {graphError?.message && (
-            <p className="text-xs text-muted-foreground/70 font-mono break-all">
-              {graphError.message}
-            </p>
-          )}
-          {!isLegacyContract && (
-            <button
-              type="button"
-              className="rounded-md border border-primary/30 bg-primary/10 px-4 py-2 text-sm hover:bg-primary/20"
-              onClick={() => {
-                refetchLatestNodeId();
-                refetchFullGraph();
-                refetchLeaves();
-                refetchCanonChain();
-              }}
-            >
-              Retry
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
+  const toolsNode = toolsEventId
+    ? nodes.find((n) => n.data.eventId === toolsEventId && n.data.nodeType === 'scene')
+    : undefined;
+
+  // Everything the editor can do, for the command palette. Only built while
+  // the palette is open.
+  const buildCommands = (): EditorCommand[] => {
+    const only = selectedNodeIds.size === 1 ? [...selectedNodeIds][0] : null;
+    const scene = only ? nodes.find((n) => n.id === only) : undefined;
+    const eventId = scene?.data.eventId;
+    const needsOne = eventId ? undefined : 'Select one scene';
+    const needsAny = selectedNodeIds.size > 0 ? undefined : 'Select a scene';
+    const needsVideo = selectedClips.length > 0 ? undefined : 'Select a scene with video';
+
+    const sceneCommands: EditorCommand[] = [
+      {
+        id: 'scene:tools',
+        label: 'AI tools for this scene',
+        group: 'Selected scene',
+        keywords:
+          'restyle extend slow-mo interpolate upscale remove background relight inpaint outpaint dub lipsync talk captions subtitles translate',
+        shortcut: 'T',
+        disabledReason: needsOne,
+        run: () => openSceneTools(eventId),
+      },
+      {
+        id: 'scene:edit',
+        label: 'Change or trim video',
+        group: 'Selected scene',
+        keywords: 'edit upload replace cut',
+        shortcut: 'E',
+        disabledReason: needsOne,
+        run: () => handleEditScene(eventId!),
+      },
+      {
+        id: 'scene:regenerate',
+        label: 'Regenerate video',
+        group: 'Selected scene',
+        keywords: 'redo again',
+        disabledReason: needsOne ?? (regeneratingEventId ? 'Already regenerating' : undefined),
+        run: () => void handleRegenerateScene(eventId!),
+      },
+      {
+        id: 'scene:save',
+        label: 'Save scene to the timeline',
+        group: 'Selected scene',
+        keywords: 'draft unsaved publish',
+        disabledReason: needsOne ?? (scene?.data.isDraft ? undefined : 'Already saved'),
+        run: () => void handleSaveDraft(eventId!),
+      },
+      {
+        id: 'scene:branch',
+        label: 'Branch from this scene',
+        group: 'Selected scene',
+        keywords: 'alternate story fork',
+        disabledReason: needsOne,
+        run: () => handleAddEvent('branch', eventId),
+      },
+      {
+        id: 'scene:page',
+        label: 'Open scene page',
+        group: 'Selected scene',
+        keywords: 'event details segments',
+        disabledReason: needsOne,
+        run: () => scene && openSelectedNodeEventPage(scene),
+      },
+      {
+        id: 'scene:play',
+        label: 'Play selected scenes',
+        group: 'Selected scene',
+        keywords: 'watch preview',
+        disabledReason: needsVideo,
+        run: handlePlaySelected,
+      },
+      {
+        id: 'scene:audio',
+        label: 'Add music, sound effects or lip sync',
+        group: 'Selected scene',
+        keywords: 'sfx audio score',
+        disabledReason: needsVideo,
+        run: () => setShowAudioToolbar(true),
+      },
+      {
+        id: 'scene:episode',
+        label: 'Build an episode from selected scenes',
+        group: 'Selected scene',
+        keywords: 'export assemble',
+        disabledReason: needsVideo,
+        run: () => setShowEpisodeBuilder(true),
+      },
+      {
+        id: 'scene:duplicate',
+        label: 'Duplicate selected',
+        group: 'Selected scene',
+        keywords: 'copy',
+        shortcut: 'D',
+        disabledReason: needsAny,
+        run: handleDuplicateSelected,
+      },
+      {
+        id: 'scene:canon',
+        label: 'Toggle canon on selected',
+        group: 'Selected scene',
+        keywords: 'official',
+        shortcut: 'C',
+        disabledReason: needsAny,
+        run: handleToggleCanon,
+      },
+    ];
+
+    const otherCommands: EditorCommand[] = [
+      {
+        id: 'create:scene',
+        label: 'New scene',
+        group: 'Create',
+        keywords: 'add node generate video',
+        shortcut: 'N',
+        run: handleAddSceneFromToolbar,
+      },
+      {
+        id: 'create:script',
+        label: 'Episode from a script',
+        group: 'Create',
+        keywords: 'write generate screenplay',
+        run: () => setShowScriptToEpisode(true),
+      },
+
+      {
+        id: 'panel:cast',
+        label: 'Cast',
+        group: 'Panels',
+        keywords: 'characters consistency actors',
+        run: () => setShowCastManager(true),
+      },
+      {
+        id: 'panel:voice',
+        label: 'Voice director',
+        group: 'Panels',
+        keywords: 'dialogue speech',
+        run: () => setShowVoiceDirector(true),
+      },
+      {
+        id: 'panel:music',
+        label: 'Music studio',
+        group: 'Panels',
+        keywords: 'soundtrack score',
+        run: () => setShowMusicStudio(true),
+      },
+      {
+        id: 'panel:generations',
+        label: 'Past generations',
+        group: 'Panels',
+        keywords: 'library history videos',
+        run: () => setShowGenerationsPanel(true),
+      },
+      {
+        id: 'panel:episodes',
+        label: 'Saved episodes',
+        group: 'Panels',
+        keywords: 'export browse',
+        run: () => setShowEpisodeList(true),
+      },
+      {
+        id: 'panel:outline',
+        label: 'Scene outline',
+        group: 'Panels',
+        keywords: 'list tree',
+        shortcut: 'O',
+        run: () => setShowOutlinePanel(true),
+      },
+      {
+        id: 'panel:room',
+        label: "Creator's room",
+        group: 'Panels',
+        keywords: 'private section',
+        run: () => {
+          setShowCreatorsRoom(true);
+        },
+      },
+
+      {
+        id: 'canvas:search',
+        label: 'Search & filter scenes',
+        group: 'Canvas',
+        keywords: 'find arc canon',
+        shortcut: 'Ctrl+K',
+        run: () => setShowSearch(true),
+      },
+      {
+        id: 'canvas:layout',
+        label: 'Auto-arrange scenes',
+        group: 'Canvas',
+        keywords: 'layout tidy align',
+        run: handleAutoLayout,
+      },
+      {
+        id: 'canvas:fit',
+        label: 'Fit to view',
+        group: 'Canvas',
+        keywords: 'zoom center',
+        shortcut: 'F',
+        run: fitSelectionOrAll,
+      },
+      {
+        id: 'canvas:all',
+        label: 'Select all scenes',
+        group: 'Canvas',
+        shortcut: 'Ctrl+A',
+        run: handleSelectAll,
+      },
+      {
+        id: 'canvas:undo',
+        label: 'Undo',
+        group: 'Canvas',
+        shortcut: 'Ctrl+Z',
+        disabledReason: canUndo ? undefined : 'Nothing to undo',
+        run: handleUndo,
+      },
+      {
+        id: 'canvas:redo',
+        label: 'Redo',
+        group: 'Canvas',
+        shortcut: 'Ctrl+Shift+Z',
+        disabledReason: canRedo ? undefined : 'Nothing to redo',
+        run: handleRedo,
+      },
+      {
+        id: 'canvas:refresh',
+        label: 'Refresh timeline',
+        group: 'Canvas',
+        keywords: 'reload sync',
+        run: () => void handleRefreshTimeline(),
+      },
+      {
+        id: 'canvas:shortcuts',
+        label: 'Keyboard shortcuts',
+        group: 'Canvas',
+        keywords: 'help keys',
+        shortcut: '?',
+        run: () => setShowShortcutsHelp(true),
+      },
+
+      ...buildPageCommands(id),
+    ];
+
+    // With nothing selected, don't open on a screenful of unavailable actions.
+    return selectedNodeIds.size > 0
+      ? [...sceneCommands, ...otherCommands]
+      : [...otherCommands, ...sceneCommands];
+  };
 
   return (
     <div className="flex h-[calc(100svh-57px)] bg-background overflow-hidden">
       {/* Left Sidebar Component */}
       <UniverseSidebar
-        finalUniverse={finalUniverse}
+        finalUniverse={universe}
         graphData={{ ...graphData, nodeIds: graphData.nodeIds as any[] }}
-        leavesData={leavesData}
         nodes={nodes}
-        isLoadingAny={isLoadingAny}
+        isLoadingAny={isLoadingGraph}
         selectedNode={selectedNode}
         handleAddEvent={handleAddEvent}
         handleRefreshTimeline={handleRefreshTimeline}
-        onOpenGovernance={handleOpenGovernance}
         onOpenGenerations={() => setShowGenerationsPanel(true)}
         onOpenMusicStudio={() => setShowMusicStudio(true)}
       />
 
       {/* Main Content Area */}
-      <TokenGateGuard universeId={id} target="view">
-        <div
-          className={`flex-1 flex flex-col min-w-0 overflow-hidden transition-all duration-300 ease-in-out ${isFullscreen ? 'fixed inset-0 z-50' : ''}`}
-        >
-          <div className="flex-1 relative overflow-hidden w-full h-full">
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              onNodesChange={(changes) => {
-                if (!isUndoRedoAction.current) {
-                  if (
-                    !dragUndoPushedRef.current &&
-                    changes.some((c) => c.type === 'position' && c.dragging === true)
-                  ) {
-                    dragUndoPushedRef.current = true;
-                    pushUndoState();
-                  }
-                  if (changes.some((c) => c.type === 'position' && c.dragging === false)) {
-                    dragUndoPushedRef.current = false;
-                  }
+      <div
+        className={`flex-1 flex flex-col min-w-0 overflow-hidden transition-all duration-300 ease-in-out ${isFullscreen ? 'fixed inset-0 z-50' : ''}`}
+      >
+        <div ref={reactFlowWrapper} className="flex-1 relative overflow-hidden w-full h-full">
+          <ReactFlow
+            nodes={flowNodes}
+            edges={flowEdges}
+            onNodesChange={(allChanges) => {
+              const isItemChange = (c: NodeChange) => 'id' in c && isCanvasOnlyId(c.id);
+              const changes = allChanges.filter((c) => !isItemChange(c));
+              if (changes.length < allChanges.length)
+                canvas.onItemNodesChange(allChanges.filter(isItemChange));
+              if (changes.length === 0) return;
+              if (!isUndoRedoAction.current) {
+                if (
+                  !dragUndoPushedRef.current &&
+                  changes.some((c) => c.type === 'position' && c.dragging === true)
+                ) {
+                  dragUndoPushedRef.current = true;
+                  pushUndoState();
                 }
-                for (const change of changes) {
-                  if (
-                    change.type === 'position' &&
-                    change.position &&
-                    !change.dragging &&
-                    change.id !== ADD_FINAL_NODE_ID
-                  ) {
-                    savePosition(change.id, change.position);
-                  }
+                if (changes.some((c) => c.type === 'position' && c.dragging === false)) {
+                  dragUndoPushedRef.current = false;
                 }
-                onNodesChangeBase(changes);
-              }}
-              onEdgesChange={onEdgesChange}
-              onConnect={(connection) => {
-                pushUndoState();
-                onConnect(connection);
-              }}
-              onDrop={handleDrop}
-              onDragOver={handleDragOver}
-              nodeTypes={nodeTypes}
-              onNodeClick={onNodeClick}
-              onNodeContextMenu={handleNodeContextMenu}
-              panOnDrag={canvasTool === 'hand'}
-              panOnScroll
-              selectionOnDrag={canvasTool === 'select'}
-              selectionMode={SelectionMode.Partial}
-              onSelectionStart={() => setIsRubberBandSelecting(true)}
-              onSelectionEnd={() => setIsRubberBandSelecting(false)}
-              multiSelectionKeyCode="Shift"
-              deleteKeyCode={null}
-              fitView
-              fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
-              className="bg-gradient-to-br from-background via-background/95 to-muted/20"
-              minZoom={0.1}
-              maxZoom={2}
-            >
-              {/* Arc group overlays */}
-              <NodeArcOverlay nodes={nodes} arcs={nodeArcs.arcs} />
+              }
+              for (const change of changes) {
+                if (
+                  change.type === 'position' &&
+                  change.position &&
+                  !change.dragging &&
+                  change.id !== ADD_FINAL_NODE_ID
+                ) {
+                  savePosition(change.id, change.position);
+                }
+              }
+              onNodesChangeBase(changes);
+            }}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            connectionRadius={60}
+            onDrop={drop.onDrop}
+            onDragOver={drop.onDragOver}
+            onDragLeave={drop.onDragLeave}
+            onNodeDragStop={(_event, _node, moved) => saveMoved(moved)}
+            onSelectionDragStop={(_event, moved) => saveMoved(moved)}
+            nodeTypes={nodeTypes}
+            onNodeClick={onNodeClick}
+            onNodeContextMenu={handleNodeContextMenu}
+            panOnDrag={canvasTool === 'hand'}
+            panOnScroll
+            selectionOnDrag={canvasTool === 'select'}
+            selectionMode={SelectionMode.Partial}
+            onSelectionStart={() => setIsRubberBandSelecting(true)}
+            onSelectionEnd={() => setIsRubberBandSelecting(false)}
+            multiSelectionKeyCode="Shift"
+            deleteKeyCode={null}
+            fitView
+            fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
+            className="bg-gradient-to-br from-background via-background/95 to-muted/20"
+            minZoom={0.1}
+            maxZoom={2}
+          >
+            {/* Arc group overlays */}
+            <NodeArcOverlay nodes={nodes} arcs={nodeArcs.arcs} />
 
-              <Background />
+            <Background />
 
-              {/* MiniMap — togglable with settings, auto-collapse, legend, stats */}
-              {showMiniMap &&
-                (() => {
-                  const sceneNodes = nodes.filter((n) => n.data?.nodeType !== 'add');
-                  const canonCount = sceneNodes.filter((n) => n.data?.isInCanonChain).length;
-                  const branchCount = sceneNodes.filter(
-                    (n) => n.data?.nodeType === 'branch'
-                  ).length;
-                  const totalScenes = sceneNodes.length;
-                  const effectiveSize =
-                    miniMapAutoCollapse && !isMiniMapHovered
-                      ? Math.max(80, miniMapSize * 0.5)
-                      : miniMapSize;
+            {/* MiniMap — togglable with settings, auto-collapse, legend, stats */}
+            {showMiniMap &&
+              (() => {
+                const sceneNodes = nodes.filter((n) => n.data?.nodeType !== 'add');
+                const canonCount = sceneNodes.filter((n) => n.data?.isInCanonChain).length;
+                const branchCount = sceneNodes.filter((n) => n.data?.nodeType === 'branch').length;
+                const totalScenes = sceneNodes.length;
+                const effectiveSize =
+                  miniMapAutoCollapse && !isMiniMapHovered
+                    ? Math.max(80, miniMapSize * 0.5)
+                    : miniMapSize;
 
-                  return (
-                    <Panel position={miniMapPosition} className="!m-2">
-                      <div
-                        className="relative group"
-                        onMouseEnter={() => setIsMiniMapHovered(true)}
-                        onMouseLeave={() => setIsMiniMapHovered(false)}
-                        style={{
-                          opacity: miniMapOpacity / 100,
-                          transition: 'opacity 0.2s ease, width 0.3s ease, height 0.3s ease',
+                return (
+                  <Panel position={miniMapPosition} className="!m-2">
+                    <div
+                      className="relative group"
+                      onMouseEnter={() => setIsMiniMapHovered(true)}
+                      onMouseLeave={() => setIsMiniMapHovered(false)}
+                      style={{
+                        opacity: miniMapOpacity / 100,
+                        transition: 'opacity 0.2s ease, width 0.3s ease, height 0.3s ease',
+                      }}
+                    >
+                      <MiniMap
+                        nodeColor={(n: any) => {
+                          if (n.data?.isInCanonChain) return '#eab308';
+                          if (n.data?.nodeType === 'branch') return '#f97316';
+                          if (n.data?.nodeType === 'add') return '#64748b';
+                          return n.data?.timelineColor || '#10b981';
                         }}
-                      >
-                        <MiniMap
-                          nodeColor={(n: any) => {
-                            if (n.data?.isInCanonChain) return '#eab308';
-                            if (n.data?.nodeType === 'branch') return '#f97316';
-                            if (n.data?.nodeType === 'add') return '#64748b';
-                            return n.data?.timelineColor || '#10b981';
-                          }}
-                          nodeStrokeColor={(n: any) => {
-                            if (n.data?.isRoot) return '#f472b6';
-                            if (n.data?.isInCanonChain) return '#ca8a04';
-                            return 'transparent';
-                          }}
-                          nodeStrokeWidth={2}
-                          maskColor="rgba(0, 0, 0, 0.5)"
-                          maskStrokeColor="#eab308"
-                          maskStrokeWidth={2}
-                          style={{
-                            background: '#0a0a0a',
-                            border: '1px solid #27272a',
-                            borderRadius: 8,
-                            width: effectiveSize,
-                            height: effectiveSize * 0.75,
-                            position: 'relative',
-                            transition: 'width 0.3s ease, height 0.3s ease',
-                            boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
-                          }}
-                          nodeComponent={MiniMapNode}
-                          pannable
-                          zoomable
-                          zoomStep={miniMapZoomStep}
-                          onClick={(_event, position) => {
-                            setCenter(position.x, position.y, { zoom: getZoom(), duration: 400 });
-                          }}
-                          onNodeClick={(_event, node) => {
-                            setCenter(node.position.x + 160, node.position.y + 136, {
-                              zoom: 1,
-                              duration: 400,
-                            });
-                          }}
-                        />
+                        nodeStrokeColor={(n: any) => {
+                          if (n.data?.isRoot) return '#f472b6';
+                          if (n.data?.isInCanonChain) return '#ca8a04';
+                          return 'transparent';
+                        }}
+                        nodeStrokeWidth={2}
+                        maskColor="rgba(0, 0, 0, 0.5)"
+                        maskStrokeColor="#eab308"
+                        maskStrokeWidth={2}
+                        style={{
+                          background: '#0a0a0a',
+                          border: '1px solid #27272a',
+                          borderRadius: 8,
+                          width: effectiveSize,
+                          height: effectiveSize * 0.75,
+                          position: 'relative',
+                          transition: 'width 0.3s ease, height 0.3s ease',
+                          boxShadow: '0 4px 24px rgba(0,0,0,0.5)',
+                        }}
+                        nodeComponent={MiniMapNode}
+                        pannable
+                        zoomable
+                        zoomStep={miniMapZoomStep}
+                        onClick={(_event, position) => {
+                          setCenter(position.x, position.y, { zoom: getZoom(), duration: 400 });
+                        }}
+                        onNodeClick={(_event, node) => {
+                          setCenter(node.position.x + 160, node.position.y + 136, {
+                            zoom: 1,
+                            duration: 400,
+                          });
+                        }}
+                      />
 
-                        {/* Stats badge — top-left corner */}
-                        <div className="absolute top-1 left-1 flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity pointer-events-none">
-                          <div className="flex items-center gap-0.5 bg-card/90 backdrop-blur-sm rounded px-1 py-0.5 border border-border/50">
-                            <Layers className="h-2.5 w-2.5 text-muted-foreground" />
-                            <span className="text-[9px] font-mono text-foreground/80">
-                              {totalScenes}
-                            </span>
-                            {canonCount > 0 && (
-                              <>
-                                <span className="text-[9px] text-muted-foreground/70">·</span>
-                                <span className="text-[9px] font-mono text-violet-400">
-                                  {canonCount}
-                                </span>
-                              </>
-                            )}
-                            {branchCount > 0 && (
-                              <>
-                                <span className="text-[9px] text-muted-foreground/70">·</span>
-                                <span className="text-[9px] font-mono text-orange-400">
-                                  {branchCount}
-                                </span>
-                              </>
-                            )}
-                          </div>
+                      {/* Stats badge — top-left corner */}
+                      <div className="absolute top-1 left-1 flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity pointer-events-none">
+                        <div className="flex items-center gap-0.5 bg-card/90 backdrop-blur-sm rounded px-1 py-0.5 border border-border/50">
+                          <Layers className="h-2.5 w-2.5 text-muted-foreground" />
+                          <span className="text-[9px] font-mono text-foreground/80">
+                            {totalScenes}
+                          </span>
+                          {canonCount > 0 && (
+                            <>
+                              <span className="text-[9px] text-muted-foreground/70">·</span>
+                              <span className="text-[9px] font-mono text-violet-400">
+                                {canonCount}
+                              </span>
+                            </>
+                          )}
+                          {branchCount > 0 && (
+                            <>
+                              <span className="text-[9px] text-muted-foreground/70">·</span>
+                              <span className="text-[9px] font-mono text-orange-400">
+                                {branchCount}
+                              </span>
+                            </>
+                          )}
                         </div>
-
-                        {/* Controls — visible on hover */}
-                        <div className="absolute top-1 right-1 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button
-                            onClick={() => setMiniMapShowLegend((v) => !v)}
-                            className={`p-1 rounded transition-colors ${miniMapShowLegend ? 'bg-violet-500/20 text-violet-400' : 'bg-muted/80 hover:bg-foreground/10 text-muted-foreground hover:text-foreground'}`}
-                            title="Toggle legend"
-                          >
-                            <Eye className="h-3 w-3" />
-                          </button>
-                          <button
-                            onClick={() => setShowMiniMapSettings((v) => !v)}
-                            className="p-1 rounded bg-muted/80 hover:bg-foreground/10 text-muted-foreground hover:text-foreground transition-colors"
-                            title="Minimap settings"
-                          >
-                            <Settings className="h-3 w-3" />
-                          </button>
-                          <button
-                            onClick={() => setShowMiniMap(false)}
-                            className="p-1 rounded bg-muted/80 hover:bg-foreground/10 text-muted-foreground hover:text-foreground transition-colors"
-                            title="Hide minimap (M)"
-                          >
-                            <EyeOff className="h-3 w-3" />
-                          </button>
-                        </div>
-
-                        {/* Legend overlay — below minimap */}
-                        {miniMapShowLegend && (!miniMapAutoCollapse || isMiniMapHovered) && (
-                          <div className="mt-1 bg-card/90 backdrop-blur-sm border border-border/50 rounded-md px-2 py-1.5 space-y-0.5">
-                            {/* Canon — rounded rect */}
-                            <div className="flex items-center gap-1.5">
-                              <svg width="10" height="10" className="flex-shrink-0">
-                                <rect x="1" y="2" width="8" height="6" rx="1.5" fill="#eab308" />
-                              </svg>
-                              <span className="text-[9px] text-muted-foreground">Canon chain</span>
-                            </div>
-                            {/* Branch — diamond */}
-                            <div className="flex items-center gap-1.5">
-                              <svg width="10" height="10" className="flex-shrink-0">
-                                <rect
-                                  x="2"
-                                  y="2"
-                                  width="6"
-                                  height="6"
-                                  rx="0.5"
-                                  fill="#f97316"
-                                  transform="rotate(45,5,5)"
-                                />
-                              </svg>
-                              <span className="text-[9px] text-muted-foreground">Branch</span>
-                            </div>
-                            {/* Scene — rect */}
-                            <div className="flex items-center gap-1.5">
-                              <svg width="10" height="10" className="flex-shrink-0">
-                                <rect x="1" y="2" width="8" height="6" rx="1.5" fill="#10b981" />
-                              </svg>
-                              <span className="text-[9px] text-muted-foreground">Scene</span>
-                            </div>
-                            {/* Root — circle with stroke */}
-                            <div className="flex items-center gap-1.5">
-                              <svg width="10" height="10" className="flex-shrink-0">
-                                <circle
-                                  cx="5"
-                                  cy="5"
-                                  r="4"
-                                  fill="#10b981"
-                                  stroke="#f472b6"
-                                  strokeWidth="1.5"
-                                />
-                              </svg>
-                              <span className="text-[9px] text-muted-foreground">
-                                Root (origin)
-                              </span>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Settings panel */}
-                        {showMiniMapSettings && (
-                          <div
-                            className="absolute z-50 bg-card/95 backdrop-blur-md border border-border rounded-lg shadow-2xl p-3 w-60 space-y-3"
-                            style={{
-                              [miniMapPosition.includes('bottom') ? 'bottom' : 'top']: '100%',
-                              [miniMapPosition.includes('right') ? 'right' : 'left']: 0,
-                              marginBottom: miniMapPosition.includes('bottom') ? 4 : undefined,
-                              marginTop: miniMapPosition.includes('top') ? 4 : undefined,
-                            }}
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-medium text-foreground/80">
-                                Minimap Settings
-                              </span>
-                              <button
-                                onClick={() => setShowMiniMapSettings(false)}
-                                className="p-0.5 hover:bg-foreground/10 rounded text-muted-foreground hover:text-foreground"
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            </div>
-
-                            {/* Size */}
-                            <div className="space-y-1">
-                              <label
-                                htmlFor="minimap-size"
-                                className="text-[11px] text-muted-foreground"
-                              >
-                                Size — {miniMapSize}px
-                              </label>
-                              <Slider
-                                id="minimap-size"
-                                name="minimap-size"
-                                value={[miniMapSize]}
-                                onValueChange={([v]) => setMiniMapSize(v)}
-                                min={100}
-                                max={300}
-                                step={10}
-                                className="w-full"
-                              />
-                              <div className="flex justify-between text-[10px] text-muted-foreground">
-                                <span>Small</span>
-                                <span>Large</span>
-                              </div>
-                            </div>
-
-                            {/* Opacity */}
-                            <div className="space-y-1">
-                              <label
-                                htmlFor="minimap-opacity"
-                                className="text-[11px] text-muted-foreground"
-                              >
-                                Opacity — {miniMapOpacity}%
-                              </label>
-                              <Slider
-                                id="minimap-opacity"
-                                name="minimap-opacity"
-                                value={[miniMapOpacity]}
-                                onValueChange={([v]) => setMiniMapOpacity(v)}
-                                min={20}
-                                max={100}
-                                step={5}
-                                className="w-full"
-                              />
-                              <div className="flex justify-between text-[10px] text-muted-foreground">
-                                <span>Faint</span>
-                                <span>Solid</span>
-                              </div>
-                            </div>
-
-                            {/* Zoom Sensitivity */}
-                            <div className="space-y-1">
-                              <label
-                                htmlFor="minimap-zoom-step"
-                                className="text-[11px] text-muted-foreground"
-                              >
-                                Zoom Sensitivity — {miniMapZoomStep}
-                              </label>
-                              <Slider
-                                id="minimap-zoom-step"
-                                name="minimap-zoom-step"
-                                value={[miniMapZoomStep]}
-                                onValueChange={([v]) => setMiniMapZoomStep(v)}
-                                min={1}
-                                max={10}
-                                step={1}
-                                className="w-full"
-                              />
-                              <div className="flex justify-between text-[10px] text-muted-foreground">
-                                <span>Fine</span>
-                                <span>Coarse</span>
-                              </div>
-                            </div>
-
-                            {/* Toggles */}
-                            <div className="space-y-1.5">
-                              <span className="block text-[11px] text-muted-foreground">
-                                Options
-                              </span>
-                              <div className="space-y-1">
-                                <label className="flex items-center gap-2 cursor-pointer">
-                                  <input
-                                    id="minimap-auto-collapse"
-                                    name="minimap-auto-collapse"
-                                    type="checkbox"
-                                    checked={miniMapAutoCollapse}
-                                    onChange={(e) => setMiniMapAutoCollapse(e.target.checked)}
-                                    className="w-3 h-3 rounded border-muted-foreground/30 bg-muted accent-violet-500"
-                                  />
-                                  <span className="text-[11px] text-foreground/80">
-                                    Auto-collapse when idle
-                                  </span>
-                                </label>
-                                <label className="flex items-center gap-2 cursor-pointer">
-                                  <input
-                                    id="minimap-show-legend"
-                                    name="minimap-show-legend"
-                                    type="checkbox"
-                                    checked={miniMapShowLegend}
-                                    onChange={(e) => setMiniMapShowLegend(e.target.checked)}
-                                    className="w-3 h-3 rounded border-muted-foreground/30 bg-muted accent-violet-500"
-                                  />
-                                  <span className="text-[11px] text-foreground/80">
-                                    Show legend
-                                  </span>
-                                </label>
-                                <label className="flex items-center gap-2 cursor-pointer">
-                                  <input
-                                    id="minimap-show-edges"
-                                    name="minimap-show-edges"
-                                    type="checkbox"
-                                    checked={miniMapShowEdges}
-                                    onChange={(e) => setMiniMapShowEdges(e.target.checked)}
-                                    className="w-3 h-3 rounded border-muted-foreground/30 bg-muted accent-violet-500"
-                                  />
-                                  <span className="text-[11px] text-foreground/80">
-                                    Show connections
-                                  </span>
-                                </label>
-                              </div>
-                            </div>
-
-                            {/* Position */}
-                            <div className="space-y-1">
-                              <span className="block text-[11px] text-muted-foreground">
-                                Position
-                              </span>
-                              <div className="grid grid-cols-2 gap-1">
-                                {(
-                                  [
-                                    ['top-left', 'Top Left'],
-                                    ['top-right', 'Top Right'],
-                                    ['bottom-left', 'Bottom Left'],
-                                    ['bottom-right', 'Bottom Right'],
-                                  ] as const
-                                ).map(([pos, label]) => (
-                                  <button
-                                    key={pos}
-                                    onClick={() => setMiniMapPosition(pos)}
-                                    className={`text-[11px] px-2 py-1 rounded transition-colors ${
-                                      miniMapPosition === pos
-                                        ? 'bg-violet-500/20 text-violet-400 border border-violet-500/40'
-                                        : 'bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground border border-border'
-                                    }`}
-                                  >
-                                    {label}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          </div>
-                        )}
                       </div>
-                    </Panel>
-                  );
-                })()}
 
-              {/* Search & Filter Overlay */}
-              {showSearch && (
-                <Panel position="top-center" className="z-50 mt-2">
-                  <NodeFilterBar
-                    filter={nodeFilter.filter}
-                    isActive={nodeFilter.isActive}
-                    arcs={nodeArcs.arcs}
-                    matchCount={nodeFilter.matchingNodeIds?.size ?? getSceneNodes(nodes).length}
-                    totalCount={getSceneNodes(nodes).length}
-                    onSearchTextChange={nodeFilter.setSearchText}
-                    onCanonStatusChange={nodeFilter.setCanonStatus}
-                    onArcIdChange={nodeFilter.setArcId}
-                    onHasVideoChange={nodeFilter.setHasVideo}
-                    onClear={() => {
-                      nodeFilter.clearFilter();
-                    }}
-                    onClose={() => {
-                      setShowSearch(false);
-                      nodeFilter.clearFilter();
-                    }}
-                  />
-                </Panel>
-              )}
+                      {/* Controls — visible on hover */}
+                      <div className="absolute top-1 right-1 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={() => setMiniMapShowLegend((v) => !v)}
+                          className={`p-1 rounded transition-colors ${miniMapShowLegend ? 'bg-violet-500/20 text-violet-400' : 'bg-muted/80 hover:bg-foreground/10 text-muted-foreground hover:text-foreground'}`}
+                          title="Toggle legend"
+                        >
+                          <Eye className="h-3 w-3" />
+                        </button>
+                        <button
+                          onClick={() => setShowMiniMapSettings((v) => !v)}
+                          className="p-1 rounded bg-muted/80 hover:bg-foreground/10 text-muted-foreground hover:text-foreground transition-colors"
+                          title="Minimap settings"
+                        >
+                          <Settings className="h-3 w-3" />
+                        </button>
+                        <button
+                          onClick={() => setShowMiniMap(false)}
+                          className="p-1 rounded bg-muted/80 hover:bg-foreground/10 text-muted-foreground hover:text-foreground transition-colors"
+                          title="Hide minimap (M)"
+                        >
+                          <EyeOff className="h-3 w-3" />
+                        </button>
+                      </div>
 
-              {/* Keyboard Shortcuts Help */}
-              {showShortcutsHelp && (
-                <Panel position="bottom-center" className="z-50 mb-2">
-                  <ShortcutsHelpDialog onClose={() => setShowShortcutsHelp(false)} />
-                </Panel>
-              )}
+                      {/* Legend overlay — below minimap */}
+                      {miniMapShowLegend && (!miniMapAutoCollapse || isMiniMapHovered) && (
+                        <div className="mt-1 bg-card/90 backdrop-blur-sm border border-border/50 rounded-md px-2 py-1.5 space-y-0.5">
+                          {/* Canon — rounded rect */}
+                          <div className="flex items-center gap-1.5">
+                            <svg width="10" height="10" className="flex-shrink-0">
+                              <rect x="1" y="2" width="8" height="6" rx="1.5" fill="#eab308" />
+                            </svg>
+                            <span className="text-[9px] text-muted-foreground">Canon chain</span>
+                          </div>
+                          {/* Branch — diamond */}
+                          <div className="flex items-center gap-1.5">
+                            <svg width="10" height="10" className="flex-shrink-0">
+                              <rect
+                                x="2"
+                                y="2"
+                                width="6"
+                                height="6"
+                                rx="0.5"
+                                fill="#f97316"
+                                transform="rotate(45,5,5)"
+                              />
+                            </svg>
+                            <span className="text-[9px] text-muted-foreground">Branch</span>
+                          </div>
+                          {/* Scene — rect */}
+                          <div className="flex items-center gap-1.5">
+                            <svg width="10" height="10" className="flex-shrink-0">
+                              <rect x="1" y="2" width="8" height="6" rx="1.5" fill="#10b981" />
+                            </svg>
+                            <span className="text-[9px] text-muted-foreground">Scene</span>
+                          </div>
+                          {/* Root — circle with stroke */}
+                          <div className="flex items-center gap-1.5">
+                            <svg width="10" height="10" className="flex-shrink-0">
+                              <circle
+                                cx="5"
+                                cy="5"
+                                r="4"
+                                fill="#10b981"
+                                stroke="#f472b6"
+                                strokeWidth="1.5"
+                              />
+                            </svg>
+                            <span className="text-[9px] text-muted-foreground">Root (origin)</span>
+                          </div>
+                        </div>
+                      )}
 
-              {/* Cast — the universe's characters, docked on the canvas */}
-              {!showShortcutsHelp && (
-                <Panel position="bottom-center" className="z-30 mb-2">
-                  <CastStrip universeId={id} />
-                </Panel>
-              )}
+                      {/* Settings panel */}
+                      {showMiniMapSettings && (
+                        <div
+                          className="absolute z-50 bg-card/95 backdrop-blur-md border border-border rounded-lg shadow-2xl p-3 w-60 space-y-3"
+                          style={{
+                            [miniMapPosition.includes('bottom') ? 'bottom' : 'top']: '100%',
+                            [miniMapPosition.includes('right') ? 'right' : 'left']: 0,
+                            marginBottom: miniMapPosition.includes('bottom') ? 4 : undefined,
+                            marginTop: miniMapPosition.includes('top') ? 4 : undefined,
+                          }}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-medium text-foreground/80">
+                              Minimap Settings
+                            </span>
+                            <button
+                              onClick={() => setShowMiniMapSettings(false)}
+                              className="p-0.5 hover:bg-foreground/10 rounded text-muted-foreground hover:text-foreground"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
 
-              {/* Add node — its own top-left panel: the trailing dashed "+" node is
+                          {/* Size */}
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="minimap-size"
+                              className="text-[11px] text-muted-foreground"
+                            >
+                              Size — {miniMapSize}px
+                            </label>
+                            <Slider
+                              id="minimap-size"
+                              name="minimap-size"
+                              value={[miniMapSize]}
+                              onValueChange={([v]) => setMiniMapSize(v)}
+                              min={100}
+                              max={300}
+                              step={10}
+                              className="w-full"
+                            />
+                            <div className="flex justify-between text-[10px] text-muted-foreground">
+                              <span>Small</span>
+                              <span>Large</span>
+                            </div>
+                          </div>
+
+                          {/* Opacity */}
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="minimap-opacity"
+                              className="text-[11px] text-muted-foreground"
+                            >
+                              Opacity — {miniMapOpacity}%
+                            </label>
+                            <Slider
+                              id="minimap-opacity"
+                              name="minimap-opacity"
+                              value={[miniMapOpacity]}
+                              onValueChange={([v]) => setMiniMapOpacity(v)}
+                              min={20}
+                              max={100}
+                              step={5}
+                              className="w-full"
+                            />
+                            <div className="flex justify-between text-[10px] text-muted-foreground">
+                              <span>Faint</span>
+                              <span>Solid</span>
+                            </div>
+                          </div>
+
+                          {/* Zoom Sensitivity */}
+                          <div className="space-y-1">
+                            <label
+                              htmlFor="minimap-zoom-step"
+                              className="text-[11px] text-muted-foreground"
+                            >
+                              Zoom Sensitivity — {miniMapZoomStep}
+                            </label>
+                            <Slider
+                              id="minimap-zoom-step"
+                              name="minimap-zoom-step"
+                              value={[miniMapZoomStep]}
+                              onValueChange={([v]) => setMiniMapZoomStep(v)}
+                              min={1}
+                              max={10}
+                              step={1}
+                              className="w-full"
+                            />
+                            <div className="flex justify-between text-[10px] text-muted-foreground">
+                              <span>Fine</span>
+                              <span>Coarse</span>
+                            </div>
+                          </div>
+
+                          {/* Toggles */}
+                          <div className="space-y-1.5">
+                            <span className="block text-[11px] text-muted-foreground">Options</span>
+                            <div className="space-y-1">
+                              <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                  id="minimap-auto-collapse"
+                                  name="minimap-auto-collapse"
+                                  type="checkbox"
+                                  checked={miniMapAutoCollapse}
+                                  onChange={(e) => setMiniMapAutoCollapse(e.target.checked)}
+                                  className="w-3 h-3 rounded border-muted-foreground/30 bg-muted accent-violet-500"
+                                />
+                                <span className="text-[11px] text-foreground/80">
+                                  Auto-collapse when idle
+                                </span>
+                              </label>
+                              <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                  id="minimap-show-legend"
+                                  name="minimap-show-legend"
+                                  type="checkbox"
+                                  checked={miniMapShowLegend}
+                                  onChange={(e) => setMiniMapShowLegend(e.target.checked)}
+                                  className="w-3 h-3 rounded border-muted-foreground/30 bg-muted accent-violet-500"
+                                />
+                                <span className="text-[11px] text-foreground/80">Show legend</span>
+                              </label>
+                              <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                  id="minimap-show-edges"
+                                  name="minimap-show-edges"
+                                  type="checkbox"
+                                  checked={miniMapShowEdges}
+                                  onChange={(e) => setMiniMapShowEdges(e.target.checked)}
+                                  className="w-3 h-3 rounded border-muted-foreground/30 bg-muted accent-violet-500"
+                                />
+                                <span className="text-[11px] text-foreground/80">
+                                  Show connections
+                                </span>
+                              </label>
+                            </div>
+                          </div>
+
+                          {/* Position */}
+                          <div className="space-y-1">
+                            <span className="block text-[11px] text-muted-foreground">
+                              Position
+                            </span>
+                            <div className="grid grid-cols-2 gap-1">
+                              {(
+                                [
+                                  ['top-left', 'Top Left'],
+                                  ['top-right', 'Top Right'],
+                                  ['bottom-left', 'Bottom Left'],
+                                  ['bottom-right', 'Bottom Right'],
+                                ] as const
+                              ).map(([pos, label]) => (
+                                <button
+                                  key={pos}
+                                  onClick={() => setMiniMapPosition(pos)}
+                                  className={`text-[11px] px-2 py-1 rounded transition-colors ${
+                                    miniMapPosition === pos
+                                      ? 'bg-violet-500/20 text-violet-400 border border-violet-500/40'
+                                      : 'bg-muted text-muted-foreground hover:bg-foreground/10 hover:text-foreground border border-border'
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </Panel>
+                );
+              })()}
+
+            {/* Search & Filter Overlay */}
+            {showSearch && (
+              <Panel position="top-center" className="z-50 mt-2">
+                <NodeFilterBar
+                  filter={nodeFilter.filter}
+                  isActive={nodeFilter.isActive}
+                  arcs={nodeArcs.arcs}
+                  matchCount={nodeFilter.matchingNodeIds?.size ?? getSceneNodes(nodes).length}
+                  totalCount={getSceneNodes(nodes).length}
+                  onSearchTextChange={nodeFilter.setSearchText}
+                  onCanonStatusChange={nodeFilter.setCanonStatus}
+                  onArcIdChange={nodeFilter.setArcId}
+                  onHasVideoChange={nodeFilter.setHasVideo}
+                  onClear={() => {
+                    nodeFilter.clearFilter();
+                  }}
+                  onClose={() => {
+                    setShowSearch(false);
+                    nodeFilter.clearFilter();
+                  }}
+                />
+              </Panel>
+            )}
+
+            {/* Keyboard Shortcuts Help */}
+            {showShortcutsHelp && (
+              <Panel position="bottom-center" className="z-50 mb-2">
+                <ShortcutsHelpDialog onClose={() => setShowShortcutsHelp(false)} />
+              </Panel>
+            )}
+
+            {/* Cast — the universe's characters, docked on the canvas */}
+            {!showShortcutsHelp && (
+              <Panel position="bottom-center" className="z-30 mb-2">
+                <CastStrip
+                  universeId={id}
+                  onAdd={(entity) => {
+                    const box = reactFlowWrapper.current?.getBoundingClientRect();
+                    if (!box) return;
+                    drop.addEntity(
+                      entity,
+                      screenToFlowPosition({
+                        x: box.left + box.width / 2,
+                        y: box.top + box.height / 3,
+                      })
+                    );
+                  }}
+                />
+              </Panel>
+            )}
+
+            {drop.dropHint && (
+              <Panel position="top-center" className="pointer-events-none z-50">
+                <p
+                  role="status"
+                  className="mt-12 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white shadow-lg"
+                >
+                  {drop.dropHint.text}
+                </p>
+              </Panel>
+            )}
+
+            {/* Add node — its own top-left panel: the trailing dashed "+" node is
                   easy to miss (and absent on an empty canvas), and the top-right
                   toolbar is wide enough to clip off-screen. */}
-              <Panel position="top-left" className="z-40">
+            <Panel position="top-left" className="z-40">
+              <button
+                onClick={handleAddSceneFromToolbar}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-500 text-background font-medium rounded-lg hover:bg-violet-400 transition-colors text-sm shadow-lg"
+                title="Add a new node (N) — continues after the selected node"
+              >
+                <Plus className="h-4 w-4" />
+                Add node
+              </button>
+              <button
+                onClick={() => setShowCommandPalette(true)}
+                className="mt-2 flex items-center gap-1.5 px-3 py-1.5 bg-card/80 backdrop-blur-sm border border-border rounded-lg text-foreground/80 hover:bg-violet-500/10 hover:text-violet-300 transition-colors text-sm"
+                title="Search everything you can do here (/)"
+              >
+                <Wand2 className="h-4 w-4" />
+                All tools
+              </button>
+            </Panel>
+
+            <Panel position="top-right" className="max-w-[calc(100%-9rem)]">
+              <div className="flex flex-wrap justify-end gap-2">
+                {/* Episodes — browse and export saved episodes */}
                 <button
-                  onClick={handleAddSceneFromToolbar}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-violet-500 text-background font-medium rounded-lg hover:bg-violet-400 transition-colors text-sm shadow-lg"
-                  title="Add a new node (N) — continues after the selected node"
+                  onClick={() => setShowEpisodeList(true)}
+                  className="flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 bg-card/80 backdrop-blur-sm border border-border rounded-lg text-foreground/80 hover:bg-emerald-500/10 hover:text-emerald-300 hover:border-emerald-500/30 transition-colors text-sm"
+                  title="Browse & export saved episodes"
                 >
-                  <Plus className="h-4 w-4" />
-                  Add node
+                  <Film className="h-4 w-4" />
+                  Episodes
                 </button>
-              </Panel>
 
-              <Panel position="top-right" className="max-w-[calc(100%-9rem)]">
-                <div className="flex flex-wrap justify-end gap-2">
-                  {/* Episodes — browse and export saved episodes */}
-                  <button
-                    onClick={() => setShowEpisodeList(true)}
-                    className="flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 bg-card/80 backdrop-blur-sm border border-border rounded-lg text-foreground/80 hover:bg-emerald-500/10 hover:text-emerald-300 hover:border-emerald-500/30 transition-colors text-sm"
-                    title="Browse & export saved episodes"
-                  >
-                    <Film className="h-4 w-4" />
-                    Episodes
-                  </button>
-
-                  {/* Always-visible node count + source, so "why is the canvas
+                {/* Always-visible node count, so "why is the canvas
                       empty / why did nodes disappear" is answerable from a
-                      screenshot of the toolbar instead of a Firestore/RPC dig. */}
-                  <NodeCountChip
-                    liveCount={nodes.filter((n: any) => n.data?.nodeType !== 'add').length}
-                    graphDataCount={graphData.nodeIds.length}
-                    rawOnChainNodeCount={rawOnChainNodeCount}
-                    graphSource={graphSource}
-                    isLoadingAny={isLoadingAny}
-                  />
+                      screenshot of the toolbar instead of a database dig. */}
+                <NodeCountChip
+                  liveCount={nodes.filter((n: any) => n.data?.nodeType !== 'add').length}
+                  graphDataCount={graphData.nodeIds.length}
+                  isLoadingAny={isLoadingGraph}
+                />
 
-                  {/* Canvas Tool Mode */}
-                  <div className="flex bg-card/80 backdrop-blur-sm border border-border rounded-lg overflow-hidden">
-                    <button
-                      onClick={() => setCanvasTool('hand')}
-                      className={`p-1.5 transition-colors ${canvasTool === 'hand' ? 'bg-violet-500/20 text-violet-400' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}
-                      title="Hand tool — drag to pan (H)"
-                    >
-                      <Hand className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => setCanvasTool('select')}
-                      className={`p-1.5 transition-colors ${canvasTool === 'select' ? 'bg-violet-500/20 text-violet-400' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}
-                      title="Select tool — drag to select multiple (V)"
-                    >
-                      <MousePointer2 className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  {/* Zoom & Layout Controls */}
-                  <div className="flex bg-card/80 backdrop-blur-sm border border-border rounded-lg overflow-hidden">
-                    <button
-                      onClick={() => zoomIn({ duration: 200 })}
-                      className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground"
-                      title="Zoom in (+)"
-                    >
-                      <ZoomIn className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => zoomOut({ duration: 200 })}
-                      className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground"
-                      title="Zoom out (-)"
-                    >
-                      <ZoomOut className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={zoomToActualSize}
-                      className="px-1.5 min-w-[3.25rem] text-xs tabular-nums hover:bg-foreground/10 transition-colors text-foreground/80 hover:text-foreground"
-                      title="Zoom level — click for 100% (1)"
-                    >
-                      <ZoomPercent />
-                    </button>
-                    <button
-                      onClick={fitSelectionOrAll}
-                      className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground"
-                      title="Fit to view — fits the selection if any (F)"
-                    >
-                      <Locate className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={handleAutoLayout}
-                      className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground"
-                      title="Auto-layout nodes"
-                    >
-                      <LayoutGrid className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => setShowMiniMap((v) => !v)}
-                      className={`p-1.5 hover:bg-foreground/10 transition-colors ${showMiniMap ? 'text-violet-400' : 'text-muted-foreground hover:text-foreground'}`}
-                      title={showMiniMap ? 'Hide minimap (M)' : 'Show minimap (M)'}
-                    >
-                      <Map className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => setShowOutlinePanel((v) => !v)}
-                      className={`p-1.5 hover:bg-foreground/10 transition-colors ${showOutlinePanel ? 'text-violet-400' : 'text-muted-foreground hover:text-foreground'}`}
-                      title="Node outline (O)"
-                    >
-                      <List className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => setShowVoiceDirector(true)}
-                      className={`p-1.5 hover:bg-foreground/10 transition-colors ${showVoiceDirector ? 'text-violet-400' : 'text-muted-foreground hover:text-foreground'}`}
-                      title="Voice Director"
-                    >
-                      <Mic className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => {
-                        setShowSearch(true);
-                      }}
-                      className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground"
-                      title="Search & filter (Ctrl+K)"
-                    >
-                      <Search className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={handleUndo}
-                      className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground disabled:opacity-30"
-                      title="Undo (Ctrl+Z)"
-                      disabled={!canUndo}
-                    >
-                      <Undo2 className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={handleRedo}
-                      className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground disabled:opacity-30"
-                      title="Redo (Ctrl+Shift+Z)"
-                      disabled={!canRedo}
-                    >
-                      <Redo2 className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => setIsFullscreen(!isFullscreen)}
-                      className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground"
-                      title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen canvas'}
-                    >
-                      {isFullscreen ? (
-                        <Minimize2 className="h-4 w-4" />
-                      ) : (
-                        <Maximize2 className="h-4 w-4" />
-                      )}
-                    </button>
-                    <button
-                      onClick={() => setShowShortcutsHelp((v) => !v)}
-                      className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground text-xs font-bold"
-                      title="Keyboard shortcuts (?)"
-                    >
-                      ?
-                    </button>
-                  </div>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setShowCreatorsRoom(!showCreatorsRoom);
-                      if (!showCreatorsRoom) setShowGovernanceSidebar(false);
-                    }}
-                    className="hover:bg-violet-500/10 hover:text-violet-400 transition-all duration-300"
+                {/* Canvas Tool Mode */}
+                <div className="flex bg-card/80 backdrop-blur-sm border border-border rounded-lg overflow-hidden">
+                  <button
+                    onClick={() => setCanvasTool('hand')}
+                    className={`p-1.5 transition-colors ${canvasTool === 'hand' ? 'bg-violet-500/20 text-violet-400' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}
+                    title="Hand tool — drag to pan (H)"
                   >
+                    <Hand className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => setCanvasTool('select')}
+                    className={`p-1.5 transition-colors ${canvasTool === 'select' ? 'bg-violet-500/20 text-violet-400' : 'text-muted-foreground hover:bg-foreground/10 hover:text-foreground'}`}
+                    title="Select tool — drag to select multiple (V)"
+                  >
+                    <MousePointer2 className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {/* Zoom & Layout Controls */}
+                <div className="flex bg-card/80 backdrop-blur-sm border border-border rounded-lg overflow-hidden">
+                  <button
+                    onClick={() => zoomIn({ duration: 200 })}
+                    className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground"
+                    title="Zoom in (+)"
+                  >
+                    <ZoomIn className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => zoomOut({ duration: 200 })}
+                    className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground"
+                    title="Zoom out (-)"
+                  >
+                    <ZoomOut className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={zoomToActualSize}
+                    className="px-1.5 min-w-[3.25rem] text-xs tabular-nums hover:bg-foreground/10 transition-colors text-foreground/80 hover:text-foreground"
+                    title="Zoom level — click for 100% (1)"
+                  >
+                    <ZoomPercent />
+                  </button>
+                  <button
+                    onClick={fitSelectionOrAll}
+                    className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground"
+                    title="Fit to view — fits the selection if any (F)"
+                  >
+                    <Locate className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={handleAutoLayout}
+                    className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground"
+                    title="Auto-layout nodes"
+                  >
+                    <LayoutGrid className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => setShowMiniMap((v) => !v)}
+                    className={`p-1.5 hover:bg-foreground/10 transition-colors ${showMiniMap ? 'text-violet-400' : 'text-muted-foreground hover:text-foreground'}`}
+                    title={showMiniMap ? 'Hide minimap (M)' : 'Show minimap (M)'}
+                  >
+                    <Map className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => setShowOutlinePanel((v) => !v)}
+                    className={`p-1.5 hover:bg-foreground/10 transition-colors ${showOutlinePanel ? 'text-violet-400' : 'text-muted-foreground hover:text-foreground'}`}
+                    title="Node outline (O)"
+                  >
+                    <List className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => setShowVoiceDirector(true)}
+                    className={`p-1.5 hover:bg-foreground/10 transition-colors ${showVoiceDirector ? 'text-violet-400' : 'text-muted-foreground hover:text-foreground'}`}
+                    title="Voice Director"
+                  >
+                    <Mic className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowSearch(true);
+                    }}
+                    className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground"
+                    title="Search & filter (Ctrl+K)"
+                  >
+                    <Search className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={handleUndo}
+                    className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground disabled:opacity-30"
+                    title="Undo (Ctrl+Z)"
+                    disabled={!canUndo}
+                  >
+                    <Undo2 className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={handleRedo}
+                    className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground disabled:opacity-30"
+                    title="Redo (Ctrl+Shift+Z)"
+                    disabled={!canRedo}
+                  >
+                    <Redo2 className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => setIsFullscreen(!isFullscreen)}
+                    className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground"
+                    title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen canvas'}
+                  >
+                    {isFullscreen ? (
+                      <Minimize2 className="h-4 w-4" />
+                    ) : (
+                      <Maximize2 className="h-4 w-4" />
+                    )}
+                  </button>
+                  <button
+                    onClick={() => setShowShortcutsHelp((v) => !v)}
+                    className="p-1.5 hover:bg-foreground/10 transition-colors text-muted-foreground hover:text-foreground text-xs font-bold"
+                    title="Keyboard shortcuts (?)"
+                  >
+                    ?
+                  </button>
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowCreatorsRoom(!showCreatorsRoom)}
+                  className="hover:bg-violet-500/10 hover:text-violet-400 transition-all duration-300"
+                >
+                  <svg
+                    className="h-4 w-4 mr-2"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    strokeWidth={1.5}
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"
+                    />
+                  </svg>
+                  Creator's Room
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  asChild
+                  className="hover:bg-blue-500/10 hover:text-blue-400 transition-all duration-300"
+                >
+                  <Link to="/wiki" search={{ universe: id }}>
+                    <Layers className="h-4 w-4 mr-2" />
+                    Wiki
+                  </Link>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  asChild
+                  className="hover:bg-violet-500/10 hover:text-violet-400 transition-all duration-300"
+                >
+                  <Link to="/universe/$id/profile" params={{ id }}>
+                    <Eye className="h-4 w-4 mr-2" />
+                    Profile
+                  </Link>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  asChild
+                  className="hover:bg-green-500/10 hover:text-green-400 transition-all duration-300"
+                >
+                  <Link to="/upload" search={{ universeId: id }}>
                     <svg
                       className="h-4 w-4 mr-2"
                       fill="none"
@@ -4063,471 +4417,424 @@ function UniverseTimelineEditorInner() {
                       <path
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"
+                        d="M12 4.5v15m7.5-7.5h-15"
                       />
                     </svg>
-                    Creator's Room
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    asChild
-                    className="hover:bg-blue-500/10 hover:text-blue-400 transition-all duration-300"
-                  >
-                    <Link to="/wiki" search={{ universe: id }}>
-                      <Layers className="h-4 w-4 mr-2" />
-                      Wiki
-                    </Link>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    asChild
-                    className="hover:bg-violet-500/10 hover:text-violet-400 transition-all duration-300"
-                  >
-                    <Link to="/universe/$id/profile" params={{ id }}>
-                      <Eye className="h-4 w-4 mr-2" />
-                      Profile
-                    </Link>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    asChild
-                    className="hover:bg-green-500/10 hover:text-green-400 transition-all duration-300"
-                  >
-                    <Link to="/upload" search={{ universeId: id }}>
-                      <svg
-                        className="h-4 w-4 mr-2"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        strokeWidth={1.5}
-                        stroke="currentColor"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M12 4.5v15m7.5-7.5h-15"
-                        />
-                      </svg>
-                      Add Content
-                    </Link>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    asChild
-                    className="hover:bg-primary/10 hover:text-primary transition-all duration-300"
-                  >
-                    <Link to="/">
-                      <Home className="h-4 w-4 mr-2" />
-                      Home
-                    </Link>
-                  </Button>
-                </div>
-              </Panel>
+                    Add Content
+                  </Link>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  asChild
+                  className="hover:bg-primary/10 hover:text-primary transition-all duration-300"
+                >
+                  <Link to="/">
+                    <Home className="h-4 w-4 mr-2" />
+                    Home
+                  </Link>
+                </Button>
+              </div>
+            </Panel>
 
-              {/* Selection Toolbar — appears when nodes are selected. Held back
+            {/* Selection Toolbar — appears when nodes are selected. Held back
                   during an active rubber-band drag to avoid remounting/animating
                   on every intermediate selection-change event; see
                   isRubberBandSelecting. */}
-              {selectedNodeIds.size > 0 && !showSearch && !isRubberBandSelecting && (
-                <Panel position="top-center">
-                  <BulkOperationsToolbar
-                    selectedNodeIds={selectedNodeIds}
-                    nodes={nodes}
-                    arcs={nodeArcs.arcs}
-                    hasVideoInSelection={nodes.some(
-                      (n: any) =>
-                        selectedNodeIds.has(n.id) && n.data?.videoUrl && n.data.nodeType === 'scene'
-                    )}
-                    selectedClipsCount={selectedClips.length}
-                    canSwapSelected={canSwapSelected}
-                    isSwapping={isSwapping}
-                    onPlaySelected={handlePlaySelected}
-                    onDuplicateSelected={handleDuplicateSelected}
-                    onDeleteSelected={handleDeleteSelected}
-                    onSwapSelected={handleSwapSelected}
-                    onClearSelection={handleClearSelection}
-                    onSelectAll={handleSelectAll}
-                    onInvertSelection={handleInvertSelection}
-                    onToggleCanon={handleToggleCanon}
-                    onAssignToArc={handleAssignSelectedToArc}
-                    onCreateArc={handleCreateArcAndAssign}
-                    onShowAudioToolbar={() => setShowAudioToolbar(true)}
-                    onBuildEpisode={() => setShowEpisodeBuilder(true)}
-                    onScriptToEpisode={() => setShowScriptToEpisode(true)}
-                  />
-                </Panel>
-              )}
+            {selectedNodeIds.size > 0 && !showSearch && !isRubberBandSelecting && (
+              <Panel position="top-center">
+                <BulkOperationsToolbar
+                  selectedNodeIds={selectedNodeIds}
+                  nodes={nodes}
+                  arcs={nodeArcs.arcs}
+                  hasVideoInSelection={nodes.some(
+                    (n: any) =>
+                      selectedNodeIds.has(n.id) && n.data?.videoUrl && n.data.nodeType === 'scene'
+                  )}
+                  selectedClipsCount={selectedClips.length}
+                  onPlaySelected={handlePlaySelected}
+                  onDuplicateSelected={handleDuplicateSelected}
+                  onDeleteSelected={handleDeleteSelected}
+                  onClearSelection={handleClearSelection}
+                  onSelectAll={handleSelectAll}
+                  onInvertSelection={handleInvertSelection}
+                  onToggleCanon={handleToggleCanon}
+                  onAssignToArc={handleAssignSelectedToArc}
+                  onCreateArc={handleCreateArcAndAssign}
+                  onShowAudioToolbar={() => setShowAudioToolbar(true)}
+                  onBuildEpisode={() => setShowEpisodeBuilder(true)}
+                  onScriptToEpisode={() => setShowScriptToEpisode(true)}
+                  onOpenTools={() =>
+                    openSceneTools(nodes.find((n) => selectedNodeIds.has(n.id))?.data.eventId)
+                  }
+                />
+              </Panel>
+            )}
+          </ReactFlow>
 
-              {isLoadingAny && (
-                <Panel
-                  position="bottom-right"
-                  className="bg-background/80 backdrop-blur-sm p-2 rounded-lg border mb-4"
-                >
-                  <div className="flex items-center gap-2 text-sm">
-                    <div className="animate-spin w-4 h-4 border-2 border-primary border-t-transparent rounded-full"></div>
-                    Loading blockchain data...
-                  </div>
-                </Panel>
-              )}
-            </ReactFlow>
+          {/* Node Context Menu (portal) */}
+          <NodeContextMenu
+            state={contextMenu}
+            node={
+              contextMenu.nodeId
+                ? ((nodes.find((n) => n.id === contextMenu.nodeId) as
+                    | Node<TimelineNodeData>
+                    | undefined) ?? null)
+                : null
+            }
+            arcs={nodeArcs.arcs}
+            onClose={() => setContextMenu((c) => ({ ...c, visible: false }))}
+            onEdit={handleEditScene}
+            onOpenTools={openSceneTools}
+            onDuplicate={handleDuplicateSingle}
+            onBranch={(eventId) => handleAddEvent('branch', eventId)}
+            onToggleCanon={handleToggleCanonSingle}
+            onDelete={handleDeleteNode}
+            onAssignToArc={nodeArcs.addNodesToArc}
+            onCreateArc={(name) => nodeArcs.addArc(name)}
+            onPlay={(nodeId) => {
+              const only = new Set([nodeId]);
+              setSelectedNodeIds(only);
+              setNodes((nds: any) => applyNativeSelection(nds, only));
+              setShowSelectionPlayer(true);
+            }}
+          />
+        </div>
+      </div>
 
-            {/* Node Context Menu (portal) */}
-            <NodeContextMenu
-              state={contextMenu}
-              node={
-                contextMenu.nodeId
-                  ? ((nodes.find((n) => n.id === contextMenu.nodeId) as
-                      | Node<TimelineNodeData>
-                      | undefined) ?? null)
-                  : null
-              }
-              arcs={nodeArcs.arcs}
+      {/* Node Outline Panel (left sidebar) */}
+      <NodeOutlinePanel
+        open={showOutlinePanel}
+        onOpenChange={setShowOutlinePanel}
+        nodes={nodes}
+        edges={edges}
+        arcs={nodeArcs.arcs}
+        selectedNodeIds={selectedNodeIds}
+        onNavigateToNode={handleNavigateToNode}
+        onToggleSelect={handleToggleSelect}
+      />
+
+      <VoiceDirectorPanel
+        universeId={id}
+        open={showVoiceDirector}
+        onOpenChange={setShowVoiceDirector}
+      />
+
+      {/* Bottom Panel - Event Creation (Google Veo Flow Style) */}
+      {(() => {
+        // Find previous event's video URL and description - always use the last event or the source node
+        const sourceNode = sourceNodeId
+          ? nodes.find((n) => n.data.eventId === sourceNodeId || n.id === sourceNodeId)
+          : nodes.filter((n: any) => n.data.nodeType === 'scene' && n.data.videoUrl).pop();
+        const previousEventVideoUrl = sourceNode?.data.videoUrl || null;
+
+        // Handle description which might be an object {timestamp, description} or a string
+        const rawDesc = sourceNode?.data.description;
+        const previousEventDescription =
+          rawDesc && typeof rawDesc === 'object' && 'description' in rawDesc
+            ? String((rawDesc as any).description)
+            : rawDesc
+              ? String(rawDesc)
+              : null;
+
+        const previousEventTitle = sourceNode?.data.label || null;
+
+        // Get previous event wiki data if available
+        const previousEventWiki = sourceNode?.data.wiki
+          ? {
+              title: sourceNode.data.wiki.title || previousEventTitle || '',
+              summary: sourceNode.data.wiki.summary || '',
+              plot: sourceNode.data.wiki.plot,
+            }
+          : null;
+
+        return (
+          <FlowCreationPanel
+            showVideoDialog={showVideoDialog}
+            setShowVideoDialog={setShowVideoDialog}
+            videoTitle={videoTitle}
+            setVideoTitle={setVideoTitle}
+            videoDescription={videoDescription}
+            setVideoDescription={setVideoDescription}
+            additionType={additionType}
+            selectedCharacters={selectedCharacters}
+            setSelectedCharacters={setSelectedCharacters}
+            showCharacterSelector={showCharacterSelector}
+            setShowCharacterSelector={setShowCharacterSelector}
+            showCharacterGenerator={showCharacterGenerator}
+            setShowCharacterGenerator={setShowCharacterGenerator}
+            charactersData={charactersData}
+            isLoadingCharacters={isLoadingCharacters}
+            characterName={characterName}
+            setCharacterName={setCharacterName}
+            characterDescription={characterDescription}
+            setCharacterDescription={setCharacterDescription}
+            characterStyle={characterStyle}
+            setCharacterStyle={setCharacterStyle}
+            isGeneratingCharacter={isGeneratingCharacter}
+            generatedCharacter={generatedCharacter}
+            setGeneratedCharacter={setGeneratedCharacter}
+            generateCharacterMutation={generateCharacterMutation}
+            analyzeCharacterMutation={analyzeCharacterMutation}
+            saveCharacterMutation={saveCharacterMutation}
+            generatedImageUrl={generatedImageUrl}
+            isGeneratingImage={isGeneratingImage}
+            imageFormat={imageFormat}
+            setImageFormat={(format: string) =>
+              setImageFormat(
+                format as 'landscape_16_9' | 'portrait_16_9' | 'landscape_4_3' | 'portrait_4_3'
+              )
+            }
+            handleGenerateEventImage={handleGenerateEventImage}
+            selectedImageModel={selectedImageModel}
+            setSelectedImageModel={setSelectedImageModel}
+            showVideoStep={showVideoStep}
+            setShowVideoStep={setShowVideoStep}
+            uploadedUrl={uploadedUrl}
+            setUploadedUrl={setUploadedUrl}
+            isUploading={isUploading}
+            uploadToStorage={uploadToStorage}
+            generatedVideoUrl={generatedVideoUrl}
+            setGeneratedVideoUrl={setGeneratedVideoUrl}
+            setGeneratedImageUrl={setGeneratedImageUrl}
+            isGeneratingVideo={isGeneratingVideo}
+            videoPrompt={videoPrompt}
+            setVideoPrompt={setVideoPrompt}
+            videoRatio={videoRatio}
+            setVideoRatio={setVideoRatio}
+            selectedVideoModel={selectedVideoModel}
+            setSelectedVideoModel={setSelectedVideoModel}
+            selectedVideoDuration={selectedVideoDuration}
+            setSelectedVideoDuration={setSelectedVideoDuration}
+            negativePrompt={negativePrompt}
+            setNegativePrompt={setNegativePrompt}
+            handleGenerateVideo={handleGenerateVideo}
+            isSavingScene={isSavingScene}
+            sceneSaved={sceneSaved}
+            handleSaveScene={saveScene}
+            handleCreateEvent={handleCreateEvent}
+            previousEventVideoUrl={previousEventVideoUrl}
+            previousEventDescription={previousEventDescription}
+            previousEventTitle={previousEventTitle}
+            previousEventWiki={previousEventWiki}
+            statusMessage={statusMessage}
+            setStatusMessage={setStatusMessage}
+            selectedImageCharacters={selectedImageCharacters}
+            setSelectedImageCharacters={setSelectedImageCharacters}
+            handleGenerateCharacterFrame={handleGenerateCharacterFrame}
+            refetchCharacters={refetchCharacters}
+          />
+        );
+      })()}
+
+      {/* Generations Panel */}
+      <GenerationsPanel
+        universeId={id}
+        isOpen={showGenerationsPanel}
+        onClose={() => setShowGenerationsPanel(false)}
+        onSelectGeneration={handleSelectGeneration}
+      />
+
+      {/* Music Studio Panel */}
+      {showMusicStudio && (
+        <div className="w-[360px] border-l border-border bg-background overflow-y-auto flex flex-col shrink-0">
+          <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+            <span className="text-sm font-medium flex items-center gap-2">
+              <Music className="h-4 w-4 text-violet-500" />
+              Music Studio
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 w-7 p-0"
+              onClick={() => setShowMusicStudio(false)}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <div className="p-3">
+            <MusicGenerationPanel
               universeId={id}
-              chainId={chainId}
-              isOnChain={isOnChain === true}
-              swapMarkNodeId={swapMarkNodeId}
-              swapMarkLabel={swapMarkLabel}
-              isSwapping={isSwapping}
-              onClose={() => setContextMenu((c) => ({ ...c, visible: false }))}
-              onEdit={handleEditScene}
-              onDuplicate={handleDuplicateSingle}
-              onBranch={(eventId) => handleAddEvent('branch', eventId)}
-              onToggleCanon={handleToggleCanonSingle}
-              onDelete={handleDeleteNode}
-              onAssignToArc={nodeArcs.addNodesToArc}
-              onCreateArc={(name) => nodeArcs.addArc(name)}
-              onPlay={(nodeId) => {
-                const only = new Set([nodeId]);
-                setSelectedNodeIds(only);
-                setNodes((nds: any) => applyNativeSelection(nds, only));
-                setShowSelectionPlayer(true);
+              onGenerated={() => {
+                // Could refresh media or show a toast
               }}
-              onMarkForSwap={handleMarkForSwap}
-              onSwapWithMarked={handleSwapWithMarked}
-              onClearSwapMark={handleClearSwapMark}
             />
           </div>
         </div>
+      )}
 
-        {/* Node Outline Panel (left sidebar) */}
-        <NodeOutlinePanel
-          open={showOutlinePanel}
-          onOpenChange={setShowOutlinePanel}
-          nodes={nodes}
-          edges={edges}
-          arcs={nodeArcs.arcs}
-          selectedNodeIds={selectedNodeIds}
-          onNavigateToNode={handleNavigateToNode}
-          onToggleSelect={handleToggleSelect}
-        />
-
-        <VoiceDirectorPanel
-          universeId={id}
-          open={showVoiceDirector}
-          onOpenChange={setShowVoiceDirector}
-        />
-
-        {/* Bottom Panel - Event Creation (Google Veo Flow Style) */}
-        {(() => {
-          // Find previous event's video URL and description - always use the last event or the source node
-          const sourceNode = sourceNodeId
-            ? nodes.find((n) => n.data.eventId === sourceNodeId || n.id === sourceNodeId)
-            : nodes.filter((n: any) => n.data.nodeType === 'scene' && n.data.videoUrl).pop();
-          const previousEventVideoUrl = sourceNode?.data.videoUrl || null;
-
-          // Handle description which might be an object {timestamp, description} or a string
-          const rawDesc = sourceNode?.data.description;
-          const previousEventDescription =
-            rawDesc && typeof rawDesc === 'object' && 'description' in rawDesc
-              ? String((rawDesc as any).description)
-              : rawDesc
-                ? String(rawDesc)
-                : null;
-
-          const previousEventTitle = sourceNode?.data.label || null;
-
-          // Get previous event wiki data if available
-          const previousEventWiki = sourceNode?.data.wiki
-            ? {
-                title: sourceNode.data.wiki.title || previousEventTitle || '',
-                summary: sourceNode.data.wiki.summary || '',
-                plot: sourceNode.data.wiki.plot,
-              }
-            : null;
-
-          return (
-            <FlowCreationPanel
-              showVideoDialog={showVideoDialog}
-              setShowVideoDialog={setShowVideoDialog}
-              videoTitle={videoTitle}
-              setVideoTitle={setVideoTitle}
-              videoDescription={videoDescription}
-              setVideoDescription={setVideoDescription}
-              additionType={additionType}
-              selectedCharacters={selectedCharacters}
-              setSelectedCharacters={setSelectedCharacters}
-              showCharacterSelector={showCharacterSelector}
-              setShowCharacterSelector={setShowCharacterSelector}
-              showCharacterGenerator={showCharacterGenerator}
-              setShowCharacterGenerator={setShowCharacterGenerator}
-              charactersData={charactersData}
-              isLoadingCharacters={isLoadingCharacters}
-              characterName={characterName}
-              setCharacterName={setCharacterName}
-              characterDescription={characterDescription}
-              setCharacterDescription={setCharacterDescription}
-              characterStyle={characterStyle}
-              setCharacterStyle={setCharacterStyle}
-              isGeneratingCharacter={isGeneratingCharacter}
-              generatedCharacter={generatedCharacter}
-              setGeneratedCharacter={setGeneratedCharacter}
-              generateCharacterMutation={generateCharacterMutation}
-              analyzeCharacterMutation={analyzeCharacterMutation}
-              saveCharacterMutation={saveCharacterMutation}
-              generatedImageUrl={generatedImageUrl}
-              isGeneratingImage={isGeneratingImage}
-              imageFormat={imageFormat}
-              setImageFormat={(format: string) =>
-                setImageFormat(
-                  format as 'landscape_16_9' | 'portrait_16_9' | 'landscape_4_3' | 'portrait_4_3'
-                )
-              }
-              handleGenerateEventImage={handleGenerateEventImage}
-              selectedImageModel={selectedImageModel}
-              setSelectedImageModel={setSelectedImageModel}
-              showVideoStep={showVideoStep}
-              setShowVideoStep={setShowVideoStep}
-              uploadedUrl={uploadedUrl}
-              setUploadedUrl={setUploadedUrl}
-              isUploading={isUploading}
-              uploadToStorage={uploadToStorage}
-              generatedVideoUrl={generatedVideoUrl}
-              setGeneratedVideoUrl={setGeneratedVideoUrl}
-              setGeneratedImageUrl={setGeneratedImageUrl}
-              isGeneratingVideo={isGeneratingVideo}
-              videoPrompt={videoPrompt}
-              setVideoPrompt={setVideoPrompt}
-              videoRatio={videoRatio}
-              setVideoRatio={setVideoRatio}
-              selectedVideoModel={selectedVideoModel}
-              setSelectedVideoModel={setSelectedVideoModel}
-              selectedVideoDuration={selectedVideoDuration}
-              setSelectedVideoDuration={setSelectedVideoDuration}
-              negativePrompt={negativePrompt}
-              setNegativePrompt={setNegativePrompt}
-              handleGenerateVideo={handleGenerateVideo}
-              isSavingToContract={isSavingToContract}
-              contractSaved={contractSaved}
-              isSavingToFilecoin={isSavingToStorage}
-              filecoinSaved={storageSaved}
-              pieceCid={storageKey}
-              handleSaveToContract={handleSaveToContract}
-              handleCreateEvent={handleCreateEvent}
-              previousEventVideoUrl={previousEventVideoUrl}
-              previousEventDescription={previousEventDescription}
-              previousEventTitle={previousEventTitle}
-              previousEventWiki={previousEventWiki}
-              statusMessage={statusMessage}
-              setStatusMessage={setStatusMessage}
-              selectedImageCharacters={selectedImageCharacters}
-              setSelectedImageCharacters={setSelectedImageCharacters}
-              handleGenerateCharacterFrame={handleGenerateCharacterFrame}
-              refetchCharacters={refetchCharacters}
-            />
-          );
-        })()}
-
-        {/* Generations Panel */}
-        <GenerationsPanel
-          universeId={id}
-          isOpen={showGenerationsPanel}
-          onClose={() => setShowGenerationsPanel(false)}
-          onSelectGeneration={handleSelectGeneration}
-        />
-
-        {/* Music Studio Panel */}
-        {showMusicStudio && (
-          <div className="w-[360px] border-l border-border bg-background overflow-y-auto flex flex-col shrink-0">
+      {/* Scene Controls Panel — appears when a scene node is selected */}
+      {selectedNode &&
+        selectedNode.data.nodeType === 'scene' &&
+        !showCreatorsRoom &&
+        !showCastManager &&
+        !toolsEventId && (
+          <div className="w-[320px] border-l border-border bg-background overflow-hidden flex flex-col shrink-0">
+            {/* Identity row */}
             <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-              <span className="text-sm font-medium flex items-center gap-2">
-                <Music className="h-4 w-4 text-violet-500" />
-                Music Studio
+              <span className="text-sm font-medium text-foreground truncate">
+                {selectedNode.data.displayName || `Event ${selectedNode.data.eventId}`}
               </span>
+              <div className="flex items-center gap-1 shrink-0">
+                <Button
+                  size="sm"
+                  variant="default"
+                  onClick={handleSaveSceneControls}
+                  disabled={isSavingControls}
+                  className="h-6 text-xs px-2"
+                >
+                  {isSavingControls ? 'Saving...' : 'Save'}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedNode(null)}
+                  className="text-zinc-500 hover:text-foreground h-6 w-6 p-0"
+                  title="Close"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+            {/* Action toolbar */}
+            <div className="flex items-center gap-1 px-2 py-1.5 border-b border-border bg-card/60">
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 w-7 p-0"
-                onClick={() => setShowMusicStudio(false)}
+                onClick={() => handleEditScene(selectedNode.data.eventId || '')}
+                className="h-7 px-2 text-xs text-zinc-300 hover:text-foreground gap-1.5"
+                title="Change or trim the video"
               >
-                <X className="h-4 w-4" />
+                <Pencil className="h-3.5 w-3.5" />
+                Edit video
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => handleRegenerateScene(selectedNode.data.eventId || '')}
+                disabled={!!regeneratingEventId}
+                className="h-7 px-2 text-xs text-zinc-300 hover:text-foreground gap-1.5"
+                title="Regenerate this scene's video"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${
+                    regeneratingEventId === selectedNode.data.eventId ? 'animate-spin' : ''
+                  }`}
+                />
+                Regenerate
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => openSceneTools(selectedNode.data.eventId)}
+                className="h-7 px-2 text-xs text-foreground/80 hover:text-foreground gap-1.5"
+                title="Restyle, extend, dub, relight and more (T)"
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                AI tools
+              </Button>
+              <div className="flex-1" />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => openSelectedNodeEventPage(selectedNode)}
+                className="h-7 w-7 p-0 text-zinc-400 hover:text-foreground"
+                title="Open full event page"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => handleDeleteNode(selectedNode.data.eventId || '')}
+                className="h-7 w-7 p-0 text-red-400/80 hover:text-red-400 hover:bg-red-500/10"
+                title="Delete this node"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </div>
-            <div className="p-3">
-              <MusicGenerationPanel
-                universeId={id}
-                onGenerated={() => {
-                  // Could refresh media or show a toast
-                }}
-              />
+            <div className="flex-1 overflow-y-auto p-3">
+              {/* Motion Brush overlay */}
+              {showMotionBrush && selectedNode.data.videoUrl ? (
+                <MotionBrush
+                  imageUrl={selectedNode.data.videoUrl}
+                  onSave={handleMotionBrushSave}
+                  onCancel={() => setShowMotionBrush(false)}
+                />
+              ) : (
+                <SceneControlsPanel
+                  nodeId={selectedNode.data.eventId || ''}
+                  universeId={id}
+                  controls={selectedNodeControls}
+                  onChange={setSelectedNodeControls}
+                  castMembers={
+                    castMembersData?.map((m: any) => ({
+                      id: m.id,
+                      name: m.name,
+                      referenceImageUrls: m.referenceImageUrls,
+                    })) || []
+                  }
+                  onOpenCastManager={() => setShowCastManager(true)}
+                  onOpenMotionBrush={() => setShowMotionBrush(true)}
+                  siblingNodes={nodes
+                    .filter((n: any) => n.data.nodeType === 'scene' && n.data.eventId)
+                    .map((n: any) => ({
+                      id: n.data.eventId,
+                      label: n.data.displayName || n.data.eventId,
+                      videoUrl: n.data.videoUrl,
+                    }))}
+                />
+              )}
             </div>
           </div>
         )}
 
-        {/* Governance Sidebar */}
-        <GovernanceSidebar
-          isOpen={showGovernanceSidebar}
-          onClose={() => setShowGovernanceSidebar(false)}
-          finalUniverse={finalUniverse}
-          nodes={nodes}
-          onRefresh={handleRefreshTimeline}
-        />
-
-        {/* Scene Controls Panel — appears when a scene node is selected */}
-        {selectedNode &&
-          selectedNode.data.nodeType === 'scene' &&
-          !showGovernanceSidebar &&
-          !showCreatorsRoom &&
-          !showCastManager && (
-            <div className="w-[320px] border-l border-border bg-background overflow-hidden flex flex-col shrink-0">
-              {/* Identity row */}
-              <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-                <span className="text-sm font-medium text-foreground truncate">
-                  {selectedNode.data.displayName || `Event ${selectedNode.data.eventId}`}
-                </span>
-                <div className="flex items-center gap-1 shrink-0">
-                  <Button
-                    size="sm"
-                    variant="default"
-                    onClick={handleSaveSceneControls}
-                    disabled={isSavingControls}
-                    className="h-6 text-xs px-2"
-                  >
-                    {isSavingControls ? 'Saving...' : 'Save'}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedNode(null)}
-                    className="text-zinc-500 hover:text-foreground h-6 w-6 p-0"
-                    title="Close"
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-              {/* Action toolbar */}
-              <div className="flex items-center gap-1 px-2 py-1.5 border-b border-border bg-card/60">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleEditScene(selectedNode.data.eventId || '')}
-                  className="h-7 px-2 text-xs text-zinc-300 hover:text-foreground gap-1.5"
-                  title="Change or trim the video"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Edit video
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleRegenerateScene(selectedNode.data.eventId || '')}
-                  disabled={!!regeneratingEventId}
-                  className="h-7 px-2 text-xs text-zinc-300 hover:text-foreground gap-1.5"
-                  title="Regenerate this scene's video"
-                >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 ${
-                      regeneratingEventId === selectedNode.data.eventId ? 'animate-spin' : ''
-                    }`}
-                  />
-                  Regenerate
-                </Button>
-                <div className="flex-1" />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => openSelectedNodeEventPage(selectedNode)}
-                  className="h-7 w-7 p-0 text-zinc-400 hover:text-foreground"
-                  title="Open full event page"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleDeleteNode(selectedNode.data.eventId || '')}
-                  className="h-7 w-7 p-0 text-red-400/80 hover:text-red-400 hover:bg-red-500/10"
-                  title="Delete this node"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-              <div className="flex-1 overflow-y-auto p-3">
-                {/* Motion Brush overlay */}
-                {showMotionBrush && selectedNode.data.videoUrl ? (
-                  <MotionBrush
-                    imageUrl={selectedNode.data.videoUrl}
-                    onSave={handleMotionBrushSave}
-                    onCancel={() => setShowMotionBrush(false)}
-                  />
-                ) : (
-                  <SceneControlsPanel
-                    nodeId={selectedNode.data.eventId || ''}
-                    universeId={id}
-                    controls={selectedNodeControls}
-                    onChange={setSelectedNodeControls}
-                    castMembers={
-                      castMembersData?.map((m: any) => ({
-                        id: m.id,
-                        name: m.name,
-                        referenceImageUrls: m.referenceImageUrls,
-                      })) || []
-                    }
-                    onOpenCastManager={() => setShowCastManager(true)}
-                    onOpenMotionBrush={() => setShowMotionBrush(true)}
-                    siblingNodes={nodes
-                      .filter((n: any) => n.data.nodeType === 'scene' && n.data.eventId)
-                      .map((n: any) => ({
-                        id: n.data.eventId,
-                        label: n.data.displayName || n.data.eventId,
-                        videoUrl: n.data.videoUrl,
-                      }))}
-                  />
-                )}
-              </div>
-            </div>
-          )}
-
-        {/* Cast Manager Sidebar (Feature 3) */}
-        <CastManager
+      {/* AI tools — finishing tools for one scene */}
+      {showSceneTools && (
+        <SceneToolsPanel
+          key={toolsEventId}
           universeId={id}
-          isOpen={showCastManager}
-          onClose={() => setShowCastManager(false)}
+          eventId={toolsEventId}
+          title={toolsNode ? nodeDisplayTitle(toolsNode) : `Event ${toolsEventId}`}
+          videoUrl={toolsNode?.data.videoUrl ?? null}
+          sceneImageUrl={getStoredEvents()[toolsEventId]?.imageUrl ?? null}
+          results={toolResults.filter((r) => r.eventId === toolsEventId)}
+          generationEnabled={generationEnabled}
+          dub={dub}
+          onResult={handleToolResult}
+          onReplaceVideo={handleToolReplaceVideo}
+          onAddAsNextScene={handleToolAddAsNextScene}
+          onDismissResult={dismissToolResult}
+          onClose={() => setToolsEventId(null)}
         />
+      )}
 
-        {/* Creator's Room Sidebar */}
-        {showCreatorsRoom && (
-          <div className="w-[400px] border-l border-border bg-background overflow-hidden flex flex-col shrink-0">
-            <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-              <span className="text-sm text-muted-foreground">Private Section</span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowCreatorsRoom(false)}
-                className="text-zinc-500 hover:text-foreground h-6 w-6 p-0"
-              >
-                x
-              </Button>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              <PrivateSection universeId={id} />
-            </div>
+      {/* Cast Manager Sidebar (Feature 3) */}
+      <CastManager
+        universeId={id}
+        isOpen={showCastManager}
+        onClose={() => setShowCastManager(false)}
+      />
+
+      {/* Creator's Room Sidebar */}
+      {showCreatorsRoom && (
+        <div className="w-[400px] border-l border-border bg-background overflow-hidden flex flex-col shrink-0">
+          <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+            <span className="text-sm text-muted-foreground">Private Section</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowCreatorsRoom(false)}
+              className="text-zinc-500 hover:text-foreground h-6 w-6 p-0"
+            >
+              x
+            </Button>
           </div>
-        )}
-      </TokenGateGuard>
+          <div className="flex-1 overflow-y-auto">
+            <PrivateSection universeId={id} />
+          </div>
+        </div>
+      )}
 
       {/* Edit Video Dialog */}
       <Dialog open={editVideoDialogOpen} onOpenChange={setEditVideoDialogOpen}>
@@ -4923,6 +5230,12 @@ function UniverseTimelineEditorInner() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <CommandPalette
+        open={showCommandPalette}
+        onOpenChange={setShowCommandPalette}
+        commands={showCommandPalette ? buildCommands() : []}
+      />
 
       {/* Selection Playlist Player */}
       {showSelectionPlayer && selectionVideos.length > 0 && (

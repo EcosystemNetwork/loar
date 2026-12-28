@@ -72,29 +72,16 @@ If `MODERATION_BLOCKED` fires on these, do not surface the block in a way that t
 
 ### Adult / mature content
 
-LOAR testnet does not currently support adult content generation. Treat explicit sexual, extreme gore, and shock content as blocked regardless of whether the moderation filter catches it. Refuse.
+LOAR does not currently support adult content generation. Treat explicit sexual, extreme gore, and shock content as blocked regardless of whether the moderation filter catches it. Refuse.
 
 ---
 
-## NFT minting and listing
-
-Minting converts content into a durable on-chain artifact with an immutable hash. This is a one-way action.
-
-### Before calling `loar_mint_content_nft`
-
-Confirm all four in the same conversation turn:
-
-1. User explicitly said "mint it" (or equivalent).
-2. Classification is set (default `"fan"`; do not escalate without explicit ownership claim).
-3. Mint price, max supply, royalty are either user-stated or user-approved defaults.
-4. User understands the on-chain hash cannot be deleted (the metadata can be unpinned; the hash stays).
-
-Per the moderation PRD ([`docs/prd-moderation-rights-ops.md`](../../docs/prd-moderation-rights-ops.md)), a takedown can hide content from platform surfaces but cannot remove on-chain state. This is a disclosure the user must have seen.
+## Listing
 
 ### Before calling `loar_create_listing`
 
 - User stated price and currency.
-- Product type matches the content (don't list an image as `EPISODE_NFT`).
+- Product type matches the content (don't list an image as an episode).
 - Classification is not `fan` for any commercial listing — `fan` lane cannot be monetized.
 - `publishImmediately` defaults to `false` unless the user said "publish it now".
 
@@ -102,25 +89,12 @@ Per the moderation PRD ([`docs/prd-moderation-rights-ops.md`](../../docs/prd-mod
 
 ## Canon submission
 
-`loar_submit_to_canon` proposes content for inclusion in a universe's token-weighted canon vote. It costs a submission fee and locks up the proposal.
+`loar_submit_to_canon` proposes content for inclusion in a universe's canon vote, where the owner and team have one vote each. It is free.
 
 ### Before calling
 
 - User owns the content being submitted, or it's fan-classified and the universe allows fan canon (check with the universe's rules — if uncertain, ask).
-- User approved the submission fee.
 - Title and description are complete — never submit with placeholder text.
-
----
-
-## Collab proposals
-
-`loar_propose_collab` commits revenue share percentages. Never propose with auto-generated splits. The user must state:
-
-- Revenue share basis points (must sum correctly on both sides).
-- Duration in days.
-- Title and description.
-
-Defaults are a trap here — ask every time.
 
 ---
 

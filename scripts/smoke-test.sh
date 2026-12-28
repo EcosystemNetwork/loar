@@ -4,7 +4,6 @@
 # Usage:
 #   ./scripts/smoke-test.sh                            # defaults (localhost)
 #   SERVER_URL=https://api.loar.fun ./scripts/smoke-test.sh
-#   INDEXER_URL=https://idx.loar.fun ./scripts/smoke-test.sh
 #
 # Exit codes:
 #   0 — all tests passed
@@ -13,7 +12,6 @@
 set -euo pipefail
 
 SERVER_URL="${SERVER_URL:-http://localhost}"
-INDEXER_URL="${INDEXER_URL:-http://localhost:42069}"
 PASS=0
 FAIL=0
 
@@ -33,7 +31,6 @@ fail() { FAIL=$((FAIL + 1)); printf "${RED}  ✗${NC} %s\n" "$1"; }
 echo ""
 printf "${BOLD}LOAR Smoke Tests${NC}\n"
 echo "  Server  : $SERVER_URL"
-echo "  Indexer : $INDEXER_URL"
 echo ""
 
 # ── Server ────────────────────────────────────────────────────────────────────
@@ -112,18 +109,7 @@ else
   pass "tRPC credits.grant → HTTP $HTTP (protected)"
 fi
 
-# 8. Stripe availability check (informational — not a blocker)
-RESP=$(curl -sf --max-time 10 \
-  "$SERVER_URL/trpc/stripe.isAvailable" 2>/dev/null) || RESP=""
-if echo "$RESP" | grep -q '"available":true'; then
-  pass "Stripe → configured and available"
-elif echo "$RESP" | grep -q '"available":false'; then
-  pass "Stripe → not configured (card payments disabled — expected if no STRIPE_SECRET_KEY)"
-else
-  fail "Stripe → isAvailable endpoint unreachable"
-fi
-
-# 9. Treasury pool balance endpoint (public)
+# 8. Treasury pool balance endpoint (public)
 RESP=$(curl -sf --max-time 10 \
   "$SERVER_URL/trpc/universeTreasury.getPoolBalance?input=%7B%22universeId%22%3A%22test%22%7D" \
   2>/dev/null) || RESP=""
@@ -154,28 +140,6 @@ elif echo "$HEALTH" | grep -q '"queue"'; then
   fail "BullMQ queue → degraded or not initialized"
 else
   pass "BullMQ queue → not reported (may not be initialized yet)"
-fi
-
-# ── Indexer ───────────────────────────────────────────────────────────────────
-
-# 4. Indexer health endpoint must report healthy (DB reachable)
-RESP=$(curl -sf --max-time 20 "$INDEXER_URL/health" 2>/dev/null) || RESP=""
-if echo "$RESP" | grep -q '"status":"healthy"'; then
-  pass "indexer /health → healthy"
-elif echo "$RESP" | grep -q '"status":"degraded"'; then
-  fail "indexer /health → degraded (DB unreachable — Ponder may still be syncing)"
-else
-  fail "indexer /health → unreachable or unexpected response (start period is 30s)"
-fi
-
-# 5. Indexer REST API must respond to a parameterised request
-HTTP=$(curl -s --max-time 20 -o /dev/null -w "%{http_code}" \
-  "$INDEXER_URL/creator/0x0000000000000000000000000000000000000000/summary" \
-  2>/dev/null) || HTTP="000"
-if [ "$HTTP" = "200" ]; then
-  pass "indexer REST /creator/:address/summary → 200 OK"
-else
-  fail "indexer REST /creator/:address/summary → HTTP $HTTP (expected 200)"
 fi
 
 # ── Summary ───────────────────────────────────────────────────────────────────

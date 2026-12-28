@@ -37,7 +37,7 @@ const { store, db, OWNER, STRANGER, ADMIN } = vi.hoisted(() => {
   return { store, db, OWNER, STRANGER, ADMIN };
 });
 vi.mock('../lib/firebase', () => ({ db, firebaseAvailable: true }));
-vi.unmock('../lib/safe-admin');
+vi.unmock('../lib/universe-admin');
 
 import { appRouter } from '../routers/index';
 import { getPublicFeatured } from '../services/platformConfig';

@@ -143,7 +143,7 @@ export async function detectAbuseOnce(
     flagged.push(ref.id);
 
     void sendSlackAlert({
-      title: `Abuse detector: wallet flagged`,
+      title: `Abuse detector: account flagged`,
       body:
         `\`${uid}\` ran ${count} generations in 24h ` +
         `(threshold ${config.dailyThreshold}, ${credits} credits burned).\n` +

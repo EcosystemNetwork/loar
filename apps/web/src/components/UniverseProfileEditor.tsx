@@ -4,12 +4,9 @@
  * flipping the public/private flag.
  *
  * Server-side authorization is enforced by `universes.updateMetadata` and
- * `universes.setPrivate` (creator or current Safe multi-sig signer). This
+ * `universes.setPrivate` (the universe's owner). This
  * component is just a UI surface — it never assumes its caller is allowed
  * to save; the server will reject unauthorized writes.
- *
- * Privacy toggle is hidden for monetized (launchpad) universes — those are
- * always public from mint, and the server rejects flipping them private.
  */
 
 import { useEffect, useState } from 'react';
@@ -27,7 +24,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 import { DirectUpload } from '@/components/DirectUpload';
 import { trpcClient } from '@/utils/trpc';
 import { SmartImage } from '@/components/SmartImage';
@@ -51,10 +47,6 @@ interface Props {
 export function UniverseProfileEditor({ open, onOpenChange, universe }: Props) {
   const queryClient = useQueryClient();
   const universeId = universe.id;
-  const isMonetized = (universe.universeType ?? 'monetized') === 'monetized';
-  // Launchpad universes may launch privately, but once public they stay public
-  // (server enforces this in universes.setPrivate).
-  const visibilityLocked = isMonetized && !universe.isPrivate;
 
   const [name, setName] = useState(universe.name ?? '');
   const [description, setDescription] = useState(universe.description ?? '');
@@ -117,7 +109,7 @@ export function UniverseProfileEditor({ open, onOpenChange, universe }: Props) {
         metadataSaved = true;
       }
 
-      if (!visibilityLocked && isPrivate !== Boolean(universe.isPrivate)) {
+      if (isPrivate !== Boolean(universe.isPrivate)) {
         try {
           await trpcClient.universes.setPrivate.mutate({ universeId, isPrivate });
         } catch (err) {
@@ -267,30 +259,20 @@ export function UniverseProfileEditor({ open, onOpenChange, universe }: Props) {
                   {isPrivate ? 'Private' : 'Public'}
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  {visibilityLocked
-                    ? 'Launchpad universes stay public once launched — the on-chain token is tradable.'
-                    : isPrivate
-                      ? 'Hidden from public listings. Only you can see this universe.'
-                      : isMonetized
-                        ? 'Listed everywhere. For a launchpad universe this is permanent once saved.'
-                        : 'Listed everywhere. Anyone can find and watch.'}
+                  {isPrivate
+                    ? 'Hidden from public listings. Only you can see this universe.'
+                    : 'Listed everywhere. Anyone can find and watch.'}
                 </p>
               </div>
               <Button
                 type="button"
                 variant={isPrivate ? 'outline' : 'default'}
                 size="sm"
-                disabled={visibilityLocked}
                 onClick={() => setIsPrivate((v) => !v)}
               >
                 {isPrivate ? 'Make public' : 'Make private'}
               </Button>
             </div>
-            {visibilityLocked && (
-              <Badge variant="outline" className="text-[10px]">
-                Launchpad — visibility locked public
-              </Badge>
-            )}
           </div>
         </div>
 

@@ -9,7 +9,12 @@ import {
   routeModel,
 } from '../../services/video-models';
 import type { VideoModelConfig } from '../../services/video-models/types';
+import { priceForDuration } from '../../services/video-models/duration-pricing';
 import { isKnownProvider } from '../../services/provider-keys';
+import { poolProviderFor } from '../../services/credits';
+import { clampMinCreditsPerGen } from '../../lib/generation-credits';
+import type { UniverseGenRules } from '../../services/universe-gen-rules';
+import type { ShotCheck, Take } from './shot-check';
 
 const QUALITY_ORDER = ['draft', 'standard', 'premium'];
 
@@ -24,6 +29,13 @@ export interface ClipResult {
   retryAttempt?: number;
   retryStatus?: 'retrying' | 'backing_off' | 'awaiting_intervention' | 'skipped' | null;
   retryAt?: string;
+  /** Set when the showrunner checks this scene's shot. */
+  shotCheck?: ShotCheck | null;
+  /**
+   * Finished and paid for, but the scene isn't settled yet. Reused after a
+   * restart or a retry so the same clip is never charged twice.
+   */
+  take?: Take | null;
 }
 
 /**
@@ -71,6 +83,8 @@ export interface SceneModelLimits {
   providersWithKey: ReadonlySet<string>;
   /** The universe's model rules. */
   isAllowed?: (modelId: string) => boolean;
+  /** The caller agreed to pay in credits where they have no key. */
+  payWithCredits?: boolean;
 }
 
 /** Whether dispatch needs the caller's own key. MiniMax runs on the platform's. */
@@ -79,16 +93,37 @@ export function needsUserKey(provider: string): boolean {
 }
 
 /**
+ * Whether a clip from this model can be paid for in credits (credits on, and
+ * LOAR holds the provider's key). Only models with a per-second price qualify:
+ * the others list one flat price, which can be below cost for a long clip.
+ */
+export function payableInCredits(model: VideoModelConfig): boolean {
+  return Boolean(model.pricedDurationSec) && poolProviderFor(model.provider) !== null;
+}
+
+/** Credits for one clip, with the universe's own (raise-only) pricing applied. */
+export function sceneCredits(
+  model: VideoModelConfig,
+  durationSec: number,
+  rules: UniverseGenRules | null
+): number {
+  let credits = priceForDuration(model, durationSec).creditCost;
+  if (rules?.creditMultiplier > 1) credits = Math.ceil(credits * rules!.creditMultiplier);
+  return Math.max(credits, clampMinCreditsPerGen(rules?.minCreditsPerGen));
+}
+
+/**
  * Model for one scene, or undefined if the universe allows none that fits.
  *
  * Auto routing depends on whether the scene has an image to start from, since
  * many text-to-video models ignore one. It takes the router's best allowed pick
  * that the caller has a key for, then any other model that fits the request.
+ * Models paid in credits come after those, so a caller's own key always wins.
  */
 export function pickSceneModel(
   opts: SceneModelOptions,
   hasImage: boolean,
-  { providersWithKey, isAllowed = () => true }: SceneModelLimits
+  { providersWithKey, isAllowed = () => true, payWithCredits = false }: SceneModelLimits
 ): VideoModelConfig | undefined {
   if (opts.routingMode === 'manual' && opts.selectedModelId) {
     const model = getModelById(opts.selectedModelId);
@@ -130,6 +165,7 @@ export function pickSceneModel(
   const candidates = [...routed, ...rest].filter((m) => isAllowed(m.id));
   return (
     candidates.find((m) => !needsUserKey(m.provider) || providersWithKey.has(m.provider)) ??
+    (payWithCredits ? candidates.find(payableInCredits) : undefined) ??
     candidates[0]
   );
 }

@@ -12,7 +12,7 @@ vi.mock('../lib/firebase', async () => {
   return mod;
 });
 // setup.ts stubs this module; the ownership rule is what is under test here.
-vi.unmock('../lib/safe-admin');
+vi.unmock('../lib/universe-admin');
 
 import { createPublicCaller } from './helpers';
 import { getPublicFeatured } from '../services/platformConfig';

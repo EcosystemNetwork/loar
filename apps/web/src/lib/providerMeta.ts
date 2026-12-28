@@ -27,6 +27,7 @@ export type Provider =
   | 'pollo'
   | 'assemblyai'
   | 'deepgram'
+  | 'cartesia'
   | 'groq';
 
 export type ProviderCategory = 'media' | 'llm' | 'voice' | '3d' | 'transcription';
@@ -139,6 +140,15 @@ export const PROVIDER_META: Record<Provider, ProviderMeta> = {
     placeholder: 'Paste your AssemblyAI API key…',
     lockedNote: 'Add a key to unlock AssemblyAI transcription models.',
   },
+  cartesia: {
+    category: 'voice',
+    label: 'Cartesia',
+    blurb:
+      'Powers Sonic 3.6 text-to-speech in 44 languages, including voices you cloned in your own Cartesia account.',
+    docsUrl: 'https://play.cartesia.ai/keys',
+    placeholder: 'Paste your Cartesia API key (sk_car_…)…',
+    lockedNote: 'Add a key to unlock Cartesia voices.',
+  },
   deepgram: {
     category: 'transcription',
     label: 'Deepgram',
@@ -229,10 +239,12 @@ export interface KeySummary {
  * no meta for are ignored so the counts always add up to `total`.
  */
 export function summarizeKeys(
-  keys: readonly ({ provider: string } & StoredKeyState)[] | null | undefined
+  keys: readonly ({ provider: string } & StoredKeyState)[] | null | undefined,
+  /** Providers left out of the list, so the counts match what's shown. */
+  hidden: readonly Provider[] = []
 ): KeySummary {
   const summary: KeySummary = {
-    total: Object.keys(PROVIDER_META).length,
+    total: Object.keys(PROVIDER_META).length - hidden.length,
     active: 0,
     disabled: 0,
     rejected: 0,

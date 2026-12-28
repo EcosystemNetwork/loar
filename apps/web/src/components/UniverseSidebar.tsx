@@ -2,33 +2,28 @@
  * Universe Sidebar
  *
  * Collapsible left sidebar on the timeline editor page. Shows universe metadata,
- * on-chain contract addresses, event/leaf counts, and action buttons for creating
- * events, refreshing the timeline, and opening governance. Can be pinned open or
+ * event counts, and action buttons for creating events and refreshing the timeline. Can be pinned open or
  * collapsed on desktop; slides in on mobile.
  */
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import {
   ArrowLeft,
   Plus,
   RefreshCw,
-  Users,
-  Activity,
-  ExternalLink,
-  Copy,
-  CheckCircle,
   Loader2,
   ArrowRight,
   Sparkles,
   PanelLeftOpen,
   PanelLeftClose,
   X,
-  Target,
   Vault,
   BookPlus,
+  MessagesSquare,
   Pin,
   PinOff,
   Image as ImageIcon,
@@ -58,13 +53,9 @@ import {
 } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
-import { useChainId } from 'wagmi';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Node } from 'reactflow';
 import type { TimelineNodeData } from '@/components/flow/TimelineNodes';
-import { getExplorerAddressUrl, getExplorerName } from '@/configs/chains';
-import { openExternal } from '@/utils/open-external';
-import { TokenSwapWidget } from '@/components/TokenSwapWidget';
 import { SubscribeDialog } from '@/components/SubscribeDialog';
 import { UniverseAccessSettings } from '@/components/UniverseAccessSettings';
 import { UniversePublishPanel } from '@/components/UniversePublishPanel';
@@ -73,24 +64,23 @@ import { useCanPublishCanon } from '@/hooks/useCanPublishCanon';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { trpcClient } from '@/utils/trpc';
+import { setEntityDrag } from '@/lib/canvasItems';
 import { toast } from 'sonner';
 import type { UniverseData } from '@/types/universe';
-import { isBlockchainUniverse as checkBlockchain } from '@/types/universe';
 import { SmartImage } from '@/components/SmartImage';
 import { Universe3DModelDialog } from '@/components/universe/Universe3DModelDialog';
 
 interface UniverseSidebarProps {
   finalUniverse: UniverseData | null;
   graphData: {
-    nodeIds: any[];
+    nodeIds: readonly unknown[];
+    children: readonly (readonly unknown[])[];
   };
-  leavesData: any;
   nodes: Node<TimelineNodeData>[];
   isLoadingAny: boolean;
   selectedNode: Node<TimelineNodeData> | null;
   handleAddEvent: (type: 'after' | 'branch', nodeId?: string) => void;
   handleRefreshTimeline: () => void;
-  onOpenGovernance?: () => void;
   onOpenGenerations?: () => void;
   onOpenMusicStudio?: () => void;
 }
@@ -107,18 +97,14 @@ function isValidUrl(url: string): boolean {
 export function UniverseSidebar({
   finalUniverse,
   graphData,
-  leavesData,
   nodes,
   isLoadingAny,
   selectedNode,
   handleAddEvent,
   handleRefreshTimeline,
-  onOpenGovernance,
   onOpenGenerations,
   onOpenMusicStudio,
 }: UniverseSidebarProps) {
-  const chainId = useChainId();
-  const [copiedAddress, setCopiedAddress] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [showSubscribe, setShowSubscribe] = useState(false);
@@ -131,24 +117,13 @@ export function UniverseSidebar({
   const [editDescription, setEditDescription] = useState('');
   const [isSavingMetadata, setIsSavingMetadata] = useState(false);
   const queryClient = useQueryClient();
-  // useIsUniverseAdmin accepts either an EVM `0x…` address or a Solana
-  // base58 PDA and resolves admin status server-side — the old
-  // `startsWith('0x')` gate here meant every Solana universe was queried
-  // with `undefined`, so its actual owner never saw admin controls.
   const { isAdmin } = useIsUniverseAdmin(finalUniverse?.address);
   const canPublishCanon = useCanPublishCanon(finalUniverse?.address);
 
-  const isBlockchain = checkBlockchain(finalUniverse);
-  // Used only for navigation/lookup (Link params, search params, child
-  // component universeId props) — never for display. `.id` is the
-  // canonical, lowercase-for-EVM Firestore doc id that offChainNodes and
-  // every other lookup are keyed by; `.address` can be a checksummed
-  // (mixed-case) value (e.g. from viem's getAddress() at publish time).
-  // Preferring `.address` sent every Gallery/Gen-Config/Lineage/Play link
-  // for such a universe to a mixed-case URL that off-chain lookups
-  // (exact-match Firestore queries) wouldn't match.
   const universeIdOrAddress = finalUniverse?.id || finalUniverse?.address;
-  const explorerName = getExplorerName(chainId);
+  const { showrunnerEnabled, npcsEnabled } = useFeatureFlags();
+  // Scenes the story ends on: nothing continues from them.
+  const endingCount = graphData.children.filter((next) => next.length === 0).length;
 
   // Close mobile sidebar on escape key
   useEffect(() => {
@@ -158,16 +133,6 @@ export function UniverseSidebar({
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, []);
-
-  const copyToClipboard = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedAddress(text);
-      setTimeout(() => setCopiedAddress(null), 2000);
-    } catch {
-      toast.error('Failed to copy — try selecting the address manually');
-    }
-  };
 
   return (
     <>
@@ -229,7 +194,6 @@ export function UniverseSidebar({
                 <div
                   className={`w-2 h-2 rounded-full ${isLoadingAny ? 'bg-violet-500 animate-pulse' : nodes.length > 0 ? 'bg-emerald-500' : 'bg-slate-400'}`}
                 />
-                {isBlockchain && <Sparkles className="h-3 w-3 text-blue-500" />}
               </div>
             </div>
           )}
@@ -277,15 +241,6 @@ export function UniverseSidebar({
                         <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
                           {finalUniverse?.name}
                         </h2>
-                        {isBlockchain && (
-                          <Badge
-                            variant="secondary"
-                            className="text-xs px-2 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300 border-blue-200 dark:border-blue-800"
-                          >
-                            <Sparkles className="h-3 w-3 mr-1" />
-                            On-Chain
-                          </Badge>
-                        )}
                         <UniverseTypeBadge
                           universeId={finalUniverse?.address || finalUniverse?.id}
                           initialType={finalUniverse?.universeType}
@@ -316,108 +271,14 @@ export function UniverseSidebar({
                 <Card className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950/20 dark:to-blue-900/20 border-blue-200 dark:border-blue-800 hover:shadow-md transition-shadow duration-300">
                   <CardContent className="p-3 text-center">
                     <div className="text-2xl font-bold text-blue-700 dark:text-blue-300 mb-1">
-                      {leavesData ? (Array.isArray(leavesData) ? leavesData.length : 0) : 0}
+                      {endingCount}
                     </div>
                     <div className="text-xs font-medium text-blue-600 dark:text-blue-400">
-                      Leaves
+                      Endings
                     </div>
                   </CardContent>
                 </Card>
               </div>
-
-              {/* Enhanced Contract Info */}
-              {!finalUniverse?.isDefault && finalUniverse?.address && (
-                <Card className="bg-gradient-to-br from-violet-50 to-violet-100 dark:from-violet-950/20 dark:to-violet-900/20 border-violet-200 dark:border-violet-800">
-                  <CardContent className="p-3">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <Activity className="h-3 w-3 text-violet-600 dark:text-violet-400" />
-                        <span className="text-xs font-medium text-violet-700 dark:text-violet-300">
-                          Timeline Contract
-                        </span>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => copyToClipboard(finalUniverse.address!)}
-                        aria-label="Copy contract address"
-                        className="h-6 w-6 p-0 hover:bg-violet-200 dark:hover:bg-violet-800"
-                      >
-                        {copiedAddress === finalUniverse.address ? (
-                          <CheckCircle className="h-3 w-3 text-emerald-500" />
-                        ) : (
-                          <Copy className="h-3 w-3 text-violet-600 dark:text-violet-400" />
-                        )}
-                      </Button>
-                    </div>
-                    <code className="block text-xs bg-violet-100 dark:bg-violet-900/50 px-2 py-1 rounded font-mono text-violet-800 dark:text-violet-200">
-                      {finalUniverse.address.slice(0, 8)}...{finalUniverse.address.slice(-8)}
-                    </code>
-                    {isBlockchain && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full mt-2 h-7 text-xs border-violet-200 dark:border-violet-700 hover:bg-violet-100 dark:hover:bg-violet-900/50"
-                        onClick={() =>
-                          openExternal(getExplorerAddressUrl(chainId, finalUniverse.address!))
-                        }
-                      >
-                        <ExternalLink className="h-3 w-3 mr-1" />
-                        View on {explorerName}
-                      </Button>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Token Contract Info */}
-              {!finalUniverse?.isDefault && finalUniverse?.tokenAddress && (
-                <Card className="bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-950/20 dark:to-emerald-900/20 border-emerald-200 dark:border-emerald-800">
-                  <CardContent className="p-3">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        <Users className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                        <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                          Governance Token
-                        </span>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => copyToClipboard(finalUniverse.tokenAddress!)}
-                        aria-label="Copy token address"
-                        className="h-6 w-6 p-0 hover:bg-emerald-200 dark:hover:bg-emerald-800"
-                      >
-                        {copiedAddress === finalUniverse.tokenAddress ? (
-                          <CheckCircle className="h-3 w-3 text-emerald-500" />
-                        ) : (
-                          <Copy className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                        )}
-                      </Button>
-                    </div>
-                    <code className="block text-xs bg-emerald-100 dark:bg-emerald-900/50 px-2 py-1 rounded font-mono text-emerald-800 dark:text-emerald-200">
-                      {finalUniverse.tokenAddress.slice(0, 8)}...
-                      {finalUniverse.tokenAddress.slice(-8)}
-                    </code>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full mt-2 h-7 text-xs border-emerald-200 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
-                      onClick={() =>
-                        openExternal(getExplorerAddressUrl(chainId, finalUniverse.tokenAddress!))
-                      }
-                    >
-                      <ExternalLink className="h-3 w-3 mr-1" />
-                      View on {explorerName}
-                    </Button>
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Token Swap Widget */}
-              {isBlockchain && finalUniverse?.tokenAddress && finalUniverse?.address && (
-                <TokenSwapWidget universeAddress={finalUniverse.address} compact />
-              )}
 
               {/* Action Buttons — each wrapped in a div to ensure space-y gap */}
               <div className="space-y-3">
@@ -446,6 +307,15 @@ export function UniverseSidebar({
                   </div>
                 )}
 
+                {showrunnerEnabled && universeIdOrAddress && (
+                  <Button asChild variant="outline" size="sm" className="h-10 w-full">
+                    <Link to="/story/$universeId" params={{ universeId: universeIdOrAddress }}>
+                      <MessagesSquare className="mr-2 h-4 w-4 text-violet-600 dark:text-violet-400" />
+                      {npcsEnabled ? 'Talk to characters & branch' : 'Branch the story'}
+                    </Link>
+                  </Button>
+                )}
+
                 {/* Build World — open full create hub scoped to this universe */}
                 <div>
                   <Link to="/create" search={{ universe: universeIdOrAddress }}>
@@ -461,7 +331,7 @@ export function UniverseSidebar({
                 </div>
 
                 {/* Admin buttons — edit metadata + access settings */}
-                {isBlockchain && isAdmin && (
+                {isAdmin && (
                   <>
                     <Button
                       onClick={() => {
@@ -488,7 +358,7 @@ export function UniverseSidebar({
                     </Button>
                   </>
                 )}
-                {isBlockchain && canPublishCanon && (
+                {canPublishCanon && (
                   <Button
                     onClick={() => setShowPublishPanel(true)}
                     variant="outline"
@@ -558,20 +428,18 @@ export function UniverseSidebar({
                 <WikiEntitiesSection universeAddress={universeIdOrAddress} />
 
                 {/* Gen Config button */}
-                {isBlockchain && (
-                  <div>
-                    <Link to="/universe/$id/gen-config" params={{ id: universeIdOrAddress || '' }}>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full bg-gradient-to-r from-cyan-50 to-teal-50 dark:from-cyan-950/30 dark:to-teal-950/30 hover:from-cyan-100 hover:to-teal-100 dark:hover:from-cyan-950/50 dark:hover:to-teal-950/50 border-cyan-200 dark:border-cyan-800 transition-all duration-300 group/btn h-10"
-                      >
-                        <Sparkles className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-cyan-600 dark:text-cyan-400" />
-                        Gen Config
-                      </Button>
-                    </Link>
-                  </div>
-                )}
+                <div>
+                  <Link to="/universe/$id/gen-config" params={{ id: universeIdOrAddress || '' }}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full bg-gradient-to-r from-cyan-50 to-teal-50 dark:from-cyan-950/30 dark:to-teal-950/30 hover:from-cyan-100 hover:to-teal-100 dark:hover:from-cyan-950/50 dark:hover:to-teal-950/50 border-cyan-200 dark:border-cyan-800 transition-all duration-300 group/btn h-10"
+                    >
+                      <Sparkles className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-cyan-600 dark:text-cyan-400" />
+                      Gen Config
+                    </Button>
+                  </Link>
+                </div>
 
                 {/* Game & Artist API — owners decide who can build with the universe */}
                 {isAdmin && (
@@ -590,50 +458,32 @@ export function UniverseSidebar({
                 )}
 
                 {/* Lineage & Analytics button */}
-                {isBlockchain && (
-                  <div>
-                    <Link to="/universe/$id/lineage" params={{ id: universeIdOrAddress || '' }}>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full bg-gradient-to-r from-violet-50 to-fuchsia-50 dark:from-violet-950/30 dark:to-fuchsia-950/30 hover:from-violet-100 hover:to-fuchsia-100 dark:hover:from-violet-950/50 dark:hover:to-fuchsia-950/50 border-violet-200 dark:border-violet-800 transition-all duration-300 group/btn h-10"
-                      >
-                        <GitBranch className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-violet-600 dark:text-violet-400" />
-                        Lineage
-                      </Button>
-                    </Link>
-                  </div>
-                )}
-
-                {/* Treasury button */}
-                {isBlockchain && (
-                  <div>
-                    <Link
-                      to="/treasury/$universeId"
-                      params={{ universeId: universeIdOrAddress || '' }}
-                    >
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full bg-gradient-to-r from-emerald-50 to-green-50 dark:from-emerald-950/30 dark:to-green-950/30 hover:from-emerald-100 hover:to-green-100 dark:hover:from-emerald-950/50 dark:hover:to-green-950/50 border-emerald-200 dark:border-emerald-800 transition-all duration-300 group/btn h-10"
-                      >
-                        <Vault className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-emerald-600 dark:text-emerald-400" />
-                        Treasury
-                      </Button>
-                    </Link>
-                  </div>
-                )}
-
-                {/* Bounties button */}
                 <div>
-                  <Link to="/bounties" search={{ universeId: universeIdOrAddress }}>
+                  <Link to="/universe/$id/lineage" params={{ id: universeIdOrAddress || '' }}>
                     <Button
                       variant="outline"
                       size="sm"
-                      className="w-full bg-gradient-to-r from-fuchsia-50 to-violet-50 dark:from-fuchsia-950/30 dark:to-violet-950/30 hover:from-fuchsia-100 hover:to-violet-100 dark:hover:from-fuchsia-950/50 dark:hover:to-violet-950/50 border-fuchsia-200 dark:border-fuchsia-800 transition-all duration-300 group/btn h-10"
+                      className="w-full bg-gradient-to-r from-violet-50 to-fuchsia-50 dark:from-violet-950/30 dark:to-fuchsia-950/30 hover:from-violet-100 hover:to-fuchsia-100 dark:hover:from-violet-950/50 dark:hover:to-fuchsia-950/50 border-violet-200 dark:border-violet-800 transition-all duration-300 group/btn h-10"
                     >
-                      <Target className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-orange-600 dark:text-orange-400" />
-                      Bounties
+                      <GitBranch className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-violet-600 dark:text-violet-400" />
+                      Lineage
+                    </Button>
+                  </Link>
+                </div>
+
+                {/* Treasury button */}
+                <div>
+                  <Link
+                    to="/treasury/$universeId"
+                    params={{ universeId: universeIdOrAddress || '' }}
+                  >
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full bg-gradient-to-r from-emerald-50 to-green-50 dark:from-emerald-950/30 dark:to-green-950/30 hover:from-emerald-100 hover:to-green-100 dark:hover:from-emerald-950/50 dark:hover:to-green-950/50 border-emerald-200 dark:border-emerald-800 transition-all duration-300 group/btn h-10"
+                    >
+                      <Vault className="h-4 w-4 mr-2 group-hover/btn:scale-110 transition-transform duration-300 text-emerald-600 dark:text-emerald-400" />
+                      Treasury
                     </Button>
                   </Link>
                 </div>
@@ -809,10 +659,6 @@ export function UniverseSidebar({
                   Save
                 </Button>
               </div>
-
-              <p className="text-xs text-muted-foreground text-center">
-                On-chain values remain unchanged. This updates the off-chain display metadata.
-              </p>
             </div>
           </div>
         )}
@@ -967,6 +813,8 @@ function WikiEntitiesSection({ universeAddress }: { universeAddress?: string }) 
                             key={entity.id}
                             to="/wiki/entity/$id"
                             params={{ id: entity.id }}
+                            title="Open its wiki page, or drag it onto the canvas"
+                            onDragStart={(e) => setEntityDrag(e.dataTransfer, entity)}
                             className="flex items-center gap-2 px-3 pl-8 py-1 hover:bg-muted/40 transition-colors group"
                           >
                             {entity.imageUrl ? (
@@ -1076,8 +924,8 @@ function UniverseTypeBadge({
         canEdit
           ? `Click to switch to ${isFun ? 'Monetized' : 'Fun'}`
           : isFun
-            ? 'Sandbox / no monetization'
-            : 'Revenue-bearing universe'
+            ? 'Made for fun'
+            : 'Made to earn'
       }
     >
       {isFun ? (

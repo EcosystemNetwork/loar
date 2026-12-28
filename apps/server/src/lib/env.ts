@@ -30,38 +30,15 @@ const envSchema = z.object({
   // ── Admin ─────────────────────────────────────────────────────────────────
   ADMIN_WALLET: z
     .string()
-    .regex(/^0x[0-9a-fA-F]{40}$/, 'ADMIN_WALLET must be a valid Ethereum address (0x...)')
+    .regex(/^0x[0-9a-fA-F]{40}$/, 'ADMIN_WALLET must be an account ID (0x + 40 hex characters)')
     .optional(),
-  ADMIN_ADDRESSES: z.string().optional(), // comma-separated 0x addresses
+  ADMIN_ADDRESSES: z.string().optional(), // comma-separated account IDs
 
-  // ── Blockchain ────────────────────────────────────────────────────────────
-  PRIVATE_KEY: z
-    .string()
-    .regex(/^[0-9a-fA-F]{64}$/, 'PRIVATE_KEY must be 64 hex characters without 0x prefix')
-    .optional(),
-
-  // ── KMS signing (production — private key stays in HSM) ──────────────
-  KMS_KEY_ID: z.string().optional(),
   KMS_REGION: z.string().default('us-east-1'),
   PROVIDER_KEY_KMS_KEY_ID: z.string().optional(),
   PROVIDER_KEY_MASTER_KEY: z
     .string()
     .regex(/^[0-9a-fA-F]{64}$/)
-    .optional(),
-
-  // ── On-chain payment verification ─────────────────────────────────────────
-  // Falls back to PONDER_RPC_URL_2 in credits.routes.ts if unset, but setting
-  // this separately is recommended so server and indexer use independent RPCs.
-  RPC_URL: z.string().url('RPC_URL must be a valid URL').optional(),
-  // Ethereum mainnet RPC — used for chainId 1 (swaps/trading, tx verification).
-  RPC_URL_MAINNET: z.string().url('RPC_URL_MAINNET must be a valid URL').optional(),
-  LOAR_TOKEN_ADDRESS: z
-    .string()
-    .regex(/^0x[0-9a-fA-F]{40}$/, 'LOAR_TOKEN_ADDRESS must be a valid Ethereum address')
-    .optional(),
-  TREASURY_ADDRESS: z
-    .string()
-    .regex(/^0x[0-9a-fA-F]{40}$/, 'TREASURY_ADDRESS must be a valid Ethereum address')
     .optional(),
 
   // ── Redis (required for production — rate limiting, job queue, circuit breakers) ──
@@ -79,56 +56,6 @@ const envSchema = z.object({
   MAX_QUEUED_GENERATIONS: z.string().default('400'),
   WORKER_CONCURRENCY: z.string().default('5'),
 
-  // ── Stripe (optional — enables card payments) ────────────────────────────
-  STRIPE_SECRET_KEY: z.string().optional(),
-  STRIPE_WEBHOOK_SECRET: z.string().optional(),
-
-  // ── Platform config ───────────────────────────────────────────────────────
-  UNIVERSE_MINT_CREDITS: z
-    .string()
-    .default('5000')
-    .transform((v) => parseInt(v, 10)),
-
-  // ── Uniswap Trading API (swap-to-buy-credits, agent-to-agent swaps) ──────
-  // Developer Platform key (x-api-key). https://developers.uniswap.org
-  UNISWAP_API_KEY: z.string().optional(),
-  // Optional base override (defaults to the public gateway in the adapter).
-  UNISWAP_TRADING_API_BASE: z
-    .string()
-    .url('UNISWAP_TRADING_API_BASE must be a valid URL')
-    .optional(),
-  // Optional absolute per-swap input cap in wei (bounds custodial blast radius).
-  UNISWAP_MAX_SWAP_WEI: z.string().regex(/^\d+$/).optional(),
-  // Optional extra Universal Router allowlist: "chainId:0xrouter,chainId:0xrouter".
-  UNISWAP_EXTRA_ROUTERS: z.string().optional(),
-
-  // ── ENS (identity layer for users + AI agents) ──────────────────────────
-  // (Mainnet RPC for ENS resolution is RPC_URL_MAINNET, defined above.)
-  // Parent name for offchain agent subnames (e.g. agents.loar.eth).
-  ENS_AGENT_PARENT: z.string().optional(),
-  // Public base URL used when composing agent MCP endpoints in ENS records.
-  PUBLIC_BASE_URL: z.string().url('PUBLIC_BASE_URL must be a valid URL').optional(),
-
-  // ── Arc (Circle USDC L1) + x402 agent payments ──────────────────────────
-  ARC_RPC_URL: z.string().url('ARC_RPC_URL must be a valid URL').optional(),
-  // Recipient + price for the x402 paid-call demo.
-  X402_PAY_TO: z
-    .string()
-    .regex(/^0x[0-9a-fA-F]{40}$/, 'X402_PAY_TO must be a valid address')
-    .optional(),
-  X402_PRICE_USDC: z
-    .string()
-    .regex(/^\d+(\.\d{1,6})?$/)
-    .optional(),
-
-  // ── Google Cloud BigQuery (ERC-8004 agent reputation) ───────────────────
-  GCP_PROJECT_ID: z.string().optional(),
-  GCP_SERVICE_ACCOUNT_JSON: z.string().optional(),
-  GOOGLE_APPLICATION_CREDENTIALS: z.string().optional(),
-  ERC8004_IDENTITY_REGISTRY: z.string().optional(),
-  ERC8004_REPUTATION_REGISTRY: z.string().optional(),
-  ERC8004_VALIDATION_REGISTRY: z.string().optional(),
-
   // ── AI services ───────────────────────────────────────────────────────────
   FAL_KEY: z.string().optional(),
   GOOGLE_API_KEY: z.string().optional(),
@@ -138,13 +65,24 @@ const envSchema = z.object({
   BYTEDANCE_API_KEY: z.string().optional(),
   ZAI_API_KEY: z.string().optional(),
   GROQ_API_KEY: z.string().optional(),
+  /** Nebius Token Factory. Platform key for the AI showrunner. */
+  NEBIUS_API_KEY: z.string().optional(),
+  /** Nimble web search, for NPCs whose team turned search on. */
+  NIMBLE_API_KEY: z.string().optional(),
+  /** Comma-separated emails that may use NPCs. Unset = nobody. */
+  NPC_ALLOWED_EMAILS: z.string().optional(),
   TRIPO_API_KEY: z.string().optional(),
   DEEPGRAM_API_KEY: z.string().optional(),
+  CARTESIA_API_KEY: z.string().optional(),
   DEEPGRAM_SERVER_API_KEY: z.string().optional(),
   DEEPGRAM_TTS_MODEL: z.string().optional(),
   DEEPGRAM_STT_MODEL: z.string().optional(),
   ASSEMBLYAI_API_KEY: z.string().optional(),
   MINIMAX_API_KEY: z.string().optional(),
+
+  // ── 3D storyboards (apps/storyboard-worker) — feature is off without both ──
+  STORYBOARD_WORKER_URL: z.string().optional(),
+  STORYBOARD_WORKER_SECRET: z.string().optional(),
 
   // ── Per-call cost ceilings (USD; admin can set per modality) ────────────
   MAX_LLM_CALL_USD: z.string().optional(),
@@ -203,19 +141,12 @@ const envSchema = z.object({
   VLM_AUTOPLAY_REQUIRE_VOTE: z.enum(['true', 'false']).optional(),
   CANON_BLOCK_ON_HIGH: z.enum(['true', 'false']).optional(),
 
-  // ── Unstoppable Domains (reverse-resolve wallet → domain in UI) ──────────
-  UNSTOPPABLE_DOMAINS_API_KEY: z.string().optional(),
-
   // ── Storage — Pinata ──────────────────────────────────────────────────────
   PINATA_JWT: z.string().optional(),
   PINATA_GATEWAY_URL: z.string().url('PINATA_GATEWAY_URL must be a valid URL').optional(),
 
   // ── Storage — Lighthouse ──────────────────────────────────────────────────
   LIGHTHOUSE_API_KEY: z.string().optional(),
-
-  // ── Indexer RPC (fallback) ─────────────────────────────────────────────────
-  /** Used as fallback when RPC_URL is unset. Shared with the Ponder indexer. */
-  PONDER_RPC_URL_2: z.string().url('PONDER_RPC_URL_2 must be a valid URL').optional(),
 
   // ── Storage — priority ────────────────────────────────────────────────────
   STORAGE_PROVIDER_PRIORITY: z
@@ -225,55 +156,6 @@ const envSchema = z.object({
     .refine((v) => v.split(',').every((p) => VALID_STORAGE_PROVIDERS.includes(p.trim() as never)), {
       message: `STORAGE_PROVIDER_PRIORITY must be a comma-separated list of: ${VALID_STORAGE_PROVIDERS.join(', ')}`,
     }),
-
-  // ── Contract addresses (used by various routers) ────────────────────────
-  PLATFORM_TREASURY_ADDRESS: z
-    .string()
-    .regex(/^0x[0-9a-fA-F]{40}$/, 'PLATFORM_TREASURY_ADDRESS must be a valid Ethereum address')
-    .optional(),
-  SPLIT_ROUTER_ADDRESS: z
-    .string()
-    .regex(/^0x[0-9a-fA-F]{40}$/, 'SPLIT_ROUTER_ADDRESS must be a valid Ethereum address')
-    .optional(),
-  LAUNCHPAD_STAKING_ADDRESS: z
-    .string()
-    .regex(/^0x[0-9a-fA-F]{40}$/, 'LAUNCHPAD_STAKING_ADDRESS must be a valid Ethereum address')
-    .optional(),
-
-  // ── Auth domains ────────────────────────────────────────────────────────
-  SIWE_ALLOWED_DOMAINS: z.string().optional(),
-
-  // ── Solana ──────────────────────────────────────────────────────────────
-  // All optional: EVM-only deployments boot unaffected. The Solana routes
-  // 503 fail-fast at request time when their required vars are absent.
-  /** Active Solana cluster. Drives which mint/tree/programs the server uses. */
-  SOLANA_CLUSTER: z.enum(['devnet', 'mainnet-beta', 'testnet']).default('devnet'),
-  /** RPC endpoint for the active cluster. Helius/Triton paid tier in production. */
-  SOLANA_RPC_URL: z.string().url('SOLANA_RPC_URL must be a valid URL').optional(),
-  SOLANA_RPC_URL_DEVNET: z.string().url('SOLANA_RPC_URL_DEVNET must be a valid URL').optional(),
-  SOLANA_RPC_URL_MAINNET: z.string().url('SOLANA_RPC_URL_MAINNET must be a valid URL').optional(),
-  /** Helius API key (bare) for DAS API calls + webhook management. */
-  HELIUS_API_KEY: z.string().optional(),
-  /** HMAC secret for verifying incoming Helius webhook deliveries. */
-  HELIUS_WEBHOOK_SECRET: z.string().optional(),
-  /** Comma-separated SIWS-allowed clusters. Default: devnet,mainnet-beta */
-  SIWS_ALLOWED_CLUSTERS: z.string().optional(),
-
-  // Solana program IDs (base58, populated after `anchor deploy`)
-  UNIVERSE_PROGRAM_ID: z.string().optional(),
-  EPISODE_PROGRAM_ID: z.string().optional(),
-  PAYMENT_PROGRAM_ID: z.string().optional(),
-
-  // $LOAR SPL mint per cluster
-  LOAR_MINT_DEVNET: z.string().optional(),
-  LOAR_MINT_MAINNET: z.string().optional(),
-
-  // Bubblegum merkle trees per cluster
-  BUBBLEGUM_TREE_DEVNET: z.string().optional(),
-  BUBBLEGUM_TREE_MAINNET: z.string().optional(),
-
-  // Solana Pay
-  SOLANA_PAY_RECIPIENT: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -334,36 +216,6 @@ export function validateEnv(): Env {
       );
     }
 
-    if (!env.LOAR_TOKEN_ADDRESS) {
-      prodErrors.push(
-        'LOAR_TOKEN_ADDRESS is required in production for on-chain payment verification'
-      );
-    }
-
-    if (!env.TREASURY_ADDRESS) {
-      prodErrors.push(
-        'TREASURY_ADDRESS is required in production for on-chain payment verification'
-      );
-    }
-
-    if (!env.RPC_URL) {
-      prodErrors.push(
-        'RPC_URL is required in production (fallback to PONDER_RPC_URL_2 is not reliable for payment verification)'
-      );
-    }
-
-    // RPC_URL covers Sepolia; set RPC_URL_MAINNET to enable mainnet reads.
-
-    // Solana — only required when Circle DCW is configured (i.e. Solana flows
-    // are reachable). If Circle isn't set up either, the Solana routes 503
-    // fail-fast at request time and don't need the RPC.
-    if (process.env.CIRCLE_API_KEY && !env.SOLANA_RPC_URL) {
-      prodErrors.push(
-        'SOLANA_RPC_URL is required in production when CIRCLE_API_KEY is set ' +
-          '(Alchemy/Helius/Triton — the public Solana RPC is throttled and unusable in prod)'
-      );
-    }
-
     if (!env.ADMIN_ADDRESSES && !env.ADMIN_WALLET) {
       prodErrors.push(
         'At least one of ADMIN_ADDRESSES or ADMIN_WALLET must be set in production for admin authorization'
@@ -373,13 +225,13 @@ export function validateEnv(): Env {
       // allowlist still contains at least one valid address. Prior behaviour
       // accepted " , , " or "0xGARBAGE" and yielded an empty list that only
       // failed at runtime on the first admin call.
-      const ETH_RE = /^0x[0-9a-fA-F]{40}$/;
+      const ACCOUNT_ID_RE = /^0x[0-9a-fA-F]{40}$/;
       const candidates = [...(env.ADMIN_ADDRESSES ?? '').split(','), env.ADMIN_WALLET ?? '']
         .map((s) => s.trim())
-        .filter((s) => s.length > 0 && ETH_RE.test(s));
+        .filter((s) => s.length > 0 && ACCOUNT_ID_RE.test(s));
       if (candidates.length === 0) {
         prodErrors.push(
-          'ADMIN_ADDRESSES/ADMIN_WALLET are set but contain no valid 0x-prefixed Ethereum addresses'
+          'ADMIN_ADDRESSES/ADMIN_WALLET are set but contain no valid account IDs (0x + 40 hex characters)'
         );
       }
     }
@@ -395,17 +247,6 @@ export function validateEnv(): Env {
       prodErrors.push('MCP_KEY_CACHE_SECRET must not equal SIWE_JWT_SECRET (rotate independently)');
     }
 
-    // SRV-5: RPC URLs are validated as URLs above, but reject whitespace-only
-    // values that would stringify to an empty viem transport.
-    for (const [name, value] of [
-      ['RPC_URL', env.RPC_URL],
-      ['RPC_URL_MAINNET', env.RPC_URL_MAINNET],
-    ] as const) {
-      if (value !== undefined && value.trim() === '') {
-        prodErrors.push(`${name} is set but empty — remove the variable or provide a real URL`);
-      }
-    }
-
     if (!env.REDIS_URL) {
       console.warn(
         '⚠️  REDIS_URL is not set — rate limiting, job queues, and circuit breakers will use in-memory fallbacks. ' +
@@ -419,18 +260,6 @@ export function validateEnv(): Env {
           'terminate TLS at a load balancer; without this flag the rate limiter keys on the LB IP ' +
           'and collapses every client into a single bucket. Verify your reverse proxy strips ' +
           'client-supplied x-forwarded-for / x-real-ip headers before enabling.'
-      );
-    }
-
-    if (!env.KMS_KEY_ID && env.PRIVATE_KEY) {
-      console.warn(
-        '⚠️  PRIVATE_KEY is set in production without KMS_KEY_ID — consider migrating to AWS KMS for HSM-backed signing'
-      );
-    }
-
-    if (!env.KMS_KEY_ID && !env.PRIVATE_KEY) {
-      prodErrors.push(
-        'Either KMS_KEY_ID (recommended) or PRIVATE_KEY must be set for on-chain signing'
       );
     }
 

@@ -26,9 +26,9 @@ import {
   Flag,
   Check,
   X,
-  Sparkles,
   Star,
   Brain,
+  Clapperboard,
 } from 'lucide-react';
 
 export const Route = createFileRoute('/admin/ops')({
@@ -44,9 +44,38 @@ type FeatureKey =
   | 'generationEnabled'
   | 'mintingEnabled'
   | 'purchaseEnabled'
-  | 'registrationEnabled';
+  | 'registrationEnabled'
+  | 'voiceDictationEnabled'
+  | 'characterTalkEnabled'
+  | 'draftVoicesEnabled'
+  | 'sharedDeepgramKeyEnabled';
 
-const FEATURES: Array<{ key: FeatureKey; label: string; hint: string }> = [
+type FeatureSwitch = { key: FeatureKey; label: string; hint: string };
+
+const VOICE_FEATURES: FeatureSwitch[] = [
+  {
+    key: 'voiceDictationEnabled',
+    label: 'Dictation',
+    hint: 'Shows "Speak" buttons on prompts and scripts. Costs users credits unless they have their own key.',
+  },
+  {
+    key: 'characterTalkEnabled',
+    label: 'Talk to characters',
+    hint: 'Hands-free spoken conversations on character pages. Costs users credits per turn unless they have their own keys. Limit: 100 turns a day each.',
+  },
+  {
+    key: 'draftVoicesEnabled',
+    label: 'Draft voices',
+    hint: 'Adds "Draft all" to the Voice Studio script editor: cheap stand-in voices before the final take.',
+  },
+  {
+    key: 'sharedDeepgramKeyEnabled',
+    label: 'Shared Deepgram key',
+    hint: 'Lets users without their own Deepgram key pay credits to use LOAR’s, for Standard voice, captions and the features above. Only works while credits are on (CREDITS_ENABLED). Off means they must add their own key.',
+  },
+];
+
+const FEATURES: FeatureSwitch[] = [
   {
     key: 'generationEnabled',
     label: 'AI generation',
@@ -54,18 +83,77 @@ const FEATURES: Array<{ key: FeatureKey; label: string; hint: string }> = [
   },
   {
     key: 'mintingEnabled',
-    label: 'Minting',
-    hint: 'Universe / episode / NFT mints server-side. On-chain is separate.',
+    label: 'Universe creation',
+    hint: 'Flip off to stop new universes.',
   },
   {
     key: 'purchaseEnabled',
     label: 'Credit purchase',
-    hint: 'Card, ETH, $LOAR purchases of credits.',
+    hint: 'No payment provider is connected, so buying stays off either way.',
   },
   {
     key: 'registrationEnabled',
     label: 'Registration',
     hint: 'New user profile creation / onboarding.',
+  },
+];
+
+type CartesiaKey = Extract<
+  keyof Awaited<ReturnType<typeof trpcClient.admin.getConfig.query>>,
+  `cartesia${string}`
+>;
+
+const CARTESIA_MASTER: CartesiaKey = 'cartesiaVoicesEnabled';
+const CARTESIA_SWITCHES: Array<{ key: CartesiaKey; label: string; hint: string }> = [
+  {
+    key: CARTESIA_MASTER,
+    label: 'Cartesia voices',
+    hint: 'Master switch, and the Cartesia option for speech. Everything below needs this on.',
+  },
+  {
+    key: 'cartesiaSceneVoicesEnabled',
+    label: 'Character voices in scenes',
+    hint: 'Give a character a Cartesia voice and use it for scene dialogue.',
+  },
+  {
+    key: 'cartesiaDeliveryEnabled',
+    label: 'Emotion, speed and volume',
+    hint: 'Choose how each line is performed.',
+  },
+  {
+    key: 'cartesiaCloningEnabled',
+    label: 'Voice cloning',
+    hint: "Clone a voice from one recording. Needs the user's own key and their consent.",
+  },
+  {
+    key: 'cartesiaAccentsEnabled',
+    label: 'Accents',
+    hint: "Make a version of a voice with another accent. Needs the user's own key.",
+  },
+  {
+    key: 'cartesiaDubbingEnabled',
+    label: 'Dubbing',
+    hint: 'Turn captions into voice tracks in other languages. Needs a Google AI key to translate.',
+  },
+  {
+    key: 'cartesiaPronunciationEnabled',
+    label: 'Pronunciation',
+    hint: "Teach voices how to say a universe's names.",
+  },
+  {
+    key: 'cartesiaCharacterChatEnabled',
+    label: 'Talk to characters (Cartesia)',
+    hint: 'Anyone signed in can talk to a character on its wiki page and hear it answer.',
+  },
+  {
+    key: 'cartesiaCaptionsEnabled',
+    label: 'Captions',
+    hint: 'Adds Cartesia Ink to the caption models.',
+  },
+  {
+    key: 'cartesiaRepairEnabled',
+    label: 'Audio repair',
+    hint: 'Re-record part of a clip in the same voice.',
   },
 ];
 
@@ -89,6 +177,12 @@ function OpsDashboard() {
   const { data: mongoStatus } = useQuery({
     queryKey: ['admin-mongo-ai-status'],
     queryFn: () => trpcClient.admin.getMongoAiStatus.query(),
+    enabled: isAuthenticated && isAdmin,
+  });
+
+  const { data: showrunnerStatus } = useQuery({
+    queryKey: ['admin-showrunner-status'],
+    queryFn: () => trpcClient.admin.getShowrunnerStatus.query(),
     enabled: isAuthenticated && isAdmin,
   });
 
@@ -121,7 +215,7 @@ function OpsDashboard() {
           <CardContent className="flex items-center gap-3 p-6">
             <AlertTriangle className="h-5 w-5 text-destructive" />
             <p>
-              Your wallet is not in <code className="mx-1">VITE_ADMIN_ADDRESSES</code>. Access
+              Your account is not in <code className="mx-1">VITE_ADMIN_ADDRESSES</code>. Access
               denied.
             </p>
           </CardContent>
@@ -145,7 +239,7 @@ function OpsDashboard() {
     effectiveCap !== cfg.monthlySpendCapCredits ||
     effectiveCapEnabled !== cfg.monthlySpendCapEnabled;
 
-  async function flip(key: FeatureKey) {
+  async function flip(key: FeatureKey | CartesiaKey) {
     if (!cfg) return;
     const nextValue = !cfg[key];
     const verb = nextValue ? 'ENABLE' : 'DISABLE';
@@ -171,6 +265,32 @@ function OpsDashboard() {
     setCapEnabledDraft(null);
   }
 
+  const renderSwitch = ({ key, label, hint }: FeatureSwitch) => {
+    const enabled = cfg[key];
+    return (
+      <div key={key} className="flex items-center justify-between gap-4 rounded-md border p-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-medium">{label}</span>
+            <Badge variant={enabled ? 'default' : 'destructive'}>
+              {enabled ? 'ENABLED' : 'DISABLED'}
+            </Badge>
+          </div>
+          <p className="text-muted-foreground mt-1 text-sm">{hint}</p>
+        </div>
+        <Button
+          variant={enabled ? 'destructive' : 'default'}
+          onClick={() => flip(key)}
+          disabled={updateMutation.isPending}
+          className="shrink-0"
+        >
+          {enabled ? <ShieldOff className="mr-2 h-4 w-4" /> : <Shield className="mr-2 h-4 w-4" />}
+          {enabled ? 'Disable' : 'Enable'}
+        </Button>
+      </div>
+    );
+  };
+
   return (
     <div className="container mx-auto max-w-3xl space-y-6 p-8">
       <div className="flex items-center gap-3">
@@ -187,9 +307,24 @@ function OpsDashboard() {
         <CardHeader>
           <CardTitle>Feature kill switches</CardTitle>
         </CardHeader>
+        <CardContent className="space-y-3">{FEATURES.map(renderSwitch)}</CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Voice features (Deepgram)</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">{VOICE_FEATURES.map(renderSwitch)}</CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Cartesia voice features</CardTitle>
+        </CardHeader>
         <CardContent className="space-y-3">
-          {FEATURES.map(({ key, label, hint }) => {
+          {CARTESIA_SWITCHES.map(({ key, label, hint }) => {
             const enabled = cfg[key];
+            const waiting = key !== CARTESIA_MASTER && !cfg[CARTESIA_MASTER];
             return (
               <div
                 key={key}
@@ -198,27 +333,20 @@ function OpsDashboard() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{label}</span>
-                    <Badge variant={enabled ? 'default' : 'destructive'}>
-                      {enabled ? 'ENABLED' : 'DISABLED'}
+                    <Badge variant={enabled && !waiting ? 'default' : 'outline'}>
+                      {enabled ? (waiting ? 'ON, BUT CARTESIA IS OFF' : 'ON') : 'OFF'}
                     </Badge>
                   </div>
                   <p className="text-muted-foreground mt-1 text-sm">{hint}</p>
                 </div>
                 <Button
-                  variant={enabled ? 'destructive' : 'default'}
+                  variant={enabled ? 'outline' : 'default'}
                   onClick={() => flip(key)}
-                  disabled={updateMutation.isPending}
+                  disabled={updateMutation.isPending || waiting}
+                  aria-label={`${enabled ? 'Turn off' : 'Turn on'} ${label}`}
                   className="shrink-0"
                 >
-                  {enabled ? (
-                    <>
-                      <ShieldOff className="mr-2 h-4 w-4" /> Disable
-                    </>
-                  ) : (
-                    <>
-                      <Shield className="mr-2 h-4 w-4" /> Enable
-                    </>
-                  )}
+                  {enabled ? 'Turn off' : 'Turn on'}
                 </Button>
               </div>
             );
@@ -265,10 +393,57 @@ function OpsDashboard() {
         </CardContent>
       </Card>
 
+      {/* AI showrunner: one switch for every Nebius-backed feature */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clapperboard className="h-5 w-5" /> AI showrunner (Nebius)
+            <Badge variant={cfg.showrunnerEnabled ? 'default' : 'secondary'}>
+              {cfg.showrunnerEnabled ? 'ON' : 'OFF'}
+            </Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-sm">
+            <li>Finds contradictions in a universe's canon and pitches episodes that fix them.</li>
+            <li>Writes episode scripts, corrects them against canon and remembers the story.</li>
+            <li>Checks finished shots, and reshoots them if the creator asks for that.</li>
+            <li>Lets signed-in viewers branch the story.</li>
+            <li>
+              Talking to characters and NPCs in games: only for the emails in{' '}
+              <code>NPC_ALLOWED_EMAILS</code> on the server.
+            </li>
+          </ul>
+          <p className="text-muted-foreground text-sm">
+            While on, universe lore (including private universes), scripts, video frames and what
+            viewers type are sent to Nebius when someone uses it. The platform pays for these calls,
+            including viewers' and games', up to an hourly limit per person. Video and character
+            voices are paid for by the person using them.
+          </p>
+          {showrunnerStatus && !showrunnerStatus.configured && (
+            <p className="flex items-center gap-2 text-sm">
+              <AlertTriangle className="text-destructive h-4 w-4 shrink-0" />
+              <span>
+                No key on the server. Set <code>NEBIUS_API_KEY</code> for this to work.
+              </span>
+            </p>
+          )}
+          <Button
+            variant={cfg.showrunnerEnabled ? 'destructive' : 'default'}
+            onClick={() => updateMutation.mutate({ showrunnerEnabled: !cfg.showrunnerEnabled })}
+            disabled={
+              updateMutation.isPending || (!cfg.showrunnerEnabled && !showrunnerStatus?.configured)
+            }
+          >
+            {cfg.showrunnerEnabled ? 'Turn off' : 'Turn on'}
+          </Button>
+        </CardContent>
+      </Card>
+
       {/* Spend cap */}
       <Card>
         <CardHeader>
-          <CardTitle>Per-wallet monthly spend cap</CardTitle>
+          <CardTitle>Per-account monthly spend cap</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-muted-foreground text-sm">
@@ -313,7 +488,6 @@ function OpsDashboard() {
       </Card>
 
       {/* Retro auto-canon for fun universes */}
-      <RetroCanonSection />
 
       {/* Abuse flags */}
       <AbuseFlagsSection />
@@ -394,7 +568,7 @@ function AbuseFlagsSection() {
       </CardHeader>
       <CardContent>
         <p className="text-muted-foreground mb-3 text-sm">
-          Produced by the anomaly-detect job when a wallet exceeds
+          Produced by the anomaly-detect job when an account exceeds
           <code className="mx-1">ABUSE_DETECT_DAILY_THRESHOLD</code>
           generations in 24h. Dismiss when expected (e.g. whitelisted partner); confirm when
           investigated abuse so the audit trail reflects it.
@@ -409,7 +583,7 @@ function AbuseFlagsSection() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-muted-foreground text-left">
-                  <th className="py-1 pr-4">Wallet</th>
+                  <th className="py-1 pr-4">Account</th>
                   <th className="py-1 pr-4">24h count</th>
                   <th className="py-1 pr-4">Threshold</th>
                   <th className="py-1 pr-4">Last seen</th>
@@ -473,109 +647,6 @@ function AbuseFlagsSection() {
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function RetroCanonSection() {
-  const [universeId, setUniverseId] = useState('');
-  const [lastResult, setLastResult] = useState<{
-    universesProcessed: number;
-    totalCreated: number;
-    totalSkipped: number;
-  } | null>(null);
-
-  const retro = useMutation({
-    mutationFn: (input: { universeId?: string }) =>
-      trpcClient.episodes.retroBackfillFunUniverses.mutate(input),
-    onSuccess: (res) => {
-      setLastResult({
-        universesProcessed: res.universesProcessed,
-        totalCreated: res.totalCreated,
-        totalSkipped: res.totalSkipped,
-      });
-      toast.success(
-        `Auto-canoned ${res.totalCreated} node${res.totalCreated === 1 ? '' : 's'} across ${res.universesProcessed} universe${res.universesProcessed === 1 ? '' : 's'}`
-      );
-    },
-    onError: (err: Error) => toast.error(`Backfill failed: ${err.message}`),
-  });
-
-  const runAll = () => {
-    const confirmed = window.confirm(
-      'Auto-canon EVERY on-chain node from EVERY fun universe?\n\n' +
-        'Idempotent — re-running is safe. Monetized universes are not touched.'
-    );
-    if (!confirmed) return;
-    retro.mutate({});
-  };
-
-  const runOne = () => {
-    const trimmed = universeId.trim();
-    if (!/^0x[a-f0-9]{40}$/i.test(trimmed)) {
-      toast.error('Enter a valid 0x-prefixed 40-char universe address');
-      return;
-    }
-    retro.mutate({ universeId: trimmed });
-  };
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5" /> Retro auto-canon (fun universes)
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-muted-foreground text-sm">
-          Walks every fun universe's on-chain video nodes and creates a canon episode for any that
-          aren't already covered. New nodes auto-canon via the event listener — this fills the gap
-          for nodes minted before that handler shipped. Idempotent.
-        </p>
-
-        <div className="flex items-end gap-3">
-          <div className="flex-1">
-            <Label htmlFor="retro-universe">Specific universe (optional)</Label>
-            <Input
-              id="retro-universe"
-              placeholder="0x… (leave blank to process all fun universes)"
-              value={universeId}
-              onChange={(e) => setUniverseId(e.target.value)}
-            />
-          </div>
-          <Button
-            variant="outline"
-            onClick={runOne}
-            disabled={retro.isPending || !universeId.trim()}
-          >
-            {retro.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="mr-2 h-4 w-4" />
-            )}
-            Run for one
-          </Button>
-          <Button onClick={runAll} disabled={retro.isPending}>
-            {retro.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="mr-2 h-4 w-4" />
-            )}
-            Run for all
-          </Button>
-        </div>
-
-        {lastResult && (
-          <div className="rounded-md border bg-muted/30 p-3 text-sm">
-            <p>
-              <strong>{lastResult.totalCreated}</strong> episodes created,{' '}
-              <strong>{lastResult.totalSkipped}</strong> skipped (already canon or no media), across{' '}
-              <strong>{lastResult.universesProcessed}</strong> universe
-              {lastResult.universesProcessed === 1 ? '' : 's'}.
-            </p>
           </div>
         )}
       </CardContent>

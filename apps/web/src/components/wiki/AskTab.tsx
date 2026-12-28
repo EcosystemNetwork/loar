@@ -57,7 +57,7 @@ export function AskTab({ universeAddress }: AskTabProps) {
     return (
       <div className="text-center py-16 text-muted-foreground">
         <Sparkles className="h-8 w-8 mx-auto mb-3 text-muted-foreground/50" />
-        <p>Sign in with your wallet to ask the wiki.</p>
+        <p>Sign in to ask the wiki.</p>
       </div>
     );
   }

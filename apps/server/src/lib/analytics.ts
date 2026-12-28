@@ -2,11 +2,11 @@
  * Server-side product analytics via PostHog.
  *
  * Emits events for the key funnel transitions that only the server can see:
- *   - SIWE verification success/failure (after signature validation)
+ *   - Sign-in success/failure
  *   - Generation queued / admission-gate blocked
- *   - Credits purchased (card / ETH / LOAR)
+ *   - Credits purchased (card)
  *   - Admin actions (kill-switch flip, moderation decisions)
- *   - Universe / content lifecycle (created, published, minted)
+ *   - Universe / content lifecycle (created, published)
  *
  * These stitch into the same PostHog project the web + mobile clients
  * report to, so a single user funnel covers every surface. Identify the

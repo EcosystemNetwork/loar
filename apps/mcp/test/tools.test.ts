@@ -23,7 +23,7 @@ function findTool(name: string): ToolDefinition {
 describe('MCP tools', () => {
   it('registers expected tools', () => {
     const names = ALL_TOOLS.map((t) => t.name);
-    expect(ALL_TOOLS).toHaveLength(75);
+    expect(ALL_TOOLS).toHaveLength(74);
     expect(names).toEqual(
       expect.arrayContaining([
         'loar_create_entity',
@@ -63,6 +63,129 @@ describe('MCP tools', () => {
     expect(client.query).toHaveBeenCalledWith('universeApi.listWebhooks', { universeId: 'u1' });
   });
 
+  it('npc setup says what is missing and never leaks a key into the game', async () => {
+    const client = createClient();
+    client.query.mockImplementation(async (path: string) =>
+      path === 'universeApi.npcStatus'
+        ? {
+            character: { id: 'ent_a', name: 'Ari' },
+            ready: false,
+            blockers: [{ reason: 'TERMS_NOT_ACCEPTED', message: 'Accept the terms' }],
+            voice: null,
+            storyPoints: [],
+          }
+        : { assets: null }
+    );
+    const args = { universeId: 'u1', characterId: 'ent_a', engine: 'unity' };
+    const result = (await findTool('loar_npc_setup').handler(client as any, args)) as any;
+    expect(result.blockers[0].fix).toContain('loar_universe_accept_terms');
+    expect(result.model).toBeNull();
+    expect(result.voiceNote).toContain('LOAR_VOICE');
+    expect(result.steps.join(' ')).toContain('LoarNpc.cs');
+    const unreal = { ...args, engine: 'unreal' };
+    const { steps } = (await findTool('loar_npc_setup').handler(client as any, unreal)) as any;
+    expect(steps.join(' ')).toContain('LoarNpc-unreal.zip');
+    expect(result.steps[0]).toContain('Never put a LOAR API key in the game');
+  });
+
+  it('npc tools call the routes that exist, and voices drop unusable models', async () => {
+    const client = createClient();
+    const line = { universeId: 'u1', characterId: 'a', message: 'Hi' };
+    await findTool('loar_npc_talk').handler(client as any, line);
+    expect(client.mutate).toHaveBeenLastCalledWith('universeApi.npcDialogue', line);
+    await findTool('loar_npc_compare').handler(client as any, line);
+    expect(client.mutate).toHaveBeenLastCalledWith('showrunner.compareLocal', line);
+    await findTool('loar_npc_set_voice').handler(client as any, {
+      universeId: 'u1',
+      characterId: 'a',
+      modelId: 'm',
+      voiceId: 'v',
+    });
+    expect(client.mutate).toHaveBeenLastCalledWith('showrunner.setVoice', {
+      universeId: 'u1',
+      characterId: 'a',
+      voice: { modelId: 'm', voiceId: 'v' },
+    });
+    const settings = { universeId: 'u1', characterId: 'a', enabled: true };
+    await findTool('loar_npc_configure').handler(client as any, settings);
+    expect(client.mutate).toHaveBeenLastCalledWith('showrunner.setNpc', settings);
+    await findTool('loar_npc_list').handler(client as any, { universeId: 'u1' });
+    expect(client.query).toHaveBeenLastCalledWith('universeApi.npcs', { universeId: 'u1' });
+    const model = (id: string, usableByMe: boolean) => ({
+      id,
+      displayName: id,
+      usableByMe,
+      unusableReason: usableByMe ? null : 'Add a key',
+      voices: [{ id: 'v', name: 'V' }],
+    });
+    client.query.mockResolvedValue([
+      model('yes', true),
+      model('no', false),
+      { ...model('other', true), forNpcs: false },
+    ]);
+    const voices = (await findTool('loar_npc_voices').handler(client as any, {})) as any;
+    expect(voices.usable.map((m: any) => m.modelId)).toEqual(['yes']);
+    expect(voices.needsKey).toEqual([{ modelId: 'no', name: 'no', reason: 'Add a key' }]);
+  });
+
+  it('gpu tools show what the node can run and which tool to use', async () => {
+    const client = createClient();
+    client.query.mockResolvedValue({
+      connected: true,
+      machines: [],
+      voices: [],
+      models: [
+        {
+          kind: 'image',
+          modelId: 'local-flux2-klein',
+          ready: true,
+          reason: null,
+          procedure: 'image.generate',
+          scope: 'generation.image',
+        },
+      ],
+    });
+    const status = (await findTool('loar_gpu_status').handler(client as any, {})) as any;
+    expect(client.query).toHaveBeenCalledWith('gpu.capabilities');
+    expect(status.models).toEqual([
+      {
+        kind: 'image',
+        modelId: 'local-flux2-klein',
+        ready: true,
+        reason: null,
+        tool: 'loar_generate_image',
+      },
+    ]);
+    expect(findTool('loar_gpu_status').annotations).toMatchObject({
+      title: 'GPU status',
+      readOnlyHint: true,
+    });
+
+    await findTool('loar_gpu_voice').handler(client as any, { text: 'Hi', voice: 'bm_george' });
+    expect(client.mutate).toHaveBeenLastCalledWith('voice.synthesizeLocal', {
+      text: 'Hi',
+      voice: 'bm_george',
+      modelId: 'kokoro-82m',
+    });
+    await findTool('loar_generate_video').handler(client as any, {
+      prompt: 'a fox',
+      model: 'comfy-wan-t2v',
+    });
+    expect(client.mutate).toHaveBeenLastCalledWith(
+      'generation.generate',
+      expect.objectContaining({ mode: 'text_to_video', selectedModelId: 'comfy-wan-t2v' })
+    );
+    // A node model goes through the normal tool and is never swapped for another.
+    await findTool('loar_generate_image').handler(client as any, {
+      prompt: 'a fox',
+      model: 'local-flux2-klein',
+    });
+    expect(client.mutate).toHaveBeenLastCalledWith(
+      'image.generate',
+      expect.objectContaining({ selectedModelId: 'local-flux2-klein', routingMode: 'manual' })
+    );
+  });
+
   it('every tool has annotations and array schemas carry items', () => {
     for (const tool of ALL_TOOLS) {
       expect(tool.annotations?.title, tool.name).toBeTruthy();
@@ -74,7 +197,6 @@ describe('MCP tools', () => {
         expect(tool.inputSchema.properties, `${tool.name} requires ${req}`).toHaveProperty(req);
       }
     }
-    expect(findTool('loar_arc_pay').annotations?.destructiveHint).toBe(true);
     expect(findTool('loar_get_credits').annotations?.readOnlyHint).toBe(true);
     expect(findTool('loar_generate_video').annotations?.destructiveHint).toBe(false);
     expect(findTool('loar_universe_buy_license').annotations?.destructiveHint).toBe(true);
@@ -295,30 +417,23 @@ describe('MCP tools', () => {
     expect(client.query).toHaveBeenCalledWith('editing.listModels', {});
   });
 
-  it('hides money and key tools from the default hosted connector', () => {
+  it('hides selling, licence and key tools from the default hosted connector', () => {
     const hosted = toolsForSession({ profile: 'hosted', scopes: ['mcp'] }).map((tool) => tool.name);
-    expect(hosted).not.toContain('loar_arc_pay');
-    expect(hosted).not.toContain('loar_uniswap_swap');
     expect(hosted).not.toContain('loar_create_api_key');
-    expect(hosted).not.toContain('loar_mint_content_nft');
     expect(hosted).not.toContain('loar_create_listing');
-    expect(hosted).not.toContain('loar_ens_claim_agent_subname');
     expect(hosted).not.toContain('loar_universe_buy_license');
     expect(hosted).not.toContain('loar_universe_create_webhook');
     expect(hosted).not.toContain('loar_universe_delete_webhook');
-    expect(hosted).not.toContain('loar_universe_report_royalty');
     expect(hosted).toContain('loar_generate_video');
     expect(hosted).toContain('loar_list_presets');
     const privileged = toolsForSession({ profile: 'hosted', scopes: ['mcp', 'mcp_privileged'] });
-    expect(privileged.map((tool) => tool.name)).toContain('loar_arc_pay');
-    expect(privileged.map((tool) => tool.name)).toContain('loar_ens_claim_agent_subname');
     expect(privileged.map((tool) => tool.name)).toContain('loar_universe_buy_license');
   });
 
   it('annotates reads and destructive calls', () => {
     expect(findTool('loar_list_models').annotations?.readOnlyHint).toBe(true);
     expect(findTool('loar_get_credits').annotations?.readOnlyHint).toBe(true);
-    expect(findTool('loar_arc_pay').annotations?.destructiveHint).toBe(true);
+    expect(findTool('loar_create_api_key').annotations?.destructiveHint).toBe(true);
     expect(findTool('loar_generate_video').annotations?.readOnlyHint).toBe(false);
   });
 

@@ -14,6 +14,7 @@
 
 import { redactSecrets } from '../lib/redact-secrets';
 import { NoKeyAvailableError } from './provider-keys/types';
+import { wordsFromCharacters, type WordTiming } from './tts-models/timings';
 
 const BASE_URL = 'https://api.elevenlabs.io/v1';
 
@@ -319,6 +320,48 @@ class ElevenLabsService {
     );
 
     return { audioBuffer: buffer, contentType, characterCount: text.length };
+  }
+
+  /** The same speech, plus when each word is said. */
+  async textToSpeechTimed(
+    options: TTSOptions
+  ): Promise<TTSResult & { timings: WordTiming[] | null }> {
+    const { text, voiceId, modelId = 'eleven_flash_v2_5' } = options;
+    const response = await fetch(
+      `${BASE_URL}/text-to-speech/${voiceId}/with-timestamps?output_format=mp3_44100_128`,
+      {
+        method: 'POST',
+        headers: this.headersFor(this.resolveKey(options.apiKey)),
+        body: JSON.stringify({
+          text,
+          model_id: modelId,
+          voice_settings: {
+            stability: options.stability ?? 0.5,
+            similarity_boost: options.similarityBoost ?? 0.75,
+            style: options.style ?? 0,
+            use_speaker_boost: options.useSpeakerBoost ?? true,
+          },
+        }),
+        signal: AbortSignal.timeout(120_000),
+      }
+    );
+    if (!response.ok) {
+      const detail = await response.text().catch(() => response.statusText);
+      throw new Error(
+        `ElevenLabs API error ${response.status}: ${redactSecrets(detail).slice(0, 500)}`
+      );
+    }
+    const body = (await response.json()) as {
+      audio_base64?: string;
+      alignment?: Parameters<typeof wordsFromCharacters>[0];
+    };
+    if (!body.audio_base64) throw new Error('ElevenLabs returned empty audio');
+    return {
+      audioBuffer: Buffer.from(body.audio_base64, 'base64'),
+      contentType: 'audio/mpeg',
+      characterCount: text.length,
+      timings: wordsFromCharacters(body.alignment),
+    };
   }
 
   // ── Speech to Speech (Voice Changer) ──────────────────────────────────

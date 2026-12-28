@@ -14,7 +14,6 @@
  *   - generateVideo      — Veo 3.1 (Google-Direct), rehosted via StorageManager
  *   - talkingScene       — image + script → Veo video (provider-alt to OmniHuman)
  *   - canonCheck         — vision + reasoning consistency score before publish
- *   - governanceAgent    — summarize on-chain proposal + recommend vote rationale
  *   - transcribe         — Gemini multimodal transcription for voice memos
  *   - episodeFromVoice   — voice → transcript → structured episode draft
  *
@@ -852,6 +851,7 @@ export const zaiRouter = router({
    *    gesture as a soft gate.
    */
   canonCheck: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         imageUrls: z.array(z.string().url()).min(1).max(6),
@@ -925,51 +925,6 @@ Output JSON only.`,
         };
       }
       return { skipped: false as const, ...result };
-    }),
-
-  /**
-   * 9. Governance agent — for Track 4. Summarizes an on-chain proposal
-   *    (or any plain-English motion) against the universe's charter and
-   *    returns a recommended vote with reasoning. Designed to be invoked
-   *    by an OpenClaw-style agent or directly from the UI.
-   */
-  governanceAgent: protectedProcedure
-    .input(
-      z.object({
-        proposalTitle: z.string().min(1).max(200),
-        proposalBody: z.string().min(8).max(8000),
-        charter: z.string().max(4000).optional(),
-        proposerAddress: z.string().optional(),
-        voterAddress: z.string().optional(),
-      })
-    )
-    .mutation(async ({ ctx, input }) => {
-      const apiKey = await resolveKey(ctx.user.uid);
-      const { data } = await zaiService.chatJson<{
-        recommendation: 'for' | 'against' | 'abstain';
-        confidence: number;
-        rationale: string;
-        risks: string[];
-        charterAlignment: string;
-      }>({
-        apiKey,
-        model: 'gemini-2-5-pro',
-        temperature: 0.4,
-        maxTokens: 1200,
-        thinking: true,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are LOAR\'s governance reviewer. Evaluate a DAO proposal on its merits. Output strict JSON: { recommendation: "for"|"against"|"abstain", confidence: 0-1, rationale: string, risks: string[], charterAlignment: string }. JSON only.',
-          },
-          {
-            role: 'user',
-            content: `Universe charter:\n${input.charter ?? '(not provided)'}\n\nProposal title: ${input.proposalTitle}\nProposer: ${input.proposerAddress ?? 'unknown'}\nVoter: ${input.voterAddress ?? 'unknown'}\n\nProposal body:\n${input.proposalBody}`,
-          },
-        ],
-      });
-      return data;
     }),
 
   /**

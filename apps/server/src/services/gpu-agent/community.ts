@@ -7,7 +7,6 @@ import { GpuAgentError } from './errors';
 import { MICROS, type CommunityTerms } from './money';
 
 export const COMMUNITY_PROVIDER = 'gpu-community';
-export const TOPUP_USD = [5, 10, 25] as const;
 
 export const communityEnabled = () => process.env.GPU_COMMUNITY_ENABLED === 'true';
 

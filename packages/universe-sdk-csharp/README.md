@@ -6,7 +6,7 @@ C# client for the LOAR Universe API. Use it in Unity editor tools, build pipelin
 - One dependency: Newtonsoft.Json. In Unity, install `com.unity.nuget.newtonsoft-json` from the Package Manager.
 - Async (`Task`) and built on `HttpClient`.
 
-**Keys stay out of players.** An API key acts as your wallet. Use this client in the editor, at build time, or on your server. Never use it in a shipped game build, and never in WebGL players. Download the assets at build time and ship those instead.
+**Keys stay out of players.** An API key acts as your account. Use this client in the editor, at build time, or on your server. Never use it in a shipped game build, and never in WebGL players. Download the assets at build time and ship those instead.
 
 The full guide is [docs/universe-api.md](../../docs/universe-api.md). The OpenAPI 3.1 document is at `https://api.loar.fun/v1/openapi.json`.
 
@@ -29,7 +29,7 @@ var access = await sandbox.AccessAsync();
 Console.WriteLine($"{access.Level}: {access.License.Summary}");
 
 // Assets are withheld until you accept the terms. Accepting binds your
-// wallet, so only do it for terms you have read and agreed to.
+// account, so only do it for terms you have read and agreed to.
 if (access.License.AcceptRequired && !access.License.Accepted && access.License.TermsId != null)
     await sandbox.AcceptTermsAsync(access.License.TermsId);
 
@@ -95,9 +95,7 @@ Console.WriteLine(sub.Status); // the sandbox reviews instantly
 ## Licenses and webhooks
 
 ```csharp
-var offers = await sandbox.OffersAsync();
-// Real universes: pay PriceWei to PayoutAddress from your wallet first.
-// The sandbox accepts any well-formed hash; never send money to it.
+var offers = await sandbox.OffersAsync(); // offers are free
 await sandbox.BuyLicenseAsync(new BuyLicenseInput { OfferId = "sbx_offer_eval" });
 
 var hook = await sandbox.CreateWebhookAsync(new CreateWebhookInput

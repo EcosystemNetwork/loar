@@ -3,7 +3,7 @@
  * total spent and utilization.
  */
 import { Card, CardContent } from '@/components/ui/card';
-import { Coins, TrendingUp, TrendingDown, Wallet, User } from 'lucide-react';
+import { Coins, TrendingUp, TrendingDown, PiggyBank, User } from 'lucide-react';
 import { usePoolBalance, useMyAllowance } from '@/hooks/useTreasury';
 
 export function TreasuryBalanceCard({ universeId }: { universeId: string }) {
@@ -29,7 +29,7 @@ export function TreasuryBalanceCard({ universeId }: { universeId: string }) {
     {
       label: 'Pool Balance',
       value: (data?.balance ?? 0).toLocaleString(),
-      icon: Wallet,
+      icon: PiggyBank,
       gradient: 'from-emerald-600/20 to-emerald-800/10',
       border: 'border-emerald-800',
       iconColor: 'text-emerald-400',

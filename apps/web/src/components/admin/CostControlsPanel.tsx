@@ -23,6 +23,7 @@ const KNOWN_PROVIDERS = [
   'hume',
   'sambanova',
   'mongodb',
+  'nebius',
 ];
 
 function parseNum(s: string): number | null {
