@@ -16,6 +16,8 @@ export const npcSettingsSchema = z.object({
   offLimits: z.array(z.string()).catch([]),
   /** Said when a player walks up. Public, unlike the rest. */
   greeting: z.string().catch(''),
+  /** They may look things up on the web. */
+  search: z.boolean().catch(false),
 });
 export type NpcSettings = z.infer<typeof npcSettingsSchema>;
 
@@ -25,6 +27,7 @@ export const npcSettingsInput = z.object({
   background: z.string().trim().max(4_000).optional(),
   offLimits: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
   greeting: z.string().trim().max(500).optional(),
+  search: z.boolean().optional(),
 });
 
 const ref = (characterId: string) => db.collection('npcSettings').doc(characterId);

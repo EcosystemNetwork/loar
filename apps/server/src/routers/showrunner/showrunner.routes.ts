@@ -18,6 +18,7 @@ import {
   listBranches,
   loadCanon,
   nextScene,
+  canSearchWeb,
   npcSettingsInput,
   npcSettingsOf,
   npcUsageOf,
@@ -255,7 +256,14 @@ export const showrunnerRouter = router({
     const { sources } = await loadCanon(input.universeId);
     const people = sources.filter((s) => s.entityKind === 'person');
     const settings = await npcSettingsOf(people.map((p) => p.refId));
-    return people.map((p, i) => ({ characterId: p.refId, name: p.title, ...settings[i] }));
+    // `canSearch`: whether LOAR has web search at all, so the switch isn't a dead one.
+    const canSearch = canSearchWeb();
+    return people.map((p, i) => ({
+      characterId: p.refId,
+      name: p.title,
+      ...settings[i],
+      canSearch,
+    }));
   }),
 
   /** How much games used the characters this month. */

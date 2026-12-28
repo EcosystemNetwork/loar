@@ -23,6 +23,7 @@ interface Form {
   /** One topic per line. */
   offLimits: string;
   greeting: string;
+  search: boolean;
   /** `[modelId, voiceId]` as JSON, or empty. */
   voice: string;
 }
@@ -134,6 +135,7 @@ export function NpcSettings({
       background: current.background,
       offLimits: current.offLimits.join('\n'),
       greeting: current.greeting,
+      search: current.search,
       voice: character.voice
         ? JSON.stringify([character.voice.modelId, character.voice.voiceId])
         : '',
@@ -157,6 +159,7 @@ export function NpcSettings({
         background: form.background,
         offLimits: topicsOf(form.offLimits),
         greeting: form.greeting,
+        search: form.search,
       });
     },
     onSuccess: async (_result, { id, form, voice }) => {
@@ -248,6 +251,23 @@ export function NpcSettings({
                   {usage.developers === 1 ? 'developer' : 'developers'}.
                 </span>
               )}
+            </span>
+          </label>
+          <label className="flex items-start gap-3 rounded-lg border border-border p-3">
+            <Checkbox
+              className="mt-0.5"
+              checked={form.search}
+              // They can always turn it off.
+              disabled={!current?.canSearch && !form.search}
+              onCheckedChange={(v) => change({ search: v === true })}
+            />
+            <span className="text-sm font-medium">
+              {character.name} can search the web
+              <span className={cn(hint, 'block')}>
+                {current?.canSearch
+                  ? `When someone asks about the real world, ${character.name} looks it up first, which makes that reply slower. The search words go to Nimble, a search service. Best left off for characters who shouldn't know our world.`
+                  : "Web search isn't available on LOAR right now."}
+              </span>
             </span>
           </label>
           <label className={label}>

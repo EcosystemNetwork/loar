@@ -37,6 +37,7 @@ export type CostProvider =
   | 'hume'
   | 'sambanova'
   | 'nebius'
+  | 'nimble'
   | 'other';
 
 export type CostKind =
