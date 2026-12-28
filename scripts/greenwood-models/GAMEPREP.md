@@ -118,3 +118,18 @@ Check these on 3–5 assets, including at least one body type the code was not t
 - **FBX ORM**: FBX has no slot for the packed ORM map. `textures/<id>_ORM.jpg` ships beside the FBX and is wired up in the engine.
 - **Item coverage**: only 10 of the 100 catalog items are generated. Run `generate.py` first; `gw-058-half-cape` needs a rerun.
 - **Decimation**: collapse decimation can soften thin parts such as bowstrings and fingers on LOD2. Check them in QA.
+
+## Free one-off animations
+
+Attacks, gestures and other single moves from the CMU motion capture library. No GPU, no account, no cost: Python with numpy, and Blender.
+
+```bash
+python3 mocap_moves.py <work>/moves                    # downloads the takes, writes one .npz per move
+blender -b --factory-startup --python motion_gen.py -- <id>_LOD0.glb <id>_moves.glb sword=<work>/moves/sword.npz talk=<work>/moves/talk.npz
+blender -b --factory-startup --python motion_view.py -- <id>_LOD0.glb <id>_moves.glb sword <work>/frames 10   # pictures, on the CPU
+```
+
+- **Add a move**: find a take in the [CMU index](https://github.com/una-dinosauria/cmu-mocap/blob/HEAD/cmu-mocap-index-text.txt), add it to `MOVES` with its start and end second. If the script prints a bad-marker warning, choose another take.
+- **Check it**: `motion_gen.py` prints foot slide, floor depth and the largest turn per frame. Look at the pictures as well: good numbers do not mean a good clip.
+- **Limits**: clips do not loop. The actors mimed their props, so hands are open and weapons need a grip pose. Tried on one bare body (gw-char-008) only, not on dressed characters or inside a game engine.
+- **Terms**: the data may be used in commercial products. Do not resell the motion files on their own.
