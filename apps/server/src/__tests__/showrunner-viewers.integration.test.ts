@@ -297,7 +297,12 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
         owner().universeApi.npcStartQuest({
           ...mira,
           playerId: 'p1',
-          quest: { id: 'lute', title: 'Lute', objectives: [{ description: 'Find it' }] },
+          quest: {
+            id: 'lute',
+            title: 'Lute',
+            summary: 'Lost',
+            objectives: [{ description: 'Find it' }],
+          },
         }),
       () =>
         owner().universeApi.npcReportQuest({
