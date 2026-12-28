@@ -94,6 +94,8 @@ Every image publish is scanned by [apps/server/src/services/fingerprint/csam-pro
 | `PHOTODNA_SUBSCRIPTION_KEY` | server | PhotoDNA Azure subscription key.                                             |
 | `HIVE_API_KEY`              | server | Hive AI image-moderation API key. Augments or replaces PhotoDNA.             |
 
+With no provider in production, image and video uploads are refused. The one exception is a site admin (`ADMIN_ADDRESSES`) uploading their own files, by session or API key; those are stored unscanned and logged. Once a provider is set, admin uploads are scanned too.
+
 ### Cost Tracker & Controls (Optional)
 
 Admin-only per-provider cost attribution with gross-margin gauges, daily platform caps, and Slack/email alerts. See [apps/server/src/services/cost-tracker/](../apps/server/src/services/cost-tracker/).

@@ -69,7 +69,7 @@ export async function assertUploadSafe(args: {
   uploaderUid: string;
   source: string;
   /**
-   * The site operator's own render. Allowed through only while no scanner is
+   * The site operator's own render or upload. Allowed through only while no scanner is
    * configured; once there is one, this is scanned like everything else.
    */
   operatorOwned?: boolean;

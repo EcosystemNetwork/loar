@@ -554,12 +554,14 @@ app.post('/api/upload', async (c) => {
     // CSAM gate: scan the bytes before storing, so no URL exists for content
     // that has not passed. Fails closed (see lib/upload-gate).
     const { assertUploadSafe, UploadBlockedError } = await import('./lib/upload-gate');
+    const { isOperatorUpload } = await import('./lib/operator-upload');
     try {
       await assertUploadSafe({
         bytes: buffer,
         declaredMime: clientMime,
         uploaderUid: user.uid,
         source: 'api-upload',
+        operatorOwned: isOperatorUpload(user),
       });
     } catch (err) {
       if (err instanceof UploadBlockedError) {
