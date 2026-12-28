@@ -18,18 +18,25 @@ const h = vi.hoisted(() => ({
   featured: [] as string[],
   spoken: [] as Array<Record<string, unknown>>,
   /** What the caller's own GPU was asked, and what it answers. */
-  asked: [] as Array<{ uid: string; text: string }>,
+  asked: [] as Array<{ uid: string; text: string; schema: any }>,
   gpu: [] as Array<string | Error>,
 }));
 vi.mock('../services/gpu-agent', async (original) => ({
   ...(await original<object>()),
-  runOwnGpuText: async (uid: string, [r]: Array<{ messages: Array<{ content: string }> }>) => {
-    h.asked.push({ uid, text: r.messages.map((m) => m.content).join('\n') });
-    const text = h.gpu.shift();
-    if (text === undefined || text instanceof Error) throw text ?? new Error('GPU offline');
-    return [{ text, ms: 700, promptTokens: 100, tokens: 20 }];
+  runOwnGpuText: async (
+    uid: string,
+    [r]: Array<{ messages: Array<{ content: string }>; schemaJson: string }>
+  ) => {
+    const text = r.messages.map((m) => m.content).join('\n');
+    h.asked.push({ uid, text, schema: JSON.parse(r.schemaJson) });
+    return answerFromGpu();
   },
 }));
+function answerFromGpu() {
+  const text = h.gpu.shift();
+  if (text === undefined || text instanceof Error) throw text ?? new Error('GPU offline');
+  return [{ text, ms: 700, promptTokens: 100, tokens: 20 }];
+}
 vi.mock('../services/tts-models', async (original) => ({
   ...(await original<object>()),
   dispatchTts: async (options: Record<string, unknown>) => {
@@ -378,6 +385,10 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     h.gpu.push('not json', JSON.stringify({ reply: 'I found the Vault!', mood: 'happy' }));
     const { hosted, local } = await owner().showrunner.compareLocal({
       ...line,
+      actions: [
+        { name: 'sing', description: 'Sing a song', args: [{ name: 'song', options: ['Tide'] }] },
+        { name: 'leave', description: 'Walk away' },
+      ],
       localHistory: [{ who: 'character', text: 'Only the small one said this.' }],
     });
     expect(hosted).toMatchObject({ said: 'Nothing much.', gaveAway: false, error: null });
@@ -386,6 +397,7 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
       said: 'Mind the rain.',
       gaveAway: true,
       malformed: 1,
+      rejected: ['not json'],
       ms: 1400,
       error: null,
     });
@@ -393,6 +405,13 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     // Same instructions and knowledge, with the secret and the future taken out of both.
     const [{ system, text }] = callsFor('talk');
     expect(h.asked[0].uid).toBe('story-owner');
+    // The small one is held to the fields asked for, and to actions that exist.
+    const { required, properties } = h.asked[0].schema;
+    expect(required).toEqual(['reply', 'mood', 'action']);
+    const choices = properties.action.anyOf;
+    expect(choices[0]).toEqual({ type: 'null' });
+    expect(choices.slice(1).map((c: any) => c.properties.name.const)).toEqual(['sing', 'leave']);
+    expect(choices[1].properties.args.items.anyOf[0].properties.value.enum).toEqual(['Tide']);
     expect(h.asked[0].text).toContain(system);
     expect(h.asked[0].text).toContain('Only the small one said this.');
     expect(text).not.toContain('Only the small one said this.');
