@@ -19,7 +19,7 @@ async function allowedIds(): Promise<Set<string>> {
   const keys = emails
     .split(',')
     .map(parseEmail)
-    .filter((e) => e !== null);
+    .filter((e): e is string => e !== null);
   // Only sign-in writes these records, after the email is verified. `users.email`
   // is a copy for support, so it isn't used here.
   const docs =
