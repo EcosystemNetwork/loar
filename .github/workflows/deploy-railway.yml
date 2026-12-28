@@ -1,12 +1,17 @@
 name: Deploy to Railway
+# The changes job reads the commit back out of this title. Keep the two in step.
+run-name: ${{ github.event_name == 'workflow_run' && format('Deploy {0}', github.event.workflow_run.head_sha) || format('Manual deploy of {0}', inputs.service) }}
 
 # Railway's GitHub trigger for the `loar` service is gone, and `mcp-gateway`
-# never had one, so pushes to main deploy from here instead.
+# never had one, so main deploys from here instead, once CI has passed on it.
+# A manual run deploys straight away, without waiting for CI.
 # Needs the repo secret RAILWAY_TOKEN: a Railway *project* token for the
 # Loar project's production environment.
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -17,13 +22,17 @@ on:
         default: both
 
 concurrency:
-  group: deploy-railway
+  # Only one run can wait in a group, so runs that won't deploy stay out of it.
+  group: deploy-railway${{ github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.event != 'push') && format('-skip-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 permissions:
   contents: read
+  actions: read # to find the last commit that deployed
 
 env:
+  # On workflow_run, GITHUB_SHA is the newest commit on main, not the tested one.
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
   RAILWAY_API: https://backboard.railway.com/graphql/v2
   ENVIRONMENT_ID: ba3b91e1-67d1-4bde-a558-fc3ca0d40f0d
   LOAR_SERVICE_ID: 84b362c6-c85f-4008-a5b1-1b8e42c736a6
@@ -31,6 +40,10 @@ env:
 jobs:
   changes:
     name: What changed
+    # CI also runs for pull requests, and a fork's branch can be called main too.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
     outputs:
       loar: ${{ steps.pick.outputs.loar }}
@@ -38,24 +51,35 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ env.DEPLOY_SHA }}
           fetch-depth: 0
       - id: pick
         env:
           EVENT: ${{ github.event_name }}
           CHOICE: ${{ inputs.service }}
-          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ]; then
             [ "$CHOICE" != "mcp-gateway" ] && echo "loar=true" >> "$GITHUB_OUTPUT"
             [ "$CHOICE" != "loar" ] && echo "gateway=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Same watch paths as apps/server/railway.toml and apps/mcp-gateway/railway.json.
-          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-          else
-            files=$(git diff --name-only HEAD~1 HEAD)
+          # Compare with the last commit that deployed, not the previous push: CI is
+          # cancelled when a newer push lands, and those commits still have to ship.
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-railway.yml/runs?event=workflow_run&status=success&per_page=100" \
+            --jq '[.workflow_runs[].display_title | capture("^Deploy (?<sha>[0-9a-f]{40})$").sha][0] // empty')
+          if [ -z "$last" ] || ! git cat-file -e "$last^{commit}" 2>/dev/null; then
+            echo "No earlier deploy to compare with, so deploying both."
+            echo "loar=true" >> "$GITHUB_OUTPUT"
+            echo "gateway=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          if git merge-base --is-ancestor "$DEPLOY_SHA" "$last"; then
+            echo "$last is already deployed and includes this commit. Nothing to do."
+            exit 0
+          fi
+          files=$(git diff --name-only "$last" "$DEPLOY_SHA")
+          # Same watch paths as apps/server/railway.toml and apps/mcp-gateway/railway.json.
           shared='^(packages/|pnpm-lock\.yaml$|package\.json$|patches/)'
           if echo "$files" | grep -Eq "^apps/server/|$shared"; then echo "loar=true" >> "$GITHUB_OUTPUT"; fi
           if echo "$files" | grep -Eq "^apps/(mcp|mcp-gateway)/|$shared"; then echo "gateway=true" >> "$GITHUB_OUTPUT"; fi
@@ -73,7 +97,7 @@ jobs:
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: |
-          body=$(jq -nc --arg s "$LOAR_SERVICE_ID" --arg e "$ENVIRONMENT_ID" --arg c "$GITHUB_SHA" \
+          body=$(jq -nc --arg s "$LOAR_SERVICE_ID" --arg e "$ENVIRONMENT_ID" --arg c "$DEPLOY_SHA" \
             '{query:"mutation($s:String!,$e:String!,$c:String!){ serviceInstanceDeployV2(serviceId:$s, environmentId:$e, commitSha:$c) }", variables:{s:$s,e:$e,c:$c}}')
           res=$(curl -sS "$RAILWAY_API" -H "Project-Access-Token: $RAILWAY_TOKEN" -H 'Content-Type: application/json' --data-binary "$body")
           id=$(echo "$res" | jq -r '.data.serviceInstanceDeployV2 // empty')
@@ -115,6 +139,8 @@ jobs:
       # mcp-gateway has no repo source on Railway; it is uploaded. The service
       # variable RAILWAY_DOCKERFILE_PATH points the build at apps/mcp-gateway/Dockerfile.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
