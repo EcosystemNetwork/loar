@@ -61,6 +61,39 @@ describe('cartesiaService', () => {
     expect(out.audioBuffer.toString()).toBe('ID3-audio');
   });
 
+  it('reads sound and word timings from the event stream', async () => {
+    const events = [
+      { type: 'chunk', data: Buffer.from([1, 0]).toString('base64'), done: false },
+      { type: 'timestamps', word_timestamps: { words: ['Hello'], start: [0], end: [0.4] } },
+      { type: 'chunk', data: Buffer.from([2, 0]).toString('base64'), done: false },
+      { type: 'timestamps', word_timestamps: { words: ['there.'], start: [0.5], end: [0.9] } },
+    ];
+    const stream = (all: object[]) =>
+      new Response(all.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''));
+    const say = () =>
+      cartesiaService.textToSpeechTimed({ apiKey: 'k', text: 'Hello there.', voiceId: VOICE });
+
+    fetchMock.mockResolvedValueOnce(stream([...events, { type: 'done', done: true }]));
+    const out = await say();
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.cartesia.ai/tts/sse');
+    expect(sentBody()).toMatchObject({
+      add_timestamps: true,
+      output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: 24000 },
+    });
+    expect(out.contentType).toBe('audio/wav');
+    expect([...out.audioBuffer.subarray(44)]).toEqual([1, 0, 2, 0]);
+    expect(out.timings).toEqual([
+      { word: 'Hello', start: 0, end: 0.4 },
+      { word: 'there.', start: 0.5, end: 0.9 },
+    ]);
+
+    // Cut off, or refused halfway: no half sentence.
+    fetchMock.mockResolvedValueOnce(stream(events));
+    await expect(say()).rejects.toThrow('before the end');
+    fetchMock.mockResolvedValueOnce(stream([events[0], { type: 'error', error: 'bad voice' }]));
+    await expect(say()).rejects.toThrow('bad voice');
+  });
+
   it('reports the provider error code and hides keys', async () => {
     fetchMock.mockResolvedValue(
       json({ error_code: 'quota_exceeded', message: 'no credits for sk_car_abcdefghijklmnop' }, 402)

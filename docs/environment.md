@@ -118,6 +118,7 @@ Finds plot holes in a universe's canon, writes episode scripts, and checks finis
 | Variable             | App    | Description                                                                                           |
 | -------------------- | ------ | ----------------------------------------------------------------------------------------------------- |
 | `NEBIUS_API_KEY`     | server | Nebius Token Factory API key. The admin switch does nothing without it.                               |
+| `NIMBLE_API_KEY`     | server | [Nimble](https://online.nimbleway.com) key for NPCs that may search the web. Without it none can.     |
 | `NPC_ALLOWED_EMAILS` | server | Comma-separated sign-in emails that may use NPCs. An API key counts as its owner. Unset means nobody. |
 
 ### VLM Subsystem (Optional)

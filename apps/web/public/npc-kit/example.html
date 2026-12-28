@@ -191,7 +191,7 @@
       const clock = new THREE.Clock();
       renderer.setAnimationLoop(() => {
         mixer?.update(clock.getDelta());
-        mouth(npc.level());
+        mouth(npc.mouth());
         controls.update();
         renderer.render(scene, camera);
       });

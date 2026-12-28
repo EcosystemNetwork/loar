@@ -313,7 +313,15 @@ it('opens with the greeting, and drops a reply to a conversation that was left',
 });
 
 it("saves a character's NPC settings, and keeps drafts of the others", async () => {
-  const off = { enabled: false, style: '', offLimits: [], greeting: '' };
+  const off = {
+    enabled: false,
+    style: '',
+    background: '',
+    offLimits: [],
+    greeting: '',
+    search: false,
+    canSearch: true,
+  };
   api.npcSettings.mockResolvedValue([
     { characterId: 'mira', name: 'Mira', ...off, offLimits: ['Her brother'] },
     { characterId: 'tomas', name: 'Tomas', ...off, enabled: true },
@@ -322,6 +330,7 @@ it("saves a character's NPC settings, and keeps drafts of the others", async () 
   show(<NpcSettings universeId="u1" cast={cast} />);
   const style = async () => screen.findByLabelText<HTMLTextAreaElement>('How they speak');
   fireEvent.change(await style(), { target: { value: 'Rhymes.' } });
+  fireEvent.change(screen.getByLabelText(/^Background/), { target: { value: 'Owes Tomas.' } });
   const pick = (value: string) =>
     fireEvent.change(screen.getByLabelText('Character to set up'), { target: { value } });
   // How to connect a game shows only for characters that are on.
@@ -338,7 +347,8 @@ it("saves a character's NPC settings, and keeps drafts of the others", async () 
   fireEvent.change(topics, { target: { value: 'x'.repeat(201) } });
   expect(screen.getByText<HTMLButtonElement>('Save').disabled).toBe(true);
   fireEvent.change(topics, { target: { value: 'Her brother\n\n  The king ' } });
-  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('checkbox', { name: /Games can use/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /can search the web/ }));
   fireEvent.click(screen.getByText('Save'));
   await waitFor(() =>
     expect(api.setNpc).toHaveBeenCalledWith({
@@ -346,8 +356,10 @@ it("saves a character's NPC settings, and keeps drafts of the others", async () 
       characterId: 'mira',
       enabled: true,
       style: 'Rhymes.',
+      background: 'Owes Tomas.',
       offLimits: ['Her brother', 'The king'],
       greeting: '',
+      search: true,
     })
   );
   // The voice didn't change, so it isn't sent.
@@ -356,9 +368,22 @@ it("saves a character's NPC settings, and keeps drafts of the others", async () 
 
 it('says which provider each voice is from', async () => {
   api.npcSettings.mockResolvedValue([
-    { characterId: 'mira', name: 'Mira', enabled: false, style: '', offLimits: [], greeting: '' },
+    {
+      characterId: 'mira',
+      name: 'Mira',
+      enabled: false,
+      style: '',
+      background: '',
+      offLimits: [],
+      greeting: '',
+      search: false,
+      canSearch: false,
+    },
   ]);
   show(<NpcSettings universeId="u1" cast={cast} />);
+  // Nobody can turn on a search LOAR doesn't have.
+  const search = await screen.findByRole<HTMLButtonElement>('checkbox', { name: /search the web/ });
+  expect(search.disabled).toBe(true);
   expect(await screen.findByRole('option', { name: 'V · Deepgram' })).toBeTruthy();
   expect(screen.queryByRole('option', { name: /^X/ })).toBeNull();
   expect(

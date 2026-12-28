@@ -33,7 +33,7 @@ const verdictsSchema = z.object({
   lines: z.array(z.tuple([z.number().int(), z.string(), z.boolean()])),
 });
 
-const sentences = (text: string) =>
+export const sentences = (text: string) =>
   text
     .split(/(?<=[.!?。！？])\s+|\n+/)
     .map((s) => s.trim())
