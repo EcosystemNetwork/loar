@@ -45,7 +45,9 @@ const READ_SCOPED = [
   'universeApi.npcHear',
   'universeApi.npcQuests',
   'universeApi.npcRemember',
+  'universeApi.npcReportQuest',
   'universeApi.npcScene',
+  'universeApi.npcStartQuest',
   // Also need `entities.update`, but only check it once the input parses.
   'showrunner.setNpc',
   'showrunner.setVoice',

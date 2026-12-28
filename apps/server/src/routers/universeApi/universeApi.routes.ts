@@ -799,7 +799,7 @@ export const universeApiRouter = router({
     ),
 
   /** Give a player a quest from a character without a conversation. Safe to repeat. */
-  npcStartQuest: readProcedure
+  npcStartQuest: npcProcedure
     .input(npcPlayerInput.extend({ quest: questInput }))
     .mutation(({ ctx, input: { quest, ...player } }) =>
       run(async () => {
@@ -811,7 +811,7 @@ export const universeApiRouter = router({
     ),
 
   /** Report how far a player is with a quest. All objectives done finishes it. */
-  npcReportQuest: readProcedure
+  npcReportQuest: npcProcedure
     .input(
       npcPlayerInput.extend({
         questId: questIdSchema,

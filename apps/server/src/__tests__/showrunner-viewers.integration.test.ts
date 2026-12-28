@@ -293,6 +293,19 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
       () => owner().showrunner.npcUsage({ universeId }),
       () => owner().showrunner.setNpc({ ...mira, enabled: true }),
       () => owner().universeApi.npcDialogue({ ...mira, message: 'Hi' }),
+      () =>
+        owner().universeApi.npcStartQuest({
+          ...mira,
+          playerId: 'p1',
+          quest: { id: 'lute', title: 'Lute', objectives: [{ description: 'Find it' }] },
+        }),
+      () =>
+        owner().universeApi.npcReportQuest({
+          ...mira,
+          playerId: 'p1',
+          questId: 'lute',
+          progress: [1],
+        }),
     ]) {
       await expect(call()).rejects.toThrow('not open to this account');
     }
