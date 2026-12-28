@@ -396,7 +396,7 @@ function StylePresetTile({
       title={preset.suffix}
       aria-pressed={selected}
       className={cn(
-        'group relative h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br ring-2 transition',
+        'group relative h-16 min-w-0 overflow-hidden rounded-xl bg-gradient-to-br ring-2 transition',
         preset.swatch ?? 'from-muted to-muted-foreground/30',
         selected ? 'ring-primary' : 'ring-transparent hover:ring-border'
       )}
@@ -412,7 +412,7 @@ function StylePresetTile({
           onError={() => setPreviewFailed(true)}
         />
       )}
-      <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/80 via-black/45 to-transparent px-1.5 pb-1 pt-4 text-left text-[10px] font-medium text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/80 via-black/45 to-transparent px-1.5 pb-1 pt-4 text-left text-[10px] font-medium leading-tight text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.85)]">
         {preset.label}
       </span>
     </button>
@@ -3009,15 +3009,16 @@ export function GenerateConsole({
                         )}
                       </div>
 
-                      {/* Style preset strip — swatch tiles, horizontal scroll */}
+                      {/* Style presets: a wrapping grid, so no tile or selected ring is cut off */}
                       <Field label="Style">
-                        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                        <div className="grid grid-cols-4 gap-2.5 pt-0.5 sm:grid-cols-6 xl:grid-cols-9">
                           <button
                             type="button"
                             onClick={() => setStylePreset(null)}
                             title="No style suffix"
+                            aria-pressed={stylePreset === null}
                             className={cn(
-                              'relative flex h-14 w-20 shrink-0 items-center justify-center rounded-xl bg-muted/50 ring-2 transition',
+                              'relative flex h-16 min-w-0 items-center justify-center rounded-xl bg-muted/50 ring-2 transition',
                               stylePreset === null
                                 ? 'ring-primary'
                                 : 'ring-transparent hover:ring-border'
