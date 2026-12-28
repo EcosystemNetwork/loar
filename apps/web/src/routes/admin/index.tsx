@@ -29,6 +29,7 @@ import {
   Activity,
   ArrowRight,
   Users,
+  Contact,
   Database,
   Star,
   Cpu,
@@ -169,6 +170,12 @@ function AdminHub() {
       description: 'Total users, signups over time, active accounts, universes/episodes.',
       icon: Users,
       badge: () => <UsersBadge enabled={gated} />,
+    },
+    {
+      to: '/admin/users',
+      title: 'Users',
+      description: 'Emails, phone numbers and last logins. Search and export CSV.',
+      icon: Contact,
     },
     {
       to: '/admin/ops',

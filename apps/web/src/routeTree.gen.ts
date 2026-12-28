@@ -96,6 +96,7 @@ import { Route as AnalyticsUniverseIdRouteImport } from './routes/analytics.$uni
 import { Route as AgentsRegisterRouteImport } from './routes/agents/register'
 import { Route as AgentsDashboardRouteImport } from './routes/agents/dashboard'
 import { Route as AgentsUidRouteImport } from './routes/agents/$uid'
+import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as AdminUniversesRouteImport } from './routes/admin/universes'
 import { Route as AdminResidencyRouteImport } from './routes/admin/residency'
 import { Route as AdminPromptsRouteImport } from './routes/admin/prompts'
@@ -565,6 +566,11 @@ const AgentsUidRoute = AgentsUidRouteImport.update({
   path: '/agents/$uid',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/admin/users',
+  path: '/admin/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminUniversesRoute = AdminUniversesRouteImport.update({
   id: '/admin/universes',
   path: '/admin/universes',
@@ -788,6 +794,7 @@ export interface FileRoutesByFullPath {
   '/admin/prompts': typeof AdminPromptsRoute
   '/admin/residency': typeof AdminResidencyRoute
   '/admin/universes': typeof AdminUniversesRoute
+  '/admin/users': typeof AdminUsersRoute
   '/agents/$uid': typeof AgentsUidRoute
   '/agents/dashboard': typeof AgentsDashboardRoute
   '/agents/register': typeof AgentsRegisterRoute
@@ -910,6 +917,7 @@ export interface FileRoutesByTo {
   '/admin/prompts': typeof AdminPromptsRoute
   '/admin/residency': typeof AdminResidencyRoute
   '/admin/universes': typeof AdminUniversesRoute
+  '/admin/users': typeof AdminUsersRoute
   '/agents/$uid': typeof AgentsUidRoute
   '/agents/dashboard': typeof AgentsDashboardRoute
   '/agents/register': typeof AgentsRegisterRoute
@@ -1033,6 +1041,7 @@ export interface FileRoutesById {
   '/admin/prompts': typeof AdminPromptsRoute
   '/admin/residency': typeof AdminResidencyRoute
   '/admin/universes': typeof AdminUniversesRoute
+  '/admin/users': typeof AdminUsersRoute
   '/agents/$uid': typeof AgentsUidRoute
   '/agents/dashboard': typeof AgentsDashboardRoute
   '/agents/register': typeof AgentsRegisterRoute
@@ -1157,6 +1166,7 @@ export interface FileRouteTypes {
     | '/admin/prompts'
     | '/admin/residency'
     | '/admin/universes'
+    | '/admin/users'
     | '/agents/$uid'
     | '/agents/dashboard'
     | '/agents/register'
@@ -1279,6 +1289,7 @@ export interface FileRouteTypes {
     | '/admin/prompts'
     | '/admin/residency'
     | '/admin/universes'
+    | '/admin/users'
     | '/agents/$uid'
     | '/agents/dashboard'
     | '/agents/register'
@@ -1401,6 +1412,7 @@ export interface FileRouteTypes {
     | '/admin/prompts'
     | '/admin/residency'
     | '/admin/universes'
+    | '/admin/users'
     | '/agents/$uid'
     | '/agents/dashboard'
     | '/agents/register'
@@ -1524,6 +1536,7 @@ export interface RootRouteChildren {
   AdminPromptsRoute: typeof AdminPromptsRoute
   AdminResidencyRoute: typeof AdminResidencyRoute
   AdminUniversesRoute: typeof AdminUniversesRoute
+  AdminUsersRoute: typeof AdminUsersRoute
   AgentsUidRoute: typeof AgentsUidRoute
   AgentsDashboardRoute: typeof AgentsDashboardRoute
   AgentsRegisterRoute: typeof AgentsRegisterRoute
@@ -2194,6 +2207,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AgentsUidRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/admin/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/universes': {
       id: '/admin/universes'
       path: '/admin/universes'
@@ -2512,6 +2532,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminPromptsRoute: AdminPromptsRoute,
   AdminResidencyRoute: AdminResidencyRoute,
   AdminUniversesRoute: AdminUniversesRoute,
+  AdminUsersRoute: AdminUsersRoute,
   AgentsUidRoute: AgentsUidRoute,
   AgentsDashboardRoute: AgentsDashboardRoute,
   AgentsRegisterRoute: AgentsRegisterRoute,
