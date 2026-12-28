@@ -77,6 +77,12 @@ export interface PlatformConfig extends Record<CartesiaConfigKey, boolean> {
    */
   showrunnerEnabled: boolean;
 
+  /**
+   * Master switch for every MongoDB AI feature (canon memory, scene search).
+   * Also needs `MONGODB_MODEL_API_KEY`. Read it via `mongoAiEnabled()`.
+   */
+  mongodbAiEnabled: boolean;
+
   // ── Per-user spend caps ───────────────────────────────────────────
   /** Enforce the monthly spend cap — turn off for load tests / internal runs. */
   monthlySpendCapEnabled: boolean;
@@ -142,6 +148,7 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformConfig = {
   draftVoicesEnabled: false,
   sharedDeepgramKeyEnabled: true,
   showrunnerEnabled: false,
+  mongodbAiEnabled: false,
 
   // Credits/points retired (BYOK) — spend caps no longer apply. Kept in the
   // config shape so admin tooling and `assertSpendAllowed` still compile;
