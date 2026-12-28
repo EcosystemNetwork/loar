@@ -56,6 +56,13 @@ const envSchema = z.object({
   MAX_QUEUED_GENERATIONS: z.string().default('400'),
   WORKER_CONCURRENCY: z.string().default('5'),
 
+  // ── Credits ──
+  // Credit spend limits per UTC day (services/credits/funds.ts, docs/credits.md)
+  CREDITS_DAILY_NEW_BUYER_CAP: z.string().optional(),
+  CREDITS_DAILY_USER_CAP: z.string().optional(),
+  CREDITS_DAILY_PLATFORM_CAP: z.string().optional(),
+  CREDITS_DAILY_FREE_CAP: z.string().optional(),
+
   // ── AI services ───────────────────────────────────────────────────────────
   FAL_KEY: z.string().optional(),
   GOOGLE_API_KEY: z.string().optional(),

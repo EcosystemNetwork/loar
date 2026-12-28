@@ -31,6 +31,9 @@ import {
   Store,
   Activity,
   ArrowUpRight,
+  Bot,
+  Gamepad2,
+  MessagesSquare,
 } from 'lucide-react';
 import { BRAND } from '@/lib/brand';
 import { TUTORIALS, tutorialShotUrl, type Tutorial } from '@/lib/tutorials';
@@ -158,6 +161,9 @@ const TUTORIAL_ICONS: Record<string, React.ElementType> = {
   'tutorial-create-media': Sparkles,
   'tutorial-create-world': UserPlus,
   'tutorial-create-universe': Globe,
+  'tutorial-talk-to-characters': MessagesSquare,
+  'tutorial-npc-setup': Bot,
+  'tutorial-npc-game': Gamepad2,
   'tutorial-upload': Upload,
   'tutorial-credits': Coins,
   'tutorial-market': Store,
@@ -231,6 +237,16 @@ function NavAnchor({ id, label }: { id: string; label: string }) {
   );
 }
 
+const UNIVERSE_API_DOC = 'https://github.com/EcosystemNetwork/loar/blob/main/docs/universe-api.md';
+
+const NPC_KIT = [
+  ['loar-npc-relay.mjs', 'Your server. Node 18+, no dependencies'],
+  ['loar-npc.js', 'A web game. Has a helper for three.js mouths'],
+  ['LoarNpc.cs', 'A character in Unity, next to an AudioSource'],
+  ['loar_npc.gd', 'A node under the character in Godot 4'],
+  ['example.html', 'Next to the relay: a page to talk to the character'],
+] as const;
+
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview' },
   { id: 'architecture', label: 'Architecture' },
@@ -239,6 +255,7 @@ const NAV_ITEMS = [
   { id: 'storage', label: 'Storage Layer' },
   { id: 'auth', label: 'Authentication' },
   { id: 'ai', label: 'AI Services' },
+  { id: 'npcs', label: 'Game NPCs' },
   { id: 'api', label: 'API Reference' },
   { id: 'env', label: 'Environment Variables' },
   { id: 'deployment', label: 'Deployment' },
@@ -416,6 +433,11 @@ function DocsPage() {
                   '/event/:universe/:event',
                   'EventViewer',
                   'Individual narrative event/node viewer',
+                ],
+                [
+                  '/story/:universeId',
+                  'StoryPage',
+                  'Talk to characters, branch the story, and NPC settings for the team',
                 ],
                 ['/market', 'Market', "Marketplace for creators' work"],
                 ['/docs', 'DocsPage', 'This documentation page'],
@@ -704,6 +726,113 @@ function DocsPage() {
                 ['Video Analysis', 'Gemini', 'Extract narrative content from existing videos'],
               ]}
             />
+          </Section>
+
+          {/* Game NPCs */}
+          <Section id="npcs" title="Game NPCs" icon={Bot}>
+            <p>
+              Characters from a universe can talk to players and hand out quests that fit its canon.
+              They are served by the Universe API at <Code>https://api.loar.fun</Code>, and each one
+              knows only what has happened by the story point you send.
+            </p>
+            <p>
+              You need access to the universe&apos;s assets, its usage terms accepted, and a
+              character its team has turned on for games. The universe id <Code>sandbox</Code> works
+              with any key and gives fixed replies without audio.
+            </p>
+
+            <h3 className="text-foreground font-semibold mt-4">Endpoints</h3>
+            <p>
+              Paths start with <Code>/v1/universes/:id</Code>. <Code>:c</Code> is the character id.
+            </p>
+            <Table
+              headers={['Method', 'Path', 'Description']}
+              rows={[
+                ['GET', '/npcs', 'Characters games may use'],
+                ['GET', '/characters/:c/npc', 'Whether one is ready for you, and what blocks it'],
+                ['GET', '/story-points', 'Moments a character can be placed at'],
+                ['POST', '/characters/:c/dialogue', 'A reply, with optional voice and action'],
+                ['POST', '/characters/:c/quests', 'Quests checked against canon'],
+                ['POST', '/characters/:c/barks', 'Short lines to ship with your game'],
+                ['POST', '/scenes', 'Two to four characters talking to each other'],
+                [
+                  'GET, PATCH, DELETE',
+                  '/characters/:c/players/:playerId',
+                  'What a character remembers about a player',
+                ],
+              ]}
+            />
+
+            <h3 className="text-foreground font-semibold mt-4">NPC Kit</h3>
+            <p>
+              The relay runs on your server and holds the API key, so the key never ships inside the
+              game.
+            </p>
+            <ul className="space-y-1">
+              {NPC_KIT.map(([file, use]) => (
+                <li key={file}>
+                  <a
+                    href={`/npc-kit/${file}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono text-xs text-primary hover:underline"
+                  >
+                    {file}
+                  </a>{' '}
+                  &mdash; {use}
+                </li>
+              ))}
+            </ul>
+            <p>
+              To try it, put the relay, <Code>loar-npc.js</Code> and <Code>example.html</Code> in
+              one folder, run this, then open <Code>http://localhost:8787</Code>:
+            </p>
+            <CodeBlock title="Sandbox character">
+              {`LOAR_API_KEY=loar_... LOAR_UNIVERSE=sandbox LOAR_CHARACTERS=ent_sbx_ember \\
+  node loar-npc-relay.mjs`}
+            </CodeBlock>
+
+            <h3 className="text-foreground font-semibold mt-4">With an AI Assistant</h3>
+            <p>
+              Connect LOAR&apos;s MCP server, then ask for a character from your universe as a
+              talking NPC in your game.
+            </p>
+            <CodeBlock>{`claude mcp add --transport http loar https://mcp.loar.fun/mcp`}</CodeBlock>
+
+            <h3 className="text-foreground font-semibold mt-4">Limits</h3>
+            <Table
+              headers={['What', 'Per account, per hour']}
+              rows={[
+                ['Lines of dialogue', '300'],
+                ['Quest calls', '40'],
+                ['Barks and scenes together', '40'],
+              ]}
+            />
+            <p>
+              All your players share these limits. Barks and scenes can be generated once and
+              shipped with the game, so playing them again uses nothing.
+            </p>
+            <p>
+              Full reference:{' '}
+              <a
+                href={`${UNIVERSE_API_DOC}#npc-dialogue-and-quests`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-primary hover:underline"
+              >
+                NPC dialogue and quests
+              </a>{' '}
+              and{' '}
+              <a
+                href={`${UNIVERSE_API_DOC}#put-a-character-in-your-game`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-primary hover:underline"
+              >
+                putting a character in your game
+              </a>
+              .
+            </p>
           </Section>
 
           {/* API Reference */}

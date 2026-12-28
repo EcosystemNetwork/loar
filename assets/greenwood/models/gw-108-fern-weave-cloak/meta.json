@@ -1,0 +1,28 @@
+{
+  "id": "gw-108-fern-weave-cloak",
+  "name": "Outlaw Fern-Weave Cloak",
+  "category": "back",
+  "slot": "back",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Fern-Weave Cloak: A long hooded cloak of moss-green wool with strips of dried fern and bracken stitched across the shoulders for hiding in the undergrowth. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "cbb3cee9-db25-4f17-8ad2-c0d564a3e3b1",
+  "pipeline": "drawing-v1",
+  "route": "soft",
+  "check": {
+    "tris": 5631,
+    "warnings": []
+  },
+  "credits_consumed": 120,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P2-20260801",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fbe%2Fbe3d34d1defb8148cd527808c405282b3e972cf2efaa4937dfb7f2e35db61e7a.glb?alt=media&token=88a82528f8959053a85ede6ea7a95bdd96ac3665c33f28d063126135bd98c663",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F73%2F734924eece5fecd3cf3143cd554c10ee51709c02cff1d69f45aa71f8341dfebf.png?alt=media&token=64215007633a4801b1c070b9e50dca1d163ab6972c5d331be8813fa0d0553a39"
+}

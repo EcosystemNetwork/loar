@@ -6,6 +6,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { assertUploadSafe, UploadBlockedError } from '../lib/upload-gate';
+import { isOperatorUpload } from '../lib/operator-upload';
 import { Hono } from 'hono';
 import { hasScope } from '../lib/apiKeys';
 import { verifyAuth } from '../lib/auth';
@@ -57,6 +58,7 @@ mcpUploadRoutes.post('/mcp/upload-url', async (c) => {
       contentType: checked.contentType,
       maxBytes: checked.maxBytes,
       exp: Date.now() + MCP_UPLOAD_TTL_SEC * 1000,
+      operatorOwned: isOperatorUpload(user),
     };
     token = signUploadGrant(grant);
   } catch (err) {
@@ -107,6 +109,7 @@ mcpUploadRoutes.put('/mcp/upload', async (c) => {
       declaredMime: grant.contentType,
       uploaderUid: grant.uid,
       source: 'mcp-upload',
+      operatorOwned: grant.operatorOwned === true,
     });
   } catch (err) {
     if (err instanceof UploadBlockedError) {

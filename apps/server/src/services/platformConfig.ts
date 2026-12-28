@@ -76,6 +76,7 @@ export interface PlatformConfig extends Record<CartesiaConfigKey, boolean> {
    * checks), which runs on Nebius Token Factory. Also needs `NEBIUS_API_KEY`.
    */
   showrunnerEnabled: boolean;
+
   /**
    * Master switch for every MongoDB AI feature (canon memory, scene search).
    * Also needs `MONGODB_MODEL_API_KEY`. Read it via `mongoAiEnabled()`.

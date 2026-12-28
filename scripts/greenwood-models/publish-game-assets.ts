@@ -5,8 +5,10 @@
  *   Uploads each LOD (portable + web GLB), the FBX, its textures and the icon, and sets
  *   metadata.game on the entity with the same metadata.greenwood.id. Then uploads the manifest
  *   with every file URL filled in and points the universe's gameAssets.manifestUrl at it.
- * --dressed: every assets/greenwood/dress-full/<id>/ (from dress.py). Uploads the dressed GLB,
- *   its web copy and the review sheet, and sets metadata.dressed on the character entity.
+ * --dressed: every character in assets/greenwood/game/dressed/manifest.json (gameprep_dressed_all.py).
+ *   Uploads the LODs, FBX, textures, review sheet and the full-detail dress.py source, sets
+ *   metadata.dressed on the character entity, and points gameAssets.dressedManifestUrl at a manifest
+ *   with storage URLs. glbUrl / webGlbUrl are LOD0.
  *
  * Re-runnable: an asset whose sourceHash already matches the entity is skipped, and
  * <asset dir>/urls.json remembers uploads so an interrupted run resumes without re-uploading.
@@ -21,7 +23,7 @@ import path from 'path';
 import os from 'os';
 import { createHash } from 'crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+dotenv.config({ path: process.env.LOAR_ENV ?? path.resolve(process.cwd(), '.env') });
 
 const args = process.argv.slice(2);
 const LIVE = args.includes('--live');
@@ -46,7 +48,8 @@ import { hashText } from '../../apps/server/src/lib/account-id';
 import { initFirebaseAdmin } from '../lib/firebase-admin';
 
 const UNIVERSE_ID = ('0x' + hashText('loar:offchain:greenwood-outlaws').slice(-40)).toLowerCase();
-const GW = path.resolve(process.cwd(), 'assets/greenwood');
+// LOAR_ROOT: same override as gameprep_all.py, so assets can live in a temp dir.
+const GW = path.resolve(process.env.LOAR_ROOT ?? process.cwd(), 'assets/greenwood');
 const GAME = path.join(GW, 'game');
 const DRESS = path.join(GW, 'dress-full');
 
@@ -223,12 +226,33 @@ async function publishGame(
   console.log(`\nUploaded ${mb(total)} MB. Manifest (${stored} assets): ${manifestUrl}`);
 }
 
-async function publishDressed(storage: Storage, byId: Map<string, Doc>) {
-  const dirs = existsSync(DRESS)
-    ? readdirSync(DRESS).filter(
-        (d) => existsSync(path.join(DRESS, d, 'dressed.glb')) && (!ONLY.size || ONLY.has(d))
-      )
-    : [];
+/** Clip names and lengths from a GLB's own JSON, so the entity lists what the file really holds. */
+function clipsOf(file: string) {
+  const b = readFileSync(file);
+  const g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'));
+  return (g.animations ?? []).map((a: { name: string; samplers: { input: number }[] }) => ({
+    name: a.name,
+    seconds:
+      Math.round(Math.max(...a.samplers.map((x) => g.accessors[x.input].max[0])) * 1000) / 1000,
+  }));
+}
+
+async function publishDressed(
+  storage: Storage,
+  byId: Map<string, Doc>,
+  db: FirebaseFirestore.Firestore
+) {
+  const base = path.join(GAME, 'dressed');
+  const manifest = JSON.parse(readFileSync(path.join(base, 'manifest.json'), 'utf8'));
+  type Dressed = {
+    id: string;
+    character: string;
+    height_m: number;
+    size_m: number[];
+    extra_bones: string[];
+    files: { fbx: string; glb: string[]; web: string[] };
+    lods: Lod[];
+  };
   const loadout = (id: string) =>
     JSON.parse(
       readFileSync(
@@ -236,43 +260,120 @@ async function publishDressed(storage: Storage, byId: Map<string, Doc>) {
         'utf8'
       )
     );
-  const plan = dirs.map((id) => {
-    const dir = path.join(DRESS, id);
-    const hash = sha(path.join(dir, 'dressed.glb'));
-    const doc = byId.get(id);
-    return {
-      id,
-      dir,
-      hash,
-      doc,
-      done: doc?.data().metadata?.dressed?.sourceHash === hash && !REPLACE,
-    };
-  });
+  const plan = (manifest.assets as Dressed[])
+    .filter((a) => !ONLY.size || ONLY.has(a.character))
+    .map((a) => {
+      const dir = path.join(base, a.character);
+      const anims = path.join(dir, `${a.id}_anims.glb`); // animate.py: skeleton + clips, for every LOD
+      const hash = sha(
+        path.join(dir, 'stats.json'),
+        ...a.files.glb.map((f) => path.join(base, f)),
+        anims
+      );
+      const doc = byId.get(a.character);
+      return {
+        a,
+        dir,
+        anims,
+        hash,
+        doc,
+        done: doc?.data().metadata?.dressed?.sourceHash === hash && !REPLACE,
+      };
+    });
   const todo = plan.filter((p) => p.doc && !p.done);
   console.log(
-    `Dressed: ${plan.length} on disk, ${plan.filter((p) => p.done).length} already stored, ${todo.length} to publish`
+    `Dressed: ${plan.length} in manifest, ${plan.filter((p) => p.done).length} already stored, ${todo.length} to publish`
   );
-  for (const p of plan.filter((p) => !p.doc)) console.log(`  ! ${p.id}: no entity (skipped)`);
+  for (const p of plan.filter((p) => !p.doc))
+    console.log(`  ! ${p.a.character}: no entity (skipped)`);
   if (!COMMIT) return console.log('\nDry run: re-run with --commit to upload and update entities.');
-  for (const { id, dir, hash, doc } of todo) {
+
+  for (const { a, dir, anims, hash, doc } of todo) {
+    const id = a.character;
     const up = await uploader(dir, storage, hash);
-    const opt = async (f: string, name: string) =>
-      existsSync(path.join(dir, f)) ? up.put(path.join(dir, f), name) : null;
+    const src = path.join(DRESS, id);
+    const lods = [];
+    for (const [k, l] of a.lods.entries())
+      lods.push({
+        lod: l.lod,
+        tris: l.tris,
+        texturePx: l.tex,
+        glbUrl: await up.put(path.join(base, a.files.glb[k]), path.basename(a.files.glb[k])),
+        webGlbUrl: await up.put(path.join(base, a.files.web[k]), path.basename(a.files.web[k])),
+        glbBytes: l.glb_bytes,
+        webBytes: l.web_bytes,
+      });
+    const textures: Record<string, string> = {};
+    for (const f of readdirSync(path.join(dir, 'textures')).sort())
+      textures[f.replace(`${a.id}_`, '').replace(/\.\w+$/, '')] = await up.put(
+        path.join(dir, 'textures', f),
+        f
+      );
+    const sheet = path.join(src, 'sheet.jpg');
     const lo = loadout(id);
     await doc!.ref.update({
       'metadata.dressed': {
         sourceHash: hash,
-        glbUrl: await up.put(path.join(dir, 'dressed.glb'), `${id}-dressed.glb`),
-        webGlbUrl: await opt('web.glb', `${id}-dressed-web.glb`),
-        sheetUrl: await opt('sheet.jpg', `${id}-dressed-sheet.jpg`),
+        glbUrl: lods[0].glbUrl,
+        webGlbUrl: lods[0].webGlbUrl,
+        lods,
+        fbxUrl: await up.put(path.join(base, a.files.fbx), path.basename(a.files.fbx)),
+        textures,
+        sourceGlbUrl: await up.put(path.join(src, 'dressed.glb'), `${id}-dressed.glb`),
+        sheetUrl: existsSync(sheet) ? await up.put(sheet, `${id}-dressed-sheet.jpg`) : null,
+        units: manifest.units,
+        axes: manifest.axes,
+        sizeM: a.size_m,
+        heightM: a.height_m,
+        skeleton: manifest.skeleton.id,
+        extraBones: a.extra_bones,
+        animations: existsSync(anims)
+          ? { glbUrl: await up.put(anims, path.basename(anims)), clips: clipsOf(anims) }
+          : null,
         items: lo.items,
         garments: Object.keys(lo.garments),
         generatedAt: new Date(),
       },
       updatedAt: new Date(),
     });
-    console.log(`  ✔ ${id} → ${doc!.id}`);
+    console.log(`  ✔ ${id} → ${doc!.id} (${(up.bytes() / 1e6).toFixed(0)} MB uploaded)`);
   }
+
+  const fresh = await db.collection('entities').where('universeAddress', '==', UNIVERSE_ID).get();
+  const live = new Map(
+    fresh.docs.map((d) => [d.data().metadata?.greenwood?.id, d.data().metadata?.dressed])
+  );
+  const out = {
+    ...manifest,
+    universeAddress: UNIVERSE_ID,
+    assets: (manifest.assets as Dressed[]).map((a) => {
+      const g = live.get(a.character);
+      return {
+        ...a,
+        files: g?.lods
+          ? {
+              fbx: g.fbxUrl,
+              glb: g.lods.map((l: { glbUrl: string }) => l.glbUrl),
+              web: g.lods.map((l: { webGlbUrl: string }) => l.webGlbUrl),
+              textures: g.textures,
+              animations: g.animations?.glbUrl ?? null,
+            }
+          : null,
+        clips: g?.animations?.clips ?? [],
+      };
+    }),
+  };
+  const url = storage.getPublicUrl(
+    await storage.upload(
+      Buffer.from(JSON.stringify(out, null, 1)),
+      'greenwood-dressed-manifest.json'
+    )
+  );
+  await db.collection('cinematicUniverses').doc(UNIVERSE_ID).update({
+    'gameAssets.dressedManifestUrl': url,
+    'gameAssets.updatedAt': new Date(),
+  });
+  console.log(`\nDressed manifest: ${url}`);
 }
 
 async function main() {
@@ -291,7 +392,7 @@ async function main() {
       .filter((d) => d.data().metadata?.greenwood?.id)
       .map((d) => [d.data().metadata.greenwood.id as string, d])
   );
-  if (DRESSED) await publishDressed(storage, byId);
+  if (DRESSED) await publishDressed(storage, byId, db);
   else await publishGame(storage, byId, db);
 }
 

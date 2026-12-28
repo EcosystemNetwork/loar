@@ -6,6 +6,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { assertUploadSafe, UploadBlockedError } from '../../lib/upload-gate';
+import { isOperatorUpload } from '../../lib/operator-upload';
 import { adminProcedure, protectedProcedure, requirePermission, router } from '../../lib/trpc';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -93,6 +94,7 @@ export const storageRouter = router({
           contentType: checked.contentType,
           maxBytes: checked.maxBytes,
           exp: Date.now() + MCP_UPLOAD_TTL_SEC * 1000,
+          operatorOwned: isOperatorUpload(ctx.user),
         });
       } catch (err) {
         throw new TRPCError({
@@ -163,6 +165,7 @@ export const storageRouter = router({
         declaredMime: input.mimeType,
         uploaderUid: ctx.user.uid,
         source: 'storage.uploadDirect',
+        operatorOwned: isOperatorUpload(ctx.user),
       }).catch(rethrowBlocked);
       const manager = getStorageManager();
       return manager.upload(buffer, input.filename, input.mimeType, ctx.user.uid);

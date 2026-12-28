@@ -1,0 +1,28 @@
+{
+  "id": "gw-114-moss-lined-hood",
+  "name": "Outlaw Moss-Lined Hood",
+  "category": "helmet",
+  "slot": "head",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "A weathered forest-green wool ranger hood and shoulder cowl with rugged leather reinforcement patches, fastened with a tarnished brass cloak pin and trimmed with dried oak leaves for camouflage among the Greenwood trees.",
+  "task_id": "91a7cdb4-c1d6-4330-8538-4b5cae7e0c99",
+  "pipeline": "drawing-v1",
+  "route": "soft",
+  "check": {
+    "tris": 7523,
+    "warnings": []
+  },
+  "credits_consumed": 120,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P2-20260801",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F96%2F9664680513e54f7a4a4e9b939a1c07c971cb8128a4c05886b150b4b4bf0262cc.glb?alt=media&token=6897d7a9f254f02ec608496f48eb1fcc3ce2d4c15c013ca7a30b5e199a4d6079",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fda%2Fda32501f2b9cbc304f0a41882cafde2a2ec94960be61e52c6e94d602fe201212.png?alt=media&token=fb3c89354a28137d5964aab366bdc06ffb3c9d745efcdf47314010142e047d93"
+}

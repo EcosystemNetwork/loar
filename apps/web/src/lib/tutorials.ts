@@ -173,6 +173,77 @@ export const TUTORIALS: Tutorial[] = [
     ],
   },
   {
+    id: 'tutorial-talk-to-characters',
+    title: 'Talk to a character',
+    summary: "Chat with a universe's characters. They only know what has happened so far.",
+    start: '/discover',
+    steps: [
+      {
+        text: 'Sign in and open a universe. In the address bar, change "/universe/" to "/story/" and remove anything after the universe\'s ID, such as "/watch". If you\'re on the universe\'s team, you can click "Talk to characters & branch" in the editor sidebar instead.',
+      },
+      {
+        text: 'On the "Talk to characters" tab, choose a Character, then "When in the story". They know nothing that happens after that moment, so pick the last episode you watched to avoid spoilers.',
+      },
+      {
+        text: "Choose a Voice: Off, your device's voice (free), or the character's own voice if they have one. The character's own voice uses your provider key or your credits.",
+      },
+      {
+        text: 'Type a message and send it. The first reply can take a minute while LOAR works out what the character knows. Changing the character or the moment starts a new conversation.',
+      },
+    ],
+    tip: "Replies are written by AI from the universe's canon and can be wrong. Nothing a character says changes the real story.",
+  },
+  {
+    id: 'tutorial-npc-setup',
+    title: 'Set up your characters as NPCs',
+    summary: 'Choose which of your characters games can use, and how they speak.',
+    start: '/dashboard',
+    steps: [
+      {
+        text: 'Open your universe\'s editor and click "Talk to characters & branch" in the sidebar, then the "NPC settings" tab. Only the universe\'s team sees this tab. A character needs a description in the wiki to appear here.',
+      },
+      {
+        text: 'Pick a "Character to set up" and tick "Games can use" them. This is off until you turn it on, and it applies to developers who have access to your universe\'s assets and accepted your terms.',
+      },
+      {
+        text: 'Describe how they speak, write a greeting and choose a voice. The greeting is said at every point in the story, so keep spoilers out of it.',
+      },
+      {
+        text: 'List off-limits topics, one per line. Only your team sees the list. The AI is told to avoid them but can slip.',
+      },
+      {
+        text: 'Click "Save", then test the character in the chat next to the settings. Try to make them talk about an off-limits topic, at more than one point in the story.',
+      },
+      {
+        text: 'Once games can use the character, "Connect a game" appears under the chat with text to copy for your developer. Developers outside your team also need access to your universe.',
+      },
+    ],
+  },
+  {
+    id: 'tutorial-npc-game',
+    title: 'Put a character in your game',
+    summary: 'Add a talking LOAR character to a web, Unity or Godot game.',
+    start: '/settings/api-keys',
+    steps: [
+      {
+        text: 'Get access to the universe and accept its usage terms. Its team must also have turned the character on for games. To try things out first, use the built-in "sandbox" universe, which needs no access.',
+      },
+      {
+        text: 'On the "Agent keys" tab, create a key with the scopes universes.read and generation.audio. Voices are paid by your account: your own voice provider key, or your credits.',
+      },
+      {
+        text: 'Run the NPC relay on your own server. It holds the key and passes messages between your game and LOAR. Never put the key in the game itself.',
+      },
+      {
+        text: 'Add the kit file for your engine to the character: loar-npc.js for the web, LoarNpc.cs for Unity or loar_npc.gd for Godot 4. Greet the player when they walk up, then send what they say.',
+      },
+      {
+        text: 'Let your server decide the story point and whether an action really happens. A player could otherwise skip ahead to spoilers or talk a character into giving things away.',
+      },
+    ],
+    tip: 'The download links, commands and limits are in "Game NPCs" under Technical documentation on loar.fun/docs.',
+  },
+  {
     id: 'tutorial-upload',
     title: 'Upload your own work',
     summary: 'Publish video, images, audio or 3D you made elsewhere.',

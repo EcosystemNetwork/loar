@@ -82,6 +82,19 @@ python3 gameprep_all.py --force --jobs 5                              # redo eve
 - Each asset writes `blender.log` into its own output folder. A failure prints the last part of the error and the batch carries on.
 - `LOAR_ROOT` overrides the repo path. Requires Blender ≥ 5.x on `PATH`.
 
+### Working without local copies
+
+LOAR is the store for models; this repo keeps only scripts, catalogs and previews. Pull sources into a temp dir, work there, publish, then delete it:
+
+```bash
+npx tsx scripts/greenwood-models/fetch-sources.ts /tmp/gw --only=gw-018-dagger        # checks each sha256
+LOAR_ROOT=/tmp/gw python3 scripts/greenwood-models/gameprep_all.py
+LOAR_ROOT=/tmp/gw npx tsx scripts/greenwood-models/publish-game-assets.ts --live --commit --only=gw-018-dagger
+npx tsx scripts/greenwood-models/verify-storage.ts /tmp/gw/assets/greenwood           # before deleting anything
+```
+
+Run a partial publish only with a full manifest: `publish-game-assets.ts` rewrites the universe manifest from the local `manifest.json`. After a partial fetch, download the live one from `gameAssets.manifestUrl` instead of replacing it. `LOAR_ENV` points at the `.env` when running from a worktree.
+
 ## 4. Adding new assets or a new universe
 
 1. **Items**: add the name to `SIZE` (longest dimension in metres). If the item is carryable, add it to `CARRYABLE_PROPS` so it gets an inventory footprint. An item missing from `SIZE` fails with a `KeyError` on purpose: an asset should never ship at a guessed scale.
@@ -111,10 +124,46 @@ Check these on 3–5 assets, including at least one body type the code was not t
 - **Horizontal scaling**: every asset is independent. Split the id list across machines with `--only`, then run `gameprep_all.py` once more with no ids to rebuild the manifest. The manifest is written only from `stats.json` files.
 - **Idempotent**: specs are deterministic and outputs are overwritten in place. Old texture files with other names are not deleted, so clean a folder before rerunning it if its naming has changed.
 
-## 7. Known limits
+## 7. Dressed characters
+
+`dress.py` output is about 300k triangles, 12 draw calls and 10 texture sets per character. `gameprep_dressed.py` turns it into one skinned mesh with one material:
+
+```bash
+python3 gameprep_dressed_all.py --only gw-char-001-archer-f   # sample
+python3 gameprep_dressed_all.py --jobs 2                       # all; add --force to redo
+```
+
+Output: `assets/greenwood/game/dressed/<id>/` plus its own `dressed/manifest.json`. The files match the bare assets (GLB, web GLB and FBX, 3 LODs), except that there is no icon.
+
+1. Bake the "Dressed" shape key and delete the skin hidden under clothes.
+2. Skin rigid gear (weapons, quiver) to its `Gear_*` bone or body bone with weight 1.
+3. Remove the headgear's inner lining on the crown, where fitting pushes it out through the shell, and pull the skull inside.
+4. Scale by the full body, so the bones line up exactly with the bare asset and clips work on both.
+5. Decimate each part to its own budget (`BUDGET`): about 43k / 16k / 6.5k in total.
+6. Pack all textures into one 4096 / 2048 / 1024 atlas. The body gets a quarter of it, and up to 12 other texture sets get a sixteenth each. Black cloth background is filled first, or it shows at UV seams.
+
+The gear is baked into the mesh, so it cannot be swapped at runtime. For swappable equipment, use the bare body with the separate items. `Gear_*` and `Cloth_*` bones are extra to the 41-bone skeleton; `Cloth_*` can drive cloth sway.
+
+`gameprep_dressed.py` also solves the trouser weights around the crotch again (`crotch_weights.py`), so the cloth bends there instead of stretching into a flat web between the thighs. This needs robust-weight-transfer 1.2.0 (github.com/sentfromspacevr/robust-weight-transfer, GPL-3, not part of this repo). Unzip its release and point to it:
+
+```bash
+export RWT_DIR=/path/to/robust_weight_transfer
+blender -b --factory-startup --python stretch_check.py -- out.json <id>_dressed_LOD0.glb   # stretch in 8 poses, no pictures
+```
+
+Aim for a `p999` of at most 3 in the leg poses. The deep crouch of the heaviest bodies is higher (3.7 on `gw-char-007-friar-m`).
+
+How `dress.py` keeps the legs and shirt clean in motion (checked with either leg raised, a stride and a crouch):
+
+- Trousers are cut from their own hull with a slot between the legs (`part_legs`). Touching thighs are one solid in the body, and the cloth used to web across them and tear.
+- Below the crotch each trouser leg follows only its own leg's bones (`own_leg_weights`).
+- The shirt hem is cut level, and its tail copies the trousers' weights (`follow_layer`), so the two layers never cross.
+
+## 8. Known limits
 
 - **Grip sockets** are estimated from shape. Check each new weapon type with a render, as in §5. A new main-hand stem without a `GRIP` entry stops with a `KeyError`. Wearables have no socket; they are fitted per body by `dress.py`.
-- **Animations**: none yet. The rigs are bind-pose A-pose only. Clips come from Tripo animate, which costs credits, or from retargeting through `humanoid_map`.
+- **Animations**: none are published. The rigs are bind-pose A-pose only. Clips made from motion capture (`mocap.py`) are in review. `publish-game-assets.ts --dressed` uploads `<id>_dressed_anims.glb` if it is in the character's folder, so keep unapproved clips out of it when publishing.
+- **Boot soles**: the feet of the bare body stand on the floor, so boots reach below it in the bind pose. Clips from `mocap.py` lift the body to compensate. Without a clip, raise the character in the engine by the lowest Y of its LOD0 mesh. Moving the mesh itself would break the bone match with the bare body.
 - **FBX ORM**: FBX has no slot for the packed ORM map. `textures/<id>_ORM.jpg` ships beside the FBX and is wired up in the engine.
 - **Item coverage**: only 10 of the 100 catalog items are generated. Run `generate.py` first; `gw-058-half-cape` needs a rerun.
 - **Decimation**: collapse decimation can soften thin parts such as bowstrings and fingers on LOD2. Check them in QA.
@@ -133,3 +182,33 @@ blender -b --factory-startup --python motion_view.py -- <id>_LOD0.glb <id>_moves
 - **Check it**: `motion_gen.py` prints foot slide, floor depth and the largest turn per frame. Look at the pictures as well: good numbers do not mean a good clip.
 - **Limits**: clips do not loop. The actors mimed their props, so hands are open and weapons need a grip pose. Tried on one bare body (gw-char-008) only, not on dressed characters or inside a game engine.
 - **Terms**: the data may be used in commercial products. Do not resell the motion files on their own.
+
+## 9. New assets: drawing first (`pipeline.py`)
+
+Use this for new equipment, props and bodies. `generate.py` (text prompt straight to 3D) stays only for repeating old items.
+
+```bash
+export LOAR_ROOT=/path/to/loar TRIPO_API_KEY=tsk_...
+python3 pipeline.py run --ids gw-101-laced-jerkin                    # shows the price, spends nothing
+python3 pipeline.py run --ids gw-101-laced-jerkin --max-credits 5    # makes the drawing
+python3 pipeline.py approve --ids gw-101-laced-jerkin                # after looking at it
+python3 gameprep_all.py --only gw-101-laced-jerkin                   # once the model is done
+```
+
+Repeat `run` and `approve`: drawing, look, four views, look, then 3D. Designs are in `designs.json`; a new one needs `size_m` and, for a main-hand item, `grip`. You can replace `drawing.png` or a `view-*.png` with your own picture.
+
+| Route      | For                           | Tripo model                                                | Credits, all steps |
+| ---------- | ----------------------------- | ---------------------------------------------------------- | ------------------ |
+| `detailed` | Armour, belts, detailed props | H3.5, then Retopology v4.0 with new UVs and baked textures | 90                 |
+| `soft`     | Cloth and bodies that bend    | P2 at the LOD0 triangle budget                             | 125                |
+| `light`    | Small props                   | P1 at the LOD0 triangle budget                             | 65                 |
+
+Prices were read on 2026-12-27 (1 credit = $0.01). If they change, edit `PRICE` and `ROUTES`; the spending cap uses these numbers.
+
+- **Rigging a new body**: `rig.py --v3 --spec tripo` runs Tripo's free check, then rig v3.0. It skips anyone already rigged, because their clothes and clips depend on the old 41-bone skeleton. `dress.py`, `mocap.py` and the humanoid map have not been tried on a v3.0 skeleton.
+- **Web files**: `gameprep_all.py` packs characters with Meshopt + KTX2 (`web_pack.mjs`, needs `ktx` 4.4+ on `PATH`). three.js needs `MeshoptDecoder` and `KTX2Loader` for them. Items keep Draco + WebP. The manifest says which in `web_compression`. The character files are a larger download than before (archer LOD0: 1.33 MB, was 0.43 MB) in exchange for less graphics memory.
+- **Dressed characters** still use Draco + WebP. Run `node web_pack.mjs in.glb out.glb` on one to convert it.
+- **Paid runs so far**: gw-101 to gw-118 (2026-12-27).
+- **After the 3D step**, before `gameprep_all.py`: run `python3 material_fix.py cloth|mixed <model.glb>`. It removes metal that Tripo puts on cloth, leather and wood, and makes thin surfaces two-sided (they look like holes otherwise). Check thin parts by eye: the shortbow came back with a broken string. Repairs go into `pipeline/<id>/model-before-material-fix.glb`, because the tool starts from that copy.
+- **Starting from existing art**: cut the object out onto plain grey, stand long items upright, and save it as `drawing.png`. Delete any `view-*.png` that contradicts the drawing; two views are enough.
+- **Publishing onto pages that already exist**: put the page id in `loar_entity` in `designs.json`, run `attach-models.ts --live --commit`, then `publish-game-assets.ts`. `publish-to-wiki.ts` would make a second page.

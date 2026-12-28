@@ -1,0 +1,29 @@
+{
+  "id": "gw-123-poachers-hip-quiver",
+  "name": "Outlaw Poacher's Hip Quiver",
+  "category": "quiver",
+  "slot": "quiver",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Poacher's Hip Quiver: A soft doeskin hip quiver holding short hunting arrows with leaf-shaped broadheads, slung low for shooting deer in the king's woods. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "edda5763-6b21-4d69-a0e5-6425dbb64dfd",
+  "pipeline": "drawing-v1",
+  "route": "detailed",
+  "check": {
+    "tris": 9170,
+    "warnings": []
+  },
+  "credits_consumed": 85,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "v3.5-20261108",
+    "face_limit": 150000,
+    "retopology": "v4.0"
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F88%2F881fa15abafc0d110ab18b229c96697efff7416e6290f9328b7492705f82b68e.glb?alt=media&token=ae819ddb3f6a2d7d7ca7f76a94506d941b4869a1b8c523f3fc448bf337132de5",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F8e%2F8e570af9fce24de270955fea0287158a4a9f04154ff213b60d608c60b8d8cf4d.png?alt=media&token=79835a47f8cfb2f4300fce996649fcb27b2f4b95d1122b85554634826e31766b"
+}

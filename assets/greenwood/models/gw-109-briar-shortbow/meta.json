@@ -1,0 +1,28 @@
+{
+  "id": "gw-109-briar-shortbow",
+  "name": "Outlaw Briar Shortbow",
+  "category": "weapon",
+  "slot": "main_hand",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Briar Shortbow: A compact recurved shortbow of briar and elm with a cord-wrapped grip and a hemp string, light enough to shoot from the branches. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "127b62a3-bae2-43b9-9e19-985e854ab67e",
+  "pipeline": "drawing-v1",
+  "route": "light",
+  "check": {
+    "tris": 7960,
+    "warnings": []
+  },
+  "credits_consumed": 60,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P1-20260311",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2Fa5%2Fa54adb6af4a7341b348875330dbbb746cf67f4f946620e79acc8276041a97b2a.glb?alt=media&token=0e8a43c959981cf143ab4382295694df44081918e3b866d63af6d611ff5d8de5",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F25%2F25fede8ab285e6805b70c6efac8a076865ea3d613a5f43d607ab130a12ecf5b4.png?alt=media&token=503c42324ee5ad11c6a36215b28e896ddae1b3c2ad3a6aca67175a2c86847efd"
+}

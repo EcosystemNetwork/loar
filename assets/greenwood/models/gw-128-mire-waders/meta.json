@@ -1,0 +1,28 @@
+{
+  "id": "gw-128-mire-waders",
+  "name": "Outlaw Mire Waders",
+  "category": "feet",
+  "slot": "feet",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Mire Waders: A pair of knee-high oiled leather waders with folded tops and hobnailed soles, stained dark from the marshes below the Weir. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "7d3c8a28-7d36-4ef5-8477-2db5b9554c6a",
+  "pipeline": "drawing-v1",
+  "route": "light",
+  "check": {
+    "tris": 7879,
+    "warnings": []
+  },
+  "credits_consumed": 60,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P1-20260311",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F21%2F215a9d9a8125c41bbd4d32eaa12f0d09a0f6c4926658f28c1e5b27752499ace8.glb?alt=media&token=77c0f870060b935f9c553d85b167e2960256599e5d6b8abf14a2c7f02583f392",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F2d%2F2d73f2607bbaef924c95995cb853dacff8c1c21a1422bcb793cbea52601d4121.png?alt=media&token=6b5945d06365b11b58f7b9887a7b61be69ec41413d7631e28b9fe898d978101f"
+}

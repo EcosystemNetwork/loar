@@ -20,6 +20,7 @@ const TRUSTED_CONNECT = [
   'https://firestore.googleapis.com',
   'https://*.googleapis.com',
   'https://*.meshy.ai',
+  'https://*.ingest.us.sentry.io',
   // IPFS gateways — raceIpfsGateways() HEAD-probes these directly from the
   // client (apps/web/src/utils/ipfs-url.ts). Mirrors netlify.toml/index.html,
   // which already allowlist these for connect-src.

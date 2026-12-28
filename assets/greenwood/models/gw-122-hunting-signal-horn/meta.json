@@ -1,0 +1,28 @@
+{
+  "id": "gw-122-hunting-signal-horn",
+  "name": "Outlaw Hunting Signal Horn",
+  "category": "prop",
+  "slot": "prop",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Hunting Signal Horn: A curved ox horn polished to amber, fitted with a leather mouthpiece and a green cord, used to call the band across the Greenwood. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "890f9816-3c72-4636-9524-f6dc8b0d6e44",
+  "pipeline": "drawing-v1",
+  "route": "light",
+  "check": {
+    "tris": 8883,
+    "warnings": []
+  },
+  "credits_consumed": 60,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "P1-20260311",
+    "retopology": null
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F56%2F565ebaf65d4c1d5219462785f08228b71f5573e4a405024e9564018b81e87940.glb?alt=media&token=cacc6b1e7a5e848f835f56169f1561ea4870fcc1b79810e191e63343e27f0137",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F50%2F502185e964b42311e7e99e53e4bd96a9e65656cec2207d74aa0adeb5d93bba6c.png?alt=media&token=f37d258cb51f6962c330cf340bba5a189e80e908d43977e42c4ba4aa25c26f3d"
+}

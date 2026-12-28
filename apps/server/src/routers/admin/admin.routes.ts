@@ -16,8 +16,8 @@ import {
   DEFAULT_PLATFORM_CONFIG,
   type PlatformConfig,
 } from '../../services/platformConfig';
-import { mongoEmbeddingsConfigured } from '../../services/mongodb-embeddings';
 import { CARTESIA_FLAGS, type CartesiaConfigKey } from '../../lib/cartesia-flags';
+import { mongoEmbeddingsConfigured } from '../../services/mongodb-embeddings';
 import { sendSlackAlert } from '../../lib/slack';
 import { adminCostRouter } from './cost.routes';
 import { adminMcpUsageRouter } from './mcpUsage.routes';
@@ -72,8 +72,6 @@ const configPatchSchema = z.object({
   purchaseEnabled: z.boolean().optional(),
   registrationEnabled: z.boolean().optional(),
 
-  // Every MongoDB AI feature (canon memory, scene search).
-  mongodbAiEnabled: z.boolean().optional(),
   // Cartesia voice features (lib/cartesia-flags.ts), all off by default.
   ...(Object.fromEntries(
     Object.values(CARTESIA_FLAGS).map((key) => [key, z.boolean().optional()])
@@ -85,6 +83,8 @@ const configPatchSchema = z.object({
   sharedDeepgramKeyEnabled: z.boolean().optional(),
   // AI showrunner on Nebius Token Factory.
   showrunnerEnabled: z.boolean().optional(),
+  // Every MongoDB AI feature (canon memory, scene search).
+  mongodbAiEnabled: z.boolean().optional(),
 
   // Per-wallet monthly spend cap (measured in credits across a rolling 30 days).
   monthlySpendCapEnabled: z.boolean().optional(),
@@ -125,12 +125,12 @@ export const adminRouter = router({
     return DEFAULT_PLATFORM_CONFIG;
   }),
 
-  /** Whether the server has a MongoDB key; the toggle does nothing without one. */
-  getMongoAiStatus: adminProcedure.query(() => ({ configured: mongoEmbeddingsConfigured() })),
   /** Whether the server has a Nebius key; the showrunner switch does nothing without one. */
   getShowrunnerStatus: adminProcedure.query(() => ({
     configured: Boolean(process.env.NEBIUS_API_KEY),
   })),
+  /** Whether the server has a MongoDB key; the toggle does nothing without one. */
+  getMongoAiStatus: adminProcedure.query(() => ({ configured: mongoEmbeddingsConfigured() })),
 
   // ── Patch individual fields ───────────────────────────────────────
 

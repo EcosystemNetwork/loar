@@ -1,0 +1,29 @@
+{
+  "id": "gw-121-tax-coin-belt",
+  "name": "Outlaw Tax-Coin Belt",
+  "category": "legs",
+  "slot": "legs",
+  "faction": "outlaw",
+  "rarity": "common",
+  "prompt": "Outlaw Tax-Coin Belt: A broad leather belt hung with small drawstring purses of tax coin taken from the Sheriff's wagons, with a brass buckle shaped like an acorn. Made in the Greenwood by outlaw hands from whatever could be scavenged or stolen.",
+  "task_id": "9e2931fc-2031-438d-b769-0f89d4545a53",
+  "pipeline": "drawing-v1",
+  "route": "detailed",
+  "check": {
+    "tris": 9289,
+    "warnings": []
+  },
+  "credits_consumed": 85,
+  "settings": {
+    "texture": true,
+    "pbr": true,
+    "texture_version": "v3.5-20260815",
+    "texture_quality": "standard",
+    "delight": true,
+    "model": "v3.5-20261108",
+    "face_limit": 150000,
+    "retopology": "v4.0"
+  },
+  "glb_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F18%2F18c6cca6629a3a391cbb3893d5216eafd742fc6cc1960f7612082a88878f8c3e.glb?alt=media&token=9c053fad79735a01d82792361b25c535f520bb7bc2263a2c36fbfadaa2022275",
+  "thumbnail_url": "https://firebasestorage.googleapis.com/v0/b/loar-db.firebasestorage.app/o/objects%2F1c%2F1caa6a4c30de9fcbe6b6987891210b1e7d8381b7ea34e6669c63465603751a73.png?alt=media&token=f8a1d713426da4fd852fda6cf0777f9eef6788103ea8316a400586ed8fbd413b"
+}

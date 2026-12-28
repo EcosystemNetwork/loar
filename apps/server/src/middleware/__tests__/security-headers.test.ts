@@ -117,6 +117,15 @@ describe('CSP gateway allowlist stays in sync across all three declaration sites
   });
 });
 
+/** Without this the browser silently drops every Sentry event. */
+describe('CSP allows Sentry ingest', () => {
+  it('every surface allows it in connect-src', async () => {
+    for (const csp of [await getMiddlewareCsp(), getIndexHtmlCsp(), getNetlifyTomlCsp()]) {
+      expect(connectSrcSources(csp)).toContain('https://*.ingest.us.sentry.io');
+    }
+  });
+});
+
 /**
  * Regression test, 2026-09-19: the same three-surface drift bug above, but
  * for media-src instead of connect-src. A custom domain fronting the

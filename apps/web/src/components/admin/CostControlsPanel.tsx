@@ -22,8 +22,8 @@ const KNOWN_PROVIDERS = [
   'meshy',
   'hume',
   'sambanova',
-  'mongodb',
   'nebius',
+  'mongodb',
 ];
 
 function parseNum(s: string): number | null {

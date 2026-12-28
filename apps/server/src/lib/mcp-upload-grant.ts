@@ -31,6 +31,8 @@ export interface UploadGrant {
   contentType: string;
   maxBytes: number;
   exp: number;
+  /** Set by the server when a site admin asked for the grant for their own file. */
+  operatorOwned?: boolean;
 }
 
 export function assertUploadRequest(input: {

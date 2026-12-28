@@ -137,7 +137,7 @@ async function reserveQuota(wallet: string, bytes: number): Promise<() => Promis
 /** Store the bytes. The caller must already be checked as allowed to submit. */
 export async function storeUpload(
   user: Caller,
-  input: { buffer: Buffer; filename: string; mimeType: string }
+  input: { buffer: Buffer; filename: string; mimeType: string; operatorOwned?: boolean }
 ): Promise<{ url: string; bytes: number; contentHash: string; mimeType: string }> {
   const wallet = callerId(user);
   // Scan before reserving quota or pinning bytes. Magic-byte detection means
@@ -147,6 +147,7 @@ export async function storeUpload(
     declaredMime: input.mimeType,
     uploaderUid: wallet,
     source: 'universe-api-upload',
+    operatorOwned: input.operatorOwned,
   });
   const release = await reserveQuota(wallet, input.buffer.length);
   try {
