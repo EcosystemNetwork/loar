@@ -1,4 +1,5 @@
 import type { TRPC_ERROR_CODE_KEY } from '@trpc/server/rpc';
+import { InsufficientCreditsError } from '../credits/types';
 
 /**
  * Finer-grained, stable error reasons for API clients. `code` is the HTTP-ish
@@ -21,6 +22,7 @@ export const ERROR_REASONS = [
   'TERMS_NOT_ACCEPTED',
   'QUEST_NOT_FOUND',
   'TOO_MANY_QUESTS',
+  'INSUFFICIENT_CREDITS',
 ] as const;
 export type ErrorReason = (typeof ERROR_REASONS)[number];
 
@@ -41,6 +43,7 @@ export function reasonOf(err: unknown): ErrorReason | undefined {
   if (err instanceof UniverseApiError) return err.reason;
   const cause = (err as { cause?: unknown } | null)?.cause;
   if (cause instanceof UniverseApiError) return cause.reason;
+  if (cause instanceof InsufficientCreditsError) return 'INSUFFICIENT_CREDITS';
   const message = err instanceof Error ? err.message : '';
   if (message.startsWith('API key lacks required permission')) return 'MISSING_SCOPE';
   return undefined;

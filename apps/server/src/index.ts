@@ -1409,6 +1409,13 @@ async function gracefulShutdown(signal: string) {
   console.log(`\n[server] Received ${signal} — shutting down gracefully...`);
   const shutdownOps: Promise<void>[] = [];
 
+  try {
+    const { returnMeteredCredits } = await import('./services/credits');
+    shutdownOps.push(returnMeteredCredits());
+  } catch {
+    // Credits optional in dev — skip if unavailable
+  }
+
   // Close the cost-controls cache-invalidation subscriber BEFORE quitting
   // the shared Redis client — quit() on the parent connection cascades to
   // the duplicated subscriber, but doing it explicitly first means we

@@ -103,6 +103,7 @@ import {
   sandboxStoryPoints,
 } from '../../services/universe-api/sandbox';
 
+import { metered } from '../../services/credits';
 import { NPC_CLOSED_MESSAGE, canUseNpcs } from '../../services/npc-access';
 import { isShowrunnerEnabled } from '../../services/platformConfig';
 import {
@@ -611,50 +612,52 @@ export const universeApiRouter = router({
         const npc = await npcCanon(input.universeId, [input.characterId], asCaller(ctx.user));
         if (input.playerId) await useQuota(`${ctx.user.uid}:${input.playerId}`, 'npcPlayer');
         await useQuota(ctx.user.uid, 'npc');
-        const line = await talkTo({
-          canon: npc.canon,
-          characterId: input.characterId,
-          at: input.storyPoint,
-          situation: input.situation,
-          language: input.language,
-          message: input.message,
-          history: input.history ?? [],
-          actions: input.actions,
-          suggestions: input.suggestions,
-          quests: input.quests,
-          player: input.playerId ? npc.playerKey(input.characterId, input.playerId) : undefined,
-          userId: ctx.user.uid,
-        });
-        await npc.count();
-        if (!input.speak) return { ...line, audio: null, audioError: null };
-        // The line is already written, so a voice problem must not lose it.
-        try {
-          const voice = input.voice ?? (await voiceOf(input.characterId));
-          if (!voice) throw new Error('This character has no voice. Pass `voice`.');
-          // The normal endpoint, so its scope, key and credit rules apply.
-          const spoken = await ttsRouter.createCaller(ctx).synthesize({
-            ...voice,
-            text: line.reply,
-            instructions:
-              line.mood !== 'neutral' && getTtsModelById(voice.modelId)?.supportsStyleSteer
-                ? `Sound ${line.mood}.`
-                : undefined,
-            format: 'mp3',
-            persist: false,
-            timings: input.timings,
+        return metered(ctx.user.uid, 'npc', async () => {
+          const line = await talkTo({
+            canon: npc.canon,
+            characterId: input.characterId,
+            at: input.storyPoint,
+            situation: input.situation,
+            language: input.language,
+            message: input.message,
+            history: input.history ?? [],
+            actions: input.actions,
+            suggestions: input.suggestions,
+            quests: input.quests,
+            player: input.playerId ? npc.playerKey(input.characterId, input.playerId) : undefined,
+            userId: ctx.user.uid,
           });
-          return {
-            ...line,
-            audio: {
-              contentType: spoken.contentType,
-              base64: spoken.audioBase64 ?? '',
-              ...(input.timings ? { timings: spoken.timings } : {}),
-            },
-            audioError: null,
-          };
-        } catch (err) {
-          return { ...line, audio: null, audioError: (err as Error).message };
-        }
+          await npc.count();
+          if (!input.speak) return { ...line, audio: null, audioError: null };
+          // The line is already written, so a voice problem must not lose it.
+          try {
+            const voice = input.voice ?? (await voiceOf(input.characterId));
+            if (!voice) throw new Error('This character has no voice. Pass `voice`.');
+            // The normal endpoint, so its scope, key and credit rules apply.
+            const spoken = await ttsRouter.createCaller(ctx).synthesize({
+              ...voice,
+              text: line.reply,
+              instructions:
+                line.mood !== 'neutral' && getTtsModelById(voice.modelId)?.supportsStyleSteer
+                  ? `Sound ${line.mood}.`
+                  : undefined,
+              format: 'mp3',
+              persist: false,
+              timings: input.timings,
+            });
+            return {
+              ...line,
+              audio: {
+                contentType: spoken.contentType,
+                base64: spoken.audioBase64 ?? '',
+                ...(input.timings ? { timings: spoken.timings } : {}),
+              },
+              audioError: null,
+            };
+          } catch (err) {
+            return { ...line, audio: null, audioError: (err as Error).message };
+          }
+        });
       })
     ),
 
@@ -696,15 +699,17 @@ export const universeApiRouter = router({
         if (isSandbox(input.universeId)) return sandboxQuests(input.characterId);
         const npc = await npcCanon(input.universeId, [input.characterId], asCaller(ctx.user));
         await useQuota(ctx.user.uid, 'quests');
-        const quests = await questsFrom({
-          canon: npc.canon,
-          characterId: input.characterId,
-          at: input.storyPoint,
-          situation: input.situation,
-          language: input.language,
-          count: input.count ?? 3,
-          userId: ctx.user.uid,
-        });
+        const quests = await metered(ctx.user.uid, 'npc', () =>
+          questsFrom({
+            canon: npc.canon,
+            characterId: input.characterId,
+            at: input.storyPoint,
+            situation: input.situation,
+            language: input.language,
+            count: input.count ?? 3,
+            userId: ctx.user.uid,
+          })
+        );
         await npc.count();
         return quests;
       })
@@ -718,15 +723,17 @@ export const universeApiRouter = router({
         if (isSandbox(input.universeId)) return sandboxBarks(input.characterId);
         const npc = await npcCanon(input.universeId, [input.characterId], asCaller(ctx.user));
         await useQuota(ctx.user.uid, 'ambient');
-        const barks = await barksFrom({
-          canon: npc.canon,
-          characterId: input.characterId,
-          at: input.storyPoint,
-          situation: input.situation,
-          language: input.language,
-          count: input.count ?? 10,
-          userId: ctx.user.uid,
-        });
+        const barks = await metered(ctx.user.uid, 'npc', () =>
+          barksFrom({
+            canon: npc.canon,
+            characterId: input.characterId,
+            at: input.storyPoint,
+            situation: input.situation,
+            language: input.language,
+            count: input.count ?? 10,
+            userId: ctx.user.uid,
+          })
+        );
         await npc.count();
         return barks;
       })
@@ -752,16 +759,18 @@ export const universeApiRouter = router({
         if (isSandbox(input.universeId)) return sandboxScene(input.characterIds);
         const npc = await npcCanon(input.universeId, input.characterIds, asCaller(ctx.user));
         await useQuota(ctx.user.uid, 'ambient');
-        const scene = await sceneBetween({
-          canon: npc.canon,
-          characterIds: input.characterIds,
-          at: input.storyPoint,
-          situation: input.situation,
-          language: input.language,
-          topic: input.topic,
-          count: input.count ?? 6,
-          userId: ctx.user.uid,
-        });
+        const scene = await metered(ctx.user.uid, 'npc', () =>
+          sceneBetween({
+            canon: npc.canon,
+            characterIds: input.characterIds,
+            at: input.storyPoint,
+            situation: input.situation,
+            language: input.language,
+            topic: input.topic,
+            count: input.count ?? 6,
+            userId: ctx.user.uid,
+          })
+        );
         await npc.count();
         return scene;
       })

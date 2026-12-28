@@ -425,6 +425,12 @@ POST /v1/universes/:id/scenes                          {"characterIds": ["ent_a"
 
 Generate both once, read them, and ship them with your game. Playing them again needs no AI call, which is how to keep a busy game under the limits.
 
+### What it costs
+
+You pay in credits for what each call uses, in fractions of a credit: what the model and the voice cost LOAR, plus 35%. Your players never pay LOAR. Longer histories, bigger universes and voices cost more; a reply that fails costs nothing, and neither do the sandbox and the team's own greeting without a voice. With your own voice provider key, LOAR doesn't charge for the voice. Listening (`/hear`) is priced by the clip.
+
+Credits leave your balance a few at a time, so your history shows one "npc" row for many lines. When they run out, calls answer `403` with the reason `INSUFFICIENT_CREDITS`: have your characters fall back to written lines.
+
 ### Limits
 
 The first call for a character at a story point is the slowest, and quests can take minutes. Generate quests ahead of play and review them before you ship. Limits are 300 lines of dialogue, 40 quest calls, and 40 barks and scenes together an hour per account. With `playerId`, each player gets at most 120 lines an hour, so one of them can't use up everyone's. A `503` with `Retry-After` means the model is overloaded for the moment: try again after that many seconds. Edits to the wiki reach characters within 30 seconds. Call from your own server: never put the key in a game.

@@ -66,6 +66,8 @@ describe.skipIf(!emulatorUp)('NPCs with many players', { timeout: 60_000 }, () =
         : { reply: 'Stew.', mood: 'happy', remember: ['They asked about the pot.'], trust: 1 };
       return Response.json({
         choices: [{ message: { content: JSON.stringify(content) }, finish_reason: 'stop' }],
+        // $0.0009 in and $0.00009 out: 0.13365 credits with 35% on top.
+        usage: { prompt_tokens: 3_000, completion_tokens: 100, total_tokens: 3_100 },
       });
     });
   });
@@ -175,5 +177,26 @@ describe.skipIf(!emulatorUp)('NPCs with many players', { timeout: 60_000 }, () =
     for (let i = 0; i < 120; i++) await useQuota(`${uid()}:chatty`, 'npcPlayer');
     await expect(say('chatty')).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' });
     expect((await say('quiet')).reply).toBe('Stew.');
+  });
+
+  it('charges the developer what a line used, and stops when they run out', async () => {
+    const { returnMeteredCredits } = await import('../services/credits');
+    const { reasonOf } = await import('../services/universe-api/errors');
+    vi.stubEnv('CREDITS_ENABLED', 'true');
+    const account = db!.doc(`userCredits/${uid()}`);
+    await account.set({ balance: 10 });
+    await say('payer');
+    await say('payer');
+    await returnMeteredCredits();
+    const tab = db!.doc(`creditTabs/${uid()}`);
+    const worth = (await account.get()).data()!.balance + (await tab.get()).data()!.left;
+    expect(worth).toBeCloseTo(10 - 2 * 0.13365, 6);
+
+    await account.set({ balance: 0 });
+    await tab.set({ left: 0 });
+    h.asked = 0;
+    const err = await say('payer').catch((e) => e);
+    expect(reasonOf(err)).toBe('INSUFFICIENT_CREDITS');
+    expect(h.asked).toBe(0);
   });
 });

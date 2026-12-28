@@ -23,6 +23,7 @@ import {
   assertCostCeiling,
   type CostProvider,
 } from '../cost-tracker';
+import { getPaidScope, meterCost } from '../credits';
 import type { TTSOptions } from '../elevenlabs';
 import { getTtsModelById } from './registry';
 import type { WordTiming } from './timings';
@@ -68,6 +69,8 @@ async function recordTtsDispatchCost(
 ): Promise<void> {
   if (charCount === 0) return;
   const costUsd = computeTtsCostUsd(model, charCount);
+  // Outside a paid scope it ran on the user's own key.
+  if (getPaidScope()) meterCost(costUsd);
   await recordProviderCost({
     provider: ttsCostProviderFor(model.provider),
     model: model.id,
