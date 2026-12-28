@@ -520,7 +520,17 @@ export const NpcReply = z
       .nullable()
       .describe('How much they trust this player, 0 to 100. Null without `playerId`.'),
     audio: z
-      .object({ contentType: z.string(), base64: z.string() })
+      .object({
+        contentType: z.string(),
+        base64: z.string(),
+        timings: z
+          .array(z.object({ word: z.string(), start: z.number(), end: z.number() }))
+          .nullable()
+          .optional()
+          .describe(
+            'With `timings`: when each word is said, in seconds from the start of the audio. Null when the voice gives none (Deepgram).'
+          ),
+      })
       .nullable()
       .describe('The spoken reply, when you asked for it with `speak`'),
     audioError: z.string().nullable().describe('Why there is no audio. The reply is still good.'),

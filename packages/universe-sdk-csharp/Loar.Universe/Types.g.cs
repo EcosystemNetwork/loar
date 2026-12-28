@@ -1217,6 +1217,22 @@ namespace Loar.Universe
 
         [JsonProperty("base64")]
         public string Base64 { get; set; } = null!;
+
+        /// <summary>With `timings`: when each word is said, in seconds from the start of the audio. Null when the voice gives none (Deepgram).</summary>
+        [JsonProperty("timings", NullValueHandling = NullValueHandling.Ignore)]
+        public List<NpcReplyAudioTimingsItem>? Timings { get; set; }
+    }
+
+    public sealed class NpcReplyAudioTimingsItem
+    {
+        [JsonProperty("word")]
+        public string Word { get; set; } = null!;
+
+        [JsonProperty("start")]
+        public double Start { get; set; }
+
+        [JsonProperty("end")]
+        public double End { get; set; }
     }
 
     public sealed class Heard
@@ -1402,6 +1418,10 @@ namespace Loar.Universe
         /// <summary>Also return MP3 audio. Uses your own voice provider key or your credits.</summary>
         [JsonProperty("speak", NullValueHandling = NullValueHandling.Ignore)]
         public bool? Speak { get; set; }
+
+        /// <summary>With `speak`: also return when each word is said, to move the mouth. ElevenLabs and Cartesia voices; with Cartesia the audio is then WAV.</summary>
+        [JsonProperty("timings", NullValueHandling = NullValueHandling.Ignore)]
+        public bool? Timings { get; set; }
 
         /// <summary>A stock voice to speak with. Default: the one the universe's team picked.</summary>
         [JsonProperty("voice", NullValueHandling = NullValueHandling.Ignore)]

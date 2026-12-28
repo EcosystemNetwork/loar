@@ -385,6 +385,7 @@ POST /v1/universes/:id/characters/:characterId/quests
 - **Language.** Send `"language": "French"` (or a code such as `pt-BR`) to have everything spoken in it. This also works for quests, barks and scenes.
 - **Dialogue** returns `{ reply, mood, character, storyPoint, action, suggestions, trust, audio, audioError }`. LOAR stores no conversation: send `history` (up to 30 lines) each time. `mood` is `neutral`, `happy`, `sad`, `angry`, `afraid` or `surprised`, for picking an animation.
 - **Audio.** Send `"speak": true` to get the reply spoken as well: `audio` is `{ contentType, base64 }`, an MP3. It uses the voice the universe's team picked for the character, or a stock voice you pass as `"voice": {"modelId": "...", "voiceId": "..."}` (ids from the tRPC query `tts.listModels`, from the models marked `forNpcs`: ElevenLabs, Cartesia and Deepgram). It is paid by your account: your own key for that voice provider, or your credits. The API key also needs the `generation.audio` scope. If the voice fails you still get the text, with the cause in `audioError`. The sandbox has no audio.
+- **Lip-sync.** Add `"timings": true` to `speak` and `audio.timings` says when each word is spoken: `[{ word, start, end }]`, in seconds from the start of the audio. ElevenLabs and Cartesia voices have it; for Deepgram it is null, so use the loudness instead. With a Cartesia voice the timed audio is WAV, not MP3: check `audio.contentType`.
 - **Quests** return `{ giver, storyPoint, quests[], rejected }`. Each quest has spoken lines, objectives and `canonBasis`, the canon passages it grows out of, word for word. An objective's `target` is a real entity from the manifest, or `null` when it has no named target. Quests that contradict canon are dropped and counted in `rejected`, so you may get fewer than you asked for.
 
 ### Lines written ahead of play
@@ -449,7 +450,7 @@ An API key must never be inside a shipped game. The NPC kit puts a small relay b
    await npc.greet(); // they speak first; call it from a click or key press
    const { reply, mood } = await npc.say('Who are you?');
    // each frame, after mixer.update(dt):
-   mouth(npc.level());
+   mouth(npc.mouth());
    ```
 
    In Unity, add `LoarNpc` to the character, set `relayUrl` and `characterId`, choose the mouth blend shape or jaw bone, call `Greet()` when the player walks up and `Say(text)` after that, and connect `OnLine` to subtitles and `OnMood` to your Animator.

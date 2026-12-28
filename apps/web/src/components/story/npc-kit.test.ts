@@ -2,6 +2,8 @@
 /** The relay from the NPC kit: what a game's players can and can't make it do. */
 import { expect, it, vi } from 'vitest';
 // @ts-expect-error plain JavaScript, served to developers as is
+import { mouthAt, mouthCues, mouthOf } from '../../../public/npc-kit/loar-npc.js';
+// @ts-expect-error plain JavaScript, served to developers as is
 import { createRelay } from '../../../public/npc-kit/loar-npc-relay.mjs';
 
 const KEY = 'loar_secret';
@@ -168,4 +170,50 @@ it('writes down what a player said, within its limits', async () => {
   });
   expect((await closed.relay(refused)).status).toBe(401);
   expect(closed.calls).toHaveLength(0);
+});
+
+it('asks for word timings only when the game does, and passes them on', async () => {
+  const timings = [{ word: 'Hello.', start: 0, end: 0.4 }];
+  const audio = { contentType: 'audio/wav', base64: 'AAAA', timings };
+  const { calls, talk } = relayWith({}, () => Response.json({ reply: 'Hello.', audio }));
+  await talk({ message: 'Hi' });
+  expect(calls[0].body).not.toHaveProperty('timings');
+  expect((await (await talk({ message: 'Hi', timings: true })).json()).audio).toEqual(audio);
+  expect(calls[1].body.timings).toBe(true);
+});
+
+it('shapes the mouth from word timings', () => {
+  expect(mouthCues(null)).toBeNull();
+  expect(mouthCues([{ word: '...', start: 0, end: 1 }])).toBeNull();
+  const cues = mouthCues([
+    { word: 'Mama,', start: 0, end: 1 },
+    { word: 'who?', start: 2, end: 2.4 },
+  ]);
+  expect(cues.map((c: unknown[]) => c[2]).slice(0, 4)).toEqual([
+    'closed',
+    'open',
+    'closed',
+    'open',
+  ]);
+  // The letters fill the whole word, and nothing outside it.
+  expect(cues[3][1]).toBeCloseTo(1);
+  const middle = ([a, z]: number[]) => (a + z) / 2 - 0.04;
+  expect(mouthAt(cues, middle(cues[2])).jawOpen).toBe(0);
+  expect(mouthAt(cues, middle(cues[1])).jawOpen).toBeGreaterThan(0.5);
+  expect(mouthAt(cues, middle(cues[4])).mouthPucker).toBeGreaterThan(0.5);
+  expect(mouthAt(cues, 1.5)).toEqual({ jawOpen: 0 });
+  // Other scripts still move.
+  expect(mouthCues([{ word: 'こんにちは', start: 0, end: 1 }])).toHaveLength(5);
+});
+
+it('moves lip morphs, and still takes a plain level', () => {
+  const mesh = {
+    morphTargetDictionary: { jawOpen: 0, mouthPucker: 1, mouthStretchLeft: 2, eyeBlinkLeft: 3 },
+    morphTargetInfluences: [0, 0, 0, 0],
+  };
+  const mouth = mouthOf({ traverse: (visit: (o: object) => void) => visit(mesh) });
+  for (let i = 0; i < 20; i++) mouth({ jawOpen: 0.4, mouthPucker: 1, mouthStretch: 0.5 });
+  expect(mesh.morphTargetInfluences.map((v) => Math.round(v * 10) / 10)).toEqual([0.4, 1, 0.5, 0]);
+  for (let i = 0; i < 30; i++) mouth(0);
+  expect(Math.max(...mesh.morphTargetInfluences)).toBeLessThan(0.01);
 });

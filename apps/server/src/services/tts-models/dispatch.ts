@@ -23,7 +23,9 @@ import {
   assertCostCeiling,
   type CostProvider,
 } from '../cost-tracker';
+import type { TTSOptions } from '../elevenlabs';
 import { getTtsModelById } from './registry';
+import type { WordTiming } from './timings';
 import type { TtsModelConfig } from './types';
 
 /** TtsModelConfig.provider → CostProvider for the ledger. */
@@ -91,6 +93,11 @@ export interface TtsDispatchInput {
   speed?: number;
   /** Output container. Defaults to mp3. */
   format?: 'mp3' | 'wav' | 'pcm' | 'opus' | 'flac';
+  /**
+   * Also return when each word is said. ElevenLabs and Cartesia only; Cartesia
+   * then returns WAV, whatever `format` says.
+   */
+  timings?: boolean;
   /** Caller uid for BYOK key resolution. */
   userId?: string | null;
 }
@@ -100,6 +107,8 @@ export interface TtsDispatchResult {
   contentType: string;
   modelId: string;
   provider: TtsModelConfig['provider'];
+  /** Null or missing when not asked for, or when the provider gives none. */
+  timings?: WordTiming[] | null;
 }
 
 function defaultVoiceFor(model: TtsModelConfig, requested?: string): string {
@@ -192,7 +201,7 @@ async function dispatchTtsInner(
       });
     }
     const { elevenLabsService } = await import('../elevenlabs');
-    const result = await elevenLabsService.textToSpeech({
+    const options: TTSOptions = {
       apiKey,
       text: input.text,
       voiceId: defaultVoiceFor(model, input.voiceId),
@@ -203,12 +212,16 @@ async function dispatchTtsInner(
         | 'eleven_v3',
       outputFormat:
         format === 'mp3' ? 'mp3_44100_128' : format === 'pcm' ? 'pcm_24000' : 'mp3_44100_128',
-    });
+    };
+    const result = input.timings
+      ? await elevenLabsService.textToSpeechTimed(options)
+      : { ...(await elevenLabsService.textToSpeech(options)), timings: null };
     return {
       audioBuffer: result.audioBuffer,
       contentType: result.contentType,
       modelId: model.id,
       provider: model.provider,
+      timings: result.timings,
     };
   }
 
@@ -302,21 +315,30 @@ async function dispatchTtsInner(
     }
     const { cartesiaService } = await import('../cartesia');
     try {
-      const result = await cartesiaService.textToSpeech({
+      const options = {
         apiKey,
         text: input.text,
         voiceId: defaultVoiceFor(model, input.voiceId),
         model: model.providerModelId,
         language: input.language,
         speed: input.speed,
-        // No opus/flac output: those requests get mp3.
-        format: format === 'wav' || format === 'pcm' ? format : 'mp3',
-      });
+      };
+      const result = input.timings
+        ? await cartesiaService.textToSpeechTimed(options)
+        : {
+            ...(await cartesiaService.textToSpeech({
+              ...options,
+              // No opus/flac output: those requests get mp3.
+              format: format === 'wav' || format === 'pcm' ? format : 'mp3',
+            })),
+            timings: null,
+          };
       return {
         audioBuffer: result.audioBuffer,
         contentType: result.contentType,
         modelId: model.id,
         provider: model.provider,
+        timings: result.timings,
       };
     } catch (err) {
       throw new TRPCError({

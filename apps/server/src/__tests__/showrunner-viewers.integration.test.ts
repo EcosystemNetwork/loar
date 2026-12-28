@@ -40,6 +40,7 @@ vi.mock('../services/tts-models', async (original) => ({
       provider: 'deepgram',
       contentType: 'audio/mpeg',
       audioBuffer: Buffer.from('mp3'),
+      timings: options.timings ? [{ word: 'My', start: 0, end: 0.2 }] : null,
     };
   },
 }));
@@ -997,7 +998,7 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
 
   it("speaks NPC lines on the caller's account, and never loses the text", async () => {
     h.replies.know = [keep('plays the lute')];
-    h.replies.talk = Array.from({ length: 5 }, () => ({ reply: 'My lute!', mood: 'happy' }));
+    h.replies.talk = Array.from({ length: 6 }, () => ({ reply: 'My lute!', mood: 'happy' }));
     const line = { universeId, characterId: 'st-mira', message: 'Here.' };
     const say = (extra: object, caller = viewer()) =>
       caller.universeApi.npcDialogue({ ...line, ...extra });
@@ -1013,6 +1014,8 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
       audioError: null,
     });
     expect(h.spoken[0]).toMatchObject({ ...luna, text: 'My lute!', userId: 'story-viewer' });
+    const timed = await say({ speak: true, timings: true });
+    expect(timed.audio?.timings).toEqual([{ word: 'My', start: 0, end: 0.2 }]);
 
     expect(
       await say({ speak: true, voice: { ...luna, voiceId: 'aura-2-orion-en' } })
@@ -1031,7 +1034,7 @@ describe.skipIf(!emulatorUp)('AI showrunner for viewers and games', { timeout: 3
     const refused = await say({ speak: true }, readOnly);
     expect(refused).toMatchObject({ reply: 'My lute!', audio: null });
     expect(refused.audioError).toContain('generation.audio');
-    expect(h.spoken).toHaveLength(2);
+    expect(h.spoken).toHaveLength(3);
 
     await expect(
       say({ speak: true, voice: { ...luna, voiceId: 'my-clone' } })
