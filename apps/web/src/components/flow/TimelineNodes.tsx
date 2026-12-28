@@ -130,6 +130,8 @@ export interface TimelineNodeData {
   isCanon?: boolean; // Whether this node is canonical
   isInCanonChain?: boolean; // Whether this node is part of the canonical chain
   isDraft?: boolean; // Generated but not yet saved — lives only in this browser
+  isSaving?: boolean; // A draft being saved to the timeline right now
+  onSaveDraft?: (eventId: string) => void;
   isPending?: boolean; // Placeholder node for a generation that's still in flight — no media yet
   pendingPrompt?: string; // Prompt shown on a pending node while its generation runs
   segmentCount?: number; // Number of video segments composing this event
@@ -503,13 +505,18 @@ function TimelineEventNodeImpl({ data }: { data: TimelineNodeData }) {
                     </Badge>
                   )}
                   {data.isDraft && (
-                    <Badge
-                      variant="default"
-                      className="bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs px-2 py-1"
-                      title="Generated but not saved yet — click Save to make it permanent"
+                    <button
+                      type="button"
+                      className="nodrag pointer-events-auto rounded-md bg-violet-600 px-2 py-1 text-xs font-bold text-white hover:bg-violet-500 disabled:opacity-60"
+                      title="Not on the timeline yet, so viewers can't see it. Click to save it."
+                      disabled={data.isSaving || !data.videoUrl}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        data.onSaveDraft?.(data.eventId || '');
+                      }}
                     >
-                      Unsaved
-                    </Badge>
+                      {data.isSaving ? 'Saving…' : 'Unsaved · Save'}
+                    </button>
                   )}
                   {((data.trimStart ?? 0) > 0 || data.trimEnd != null) && (
                     <Badge
@@ -597,8 +604,14 @@ function TimelineEventNodeImpl({ data }: { data: TimelineNodeData }) {
                 }}
               >
                 <LoarIcon name="clapperboard" size={40} className="text-foreground mb-2" />
-                <div className="text-foreground text-sm font-medium">Add Video</div>
-                <div className="text-foreground/60 text-xs mt-1">Click to upload or paste URL</div>
+                <div className="text-foreground text-sm font-medium">
+                  {videoError ? 'This video won’t play' : 'Add Video'}
+                </div>
+                <div className="text-foreground/60 text-xs mt-1">
+                  {videoError
+                    ? 'Click to replace it. MP4 works best'
+                    : 'Click to upload or paste URL'}
+                </div>
               </div>
             )}
           </div>
@@ -612,9 +625,16 @@ function TimelineEventNodeImpl({ data }: { data: TimelineNodeData }) {
                   backgroundColor: data.timelineColor || '#10b981',
                 }}
               />
-              <span className="text-lg font-bold text-primary truncate">
-                {data.displayName || `Event ${data.eventId || '?'}`}
-              </span>
+              <div className="min-w-0">
+                <span className="block text-lg font-bold leading-tight text-primary truncate">
+                  {data.displayName || `Event ${data.eventId || '?'}`}
+                </span>
+                {data.label && data.label !== data.displayName && (
+                  <span className="block text-xs text-muted-foreground truncate" title={data.label}>
+                    {data.label}
+                  </span>
+                )}
+              </div>
             </div>
             <div className="flex items-center gap-1.5">
               {data.isRoot && (

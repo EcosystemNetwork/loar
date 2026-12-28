@@ -125,6 +125,7 @@ import {
 } from '../../services/showrunner';
 
 import { getTtsModelById } from '../../services/tts-models';
+import type { WordTiming } from '../../services/tts-models/timings';
 import { clipInput, hear } from '../../services/voice-listen';
 import { ttsRouter } from '../generation/tts.routes';
 
@@ -213,7 +214,7 @@ export interface NpcStatus {
 }
 
 export interface SpokenLine extends CharacterLine {
-  audio: { contentType: string; base64: string } | null;
+  audio: { contentType: string; base64: string; timings?: WordTiming[] | null } | null;
   audioError: string | null;
 }
 
@@ -552,6 +553,12 @@ export const universeApiRouter = router({
           .boolean()
           .optional()
           .describe('Also return MP3 audio. Uses your own voice provider key or your credits.'),
+        timings: z
+          .boolean()
+          .optional()
+          .describe(
+            'With `speak`: also return when each word is said, to move the mouth. ElevenLabs and Cartesia voices; with Cartesia the audio is then WAV.'
+          ),
         voice: voiceSchema
           .optional()
           .describe("A stock voice to speak with. Default: the one the universe's team picked."),
@@ -615,10 +622,15 @@ export const universeApiRouter = router({
                 : undefined,
             format: 'mp3',
             persist: false,
+            timings: input.timings,
           });
           return {
             ...line,
-            audio: { contentType: spoken.contentType, base64: spoken.audioBase64 ?? '' },
+            audio: {
+              contentType: spoken.contentType,
+              base64: spoken.audioBase64 ?? '',
+              ...(input.timings ? { timings: spoken.timings } : {}),
+            },
             audioError: null,
           };
         } catch (err) {

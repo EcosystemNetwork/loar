@@ -201,6 +201,8 @@ export function createRelay(options) {
           message: message || undefined,
           history,
           speak,
+          // Asked for by the game: older ones expect MP3, and Cartesia's timed audio is WAV.
+          timings: (speak && body.timings === true) || undefined,
           voice,
           storyPoint: ctx.storyPoint ?? storyPoint,
           situation: ctx.situation,

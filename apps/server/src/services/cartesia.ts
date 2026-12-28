@@ -8,6 +8,8 @@
  * Docs: https://docs.cartesia.ai/api-reference/tts/bytes
  */
 import { redactSecrets } from '../lib/redact-secrets';
+import { pcmToWav } from '../lib/wav';
+import type { WordTiming } from './tts-models/timings';
 
 export const CARTESIA_API_URL = 'https://api.cartesia.ai';
 /** API version this client was written against. Changing it can change request/response shapes. */
@@ -327,6 +329,64 @@ export const cartesiaService = {
     const audioBuffer = Buffer.from(await res.arrayBuffer());
     if (audioBuffer.length === 0) throw new CartesiaError('Cartesia TTS returned empty audio');
     return { audioBuffer, contentType: output.contentType, model };
+  },
+
+  /**
+   * The same speech, plus when each word is said. Only the event stream has
+   * the timing, and it only sends raw sound, so this returns WAV.
+   */
+  async textToSpeechTimed(
+    opts: Omit<CartesiaTtsOptions, 'format'>
+  ): Promise<CartesiaTtsResult & { timings: WordTiming[] | null }> {
+    const model = opts.model ?? DEFAULT_CARTESIA_TTS_MODEL;
+    const output = OUTPUT_FORMATS.pcm.body;
+    const delivery = generationConfig(opts);
+    const res = await request('TTS', `${CARTESIA_API_URL}/tts/sse`, {
+      method: 'POST',
+      headers: { ...headers(opts.apiKey), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model_id: model,
+        transcript: opts.text,
+        voice: { id: opts.voiceId },
+        output_format: output,
+        add_timestamps: true,
+        ...(opts.language ? { language: opts.language } : {}),
+        ...(delivery ? { generation_config: delivery } : {}),
+      }),
+      signal: AbortSignal.timeout(120_000),
+    });
+    const sound: Buffer[] = [];
+    const timings: WordTiming[] = [];
+    let done = false;
+    for (const line of (await res.text()).split(/\r?\n/)) {
+      if (!line.startsWith('data:')) continue;
+      const event = JSON.parse(line.slice(5)) as {
+        type?: string;
+        data?: string;
+        message?: string;
+        error?: string;
+        word_timestamps?: { words: string[]; start: number[]; end: number[] };
+      };
+      if (event.type === 'error') {
+        const detail = event.message ?? event.error ?? 'unknown error';
+        throw new CartesiaError(`Cartesia TTS failed: ${redactSecrets(detail).slice(0, 200)}`);
+      }
+      if (event.type === 'done') done = true;
+      if (event.type === 'chunk' && event.data) sound.push(Buffer.from(event.data, 'base64'));
+      event.word_timestamps?.words.forEach((word, i) => {
+        const { start, end } = event.word_timestamps!;
+        timings.push({ word, start: start[i], end: end[i] });
+      });
+    }
+    if (!done) throw new CartesiaError('Cartesia TTS stopped before the end');
+    const pcm = Buffer.concat(sound);
+    if (pcm.length === 0) throw new CartesiaError('Cartesia TTS returned empty audio');
+    return {
+      audioBuffer: pcmToWav(pcm, output.sample_rate, 1),
+      contentType: 'audio/wav',
+      model,
+      timings: timings.length > 0 ? timings : null,
+    };
   },
 
   /** Voices the key can use, its own first. Capped at 500. */

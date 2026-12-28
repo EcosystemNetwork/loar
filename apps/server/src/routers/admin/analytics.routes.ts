@@ -24,7 +24,56 @@ function dayKey(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Most users the admin list returns, newest first. */
+const USER_LIST_LIMIT = 5000;
+
+function toIso(raw: any): string | null {
+  const date = raw?.toDate?.() ?? (raw ? new Date(raw) : null);
+  return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
+}
+
 export const adminAnalyticsRouter = router({
+  // ── Who signed up, and how to reach them ────────────────────────────
+  //
+  // Contact details come from `userAccounts` as well, because a `users` row
+  // only has what was known at that person's last login. `select` keeps
+  // everything else on the account, password hashes included, on the server.
+  users: adminProcedure.query(async () => {
+    const [total, usersSnap, accountsSnap] = await Promise.all([
+      db.collection('users').count().get(),
+      db.collection('users').orderBy('firstLoginAt', 'desc').limit(USER_LIST_LIMIT).get(),
+      db
+        .collection('userAccounts')
+        .select('walletAddress', 'email', 'phone', 'recoveryEmail', 'provider')
+        .limit(20_000)
+        .get(),
+    ]);
+
+    const accounts = new Map<string, Record<string, any>>();
+    accountsSnap.docs.forEach((d) => {
+      const data = d.data();
+      if (data.walletAddress) accounts.set(String(data.walletAddress).toLowerCase(), data);
+    });
+
+    const users = usersSnap.docs.map((d) => {
+      const user = d.data();
+      const account = accounts.get(d.id.toLowerCase());
+      const pick = (key: string): string | null => user[key] || account?.[key] || null;
+      return {
+        address: d.id,
+        email: pick('email'),
+        phone: pick('phone'),
+        recoveryEmail: pick('recoveryEmail'),
+        method: String(user.authProvider || account?.provider || 'wallet'),
+        firstLoginAt: toIso(user.firstLoginAt),
+        lastLoginAt: toIso(user.lastLoginAt),
+        loginCount: Number(user.loginCount) || 0,
+      };
+    });
+
+    return { total: total.data().count, users };
+  }),
+
   // ── Headline counts ─────────────────────────────────────────────────
   overview: adminProcedure.query(async () => {
     const usersCol = db.collection('users');

@@ -7,7 +7,7 @@
  *
  * In your render loop, after the animation mixer has run:
  *
- *   mouth(npc.level());          // const mouth = mouthOf(model)
+ *   mouth(npc.mouth());          // const mouth = mouthOf(model)
  *
  * No dependencies. Works with three.js, Babylon, PlayCanvas or plain canvas.
  */
@@ -88,6 +88,7 @@ export class LoarNpc {
           ...(message === null ? { greet: true } : { message }),
           history: this.history,
           language: this.language,
+          timings: true,
         }),
       });
       const line = await res.json().catch(() => ({}));
@@ -296,7 +297,9 @@ export class LoarNpc {
           if (this._source === source) this._source = null;
         };
         this._source = source;
+        this._cues = mouthCues(audio.timings);
         source.start();
+        this._startedAt = this._ctx.currentTime;
         return;
       } catch (err) {
         console.warn('[loar-npc] audio could not be played:', err);
@@ -330,6 +333,20 @@ export class LoarNpc {
     return 0;
   }
 
+  /**
+   * The shape of the mouth now, for `mouthOf`: weights of the usual face
+   * morphs (`jawOpen`, `mouthPucker`, `mouthStretch`, `mouthRollLower`,
+   * `mouthUpperUp`). The lips follow the words when the voice says when each is
+   * spoken (ElevenLabs, Cartesia), and only the loudness otherwise.
+   */
+  mouth() {
+    const level = this.level();
+    if (!this._source || !this._cues) return { jawOpen: level };
+    // The player hears it a little after it is played.
+    const heard = this._ctx.currentTime - this._startedAt - (this._ctx.outputLatency || 0);
+    return mouthAt(this._cues, heard, level);
+  }
+
   stop() {
     this._turn++;
     this.thinking = false;
@@ -349,20 +366,108 @@ export class LoarNpc {
   }
 }
 
+const SHAPES = {
+  closed: { jawOpen: 0 },
+  teeth: { jawOpen: 0.2, mouthStretch: 0.5, mouthUpperUp: 0.3 },
+  half: { jawOpen: 0.42, mouthStretch: 0.3, mouthUpperUp: 0.25 },
+  open: { jawOpen: 0.8, mouthUpperUp: 0.3 },
+  round: { jawOpen: 0.45, mouthPucker: 0.5 },
+  pucker: { jawOpen: 0.25, mouthPucker: 1 },
+  bite: { jawOpen: 0.14, mouthRollLower: 0.9, mouthUpperUp: 0.7 },
+};
+/** Spelling to mouth shape, longest first, with how long each lasts next to the others. */
+const SPELLING = [
+  [/^(sh|ch|qu|wh)/, 'pucker', 1],
+  [/^(oo|ou|ow|ew)/, 'pucker', 2],
+  [/^(ee|ea|ie|ei|ey)/, 'teeth', 2],
+  [/^(oa|aw|au|or)/, 'round', 2],
+  [/^(ai|ay)/, 'half', 2],
+  [/^(ph)/, 'bite', 1],
+  [/^(th|ck|ng|gh)/, 'teeth', 1],
+  [/^[mbp]/, 'closed', 1],
+  [/^[fv]/, 'bite', 1],
+  [/^[wuj]/, 'pucker', 1.2],
+  [/^[or]/, 'round', 1.4],
+  [/^a/, 'open', 1.8],
+  [/^e/, 'half', 1.4],
+  [/^[iy]/, 'teeth', 1.4],
+  [/^[a-z]/, 'teeth', 0.9],
+  // Digits and other scripts: open and close, without a guess at the sound.
+  [/^[\p{L}\p{N}]/u, 'half', 1.4],
+];
+
+/**
+ * `[start, end, shape]` for each sound, from `[{ word, start, end }]`. The
+ * voice only says when a word starts and ends, so its letters share that time.
+ * Null when there are no timings.
+ */
+export function mouthCues(timings) {
+  if (!Array.isArray(timings) || timings.length === 0) return null;
+  const cues = [];
+  for (const { word, start, end } of timings) {
+    // Accents don't change the lips much: é is an e.
+    let rest = word.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const sounds = [];
+    while (rest) {
+      const found = SPELLING.find(([pattern]) => pattern.test(rest));
+      if (found) sounds.push(found);
+      rest = rest.slice(found ? rest.match(found[0])[0].length : 1);
+    }
+    const total = sounds.reduce((sum, [, , length]) => sum + length, 0);
+    let at = start;
+    for (const [, shape, length] of sounds) {
+      const until = at + ((end - start) * length) / total;
+      cues.push([at, until, shape]);
+      at = until;
+    }
+  }
+  return cues.length > 0 ? cues : null;
+}
+
+/** Morph weights at `time` seconds. Each sound blends into the next, a little ahead of the voice, as real lips are. */
+export function mouthAt(cues, time, level = 0.5) {
+  const now = time + 0.04;
+  const reach = 0.045;
+  const out = { jawOpen: 0 };
+  let shut = 0;
+  for (const [start, end, shape] of cues) {
+    const overlap = Math.min(end, now + reach) - Math.max(start, now - reach);
+    if (overlap <= 0) continue;
+    // Lips really meet for m, b and p, however short.
+    if (shape === 'closed') {
+      const away = Math.max(0, start - now, now - end);
+      shut = Math.max(shut, 1 - away / reach);
+    }
+    for (const [name, weight] of Object.entries(SHAPES[shape])) {
+      out[name] = (out[name] ?? 0) + (weight * overlap) / (reach * 2);
+    }
+  }
+  out.jawOpen *= 0.65 + 0.45 * level;
+  for (const name in out) out[name] *= 1 - shut;
+  return out;
+}
+
 const MOUTH_MORPH = /^(jawopen|mouthopen|mouth_open|viseme_aa|aa|a)$/i;
+const LIP_MORPH =
+  /^(mouthPucker|mouthStretch|mouthRollLower|mouthUpperUp)(?:_?(?:Left|Right|L|R))?$/i;
 
 /**
  * Finds a way to move a three.js model's mouth: a morph target, else a jaw
- * bone, else a small nod of the head. Returns `(level) => void`. Call it after
- * `mixer.update()`, which resets the bones.
+ * bone, else a small nod of the head. Returns a function that takes
+ * `npc.mouth()`, or just `npc.level()`. Call it after `mixer.update()`, which
+ * resets the bones. Lip shapes need morphs with the usual names, such as
+ * `mouthPucker`; a model with only an opening mouth still opens and closes in time.
  */
 export function mouthOf(model) {
   const morphs = [];
+  const lips = [];
   let jaw = null;
   let head = null;
   model.traverse((o) => {
     for (const [name, index] of Object.entries(o.morphTargetDictionary ?? {})) {
       if (MOUTH_MORPH.test(name)) morphs.push([o, index]);
+      const lip = LIP_MORPH.exec(name)?.[1];
+      if (lip) lips.push([o, index, lip[0].toLowerCase() + lip.slice(1), 0]);
     }
     if (o.isBone && /jaw/i.test(o.name)) jaw ??= o;
     if (o.isBone && /head(?!.*(end|top))/i.test(o.name)) head ??= o;
@@ -372,8 +477,15 @@ export function mouthOf(model) {
   const angle = jaw ? 0.3 : 0.12;
   let turned = 0;
   let left = bone?.rotation.x;
-  return (level) => {
-    smooth += (level - smooth) * 0.4;
+  return (mouth) => {
+    const shape = typeof mouth === 'number' ? { jawOpen: mouth } : mouth;
+    // Timed lips are smooth already; loudness jumps about.
+    const speed = Object.keys(shape).length > 1 ? 0.7 : 0.4;
+    smooth += (shape.jawOpen - smooth) * speed;
+    for (const lip of lips) {
+      lip[3] += ((shape[lip[2]] ?? 0) - lip[3]) * speed;
+      lip[0].morphTargetInfluences[lip[1]] = lip[3];
+    }
     for (const [mesh, index] of morphs) mesh.morphTargetInfluences[index] = smooth;
     if (morphs.length > 0 || !bone) return;
     // Nothing reset the bone since last frame: take our own turn back first.

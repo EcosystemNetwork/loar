@@ -11,17 +11,23 @@ export const npcSettingsSchema = z.object({
   enabled: z.boolean().catch(false),
   /** How they speak, in the team's words. */
   style: z.string().catch(''),
+  /** Their past, opinions and secrets, for the character's AI only. */
+  background: z.string().catch(''),
   offLimits: z.array(z.string()).catch([]),
   /** Said when a player walks up. Public, unlike the rest. */
   greeting: z.string().catch(''),
+  /** They may look things up on the web. */
+  search: z.boolean().catch(false),
 });
 export type NpcSettings = z.infer<typeof npcSettingsSchema>;
 
 export const npcSettingsInput = z.object({
   enabled: z.boolean().optional(),
   style: z.string().trim().max(600).optional(),
+  background: z.string().trim().max(4_000).optional(),
   offLimits: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
   greeting: z.string().trim().max(500).optional(),
+  search: z.boolean().optional(),
 });
 
 const ref = (characterId: string) => db.collection('npcSettings').doc(characterId);

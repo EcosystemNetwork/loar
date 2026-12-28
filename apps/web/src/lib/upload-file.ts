@@ -49,7 +49,8 @@ export async function uploadFile(
         }
       } else {
         try {
-          reject(new Error(JSON.parse(xhr.responseText).error || `HTTP ${xhr.status}`));
+          const body = JSON.parse(xhr.responseText);
+          reject(new Error(body.error || body.message || `HTTP ${xhr.status}`));
         } catch {
           reject(new Error(`HTTP ${xhr.status}`));
         }

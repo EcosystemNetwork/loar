@@ -249,7 +249,7 @@ export interface MergeDraftNodesArgs extends SceneFlowGraph {
  * Re-inject unsaved local drafts (a clip generated this session, placed on the
  * canvas by handleCreateEvent but not yet saved). Without this the
  * draft vanishes on the next graphData refetch — the original "clip
- * disappeared" bug. Drafts are appended in `timestamp` order, each chained off
+ * disappeared" bug. Drafts are appended in creation order, each chained off
  * its explicit `sourceNodeId` (mapped to `blockchain-node-<id>` when that
  * source is saved) or, failing that, the current tail of the graph.
  *
@@ -272,7 +272,11 @@ export function mergeDraftNodes({
       ([eventId, ev]: [string, any]) =>
         !savedNodeIds.has(eventId) && (ev?.videoUrl || ev?.videoRemoved)
     )
-    .sort((a, b) => ((a[1] as any).timestamp || 0) - ((b[1] as any).timestamp || 0));
+    // `timestamp` moves whenever a scene's video changes; `createdAt` doesn't.
+    .sort(
+      ([, a]: [string, any], [, b]: [string, any]) =>
+        (a.createdAt ?? a.timestamp ?? 0) - (b.createdAt ?? b.timestamp ?? 0)
+    );
 
   let chainTailId: string | null = outNodes.length > 0 ? outNodes[outNodes.length - 1].id : null;
   let chainTailPosition =

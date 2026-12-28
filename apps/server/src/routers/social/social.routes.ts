@@ -9,16 +9,12 @@ import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
 import { emitActivity, sendNotification } from '../../services/activity';
+import { getPublicActivity } from '../../services/public-activity';
 import { trackQuests } from '../../services/quest-tracker';
 
 const followsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
   return db.collection('follows');
-};
-
-const activityCol = () => {
-  if (!db) throw new Error('Firebase is not configured');
-  return db.collection('activityEvents');
 };
 
 const notificationsCol = () => {
@@ -210,85 +206,35 @@ export const socialRouter = router({
 
   // ── Activity Feed ────────────────────────────────────────────────────
 
-  /** Get personalized activity feed from followed users */
+  /** Public activity by the people the caller follows */
   getActivityFeed: protectedProcedure
     .input(
       z.object({
         limit: z.number().min(1).max(50).default(20),
-        cursor: z.string().optional(),
+        cursor: z.string().max(300).optional(),
       })
     )
     .query(async ({ ctx, input }) => {
-      // Get who the user follows
-      const followingSnap = await followsCol()
+      const following = await followsCol()
         .where('followerUid', '==', ctx.user.uid)
         .select('followedUid')
         .get();
-
-      const followedUids = followingSnap.docs.map((d) => d.data().followedUid as string);
-      if (followedUids.length === 0) return { events: [], nextCursor: undefined };
-
-      // Firestore `in` queries cap at 30 — batch if needed
-      const batches: string[][] = [];
-      for (let i = 0; i < followedUids.length; i += 30) {
-        batches.push(followedUids.slice(i, i + 30));
-      }
-
-      const allEvents: any[] = [];
-      for (const batch of batches) {
-        let query = activityCol()
-          .where('actorUid', 'in', batch)
-          .orderBy('createdAt', 'desc')
-          .limit(input.limit);
-
-        if (input.cursor) {
-          const cursorDoc = await activityCol().doc(input.cursor).get();
-          if (cursorDoc.exists) query = query.startAfter(cursorDoc);
-        }
-
-        const snap = await query.get();
-        allEvents.push(...snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      }
-
-      // Sort merged results by createdAt desc and take limit
-      allEvents.sort((a, b) => {
-        const aTime = a.createdAt?.toDate?.() || new Date(a.createdAt);
-        const bTime = b.createdAt?.toDate?.() || new Date(b.createdAt);
-        return bTime.getTime() - aTime.getTime();
-      });
-      const events = allEvents.slice(0, input.limit);
-
-      return {
-        events,
-        nextCursor: events.length === input.limit ? events[events.length - 1]?.id : undefined,
-      };
+      const actors = following.docs.map((d) => d.data().followedUid as string);
+      if (actors.length === 0) return { events: [], nextCursor: undefined };
+      return getPublicActivity({ ...input, actors });
     }),
 
-  /** Get global activity feed (all users) */
+  /** Everything public that happened on the site, newest first */
   getGlobalFeed: publicProcedure
     .input(
       z.object({
         limit: z.number().min(1).max(50).default(20),
-        cursor: z.string().optional(),
+        cursor: z.string().max(300).optional(),
+        /** Approved work only (services/showcase.ts), for the wiki. */
+        approvedOnly: z.boolean().default(false),
       })
     )
-    .query(async ({ input }) => {
-      let query = activityCol().orderBy('createdAt', 'desc').limit(input.limit);
-
-      if (input.cursor) {
-        const cursorDoc = await activityCol().doc(input.cursor).get();
-        if (cursorDoc.exists) query = query.startAfter(cursorDoc);
-      }
-
-      const snapshot = await query.get();
-      return {
-        events: snapshot.docs.map((d) => ({ id: d.id, ...d.data() })),
-        nextCursor:
-          snapshot.docs.length === input.limit
-            ? snapshot.docs[snapshot.docs.length - 1]?.id
-            : undefined,
-      };
-    }),
+    .query(({ input }) => getPublicActivity(input)),
 
   // ── Notifications ────────────────────────────────────────────────────
 

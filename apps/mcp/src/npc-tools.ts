@@ -307,7 +307,7 @@ const setVoice: ToolDefinition = {
 const configure: ToolDefinition = {
   name: 'loar_npc_configure',
   description:
-    "Set how a character behaves as an NPC, for LOAR's chat page and every game: whether games may use them, how they speak, topics they never discuss, and their greeting. Changes only the fields given and returns the result. Only the universe's own team can. Turning a character on lets everyone with asset access to the universe use them, so ask first.",
+    "Set how a character behaves as an NPC, for LOAR's chat page and every game: whether games may use them, how they speak, topics they never discuss, their greeting, and whether they may search the web. Changes only the fields given and returns the result. Only the universe's own team can. Turning a character on lets everyone with asset access to the universe use them, so ask first.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -318,6 +318,11 @@ const configure: ToolDefinition = {
         type: 'string',
         description: 'How they speak and behave, e.g. "Short, dry sentences." Max 600 characters.',
       },
+      background: {
+        type: 'string',
+        description:
+          "Their past, opinions, relationships and secrets, known to them at every point in the story. Only the character's AI and the universe's team see it. Max 4000 characters. Ask the user to write or approve it: it is their story.",
+      },
       offLimits: {
         type: 'array',
         items: { type: 'string' },
@@ -327,6 +332,11 @@ const configure: ToolDefinition = {
         type: 'string',
         description:
           'What they say when a player walks up. Max 500 characters. Empty: written by AI each time.',
+      },
+      search: {
+        type: 'boolean',
+        description:
+          'They may look things up on the web when a player asks about the real world. Off by default. Suits guides, hosts and companions; a character from a fictional world is better without it.',
       },
     },
     required: ['universeId', 'characterId'],

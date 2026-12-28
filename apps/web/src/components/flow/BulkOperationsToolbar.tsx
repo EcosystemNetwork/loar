@@ -24,6 +24,7 @@ import {
   CheckCheck,
   Film,
   ScrollText,
+  Wand2,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -55,6 +56,8 @@ interface BulkOperationsToolbarProps {
   onShowAudioToolbar: () => void;
   onBuildEpisode: () => void;
   onScriptToEpisode: () => void;
+  /** AI tools work on one scene, so the button only shows for one. */
+  onOpenTools: () => void;
 }
 
 function BulkOperationsToolbarImpl({
@@ -75,6 +78,7 @@ function BulkOperationsToolbarImpl({
   onShowAudioToolbar,
   onBuildEpisode,
   onScriptToEpisode,
+  onOpenTools,
 }: BulkOperationsToolbarProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [newArcName, setNewArcName] = useState('');
@@ -167,6 +171,19 @@ function BulkOperationsToolbarImpl({
         <Copy className="h-4 w-4" />
         Duplicate
       </Button>
+
+      {selectedNodeIds.size === 1 && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="gap-1.5 text-violet-400 hover:text-violet-300 hover:bg-violet-500/10"
+          onClick={onOpenTools}
+          title="Restyle, extend, dub, relight and more (T)"
+        >
+          <Wand2 className="h-4 w-4" />
+          AI tools
+        </Button>
+      )}
 
       <Button
         variant="ghost"

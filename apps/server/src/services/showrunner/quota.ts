@@ -12,6 +12,9 @@ const HOURLY = {
   quests: 40,
   /** Barks, and characters talking to each other. */
   ambient: 40,
+  /** Web searches by characters. Past these they answer from what they know. */
+  search: 100,
+  searchPlayer: 20,
   /** No AI call, only storage. */
   remember: 1_000,
 } as const;

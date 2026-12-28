@@ -385,6 +385,7 @@ POST /v1/universes/:id/characters/:characterId/quests
 - **Language.** Send `"language": "French"` (or a code such as `pt-BR`) to have everything spoken in it. This also works for quests, barks and scenes.
 - **Dialogue** returns `{ reply, mood, character, storyPoint, action, suggestions, trust, audio, audioError }`. LOAR stores no conversation: send `history` (up to 30 lines) each time. `mood` is `neutral`, `happy`, `sad`, `angry`, `afraid` or `surprised`, for picking an animation.
 - **Audio.** Send `"speak": true` to get the reply spoken as well: `audio` is `{ contentType, base64 }`, an MP3. It uses the voice the universe's team picked for the character, or a stock voice you pass as `"voice": {"modelId": "...", "voiceId": "..."}` (ids from the tRPC query `tts.listModels`, from the models marked `forNpcs`: ElevenLabs, Cartesia and Deepgram). It is paid by your account: your own key for that voice provider, or your credits. The API key also needs the `generation.audio` scope. If the voice fails you still get the text, with the cause in `audioError`. The sandbox has no audio.
+- **Lip-sync.** Add `"timings": true` to `speak` and `audio.timings` says when each word is spoken: `[{ word, start, end }]`, in seconds from the start of the audio. ElevenLabs and Cartesia voices have it; for Deepgram it is null, so use the loudness instead. With a Cartesia voice the timed audio is WAV, not MP3: check `audio.contentType`.
 - **Quests** return `{ giver, storyPoint, quests[], rejected }`. Each quest has spoken lines, objectives and `canonBasis`, the canon passages it grows out of, word for word. An objective's `target` is a real entity from the manifest, or `null` when it has no named target. Quests that contradict canon are dropped and counted in `rejected`, so you may get fewer than you asked for.
 
 ### Lines written ahead of play
@@ -411,6 +412,8 @@ If you're on the universe's team, open **Talk to characters & branch** in your u
 
 - **Whether games can use them.** Off until you turn it on. It applies to everyone who has access to your universe's assets and has accepted your terms.
 - **How they speak**, a greeting, and a voice.
+- **Background:** their past, opinions, relationships and secrets, up to 4,000 characters. It isn't in the wiki and the API never returns it, but the character knows it and may tell a player parts of it. They know it at every point in the story, so keep later events out. For something they must never say, add an off-limits topic too.
+- **Web search.** Off until you turn it on. When a player asks about the real world, the character looks it up and answers in their own words, and that reply takes longer. The search words go to [Nimble](https://www.nimbleway.com), written from the conversation alone: your background and off-limits topics are never part of them. If a search fails, or after 100 searches an hour per account (20 per `playerId`), the character answers from what they know. It works in dialogue, not in barks, scenes or quests. Leave it off for characters who shouldn't know our world.
 - **Off-limits topics.** Only your team can see the list, because a topic can be a spoiler itself. The character's AI is not given what your story says about them, and a second AI call reads every reply, bark, scene and quest and replaces or drops what gives something away. This makes replies a little slower, and no check is perfect, so test the character in the chat next to the settings. A topic is only as well kept as it is described: "Her brother Oren and how he died" works better than "family".
 
 These settings apply on LOAR's own chat page as well as in games. Over tRPC they are `showrunner.npcSettings`, `showrunner.setNpc` and `showrunner.setVoice` (changes need the `entities.update` scope).
@@ -448,7 +451,7 @@ An API key must never be inside a shipped game. The NPC kit puts a small relay b
    await npc.greet(); // they speak first; call it from a click or key press
    const { reply, mood } = await npc.say('Who are you?');
    // each frame, after mixer.update(dt):
-   mouth(npc.level());
+   mouth(npc.mouth());
    ```
 
    In Unity, add `LoarNpc` to the character, set `relayUrl` and `characterId`, choose the mouth blend shape or jaw bone, call `Greet()` when the player walks up and `Say(text)` after that, and connect `OnLine` to subtitles and `OnMood` to your Animator.

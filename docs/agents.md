@@ -182,7 +182,7 @@ Authorization: Bearer <jwt>
 {
   "name": "Production Agent",
   "aiAgentId": "uuid-...",  // optional: link to AI agent
-  "permissions": ["entities.create", "generation.generate", "marketplace.read"],
+  "permissions": ["entities.create", "generation.image", "marketplace.read"],
   "rateLimitPerMinute": 60,
   "expiresInDays": 90
 }
@@ -240,7 +240,7 @@ Add to `~/.claude/claude_desktop_config.json`:
 }
 ```
 
-### Available Tools (25)
+### Main Tools
 
 | Tool                          | Description                                   |
 | ----------------------------- | --------------------------------------------- |
@@ -270,6 +270,8 @@ Add to `~/.claude/claude_desktop_config.json`:
 | `loar_generate_sound_effect`  | AI sound effect generation                    |
 | `loar_create_content`         | Create content entry                          |
 | `loar_create_listing`         | Create a marketplace listing                  |
+| `loar_gpu_status`             | Your own GPUs and what they can run now       |
+| `loar_gpu_voice`              | Speech on your own GPU                        |
 | `loar_get_credits`            | Check credit balance                          |
 
 ---

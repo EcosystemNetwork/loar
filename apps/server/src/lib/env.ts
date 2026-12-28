@@ -71,6 +71,8 @@ const envSchema = z.object({
   GROQ_API_KEY: z.string().optional(),
   /** Nebius Token Factory. Platform key for the AI showrunner. */
   NEBIUS_API_KEY: z.string().optional(),
+  /** Nimble web search, for NPCs whose team turned search on. */
+  NIMBLE_API_KEY: z.string().optional(),
   /** Comma-separated emails that may use NPCs. Unset = nobody. */
   NPC_ALLOWED_EMAILS: z.string().optional(),
   TRIPO_API_KEY: z.string().optional(),

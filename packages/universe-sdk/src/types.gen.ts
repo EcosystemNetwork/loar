@@ -469,6 +469,12 @@ export type NpcReply = {
   audio: {
     contentType: string;
     base64: string;
+    /** With `timings`: when each word is said, in seconds from the start of the audio. Null when the voice gives none (Deepgram). */
+    timings?: Array<{
+      word: string;
+      start: number;
+      end: number;
+    }> | null;
   } | null;
   /** Why there is no audio. The reply is still good. */
   audioError: string | null;
@@ -568,6 +574,8 @@ export type NpcDialogueInput = {
   }>;
   /** Also return MP3 audio. Uses your own voice provider key or your credits. */
   speak?: boolean;
+  /** With `speak`: also return when each word is said, to move the mouth. ElevenLabs and Cartesia voices; with Cartesia the audio is then WAV. */
+  timings?: boolean;
   /** A stock voice to speak with. Default: the one the universe's team picked. */
   voice?: {
     modelId: string;

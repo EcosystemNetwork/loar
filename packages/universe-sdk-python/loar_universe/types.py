@@ -539,9 +539,20 @@ class NpcReplyActionArgsItem(TypedDict):
     value: str
 
 
-class NpcReplyAudio(TypedDict):
+class _NpcReplyAudioRequired(TypedDict):
     contentType: str
     base64: str
+
+
+class NpcReplyAudio(_NpcReplyAudioRequired, total=False):
+    #: With `timings`: when each word is said, in seconds from the start of the audio. Null when the voice gives none (Deepgram).
+    timings: Optional[List[NpcReplyAudioTimingsItem]]
+
+
+class NpcReplyAudioTimingsItem(TypedDict):
+    word: str
+    start: float
+    end: float
 
 
 class Heard(TypedDict):
@@ -643,6 +654,8 @@ class NpcDialogueInput(TypedDict, total=False):
     history: List[NpcDialogueInputHistoryItem]
     #: Also return MP3 audio. Uses your own voice provider key or your credits.
     speak: bool
+    #: With `speak`: also return when each word is said, to move the mouth. ElevenLabs and Cartesia voices; with Cartesia the audio is then WAV.
+    timings: bool
     #: A stock voice to speak with. Default: the one the universe's team picked.
     voice: NpcDialogueInputVoice
     #: Your own id for this player and save game, not a name or an email address. The character then remembers them and trusts them more or less over time.

@@ -14,6 +14,8 @@ interface ShortcutsHelpDialogProps {
 
 const SHORTCUTS = [
   // Tools
+  ['/', 'All tools (search everything)'],
+  ['T', 'AI tools for the selected scene'],
   ['H', 'Hand tool (pan)'],
   ['V', 'Select tool (drag-select)'],
   // Navigation & View

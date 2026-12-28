@@ -19,9 +19,11 @@ type Character = Cast['characters'][number];
 interface Form {
   enabled: boolean;
   style: string;
+  background: string;
   /** One topic per line. */
   offLimits: string;
   greeting: string;
+  search: boolean;
   /** `[modelId, voiceId]` as JSON, or empty. */
   voice: string;
 }
@@ -130,8 +132,10 @@ export function NpcSettings({
     character && {
       enabled: current.enabled,
       style: current.style,
+      background: current.background,
       offLimits: current.offLimits.join('\n'),
       greeting: current.greeting,
+      search: current.search,
       voice: character.voice
         ? JSON.stringify([character.voice.modelId, character.voice.voiceId])
         : '',
@@ -152,8 +156,10 @@ export function NpcSettings({
         characterId: id,
         enabled: form.enabled,
         style: form.style,
+        background: form.background,
         offLimits: topicsOf(form.offLimits),
         greeting: form.greeting,
+        search: form.search,
       });
     },
     onSuccess: async (_result, { id, form, voice }) => {
@@ -247,6 +253,23 @@ export function NpcSettings({
               )}
             </span>
           </label>
+          <label className="flex items-start gap-3 rounded-lg border border-border p-3">
+            <Checkbox
+              className="mt-0.5"
+              checked={form.search}
+              // They can always turn it off.
+              disabled={!current?.canSearch && !form.search}
+              onCheckedChange={(v) => change({ search: v === true })}
+            />
+            <span className="text-sm font-medium">
+              {character.name} can search the web
+              <span className={cn(hint, 'block')}>
+                {current?.canSearch
+                  ? `When someone asks about the real world, ${character.name} looks it up first, which makes that reply slower. The search words go to Nimble, a search service. Best left off for characters who shouldn't know our world.`
+                  : "Web search isn't available on LOAR right now."}
+              </span>
+            </span>
+          </label>
           <label className={label}>
             How they speak
             <textarea
@@ -257,6 +280,24 @@ export function NpcSettings({
               value={form.style}
               onChange={(e) => change({ style: e.target.value })}
             />
+          </label>
+          <label className={label}>
+            Background
+            <textarea
+              className={box}
+              rows={6}
+              maxLength={4000}
+              placeholder={
+                'Grew up on the docks. Owes Tomas her life and hates it.\nThinks the king is a fool.'
+              }
+              value={form.background}
+              onChange={(e) => change({ background: e.target.value })}
+            />
+            <p className={hint}>
+              Their past, opinions and secrets. Only your team can read this, but {character.name}{' '}
+              may tell a visitor parts of it. They know it at every point in the story, so keep
+              later events out.
+            </p>
           </label>
           <label className={label}>
             Off-limits topics, one per line

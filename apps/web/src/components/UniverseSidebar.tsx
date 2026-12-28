@@ -64,6 +64,7 @@ import { useCanPublishCanon } from '@/hooks/useCanPublishCanon';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { trpcClient } from '@/utils/trpc';
+import { setEntityDrag } from '@/lib/canvasItems';
 import { toast } from 'sonner';
 import type { UniverseData } from '@/types/universe';
 import { SmartImage } from '@/components/SmartImage';
@@ -812,6 +813,8 @@ function WikiEntitiesSection({ universeAddress }: { universeAddress?: string }) 
                             key={entity.id}
                             to="/wiki/entity/$id"
                             params={{ id: entity.id }}
+                            title="Open its wiki page, or drag it onto the canvas"
+                            onDragStart={(e) => setEntityDrag(e.dataTransfer, entity)}
                             className="flex items-center gap-2 px-3 pl-8 py-1 hover:bg-muted/40 transition-colors group"
                           >
                             {entity.imageUrl ? (
