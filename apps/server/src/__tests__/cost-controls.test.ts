@@ -429,7 +429,7 @@ describe('cost-tracker record (model scope)', () => {
 
   it('omits the model scope when model is missing', async () => {
     const { recordProviderCost } = await import('../services/cost-tracker');
-    await recordProviderCost({ provider: 'stripe_fee', kind: 'payment_fee', costUsd: 0.03 });
+    await recordProviderCost({ provider: 'card_fee', kind: 'payment_fee', costUsd: 0.03 });
     const scopes = fixture.batchSetCalls.slice(1).map((b) => b.data.scope);
     expect(scopes).not.toContain('model');
   });

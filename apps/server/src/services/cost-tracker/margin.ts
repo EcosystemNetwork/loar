@@ -4,7 +4,7 @@
  *   margin = (revenueUsd - costUsd) / revenueUsd
  *
  * Revenue sources (server-side records):
- *   - creditPurchases collection → fiat USD in (net of Stripe fees tracked separately)
+ *   - creditPurchases collection → fiat USD in (net of card fees tracked separately)
  *   - platformSubscriptions collection → recognised on period
  *
  * Cost sources:
@@ -46,7 +46,7 @@ async function loadCost(period: string): Promise<number> {
 
 async function loadRevenue(period: string, kind: 'day' | 'month'): Promise<number> {
   if (!firebaseAvailable) return 0;
-  // Credits purchased in the window (USD value of completed Stripe + crypto payments).
+  // Credits purchased in the window (USD value of completed payments).
   const start = kind === 'day' ? `${period}T00:00:00.000Z` : `${period}-01T00:00:00.000Z`;
   const end = kind === 'day' ? `${period}T23:59:59.999Z` : `${period}-31T23:59:59.999Z`;
   try {

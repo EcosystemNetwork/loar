@@ -17,13 +17,12 @@ How LOAR protects accounts, content and payments. For who can do what, see [trus
 ## Secrets and provider keys
 
 - Users' own provider keys are encrypted at rest with AES-256-GCM, with an optional KMS key (`PROVIDER_KEY_KMS_KEY_ID`).
-- Provider, storage, email, SMS and Stripe keys stay on the server. Nothing secret goes in a `VITE_` or `EXPO_PUBLIC_` variable.
+- Provider, storage, email, SMS keys stay on the server. Nothing secret goes in a `VITE_` or `EXPO_PUBLIC_` variable.
 - Rotation steps: [secrets-rotation.md](./secrets-rotation.md).
 
 ## Payments
 
-- Cards go through Stripe Checkout. LOAR never sees card numbers.
-- Credits and plans are granted from signed Stripe webhooks, and each payment is counted once.
+- No payment provider is connected, so LOAR takes no card payments.
 - Paid generation reserves credits first, then settles on the real cost and returns the rest if the job fails.
 
 ## Content safety

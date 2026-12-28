@@ -149,7 +149,6 @@ This means **judges can demo on their own credits**, and any builder watching ca
 
 - Mainnet deployment (testnet only — see [README.md](README.md#planned-not-implemented))
 - Mobile app (Expo build works but not store-published)
-- Real-money Stripe path (in test mode)
 
 ## Status checks before submission (preserved — submission complete)
 

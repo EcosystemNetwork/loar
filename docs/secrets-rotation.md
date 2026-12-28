@@ -23,8 +23,6 @@ suspected leak, we don't want to invent the rotation steps under pressure.
 | `PINATA_GATEWAY_TOKEN`                                                | Server env                   | 90 days                         | Unlimited reads through our dedicated gateway           | §Rotate `PINATA_GATEWAY_TOKEN`    |
 | `LIGHTHOUSE_API_KEY`                                                  | Server env                   | 180 days                        | Upload to our Lighthouse account                        | §Rotate `LIGHTHOUSE_API_KEY`      |
 | `FIREBASE_SERVICE_ACCOUNT`                                            | Server env                   | 180 days or on personnel change | Full Firestore admin                                    | §Rotate Firebase                  |
-| `STRIPE_SECRET_KEY`                                                   | Server env                   | 90 days (rolling keys)          | Refund, create charges, read customers                  | §Rotate Stripe                    |
-| `STRIPE_WEBHOOK_SECRET`                                               | Server env                   | 180 days                        | Forge webhook events (issue credits)                    | §Rotate Stripe                    |
 | `RESEND_API_KEY`                                                      | Server env                   | 180 days                        | Send email as LOAR                                      | Resend dashboard, then redeploy   |
 | `SSH_PRIVATE_KEY` (GitHub Actions deploy)                             | GH Actions secret            | 30 days                         | Full production shell                                   | §Rotate SSH key                   |
 | `REDIS_PASSWORD`                                                      | Server env + compose         | 90 days                         | Access to queues, rate-limit state, cached session data | §Rotate Redis                     |
@@ -141,16 +139,6 @@ Pinata bandwidth alerts.
 4. Deploy.
 5. Keys → delete the old key.
 
-### Rotate Stripe
-
-Stripe supports "rolling" API keys that both work during a window.
-
-1. Stripe dashboard → Developers → API keys → create rolling secret.
-2. Deploy server with new `STRIPE_SECRET_KEY`.
-3. Stripe dashboard → revoke old key after 24h.
-4. For `STRIPE_WEBHOOK_SECRET`: edit the webhook endpoint → _Rotate signing
-   secret_ → overlap for 24h.
-
 ## Deploy-path credentials
 
 ### Rotate `SSH_PRIVATE_KEY` (GitHub Actions)
@@ -197,7 +185,6 @@ Set up the following so we find leaks fast:
 
 - `gitleaks` CI job (see `.github/workflows/security.yml`, INF-7).
 - Pinata bandwidth alerts at 2× normal baseline.
-- Stripe "Suspicious API usage" email alerts enabled.
 - Sentry alert on any `InvalidJwt` / `ExpiredNonce` burst.
 
 ## Incident response

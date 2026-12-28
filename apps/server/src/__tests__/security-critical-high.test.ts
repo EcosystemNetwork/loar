@@ -1,6 +1,6 @@
 /**
  * Regression tests for the December 2026 Critical + High findings:
- * generation refund mint, Stripe PI replay, subscription clawback,
+ * generation refund mint,
  * captions takeover and persona prompt leak.
  */
 import { describe, expect, it } from 'vitest';
@@ -10,12 +10,6 @@ import {
   generationRefundCredits,
   MAX_MIN_CREDITS_PER_GEN,
 } from '../lib/generation-credits';
-import { paymentIntentClaimDecision } from '../lib/stripe-payment-claim';
-import {
-  clawbackDebit,
-  subscriptionGrantCredits,
-  subscriptionGrantMatchesPayment,
-} from '../lib/subscription-clawback';
 import { captionProjectWriteDecision } from '../lib/caption-project-auth';
 import {
   redactPersonaProfile,
@@ -42,69 +36,6 @@ describe('1. generation refund mint', () => {
     expect(clampMinCreditsPerGen(12)).toBe(12);
     expect(clampMinCreditsPerGen(MAX_MIN_CREDITS_PER_GEN + 50)).toBe(MAX_MIN_CREDITS_PER_GEN);
     expect(clampMinCreditsPerGen(-3)).toBe(0);
-  });
-});
-
-describe('2. Stripe PaymentIntent cross-flow replay', () => {
-  const pi = 'pi_shared';
-
-  it('lets the same user retry the same purpose and rejects every other redemption', () => {
-    expect(
-      paymentIntentClaimDecision(undefined, {
-        paymentIntentId: pi,
-        purpose: 'credits:starter',
-        callerUid: 'alice',
-      })
-    ).toBe('fresh');
-
-    expect(
-      paymentIntentClaimDecision(
-        { purpose: 'credits:starter', callerUid: 'alice' },
-        { paymentIntentId: pi, purpose: 'credits:starter', callerUid: 'alice' }
-      )
-    ).toBe('idempotent');
-
-    expect(() =>
-      paymentIntentClaimDecision(
-        { purpose: 'credits:starter', callerUid: 'alice' },
-        {
-          paymentIntentId: pi,
-          purpose: 'treasury:fund:0xabc',
-          callerUid: 'alice',
-          replay: 'reject',
-        }
-      )
-    ).toThrow(/already been used/);
-
-    expect(() =>
-      paymentIntentClaimDecision(
-        { purpose: 'credits:starter', callerUid: 'alice' },
-        { paymentIntentId: pi, purpose: 'credits:starter', callerUid: 'bob' }
-      )
-    ).toThrow(/already been used/);
-  });
-});
-
-describe('3. subscription credit clawback', () => {
-  it('matches a grant by PaymentIntent, invoice, or charge and claws back idempotently', () => {
-    const grant = {
-      uid: 'alice',
-      type: 'subscription_purchase',
-      totalCredits: 500,
-      stripePaymentIntentId: 'pi_sub',
-      stripeInvoiceId: 'in_1',
-      stripeChargeId: 'ch_1',
-    };
-    expect(subscriptionGrantMatchesPayment(grant, { paymentIntentId: 'pi_sub' })).toBe(true);
-    expect(subscriptionGrantMatchesPayment(grant, { invoiceId: 'in_1' })).toBe(true);
-    expect(subscriptionGrantMatchesPayment(grant, { chargeId: 'ch_1' })).toBe(true);
-    expect(subscriptionGrantMatchesPayment(grant, { paymentIntentId: 'pi_other' })).toBe(false);
-    expect(
-      subscriptionGrantMatchesPayment({ ...grant, type: 'purchase' }, { paymentIntentId: 'pi_sub' })
-    ).toBe(false);
-    expect(subscriptionGrantCredits(grant)).toBe(500);
-    expect(clawbackDebit(120, 500)).toEqual({ newBalance: 0, clawedBack: 120 });
-    expect(clawbackDebit(800, 500)).toEqual({ newBalance: 300, clawedBack: 500 });
   });
 });
 
