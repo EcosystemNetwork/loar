@@ -28,6 +28,7 @@ import { verifyStripePayment } from '../credits/stripe.routes';
 import { readPaymentIntentClaim, writePaymentIntentClaim } from '../../lib/stripe-payment-claim';
 import { getMembership } from '../universeTeam/universeTeam.routes';
 import { isUniverseAdmin } from '../../lib/universe-admin';
+import { readableUniverse } from '../../lib/universe-access';
 
 const universeCreditCol = () => {
   if (!db)
@@ -61,6 +62,7 @@ export const universeTreasuryRouter = router({
 
   getPoolBalance: publicProcedure
     .input(z.object({ universeId: z.string() }))
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       return getPoolData(input.universeId);
     }),

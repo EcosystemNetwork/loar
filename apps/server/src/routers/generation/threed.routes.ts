@@ -721,6 +721,7 @@ export const threedRouter = router({
 
   // INF-6: Meshy image-to-3D (~$0.15 per call)
   imageTo3D: expensiveProcedure
+    .use(requirePermission('generation.3d'))
     .input(
       z.object({
         /** With Tripo3D, 2–4 images are read as front, left, back, right views. */

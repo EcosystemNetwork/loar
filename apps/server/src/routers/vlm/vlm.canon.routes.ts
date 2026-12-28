@@ -8,6 +8,7 @@ import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
 import { db, firebaseAvailable } from '../../lib/firebase';
 import { runCanonCheck } from '../../services/vlm';
 import { loadReadableExtraction } from '../../lib/vlm-access';
+import { onlyReadable } from '../../lib/universe-access';
 
 export const vlmCanonRouter = router({
   check: protectedProcedure
@@ -31,7 +32,7 @@ export const vlmCanonRouter = router({
 
   getConflicts: publicProcedure
     .input(z.object({ targetId: z.string(), limit: z.number().min(1).max(20).default(5) }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       if (!firebaseAvailable) return [];
       const snap = await db
         .collection('canonConflicts')
@@ -39,6 +40,12 @@ export const vlmCanonRouter = router({
         .orderBy('checkedAt', 'desc')
         .limit(input.limit)
         .get();
-      return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      return onlyReadable(
+        snap.docs.map(
+          (d) => ({ id: d.id, ...d.data() }) as { id: string; universeAddress?: string }
+        ),
+        (d) => d.universeAddress,
+        ctx.user
+      );
     }),
 });

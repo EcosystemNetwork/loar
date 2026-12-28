@@ -12,6 +12,7 @@ import { TRPCError } from '@trpc/server';
 import { isUniverseAdmin } from '../../lib/universe-admin';
 import { universeGenConfigSchema } from './universeGenConfig.types';
 import { getVisibleModels } from '../../services/video-models';
+import { readableUniverse } from '../../lib/universe-access';
 
 const genConfigsCol = () => {
   if (!db)
@@ -21,11 +22,14 @@ const genConfigsCol = () => {
 
 export const universeGenConfigRouter = router({
   /** Get generation config for a universe (public — generators need to see constraints) */
-  get: publicProcedure.input(z.object({ universeId: z.string() })).query(async ({ input }) => {
-    const doc = await genConfigsCol().doc(input.universeId.toLowerCase()).get();
-    if (!doc.exists) return null;
-    return { id: doc.id, ...doc.data() };
-  }),
+  get: publicProcedure
+    .input(z.object({ universeId: z.string() }))
+    .use(readableUniverse('universeId'))
+    .query(async ({ input }) => {
+      const doc = await genConfigsCol().doc(input.universeId.toLowerCase()).get();
+      if (!doc.exists) return null;
+      return { id: doc.id, ...doc.data() };
+    }),
 
   /** Create or update generation config (universe admin only) */
   upsert: protectedProcedure.input(universeGenConfigSchema).mutation(async ({ input, ctx }) => {
@@ -119,6 +123,7 @@ export const universeGenConfigRouter = router({
   /** Get approved models for this universe (filtered from available models) */
   getApprovedModels: publicProcedure
     .input(z.object({ universeId: z.string() }))
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       const doc = await genConfigsCol().doc(input.universeId.toLowerCase()).get();
       const allModels = getVisibleModels();

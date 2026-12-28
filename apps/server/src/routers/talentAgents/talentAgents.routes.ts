@@ -336,11 +336,14 @@ export const talentAgentsRouter = router({
       return { ok: true };
     }),
 
-  getContract: publicProcedure
+  getContract: protectedProcedure
     .input(z.object({ contractId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const doc = await agentContractsCol().doc(input.contractId).get();
       if (!doc.exists) return null;
+      // Commission terms are between the two parties.
+      const { agentUid, creatorUid } = doc.data()!;
+      if (![agentUid, creatorUid].includes(ctx.user.uid.toLowerCase())) return null;
       return { id: doc.id, ...doc.data() };
     }),
 

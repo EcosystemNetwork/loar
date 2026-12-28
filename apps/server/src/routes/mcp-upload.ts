@@ -7,6 +7,7 @@
 import { randomBytes } from 'node:crypto';
 import { assertUploadSafe, UploadBlockedError } from '../lib/upload-gate';
 import { Hono } from 'hono';
+import { hasScope } from '../lib/apiKeys';
 import { verifyAuth } from '../lib/auth';
 import { getCookie } from 'hono/cookie';
 import {
@@ -25,6 +26,9 @@ export const mcpUploadRoutes = new Hono();
 mcpUploadRoutes.post('/mcp/upload-url', async (c) => {
   const user = await verifyAuth(c.req.raw.headers, getCookie(c, 'siwe-session'));
   if (!user) return c.json({ error: 'unauthorized' }, 401);
+  if (!hasScope(user.apiKeyPermissions, 'generation.create')) {
+    return c.json({ error: 'API key lacks required permission: generation.create' }, 403);
+  }
   const body = (await c.req.json().catch(() => null)) as {
     filename?: string;
     contentType?: string;

@@ -18,6 +18,7 @@ import {
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { isUniverseAdmin } from '../../lib/universe-admin';
+import { readableUniverse } from '../../lib/universe-access';
 
 const teamCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -129,6 +130,7 @@ export const universeTeamRouter = router({
 
   getMembers: publicProcedure
     .input(z.object({ universeId: z.string() }))
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       const snapshot = await teamCol()
         .where('universeId', '==', input.universeId.toLowerCase())

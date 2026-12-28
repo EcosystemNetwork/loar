@@ -11,6 +11,7 @@ import { getStorageManager } from '../../services/storage';
 import { resolveActingUid } from '../../services/agentAuth';
 import { isUniverseAdmin } from '../../lib/universe-admin';
 import { getMembership } from '../universeTeam/universeTeam.routes';
+import { canReadUniverse, readableUniverse } from '../../lib/universe-access';
 
 const submissionsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -239,6 +240,7 @@ export const marketplaceRouter = router({
         limit: z.number().min(1).max(100).default(20),
       })
     )
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       let query: FirebaseFirestore.Query = submissionsCol().where(
         'universeId',
@@ -258,11 +260,13 @@ export const marketplaceRouter = router({
       return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
     }),
 
-  getSubmission: publicProcedure.input(z.object({ id: z.string() })).query(async ({ input }) => {
-    const doc = await submissionsCol().doc(input.id).get();
-    if (!doc.exists) return null;
-    return { id: doc.id, ...doc.data() };
-  }),
+  getSubmission: publicProcedure
+    .input(z.object({ id: z.string() }))
+    .query(async ({ input, ctx }) => {
+      const doc = await submissionsCol().doc(input.id).get();
+      if (!doc.exists || !(await canReadUniverse(doc.data()!.universeId, ctx.user))) return null;
+      return { id: doc.id, ...doc.data() };
+    }),
 
   getVotes: publicProcedure
     .input(
@@ -271,7 +275,10 @@ export const marketplaceRouter = router({
         limit: z.number().min(1).max(500).default(100),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      const submission = (await submissionsCol().doc(input.submissionId).get()).data();
+      if (!submission || !(await canReadUniverse(submission.universeId, ctx.user))) return [];
+
       const snapshot = await canonVotesCol()
         .where('submissionId', '==', input.submissionId)
         .orderBy('votedAt', 'desc')
@@ -290,6 +297,7 @@ export const marketplaceRouter = router({
         cursor: z.string().optional(),
       })
     )
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       let query: FirebaseFirestore.Query = submissionsCol()
         .where('universeId', '==', input.universeId)

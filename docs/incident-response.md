@@ -170,16 +170,16 @@ Failure mode to avoid: rotating `SIWE_JWT_SECRET` without setting `SIWE_JWT_SECR
 
 ## Tools Reference
 
-| Tool                        | What it's for                                       | URL                                                                                   |
-| --------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Grafana (or equivalent APM) | p95 latency, RPS, error rate, AI spend, queue depth | Internal — see `docs/environment.md`                                                  |
-| Sentry web                  | JavaScript errors, session replay on errors         | `sentry.io/org/loar/`                                                                 |
-| Sentry server               | Server exceptions, unhandled rejections             | Same org                                                                              |
-| `/health`                   | Liveness + dependency status                        | `https://api.loar.fun/health`                                                         |
-| `/metrics`                  | Prometheus scrape target                            | `https://api.loar.fun/metrics` (bearer-token protected when `METRICS_AUTH_TOKEN` set) |
-| `/admin/ops`                | Feature kill switches, spend cap, abuse flags       | `https://loar.fun/admin/ops`                                                          |
-| `/admin/moderation`         | Content flags, DMCA takedowns, audit log            | `https://loar.fun/admin/moderation`                                                   |
-| `platformConfigAudit`       | Who changed what config and when                    | Firestore → server-only; query via admin tRPC                                         |
+| Tool                        | What it's for                                       | URL                                                                                                   |
+| --------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Grafana (or equivalent APM) | p95 latency, RPS, error rate, AI spend, queue depth | Internal — see `docs/environment.md`                                                                  |
+| Sentry web                  | JavaScript errors, session replay on errors         | `sentry.io/org/loar/`                                                                                 |
+| Sentry server               | Server exceptions, unhandled rejections             | Same org                                                                                              |
+| `/health`                   | Liveness + dependency status                        | `https://api.loar.fun/health`                                                                         |
+| `/metrics`                  | Prometheus scrape target                            | `https://api.loar.fun/metrics` (bearer token `METRICS_AUTH_TOKEN`; 404 in production until it is set) |
+| `/admin/ops`                | Feature kill switches, spend cap, abuse flags       | `https://loar.fun/admin/ops`                                                                          |
+| `/admin/moderation`         | Content flags, DMCA takedowns, audit log            | `https://loar.fun/admin/moderation`                                                                   |
+| `platformConfigAudit`       | Who changed what config and when                    | Firestore → server-only; query via admin tRPC                                                         |
 
 ---
 

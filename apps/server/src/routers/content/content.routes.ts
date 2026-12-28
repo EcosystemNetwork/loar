@@ -7,7 +7,13 @@
  * - "licensed": Used under a licensing grant. Requires `licensingProof` and `reviewStatus`.
  */
 import { z } from 'zod';
-import { isAdminAddress, protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import {
+  isAdminAddress,
+  protectedProcedure,
+  publicProcedure,
+  router,
+  requirePermission,
+} from '../../lib/trpc';
 import { approvedContent, pageAfter } from '../../services/showcase';
 import { db } from '../../lib/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -16,6 +22,7 @@ import { triggerContentHlsAsync } from '../../services/content-hls';
 import { recordAssetEventAsync } from '../../services/lineage';
 import type { AssetOutputKind } from '../../services/lineage/types';
 import { isUniverseCollaborator } from '../../lib/universe-admin';
+import { canViewContent } from '../../lib/universe-access';
 import { TRPCError } from '@trpc/server';
 
 const contentCol = () => {
@@ -134,104 +141,107 @@ const updateContentSchema = z.object({
 
 export const contentRouter = router({
   /** Create a new content item */
-  create: protectedProcedure.input(createContentSchema).mutation(async ({ ctx, input }) => {
-    await assertContentCreateAuthorized(
-      ctx.user.uid,
-      ctx.user.address,
-      input.universeId,
-      input.sourceGenerationId
-    );
-
-    // Enforce IP rules for monetized content
-    if (input.classification === 'original' || input.classification === 'licensed') {
-      if (input.ipDeclaration.usesCopyrightedMaterial) {
-        throw new Error(
-          'Monetized content cannot use third-party copyrighted material. Switch to "Non-Commercial" or use the Rights-Cleared lane with documentation.'
-        );
-      }
-      if (input.ipDeclaration.license === 'fan-work') {
-        throw new Error('Fan works cannot be monetized. Switch to "Non-Commercial".');
-      }
-      if (!input.ipDeclaration.isOriginal) {
-        throw new Error(
-          'Monetized content must be original work. Confirm originality or switch to "Non-Commercial".'
-        );
-      }
-    }
-    if (input.classification === 'licensed' && !input.licensingProof) {
-      throw new Error(
-        'Rights-Cleared content requires licensing details. Complete the licensing proof section.'
+  create: protectedProcedure
+    .use(requirePermission('entities.create'))
+    .input(createContentSchema)
+    .mutation(async ({ ctx, input }) => {
+      await assertContentCreateAuthorized(
+        ctx.user.uid,
+        ctx.user.address,
+        input.universeId,
+        input.sourceGenerationId
       );
-    }
 
-    const now = new Date();
-    const reviewStatus = input.classification === 'licensed' ? 'pending' : 'not_required';
-    const contentData = {
-      ...input,
-      creatorUid: ctx.user.uid,
-      createdAt: now,
-      updatedAt: now,
-      views: 0,
-      likes: 0,
-      reviewStatus,
-    };
+      // Enforce IP rules for monetized content
+      if (input.classification === 'original' || input.classification === 'licensed') {
+        if (input.ipDeclaration.usesCopyrightedMaterial) {
+          throw new Error(
+            'Monetized content cannot use third-party copyrighted material. Switch to "Non-Commercial" or use the Rights-Cleared lane with documentation.'
+          );
+        }
+        if (input.ipDeclaration.license === 'fan-work') {
+          throw new Error('Fan works cannot be monetized. Switch to "Non-Commercial".');
+        }
+        if (!input.ipDeclaration.isOriginal) {
+          throw new Error(
+            'Monetized content must be original work. Confirm originality or switch to "Non-Commercial".'
+          );
+        }
+      }
+      if (input.classification === 'licensed' && !input.licensingProof) {
+        throw new Error(
+          'Rights-Cleared content requires licensing details. Complete the licensing proof section.'
+        );
+      }
 
-    const ref = await contentCol().add(contentData);
+      const now = new Date();
+      const reviewStatus = input.classification === 'licensed' ? 'pending' : 'not_required';
+      const contentData = {
+        ...input,
+        creatorUid: ctx.user.uid,
+        createdAt: now,
+        updatedAt: now,
+        views: 0,
+        likes: 0,
+        reviewStatus,
+      };
 
-    // Increment content count on profile
-    const profileRef = profilesCol().doc(ctx.user.uid);
-    const profileDoc = await profileRef.get();
-    if (profileDoc.exists) {
-      await profileRef.update({ contentCount: FieldValue.increment(1) });
-    }
+      const ref = await contentCol().add(contentData);
 
-    if (!input.thumbnailUrl) {
-      triggerContentThumbnailAsync({
+      // Increment content count on profile
+      const profileRef = profilesCol().doc(ctx.user.uid);
+      const profileDoc = await profileRef.get();
+      if (profileDoc.exists) {
+        await profileRef.update({ contentCount: FieldValue.increment(1) });
+      }
+
+      if (!input.thumbnailUrl) {
+        triggerContentThumbnailAsync({
+          id: ref.id,
+          mediaUrl: input.mediaUrl,
+          mediaType: input.mediaType,
+          creatorUid: ctx.user.uid,
+        });
+      }
+
+      // Fire-and-forget HLS transcode + thumbnail sprite for video content.
+      // Long-running (CPU-bound ffmpeg), so explicitly does not block the
+      // create response. Player falls back to mediaUrl until hlsUrl is set.
+      triggerContentHlsAsync({
         id: ref.id,
         mediaUrl: input.mediaUrl,
         mediaType: input.mediaType,
         creatorUid: ctx.user.uid,
       });
-    }
 
-    // Fire-and-forget HLS transcode + thumbnail sprite for video content.
-    // Long-running (CPU-bound ffmpeg), so explicitly does not block the
-    // create response. Player falls back to mediaUrl until hlsUrl is set.
-    triggerContentHlsAsync({
-      id: ref.id,
-      mediaUrl: input.mediaUrl,
-      mediaType: input.mediaType,
-      creatorUid: ctx.user.uid,
-    });
+      // PRD 10: publish lineage event.
+      const outputKind: AssetOutputKind = input.mediaType.includes('image')
+        ? 'image'
+        : input.mediaType === 'audio'
+          ? 'audio'
+          : input.mediaType === '3d'
+            ? '3d'
+            : 'video';
+      recordAssetEventAsync({
+        assetId: ref.id,
+        parentAssetId: input.sourceGenerationId ?? null,
+        kind: 'publish',
+        tool: 'publish',
+        step: 'publish',
+        prompt: input.description || null,
+        promptRefs: [],
+        creditCost: 0,
+        creatorUid: ctx.user.uid,
+        creatorAddress: ctx.user.address ?? null,
+        universeId: input.universeId ?? null,
+        rightsClass: input.classification,
+        outputUrl: input.mediaUrl,
+        outputKind,
+        status: 'completed',
+      });
 
-    // PRD 10: publish lineage event.
-    const outputKind: AssetOutputKind = input.mediaType.includes('image')
-      ? 'image'
-      : input.mediaType === 'audio'
-        ? 'audio'
-        : input.mediaType === '3d'
-          ? '3d'
-          : 'video';
-    recordAssetEventAsync({
-      assetId: ref.id,
-      parentAssetId: input.sourceGenerationId ?? null,
-      kind: 'publish',
-      tool: 'publish',
-      step: 'publish',
-      prompt: input.description || null,
-      promptRefs: [],
-      creditCost: 0,
-      creatorUid: ctx.user.uid,
-      creatorAddress: ctx.user.address ?? null,
-      universeId: input.universeId ?? null,
-      rightsClass: input.classification,
-      outputUrl: input.mediaUrl,
-      outputKind,
-      status: 'completed',
-    });
-
-    return { id: ref.id, ...contentData };
-  }),
+      return { id: ref.id, ...contentData };
+    }),
 
   /** Update an existing content item (owner only) */
   update: protectedProcedure.input(updateContentSchema).mutation(async ({ ctx, input }) => {
@@ -320,7 +330,7 @@ export const contentRouter = router({
     }),
 
   /** Get a single content item by ID */
-  get: publicProcedure.input(z.object({ id: z.string() })).query(async ({ input }) => {
+  get: publicProcedure.input(z.object({ id: z.string() })).query(async ({ input, ctx }) => {
     const doc = await contentCol().doc(input.id).get();
     if (!doc.exists) return null;
 
@@ -328,6 +338,7 @@ export const contentRouter = router({
     // Hide flagged/removed/hidden content from public access
     const status = data.contentStatus || 'active';
     if (status !== 'active' && status !== 'reinstated') return null;
+    if (!(await canViewContent(data, ctx.user))) return null;
 
     return {
       id: doc.id,

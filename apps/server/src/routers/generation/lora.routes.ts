@@ -21,6 +21,7 @@ import { reserveClientToken } from '../../lib/jobIdempotency';
 import { resolveProviderKey } from '../../lib/byok';
 import { NoKeyAvailableError } from '../../services/provider-keys';
 import { fireJobWebhook, validateWebhookUrl, webhookUrlSchema } from '../../lib/webhooks';
+import { canReadEntityId } from '../../lib/universe-access';
 
 const loraModelsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -373,7 +374,8 @@ export const loraRouter = router({
   /** List LoRA models for a specific character (public — excludes sensitive fields) */
   listByCharacter: publicProcedure
     .input(z.object({ characterId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if (!(await canReadEntityId(input.characterId, ctx.user))) return [];
       // Firestore index ceiling: no [characterId, ...] composite exists. Bound on
       // the single characterId equality (no orderBy → no composite needed), then
       // filter status === 'ready' and sort by createdAt desc in memory, slice to 5.

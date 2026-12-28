@@ -26,6 +26,7 @@ import {
   rankEntities,
 } from '../../services/wiki-qa';
 import { CREATOR_KINDS, type Entity } from '../entities/entities.types';
+import { canReadUniverse, readableUniverse } from '../../lib/universe-access';
 
 /** Doc ids can't contain '/', and the `${universeId}-${eventId}` key must be unambiguous. */
 const wikiKeyPart = z
@@ -170,6 +171,7 @@ export const wikiRouter = router({
         })
         .optional()
     )
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       const limit = input?.limit ?? 50;
       try {
@@ -244,13 +246,16 @@ export const wikiRouter = router({
     }),
 
   /** Get a single character by ID. */
-  character: publicProcedure.input(z.object({ id: z.string() })).query(async ({ input }) => {
+  character: publicProcedure.input(z.object({ id: z.string() })).query(async ({ input, ctx }) => {
     const doc = await charactersCol().doc(input.id).get();
     if (!doc.exists) {
       throwApiError('NOT_FOUND', 'Character not found');
     }
 
     const char = doc.data() as any;
+    if (char.universe_id && !(await canReadUniverse(char.universe_id, ctx.user))) {
+      throwApiError('NOT_FOUND', 'Character not found');
+    }
     return {
       id: doc.id,
       character_name: char.character_name,
@@ -453,6 +458,7 @@ export const wikiRouter = router({
   /** Get a wiki entry for a specific event. */
   getWiki: publicProcedure
     .input(z.object({ universeId: wikiKeyPart, eventId: wikiKeyPart }))
+    .use(readableUniverse('universeId'))
     .query(async ({ input, ctx }) => {
       const wikiId = `${normalizeUniverseId(input.universeId)}-${input.eventId}`;
       const doc = await eventWikisCol().doc(wikiId).get();
@@ -500,6 +506,7 @@ export const wikiRouter = router({
           .optional(),
       })
     )
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       const col = eventWikisCol();
       let query: FirebaseFirestore.Query = col

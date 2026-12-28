@@ -8,7 +8,7 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { expensiveProcedure, protectedProcedure, router } from '../../lib/trpc';
+import { expensiveProcedure, protectedProcedure, requirePermission, router } from '../../lib/trpc';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
 import { isUniverseCollaborator } from '../../lib/universe-admin';
 import { buildDirectorContext } from '../../services/director-context';
@@ -303,6 +303,7 @@ export const directorRouter = router({
    * type) rather than a parallel store.
    */
   submitCanonProposal: protectedProcedure
+    .use(requirePermission('entities.update'))
     .input(
       z.object({
         universeId: z.string().min(1),
@@ -445,6 +446,7 @@ export const directorRouter = router({
    * comes from the contract and isn't reachable from here.
    */
   executeStoryAction: protectedProcedure
+    .use(requirePermission('entities.update'))
     .input(
       z.object({
         universeId: z.string().min(1),

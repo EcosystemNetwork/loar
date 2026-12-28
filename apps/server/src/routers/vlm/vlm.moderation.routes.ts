@@ -6,20 +6,27 @@
 
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
-import { router, publicProcedure, protectedProcedure, adminProcedure } from '../../lib/trpc';
+import { router, protectedProcedure, adminProcedure, isAdminAddress } from '../../lib/trpc';
 import { db, firebaseAvailable } from '../../lib/firebase';
 import { getVlmQueue } from '../../lib/queue';
 import { getCostScope } from '../../services/cost-tracker';
 
 export const vlmModerationRouter = router({
-  riskScore: publicProcedure.input(z.object({ contentId: z.string() })).query(async ({ input }) => {
-    if (!firebaseAvailable) return null;
-    const doc = await db.collection('vlmRiskScores').doc(input.contentId).get();
-    if (!doc.exists) return null;
-    return doc.data();
-  }),
+  /** Moderation scores are for the item's creator and platform admins. */
+  riskScore: protectedProcedure
+    .input(z.object({ contentId: z.string() }))
+    .query(async ({ input, ctx }) => {
+      if (!firebaseAvailable) return null;
+      if (!isAdminAddress(ctx.user.address)) {
+        const content = await db.collection('content').doc(input.contentId).get();
+        if (content.data()?.creatorUid !== ctx.user.uid) return null;
+      }
+      const doc = await db.collection('vlmRiskScores').doc(input.contentId).get();
+      if (!doc.exists) return null;
+      return doc.data();
+    }),
 
-  batchRiskScores: publicProcedure
+  batchRiskScores: adminProcedure
     .input(z.object({ contentIds: z.array(z.string()).min(1).max(50) }))
     .query(async ({ input }) => {
       if (!firebaseAvailable) return {} as Record<string, any>;

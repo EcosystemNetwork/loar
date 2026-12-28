@@ -9,7 +9,7 @@
  *
  * Firestore collection: `cutdowns`
  */
-import { protectedProcedure, publicProcedure, router, requirePermission } from '../../lib/trpc';
+import { protectedProcedure, router, requirePermission } from '../../lib/trpc';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
@@ -494,35 +494,37 @@ export const cutdownRouter = router({
   /**
    * Get full cutdown details including segments and captions.
    */
-  get: publicProcedure.input(z.object({ cutdownId: z.string() })).query(async ({ input }) => {
-    const doc = await cutdownsCol().doc(input.cutdownId).get();
-    if (!doc.exists) {
-      throw new TRPCError({ code: 'NOT_FOUND', message: 'Cutdown not found' });
-    }
+  get: protectedProcedure
+    .input(z.object({ cutdownId: z.string() }))
+    .query(async ({ input, ctx }) => {
+      const doc = await cutdownsCol().doc(input.cutdownId).get();
+      if (!doc.exists || doc.data()!.userId !== ctx.user.uid) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Cutdown not found' });
+      }
 
-    const data = doc.data()!;
-    return {
-      cutdownId: data.cutdownId,
-      status: data.status,
-      sourceVideoUrl: data.sourceVideoUrl,
-      sourceContentId: data.sourceContentId ?? null,
-      universeAddress: data.universeAddress ?? null,
-      targetAspectRatio: data.targetAspectRatio,
-      mode: data.mode,
-      title: data.title ?? null,
-      maxDurationSec: data.maxDurationSec,
-      addCaptions: data.addCaptions,
-      captionStyle: data.captionStyle,
-      segments: data.segments ?? [],
-      cropParams: data.cropParams ?? null,
-      captions: data.captions ?? null,
-      totalDurationSec: data.totalDurationSec ?? null,
-      creditsCharged: data.creditsCharged,
-      createdAt: data.createdAt?.toDate?.() ?? data.createdAt,
-      updatedAt: data.updatedAt?.toDate?.() ?? data.updatedAt,
-      error: data.error ?? null,
-    };
-  }),
+      const data = doc.data()!;
+      return {
+        cutdownId: data.cutdownId,
+        status: data.status,
+        sourceVideoUrl: data.sourceVideoUrl,
+        sourceContentId: data.sourceContentId ?? null,
+        universeAddress: data.universeAddress ?? null,
+        targetAspectRatio: data.targetAspectRatio,
+        mode: data.mode,
+        title: data.title ?? null,
+        maxDurationSec: data.maxDurationSec,
+        addCaptions: data.addCaptions,
+        captionStyle: data.captionStyle,
+        segments: data.segments ?? [],
+        cropParams: data.cropParams ?? null,
+        captions: data.captions ?? null,
+        totalDurationSec: data.totalDurationSec ?? null,
+        creditsCharged: data.creditsCharged,
+        createdAt: data.createdAt?.toDate?.() ?? data.createdAt,
+        updatedAt: data.updatedAt?.toDate?.() ?? data.updatedAt,
+        error: data.error ?? null,
+      };
+    }),
 
   /**
    * Manually adjust AI-selected segments for a cutdown.

@@ -26,6 +26,7 @@ const { logger } = await import('hono/logger');
 const { imageRouter } = await import('./routes/image');
 const { authRoutes } = await import('./routes/auth');
 const { verifyAuth } = await import('./lib/auth');
+const { hasScope } = await import('./lib/apiKeys');
 const { securityHeaders } = await import('./middleware/security-headers');
 const { rateLimiter, aiRateLimiter } = await import('./middleware/rate-limit');
 const { errorHandler } = await import('./middleware/error-handler');
@@ -76,12 +77,14 @@ app.use(
 
 // ── Prometheus /metrics — registered BEFORE rate limiting and auth so a
 // scraper hitting it every 15s doesn't get throttled. Protected by bearer
-// token when METRICS_AUTH_TOKEN is set; otherwise open (deploy on a private
-// network or behind a reverse-proxy allowlist).
+// token when METRICS_AUTH_TOKEN is set. Without one it is open in development
+// and off (404) in production.
 const { renderMetrics } = await import('./lib/metrics');
 const { metricsMiddleware } = await import('./middleware/metrics');
 app.get('/metrics', async (c) => {
   const expected = process.env.METRICS_AUTH_TOKEN;
+  // Never public in production: without a token the endpoint does not exist.
+  if (!expected && env.NODE_ENV === 'production') return c.notFound();
   if (expected) {
     const auth = c.req.header('authorization') || '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
@@ -374,6 +377,13 @@ app.post('/api/upload', async (c) => {
   const user = await verifyAuth(c.req.raw.headers, cookieToken);
   if (!user) {
     return c.json({ code: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
+  }
+  // Same scope as storage.upload, so a read-only key cannot write files.
+  if (!hasScope(user.apiKeyPermissions, 'generation.create')) {
+    return c.json(
+      { code: 'FORBIDDEN', message: 'API key lacks required permission: generation.create' },
+      403
+    );
   }
 
   try {
@@ -817,6 +827,12 @@ app.post('/api/counter-notice', async (c) => {
     if (!authedUser) {
       return c.json({ code: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
     }
+    if (authedUser.apiKeyId) {
+      return c.json(
+        { code: 'FORBIDDEN', message: 'This route requires a session token, not an API key' },
+        403
+      );
+    }
 
     const body = await c.req.json();
     const parsed = counterNoticeSchema.safeParse(body);
@@ -1084,6 +1100,8 @@ app.use(
     { match: 'zai.', windowMs: 60_000, max: 5 },
     // VLM runs on the platform Google key (not BYOK) — audit R4-7.
     { match: 'vlm.', windowMs: 60_000, max: 20 },
+    // Wiki writing and the prompt helpers run on the platform's LLM key.
+    { match: 'wiki.', windowMs: 60_000, max: 15 },
   ])
 );
 
