@@ -17,6 +17,7 @@ import { getStorageManager } from '../../services/storage';
 import { signWithProvenance } from '../../services/provenance';
 import { getEditingModelById } from '../../services/editing-models';
 import { resolveProviderKey } from '../../lib/byok';
+import { readResponseCapped, safeFetch } from '../../lib/url-validator';
 import type { EditOp } from './editJobs.types';
 
 export interface DispatchSuccess {
@@ -417,8 +418,12 @@ function composeRetexturePrompt(userPrompt: string): string {
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
-async function fetchAsInlineImage(url: string): Promise<{ base64: string; mimeType: string }> {
-  const response = await fetch(url);
+export async function fetchAsInlineImage(
+  url: string
+): Promise<{ base64: string; mimeType: string }> {
+  // The URL is stored content data, so it is caller-controlled: safeFetch blocks
+  // private addresses, pins the resolved IP and refuses redirects.
+  const response = await safeFetch(url);
   if (!response.ok) throw new Error(`source fetch failed (${response.status})`);
   const contentType = response.headers.get('content-type') || '';
   const mimeType = contentType.startsWith('image/')
@@ -426,8 +431,7 @@ async function fetchAsInlineImage(url: string): Promise<{ base64: string; mimeTy
     : url.match(/\.jpe?g(?:[?#]|$)/i)
       ? 'image/jpeg'
       : 'image/png';
-  const buf = Buffer.from(new Uint8Array(await response.arrayBuffer()));
+  const buf = await readResponseCapped(response, 20 * 1024 * 1024);
   if (buf.length === 0) throw new Error('source image is empty');
-  if (buf.length > 20 * 1024 * 1024) throw new Error('source exceeds 20MB');
   return { base64: buf.toString('base64'), mimeType };
 }

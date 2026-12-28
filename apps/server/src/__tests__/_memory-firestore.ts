@@ -60,6 +60,7 @@ export function memoryFirebase(store: Map<string, Data>) {
     return {
       where: (f: string, op: string, v: unknown) => query(prefix, [...filters, [f, op, v]], max),
       orderBy: () => query(prefix, filters, max),
+      select: () => query(prefix, filters, max),
       limit: (n: number) => query(prefix, filters, n),
       get: async () => {
         const docs = [...store.keys()]
@@ -93,6 +94,16 @@ export function memoryFirebase(store: Map<string, Data>) {
 
   const db = {
     collection: (name: string) => collectionRef(name),
+    batch: () => {
+      const writes: Array<() => Promise<void>> = [];
+      return {
+        set: (ref: any, d: Data) => void writes.push(() => ref.set(d)),
+        update: (ref: any, d: Data) => void writes.push(() => ref.update(d)),
+        commit: async () => {
+          for (const write of writes) await write();
+        },
+      };
+    },
     runTransaction: <T>(fn: (t: any) => Promise<T>): Promise<T> => {
       const run = txChain.then(async () => {
         const writes: Array<() => Promise<void>> = [];

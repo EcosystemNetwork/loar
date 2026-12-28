@@ -9,6 +9,7 @@ import { TRPCError } from '@trpc/server';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { FieldValue } from 'firebase-admin/firestore';
+import { canReadUniverse, canViewContentId } from '../../lib/universe-access';
 
 const commentsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -21,6 +22,17 @@ const profilesCol = () => {
 };
 
 const targetTypeEnum = z.enum(['universe', 'episode', 'content']);
+
+async function canReadTarget(
+  type: z.infer<typeof targetTypeEnum>,
+  id: string,
+  viewer: { uid: string; address?: string } | null
+): Promise<boolean> {
+  if (type === 'universe') return canReadUniverse(id, viewer);
+  if (type === 'content') return canViewContentId(id, viewer);
+  const episode = (await db.collection('episodes').doc(id).get()).data();
+  return !!episode && (!episode.universeId || canReadUniverse(episode.universeId, viewer));
+}
 
 export const commentsRouter = router({
   /** Add a comment or reply */
@@ -91,7 +103,11 @@ export const commentsRouter = router({
         cursor: z.string().optional(),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      if (!(await canReadTarget(input.targetType, input.targetId, ctx.user))) {
+        return { comments: [], nextCursor: undefined };
+      }
+
       // Fetch top-level comments (no parentId)
       let query = commentsCol()
         .where('targetId', '==', input.targetId)

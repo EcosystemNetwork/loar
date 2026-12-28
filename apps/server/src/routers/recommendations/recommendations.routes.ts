@@ -23,6 +23,7 @@
 import { z } from 'zod';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
+import { onlyReadable } from '../../lib/universe-access';
 
 interface EpisodeDoc {
   id: string;
@@ -167,7 +168,8 @@ export const recommendationsRouter = router({
       }
       if (sessions.length === 0) return [] as FeedEpisode[];
 
-      const episodes = await loadEpisodes(sessions.map((s) => s.episodeId));
+      const loaded = await loadEpisodes(sessions.map((s) => s.episodeId));
+      const episodes = new Map(await onlyReadable([...loaded], ([, e]) => e.universeId, ctx.user));
       const universeIds = Array.from(
         new Set(
           Array.from(episodes.values())
@@ -224,8 +226,10 @@ export const recommendationsRouter = router({
           .orderBy('createdAt', 'desc')
           .limit(limit)
           .get();
-        const episodes = feedSnap.docs.map(
-          (d) => ({ ...(d.data() as EpisodeDoc), id: d.id }) as EpisodeDoc
+        const episodes = await onlyReadable(
+          feedSnap.docs.map((d) => ({ ...(d.data() as EpisodeDoc), id: d.id }) as EpisodeDoc),
+          (e) => e.universeId,
+          ctx.user
         );
         const universeIds = Array.from(
           new Set(episodes.map((e) => e.universeId).filter((id): id is string => !!id))
@@ -280,8 +284,10 @@ export const recommendationsRouter = router({
           .orderBy('createdAt', 'desc')
           .limit(limit)
           .get();
-        const episodes = feedSnap.docs.map(
-          (d) => ({ ...(d.data() as EpisodeDoc), id: d.id }) as EpisodeDoc
+        const episodes = await onlyReadable(
+          feedSnap.docs.map((d) => ({ ...(d.data() as EpisodeDoc), id: d.id }) as EpisodeDoc),
+          (e) => e.universeId,
+          ctx.user
         );
         const universeIds = Array.from(
           new Set(episodes.map((e) => e.universeId).filter((id): id is string => !!id))
@@ -300,9 +306,13 @@ export const recommendationsRouter = router({
         .limit(limit * 3)
         .get();
 
-      const candidates = candidatesSnap.docs
-        .map((d) => ({ ...(d.data() as EpisodeDoc), id: d.id }) as EpisodeDoc)
-        .filter((e) => !completedEpisodes.has(e.id));
+      const candidates = await onlyReadable(
+        candidatesSnap.docs
+          .map((d) => ({ ...(d.data() as EpisodeDoc), id: d.id }) as EpisodeDoc)
+          .filter((e) => !completedEpisodes.has(e.id)),
+        (e) => e.universeId,
+        ctx.user
+      );
 
       const universeMap = await loadUniverses(topUniverses);
       // Interleave by affinity rank so the highest-affinity universe surfaces first.

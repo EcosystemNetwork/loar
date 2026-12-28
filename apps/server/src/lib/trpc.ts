@@ -14,6 +14,7 @@ import {
   acquireKeyConcurrencySlot,
   releaseKeyConcurrencySlot,
 } from './apiKeys';
+import { apiKeyMutationRefusal, markScopeMiddleware } from './api-key-guard';
 import { NoKeyAvailableError } from '../services/provider-keys';
 import { InsufficientCreditsError } from '../services/credits/types';
 
@@ -102,20 +103,27 @@ const costScopeMiddleware = t.middleware(async ({ ctx, path, next }) => {
 
 export const publicProcedure = t.procedure.use(costScopeMiddleware);
 
-export const protectedProcedure = t.procedure.use(costScopeMiddleware).use(({ ctx, next }) => {
-  if (!ctx.user) {
-    throw new TRPCError({
-      code: 'UNAUTHORIZED',
-      message: 'Authentication required',
-    });
-  }
-  return next({
-    ctx: {
-      ...ctx,
-      user: ctx.user,
-    },
+/**
+ * Signed-in callers. An API key may only call a *mutation* that also declares
+ * a scope with `requirePermission(...)`; see ./api-key-guard.ts.
+ */
+export const protectedProcedure = t.procedure
+  .use(costScopeMiddleware)
+  .use(({ ctx, next, type, path }) => {
+    if (!ctx.user) {
+      throw new TRPCError({
+        code: 'UNAUTHORIZED',
+        message: 'Authentication required',
+      });
+    }
+    let user = ctx.user;
+    if (type === 'mutation' && user.apiKeyId) {
+      const refusal = apiKeyMutationRefusal(user, path);
+      if (refusal) throw new TRPCError({ code: 'FORBIDDEN', message: refusal });
+      user = { ...user, apiKeyMutationAllowed: true };
+    }
+    return next({ ctx: { ...ctx, user } });
   });
-});
 
 /** Session cookie or bearer JWT. API keys cannot call these — they move
  *  credentials or platform funds that a limited key must not touch. */
@@ -222,7 +230,7 @@ const ADMIN_ADDRESSES: string[] = (() => {
  * Use in routes: `protectedProcedure.use(requirePermission('entities.update'))`.
  */
 export function requirePermission(permission: string) {
-  return t.middleware(({ ctx, next }) => {
+  const middleware = t.middleware(({ ctx, next }) => {
     // ctx.user is guaranteed non-null here (chained after protectedProcedure)
     const user = ctx.user as NonNullable<typeof ctx.user>;
     const perms = user.apiKeyPermissions;
@@ -236,6 +244,8 @@ export function requirePermission(permission: string) {
     }
     return next({ ctx: { ...ctx, user } });
   });
+  middleware._middlewares.forEach((fn) => markScopeMiddleware(fn));
+  return middleware;
 }
 
 /** Protected procedure that also requires admin role */

@@ -8,6 +8,7 @@ import { protectedProcedure, publicProcedure, router, sessionProcedure } from '.
 import { db } from '../../lib/firebase';
 import { resolveActingUid } from '../../services/agentAuth';
 import { z } from 'zod';
+import { readableUniverse } from '../../lib/universe-access';
 
 const subscriptionsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -65,14 +66,17 @@ export const subscriptionsRouter = router({
       return { id: tierId, ...tierData };
     }),
 
-  getTiers: publicProcedure.input(z.object({ universeId: z.string() })).query(async ({ input }) => {
-    const snapshot = await subTiersCol()
-      .where('universeId', '==', input.universeId)
-      .where('active', '==', true)
-      .get();
+  getTiers: publicProcedure
+    .input(z.object({ universeId: z.string() }))
+    .use(readableUniverse('universeId'))
+    .query(async ({ input }) => {
+      const snapshot = await subTiersCol()
+        .where('universeId', '==', input.universeId)
+        .where('active', '==', true)
+        .get();
 
-    return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-  }),
+      return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    }),
 
   // ---- Subscribe ----
 
@@ -218,6 +222,7 @@ export const subscriptionsRouter = router({
 
   getUniverseStats: publicProcedure
     .input(z.object({ universeId: z.string() }))
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       const [tiers, subs] = await Promise.all([
         subTiersCol().where('universeId', '==', input.universeId).where('active', '==', true).get(),

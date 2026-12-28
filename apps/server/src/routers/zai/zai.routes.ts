@@ -851,6 +851,7 @@ export const zaiRouter = router({
    *    gesture as a soft gate.
    */
   canonCheck: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         imageUrls: z.array(z.string().url()).min(1).max(6),

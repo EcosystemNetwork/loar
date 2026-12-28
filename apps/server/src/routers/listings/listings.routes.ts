@@ -16,6 +16,7 @@ import {
   parseCreditsListingCost,
 } from '../../lib/listings-purchase-payment';
 import { trackQuests } from '../../services/quest-tracker';
+import { canReadUniverse, onlyReadable, readableUniverse } from '../../lib/universe-access';
 
 export const PRODUCT_TYPES = [
   'EPISODE_NFT',
@@ -63,7 +64,8 @@ export const listingsRouter = router({
         cursor: z.string().optional(),
       })
     )
-    .query(async ({ input }) => {
+    .use(readableUniverse('universeId'))
+    .query(async ({ input, ctx }) => {
       if (!db) return { listings: [], nextCursor: null };
 
       // Keep only an indexed equality+sort in Firestore (status[+universeId]+
@@ -76,7 +78,11 @@ export const listingsRouter = router({
       q = q.orderBy('createdAt', 'desc').limit(LISTINGS_READ_CAP);
 
       const snap = await q.get();
-      let docs = snap.docs.map((d) => ({ id: d.id, ...d.data() })) as Record<string, unknown>[];
+      let docs = await onlyReadable(
+        snap.docs.map((d) => ({ id: d.id, ...d.data() })) as Record<string, unknown>[],
+        (d) => d.universeId as string | null,
+        ctx.user
+      );
 
       if (input.productType) docs = docs.filter((d) => d.productType === input.productType);
       if (input.rightsLane) docs = docs.filter((d) => d.rightsLane === input.rightsLane);
@@ -112,10 +118,14 @@ export const listingsRouter = router({
     }),
 
   /** Get a single listing by ID */
-  get: publicProcedure.input(z.object({ listingId: z.string() })).query(async ({ input }) => {
+  get: publicProcedure.input(z.object({ listingId: z.string() })).query(async ({ input, ctx }) => {
     if (!db) throwApiError('INTERNAL_SERVER_ERROR', 'Firebase not configured');
     const doc = await listingsCol().doc(input.listingId).get();
     if (!doc.exists) throwApiError('NOT_FOUND', 'Listing not found');
+    const universeId = doc.data()!.universeId;
+    if (universeId && !(await canReadUniverse(universeId, ctx.user))) {
+      throwApiError('NOT_FOUND', 'Listing not found');
+    }
     return { id: doc.id, ...doc.data() };
   }),
 
@@ -419,6 +429,7 @@ export const listingsRouter = router({
   /** Public: all active listings for a universe storefront */
   universeStorefront: publicProcedure
     .input(z.object({ universeId: z.string() }))
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       if (!db) return { listings: [] };
       const snap = await listingsCol()

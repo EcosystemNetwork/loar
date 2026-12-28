@@ -7,19 +7,24 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 
 vi.stubEnv('REDIS_URL', '');
+vi.mock('../../lib/session', () => ({
+  verifySessionToken: vi.fn(async (token: string) =>
+    token.startsWith('session-') ? { sub: token } : null
+  ),
+}));
 
 const { aiRateLimiter, matchAiTier, trpcProcedures, MAX_TRPC_BATCH } =
   await import('../rate-limit');
 
 let counter = 0;
-function makeApp() {
+function makeApp(max = 2) {
   const app = new Hono();
   // Unique tier per app so the shared in-memory store never carries state across tests.
   counter++;
   app.use(
     '/trpc/*',
     aiRateLimiter([
-      { match: `gen${counter}.`, windowMs: 60_000, max: 2 },
+      { match: `gen${counter}.`, windowMs: 60_000, max },
       { match: `gen${counter}.exact`, windowMs: 60_000, max: 1 },
     ])
   );
@@ -88,5 +93,19 @@ describe('aiRateLimiter (batch-aware)', () => {
         .fill('feed.list')
         .join(',');
     expect((await app.request(path)).status).toBe(400);
+  });
+
+  it.each([
+    ['a session cookie', { cookie: 'siwe-session=session-cookie' }],
+    [
+      'a session cookie behind an unusable Authorization header',
+      { cookie: 'siwe-session=session-both', authorization: 'Bearer junk' },
+    ],
+    ['a bearer session', { authorization: 'Bearer session-bearer' }],
+  ])('applies the per-account cap to %s', async (_name, headers) => {
+    const { app, prefix } = makeApp(1000); // Per-IP limit out of the way.
+    const send = () => app.request(`/trpc/${prefix}.video?batch=1`, { method: 'POST', headers });
+    for (let i = 0; i < 60; i++) expect((await send()).status).toBe(200);
+    expect((await send()).status).toBe(429);
   });
 });

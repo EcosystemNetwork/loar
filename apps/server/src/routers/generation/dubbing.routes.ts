@@ -493,6 +493,7 @@ async function generateLineInternal(args: GenerateLineArgs) {
 
 export const dubbingRouter = router({
   createProject: protectedProcedure
+    .use(requirePermission('generation.voice'))
     .input(
       z.object({
         episodeId: z.string().optional(),

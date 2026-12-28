@@ -430,7 +430,7 @@ export const editJobsRouter = router({
   }),
 
   /** Edit-history for an asset, newest first. */
-  listByContent: publicProcedure
+  listByContent: protectedProcedure
     .input(
       z.object({
         contentId: z.string(),
@@ -438,7 +438,8 @@ export const editJobsRouter = router({
         cursor: z.string().optional(),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      await assertContentAccess(ctx.user.uid, input.contentId);
       return listJobsByContent(input.contentId, input.limit, input.cursor);
     }),
 
@@ -496,9 +497,10 @@ export const editJobsRouter = router({
     }),
 
   /** Version chain for an asset. */
-  listVersions: publicProcedure
+  listVersions: protectedProcedure
     .input(z.object({ contentId: z.string() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      await assertContentAccess(ctx.user.uid, input.contentId);
       const versions = await listVersionsByContent(input.contentId);
       const current = versions.find((v) => v.isCurrent) ?? null;
       return {

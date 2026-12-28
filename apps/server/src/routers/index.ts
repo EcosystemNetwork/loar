@@ -23,6 +23,7 @@
  *
  * See docs/api.md for the full router inventory, auth matrix, and examples.
  */
+import { registerScopedMutations } from '../lib/api-key-guard';
 import { publicProcedure, protectedProcedure, router } from '../lib/trpc';
 
 // ── Domain routers ──────────────────────────────────────────────────────
@@ -331,5 +332,7 @@ export const appRouter = router({
   // ── Personalized recommendations + Continue Watching ──────────────
   recommendations: recommendationsRouter,
 });
+
+registerScopedMutations(appRouter);
 
 export type AppRouter = typeof appRouter;

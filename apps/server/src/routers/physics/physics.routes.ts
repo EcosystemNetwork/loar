@@ -11,6 +11,7 @@ import { getUniverseLaws, setUniverseLaws, validateAgainstLaws } from './physics
 import { getUniverse } from '../universes/universes.handlers';
 import { isEvmAddress } from '../../lib/universe-id';
 import { universeAddressSchema as universeAddress } from '../../lib/universe-address-schema';
+import { readableUniverse } from '../../lib/universe-access';
 
 const invariantSchema = z.object({
   id: z.string().min(1).max(64),
@@ -43,10 +44,13 @@ async function assertUniverseCreator(universeAddress: string, caller: string | u
 
 export const physicsRouter = router({
   /** Read the declared physics of a universe. */
-  get: publicProcedure.input(z.object({ universeAddress })).query(async ({ input }) => {
-    const laws = await getUniverseLaws(input.universeAddress);
-    return { laws };
-  }),
+  get: publicProcedure
+    .input(z.object({ universeAddress }))
+    .use(readableUniverse('universeAddress'))
+    .query(async ({ input }) => {
+      const laws = await getUniverseLaws(input.universeAddress);
+      return { laws };
+    }),
 
   /** Replace the stored physics. Creator-only. */
   set: protectedProcedure
@@ -83,6 +87,7 @@ export const physicsRouter = router({
         content: z.string().min(1).max(20_000),
       })
     )
+    .use(readableUniverse('universeAddress'))
     .query(async ({ input }) => {
       const result = await validateAgainstLaws(input.universeAddress, input.content);
       return {

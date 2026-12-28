@@ -9,6 +9,7 @@ import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { z } from 'zod';
 import { db } from '../../lib/firebase';
 import { TRPCError } from '@trpc/server';
+import { readableUniverse } from '../../lib/universe-access';
 
 const universeStylesCol = () => {
   if (!db)
@@ -61,11 +62,14 @@ const styleUpdateSchema = z.object({
 
 export const universeStyleRouter = router({
   /** Get style config for a universe (public — generators need to see constraints) */
-  get: publicProcedure.input(z.object({ universeAddress: z.string() })).query(async ({ input }) => {
-    const doc = await universeStylesCol().doc(input.universeAddress.toLowerCase()).get();
-    if (!doc.exists) return null;
-    return { id: doc.id, ...doc.data() };
-  }),
+  get: publicProcedure
+    .input(z.object({ universeAddress: z.string() }))
+    .use(readableUniverse('universeAddress'))
+    .query(async ({ input }) => {
+      const doc = await universeStylesCol().doc(input.universeAddress.toLowerCase()).get();
+      if (!doc.exists) return null;
+      return { id: doc.id, ...doc.data() };
+    }),
 
   /** Create or update style config (universe creator/team only) */
   update: protectedProcedure.input(styleUpdateSchema).mutation(async ({ input, ctx }) => {
@@ -120,6 +124,7 @@ export const universeStyleRouter = router({
   /** Get composed style prompt for generation injection */
   getStylePrompt: publicProcedure
     .input(z.object({ universeAddress: z.string() }))
+    .use(readableUniverse('universeAddress'))
     .query(async ({ input }) => {
       const doc = await universeStylesCol().doc(input.universeAddress.toLowerCase()).get();
       if (!doc.exists) return null;

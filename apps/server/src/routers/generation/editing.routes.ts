@@ -11,7 +11,7 @@
  *
  * All operations charge credits and persist records to Firestore.
  */
-import { router, protectedProcedure } from '../../lib/trpc';
+import { router, protectedProcedure, requirePermission } from '../../lib/trpc';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
@@ -273,6 +273,7 @@ export const editingRouter = router({
   // ── Upscale ─────────────────────────────────────────────────────────
 
   upscale: protectedProcedure
+    .use(requirePermission('generation.image'))
     .input(
       z.object({
         imageUrl: z.string().url(),
@@ -486,6 +487,7 @@ export const editingRouter = router({
   // ── Video-to-Video Restyle ──────────────────────────────────────────
 
   restyle: protectedProcedure
+    .use(requirePermission('generation.video'))
     .input(
       z.object({
         videoUrl: z.string().url(),
@@ -894,6 +896,7 @@ export const editingRouter = router({
   // ── Background Removal ──────────────────────────────────────────────
 
   removeBackground: protectedProcedure
+    .use(requirePermission('generation.image'))
     .input(
       z.object({
         imageUrl: z.string().url(),
@@ -976,6 +979,7 @@ export const editingRouter = router({
   // ── Video Extension ─────────────────────────────────────────────────
 
   extend: protectedProcedure
+    .use(requirePermission('generation.video'))
     .input(
       z.object({
         videoUrl: z.string().url(),

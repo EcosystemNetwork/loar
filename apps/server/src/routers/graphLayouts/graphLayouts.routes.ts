@@ -21,6 +21,7 @@ import { TRPCError } from '@trpc/server';
 import { router, protectedProcedure, publicProcedure } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { isUniverseCollaborator } from '../../lib/universe-admin';
+import { readableUniverse } from '../../lib/universe-access';
 
 const layoutsCol = () => {
   if (!db)
@@ -38,6 +39,7 @@ export const graphLayoutsRouter = router({
   /** Fetch saved node positions for a graph. Null if nothing saved yet. */
   get: publicProcedure
     .input(z.object({ universeId: z.string().min(1), graphKey: graphKeySchema }))
+    .use(readableUniverse('universeId'))
     .query(async ({ input }) => {
       const snap = await layoutsCol().doc(docId(input.universeId, input.graphKey)).get();
       if (!snap.exists) return null;
