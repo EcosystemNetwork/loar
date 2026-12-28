@@ -6,6 +6,7 @@ All notable changes to `@loar/mcp-server`.
 
 ### Added
 
+- The user's own GPU: `loar_gpu_status` and `loar_gpu_voice`. The image, video and music tools say how to run on it.
 - Characters as NPCs in games: `loar_npc_setup`, `loar_npc_talk`, `loar_npc_quests`, `loar_npc_voices`, `loar_npc_set_voice`.
 
 ### Removed

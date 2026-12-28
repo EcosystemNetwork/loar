@@ -7,6 +7,7 @@
  */
 import type { LoarClient } from './loar-client';
 import { CREATION_TOOLS } from './creation-tools.js';
+import { GPU_TOOLS } from './gpu-tools.js';
 import { NPC_TOOLS } from './npc-tools.js';
 
 // ── Tool Definition Type ───────────────────────────────────────────────
@@ -257,7 +258,7 @@ const generateVideo: ToolDefinition = {
       model: {
         type: 'string',
         description:
-          'Model id from loar_list_models or loar_list_presets. Overrides the preset model.',
+          "Model id from loar_list_models or loar_list_presets, or from loar_gpu_status to run on the user's own GPU (pass its mode too). Overrides the preset model.",
       },
       durationSec: {
         type: 'number',
@@ -314,7 +315,14 @@ const generateVideo: ToolDefinition = {
     return client.mutate('generation.generate', {
       prompt: args.prompt,
       preset: args.preset,
-      mode: args.mode,
+      // The server requires a mode unless a preset sets it.
+      mode:
+        args.mode ??
+        (args.preset
+          ? undefined
+          : args.imageUrl || args.startFrameUrl
+            ? 'image_to_video'
+            : 'text_to_video'),
       durationSec: args.durationSec,
       aspectRatio: args.aspectRatio,
       resolution: args.resolution,
@@ -368,7 +376,11 @@ const generateImage: ToolDefinition = {
         description: 'Genre preset. Explicit fields override its defaults.',
         enum: ['ugc', 'kids-stories', 'anime', 'sci-fi'],
       },
-      model: { type: 'string', description: 'Image model id. Overrides the preset model.' },
+      model: {
+        type: 'string',
+        description:
+          "Image model id, or one from loar_gpu_status to run on the user's own GPU. Overrides the preset model.",
+      },
       count: { type: 'number', description: 'Number of images to generate (1-4, default 1)' },
       aspectRatio: {
         type: 'string',
@@ -1402,6 +1414,7 @@ const READ_ONLY = new Set([
   'loar_discover_profiles',
   'loar_discover_talent_agents',
   'loar_get_credits',
+  'loar_gpu_status',
   'loar_get_job_status',
   'loar_animation_catalog',
   'loar_zai_canon_check',
@@ -1446,6 +1459,7 @@ function titleFromName(name: string): string {
     .replace(/\bai\b/g, 'AI')
     .replace(/\bapi\b/g, 'API')
     .replace(/\bnpc\b/g, 'NPC')
+    .replace(/\bgpu\b/g, 'GPU')
     .replace(/\bzai\b/g, 'Z.AI')
     .replace(/\b3d\b/g, '3D');
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -1535,6 +1549,8 @@ const TOOLS: ToolDefinition[] = [
   universeCreateWebhook,
   universeListWebhooks,
   universeDeleteWebhook,
+  // The user's own GPU
+  ...GPU_TOOLS,
   // Characters as NPCs in games
   ...NPC_TOOLS,
   // Creation (genre presets, editing, episodes, music)

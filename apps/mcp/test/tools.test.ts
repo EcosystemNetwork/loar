@@ -23,7 +23,7 @@ function findTool(name: string): ToolDefinition {
 describe('MCP tools', () => {
   it('registers expected tools', () => {
     const names = ALL_TOOLS.map((t) => t.name);
-    expect(ALL_TOOLS).toHaveLength(72);
+    expect(ALL_TOOLS).toHaveLength(74);
     expect(names).toEqual(
       expect.arrayContaining([
         'loar_create_entity',
@@ -123,6 +123,64 @@ describe('MCP tools', () => {
     const voices = (await findTool('loar_npc_voices').handler(client as any, {})) as any;
     expect(voices.usable.map((m: any) => m.modelId)).toEqual(['yes']);
     expect(voices.needsKey).toEqual([{ modelId: 'no', name: 'no', reason: 'Add a key' }]);
+  });
+
+  it('gpu tools show what the node can run and which tool to use', async () => {
+    const client = createClient();
+    client.query.mockResolvedValue({
+      connected: true,
+      machines: [],
+      voices: [],
+      models: [
+        {
+          kind: 'image',
+          modelId: 'local-flux2-klein',
+          ready: true,
+          reason: null,
+          procedure: 'image.generate',
+          scope: 'generation.image',
+        },
+      ],
+    });
+    const status = (await findTool('loar_gpu_status').handler(client as any, {})) as any;
+    expect(client.query).toHaveBeenCalledWith('gpu.capabilities');
+    expect(status.models).toEqual([
+      {
+        kind: 'image',
+        modelId: 'local-flux2-klein',
+        ready: true,
+        reason: null,
+        tool: 'loar_generate_image',
+      },
+    ]);
+    expect(findTool('loar_gpu_status').annotations).toMatchObject({
+      title: 'GPU status',
+      readOnlyHint: true,
+    });
+
+    await findTool('loar_gpu_voice').handler(client as any, { text: 'Hi', voice: 'bm_george' });
+    expect(client.mutate).toHaveBeenLastCalledWith('voice.synthesizeLocal', {
+      text: 'Hi',
+      voice: 'bm_george',
+      modelId: 'kokoro-82m',
+    });
+    await findTool('loar_generate_video').handler(client as any, {
+      prompt: 'a fox',
+      model: 'comfy-wan-t2v',
+    });
+    expect(client.mutate).toHaveBeenLastCalledWith(
+      'generation.generate',
+      expect.objectContaining({ mode: 'text_to_video', selectedModelId: 'comfy-wan-t2v' })
+    );
+    // A node model goes through the normal tool and is never swapped for another.
+    await findTool('loar_generate_image').handler(client as any, {
+      prompt: 'a fox',
+      model: 'local-flux2-klein',
+    });
+    expect(client.mutate).toHaveBeenLastCalledWith(
+      'image.generate',
+      expect.objectContaining({ selectedModelId: 'local-flux2-klein', routingMode: 'manual' })
+    );
   });
 
   it('every tool has annotations and array schemas carry items', () => {

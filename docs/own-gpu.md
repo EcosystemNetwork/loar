@@ -88,6 +88,39 @@ answers, only for you, and never on a shared GPU. It listens on this computer on
 
 Not yet run on a real card.
 
+## From the API or an AI assistant
+
+An API key or LOAR's MCP server can use your GPU too. Connecting, removing and
+sharing a GPU still need you to be logged in on the site.
+
+**API.** `GET /trpc/gpu.capabilities` lists your machines and every model, with
+`ready`, the `reason` if it isn't, and the `procedure` and key `scope` to use.
+
+```bash
+curl https://api.loar.fun/trpc/gpu.capabilities -H "Authorization: Bearer $LOAR_API_KEY"
+
+curl https://api.loar.fun/trpc/image.generate \
+  -H "Authorization: Bearer $LOAR_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"prompt":"a red fox","routingMode":"manual","selectedModelId":"local-flux2-klein"}'
+```
+
+| Makes | Procedure               | Model ids                                  | Scope              |
+| ----- | ----------------------- | ------------------------------------------ | ------------------ |
+| Image | `image.generate`        | `local-flux2-klein`, `local-z-image-turbo` | `generation.image` |
+| Video | `generation.generate`   | `comfy-wan-t2v`, `comfy-wan-i2v`           | `generation.video` |
+| Music | `audio.generate`        | `local-ace-step`                           | `generation.audio` |
+| Voice | `voice.synthesizeLocal` | `kokoro-82m`, `chatterbox` (as `modelId`)  | `generation.voice` |
+
+Image, music and voice calls stay open until the file is ready. The first one
+after a start loads the model and can take minutes, so allow a long timeout.
+Video returns a `generationId` at once; check it with `GET /trpc/jobs.status`.
+Video also needs `"mode"`: `text_to_video` for `comfy-wan-t2v`, or `image_to_video`
+with an `imageUrl` for `comfy-wan-i2v`.
+
+**MCP.** `loar_gpu_status` shows the same list. Assistants pass a model id from it
+to `loar_generate_image`, `loar_generate_video` or `loar_generate_music`, and use
+`loar_gpu_voice` for speech.
+
 ## How it works
 
 ```
