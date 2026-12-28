@@ -166,12 +166,22 @@ app.use('/auth/*', rateLimiter({ windowMs: 60_000, max: 120, name: 'auth' }));
 // be registered before the route mounts below so the middleware wraps the
 // handlers (Hono matches handlers in registration order).
 //
-// email/start, phone/start: each call sends a message that costs money and
-//   lands in someone's inbox. The per-contact cap in routes/login.ts is the real
-//   guard; the IP limit is loose enough that several people behind one NAT can
-//   sign in, and tighter for texts because they cost more.
+// email/start: each call sends an email that costs money and lands in someone's
+//   inbox. The per-contact cap in routes/login.ts is the real guard; the IP limit
+//   is loose enough that several people behind one NAT can sign in.
 app.use('/auth/email/start', rateLimiter({ windowMs: 60_000, max: 20, name: 'auth-email-start' }));
-app.use('/auth/phone/start', rateLimiter({ windowMs: 60_000, max: 5, name: 'auth-phone-start' }));
+// phone: hashing a password is slow on purpose, so cap it per IP. signup is per
+//   hour because nothing proves the number is real. login also has a cap per
+//   number (lib/password-attempts.ts).
+app.use(
+  '/auth/phone/signup',
+  rateLimiter({ windowMs: 60 * 60_000, max: 20, name: 'auth-phone-signup' })
+);
+app.use('/auth/phone/login', rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-phone-login' }));
+app.use(
+  '/auth/phone/reset/*',
+  rateLimiter({ windowMs: 60_000, max: 10, name: 'auth-phone-reset' })
+);
 // verify: code brute-force backstop (each code also has its own attempt cap).
 app.use('/auth/*/verify', rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-code-verify' }));
 // google: each call verifies a real Google idToken.

@@ -206,9 +206,9 @@ function PrivacyPage() {
                 accordance with their own terms and privacy policies.
               </li>
               <li>
-                <strong>Sign-in providers</strong> (Google, Twilio): Google confirms your identity
-                when you use Google sign-in. Twilio sends codes to your phone number when you use
-                phone sign-in.
+                <strong>Sign-in providers</strong> (Google, Resend): Google confirms your identity
+                when you use Google sign-in. Resend delivers the sign-in and password reset codes we
+                email you.
               </li>
               <li>
                 <strong>Decentralized storage providers</strong> (Pinata, Lighthouse): Store and

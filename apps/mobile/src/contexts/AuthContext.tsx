@@ -1,5 +1,5 @@
 /**
- * Auth context for the mobile app: email code, phone code, or Google.
+ * Auth context for the mobile app: email code, phone and password, or Google.
  *
  * The session token is stored in expo-secure-store. On launch the session is
  * restored if the token is still within its stored expiry.
@@ -7,11 +7,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   googleLogin,
+  phoneLogin,
+  phoneSignup,
   requestCode,
   revokeSession,
   verifyCode,
   type AuthResult,
-  type CodeChannel,
   type CodeSent,
 } from '../lib/auth-client';
 import { clearSession, getStoredSession, setSession } from '../lib/storage';
@@ -28,8 +29,10 @@ interface AuthState {
 }
 
 interface AuthContextValue extends AuthState {
-  requestCode: (channel: CodeChannel, to: string) => Promise<CodeSent>;
-  signInWithCode: (channel: CodeChannel, to: string, code: string) => Promise<void>;
+  requestCode: (email: string) => Promise<CodeSent>;
+  signInWithCode: (email: string, code: string) => Promise<void>;
+  signInWithPhone: (phone: string, password: string) => Promise<void>;
+  signUpWithPhone: (phone: string, password: string, recoveryEmail: string) => Promise<void>;
   signInWithGoogle: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
   clearError: () => void;
@@ -111,8 +114,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signInWithCode = useCallback(
-    (channel: CodeChannel, to: string, code: string) =>
-      runAuth(() => verifyCode(channel, to, code)),
+    (email: string, code: string) => runAuth(() => verifyCode(email, code)),
+    [runAuth]
+  );
+
+  const signInWithPhone = useCallback(
+    (phone: string, password: string) => runAuth(() => phoneLogin(phone, password)),
+    [runAuth]
+  );
+
+  const signUpWithPhone = useCallback(
+    (phone: string, password: string, recoveryEmail: string) =>
+      runAuth(() => phoneSignup(phone, password, recoveryEmail)),
     [runAuth]
   );
 
@@ -149,6 +162,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...state,
         requestCode,
         signInWithCode,
+        signInWithPhone,
+        signUpWithPhone,
         signInWithGoogle,
         signOut,
         clearError,

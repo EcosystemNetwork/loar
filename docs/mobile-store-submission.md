@@ -150,7 +150,7 @@ If we add photo upload for user avatars / universe covers:
 Add this to "App Review Information → Notes":
 
 > LOAR is a creator tool for story universes. Users sign in with an email
-> code, a phone code or Google. The app has no cryptocurrency features.
+> code, a phone number and password, or Google. The app has no cryptocurrency features.
 
 ## Android — Play Console
 
