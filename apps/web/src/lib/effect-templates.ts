@@ -1,10 +1,11 @@
 /**
  * One-click effect templates for /create.
  *
- * Each effect is "photo in, effect out": picking one opens a photo picker,
- * attaches the photo as the reference (style ref for image effects, first
- * frame for video effects), and fills in a tuned prompt + model. The user
- * still presses Generate, so the cost hint is always seen before spending.
+ * Each effect is "photo in, effect out": picking one fills in a tuned prompt +
+ * model and uses the attached photo as the reference (style ref for image
+ * effects, first frame for video effects). With no photo attached, the console
+ * offers an "Add a photo" button; picking never opens a file dialog itself. The
+ * user still presses Generate, so the cost hint is always seen before spending.
  *
  * Model ids must exist in the server registries:
  *   image → services/image-models/registry.ts (image_to_image capable)

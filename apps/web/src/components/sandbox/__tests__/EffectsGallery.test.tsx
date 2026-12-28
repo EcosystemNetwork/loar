@@ -6,9 +6,7 @@ describe('EffectsGallery previews', () => {
   it('renders a lazy preview image for every effect template', () => {
     render(<EffectsGallery onPick={() => {}} />);
 
-    const characterSheet = screen.getByTitle(
-      'Turnaround: front, side, back — pick a photo to start'
-    );
+    const characterSheet = screen.getByTitle('Turnaround: front, side, back — works on your photo');
     const preview = characterSheet.querySelector('img');
     expect(preview).toHaveAttribute('src', '/create/effects/character-sheet.webp');
     expect(preview).toHaveAttribute('loading', 'lazy');
@@ -23,9 +21,7 @@ describe('EffectsGallery previews', () => {
     const onPick = vi.fn();
     render(<EffectsGallery onPick={onPick} activeId="character-sheet" />);
 
-    const characterSheet = screen.getByTitle(
-      'Turnaround: front, side, back — pick a photo to start'
-    );
+    const characterSheet = screen.getByTitle('Turnaround: front, side, back — works on your photo');
     expect(characterSheet.className).toContain('ring-primary');
 
     const preview = characterSheet.querySelector('img');

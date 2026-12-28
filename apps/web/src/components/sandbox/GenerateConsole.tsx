@@ -1877,9 +1877,9 @@ export function GenerateConsole({
   );
 
   // ── Effects: one-click templates ("photo in, effect out") ─────────
-  const [activeEffectId, setActiveEffectId] = useState<string | null>(null);
-  const pendingEffectRef = useRef<EffectTemplate | null>(null);
-  const effectFileInputRef = useRef<HTMLInputElement>(null);
+  // Picking one only fills in the prompt + model. It never opens the system
+  // file dialog; adding a photo is its own button.
+  const [activeEffect, setActiveEffect] = useState<EffectTemplate | null>(null);
   const applyEffect = useCallback(
     (effect: EffectTemplate) => {
       setWorldKind(null);
@@ -1890,16 +1890,12 @@ export function GenerateConsole({
       } else {
         setStyleModel(effect.modelId);
       }
-      setActiveEffectId(effect.id);
-      pendingEffectRef.current = effect;
+      setActiveEffect(effect);
       const refMode: ReferenceMode = effect.mode === 'video' ? 'animate' : 'style';
       if (referenceImage) {
         // Already have a photo attached — reuse it, just retarget its role.
         setReferenceImage({ ...referenceImage, mode: refMode });
         toast(`${effect.name} ready — hit Generate`, { duration: 2500 });
-      } else {
-        toast(`Pick a photo for ${effect.name}`, { duration: 2500 });
-        effectFileInputRef.current?.click();
       }
     },
     [referenceImage, setPromptFor]
@@ -2925,21 +2921,25 @@ export function GenerateConsole({
 
                       <EffectsGallery
                         onPick={applyEffect}
-                        activeId={activeEffectId}
+                        activeId={activeEffect?.id}
                         disabled={isUploadingRef}
                       />
-                      <input
-                        ref={effectFileInputRef}
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          const effect = pendingEffectRef.current;
-                          if (f) uploadAsset(f, effect?.mode === 'video' ? 'animate' : 'style');
-                          e.target.value = '';
-                        }}
-                      />
+                      {activeEffect &&
+                        activeEffect.mode === mode &&
+                        prompt === activeEffect.prompt &&
+                        !referenceImage && (
+                          <p className="-mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                            <span>{activeEffect.name} selected. It works best on a photo.</span>
+                            <button
+                              type="button"
+                              disabled={isUploadingRef}
+                              onClick={() => refFileInputRef.current?.click()}
+                              className="font-medium text-primary hover:underline disabled:opacity-50"
+                            >
+                              {isUploadingRef ? 'Uploading…' : 'Add a photo'}
+                            </button>
+                          </p>
+                        )}
 
                       {/* Settings */}
                       <div className="flex flex-wrap gap-4">
