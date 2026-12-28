@@ -23,6 +23,7 @@ import {
   TOPUP_USD,
   withTrpcErrors as run,
 } from '../../services/gpu-agent';
+import { gpuCapabilities } from '../../services/gpu-agent/capabilities';
 import { MICROS } from '../../services/gpu-agent/money';
 import { getStripe } from '../credits/stripe.routes';
 
@@ -126,6 +127,11 @@ const adminRouter = router({
 
 export const gpuRouter = router({
   list: protectedProcedure.query(({ ctx }) => run(() => gpuStore().listAgents(ctx.user.uid))),
+
+  /** What the caller's own GPUs can make now, and how to ask for it. For API keys and MCP. */
+  capabilities: protectedProcedure.query(({ ctx }) =>
+    run(async () => gpuCapabilities(await gpuStore().listAgents(ctx.user.uid)))
+  ),
 
   /** Session only: an API key must not be able to attach a machine that sees prompts. */
   connectRequest: sessionProcedure

@@ -464,7 +464,11 @@ const generateMusic: ToolDefinition = {
     properties: {
       prompt: { type: 'string', description: 'What the music should feel like' },
       preset: { type: 'string', description: 'Genre preset', enum: [...PRESET_ENUM] },
-      model: { type: 'string', description: 'Audio model id. Overrides the preset.' },
+      model: {
+        type: 'string',
+        description:
+          "Audio model id, or one from loar_gpu_status to run on the user's own GPU. Overrides the preset.",
+      },
       durationSec: {
         type: 'number',
         description: 'Duration in seconds, up to 60. Overrides the preset.',
