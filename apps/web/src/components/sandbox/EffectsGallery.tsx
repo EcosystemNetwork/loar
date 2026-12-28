@@ -1,7 +1,7 @@
 /**
  * Effects strip for the Create console: one-click templates ("photo in,
  * effect out"). Purely presentational — the console decides what picking
- * an effect does (attach photo, fill prompt + model).
+ * an effect does (fill prompt + model).
  */
 import { useState } from 'react';
 import { Film, ImageIcon, Sparkles } from 'lucide-react';
@@ -82,7 +82,7 @@ function EffectCard({
       type="button"
       disabled={disabled}
       onClick={() => onPick(effect)}
-      title={`${effect.blurb} — pick a photo to start`}
+      title={`${effect.blurb} — works on your photo`}
       className={cn(
         'group relative flex h-24 w-32 shrink-0 snap-start flex-col justify-end overflow-hidden rounded-xl border border-border/60 bg-gradient-to-br p-2 text-left transition-all',
         'hover:-translate-y-0.5 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50',

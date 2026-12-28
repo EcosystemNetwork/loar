@@ -166,6 +166,24 @@ describe('GenerateConsole effect models', () => {
     });
   });
 
+  it('never opens a file dialog when an effect is picked, only from "Add a photo"', () => {
+    const openDialog = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      renderConsole();
+      for (const effect of [EFFECT, EFFECT_TEMPLATES.find((e) => e.mode === 'video')!]) {
+        openDialog.mockClear();
+        fireEvent.click(screen.getByText(effect.name));
+        expect(promptBox().value).toBe(effect.prompt);
+        expect(openDialog).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Add a photo' }));
+        expect(openDialog).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      openDialog.mockRestore();
+    }
+  });
+
   it("uses the effect's model for the photo only, then goes back", async () => {
     renderConsole({ initialImageUrl: 'https://x.test/me.png' });
     pickEffect();
