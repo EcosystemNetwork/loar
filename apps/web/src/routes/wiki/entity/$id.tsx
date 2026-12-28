@@ -681,7 +681,7 @@ function EntityPage() {
   const { address, isAuthenticated } = useWalletAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { showrunnerEnabled } = useFeatureFlags();
+  const { npcsEnabled } = useFeatureFlags();
   const [generating, setGenerating] = useState(false);
   const [showMusicPanel, setShowMusicPanel] = useState(false);
   const [collaborativeMode, setCollaborativeMode] = useState(false);
@@ -954,7 +954,7 @@ function EntityPage() {
               universeAddress={entity.universeAddress ?? null}
               variant="inline"
             />
-            {showrunnerEnabled && entity.kind === 'person' && !isTalent && scopeUniverse && (
+            {npcsEnabled && entity.kind === 'person' && !isTalent && scopeUniverse && (
               <Button
                 asChild
                 variant="outline"

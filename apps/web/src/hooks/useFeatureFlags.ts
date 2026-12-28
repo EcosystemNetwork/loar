@@ -23,8 +23,10 @@ export interface FeatureFlags {
   characterTalkEnabled: boolean;
   /** Cheap draft takes in Voice Studio's script editor. */
   draftVoicesEnabled: boolean;
-  /** AI showrunner: script checks, talking to characters, branching stories. */
+  /** AI showrunner: script checks and branching stories. */
   showrunnerEnabled: boolean;
+  /** NPCs and talking to characters: only for accounts the server lists. */
+  npcsEnabled: boolean;
 }
 
 const ALL_ENABLED: FeatureFlags = {
@@ -37,6 +39,7 @@ const ALL_ENABLED: FeatureFlags = {
   characterTalkEnabled: false,
   draftVoicesEnabled: false,
   showrunnerEnabled: false,
+  npcsEnabled: false,
 };
 
 export function useFeatureFlags(): FeatureFlags & { isLoading: boolean } {
@@ -62,6 +65,7 @@ export function useFeatureFlags(): FeatureFlags & { isLoading: boolean } {
     draftVoicesEnabled: data?.draftVoicesEnabled ?? false,
     // Fails closed: off unless an admin turned it on.
     showrunnerEnabled: data?.showrunnerEnabled ?? false,
+    npcsEnabled: data?.npcsEnabled ?? false,
     isLoading,
   };
 }

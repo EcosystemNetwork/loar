@@ -33,6 +33,12 @@ export async function npcSettingsOf(characterIds: string[]): Promise<NpcSettings
   return docs.map((d) => npcSettingsSchema.parse(d.data() ?? {}));
 }
 
+/** Ids of every character whose team turned them on. */
+export async function publishedNpcIds(): Promise<Set<string>> {
+  const snap = await db.collection('npcSettings').where('enabled', '==', true).select().get();
+  return new Set(snap.docs.map((d) => d.id));
+}
+
 /** Changes only the fields given. The caller checks who may do this. */
 export async function saveNpcSettings(
   characterId: string,

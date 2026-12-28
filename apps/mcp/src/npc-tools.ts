@@ -34,7 +34,8 @@ interface Status {
 
 /** What to do about each reason the server gives. */
 const FIXES: Record<string, string> = {
-  NPC_UNAVAILABLE: 'A LOAR admin has to turn on the AI showrunner. Nothing you can do from here.',
+  NPC_UNAVAILABLE:
+    'NPCs are off, or not open to this account yet. Only a LOAR admin can change that.',
   NPC_NOT_OFFERED:
     "The universe's team has to turn this character on. If the user runs the universe, offer to call loar_npc_configure with enabled: true. loar_npc_list shows the characters that are on.",
   NO_ASSET_ACCESS:

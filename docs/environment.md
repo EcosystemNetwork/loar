@@ -116,11 +116,12 @@ Admin-only per-provider cost attribution with gross-margin gauges, daily platfor
 
 ### AI Showrunner (Optional)
 
-Finds plot holes in a universe's canon, writes episode scripts, and checks finished shots, inside Script to Episode. Also lets viewers talk to characters and branch the story at `/story/:universeId`, and serves NPC dialogue and quests through the [Universe API](universe-api.md#npc-dialogue-and-quests). Runs on Nebius Token Factory with the platform's key. Off by default: set the key, then turn on "AI showrunner" at `/admin/ops`. Turning it off stops every call to Nebius within about 60 seconds; Script to Episode keeps working without it.
+Finds plot holes in a universe's canon, writes episode scripts, and checks finished shots, inside Script to Episode. Also lets viewers branch the story at `/story/:universeId`. Talking to characters, and NPC dialogue and quests through the [Universe API](universe-api.md#npc-dialogue-and-quests), are open only to the accounts in `NPC_ALLOWED_EMAILS`. Runs on Nebius Token Factory with the platform's key. Off by default: set the key, then turn on "AI showrunner" at `/admin/ops`. Turning it off stops every call to Nebius within about 60 seconds; Script to Episode keeps working without it.
 
-| Variable         | App    | Description                                                             |
-| ---------------- | ------ | ----------------------------------------------------------------------- |
-| `NEBIUS_API_KEY` | server | Nebius Token Factory API key. The admin switch does nothing without it. |
+| Variable             | App    | Description                                                                                           |
+| -------------------- | ------ | ----------------------------------------------------------------------------------------------------- |
+| `NEBIUS_API_KEY`     | server | Nebius Token Factory API key. The admin switch does nothing without it.                               |
+| `NPC_ALLOWED_EMAILS` | server | Comma-separated sign-in emails that may use NPCs. An API key counts as its owner. Unset means nobody. |
 
 ### VLM Subsystem (Optional)
 

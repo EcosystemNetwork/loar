@@ -1,6 +1,7 @@
 /**
- * Every character someone can talk to, across universes: the ones on their own
- * teams, and the ones in universes approved for site-wide pages.
+ * The NPCs page: published characters across universes. Published means their
+ * team turned them on in NPC settings. Lists the ones on the caller's own teams,
+ * and the ones in universes approved for site-wide pages.
  */
 import { db } from '../../lib/firebase';
 import { isAdminAddress } from '../../lib/trpc';
@@ -9,7 +10,7 @@ import type { Entity } from '../../routers/entities/entities.types';
 import { getEditableUniversesForUser } from '../../routers/universes/universes.handlers';
 import { approvedEntities, approvedUniverses } from '../showcase';
 import { isCharacter, wikiKeys } from './canon';
-import { npcSettingsOf } from './npcs';
+import { publishedNpcIds } from './npcs';
 
 /** Firestore allows 30 values in one `in` filter. */
 const IN_LIMIT = 30;
@@ -53,10 +54,9 @@ async function ownCharacters(caller: string) {
     ? data.filter((u) => String(u.creator ?? '').toLowerCase() === caller.toLowerCase())
     : data;
   const names = namesOf(own);
-  const people = (await entitiesIn([...names.keys()])).filter(isCharacter);
-  const settings = await npcSettingsOf(people.map((p) => p.id));
-  return people
-    .map((p, i) => ({ ...toCard(p, names), inGames: settings[i].enabled }))
+  return (await entitiesIn([...names.keys()]))
+    .filter(isCharacter)
+    .map((p) => toCard(p, names))
     .sort((a, b) => a.universeName.localeCompare(b.universeName) || a.name.localeCompare(b.name));
 }
 
@@ -73,7 +73,14 @@ async function approvedCharacters() {
 }
 
 export async function listCharacters(caller: string) {
-  const [mine, approved] = await Promise.all([ownCharacters(caller), approvedCharacters()]);
-  const own = new Set(mine.map((c) => c.id));
-  return { mine, explore: approved.filter((c) => !own.has(c.id)) };
+  const [own, approved, published] = await Promise.all([
+    ownCharacters(caller),
+    approvedCharacters(),
+    publishedNpcIds(),
+  ]);
+  const ownIds = new Set(own.map((c) => c.id));
+  return {
+    mine: own.filter((c) => published.has(c.id)),
+    explore: approved.filter((c) => published.has(c.id) && !ownIds.has(c.id)),
+  };
 }

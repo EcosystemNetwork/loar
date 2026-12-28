@@ -11,7 +11,11 @@ import {
   StoryPoint,
 } from './universe-api.openapi';
 
-const who = vi.hoisted(() => ({ perms: ['universes.read'] as string[] | null }));
+const who = vi.hoisted(() => ({ perms: ['universes.read'] as string[] | null, allowed: true }));
+vi.mock('../services/npc-access', async (original) => ({
+  ...(await original<object>()),
+  canUseNpcs: async () => who.allowed,
+}));
 vi.mock('../lib/context', () => ({
   createContext: async () => ({
     user: who.perms
@@ -36,6 +40,7 @@ const npcsOf = async () => {
 };
 
 beforeEach(() => {
+  who.allowed = true;
   who.perms = ['universes.read'];
 });
 
@@ -86,4 +91,25 @@ it('rejects bad input, unknown characters and keys without read access', async (
   expect((await post(`${ember}/dialogue`, { message: 'Hi' })).status).toBe(403);
   who.perms = null;
   expect((await post(`${ember}/quests`, {})).status).toBe(401);
+});
+
+it('refuses every NPC call, sandbox included, for accounts without access', async () => {
+  who.allowed = false;
+  who.perms = ['universes.read', 'generation.audio'];
+  const get = (path: string, method = 'GET') => universeApiRoutes.request(path, { method });
+  for (const res of [
+    await get('/sandbox/npcs'),
+    await get(`${ember}/npc`),
+    await post(`${ember}/dialogue`, { message: 'Hi' }),
+    await post(`${ember}/quests`, {}),
+    await post(`${ember}/barks`, {}),
+    await post('/sandbox/scenes', { characterIds: ['ent_sbx_ember', 'ent_sbx_courier'] }),
+    await post('/sandbox/hear', { audioBase64: 'AAAA', mimeType: 'audio/webm' }),
+    await get(`${ember}/players/p1`),
+    await get(`${ember}/players/p1`, 'DELETE'),
+  ]) {
+    expect(res.status).toBe(412);
+    expect((await res.json()).error.reason).toBe('NPC_UNAVAILABLE');
+  }
+  expect((await get('/sandbox/story-points')).status).toBe(200);
 });

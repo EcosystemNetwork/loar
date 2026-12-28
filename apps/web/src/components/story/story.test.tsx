@@ -116,6 +116,7 @@ const cast: Cast = {
     },
     { id: 'tomas', name: 'Tomas', imageUrl: null, voice: null, greeting: 'Halt!' },
   ],
+  canTalk: true,
   canEditNpcs: false,
 };
 const say = (text: string) => {

@@ -362,8 +362,11 @@ function OpsDashboard() {
             <li>Finds contradictions in a universe's canon and pitches episodes that fix them.</li>
             <li>Writes episode scripts, corrects them against canon and remembers the story.</li>
             <li>Checks finished shots, and reshoots them if the creator asks for that.</li>
-            <li>Lets signed-in viewers talk to characters and branch the story.</li>
-            <li>Serves NPC dialogue and quests to games through the Universe API.</li>
+            <li>Lets signed-in viewers branch the story.</li>
+            <li>
+              Talking to characters and NPCs in games: only for the emails in{' '}
+              <code>NPC_ALLOWED_EMAILS</code> on the server.
+            </li>
           </ul>
           <p className="text-muted-foreground text-sm">
             While on, universe lore (including private universes), scripts, video frames and what

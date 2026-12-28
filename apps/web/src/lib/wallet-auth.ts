@@ -99,6 +99,8 @@ function setSession({ address, expiresAt, email, phone }: SignInResult, method: 
   }
   for (const key of OLD_KEYS) localStorage.removeItem(key);
   emitChange();
+  // Some flags depend on the account, and the cached ones are from before sign-in.
+  void queryClient.invalidateQueries({ queryKey: ['feature-flags'] });
   // Stitch pre-login anonymous analytics to this account. Fire-and-forget.
   void import('./analytics').then(({ identifyUser, track }) => {
     void identifyUser(address);

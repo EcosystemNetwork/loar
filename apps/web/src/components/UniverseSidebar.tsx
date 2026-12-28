@@ -120,7 +120,7 @@ export function UniverseSidebar({
   const canPublishCanon = useCanPublishCanon(finalUniverse?.address);
 
   const universeIdOrAddress = finalUniverse?.id || finalUniverse?.address;
-  const { showrunnerEnabled } = useFeatureFlags();
+  const { showrunnerEnabled, npcsEnabled } = useFeatureFlags();
   // Scenes the story ends on: nothing continues from them.
   const endingCount = graphData.children.filter((next) => next.length === 0).length;
 
@@ -310,7 +310,7 @@ export function UniverseSidebar({
                   <Button asChild variant="outline" size="sm" className="h-10 w-full">
                     <Link to="/story/$universeId" params={{ universeId: universeIdOrAddress }}>
                       <MessagesSquare className="mr-2 h-4 w-4 text-violet-600 dark:text-violet-400" />
-                      Talk to characters & branch
+                      {npcsEnabled ? 'Talk to characters & branch' : 'Branch the story'}
                     </Link>
                   </Button>
                 )}
