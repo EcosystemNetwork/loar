@@ -24,7 +24,6 @@ import {
   DollarSign,
   Power,
   FlagTriangleRight,
-  Home,
   KeyRound,
   Activity,
   ArrowRight,
@@ -80,18 +79,6 @@ function ModerationBadge({ enabled }: { enabled: boolean }) {
   const count = ((flags as any)?.items?.length ?? 0) + ((takedowns as any)?.items?.length ?? 0);
   if (!count) return null;
   return <Badge variant="destructive">{count} pending</Badge>;
-}
-
-function ResidencyBadge({ enabled }: { enabled: boolean }) {
-  const { data } = useQuery({
-    queryKey: ['admin-hub', 'residency'],
-    queryFn: () => trpcClient.residencies.listApplications.query({ status: 'pending', limit: 100 }),
-    enabled,
-    staleTime: 30_000,
-  });
-  const count = ((data as any)?.length ?? (data as any)?.items?.length) || 0;
-  if (!count) return null;
-  return <Badge variant="secondary">{count} pending</Badge>;
 }
 
 function UniversesBadge({ enabled }: { enabled: boolean }) {
@@ -196,13 +183,6 @@ function AdminHub() {
       description: 'Hide / restore / permanently delete universes.',
       icon: Globe,
       badge: () => <UniversesBadge enabled={gated} />,
-    },
-    {
-      to: '/admin/residency',
-      title: 'Residency',
-      description: 'Review pending residency applications.',
-      icon: Home,
-      badge: () => <ResidencyBadge enabled={gated} />,
     },
     {
       to: '/admin/cost',

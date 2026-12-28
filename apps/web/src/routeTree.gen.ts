@@ -22,7 +22,6 @@ import { Route as SeriesRouteImport } from './routes/series'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SandboxRouteImport } from './routes/sandbox'
 import { Route as RoyaltiesRouteImport } from './routes/royalties'
-import { Route as ResidencyRouteImport } from './routes/residency'
 import { Route as RelightRouteImport } from './routes/relight'
 import { Route as QuestsRouteImport } from './routes/quests'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -97,7 +96,6 @@ import { Route as AgentsRegisterRouteImport } from './routes/agents/register'
 import { Route as AgentsDashboardRouteImport } from './routes/agents/dashboard'
 import { Route as AgentsUidRouteImport } from './routes/agents/$uid'
 import { Route as AdminUniversesRouteImport } from './routes/admin/universes'
-import { Route as AdminResidencyRouteImport } from './routes/admin/residency'
 import { Route as AdminPromptsRouteImport } from './routes/admin/prompts'
 import { Route as AdminOpsRouteImport } from './routes/admin/ops'
 import { Route as AdminModerationRouteImport } from './routes/admin/moderation'
@@ -193,11 +191,6 @@ const SandboxRoute = SandboxRouteImport.update({
 const RoyaltiesRoute = RoyaltiesRouteImport.update({
   id: '/royalties',
   path: '/royalties',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResidencyRoute = ResidencyRouteImport.update({
-  id: '/residency',
-  path: '/residency',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RelightRoute = RelightRouteImport.update({
@@ -570,11 +563,6 @@ const AdminUniversesRoute = AdminUniversesRouteImport.update({
   path: '/admin/universes',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminResidencyRoute = AdminResidencyRouteImport.update({
-  id: '/admin/residency',
-  path: '/admin/residency',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AdminPromptsRoute = AdminPromptsRouteImport.update({
   id: '/admin/prompts',
   path: '/admin/prompts',
@@ -763,7 +751,6 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/quests': typeof QuestsRoute
   '/relight': typeof RelightRoute
-  '/residency': typeof ResidencyRoute
   '/royalties': typeof RoyaltiesRoute
   '/sandbox': typeof SandboxRoute
   '/search': typeof SearchRoute
@@ -786,7 +773,6 @@ export interface FileRoutesByFullPath {
   '/admin/moderation': typeof AdminModerationRoute
   '/admin/ops': typeof AdminOpsRoute
   '/admin/prompts': typeof AdminPromptsRoute
-  '/admin/residency': typeof AdminResidencyRoute
   '/admin/universes': typeof AdminUniversesRoute
   '/agents/$uid': typeof AgentsUidRoute
   '/agents/dashboard': typeof AgentsDashboardRoute
@@ -885,7 +871,6 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/quests': typeof QuestsRoute
   '/relight': typeof RelightRoute
-  '/residency': typeof ResidencyRoute
   '/royalties': typeof RoyaltiesRoute
   '/sandbox': typeof SandboxRoute
   '/search': typeof SearchRoute
@@ -908,7 +893,6 @@ export interface FileRoutesByTo {
   '/admin/moderation': typeof AdminModerationRoute
   '/admin/ops': typeof AdminOpsRoute
   '/admin/prompts': typeof AdminPromptsRoute
-  '/admin/residency': typeof AdminResidencyRoute
   '/admin/universes': typeof AdminUniversesRoute
   '/agents/$uid': typeof AgentsUidRoute
   '/agents/dashboard': typeof AgentsDashboardRoute
@@ -1008,7 +992,6 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/quests': typeof QuestsRoute
   '/relight': typeof RelightRoute
-  '/residency': typeof ResidencyRoute
   '/royalties': typeof RoyaltiesRoute
   '/sandbox': typeof SandboxRoute
   '/search': typeof SearchRoute
@@ -1031,7 +1014,6 @@ export interface FileRoutesById {
   '/admin/moderation': typeof AdminModerationRoute
   '/admin/ops': typeof AdminOpsRoute
   '/admin/prompts': typeof AdminPromptsRoute
-  '/admin/residency': typeof AdminResidencyRoute
   '/admin/universes': typeof AdminUniversesRoute
   '/agents/$uid': typeof AgentsUidRoute
   '/agents/dashboard': typeof AgentsDashboardRoute
@@ -1132,7 +1114,6 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/quests'
     | '/relight'
-    | '/residency'
     | '/royalties'
     | '/sandbox'
     | '/search'
@@ -1155,7 +1136,6 @@ export interface FileRouteTypes {
     | '/admin/moderation'
     | '/admin/ops'
     | '/admin/prompts'
-    | '/admin/residency'
     | '/admin/universes'
     | '/agents/$uid'
     | '/agents/dashboard'
@@ -1254,7 +1234,6 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/quests'
     | '/relight'
-    | '/residency'
     | '/royalties'
     | '/sandbox'
     | '/search'
@@ -1277,7 +1256,6 @@ export interface FileRouteTypes {
     | '/admin/moderation'
     | '/admin/ops'
     | '/admin/prompts'
-    | '/admin/residency'
     | '/admin/universes'
     | '/agents/$uid'
     | '/agents/dashboard'
@@ -1376,7 +1354,6 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/quests'
     | '/relight'
-    | '/residency'
     | '/royalties'
     | '/sandbox'
     | '/search'
@@ -1399,7 +1376,6 @@ export interface FileRouteTypes {
     | '/admin/moderation'
     | '/admin/ops'
     | '/admin/prompts'
-    | '/admin/residency'
     | '/admin/universes'
     | '/agents/$uid'
     | '/agents/dashboard'
@@ -1499,7 +1475,6 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   QuestsRoute: typeof QuestsRoute
   RelightRoute: typeof RelightRoute
-  ResidencyRoute: typeof ResidencyRoute
   RoyaltiesRoute: typeof RoyaltiesRoute
   SandboxRoute: typeof SandboxRoute
   SearchRoute: typeof SearchRoute
@@ -1522,7 +1497,6 @@ export interface RootRouteChildren {
   AdminModerationRoute: typeof AdminModerationRoute
   AdminOpsRoute: typeof AdminOpsRoute
   AdminPromptsRoute: typeof AdminPromptsRoute
-  AdminResidencyRoute: typeof AdminResidencyRoute
   AdminUniversesRoute: typeof AdminUniversesRoute
   AgentsUidRoute: typeof AgentsUidRoute
   AgentsDashboardRoute: typeof AgentsDashboardRoute
@@ -1674,13 +1648,6 @@ declare module '@tanstack/react-router' {
       path: '/royalties'
       fullPath: '/royalties'
       preLoaderRoute: typeof RoyaltiesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/residency': {
-      id: '/residency'
-      path: '/residency'
-      fullPath: '/residency'
-      preLoaderRoute: typeof ResidencyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/relight': {
@@ -2201,13 +2168,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUniversesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/residency': {
-      id: '/admin/residency'
-      path: '/admin/residency'
-      fullPath: '/admin/residency'
-      preLoaderRoute: typeof AdminResidencyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/admin/prompts': {
       id: '/admin/prompts'
       path: '/admin/prompts'
@@ -2487,7 +2447,6 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   QuestsRoute: QuestsRoute,
   RelightRoute: RelightRoute,
-  ResidencyRoute: ResidencyRoute,
   RoyaltiesRoute: RoyaltiesRoute,
   SandboxRoute: SandboxRoute,
   SearchRoute: SearchRoute,
@@ -2510,7 +2469,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdminModerationRoute: AdminModerationRoute,
   AdminOpsRoute: AdminOpsRoute,
   AdminPromptsRoute: AdminPromptsRoute,
-  AdminResidencyRoute: AdminResidencyRoute,
   AdminUniversesRoute: AdminUniversesRoute,
   AgentsUidRoute: AgentsUidRoute,
   AgentsDashboardRoute: AgentsDashboardRoute,

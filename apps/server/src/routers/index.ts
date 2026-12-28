@@ -90,7 +90,6 @@ import { sceneControlsRouter } from './sceneControls/sceneControls.routes';
 import { seriesArcRouter } from './seriesArc/seriesArc.routes';
 import { sceneTemplatesRouter } from './sceneTemplates/sceneTemplates.routes';
 import { cinematicReferencesRouter } from './cinematicReferences/cinematicReferences.routes';
-import { residenciesRouter } from './residencies/residencies.routes';
 import { canvasRouter } from './canvas/canvas.routes';
 import { pollsRouter } from './polls/polls.routes';
 import { notificationsRouter } from './notifications/notifications.routes';
@@ -256,7 +255,6 @@ export const appRouter = router({
   seriesArc: seriesArcRouter,
   sceneTemplates: sceneTemplatesRouter,
   cinematicReferences: cinematicReferencesRouter,
-  residencies: residenciesRouter,
   canvas: canvasRouter,
 
   // ── Polls & Fan-Input-to-Canon ────────────────────────────────────

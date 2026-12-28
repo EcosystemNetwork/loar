@@ -230,7 +230,7 @@ These features work, but have gaps.
                        ▼
         ┌──────────────────────────────┐
         │  API server (Hono + tRPC)    │
-        │  100+ routers                │
+        │  90+ routers                 │
         │  700+ procedures             │
         │  Port 3000                   │
         └───┬──────────┬───────────┬───┘
@@ -241,8 +241,8 @@ These features work, but have gaps.
 
 | App                            | Stack                                  | Description                                                                            |
 | ------------------------------ | -------------------------------------- | -------------------------------------------------------------------------------------- |
-| `apps/web`                     | React 18, Vite, TanStack Router/Query  | Frontend SPA (120+ routes)                                                             |
-| `apps/server`                  | Hono, tRPC, Firebase Admin (Firestore) | API server (100+ routers, 700+ procedures)                                             |
+| `apps/web`                     | React 18, Vite, TanStack Router/Query  | Frontend SPA (110+ routes)                                                             |
+| `apps/server`                  | Hono, tRPC, Firebase Admin (Firestore) | API server (90+ routers, 700+ procedures)                                              |
 | `apps/mcp`                     | MCP Server                             | AI agent gateway (70+ tools for MCP-compatible agents)                                 |
 | `apps/mcp-gateway`             | OAuth 2.1, SSE                         | Hosted MCP gateway at `mcp.loar.fun` — bridges browser agents to per-user MCP sessions |
 | `apps/mobile`                  | Expo 52, React Native, NativeWind      | iOS + Android app                                                                      |
@@ -553,8 +553,8 @@ The main pages. The full list is in [`apps/web/src/routes`](apps/web/src/routes)
 ```
 loar/
 ├── apps/
-│   ├── web/             # React 18 SPA (Vite + TanStack Router, 120+ routes)
-│   ├── server/          # Hono + tRPC API (100+ routers, 700+ procedures)
+│   ├── web/             # React 18 SPA (Vite + TanStack Router, 110+ routes)
+│   ├── server/          # Hono + tRPC API (90+ routers, 700+ procedures)
 │   ├── mcp/             # MCP server — AI agent gateway (70+ tools)
 │   ├── mcp-gateway/     # Hosted OAuth 2.1 MCP gateway (mcp.loar.fun)
 │   ├── mobile/          # Expo 52 / React Native (iOS + Android)
