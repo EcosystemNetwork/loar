@@ -17,6 +17,20 @@ describe('EffectsGallery previews', () => {
     expect(previews).toHaveLength(20);
   });
 
+  it('collapses the full list but keeps the selected effect visible', () => {
+    render(<EffectsGallery onPick={() => {}} activeId="portal-step" />);
+    const hiddenCards = () =>
+      [...document.querySelectorAll('button[title]')].filter((b) => b.classList.contains('hidden'));
+    const selected = document.querySelector('button[title][aria-pressed="true"]');
+
+    expect(selected).toHaveTextContent('Through the portal');
+    expect(selected).not.toHaveClass('hidden');
+    expect(hiddenCards().length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 20 effects' }));
+    expect(hiddenCards()).toHaveLength(0);
+  });
+
   it('keeps the selected ring and falls back to the gradient if a preview fails', () => {
     const onPick = vi.fn();
     render(<EffectsGallery onPick={onPick} activeId="character-sheet" />);
