@@ -42,13 +42,17 @@ const RIG_COST_USD = 0.6;
 export function WorldHub({
   universeId,
   universeName,
+  readOnly = false,
 }: {
   universeId: string;
   universeName?: string;
+  /** Hide every build control, even from managers (the wiki's World tab). */
+  readOnly?: boolean;
 }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { isAdmin: isManager } = useIsUniverseAdmin(universeId as `0x${string}`);
+  const { isAdmin } = useIsUniverseAdmin(universeId as `0x${string}`);
+  const isManager = isAdmin && !readOnly;
   const { data: rows = [], isLoading } = useWorldOverview(universeId);
   const { data: sets = [] } = useQuery({
     queryKey: ['worldSets', universeId],

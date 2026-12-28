@@ -162,11 +162,6 @@ function WikiKindPage() {
       {!isLoading && !error && entities.length === 0 && (
         <div className="text-center py-16">
           <p className="text-muted-foreground text-lg">No {kind} entities found.</p>
-          <Link to="/create/$kind" params={{ kind }}>
-            <Button variant="outline" className="mt-4">
-              Create the first one
-            </Button>
-          </Link>
         </div>
       )}
 

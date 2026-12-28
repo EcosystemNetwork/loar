@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Globe, Lock, Pencil, Plus, Search, X } from 'lucide-react';
+import { Globe, Lock, Pencil, Search, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,7 +40,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 /**
  * Top of the wiki hub: title, one prominent search, universe scope and the
- * two global actions. When scoped to a universe the cover art becomes a
+ * random-entry button. When scoped to a universe the cover art becomes a
  * banner so it's obvious whose canon is on screen.
  */
 export function WikiHero({
@@ -68,8 +68,6 @@ export function WikiHero({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-
-  const createSearch = universeAddress ? { universe: universeAddress } : undefined;
 
   return (
     <div className="mb-8">
@@ -170,12 +168,6 @@ export function WikiHero({
         </div>
         <div className="flex items-center gap-2">
           <RandomEntityButton universeAddress={universeAddress} />
-          <Button asChild size="sm">
-            <Link to="/create" search={createSearch}>
-              <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
-              Create
-            </Link>
-          </Button>
         </div>
       </div>
 

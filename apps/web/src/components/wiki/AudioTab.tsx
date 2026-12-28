@@ -8,9 +8,8 @@ import { trpcClient } from '@/utils/trpc';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Music, Play, Pause, Plus, Search } from 'lucide-react';
+import { Music, Play, Pause, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { Link } from '@tanstack/react-router';
 import { SmartImage } from '@/components/SmartImage';
 
 interface AudioTabProps {
@@ -82,12 +81,6 @@ export function AudioTab({ universeAddress }: AudioTabProps) {
             className="pl-9"
           />
         </div>
-        <Link to="/create" search={{ universe: universeAddress }}>
-          <Button size="sm" variant="outline">
-            <Plus className="h-4 w-4 mr-1" />
-            Generate Audio
-          </Button>
-        </Link>
       </div>
 
       {isLoading && <div className="text-center py-12 text-muted-foreground">Loading…</div>}
@@ -95,13 +88,7 @@ export function AudioTab({ universeAddress }: AudioTabProps) {
       {!isLoading && filtered.length === 0 && (
         <div className="text-center py-16 text-muted-foreground">
           <Music className="h-8 w-8 mx-auto mb-3 text-muted-foreground/50" />
-          <p className="mb-2">No audio yet.</p>
-          <p className="text-xs mb-4">
-            Generate music, dialogue, or SFX in the Lab — they'll appear here.
-          </p>
-          <Link to="/create" search={{ universe: universeAddress }}>
-            <Button variant="outline">Open Lab</Button>
-          </Link>
+          <p>No audio yet.</p>
         </div>
       )}
 

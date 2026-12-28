@@ -1,6 +1,6 @@
 /**
  * Creator control for attaching an entity to one of their universes.
- * Orphans created while ?universe= was dropped can be fixed from the wiki page.
+ * Orphans created while ?universe= was dropped can be fixed from the entry studio.
  */
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';

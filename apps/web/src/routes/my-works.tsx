@@ -30,6 +30,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { MediaLightbox } from '@/components/gallery/MediaLightbox';
+import { Model3DDialog } from '@/components/gallery/Model3DDialog';
 import { WikiGridSkeleton } from '@/components/wiki/WikiGridSkeleton';
 import { GenerationHistory } from '@/components/GenerationHistory';
 import { SmartImage } from '@/components/SmartImage';
@@ -61,6 +62,9 @@ const MEDIA_ICONS = {
   image: <ImageIcon className="h-3 w-3" />,
   'ai-image': <ImageIcon className="h-3 w-3" />,
 };
+
+const isModel = (item: { mediaType?: string }) =>
+  item.mediaType === '3d' || item.mediaType === 'ai-3d';
 
 function MyWorksPage() {
   const { isAuthenticated, isAuthenticating } = useWalletAuth();
@@ -297,7 +301,15 @@ function MyWorksPage() {
         )}
       </div>
 
-      <MediaLightbox content={viewingItem} onClose={() => setViewingItem(null)} />
+      <MediaLightbox
+        content={viewingItem && !isModel(viewingItem) ? viewingItem : null}
+        onClose={() => setViewingItem(null)}
+      />
+      <Model3DDialog
+        item={viewingItem && isModel(viewingItem) ? viewingItem : null}
+        onOpenChange={(open) => !open && setViewingItem(null)}
+        canAnimate
+      />
     </div>
   );
 }

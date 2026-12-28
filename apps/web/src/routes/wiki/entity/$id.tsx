@@ -4,45 +4,21 @@
  * Route: /wiki/entity/:id
  * Works for all creator kinds: person, place, thing, faction, event, lore, etc.
  *
- * Includes:
- *   - Character pipeline status (2D → 3D → Textured)
- *   - Inline image gallery and 3D model viewer
- *   - Music generation panel
- *   - Collaborative editing
+ * Read-only for everyone, owners included: nothing is made or edited here. Owners
+ * get an "Edit entry" link to /studio/entry/:id, which has all the tools.
  */
-import { createFileRoute, Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, useEffect } from 'react';
+import { createFileRoute, Link, useSearch } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { useWalletAuth } from '@/lib/wallet-auth';
-import { toast } from 'sonner';
 import { UserText } from '@/components/user-text';
 import { trpcClient } from '@/utils/trpc';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
-import { requireProviderKey } from '@/lib/apiKeyGate';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  ArrowLeft,
-  Sparkles,
-  Loader2,
-  Music,
-  Users,
-  Wand2,
-  CheckCircle2,
-  Circle,
-  XCircle,
-  Box,
-  MessagesSquare,
-  Plus,
-  Trash2,
-  Search,
-  Tag,
-  Settings2,
-  Upload,
-} from 'lucide-react';
+import { ArrowLeft, MessagesSquare, Pencil } from 'lucide-react';
 import { MediaGallery } from '@/components/MediaGallery';
+import { RelationshipsCard } from '@/components/entity/RelationshipsCard';
 import { Entity3DStudio, MODELABLE_KINDS } from '@/components/world/Entity3DStudio';
 import { InteractiveModelTile } from '@/components/wiki/InteractiveModelTile';
 import { CharacterProfileCard } from '@/components/wiki/CharacterProfileCard';
@@ -61,32 +37,15 @@ import {
 } from '@/components/wiki/EntityArticle';
 import { kindIcon, KIND_LABELS } from '@/components/wiki/kindMeta';
 import { splitMetadata } from '@/components/wiki/frontPage';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMediaAttachments } from '@/hooks/useMediaAttachments';
-import { MusicGenerationPanel } from '@/components/MusicGenerationPanel';
-import { CollaborativeEntityEditor } from '@/components/collaboration/CollaborativeEntityEditor';
 import { VoiceProfileCard } from '@/components/VoiceProfileCard';
 import { CharacterVoiceTools } from '@/components/cartesia/CharacterVoiceTools';
 import { ReferenceBundleEditor } from '@/components/ReferenceBundleEditor';
 import { CanonStylePackToggle } from '@/components/CanonStylePackToggle';
 import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { SmartImage } from '@/components/SmartImage';
 import { EndorseButton } from '@/components/curation/EndorseButton';
-import { EntityUniverseField } from '@/components/wiki/EntityUniverseField';
 
 // Firestore Timestamps serialize to {_seconds, _nanoseconds} over JSON, which
 // `new Date(...)` can't parse. Accept both the serialized shape and native
@@ -162,414 +121,6 @@ const safeUrl = (url: string | null | undefined): string | undefined => {
     return undefined;
   }
 };
-
-/** Kinds eligible for the character pipeline (have visual 3D representations). */
-const PIPELINE_ELIGIBLE_KINDS = ['person', 'species', 'vehicle', 'technology', 'thing'];
-
-/** Step status labels for pipeline progress display. */
-const PIPELINE_STEPS = [
-  { key: 'imagen_2d', label: '2D Art (Google Imagen)' },
-  { key: 'meshy_3d', label: '3D Model (Meshy)' },
-  { key: 'meshy_texture', label: 'Textured 3D (Meshy)' },
-] as const;
-
-function getStepStatus(
-  currentStep: string,
-  stepKey: string
-): 'done' | 'active' | 'pending' | 'failed' {
-  const order = [
-    'queued',
-    'imagen_2d',
-    'imagen_2d_complete',
-    'meshy_3d',
-    'meshy_3d_complete',
-    'meshy_texture',
-    'completed',
-  ];
-  const currentIdx = order.indexOf(currentStep);
-  const stepStartMap: Record<string, number> = {
-    imagen_2d: 1,
-    meshy_3d: 3,
-    meshy_texture: 5,
-  };
-  const stepDoneMap: Record<string, number> = {
-    imagen_2d: 2,
-    meshy_3d: 4,
-    meshy_texture: 6,
-  };
-
-  if (currentStep === 'failed') return 'failed';
-  if (currentIdx >= stepDoneMap[stepKey]) return 'done';
-  if (currentIdx >= stepStartMap[stepKey]) return 'active';
-  return 'pending';
-}
-
-/** Shape of a pipeline status record from Firestore. */
-interface PipelineRecord {
-  id: string;
-  status: string;
-  currentStep?: string;
-  stepProgress?: string;
-  failureReason?: string;
-  creditsRefunded?: boolean;
-  entityId?: string;
-  [key: string]: unknown;
-}
-
-/** Pipeline status card shown when a character pipeline is running or completed. */
-function PipelineStatus({ pipelineId }: { pipelineId: string }) {
-  const queryClient = useQueryClient();
-  const { data: pipeline } = useQuery({
-    queryKey: ['character-pipeline', pipelineId],
-    queryFn: async () => {
-      const result = await trpcClient.characterPipeline.getStatus.query({ pipelineId });
-      return result as PipelineRecord | null;
-    },
-    refetchInterval: (query) => {
-      const status = (query.state.data as PipelineRecord | null)?.status;
-      if (status === 'running') return 3000;
-      // When pipeline completes, refresh media attachments to show new assets
-      if (status === 'completed' || status === 'failed') {
-        queryClient.invalidateQueries({ queryKey: ['media-attachments'] });
-        queryClient.invalidateQueries({ queryKey: ['entity'] });
-      }
-      return false;
-    },
-  });
-
-  if (!pipeline) return null;
-
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-sm flex items-center gap-2">
-          <Box className="w-4 h-4" />
-          Character Pipeline
-          {pipeline.status === 'running' && (
-            <Badge variant="secondary" className="text-[10px]">
-              <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-              Running
-            </Badge>
-          )}
-          {pipeline.status === 'completed' && (
-            <Badge className="text-[10px] bg-green-600">
-              <CheckCircle2 className="w-3 h-3 mr-1" />
-              Complete
-            </Badge>
-          )}
-          {pipeline.status === 'failed' && (
-            <Badge variant="destructive" className="text-[10px]">
-              <XCircle className="w-3 h-3 mr-1" />
-              Failed
-            </Badge>
-          )}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {/* Step progress */}
-        <div className="space-y-1.5">
-          {PIPELINE_STEPS.map((step) => {
-            const status = getStepStatus(pipeline.currentStep || 'queued', step.key);
-            return (
-              <div key={step.key} className="flex items-center gap-2 text-sm">
-                {status === 'done' && <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />}
-                {status === 'active' && (
-                  <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" />
-                )}
-                {status === 'pending' && (
-                  <Circle className="w-4 h-4 text-muted-foreground/40 shrink-0" />
-                )}
-                {status === 'failed' && <XCircle className="w-4 h-4 text-destructive shrink-0" />}
-                <span
-                  className={
-                    status === 'active'
-                      ? 'text-primary font-medium'
-                      : status === 'done'
-                        ? 'text-muted-foreground'
-                        : 'text-muted-foreground/60'
-                  }
-                >
-                  {step.label}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Current progress message */}
-        {pipeline.stepProgress && pipeline.status === 'running' && (
-          <p className="text-xs text-muted-foreground italic">{pipeline.stepProgress}</p>
-        )}
-
-        {/* Failure reason */}
-        {pipeline.failureReason && (
-          <p className="text-xs text-destructive">{pipeline.failureReason}</p>
-        )}
-
-        {/* Credits */}
-        {pipeline.creditsRefunded && (
-          <p className="text-xs text-muted-foreground">Credits refunded due to failure.</p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-const RELATION_TYPES = [
-  { value: 'allied_with', label: 'Allied With' },
-  { value: 'enemy_of', label: 'Enemy Of' },
-  { value: 'member_of', label: 'Member Of' },
-  { value: 'located_in', label: 'Located In' },
-  { value: 'created_by', label: 'Created By' },
-  { value: 'owns', label: 'Owns' },
-  { value: 'related_to', label: 'Related To' },
-  { value: 'appears_in', label: 'Appears In' },
-  { value: 'rules', label: 'Rules' },
-  { value: 'uses', label: 'Uses' },
-] as const;
-
-const INVERSE_LABELS: Record<string, string> = {
-  allied_with: 'Allied With',
-  enemy_of: 'Enemy Of',
-  member_of: 'Has Member',
-  located_in: 'Contains',
-  created_by: 'Creator Of',
-  owns: 'Owned By',
-  related_to: 'Related To',
-  appears_in: 'Features',
-  rules: 'Ruled By',
-  uses: 'Used By',
-};
-
-/** Relationships card — shows all entity connections and allows adding new ones. */
-function RelationshipsCard({ entityId, isOwner }: { entityId: string; isOwner: boolean }) {
-  const queryClient = useQueryClient();
-  const [adding, setAdding] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTarget, setSelectedTarget] = useState<string | null>(null);
-  const [relationType, setRelationType] = useState('related_to');
-  const [relDescription, setRelDescription] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const { data: relData, isLoading: loadingRels } = useQuery({
-    queryKey: ['entity-relations', entityId],
-    queryFn: () => trpcClient.entities.relations.query({ entityId }),
-  });
-
-  const { data: searchResults } = useQuery({
-    queryKey: ['entity-search', searchQuery],
-    queryFn: () => trpcClient.entities.search.query({ query: searchQuery, limit: 10 }),
-    enabled: searchQuery.length >= 2,
-  });
-
-  const relations = relData?.relations ?? [];
-
-  const handleAdd = async () => {
-    if (!selectedTarget) return;
-    setSaving(true);
-    try {
-      await trpcClient.entities.createRelation.mutate({
-        sourceId: entityId,
-        targetId: selectedTarget,
-        type: relationType as any,
-        description: relDescription,
-      });
-      queryClient.invalidateQueries({ queryKey: ['entity-relations', entityId] });
-      setAdding(false);
-      setSearchQuery('');
-      setSelectedTarget(null);
-      setRelDescription('');
-      toast.success('Relationship added');
-    } catch (err: any) {
-      toast.error(err.message ?? 'Failed to add relationship');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDelete = async (relationId: string) => {
-    try {
-      await trpcClient.entities.deleteRelation.mutate({ relationId });
-      queryClient.invalidateQueries({ queryKey: ['entity-relations', entityId] });
-      toast.success('Relationship removed');
-    } catch (err: any) {
-      toast.error(err.message ?? 'Failed to remove relationship');
-    }
-  };
-
-  if (loadingRels) return null;
-
-  // Don't render if no relations and not owner
-  if (relations.length === 0 && !isOwner) return null;
-
-  return (
-    <ArticleSection
-      id="relationships"
-      title="Relationships"
-      count={relations.length}
-      action={
-        isOwner && !adding ? (
-          <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-            <Plus className="w-3 h-3 mr-1" />
-            Add
-          </Button>
-        ) : undefined
-      }
-    >
-      <div className="space-y-3">
-        {/* Add relationship form */}
-        {adding && (
-          <div className="space-y-3 p-3 rounded-lg border border-dashed">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search for an entity to link..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setSelectedTarget(null);
-                }}
-                className="pl-9"
-              />
-            </div>
-            {searchResults?.entities && searchResults.entities.length > 0 && !selectedTarget && (
-              <div className="max-h-32 overflow-y-auto space-y-1 rounded border p-1">
-                {searchResults.entities
-                  .filter((e: any) => e.id !== entityId)
-                  .map((e: any) => (
-                    <button
-                      key={e.id}
-                      onClick={() => {
-                        setSelectedTarget(e.id);
-                        setSearchQuery(e.name);
-                      }}
-                      className="w-full text-left px-2 py-1.5 text-sm hover:bg-muted rounded flex items-center gap-2"
-                    >
-                      {e.imageUrl ? (
-                        <SmartImage
-                          src={e.imageUrl}
-                          alt=""
-                          className="w-5 h-5 rounded-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-5 h-5 rounded-full bg-muted" />
-                      )}
-                      <span className="font-medium">{e.name}</span>
-                      <Badge variant="outline" className="text-[10px] ml-auto">
-                        {e.kind}
-                      </Badge>
-                    </button>
-                  ))}
-              </div>
-            )}
-            <div className="flex gap-2">
-              <Select value={relationType} onValueChange={setRelationType}>
-                <SelectTrigger className="w-40 h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {RELATION_TYPES.map((rt) => (
-                    <SelectItem key={rt.value} value={rt.value} className="text-xs">
-                      {rt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Input
-                placeholder="Description (optional)"
-                value={relDescription}
-                onChange={(e) => setRelDescription(e.target.value)}
-                className="h-8 text-xs flex-1"
-              />
-            </div>
-            <div className="flex gap-2 justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setAdding(false);
-                  setSearchQuery('');
-                  setSelectedTarget(null);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button size="sm" onClick={handleAdd} disabled={!selectedTarget || saving}>
-                {saving ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : null}
-                Add Relationship
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Existing relationships */}
-        {relations.length === 0 && !adding && (
-          <p className="text-sm text-muted-foreground">
-            No connections yet. Add relationships to build your universe's lore graph.
-          </p>
-        )}
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {relations.map((rel: any) => {
-            const isSource = rel.sourceId === entityId;
-            const otherName = isSource ? rel.targetName : rel.sourceName;
-            const otherId = isSource ? rel.targetId : rel.sourceId;
-            const otherKind = isSource ? rel.targetKind : rel.sourceKind;
-            const otherImage = isSource ? rel.targetImageUrl : rel.sourceImageUrl;
-            const label = isSource
-              ? (RELATION_TYPES.find((rt) => rt.value === rel.type)?.label ?? rel.type)
-              : (INVERSE_LABELS[rel.type] ?? rel.type);
-            const Icon = kindIcon(otherKind);
-
-            return (
-              <li
-                key={rel.id}
-                className="group relative flex items-center gap-3 rounded-lg border bg-card/40 p-2.5 transition-colors hover:border-primary/40"
-              >
-                <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">
-                  <Icon className="h-5 w-5 text-muted-foreground/40" />
-                  {otherImage && (
-                    <SmartImage
-                      src={otherImage}
-                      alt=""
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {label}
-                  </p>
-                  <Link
-                    to="/wiki/entity/$id"
-                    params={{ id: otherId }}
-                    className="block truncate font-medium after:absolute after:inset-0 hover:text-primary"
-                  >
-                    {otherName}
-                  </Link>
-                  {rel.description && (
-                    <p className="truncate text-xs text-muted-foreground">
-                      <UserText>{rel.description}</UserText>
-                    </p>
-                  )}
-                </div>
-                {isOwner && (
-                  <button
-                    onClick={() => handleDelete(rel.id)}
-                    className="relative z-10 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100"
-                    title="Remove relationship"
-                    aria-label={`Remove relationship with ${otherName}`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </ArticleSection>
-  );
-}
 
 /** Small linked tile used by the "Contains" and "Mentioned in" sections. */
 function EntityLinkTile({
@@ -679,14 +230,7 @@ function EntityPage() {
   const { id } = Route.useParams();
   const { universe: routeUniverse } = useSearch({ from: '/wiki/entity/$id' });
   const { address, isAuthenticated } = useWalletAuth();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { npcsEnabled } = useFeatureFlags();
-  const [generating, setGenerating] = useState(false);
-  const [showMusicPanel, setShowMusicPanel] = useState(false);
-  const [collaborativeMode, setCollaborativeMode] = useState(false);
-  const [launchingPipeline, setLaunchingPipeline] = useState(false);
-  const [pipelineId, setPipelineId] = useState<string | null>(null);
 
   const {
     data: entity,
@@ -698,23 +242,6 @@ function EntityPage() {
   });
 
   const { data: mediaAttachments = [] } = useMediaAttachments('entity', id);
-
-  // Check if this entity has an active/completed pipeline
-  const { data: pipelineHistory } = useQuery({
-    queryKey: ['character-pipeline-history', id],
-    queryFn: async () => {
-      const history = await trpcClient.characterPipeline.history.query({ limit: 5 });
-      return history.filter((p: any) => p.entityId === id);
-    },
-    enabled: !!entity && PIPELINE_ELIGIBLE_KINDS.includes(entity.kind),
-  });
-
-  // Auto-set pipelineId from history if we don't have one from this session
-  useEffect(() => {
-    if (!pipelineId && pipelineHistory?.length) {
-      setPipelineId((pipelineHistory[0] as any).id);
-    }
-  }, [pipelineHistory, pipelineId]);
 
   // Must be called before any conditional returns (Rules of Hooks)
   const { isAdmin: isUniverseManager } = useIsUniverseAdmin(
@@ -785,72 +312,6 @@ function EntityPage() {
     entity.kind === 'person' && isTalentProfile(entity.metadata as Record<string, unknown>);
   const scopeUniverse = entity.universeAddress || routeUniverse || undefined;
 
-  const handleGenerateBio = async () => {
-    setGenerating(true);
-    try {
-      const profile = await trpcClient.entities.generateProfile.mutate({
-        name: entity.name,
-        kind: entity.kind,
-        hint: entity.description || '',
-      });
-      // Update entity with generated profile
-      await trpcClient.entities.update.mutate({
-        entityId: id,
-        description: profile.description,
-        metadata: { ...(entity.metadata ?? {}), ...profile.metadata } as Record<
-          string,
-          string | number | boolean | null
-        >,
-      });
-      queryClient.invalidateQueries({ queryKey: ['entity', id] });
-      toast.success('AI bio generated and saved!');
-    } catch (err: any) {
-      toast.error(err.message ?? 'AI generation failed');
-    } finally {
-      setGenerating(false);
-    }
-  };
-
-  const handleLaunchPipeline = async () => {
-    if (!entity) return;
-    setLaunchingPipeline(true);
-    try {
-      const result = await trpcClient.characterPipeline.launch.mutate({
-        name: entity.name,
-        description: entity.description || `A ${entity.kind} character`,
-        kind: entity.kind as any,
-        universeAddress: entity.universeAddress || undefined,
-        metadata: (entity.metadata as Record<string, string>) || undefined,
-        characterStyle: 'realistic',
-        artStyle: 'realistic',
-      });
-      setPipelineId(result.pipelineId);
-      toast.success(`Character pipeline started! ${result.creditsCharged} credits charged.`);
-      // Refresh entity data as the pipeline will update imageUrl
-      queryClient.invalidateQueries({ queryKey: ['entity', id] });
-      queryClient.invalidateQueries({ queryKey: ['mediaAttachments', 'entity', id] });
-    } catch (err: any) {
-      // The 3D pipeline needs the caller's own Google + Meshy keys (see
-      // characterPipeline.launch's pre-flight check) — pop the "connect
-      // your key" modal and retry once instead of just toasting a dead end.
-      const provider = err?.data?.byokRequired ? err.data.provider : undefined;
-      if (provider) {
-        const saved = await requireProviderKey(provider, { reason: err.message });
-        if (saved) {
-          setLaunchingPipeline(false);
-          return handleLaunchPipeline();
-        }
-      } else {
-        toast.error(err.message ?? 'Failed to launch pipeline');
-      }
-    } finally {
-      setLaunchingPipeline(false);
-    }
-  };
-
-  const isPipelineEligible = entity && PIPELINE_ELIGIBLE_KINDS.includes(entity.kind);
-  const hasPipeline = !!pipelineId;
-
   const heroImage = safeUrl(entity.imageUrl);
   // Same model Entity3DStudio shows: prefer the web-optimised copy.
   const entityMeta = (entity.metadata ?? {}) as {
@@ -885,17 +346,7 @@ function EntityPage() {
       if (value) infoboxRows.push({ label, value: <UserText>{value}</UserText> });
     }
   }
-  if (isCreator) {
-    infoboxRows.push({
-      label: 'Universe',
-      value: (
-        <EntityUniverseField
-          entityId={entity.id}
-          universeAddress={entity.universeAddress ?? null}
-        />
-      ),
-    });
-  } else if (entity.universeAddress) {
+  if (entity.universeAddress) {
     infoboxRows.push({
       label: 'Universe',
       value: (
@@ -923,8 +374,6 @@ function EntityPage() {
     });
   }
   infoboxRows.push({ label: 'Created', value: formatEntityDate(entity.createdAt) });
-
-  const showManageMenu = isOwner;
 
   return (
     <div className="pb-bottom-nav md:pb-12">
@@ -970,67 +419,17 @@ function EntityPage() {
                 </Link>
               </Button>
             )}
-            {showManageMenu && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="bg-background/60 backdrop-blur">
-                    {generating || launchingPipeline ? (
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    ) : (
-                      <Settings2 className="w-4 h-4 mr-2" />
-                    )}
-                    Manage entry
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-56">
-                  <DropdownMenuItem onSelect={handleGenerateBio} disabled={generating}>
-                    <Sparkles className="w-4 h-4 mr-2" />
-                    {generating ? 'Generating bio…' : 'Generate bio with AI'}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setCollaborativeMode(true)}>
-                    <Users className="w-4 h-4 mr-2" />
-                    Edit collaboratively
-                  </DropdownMenuItem>
-                  {scopeUniverse && (
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        navigate({
-                          to: '/create/$kind',
-                          params: { kind: entity.kind },
-                          search: { universe: scopeUniverse },
-                        })
-                      }
-                    >
-                      <Plus className="w-4 h-4 mr-2" />
-                      Create another in this universe
-                    </DropdownMenuItem>
-                  )}
-                  {isPipelineEligible && !hasPipeline && (
-                    <DropdownMenuItem onSelect={handleLaunchPipeline} disabled={launchingPipeline}>
-                      <Wand2 className="w-4 h-4 mr-2" />
-                      {launchingPipeline ? 'Starting…' : 'Generate 3D character'}
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      navigate({
-                        to: '/sell/new',
-                        search: {
-                          assetRef: entity.id,
-                          universeId: entity.universeAddress ?? undefined,
-                          productType: entity.kind === 'person' ? 'CHARACTER_NFT' : 'ARTIFACT',
-                          title: entity.name,
-                          description: entity.description || undefined,
-                          thumbnailUrl: entity.imageUrl || undefined,
-                        },
-                      })
-                    }
-                  >
-                    <Tag className="w-4 h-4 mr-2" />
-                    List for sale
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+            {isOwner && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="bg-background/60 backdrop-blur"
+              >
+                <Link to="/studio/entry/$id" params={{ id: entity.id }}>
+                  <Pencil className="mr-2 h-4 w-4" /> Edit entry
+                </Link>
+              </Button>
             )}
           </>
         }
@@ -1039,77 +438,47 @@ function EntityPage() {
       <div className="container mx-auto grid max-w-6xl gap-10 px-4 py-8 md:py-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
         {/* Article body */}
         <article className="min-w-0 space-y-12">
-          {collaborativeMode ? (
-            <CollaborativeEntityEditor
-              entityId={id}
-              initialEntity={entity as any}
-              currentUserId={address || ''}
-              currentAddress={address}
-              onClose={() => setCollaborativeMode(false)}
-            />
+          {entity.description ? (
+            <div className="max-w-[70ch] whitespace-pre-line break-words text-[17px] leading-8 text-foreground/85 first-letter:float-left first-letter:mr-2 first-letter:mt-1 first-letter:font-lore first-letter:text-[3.6rem] first-letter:font-semibold first-letter:leading-[0.8] first-letter:text-primary">
+              <UserText>{entity.description}</UserText>
+            </div>
           ) : (
-            <>
-              {entity.description ? (
-                <div className="max-w-[70ch] whitespace-pre-line break-words text-[17px] leading-8 text-foreground/85 first-letter:float-left first-letter:mr-2 first-letter:mt-1 first-letter:font-lore first-letter:text-[3.6rem] first-letter:font-semibold first-letter:leading-[0.8] first-letter:text-primary">
-                  <UserText>{entity.description}</UserText>
-                </div>
-              ) : (
-                <div className="rounded-xl border border-dashed px-5 py-8 text-center">
-                  <p className="font-lore text-lg">
-                    Nothing has been written about {entity.name} yet.
-                  </p>
-                  {isOwner && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="mt-4"
-                      onClick={handleGenerateBio}
-                      disabled={generating}
-                    >
-                      {generating ? (
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      ) : (
-                        <Sparkles className="w-4 h-4 mr-2" />
-                      )}
-                      {generating ? 'Generating...' : 'Draft it with AI'}
-                    </Button>
-                  )}
-                </div>
-              )}
-
-              {entity.kind === 'person' && isTalent && (
-                <TalentKitCard
-                  name={entity.name}
-                  metadata={(entity.metadata ?? {}) as Record<string, unknown>}
-                />
-              )}
-
-              {entity.kind === 'person' && (
-                <CharacterProfileCard
-                  entityId={id}
-                  metadata={(entity.metadata ?? {}) as Record<string, unknown>}
-                  isOwner={isOwner}
-                  hiddenExtraLabels={isTalent ? TALENT_EXTRA_LABELS : undefined}
-                  labelOverrides={isTalent ? { ancestry: 'Heritage' } : undefined}
-                />
-              )}
-
-              {metadataSections.map(([key, value]) => (
-                <ArticleSection key={key} id={`field-${key}`} title={METADATA_LABELS[key] ?? key}>
-                  <div className="max-w-[70ch] whitespace-pre-line break-words leading-7 text-foreground/85">
-                    <UserText>{value}</UserText>
-                  </div>
-                </ArticleSection>
-              ))}
-            </>
+            <div className="rounded-xl border border-dashed px-5 py-8 text-center">
+              <p className="font-lore text-lg">Nothing has been written about {entity.name} yet.</p>
+            </div>
           )}
+
+          {entity.kind === 'person' && isTalent && (
+            <TalentKitCard
+              name={entity.name}
+              metadata={(entity.metadata ?? {}) as Record<string, unknown>}
+            />
+          )}
+
+          {entity.kind === 'person' && (
+            <CharacterProfileCard
+              entityId={id}
+              metadata={(entity.metadata ?? {}) as Record<string, unknown>}
+              isOwner={false}
+              hiddenExtraLabels={isTalent ? TALENT_EXTRA_LABELS : undefined}
+              labelOverrides={isTalent ? { ancestry: 'Heritage' } : undefined}
+            />
+          )}
+
+          {metadataSections.map(([key, value]) => (
+            <ArticleSection key={key} id={`field-${key}`} title={METADATA_LABELS[key] ?? key}>
+              <div className="max-w-[70ch] whitespace-pre-line break-words leading-7 text-foreground/85">
+                <UserText>{value}</UserText>
+              </div>
+            </ArticleSection>
+          ))}
 
           {isTalent && entity.universeAddress && (
             <SimilarCreators entityId={id} universeAddress={entity.universeAddress} />
           )}
 
           {/* Relationships */}
-          <RelationshipsCard entityId={id} isOwner={isOwner} />
+          <RelationshipsCard entityId={id} isOwner={false} />
 
           {/* Child entities */}
           <ChildEntities entityId={id} universe={scopeUniverse} />
@@ -1117,78 +486,24 @@ function EntityPage() {
           {/* Backlinks */}
           <MentionedIn entityId={id} universe={scopeUniverse} />
 
-          {/* 3D model, puppet, environment — Tripo world-building */}
-          <Entity3DStudio entity={entity} isOwner={isOwner} />
+          {/* 3D model, turnaround, environment */}
+          <Entity3DStudio entity={entity} isOwner={false} />
 
-          {(mediaAttachments.length > 0 || isOwner) && (
-            <ArticleSection
-              id="media"
-              title="Media & assets"
-              count={mediaAttachments.length}
-              action={
-                isOwner ? (
-                  <div className="flex items-center gap-3">
-                    <button
-                      className="text-xs font-normal text-primary hover:underline flex items-center gap-1"
-                      onClick={() => setShowMusicPanel((v) => !v)}
-                    >
-                      <Music className="h-3 w-3" />
-                      {showMusicPanel ? 'Hide music gen' : 'Generate music'}
-                    </button>
-                    <Link
-                      to="/upload"
-                      search={{}}
-                      className="text-xs font-normal text-primary hover:underline flex items-center gap-1"
-                    >
-                      <Upload className="h-3 w-3" />
-                      Upload &amp; attach
-                    </Link>
-                  </div>
-                ) : undefined
-              }
-            >
-              <div className="space-y-4">
-                {showMusicPanel && isOwner && (
-                  <MusicGenerationPanel
-                    entityId={id}
-                    universeId={entity.universeAddress || undefined}
-                    entityName={entity.name}
-                    entityKind={entity.kind}
-                    onGenerated={() => {
-                      queryClient.invalidateQueries({
-                        queryKey: ['mediaAttachments', 'entity', id],
-                      });
-                    }}
-                  />
-                )}
-                <MediaGallery targetType="entity" targetId={id} isOwner={isOwner} />
-                {mediaAttachments.length === 0 && !showMusicPanel && (
-                  <p className="text-sm text-muted-foreground">
-                    No media attached yet.{' '}
-                    <Link to="/upload" search={{}} className="text-primary hover:underline">
-                      Upload a file
-                    </Link>{' '}
-                    to attach artwork, 3D models, textures, animations, rigs, video, music, sound
-                    effects, or design files. Generate 3D models and they'll auto-attach here.
-                  </p>
-                )}
-              </div>
+          {mediaAttachments.length > 0 && (
+            <ArticleSection id="media" title="Media & assets" count={mediaAttachments.length}>
+              <MediaGallery targetType="entity" targetId={id} />
             </ArticleSection>
           )}
 
-          {/* Production tools — each card hides itself when it has nothing to show */}
+          {/* Voices, chat and references — each card hides itself when it has nothing to show */}
           <div className="space-y-4 empty:hidden">
-            {/* Character pipeline status */}
-            {hasPipeline && <PipelineStatus pipelineId={pipelineId!} />}
-
-            {/* Voice profile — design & preview character voices */}
             <VoiceProfileCard
               entityId={id}
               entityName={entity.name}
               entityKind={entity.kind}
               entityDescription={entity.description || ''}
               universeId={entity.universeAddress || null}
-              isOwner={isOwner}
+              isOwner={false}
             />
 
             <CharacterVoiceTools
@@ -1196,12 +511,11 @@ function EntityPage() {
               entityName={entity.name}
               entityKind={entity.kind}
               universeId={entity.universeAddress || null}
-              isOwner={isOwner}
+              isOwner={false}
               signedIn={isAuthenticated}
             />
 
-            {/* Reference bundle — character identity lock + multi-reference editing */}
-            <ReferenceBundleEditor entityId={id} isOwner={isOwner} />
+            <ReferenceBundleEditor entityId={id} isOwner={false} />
           </div>
         </article>
         {/* Infobox — below the article on mobile, pinned beside it on desktop */}
@@ -1275,6 +589,7 @@ function EntityPage() {
             <CanonStylePackToggle
               stylePackEntityId={entity.id}
               universeAddress={entity.universeAddress}
+              readOnly
             />
           )}
         </aside>

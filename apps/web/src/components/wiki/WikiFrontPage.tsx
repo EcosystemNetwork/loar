@@ -12,12 +12,10 @@ import {
   ImageIcon,
   Map as MapIcon,
   Network,
-  Plus,
   Sparkles,
 } from 'lucide-react';
 import { trpcClient } from '@/utils/trpc';
 import { useFeaturedConfig } from '@/hooks/useFeaturedConfig';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SmartImage } from '@/components/SmartImage';
 import { cn } from '@/lib/utils';
@@ -92,15 +90,8 @@ export function WikiFrontPage({
       <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
         <h2 className="font-lore text-2xl">This archive is still blank</h2>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          No characters, places or lore have been written down yet. Start the canon and it will
-          appear here.
+          No characters, places or lore have been written down yet.
         </p>
-        <Button asChild className="mt-6">
-          <Link to="/create" search={universeAddress ? { universe: universeAddress } : undefined}>
-            <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
-            Write the first entry
-          </Link>
-        </Button>
       </div>
     );
   }

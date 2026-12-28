@@ -119,6 +119,7 @@ import { Route as UniverseIdGalleryRouteImport } from './routes/universe/$id/gal
 import { Route as UniverseIdApiRouteImport } from './routes/universe/$id/api'
 import { Route as UniverseAddressPollsRouteImport } from './routes/universe.$address.polls'
 import { Route as UniverseAddressPhysicsRouteImport } from './routes/universe.$address.physics'
+import { Route as StudioEntryIdRouteImport } from './routes/studio.entry.$id'
 import { Route as StudioEditAssetIdRouteImport } from './routes/studio.edit.$assetId'
 import { Route as MarketplacePersonaPersonaIdRouteImport } from './routes/marketplace.persona.$personaId'
 import { Route as LabZaiDiagnosticRouteImport } from './routes/lab.zai.diagnostic'
@@ -679,6 +680,11 @@ const UniverseAddressPhysicsRoute = UniverseAddressPhysicsRouteImport.update({
   path: '/universe/$address/physics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StudioEntryIdRoute = StudioEntryIdRouteImport.update({
+  id: '/studio/entry/$id',
+  path: '/studio/entry/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StudioEditAssetIdRoute = StudioEditAssetIdRouteImport.update({
   id: '/studio/edit/$assetId',
   path: '/studio/edit/$assetId',
@@ -830,6 +836,7 @@ export interface FileRoutesByFullPath {
   '/lab/zai/diagnostic': typeof LabZaiDiagnosticRoute
   '/marketplace/persona/$personaId': typeof MarketplacePersonaPersonaIdRoute
   '/studio/edit/$assetId': typeof StudioEditAssetIdRoute
+  '/studio/entry/$id': typeof StudioEntryIdRoute
   '/universe/$address/physics': typeof UniverseAddressPhysicsRoute
   '/universe/$address/polls': typeof UniverseAddressPollsRoute
   '/universe/$id/api': typeof UniverseIdApiRoute
@@ -951,6 +958,7 @@ export interface FileRoutesByTo {
   '/lab/zai/diagnostic': typeof LabZaiDiagnosticRoute
   '/marketplace/persona/$personaId': typeof MarketplacePersonaPersonaIdRoute
   '/studio/edit/$assetId': typeof StudioEditAssetIdRoute
+  '/studio/entry/$id': typeof StudioEntryIdRoute
   '/universe/$address/physics': typeof UniverseAddressPhysicsRoute
   '/universe/$address/polls': typeof UniverseAddressPollsRoute
   '/universe/$id/api': typeof UniverseIdApiRoute
@@ -1073,6 +1081,7 @@ export interface FileRoutesById {
   '/lab/zai/diagnostic': typeof LabZaiDiagnosticRoute
   '/marketplace/persona/$personaId': typeof MarketplacePersonaPersonaIdRoute
   '/studio/edit/$assetId': typeof StudioEditAssetIdRoute
+  '/studio/entry/$id': typeof StudioEntryIdRoute
   '/universe/$address/physics': typeof UniverseAddressPhysicsRoute
   '/universe/$address/polls': typeof UniverseAddressPollsRoute
   '/universe/$id/api': typeof UniverseIdApiRoute
@@ -1196,6 +1205,7 @@ export interface FileRouteTypes {
     | '/lab/zai/diagnostic'
     | '/marketplace/persona/$personaId'
     | '/studio/edit/$assetId'
+    | '/studio/entry/$id'
     | '/universe/$address/physics'
     | '/universe/$address/polls'
     | '/universe/$id/api'
@@ -1317,6 +1327,7 @@ export interface FileRouteTypes {
     | '/lab/zai/diagnostic'
     | '/marketplace/persona/$personaId'
     | '/studio/edit/$assetId'
+    | '/studio/entry/$id'
     | '/universe/$address/physics'
     | '/universe/$address/polls'
     | '/universe/$id/api'
@@ -1438,6 +1449,7 @@ export interface FileRouteTypes {
     | '/lab/zai/diagnostic'
     | '/marketplace/persona/$personaId'
     | '/studio/edit/$assetId'
+    | '/studio/entry/$id'
     | '/universe/$address/physics'
     | '/universe/$address/polls'
     | '/universe/$id/api'
@@ -1560,6 +1572,7 @@ export interface RootRouteChildren {
   LabZaiDiagnosticRoute: typeof LabZaiDiagnosticRoute
   MarketplacePersonaPersonaIdRoute: typeof MarketplacePersonaPersonaIdRoute
   StudioEditAssetIdRoute: typeof StudioEditAssetIdRoute
+  StudioEntryIdRoute: typeof StudioEntryIdRoute
   UniverseAddressPhysicsRoute: typeof UniverseAddressPhysicsRoute
   UniverseAddressPollsRoute: typeof UniverseAddressPollsRoute
   WikiCharacterIdRoute: typeof WikiCharacterIdRoute
@@ -2342,6 +2355,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UniverseAddressPhysicsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/studio/entry/$id': {
+      id: '/studio/entry/$id'
+      path: '/studio/entry/$id'
+      fullPath: '/studio/entry/$id'
+      preLoaderRoute: typeof StudioEntryIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/studio/edit/$assetId': {
       id: '/studio/edit/$assetId'
       path: '/studio/edit/$assetId'
@@ -2540,6 +2560,7 @@ const rootRouteChildren: RootRouteChildren = {
   LabZaiDiagnosticRoute: LabZaiDiagnosticRoute,
   MarketplacePersonaPersonaIdRoute: MarketplacePersonaPersonaIdRoute,
   StudioEditAssetIdRoute: StudioEditAssetIdRoute,
+  StudioEntryIdRoute: StudioEntryIdRoute,
   UniverseAddressPhysicsRoute: UniverseAddressPhysicsRoute,
   UniverseAddressPollsRoute: UniverseAddressPollsRoute,
   WikiCharacterIdRoute: WikiCharacterIdRoute,

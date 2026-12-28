@@ -492,7 +492,8 @@ The main pages. The full list is in [`apps/web/src/routes`](apps/web/src/routes)
 | ------------------------- | ------------------------------------------------------------------------ |
 | `/wiki`                   | Worldbuilding encyclopedia (tabbed by entity kind)                       |
 | `/wiki/$kind`             | Entity list filtered by kind (person, place, etc.)                       |
-| `/wiki/entity/$id`        | Entity detail page                                                       |
+| `/wiki/entity/$id`        | Entity detail page (read-only)                                           |
+| `/studio/entry/$id`       | Edit and build an entry (owner)                                          |
 | `/wiki/character/$id`     | Character detail page                                                    |
 | `/my-works`               | View created content                                                     |
 | `/upload`                 | Upload media files                                                       |

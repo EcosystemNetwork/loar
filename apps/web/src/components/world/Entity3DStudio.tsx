@@ -1,9 +1,9 @@
 /**
- * Entity3DStudio — the wiki entity page's 3D card.
+ * Entity3DStudio — an entry's 3D card, on its wiki page and in the entry studio.
  *
- * Everyone sees what the entity already has in 3D (model + AR, puppet
- * turnaround + motion clips, place environment). Managers get the Tripo
- * actions that build it: generate, puppet, rig, add animations, export —
+ * The wiki shows what the entity already has in 3D (model + AR, puppet
+ * turnaround + motion clips, place environment). With `isOwner` (the entry
+ * studio, /studio/entry/$id) it adds the Tripo actions that build it: generate, puppet, rig, add animations, export —
  * plus, while world-building is enabled (lib/features.ts), parts kit,
  * restyle, stylize and environments. The Character Studio
  * (/studio/characters) runs the same character actions in a full-page
@@ -284,11 +284,13 @@ export function Entity3DStudio({ entity, isOwner }: { entity: EntityLike; isOwne
               <MapIcon className="h-4 w-4" />
               Explorable environment ready
             </div>
-            <Button asChild size="sm" variant="outline">
-              <Link to="/universe/$id/world" params={{ id: entity.universeAddress }}>
-                Build a set here
-              </Link>
-            </Button>
+            {isOwner && (
+              <Button asChild size="sm" variant="outline">
+                <Link to="/universe/$id/world" params={{ id: entity.universeAddress }}>
+                  Build a set here
+                </Link>
+              </Button>
+            )}
           </div>
         )}
 
