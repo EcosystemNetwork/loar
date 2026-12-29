@@ -15,7 +15,7 @@ export const Route = createFileRoute('/settings/recovery')({
 
 function RecoveryPage() {
   return (
-    <div className="container max-w-xl py-8 space-y-6">
+    <div className="container mx-auto max-w-xl px-4 py-8 space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Account recovery</h1>
         <p className="text-sm text-muted-foreground mt-1">

@@ -73,7 +73,7 @@ export function RecoveryEmailPanel() {
   const current = recovery.data.recoveryEmail;
   return (
     <Card>
-      <CardContent className="space-y-5 pt-6">
+      <CardContent className="space-y-5">
         {current ? (
           <p className="text-sm">
             Reset codes go to <span className="font-medium break-all">{current}</span>.
