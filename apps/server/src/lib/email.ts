@@ -57,11 +57,11 @@ async function sendViaResend(args: SendArgs): Promise<void> {
   }
 }
 
-/** Send a 6-digit code for signing in, or for resetting a phone account's password. */
+/** Send a 6-digit code: signing in, resetting a password, or confirming a recovery email. */
 export async function sendOtpEmail(
   to: string,
   code: string,
-  purpose: 'sign-in' | 'password reset' = 'sign-in'
+  purpose: 'sign-in' | 'password reset' | 'recovery email' = 'sign-in'
 ): Promise<void> {
   const subject = `Your LOAR ${purpose} code: ${code}`;
   const text = [

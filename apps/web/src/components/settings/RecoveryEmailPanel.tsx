@@ -1,4 +1,4 @@
-/** Shows a phone account's recovery email, and adds or changes it. */
+/** Shows a phone account's recovery email, and adds or changes it after a code sent there. */
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -7,7 +7,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { fetchPhoneRecovery, savePhoneRecovery, useWalletAuth } from '@/lib/wallet-auth';
+import {
+  fetchPhoneRecovery,
+  requestRecoveryCode,
+  savePhoneRecovery,
+  useWalletAuth,
+} from '@/lib/wallet-auth';
 
 export function RecoveryEmailPanel() {
   const { address } = useWalletAuth();
@@ -16,13 +21,26 @@ export function RecoveryEmailPanel() {
   const recovery = useQuery({ queryKey, queryFn: fetchPhoneRecovery, enabled: !!address });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
 
+  const send = useMutation({
+    mutationFn: async () => {
+      const result = await requestRecoveryCode(email);
+      if (result.throttled) {
+        throw new Error('Too many codes requested for this email. Try again in a few minutes.');
+      }
+      return result;
+    },
+    onSuccess: (result) => setCode(result._devOtp ?? ''),
+  });
   const save = useMutation({
-    mutationFn: () => savePhoneRecovery(email, password),
+    mutationFn: () => savePhoneRecovery(email, password, code),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKey, data);
       setEmail('');
       setPassword('');
+      setCode('');
+      send.reset();
       toast.success('Recovery email saved');
     },
   });
@@ -49,6 +67,9 @@ export function RecoveryEmailPanel() {
     );
   }
 
+  const codeSent = send.isSuccess;
+  const busy = send.isPending || save.isPending;
+  const error = send.error ?? save.error;
   const current = recovery.data.recoveryEmail;
   return (
     <Card>
@@ -67,7 +88,8 @@ export function RecoveryEmailPanel() {
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate();
+            if (codeSent) save.mutate();
+            else send.mutate();
           }}
         >
           <div className="space-y-2">
@@ -80,6 +102,7 @@ export function RecoveryEmailPanel() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              readOnly={codeSent}
               required
             />
           </div>
@@ -95,15 +118,46 @@ export function RecoveryEmailPanel() {
               required
             />
           </div>
-          {save.error && (
+          {codeSent && (
+            <div className="space-y-2">
+              <Label htmlFor="recovery-code">6-digit code we sent to that address</Label>
+              <Input
+                id="recovery-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                required
+              />
+            </div>
+          )}
+          {error && (
             <p role="alert" className="text-sm text-red-400">
-              {save.error.message}
+              {error.message}
             </p>
           )}
-          <Button type="submit" disabled={save.isPending || !email || !password}>
-            {save.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-            {current ? 'Change recovery email' : 'Add recovery email'}
+          <Button
+            type="submit"
+            disabled={busy || !email || !password || (codeSent && code.length < 6)}
+          >
+            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {codeSent ? 'Save recovery email' : 'Email me a code'}
           </Button>
+          {codeSent && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                send.reset();
+                save.reset();
+                setCode('');
+              }}
+            >
+              Change email
+            </Button>
+          )}
         </form>
       </CardContent>
     </Card>

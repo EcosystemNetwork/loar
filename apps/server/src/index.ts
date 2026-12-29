@@ -179,6 +179,10 @@ app.use(
   '/auth/phone/recovery',
   rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-phone-recovery' })
 );
+app.use(
+  '/auth/phone/recovery/start',
+  rateLimiter({ windowMs: 60_000, max: 10, name: 'auth-phone-recovery-start' })
+);
 app.use('/auth/phone/login', rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-phone-login' }));
 app.use(
   '/auth/phone/reset/*',

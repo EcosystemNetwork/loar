@@ -22,7 +22,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../../src/components/ui/Button';
 import { useAuth } from '../../src/contexts/AuthContext';
-import { getSignInMethods } from '../../src/lib/auth-client';
+import { getSignInMethods, requestRecoveryCode } from '../../src/lib/auth-client';
 
 // expo-auth-session uses expo-web-browser under the hood; this call
 // dismisses any lingering auth popup when the app resumes.
@@ -105,11 +105,19 @@ export default function LoginScreen() {
     signInWithGoogle(idToken).catch(() => undefined);
   }, [googleResponse, signInWithGoogle]);
 
+  const isEmail = channel === 'email';
+
   const handleSendOTP = async () => {
     setLocalError(null);
     setIsSending(true);
     try {
-      const result = await requestCode(contact);
+      const result = isEmail
+        ? await requestCode(contact)
+        : await requestRecoveryCode(recoveryEmail);
+      if (result.throttled) {
+        setLocalError('Too many codes requested for this email. Try again in a few minutes.');
+        return;
+      }
       setStep('otp');
       if (result._devOtp) {
         // Dev mode: pre-fill so the flow is one-tap in local testing.
@@ -125,17 +133,19 @@ export default function LoginScreen() {
   const handleVerifyOTP = async () => {
     setLocalError(null);
     try {
-      await signInWithCode(contact, code);
+      if (isEmail) await signInWithCode(contact, code);
+      else await signUpWithPhone(contact, password, recoveryEmail, code);
     } catch {
       // Error is surfaced through AuthContext.error
     }
   };
 
   const handlePhone = async () => {
+    // A new account confirms its recovery email with a code first.
+    if (isNewAccount) return handleSendOTP();
     setLocalError(null);
     try {
-      if (isNewAccount) await signUpWithPhone(contact, password, recoveryEmail);
-      else await signInWithPhone(contact, password);
+      await signInWithPhone(contact, password);
     } catch {
       // Error is surfaced through AuthContext.error
     }
@@ -151,7 +161,6 @@ export default function LoginScreen() {
   };
 
   const loading = isSending || isAuthenticating;
-  const isEmail = channel === 'email';
   const canContinue = isEmail
     ? contact.includes('@') && contact.length <= 255
     : contact.replace(/\D/g, '').length >= 8 &&
@@ -246,8 +255,8 @@ export default function LoginScreen() {
                         className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-text-primary text-base"
                       />
                       <Text className="text-text-tertiary text-xs">
-                        We send a code here if you forget your password. Check the spelling: it is
-                        the only way back into your account.
+                        We send a code here now to check it works, and again if you ever forget your
+                        password.
                       </Text>
                     </>
                   ) : null}
@@ -258,7 +267,7 @@ export default function LoginScreen() {
                     fullWidth
                     size="lg"
                   >
-                    {isEmail ? 'Continue with Email' : isNewAccount ? 'Create account' : 'Sign in'}
+                    {isEmail ? 'Continue with Email' : isNewAccount ? 'Continue' : 'Sign in'}
                   </Button>
                   {!isEmail ? (
                     <>
@@ -318,7 +327,9 @@ export default function LoginScreen() {
                 <>
                   <Text className="text-text-secondary text-sm">
                     Enter the 6-digit code we sent to{'\n'}
-                    <Text className="text-text-primary font-semibold">{contact}</Text>
+                    <Text className="text-text-primary font-semibold">
+                      {isEmail ? contact : recoveryEmail}
+                    </Text>
                   </Text>
                   <TextInput
                     value={code}
@@ -340,7 +351,7 @@ export default function LoginScreen() {
                     fullWidth
                     size="lg"
                   >
-                    Verify & Sign In
+                    {isEmail ? 'Verify & Sign In' : 'Create account'}
                   </Button>
                   <Button
                     onPress={() => {

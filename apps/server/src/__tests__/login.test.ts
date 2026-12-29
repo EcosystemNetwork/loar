@@ -303,8 +303,12 @@ describe('phone and password', () => {
   const phone = '+15550100000';
   const password = 'correct horse';
   const recoveryEmail = 'me@example.com';
-  const signUp = (extra = {}) =>
-    post('/phone/signup', { phone, password, recoveryEmail, ...extra });
+  const confirm = async (email: unknown) =>
+    (await post('/phone/recovery/start', { recoveryEmail: email })).body._devOtp;
+  const signUp = async (extra: Record<string, unknown> = {}) => {
+    const body = { phone, password, recoveryEmail, ...extra };
+    return post('/phone/signup', { code: await confirm(body.recoveryEmail), ...body });
+  };
 
   it('opens an account and signs back in, however the number is written', async () => {
     const { userAccountDocs } = installStore();
@@ -373,6 +377,17 @@ describe('phone and password', () => {
     expect(normalizePhone('5550100000')).toBeNull();
   });
 
+  it('needs the code sent to that recovery email', async () => {
+    const { userAccountDocs } = installStore();
+    const other = await confirm('other@example.com');
+    const signInCode = (await post('/email/start', { email: recoveryEmail })).body._devOtp;
+    await confirm(recoveryEmail);
+    expect((await signUp({ code: '' })).status).toBe(400);
+    expect((await signUp({ code: other })).status).toBe(401);
+    expect((await signUp({ code: signInCode })).status).toBe(401);
+    expect(userAccountDocs.size).toBe(0);
+  });
+
   it('resets the password with a code to the recovery email', async () => {
     installStore();
     const { body } = await signUp({ recoveryEmail: 'me@example.com' });
@@ -418,8 +433,11 @@ describe('phone and password', () => {
     const cookieOf = (res: { headers: Headers }) => ({
       cookie: res.headers.get('set-cookie')!.split(';')[0]!,
     });
-    const change = (headers: Record<string, string>, extra = {}) =>
-      post('/phone/recovery', { recoveryEmail: 'new@example.com', password, ...extra }, headers);
+    const change = async (headers: Record<string, string>, extra: Record<string, unknown> = {}) => {
+      const body = { recoveryEmail: 'new@example.com', password, ...extra };
+      const code = (await confirm(body.recoveryEmail)) ?? 'xxxxxx';
+      return post('/phone/recovery', { code, ...body }, headers);
+    };
 
     it('lets an older account add one, then reset with it', async () => {
       const { userAccountDocs } = installStore();
@@ -448,6 +466,9 @@ describe('phone and password', () => {
       expect((await change({ ...cookie, 'x-api-key': 'loar_x_y' })).status).toBe(401);
       expect((await change(cookie, { password: 'wrong horse' })).status).toBe(403);
       expect((await change(cookie, { recoveryEmail: 'nope' })).status).toBe(400);
+      expect((await change(cookie, { recoveryEmail: 'b@example.com', code: 'x' })).status).toBe(
+        400
+      );
       expect(userAccountDocs.get(`phone:${phone}`).recoveryEmail).toBe(recoveryEmail);
     });
 

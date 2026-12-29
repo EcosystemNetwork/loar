@@ -181,7 +181,7 @@ sequenceDiagram
 
 An account ID is `0x` followed by 40 hex characters. It is a random identifier, not a wallet; the format is kept because accounts and universes made before the web2 move already use it. `GET /auth/methods` says which sign-in methods the server offers. An email and a phone number open separate accounts.
 
-Phone numbers are not verified: LOAR sends no texts, so a number is only a login name. That is why phone accounts get no welcome credits. Passwords are hashed with scrypt, and guesses are capped per number. A forgotten password can only be reset through the recovery email. New accounts must give one at sign-up; anyone signed in can add or change theirs at `/settings/recovery` with their password.
+Phone numbers are not verified: LOAR sends no texts, so a number is only a login name. That is why phone accounts get no welcome credits. Passwords are hashed with scrypt, and guesses are capped per number. A forgotten password can only be reset through the recovery email. New accounts must give one at sign-up and confirm it with a code; anyone signed in can add or change theirs at `/settings/recovery` with their password and a code.
 
 Some names still say "siwe" (`SIWE_JWT_SECRET`, the `siwe-session` cookie). They only name the session now; renaming them would sign everyone out.
 

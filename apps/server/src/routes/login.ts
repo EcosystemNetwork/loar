@@ -7,6 +7,7 @@
  * POST /auth/phone/signup   Open an account with a phone number and password
  * POST /auth/phone/login    Phone number and password, opens a session
  * POST /auth/phone/reset/*  Reset the password with a code to the recovery email
+ * POST /auth/phone/recovery/start  Email a code that confirms a recovery email
  * GET  /auth/phone/recovery Signed in: the account's recovery email
  * POST /auth/phone/recovery Signed in: change it, after checking the password
  * POST /auth/google         Google ID token, opens a session
@@ -445,8 +446,16 @@ loginRoutes.post('/email/verify', verifyEmail);
 
 const BAD_PHONE = 'Enter your phone number with its country code, like +1 555 010 0000';
 const BAD_RECOVERY_EMAIL = 'Enter a valid recovery email. It is the only way to reset a password';
+const NO_CODE = 'Enter the code we sent to your recovery email. No code? Sign up at loar.fun/login';
+const BAD_CODE = 'Invalid or expired verification code';
 const BAD_LOGIN = 'Wrong phone number or password';
 const TOO_MANY = 'Too many tries for this number. Wait 15 minutes and try again';
+
+/**
+ * Code key for confirming a recovery email. The space keeps it apart from
+ * sign-in codes: parseEmail never lets one through.
+ */
+const recoveryKey = (email: string): string => `recovery ${email}`;
 
 /** The password exactly as typed: spaces count. */
 const rawText = (value: unknown): string => (typeof value === 'string' ? value : '');
@@ -460,10 +469,23 @@ loginRoutes.post('/phone/signup', async (c) => {
   if (problem) return c.json({ error: problem }, 400);
   const recoveryEmail = parseEmail(body.recoveryEmail);
   if (!recoveryEmail) return c.json({ error: BAD_RECOVERY_EMAIL }, 400);
+  const code = text(body.code);
+  if (!code) return c.json({ error: NO_CODE }, 400);
 
   try {
-    const passwordHash = await hashPassword(password);
-    const account = await createPhoneAccount({ phone, passwordHash, recoveryEmail });
+    // Checked first so a taken number does not use up the code.
+    const taken = !!(await findPhoneAccount(phone));
+    if (!taken && !(await verifyOTP(recoveryKey(recoveryEmail), code))) {
+      recordAuthEvent('phone_signup', 'failure');
+      return c.json({ error: BAD_CODE }, 401);
+    }
+    const account = taken
+      ? null
+      : await createPhoneAccount({
+          phone,
+          passwordHash: await hashPassword(password),
+          recoveryEmail,
+        });
     if (!account) {
       recordAuthEvent('phone_signup', 'failure');
       return c.json({ error: 'That number already has an account. Sign in instead' }, 409);
@@ -588,6 +610,28 @@ loginRoutes.get('/phone/recovery', async (c) => {
   }
 });
 
+/** Email a code to an address before it becomes a recovery email, so a typo is caught. */
+loginRoutes.post('/phone/recovery/start', async (c) => {
+  const email = parseEmail((await readJson(c)).recoveryEmail);
+  if (!email) return c.json({ error: BAD_RECOVERY_EMAIL }, 400);
+  if (IS_PRODUCTION && !isEmailConfigured()) {
+    console.error('[auth] RESEND_API_KEY not set; cannot confirm recovery emails');
+    return c.json({ error: 'We can’t send emails right now. Try again later' }, 503);
+  }
+  try {
+    const code = generateOTP();
+    if (!(await issueOTPAtomically(recoveryKey(email), code))) {
+      return c.json({ ok: true, throttled: true });
+    }
+    if (IS_DEV_OR_TEST) return c.json({ ok: true, _devOtp: code });
+    await sendOtpEmail(email, code, 'recovery email');
+    return c.json({ ok: true });
+  } catch (err) {
+    console.error('[auth] sending the recovery email code failed:', err);
+    return c.json({ error: 'Could not send the code' }, 502);
+  }
+});
+
 /**
  * Add or change the recovery email. Asks for the password, so someone who
  * finds a signed-in browser cannot take the account over. A wrong password is
@@ -600,6 +644,8 @@ loginRoutes.post('/phone/recovery', async (c) => {
     if (!id) return c.json({ error: 'Sign in first' }, 401);
     const recoveryEmail = parseEmail(body.recoveryEmail);
     if (!recoveryEmail) return c.json({ error: BAD_RECOVERY_EMAIL }, 400);
+    const code = text(body.code);
+    if (!code) return c.json({ error: NO_CODE }, 400);
     const account = await findPhoneAccountById(id);
     if (!account?.phone) {
       return c.json({ error: 'Only phone accounts have a recovery email' }, 400);
@@ -613,6 +659,10 @@ loginRoutes.post('/phone/recovery', async (c) => {
       return c.json({ error: 'Wrong password' }, 403);
     }
     await clearPasswordAttempts(account.phone);
+    // 400, not 401: the session is fine.
+    if (!(await verifyOTP(recoveryKey(recoveryEmail), code))) {
+      return c.json({ error: BAD_CODE }, 400);
+    }
     await setRecoveryEmail(account.phone, recoveryEmail);
     // A reset code already sent went to the old address.
     await cancelOTP(`reset:${account.phone}`);

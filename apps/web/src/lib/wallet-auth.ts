@@ -313,11 +313,15 @@ export async function fetchPhoneRecovery(): Promise<PhoneRecovery> {
   return res.json();
 }
 
+/** Email a code that confirms a recovery email before it is saved. */
+export const requestRecoveryCode = (recoveryEmail: string) =>
+  post<CodeSent>('phone/recovery/start', { recoveryEmail }, 'Could not send the code');
+
 /** Add or change where password reset codes go. */
-export const savePhoneRecovery = (recoveryEmail: string, password: string) =>
+export const savePhoneRecovery = (recoveryEmail: string, password: string, code: string) =>
   post<PhoneRecovery>(
     'phone/recovery',
-    { recoveryEmail, password },
+    { recoveryEmail, password, code },
     'Could not save the recovery email'
   );
 
@@ -373,10 +377,14 @@ export function useWalletAuth() {
     [signIn]
   );
   const signUpWithPhone = useCallback(
-    (phone: string, password: string, recoveryEmail: string) =>
+    (phone: string, password: string, recoveryEmail: string, code: string) =>
       signIn(
         'phone',
-        post('phone/signup', { phone, password, recoveryEmail }, 'Could not create the account')
+        post(
+          'phone/signup',
+          { phone, password, recoveryEmail, code },
+          'Could not create the account'
+        )
       ),
     [signIn]
   );
