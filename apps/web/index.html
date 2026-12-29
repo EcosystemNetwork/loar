@@ -60,6 +60,116 @@
 
   <body>
     <div id="app"></div>
+    <!--
+      Crawlable partner strip. loar.fun is a client-rendered SPA, so this
+      static HTML is what no-JS checkers (including Free.ai) read. The app
+      hides it once JS runs and renders the same links in the site footer.
+      Keep this list in sync with apps/web/src/lib/partners.ts.
+    -->
+    <section
+      id="supported-by-static"
+      aria-labelledby="supported-by-static-heading"
+      style="
+        box-sizing: border-box;
+        padding: 24px 16px 32px;
+        background: #0b0b14;
+        color: #9a9ab5;
+        font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+        text-align: center;
+      "
+    >
+      <h2
+        id="supported-by-static-heading"
+        style="
+          margin: 0 0 16px;
+          font-size: 11px;
+          font-weight: 500;
+          letter-spacing: 0.16em;
+          text-transform: uppercase;
+        "
+      >
+        Supported by
+      </h2>
+      <p
+        style="
+          margin: 0;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: flex-end;
+          justify-content: center;
+          gap: 20px 32px;
+        "
+      >
+        <a
+          href="https://www.nimbleway.com"
+          target="_blank"
+          rel="noopener"
+          aria-label="Nimble"
+          style="display: inline-flex; align-items: center"
+        >
+          <img
+            src="/partners/nimble-logo-white.svg"
+            alt="Nimble"
+            width="199"
+            height="28"
+            style="height: 28px; width: auto"
+          />
+        </a>
+        <a
+          href="https://nebius.com"
+          target="_blank"
+          rel="noopener"
+          aria-label="Nebius"
+          style="display: inline-flex; align-items: center"
+        >
+          <img
+            src="/partners/nebius-logo.svg"
+            alt="Nebius"
+            width="131"
+            height="36"
+            style="height: 28px; width: auto"
+          />
+        </a>
+        <a
+          href="https://free.ai"
+          target="_blank"
+          rel="noopener"
+          aria-label="Powered by Free.ai"
+          style="
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            color: #9a9ab5;
+            text-decoration: none;
+          "
+        >
+          <img
+            src="/partners/free-ai-icon.png"
+            alt="Free.ai"
+            width="512"
+            height="512"
+            style="height: 28px; width: 28px"
+          />
+          <span style="font-size: 12px; line-height: 1">Powered by Free.ai</span>
+        </a>
+        <a
+          href="https://www.sarvam.ai"
+          target="_blank"
+          rel="noopener"
+          aria-label="Sarvam AI"
+          style="display: inline-flex; align-items: center"
+        >
+          <img
+            src="/partners/sarvam-wordmark-white.svg"
+            alt="Sarvam AI"
+            width="202"
+            height="32"
+            style="height: 28px; width: auto"
+          />
+        </a>
+      </p>
+    </section>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

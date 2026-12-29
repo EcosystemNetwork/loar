@@ -111,6 +111,10 @@ if (!rootElement) {
   throw new Error('Root element not found');
 }
 
+// Hide the static crawlable partner strip as soon as JS runs; the React
+// footer renders the same links for people using the app.
+document.getElementById('supported-by-static')?.setAttribute('hidden', '');
+
 if (!rootElement.innerHTML) {
   const root = ReactDOM.createRoot(rootElement);
   root.render(<RouterProvider router={router} />);
