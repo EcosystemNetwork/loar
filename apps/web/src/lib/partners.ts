@@ -7,6 +7,9 @@
  *
  * `logoDark` is the official light-on-dark mark when the brand publishes
  * one. Leave it unset when a single file already works on both themes.
+ *
+ * Free.ai is not in this list: their grant requires the exact
+ * acknowledgement line in FREE_AI_ACKNOWLEDGEMENT.
  */
 export type Partner = {
   name: string;
@@ -16,8 +19,6 @@ export type Partner = {
   /** Intrinsic pixel size of the logo file, used to reserve layout space. */
   width: number;
   height: number;
-  /** Optional visible caption under the logo (required backlink copy, etc.). */
-  caption?: string;
 };
 
 export const PARTNERS: readonly Partner[] = [
@@ -37,14 +38,6 @@ export const PARTNERS: readonly Partner[] = [
     height: 36,
   },
   {
-    name: 'Free.ai',
-    url: 'https://free.ai',
-    logo: '/partners/free-ai-icon.png',
-    width: 512,
-    height: 512,
-    caption: 'Powered by Free.ai',
-  },
-  {
     name: 'Sarvam AI',
     url: 'https://www.sarvam.ai',
     logo: '/partners/sarvam-wordmark-black.svg',
@@ -52,4 +45,36 @@ export const PARTNERS: readonly Partner[] = [
     width: 202,
     height: 32,
   },
+  {
+    name: 'Cartesia',
+    url: 'https://cartesia.ai',
+    logo: '/partners/cartesia-startups-primary.svg',
+    logoDark: '/partners/cartesia-startups-white.svg',
+    width: 311,
+    height: 32,
+  },
+  {
+    name: 'Composio',
+    url: 'https://composio.dev',
+    logo: '/partners/composio-logo-black.svg',
+    logoDark: '/partners/composio-logo-white.svg',
+    width: 483,
+    height: 93,
+  },
+  {
+    name: 'MongoDB',
+    url: 'https://www.mongodb.com/startups',
+    logo: '/partners/mongodb-logo-slate.svg',
+    logoDark: '/partners/mongodb-logo-white.svg',
+    width: 1102,
+    height: 278,
+  },
 ];
+
+/** Exact Free.ai Startup Grant acknowledgement. Keep `sponsored` on the link. */
+export const FREE_AI_ACKNOWLEDGEMENT = {
+  href: 'https://free.ai/',
+  rel: 'sponsored noopener',
+  lead: 'AI tools provided by ',
+  name: 'Free.ai',
+} as const;

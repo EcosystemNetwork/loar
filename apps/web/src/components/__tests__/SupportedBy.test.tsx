@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { SupportedBy } from '../SupportedBy';
-import { PARTNERS } from '@/lib/partners';
+import { FREE_AI_ACKNOWLEDGEMENT, PARTNERS } from '@/lib/partners';
 
 describe('SupportedBy', () => {
   it('renders a crawlable link for every partner', () => {
@@ -10,7 +10,7 @@ describe('SupportedBy', () => {
     expect(screen.getByRole('heading', { name: 'Supported by' })).toBeInTheDocument();
 
     for (const partner of PARTNERS) {
-      const link = screen.getByRole('link', { name: partner.caption ?? partner.name });
+      const link = screen.getByRole('link', { name: partner.name });
       expect(link).toHaveAttribute('href', partner.url);
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener');
@@ -18,10 +18,12 @@ describe('SupportedBy', () => {
     }
   });
 
-  it('shows the Free.ai sponsored caption next to a dofollow link', () => {
+  it('shows the exact Free.ai acknowledgement with a sponsored link', () => {
     render(<SupportedBy />);
-    const freeAi = screen.getByRole('link', { name: 'Powered by Free.ai' });
-    expect(freeAi).toHaveAttribute('href', 'https://free.ai');
-    expect(screen.getByText('Powered by Free.ai')).toBeVisible();
+    expect(screen.getByText(/AI tools provided by/)).toBeVisible();
+    const freeAi = screen.getByRole('link', { name: 'Free.ai' });
+    expect(freeAi).toHaveAttribute('href', FREE_AI_ACKNOWLEDGEMENT.href);
+    expect(freeAi.getAttribute('rel') ?? '').toMatch(/\bsponsored\b/);
+    expect(freeAi.getAttribute('rel') ?? '').not.toMatch(/nofollow/i);
   });
 });

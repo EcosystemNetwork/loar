@@ -1,12 +1,13 @@
 /**
  * Site-wide "Supported by" strip. Logos come from `@/lib/partners` so a
- * new program is one config row plus the asset files.
+ * new program is one config row plus the asset files. Free.ai is the
+ * required grant acknowledgement line, not a logo in the strip.
  */
-import { PARTNERS, type Partner } from '@/lib/partners';
+import { FREE_AI_ACKNOWLEDGEMENT, PARTNERS, type Partner } from '@/lib/partners';
 import { cn } from '@/lib/utils';
 
 function PartnerMark({ partner }: { partner: Partner }) {
-  const imgClass = 'h-7 w-auto max-w-[9.5rem] object-contain';
+  const imgClass = 'h-7 w-auto max-w-[11rem] object-contain';
   if (partner.logoDark) {
     return (
       <>
@@ -33,7 +34,7 @@ function PartnerMark({ partner }: { partner: Partner }) {
       alt={partner.name}
       width={partner.width}
       height={partner.height}
-      className={cn(imgClass, partner.caption ? 'h-7 w-7' : undefined)}
+      className={imgClass}
     />
   );
 }
@@ -50,26 +51,32 @@ export function SupportedBy({ className }: { className?: string }) {
       >
         Supported by
       </h2>
-      <ul className="flex flex-wrap items-end justify-center gap-x-8 gap-y-4">
+      <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
         {PARTNERS.map((partner) => (
           <li key={partner.name}>
             <a
               href={partner.url}
               target="_blank"
               rel="noopener"
-              aria-label={partner.caption ?? partner.name}
-              className="flex flex-col items-center gap-1.5 rounded-md px-1 py-0.5 text-muted-foreground transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={partner.name}
+              className="flex items-center rounded-md px-1 py-0.5 transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <PartnerMark partner={partner} />
-              {partner.caption ? (
-                <span className="text-xs leading-none text-muted-foreground">
-                  {partner.caption}
-                </span>
-              ) : null}
             </a>
           </li>
         ))}
       </ul>
+      <p className="text-xs text-muted-foreground">
+        {FREE_AI_ACKNOWLEDGEMENT.lead}
+        <a
+          href={FREE_AI_ACKNOWLEDGEMENT.href}
+          target="_blank"
+          rel={FREE_AI_ACKNOWLEDGEMENT.rel}
+          className="underline decoration-muted-foreground/40 underline-offset-2 hover:text-foreground"
+        >
+          {FREE_AI_ACKNOWLEDGEMENT.name}
+        </a>
+      </p>
     </section>
   );
 }
