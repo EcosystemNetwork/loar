@@ -88,6 +88,15 @@ function installStore() {
     }
     if (name === 'userAccounts') {
       return {
+        where: (field: string, _op: string, value: unknown) => ({
+          limit: () => ({
+            get: async () => ({
+              docs: [...userAccountDocs.values()]
+                .filter((d) => d[field] === value)
+                .map((d) => ({ data: () => d })),
+            }),
+          }),
+        }),
         doc: (id: string) => ({
           get: vi.fn().mockImplementation(async () => {
             const val = userAccountDocs.get(id);
@@ -293,11 +302,13 @@ describe('email sign-in', () => {
 describe('phone and password', () => {
   const phone = '+15550100000';
   const password = 'correct horse';
-  const signUp = (extra = {}) => post('/phone/signup', { phone, password, ...extra });
+  const recoveryEmail = 'me@example.com';
+  const signUp = (extra = {}) =>
+    post('/phone/signup', { phone, password, recoveryEmail, ...extra });
 
   it('opens an account and signs back in, however the number is written', async () => {
     const { userAccountDocs } = installStore();
-    const created = await post('/phone/signup', { phone: '+1 (555) 010-0000', password });
+    const created = await signUp({ phone: '+1 (555) 010-0000' });
     expect(created.status).toBe(200);
     expect(created.body).toMatchObject({ phone });
     expect(created.headers.get('set-cookie')).toMatch(/^siwe-session=.*HttpOnly/);
@@ -356,7 +367,9 @@ describe('phone and password', () => {
       expect((await signUp({ password: bad })).status).toBe(400);
     }
     expect((await signUp({ phone: '555 010 0000' })).status).toBe(400);
-    expect((await signUp({ recoveryEmail: 'nope' })).status).toBe(400);
+    for (const bad of ['nope', '', undefined]) {
+      expect((await signUp({ recoveryEmail: bad })).status).toBe(400);
+    }
     expect(normalizePhone('5550100000')).toBeNull();
   });
 
@@ -376,8 +389,10 @@ describe('phone and password', () => {
   });
 
   it('cannot reset an account without a recovery email', async () => {
-    installStore();
+    const { userAccountDocs } = installStore();
     await signUp();
+    // Accounts from before the recovery email was required.
+    delete userAccountDocs.get(`phone:${phone}`).recoveryEmail;
     const { body } = await post('/phone/reset/start', { phone });
     const res = await post('/phone/reset/finish', {
       phone,
@@ -397,6 +412,72 @@ describe('phone and password', () => {
       password: 'battery staple',
     });
     expect(res.status).toBe(401);
+  });
+
+  describe('changing the recovery email', () => {
+    const cookieOf = (res: { headers: Headers }) => ({
+      cookie: res.headers.get('set-cookie')!.split(';')[0]!,
+    });
+    const change = (headers: Record<string, string>, extra = {}) =>
+      post('/phone/recovery', { recoveryEmail: 'new@example.com', password, ...extra }, headers);
+
+    it('lets an older account add one, then reset with it', async () => {
+      const { userAccountDocs } = installStore();
+      const cookie = cookieOf(await signUp());
+      delete userAccountDocs.get(`phone:${phone}`).recoveryEmail;
+      const before = await app.request('/auth/phone/recovery', { headers: cookie });
+      expect(await before.json()).toEqual({ phone, recoveryEmail: null });
+
+      expect(await change(cookie)).toMatchObject({
+        status: 200,
+        body: { phone, recoveryEmail: 'new@example.com' },
+      });
+      const { body } = await post('/phone/reset/start', { phone });
+      const done = await post('/phone/reset/finish', {
+        phone,
+        code: body._devOtp,
+        password: 'battery staple',
+      });
+      expect(done.status).toBe(200);
+    });
+
+    it('needs a session, the right password and a real address', async () => {
+      const { userAccountDocs } = installStore();
+      const cookie = cookieOf(await signUp());
+      expect((await change({})).status).toBe(401);
+      expect((await change({ ...cookie, 'x-api-key': 'loar_x_y' })).status).toBe(401);
+      expect((await change(cookie, { password: 'wrong horse' })).status).toBe(403);
+      expect((await change(cookie, { recoveryEmail: 'nope' })).status).toBe(400);
+      expect(userAccountDocs.get(`phone:${phone}`).recoveryEmail).toBe(recoveryEmail);
+    });
+
+    it('shares the login guess cap', async () => {
+      installStore();
+      const cookie = cookieOf(await signUp());
+      for (let i = 0; i < 10; i++) await change(cookie, { password: 'wrong horse' });
+      expect((await change(cookie)).status).toBe(429);
+    });
+
+    it('cancels a reset code sent to the old address', async () => {
+      installStore();
+      const cookie = cookieOf(await signUp());
+      const { body } = await post('/phone/reset/start', { phone });
+      await change(cookie);
+      const res = await post('/phone/reset/finish', {
+        phone,
+        code: body._devOtp,
+        password: 'battery staple',
+      });
+      expect(res.status).toBe(401);
+    });
+
+    it('is not offered to email accounts', async () => {
+      installStore();
+      const cookie = cookieOf(await signIn('alice@example.com'));
+      const res = await app.request('/auth/phone/recovery', { headers: cookie });
+      expect(await res.json()).toEqual({ phone: null, recoveryEmail: null });
+      expect((await change(cookie)).status).toBe(400);
+    });
   });
 
   it('salts every hash', async () => {

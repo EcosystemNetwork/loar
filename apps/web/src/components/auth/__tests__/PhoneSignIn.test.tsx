@@ -38,7 +38,8 @@ it('creates an account with a recovery email', async () => {
   type('Password', 'short');
   expect(screen.getByRole('button', { name: 'Create account' })).toHaveProperty('disabled', true);
   type('Password', 'correct horse');
-  type('Recovery email (optional)', 'me@example.com');
+  expect(screen.getByRole('button', { name: 'Create account' })).toHaveProperty('disabled', true);
+  type('Recovery email', 'me@example.com');
   click('Create account');
   await waitFor(() =>
     expect(auth.signUpWithPhone).toHaveBeenCalledWith(
@@ -54,6 +55,7 @@ it('resets a forgotten password with an emailed code', async () => {
   click('Forgot password?');
   click('Email me a code');
   await screen.findByLabelText('6-digit code');
+  expect(screen.getByRole('link', { name: 'support@loar.fun' })).toBeTruthy();
   type('6-digit code', '123456');
   type('New password', 'battery staple');
   click('Save password and sign in');

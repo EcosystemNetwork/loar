@@ -14,7 +14,7 @@ const TITLES: Record<Mode, string> = {
   login: 'Sign in with your phone number and password',
   signup: 'Create an account with your phone number',
   forgot: 'We’ll email a code to your recovery address',
-  reset: 'If that number has a recovery email, we sent it a code',
+  reset: 'If this account has a recovery email, a code is on its way to it',
 };
 const SUBMIT: Record<Mode, string> = {
   login: 'Sign in',
@@ -78,6 +78,7 @@ export function PhoneSignIn({
   const ready =
     !!phone &&
     (mode === 'forgot' || password.length >= (isNewPassword ? PASSWORD_MIN : 1)) &&
+    (mode !== 'signup' || !!recoveryEmail) &&
     (mode !== 'reset' || code.length === 6);
 
   return (
@@ -159,16 +160,17 @@ export function PhoneSignIn({
               id="login-recovery-email"
               type="email"
               autoComplete="email"
-              aria-label="Recovery email (optional)"
+              aria-label="Recovery email"
               aria-describedby="login-recovery-help"
               value={recoveryEmail}
               onChange={(e) => setRecoveryEmail(e.target.value)}
-              placeholder="Recovery email (optional)"
+              placeholder="Recovery email"
+              required
               className={inputClass}
             />
             <p id="login-recovery-help" className="text-xs text-muted-foreground">
-              The only way to reset a forgotten password. Without it, you could lose access to your
-              account.
+              We send a code here if you forget your password. Check the spelling: it is the only
+              way back into your account.
             </p>
           </div>
         )}
@@ -182,6 +184,21 @@ export function PhoneSignIn({
       {error && (
         <div role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3">
           <p className="text-sm text-red-400">{error}</p>
+        </div>
+      )}
+
+      {mode === 'reset' && (
+        <div className="space-y-2 rounded-lg border border-border p-3 text-xs text-muted-foreground">
+          <p className="font-medium text-foreground">No code after a few minutes?</p>
+          <p>Check your spam folder, and that the phone number is right.</p>
+          <p>
+            If you never added a recovery email, no code can be sent. Still signed in on another
+            device? Add one there under Settings → Account Recovery. Otherwise, write to{' '}
+            <a href="mailto:support@loar.fun" className="text-primary underline">
+              support@loar.fun
+            </a>
+            .
+          </p>
         </div>
       )}
 

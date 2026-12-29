@@ -301,6 +301,26 @@ export const requestEmailCode = (email: string) =>
 export const requestPhoneReset = (phone: string) =>
   post<CodeSent>('phone/reset/start', { phone }, 'Could not start the password reset');
 
+export interface PhoneRecovery {
+  /** Null when the account signs in with email or Google and has no password. */
+  phone: string | null;
+  recoveryEmail: string | null;
+}
+
+export async function fetchPhoneRecovery(): Promise<PhoneRecovery> {
+  const res = await fetch(`${SERVER_URL}/auth/phone/recovery`, { credentials: 'include' });
+  if (!res.ok) throw new Error('Could not load your account');
+  return res.json();
+}
+
+/** Add or change where password reset codes go. */
+export const savePhoneRecovery = (recoveryEmail: string, password: string) =>
+  post<PhoneRecovery>(
+    'phone/recovery',
+    { recoveryEmail, password },
+    'Could not save the recovery email'
+  );
+
 const verifyEmailCode = (email: string, code: string) =>
   post<SignInResult>('email/verify', { email, code }, 'Invalid verification code');
 // The server reads the email from Google's token, never from the client.

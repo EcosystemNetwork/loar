@@ -154,7 +154,9 @@ export default function LoginScreen() {
   const isEmail = channel === 'email';
   const canContinue = isEmail
     ? contact.includes('@') && contact.length <= 255
-    : contact.replace(/\D/g, '').length >= 8 && password.length >= (isNewAccount ? 8 : 1);
+    : contact.replace(/\D/g, '').length >= 8 &&
+      password.length >= (isNewAccount ? 8 : 1) &&
+      (!isNewAccount || recoveryEmail.includes('@'));
   const canSubmitOtp = code.length >= 6 && !isAuthenticating;
 
   return (
@@ -234,7 +236,7 @@ export default function LoginScreen() {
                       <TextInput
                         value={recoveryEmail}
                         onChangeText={setRecoveryEmail}
-                        placeholder="Recovery email (optional)"
+                        placeholder="Recovery email"
                         placeholderTextColor="#52525b"
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -244,8 +246,8 @@ export default function LoginScreen() {
                         className="bg-zinc-900 border border-zinc-800 rounded-xl px-4 py-3 text-text-primary text-base"
                       />
                       <Text className="text-text-tertiary text-xs">
-                        The only way to reset a forgotten password. Without it, you could lose
-                        access to your account.
+                        We send a code here if you forget your password. Check the spelling: it is
+                        the only way back into your account.
                       </Text>
                     </>
                   ) : null}

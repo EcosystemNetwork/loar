@@ -175,6 +175,10 @@ app.use(
   '/auth/phone/signup',
   rateLimiter({ windowMs: 60 * 60_000, max: 20, name: 'auth-phone-signup' })
 );
+app.use(
+  '/auth/phone/recovery',
+  rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-phone-recovery' })
+);
 app.use('/auth/phone/login', rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-phone-login' }));
 app.use(
   '/auth/phone/reset/*',

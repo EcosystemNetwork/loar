@@ -66,6 +66,7 @@ import { Route as StudioCharactersRouteImport } from './routes/studio.characters
 import { Route as StoryUniverseIdRouteImport } from './routes/story/$universeId'
 import { Route as ShopUniverseIdRouteImport } from './routes/shop/$universeId'
 import { Route as SettingsUsageRouteImport } from './routes/settings.usage'
+import { Route as SettingsRecoveryRouteImport } from './routes/settings.recovery'
 import { Route as SettingsGpuRouteImport } from './routes/settings.gpu'
 import { Route as SettingsApiKeysRouteImport } from './routes/settings.api-keys'
 import { Route as SettingsAgentKeysRouteImport } from './routes/settings.agent-keys'
@@ -413,6 +414,11 @@ const ShopUniverseIdRoute = ShopUniverseIdRouteImport.update({
 const SettingsUsageRoute = SettingsUsageRouteImport.update({
   id: '/settings/usage',
   path: '/settings/usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRecoveryRoute = SettingsRecoveryRouteImport.update({
+  id: '/settings/recovery',
+  path: '/settings/recovery',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsGpuRoute = SettingsGpuRouteImport.update({
@@ -816,6 +822,7 @@ export interface FileRoutesByFullPath {
   '/settings/agent-keys': typeof SettingsAgentKeysRoute
   '/settings/api-keys': typeof SettingsApiKeysRoute
   '/settings/gpu': typeof SettingsGpuRoute
+  '/settings/recovery': typeof SettingsRecoveryRoute
   '/settings/usage': typeof SettingsUsageRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
   '/story/$universeId': typeof StoryUniverseIdRoute
@@ -938,6 +945,7 @@ export interface FileRoutesByTo {
   '/settings/agent-keys': typeof SettingsAgentKeysRoute
   '/settings/api-keys': typeof SettingsApiKeysRoute
   '/settings/gpu': typeof SettingsGpuRoute
+  '/settings/recovery': typeof SettingsRecoveryRoute
   '/settings/usage': typeof SettingsUsageRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
   '/story/$universeId': typeof StoryUniverseIdRoute
@@ -1061,6 +1069,7 @@ export interface FileRoutesById {
   '/settings/agent-keys': typeof SettingsAgentKeysRoute
   '/settings/api-keys': typeof SettingsApiKeysRoute
   '/settings/gpu': typeof SettingsGpuRoute
+  '/settings/recovery': typeof SettingsRecoveryRoute
   '/settings/usage': typeof SettingsUsageRoute
   '/shop/$universeId': typeof ShopUniverseIdRoute
   '/story/$universeId': typeof StoryUniverseIdRoute
@@ -1185,6 +1194,7 @@ export interface FileRouteTypes {
     | '/settings/agent-keys'
     | '/settings/api-keys'
     | '/settings/gpu'
+    | '/settings/recovery'
     | '/settings/usage'
     | '/shop/$universeId'
     | '/story/$universeId'
@@ -1307,6 +1317,7 @@ export interface FileRouteTypes {
     | '/settings/agent-keys'
     | '/settings/api-keys'
     | '/settings/gpu'
+    | '/settings/recovery'
     | '/settings/usage'
     | '/shop/$universeId'
     | '/story/$universeId'
@@ -1429,6 +1440,7 @@ export interface FileRouteTypes {
     | '/settings/agent-keys'
     | '/settings/api-keys'
     | '/settings/gpu'
+    | '/settings/recovery'
     | '/settings/usage'
     | '/shop/$universeId'
     | '/story/$universeId'
@@ -1552,6 +1564,7 @@ export interface RootRouteChildren {
   SettingsAgentKeysRoute: typeof SettingsAgentKeysRoute
   SettingsApiKeysRoute: typeof SettingsApiKeysRoute
   SettingsGpuRoute: typeof SettingsGpuRoute
+  SettingsRecoveryRoute: typeof SettingsRecoveryRoute
   SettingsUsageRoute: typeof SettingsUsageRoute
   ShopUniverseIdRoute: typeof ShopUniverseIdRoute
   StoryUniverseIdRoute: typeof StoryUniverseIdRoute
@@ -1982,6 +1995,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/usage'
       fullPath: '/settings/usage'
       preLoaderRoute: typeof SettingsUsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/recovery': {
+      id: '/settings/recovery'
+      path: '/settings/recovery'
+      fullPath: '/settings/recovery'
+      preLoaderRoute: typeof SettingsRecoveryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/gpu': {
@@ -2540,6 +2560,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsAgentKeysRoute: SettingsAgentKeysRoute,
   SettingsApiKeysRoute: SettingsApiKeysRoute,
   SettingsGpuRoute: SettingsGpuRoute,
+  SettingsRecoveryRoute: SettingsRecoveryRoute,
   SettingsUsageRoute: SettingsUsageRoute,
   ShopUniverseIdRoute: ShopUniverseIdRoute,
   StoryUniverseIdRoute: StoryUniverseIdRoute,

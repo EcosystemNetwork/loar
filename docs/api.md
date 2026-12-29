@@ -14,10 +14,12 @@
 | `GET`  | `/auth/methods`                  | No     | Which sign-in methods this server offers                                                            |
 | `POST` | `/auth/email/start`              | No     | Email a 6-digit code                                                                                |
 | `POST` | `/auth/email/verify`             | No     | Check the code, open a session                                                                      |
-| `POST` | `/auth/phone/signup`             | No     | Open an account with a phone number, password and optional recovery email                           |
+| `POST` | `/auth/phone/signup`             | No     | Open an account with a phone number, password and recovery email                                    |
 | `POST` | `/auth/phone/login`              | No     | Phone number and password, opens a session                                                          |
 | `POST` | `/auth/phone/reset/start`        | No     | Email a reset code to the recovery address                                                          |
 | `POST` | `/auth/phone/reset/finish`       | No     | Check the code, set a new password, open a session                                                  |
+| `GET`  | `/auth/phone/recovery`           | Bearer | The signed-in phone account's recovery email (API keys refused)                                     |
+| `POST` | `/auth/phone/recovery`           | Bearer | Add or change the recovery email; needs the password (API keys refused)                             |
 | `POST` | `/auth/google`                   | No     | Google ID token, opens a session                                                                    |
 | `POST` | `/auth/refresh`                  | Bearer | Refresh session — returns new JWT if current is valid                                               |
 | `POST` | `/auth/revoke`                   | Bearer | Revoke the current session token (server-side logout)                                               |
