@@ -5,8 +5,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Plus, Search } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { SmartImage } from '@/components/SmartImage';
 import { cn } from '@/lib/utils';
@@ -263,16 +262,6 @@ export function TalentRoster({
             </button>
           )}
         </p>
-        <Button asChild size="sm" variant="outline">
-          <Link
-            to="/create/$kind"
-            params={{ kind: 'person' }}
-            search={{ universe: universeAddress }}
-          >
-            <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
-            New
-          </Link>
-        </Button>
       </div>
 
       {shown.length === 0 ? (

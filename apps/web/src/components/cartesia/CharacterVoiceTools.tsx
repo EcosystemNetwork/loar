@@ -1,6 +1,6 @@
 /**
- * Cartesia tools on a character's wiki page: its voice and how its name is said
- * (for the owner), and talking to it (for anyone signed in).
+ * Cartesia tools for a character: its voice and how its name is said (owner, in
+ * the entry studio), and talking to it (anyone signed in, on its wiki page).
  */
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

@@ -9,7 +9,7 @@ import { trpcClient } from '@/utils/trpc';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Film, Play, Plus } from 'lucide-react';
+import { Film, Play } from 'lucide-react';
 import { EntityCard } from './EntityCard';
 import { allEntitiesKey, fetchAllEntities } from './fetchAll';
 import type { WikiEntity } from './types';
@@ -143,15 +143,6 @@ export function EpisodesTab({ universeAddress }: EpisodesTabProps) {
           {sorted.length + storyEpisodes.length !== 1 ? 's' : ''}
           {!universeAddress && ' across all universes'}
         </p>
-        <Link
-          to="/editor"
-          search={{ video: undefined, image: undefined, audio: undefined, draft: undefined }}
-        >
-          <Button size="sm" variant="outline">
-            <Plus className="h-4 w-4 mr-1" />
-            New Episode
-          </Button>
-        </Link>
       </div>
 
       {isLoading && <div className="text-center py-12 text-muted-foreground">Loading…</div>}
@@ -172,16 +163,7 @@ export function EpisodesTab({ universeAddress }: EpisodesTabProps) {
       {!isLoading && sorted.length === 0 && storyEpisodes.length === 0 && (
         <div className="text-center py-16 text-muted-foreground">
           <Film className="h-8 w-8 mx-auto mb-3 text-muted-foreground/50" />
-          <p className="mb-2">No episodes yet.</p>
-          <p className="text-xs mb-4">
-            Build episodes from your timeline clips, or generate a full episode from a script.
-          </p>
-          <Link
-            to="/editor"
-            search={{ video: undefined, image: undefined, audio: undefined, draft: undefined }}
-          >
-            <Button variant="outline">Open Episode Builder</Button>
-          </Link>
+          <p>No episodes yet.</p>
         </div>
       )}
 

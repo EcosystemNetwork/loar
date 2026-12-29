@@ -486,15 +486,15 @@ function CharacterWorkspace({ entity, canManage }: { entity: EntityLike; canMana
             done={!noArt}
             hint={
               noArt
-                ? 'Add art on the wiki page: upload or generate a full-body portrait.'
+                ? 'Add art in the entry editor: upload or generate a full-body portrait.'
                 : 'Full-body, plain-background art rigs best.'
             }
           >
             {noArt && (
               <Button asChild size="sm" variant="outline">
-                <Link to="/wiki/entity/$id" params={{ id: entity.id }}>
+                <Link to="/studio/entry/$id" params={{ id: entity.id }}>
                   <Wand2 className="mr-1 h-3.5 w-3.5" />
-                  Add art on the wiki
+                  Add art
                 </Link>
               </Button>
             )}

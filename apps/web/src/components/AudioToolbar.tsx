@@ -536,7 +536,8 @@ export function AudioToolbar({
                 <label className="text-[10px] text-muted-foreground">Voice Profile</label>
                 {(voiceProfiles as any[]).length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    No voice profiles yet. Go to a character's wiki page to design one first.
+                    No voice profiles yet. Open a character's wiki page and choose Edit entry to
+                    design one.
                   </p>
                 ) : (
                   <select

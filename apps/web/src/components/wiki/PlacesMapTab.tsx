@@ -5,8 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { trpcClient } from '@/utils/trpc';
-import { MapPin, Plus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { MapPin } from 'lucide-react';
 import { allEntitiesKey, fetchAllEntities } from './fetchAll';
 import type { WikiEntity } from './types';
 
@@ -51,16 +50,6 @@ export function PlacesMapTab({ universeAddress }: PlacesMapTabProps) {
         <p className="text-xs text-muted-foreground">
           {placed.length} mapped · {unplaced.length} without coordinates
         </p>
-        <Link
-          to="/create/$kind"
-          params={{ kind: 'place' }}
-          search={universeAddress ? { universe: universeAddress } : undefined}
-        >
-          <Button size="sm" variant="outline">
-            <Plus className="h-4 w-4 mr-1" />
-            New Place
-          </Button>
-        </Link>
       </div>
 
       {isLoading && <div className="text-center py-12 text-muted-foreground">Loading…</div>}
@@ -68,11 +57,7 @@ export function PlacesMapTab({ universeAddress }: PlacesMapTabProps) {
       {!isLoading && places.length === 0 && (
         <div className="text-center py-16 text-muted-foreground">
           <MapPin className="h-8 w-8 mx-auto mb-3 text-muted-foreground/50" />
-          <p className="mb-2">No places yet.</p>
-          <p className="text-xs">
-            Add <code>coordinates: {`{ x, y }`}</code> or <code>{`{ lat, lng }`}</code> in a place's
-            metadata to plot it on the map.
-          </p>
+          <p>No places yet.</p>
         </div>
       )}
 

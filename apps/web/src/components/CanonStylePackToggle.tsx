@@ -17,11 +17,18 @@ import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
 interface Props {
   stylePackEntityId: string;
   universeAddress: string;
+  /** Show the canon badge only, with no way to change it. */
+  readOnly?: boolean;
 }
 
-export function CanonStylePackToggle({ stylePackEntityId, universeAddress }: Props) {
+export function CanonStylePackToggle({
+  stylePackEntityId,
+  universeAddress,
+  readOnly = false,
+}: Props) {
   const queryClient = useQueryClient();
-  const { isAdmin } = useIsUniverseAdmin(universeAddress as `0x${string}`);
+  const admin = useIsUniverseAdmin(universeAddress as `0x${string}`);
+  const isAdmin = admin.isAdmin && !readOnly;
 
   const { data: canonData, isLoading } = useQuery({
     queryKey: ['canon-style-pack', universeAddress],

@@ -2,8 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { trpcClient } from '@/utils/trpc';
-import { Zap, Plus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Zap } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { allEntitiesKey, fetchAllEntities } from './fetchAll';
 import type { WikiEntity } from './types';
@@ -75,16 +74,6 @@ export function EventTimelineTab({ universeAddress }: EventTimelineTabProps) {
         <p className="text-xs text-muted-foreground">
           {events.length} event{events.length !== 1 ? 's' : ''}, sorted by in-world date
         </p>
-        <Link
-          to="/create/$kind"
-          params={{ kind: 'event' }}
-          search={universeAddress ? { universe: universeAddress } : undefined}
-        >
-          <Button size="sm" variant="outline">
-            <Plus className="h-4 w-4 mr-1" />
-            New Event
-          </Button>
-        </Link>
       </div>
 
       {isLoading && <div className="text-center py-12 text-muted-foreground">Loading…</div>}
@@ -92,8 +81,7 @@ export function EventTimelineTab({ universeAddress }: EventTimelineTabProps) {
       {!isLoading && events.length === 0 && (
         <div className="text-center py-16 text-muted-foreground">
           <Zap className="h-8 w-8 mx-auto mb-3 text-muted-foreground/50" />
-          <p className="mb-2">No events on the timeline yet.</p>
-          <p className="text-xs">Create an event with a date or year to see it here.</p>
+          <p>No events on the timeline yet.</p>
         </div>
       )}
 
