@@ -6,9 +6,11 @@
  * international transfers, children, your rights, California residents,
  * changes, and contact.
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, Link } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/privacy')({
+  head: () => pageHead('Privacy', 'How LOAR handles your data.'),
   component: PrivacyPage,
 });
 

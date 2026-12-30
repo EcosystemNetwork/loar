@@ -38,10 +38,13 @@ import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 import { SmartImage } from '@/components/SmartImage';
 import { useCreditBalance, useUniversesMetricsBatch } from '@/hooks/useRevenue';
 
-import { useWalletAuth } from '@/lib/wallet-auth';
+import { getAuthEmail, useWalletAuth } from '@/lib/wallet-auth';
+import { pageHead } from '@/lib/page-head';
+import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { useMemo } from 'react';
 
 export const Route = createFileRoute('/dashboard/')({
+  head: () => pageHead('Dashboard', 'Your universes, works and credits on LOAR.'),
   beforeLoad: ({ context }) => {
     if (!context.hasSession()) {
       throw redirect({ to: '/login', search: { redirect: '/dashboard' } });
@@ -56,6 +59,7 @@ function RouteComponent() {
 
   // ── Data hooks ──────────────────────────────────────────────────────
   const { data: creditData } = useCreditBalance();
+  const { creditsEnabled } = useFeatureFlags();
 
   const { data: portfolioData } = useQuery({
     queryKey: ['portfolio-summary'],
@@ -64,16 +68,14 @@ function RouteComponent() {
     staleTime: 60_000,
   });
 
-  // DEMO: show every universe under "Your Universes" so anyone can browse the
-  // full catalog as if they owned it. Swap back to `getByCreator` for real ownership.
-  const { data: myUniverses } = useQuery({
-    queryKey: ['my-universes', 'demo-all'],
-    queryFn: () => trpcClient.universes.getAll.query(),
+  const { data: myUniverses, isLoading: universesLoading } = useQuery({
+    queryKey: ['my-universes', address],
+    queryFn: () => trpcClient.universes.getByCreator.query({ creator: address! }),
     enabled: !!address,
   });
 
   // Recent works — just the latest 6 for a preview
-  const { data: recentWorksData } = useQuery({
+  const { data: recentWorksData, isLoading: worksLoading } = useQuery({
     queryKey: ['dashboard-recent-works'],
     queryFn: () => trpcClient.content.myContent.query({ limit: 6 }),
     enabled: isAuthenticated,
@@ -93,19 +95,18 @@ function RouteComponent() {
   );
   const { data: metricsByUniverseId } = useUniversesMetricsBatch(universeIds);
 
-  if (isAuthenticating || !isConnected) {
+  if (isAuthenticating || !isConnected || universesLoading || worksLoading) {
     return <DashboardSkeleton />;
   }
 
   // Derived stats
   const creditBalance = creditData?.balance ?? 0;
   const totalSpent = creditData?.totalSpent ?? 0;
-  // DEMO: reflect the full visible list (see myUniverses query above) instead of
-  // the account's real count, so the stat matches what's rendered below.
   const universesOwned = myUniverseList.length;
   const activeSubscriptions = (portfolioData as any)?.activeSubscriptions ?? 0;
   const totalCollectibles = (portfolioData as any)?.totalCollectibles ?? 0;
   // Is this a brand-new user with nothing yet?
+  const accountName = getAuthEmail()?.split('@')[0];
   const isNewUser = myUniverseList.length === 0 && recentWorks.length === 0;
 
   return (
@@ -116,12 +117,8 @@ function RouteComponent() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h1 className="text-xl sm:text-2xl font-bold">
-                Welcome back
-                {address && (
-                  <span className="text-muted-foreground font-mono text-base sm:text-lg ml-2">
-                    {address.slice(0, 6)}...{address.slice(-4)}
-                  </span>
-                )}
+                {isNewUser ? 'Welcome to LOAR' : 'Welcome back'}
+                {accountName && `, ${accountName}`}
               </h1>
               <p className="text-sm text-muted-foreground">Your creator command center</p>
             </div>
@@ -277,7 +274,7 @@ function RouteComponent() {
         <aside className="hidden lg:block w-80 flex-shrink-0">
           <div className="sticky top-20 space-y-4">
             {/* Credits quick-glance for new users */}
-            {isNewUser && (
+            {isNewUser && creditsEnabled && (
               <Card>
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between mb-2">

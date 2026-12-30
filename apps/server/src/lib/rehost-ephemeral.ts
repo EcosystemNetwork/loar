@@ -16,6 +16,7 @@ const EPHEMERAL_HOSTS = [
   'assets.meshy.ai', // Meshy 3D — GLB/FBX/USDZ/thumbnail URLs, CloudFront-signed, expire
   'tripo-data', // Tripo3D 3D — tripo-data.rg1.data.tripo3d.ai + legacy tripo-data.cdn.bcebos.com, signed, expire
   'data.tripo3d.ai', // Tripo3D data domain (any region subdomain), signed, expire
+  'data.tripo3d.com', // Tripo3D since late 2026: openapi-dl.data.tripo3d.com, signed, expire in about a day
 ];
 
 export function isEphemeralUrl(url: string | null | undefined): boolean {

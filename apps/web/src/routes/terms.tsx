@@ -6,9 +6,11 @@
  * content moderation, DMCA, disclaimers, limitation of liability, indemnification,
  * termination, governing law, dispute resolution, changes, severability, and contact.
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, Link } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/terms')({
+  head: () => pageHead('Terms', 'The terms for using LOAR.'),
   component: TermsPage,
 });
 

@@ -2,6 +2,7 @@
  * Notification Center — Full-page view of all user notifications.
  * Supports filtering (all/unread), mark-as-read, and load-more pagination.
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ import { UserText } from '@/components/user-text';
 import { SignInPrompt } from '@/components/SignInPrompt';
 
 export const Route = createFileRoute('/notifications')({
+  head: () => pageHead('Notifications', 'Your LOAR notifications.'),
   component: NotificationsPage,
 });
 

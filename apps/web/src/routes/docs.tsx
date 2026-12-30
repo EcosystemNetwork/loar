@@ -5,6 +5,7 @@
  * architecture, frontend, backend, ...) built from the small
  * Section / Code / CodeBlock / Table helpers below.
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, Link } from '@tanstack/react-router';
 
 import { useEffect, useRef, useState } from 'react';
@@ -39,6 +40,11 @@ import { BRAND } from '@/lib/brand';
 import { TUTORIALS, tutorialShotUrl, type Tutorial } from '@/lib/tutorials';
 
 export const Route = createFileRoute('/docs')({
+  head: () =>
+    pageHead(
+      'Docs and tutorials',
+      'Learn how to make universes, characters, images and video on LOAR.'
+    ),
   component: DocsPage,
 });
 

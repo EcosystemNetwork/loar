@@ -4,6 +4,7 @@
  * Browse all listings across the LOAR ecosystem:
  * trending, categories, search, universe storefronts.
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import {
@@ -32,13 +33,15 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useListingsBrowse } from '@/hooks/useListings';
-import { useTrending, usePlatformStats } from '@/hooks/useRevenue';
+import { useTrending } from '@/hooks/useRevenue';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { WikiGridSkeleton } from '@/components/wiki/WikiGridSkeleton';
 import { SmartImage } from '@/components/SmartImage';
 import { ListingPrice } from '@/components/Price';
 
 export const Route = createFileRoute('/market')({
+  head: () =>
+    pageHead('Market', 'Buy and sell characters, episodes and artifacts from LOAR universes.'),
   component: MarketPage,
 });
 
@@ -67,7 +70,6 @@ function MarketPage() {
   const [rightsLane, setRightsLane] = useState('all');
   const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc' | 'popular'>('newest');
 
-  const { data: stats } = usePlatformStats();
   const { data: trending } = useTrending(6);
 
   const { data: listingsData, isLoading } = useListingsBrowse({
@@ -78,8 +80,6 @@ function MarketPage() {
   });
 
   const listings = listingsData?.listings ?? [];
-
-  const statChips = [{ label: 'universes', value: stats?.universeCount ?? 0 }];
 
   return (
     <div className="min-h-screen bg-background pb-bottom-nav md:pb-12">
@@ -93,19 +93,6 @@ function MarketPage() {
             <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-[-0.02em] leading-[1.05]">
               Market
             </h1>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {statChips.map((c) => (
-                <span
-                  key={c.label}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1 text-xs text-muted-foreground"
-                >
-                  <span className="font-semibold text-foreground tabular-nums">
-                    {c.value.toLocaleString()}
-                  </span>
-                  {c.label}
-                </span>
-              ))}
-            </div>
           </div>
           {isAuthenticated && (
             <Button asChild className="rounded-full gap-1.5 self-start sm:self-auto">

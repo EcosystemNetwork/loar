@@ -6,6 +6,7 @@
  * this without rebuilding their entire pipeline.
  */
 
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -28,6 +29,7 @@ import { Film, Loader2, Sparkles, Wand2, CheckCircle2, XCircle, Clock } from 'lu
 import { toast } from 'sonner';
 
 export const Route = createFileRoute('/series')({
+  head: () => pageHead('Series', 'Plan multi-episode stories.'),
   beforeLoad: async ({ context }) => {
     if (!context.hasSession()) {
       throw redirect({ to: '/login', search: { redirect: '/series' } });

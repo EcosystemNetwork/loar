@@ -10,6 +10,9 @@ describe('isEphemeralUrl — 3D provider CDNs', () => {
       true
     );
     expect(isEphemeralUrl('https://tripo-data.cdn.bcebos.com/x/model.glb')).toBe(true);
+    expect(isEphemeralUrl('https://openapi-dl.data.tripo3d.com/tcli_x/model.glb?Policy=abc')).toBe(
+      true
+    );
   });
 
   it('does not flag Tripo/Meshy API endpoints or permanent hosts', () => {
