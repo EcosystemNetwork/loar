@@ -1,0 +1,49 @@
+{
+  "drillId": "local-synthetic-2026-12-30T07:35:41.713Z",
+  "kind": "local-synthetic",
+  "startedAt": "2026-12-30T07:35:41.713Z",
+  "productionDataTouched": false,
+  "productionWritten": false,
+  "sourceProject": "demo-loar-drill-source",
+  "targetProject": "demo-loar-drill-target",
+  "sourceHost": "127.0.0.1:18080",
+  "targetHost": "127.0.0.1:18081",
+  "steps": [
+    {
+      "name": "guard-self-test",
+      "result": "pass"
+    },
+    {
+      "name": "source-emulator-started",
+      "result": "pass"
+    },
+    {
+      "name": "synthetic-seed",
+      "result": "pass",
+      "documents": 5,
+      "hash": "4579314597e884127bdae3cbdda87e5f2ad20f236e724f2d965512c13ea50381"
+    },
+    {
+      "name": "local-snapshot-written",
+      "result": "pass",
+      "path": "tmpdir (not committed)"
+    },
+    {
+      "name": "isolated-target-emulator-started",
+      "result": "pass"
+    },
+    {
+      "name": "isolated-restore",
+      "result": "pass",
+      "documents": 5,
+      "hash": "4579314597e884127bdae3cbdda87e5f2ad20f236e724f2d965512c13ea50381"
+    },
+    {
+      "name": "source-unchanged",
+      "result": "pass"
+    }
+  ],
+  "finishedAt": "2026-12-30T07:35:50.048Z",
+  "outcome": "pass",
+  "note": "Local synthetic drill only. This is not a restore of a production backup and did not contact production."
+}

@@ -233,3 +233,4 @@ TBD — rotation schedule lives in PagerDuty/OpsGenie once it's set up. For now,
 
 - [docs/scale-readiness-10k.md](./scale-readiness-10k.md) — the broader plan this runbook is part of (Phase 6).
 - [docs/disaster-recovery.md](./disaster-recovery.md) — data-loss / Firestore-wipe scenarios.
+- [docs/soc2/incident-response.md](./soc2/incident-response.md) — DRAFT policy overlay, including breach notification. Pending owner approval.
