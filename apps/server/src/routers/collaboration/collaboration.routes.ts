@@ -21,6 +21,8 @@ import { db } from '../../lib/firebase';
 import { UNNAMED, getAccountName } from '../../services/account-names';
 import { getEntity, updateEntity } from '../entities/entities.handlers';
 import { FieldValue } from 'firebase-admin/firestore';
+import { TRPCError } from '@trpc/server';
+import { canReadEntityId } from '../../lib/universe-access';
 
 // ── Collections ──────────────────────────────────────────────────────
 
@@ -81,6 +83,13 @@ async function cleanupStaleSessions(entityId: string) {
   }
 
   await batch.commit();
+}
+
+/** NOT_FOUND unless the caller may read the entity's universe. */
+async function assertCanRead(entityId: string, user: { uid: string; address?: string }) {
+  if (!(await canReadEntityId(entityId, user))) {
+    throw new TRPCError({ code: 'NOT_FOUND', message: 'Entity not found' });
+  }
 }
 
 /** Verify user can edit this entity (creator or universe team member). */
@@ -330,7 +339,8 @@ export const collaborationRouter = router({
   // ── Get session state ────────────────────────────────────────────────
   getSession: protectedProcedure
     .input(z.object({ entityId: z.string().min(1) }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      await assertCanRead(input.entityId, ctx.user);
       await cleanupStaleSessions(input.entityId);
 
       // Active editors
@@ -382,7 +392,8 @@ export const collaborationRouter = router({
         limit: z.number().min(1).max(100).default(30),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      await assertCanRead(input.entityId, ctx.user);
       const snapshot = await editHistoryCol()
         .doc(input.entityId)
         .collection('edits')

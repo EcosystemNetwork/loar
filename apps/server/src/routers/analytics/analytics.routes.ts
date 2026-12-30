@@ -7,7 +7,7 @@ import { isUniverseAdmin } from '../../lib/universe-admin';
 import { TRPCError } from '@trpc/server';
 import { db } from '../../lib/firebase';
 import { z } from 'zod';
-import { readableUniverse } from '../../lib/universe-access';
+import { onlyReadable, readableUniverse } from '../../lib/universe-access';
 
 // ── Rate limiting for public analytics writes ─────────────────────────
 const analyticsRateLimit = new Map<string, { count: number; resetAt: number }>();
@@ -160,23 +160,26 @@ export const analyticsRouter = router({
   // Batch variant — single round-trip for multiple universes (dashboard grid).
   getUniversesMetricsBatch: publicProcedure
     .input(z.object({ universeIds: z.array(z.string()).min(1).max(50) }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const ids = Array.from(new Set(input.universeIds));
+      // Universes the viewer may not read get the same zeros as unknown ids.
+      const readable = new Set(await onlyReadable(ids, (id) => id, ctx.user));
       const refs = ids.map((id) => analyticsCol().doc(id));
       const snaps = await db!.getAll(...refs);
       const byId: Record<string, any> = {};
       snaps.forEach((doc, i) => {
         const id = ids[i];
-        byId[id] = doc.exists
-          ? { id: doc.id, ...doc.data() }
-          : {
-              universeId: id,
-              totalViews: 0,
-              totalMints: 0,
-              totalVotes: 0,
-              totalSubscribers: 0,
-              totalRevenue: '0',
-            };
+        byId[id] =
+          doc.exists && readable.has(id)
+            ? { id: doc.id, ...doc.data() }
+            : {
+                universeId: id,
+                totalViews: 0,
+                totalMints: 0,
+                totalVotes: 0,
+                totalSubscribers: 0,
+                totalRevenue: '0',
+              };
       });
       return byId;
     }),
@@ -223,10 +226,12 @@ export const analyticsRouter = router({
 
   getTrending: publicProcedure
     .input(z.object({ limit: z.number().min(1).max(50).default(10) }))
-    .query(async ({ input }) => {
-      const snapshot = await analyticsCol().orderBy('totalViews', 'desc').limit(input.limit).get();
+    .query(async ({ input, ctx }) => {
+      // Read past the limit, since private universes are dropped afterwards.
+      const snapshot = await analyticsCol().orderBy('totalViews', 'desc').limit(200).get();
+      const docs = await onlyReadable(snapshot.docs, (d) => d.id, ctx.user);
 
-      return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      return docs.slice(0, input.limit).map((d) => ({ id: d.id, ...d.data() }));
     }),
 
   getRecentActivity: protectedProcedure

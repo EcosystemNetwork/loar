@@ -10,6 +10,7 @@ import { db } from '../../lib/firebase';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { isUniverseAdmin } from '../../lib/universe-admin';
+import { canViewContent } from '../../lib/universe-access';
 import { getExcludedUniverseIds } from '../universes/universes.handlers';
 import { approvedContent } from '../../services/showcase';
 
@@ -318,10 +319,12 @@ export const galleryRouter = router({
    */
   wikiEntity: publicProcedure
     .input(z.object({ contentId: z.string().min(1).max(200) }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const doc = await contentCol().doc(input.contentId).get();
       const data = doc.data();
-      if (!doc.exists || !data || !isVisible(data.contentStatus)) return { entityId: null };
+      if (!data || !isVisible(data.contentStatus) || !(await canViewContent(data, ctx.user))) {
+        return { entityId: null };
+      }
       if (typeof data.entityId === 'string' && data.entityId) return { entityId: data.entityId };
       if (!data.generationId) return { entityId: null };
       const snap = await db!
@@ -383,7 +386,7 @@ export const galleryRouter = router({
    * Lives on the public gallery router because the detail view needs it for
    * any visitor, not just the creator. Moderated content is filtered out of
    * the response on both sides so hidden/removed items never surface via the
-   * family tree.
+   * family tree, and so is anything the viewer could not open by id.
    */
   lineage: publicProcedure
     .input(
@@ -399,23 +402,12 @@ export const galleryRouter = router({
       }
       const root = rootDoc.data()!;
 
-      const excluded = await getExcludedUniverseIds({ viewerAddress: ctx.user?.address });
-      const rootUniverseId = (root.universeId as string | undefined)
-        ? normalizeUniverseId(root.universeId as string)
-        : undefined;
-      // Don't resolve lineage rooted in a private/hidden universe for non-owners.
-      if (rootUniverseId && excluded.has(rootUniverseId)) {
+      if (!(await canViewContent(root, ctx.user))) {
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Content not found' });
       }
 
-      const isContentVisible = (data: FirebaseFirestore.DocumentData): boolean => {
-        if (!isVisible(data.contentStatus)) return false;
-        const uniId = (data.universeId as string | undefined)
-          ? normalizeUniverseId(data.universeId as string)
-          : undefined;
-        if (uniId && excluded.has(uniId)) return false;
-        return true;
-      };
+      const isContentVisible = async (data: FirebaseFirestore.DocumentData) =>
+        isVisible(data.contentStatus) && (await canViewContent(data, ctx.user));
 
       let parent: ReturnType<typeof serializeGalleryItem> | null = null;
       const parentGenId: string | undefined = root.parentGenerationId;
@@ -425,7 +417,7 @@ export const galleryRouter = router({
           .limit(1)
           .get();
         const parentDoc = parentSnap.docs[0];
-        if (parentDoc && isContentVisible(parentDoc.data())) {
+        if (parentDoc && (await isContentVisible(parentDoc.data()))) {
           parent = serializeGalleryItem(parentDoc);
         }
       }
@@ -440,9 +432,8 @@ export const galleryRouter = router({
           .orderBy('createdAt', 'desc')
           .limit(input.derivativeLimit)
           .get();
-        derivatives = derivSnap.docs
-          .filter((d) => isContentVisible(d.data()))
-          .map(serializeGalleryItem);
+        const visible = await Promise.all(derivSnap.docs.map((d) => isContentVisible(d.data())));
+        derivatives = derivSnap.docs.filter((_, i) => visible[i]).map(serializeGalleryItem);
       }
 
       return { parent, derivatives };

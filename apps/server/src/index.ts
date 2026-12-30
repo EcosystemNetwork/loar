@@ -23,6 +23,7 @@ const { appRouter } = await import('./routers/index');
 const { Hono } = await import('hono');
 const { cors } = await import('hono/cors');
 const { logger } = await import('hono/logger');
+const { bodyLimit } = await import('hono/body-limit');
 const { imageRouter } = await import('./routes/image');
 const { authRoutes } = await import('./routes/auth');
 const { verifyAuth } = await import('./lib/auth');
@@ -382,6 +383,17 @@ function detectMimeFromMagic(header: Buffer): string | null {
 // Direct file upload endpoint (multipart form, bypasses tRPC for large files)
 // Stricter rate limit: 10 uploads per minute per IP
 app.use('/api/upload', rateLimiter({ windowMs: 60_000, max: 10, name: 'upload' }));
+// Refuse an oversized body before parseBody() holds it in memory. The extra
+// megabyte is for the multipart wrapper around the file.
+const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
+app.use(
+  '/api/upload',
+  bodyLimit({
+    maxSize: MAX_UPLOAD_BYTES + 1024 * 1024,
+    onError: (c) =>
+      c.json({ code: 'PAYLOAD_TOO_LARGE', message: 'File size exceeds 200MB limit' }, 413),
+  })
+);
 app.post('/api/upload', async (c) => {
   const { getCookie } = await import('hono/cookie');
   const cookieToken = getCookie(c, 'siwe-session');
@@ -533,7 +545,7 @@ app.post('/api/upload', async (c) => {
       );
     }
 
-    if (file.size > 200 * 1024 * 1024) {
+    if (file.size > MAX_UPLOAD_BYTES) {
       return c.json({ code: 'PAYLOAD_TOO_LARGE', message: 'File too large (max 200MB)' }, 413);
     }
 
@@ -1151,10 +1163,14 @@ app.get('/api/collaboration/stream/:entityId', async (c) => {
   const entityDoc = await fireDb.collection('entities').doc(entityId).get();
   if (!entityDoc.exists) return c.json({ error: 'Entity not found' }, 404);
   const entityData = entityDoc.data()!;
-  const isOwner = entityData.creatorUid?.toLowerCase() === user.uid.toLowerCase();
-  const isPublic = entityData.visibility !== 'private';
-  if (!isOwner && !isPublic) {
-    return c.json({ error: 'You do not have access to this entity' }, 403);
+  const isOwner =
+    (entityData.creatorUid ?? entityData.creator)?.toLowerCase() === user.uid.toLowerCase();
+  if (!isOwner) {
+    if (entityData.visibility === 'private') {
+      return c.json({ error: 'You do not have access to this entity' }, 403);
+    }
+    const { canReadEntityId } = await import('./lib/universe-access');
+    if (!(await canReadEntityId(entityId, user))) return c.json({ error: 'Entity not found' }, 404);
   }
 
   // Set up SSE

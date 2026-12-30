@@ -91,6 +91,22 @@ export async function canViewContentId(contentId: string, viewer: Viewer): Promi
   return (status === 'active' || status === 'reinstated') && canViewContent(data, viewer);
 }
 
+/**
+ * Who may open an episode. Drafts (not canon) are for their creator and the
+ * universe's team; everyone is held to the universe's own privacy.
+ */
+export async function canViewEpisode(
+  data: FirebaseFirestore.DocumentData,
+  viewer: Viewer
+): Promise<boolean> {
+  const universeId = data.universeId ? String(data.universeId) : null;
+  if (universeId && !(await canReadUniverse(universeId, viewer))) return false;
+  if (data.isCanon) return true;
+  const uid = viewer?.uid?.toLowerCase();
+  if (uid && data.creatorId?.toLowerCase?.() === uid) return true;
+  return !!universeId && isUniverseCollaborator(universeId, viewer?.address ?? uid);
+}
+
 /** Whether the viewer may read the universe an entity belongs to. */
 export async function canReadEntityId(entityId: string, viewer: Viewer): Promise<boolean> {
   const data = (await db.collection('entities').doc(entityId).get()).data();

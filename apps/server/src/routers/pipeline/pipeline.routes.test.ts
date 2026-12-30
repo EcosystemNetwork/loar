@@ -129,6 +129,34 @@ describe('pipeline router', () => {
     expect(uploaded.bytes).toBeGreaterThan(0);
   });
 
+  it('refuses unscanned images in production, except from a site admin', async () => {
+    vi.stubEnv('CSAM_SCAN_REQUIRED', 'true');
+    vi.stubEnv('HIVE_API_KEY', '');
+    vi.mocked(getStorageManager).mockClear();
+    const file = {
+      dataBase64: Buffer.from('png-bytes').toString('base64'),
+      filename: 'zeus.png',
+      mimeType: 'image/png',
+    };
+    try {
+      await expect(caller(owner).uploadAsset(file)).rejects.toMatchObject({
+        code: 'SERVICE_UNAVAILABLE',
+      });
+      expect(getStorageManager).not.toHaveBeenCalled();
+
+      const upload = vi.fn(async () => ({
+        uploads: [{ url: 'https://media.example.com/zeus.png' }],
+        contentHash: 'hash',
+      }));
+      vi.mocked(getStorageManager).mockReturnValue({ upload } as never);
+      const uid = '0xad0000000000000000000000000000000000dead'; // ADMIN_ADDRESSES in setup.ts
+      await caller({ uid, address: uid }).uploadAsset(file);
+      expect(upload).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('refuses to delete a universe the caller does not own', async () => {
     await expect(
       caller(owner).deleteUniverse({ universeId: 'studio_missing' })
