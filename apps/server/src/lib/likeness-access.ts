@@ -106,6 +106,42 @@ async function findActiveDeal(
 }
 
 /**
+ * True if the caller holds an active marketplace deal for this voice, sold by
+ * the voice's recorded owner. Anyone can create a voice entity naming any
+ * voice id, so a deal for someone else's entity proves nothing.
+ */
+export async function hasLicenseFromVoiceOwner(opts: {
+  voiceId: string;
+  ownerUid: string;
+  buyerUid: string;
+}): Promise<boolean> {
+  if (!db) return false;
+  const owner = opts.ownerUid.toLowerCase();
+  const entities = await db
+    .collection('entities')
+    .where('kind', '==', 'voice')
+    .where('metadata.elevenLabsVoiceId', '==', opts.voiceId)
+    .limit(50)
+    .get();
+  for (const entity of entities.docs) {
+    const listings = await db
+      .collection('likenessListings')
+      .where('entityId', '==', entity.id)
+      .where('active', '==', true)
+      .limit(5)
+      .get();
+    // `creator` can be a wallet address where the owner is recorded by uid.
+    const soldByOwner = listings.docs.some(
+      (l) =>
+        String(entity.data()?.creator ?? '').toLowerCase() === owner ||
+        String(l.data()?.sellerUid ?? '').toLowerCase() === owner
+    );
+    if (soldByOwner && (await findActiveDeal(entity.id, opts.buyerUid))) return true;
+  }
+  return false;
+}
+
+/**
  * Assert the caller is allowed to invoke a generation against the given
  * ElevenLabs voice_id. Throws TRPCError on denial; returns silently on success.
  *
@@ -124,7 +160,7 @@ export async function assertVoiceUsageAllowed(opts: {
   await assertSharedVoiceUsable({
     voiceId: opts.elevenLabsVoiceId,
     callerUid: opts.callerUid,
-    apiKey: opts.apiKey ?? process.env.ELEVENLABS_API_KEY,
+    apiKey: opts.apiKey,
     provider: 'elevenlabs',
   });
 

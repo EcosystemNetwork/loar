@@ -21,7 +21,9 @@ const mem = vi.hoisted(() => {
     select: () => query(name, filters),
     get: async () => {
       const docs = Object.entries(store[name] ?? {})
-        .filter(([, d]) => filters.every(([f, v]) => d[f] === v))
+        .filter(([, d]) =>
+          filters.every(([f, v]) => f.split('.').reduce((o: any, k) => o?.[k], d) === v)
+        )
         .map(([id, d]) => snap(id, d));
       return { docs, empty: docs.length === 0 };
     },
@@ -294,5 +296,115 @@ describe('shared-key speech refuses someone else clone', () => {
       })
     ).resolves.toBeUndefined();
     spy.mockRestore();
+  });
+});
+
+describe('people who may use a voice they did not make', () => {
+  const VERA_ENTITY = 'vera-entity';
+  const check = async (over: Record<string, unknown> = {}) => {
+    const { assertSharedVoiceUsable } = await import('../lib/shared-voice-access');
+    return assertSharedVoiceUsable({
+      voiceId: CLONE,
+      callerUid: OTHER,
+      apiKey: process.env.ELEVENLABS_API_KEY,
+      provider: 'elevenlabs',
+      ...over,
+    });
+  };
+  const sell = (creator: string, active = true) => {
+    mem.store.entities = {
+      [VERA_ENTITY]: { kind: 'voice', creator, metadata: { elevenLabsVoiceId: CLONE } },
+    };
+    mem.store.likenessListings = { l1: { entityId: VERA_ENTITY, active, sellerUid: creator } };
+    mem.store.likenessDeals = {
+      d1: { entityId: VERA_ENTITY, buyerUid: OTHER, status: 'ACTIVE', dealType: 'BUY' },
+    };
+  };
+
+  it('lets a buyer with an active deal from the owner use the voice', async () => {
+    sell(OWNER);
+    await expect(check()).resolves.toBeUndefined();
+    const { assertVoiceUsageAllowed } = await import('../lib/likeness-access');
+    await expect(
+      assertVoiceUsageAllowed({
+        elevenLabsVoiceId: CLONE,
+        callerUid: OTHER,
+        callerAddress: OTHER,
+        apiKey: process.env.ELEVENLABS_API_KEY,
+      })
+    ).resolves.toBeUndefined();
+  });
+
+  it('refuses a deal sold by someone who does not own the voice', async () => {
+    sell('0xcccccccccccccccccccccccccccccccccccccccc');
+    await expect(check()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('refuses a buyer once the owner takes the listing down', async () => {
+    sell(OWNER, false);
+    await expect(check()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('refuses someone with no deal', async () => {
+    sell(OWNER);
+    mem.store.likenessDeals = {};
+    await expect(check()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('accepts a voice from a profile its owner made, and no other profile', async () => {
+    await expect(check({ profileCreatorUid: OWNER })).resolves.toBeUndefined();
+    await expect(check({ profileCreatorUid: OTHER })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('recovers the owner of a voice designed before owners were recorded', async () => {
+    mem.store.voiceProfiles = { p1: { voiceId: UNOWNED, universeId: 'uni', createdBy: OWNER } };
+    await expect(check({ voiceId: UNOWNED, callerUid: OWNER })).resolves.toBeUndefined();
+    await expect(check({ voiceId: UNOWNED })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(mem.store.voiceClones?.[`elevenlabs:${UNOWNED}`]).toMatchObject({ userId: OWNER });
+  });
+});
+
+describe('when the provider or the key is missing', () => {
+  const load = async () => {
+    // Start with no cached voice list. Metrics can't be registered twice.
+    (await import('prom-client')).register.clear();
+    vi.resetModules();
+    return (await import('../lib/shared-voice-access')).assertSharedVoiceUsable;
+  };
+  const opts = (voiceId: string, callerUid = OTHER) => ({
+    voiceId,
+    callerUid,
+    apiKey: 'platform-eleven-key',
+    provider: 'elevenlabs' as const,
+  });
+
+  it('asks for the voice list once for many lines', async () => {
+    const assertUsable = await load();
+    await Promise.all([1, 2, 3].map(() => assertUsable(opts(PREMADE))));
+    await assertUsable(opts(PREMADE));
+    expect(listVoices).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call a voice private when the list cannot be loaded', async () => {
+    const assertUsable = await load();
+    listVoices.mockRejectedValue(new Error('429'));
+    await expect(assertUsable(opts(PREMADE))).rejects.toMatchObject({
+      code: 'SERVICE_UNAVAILABLE',
+    });
+    // Ownership doesn't depend on the list.
+    await expect(assertUsable(opts(CLONE, OWNER))).resolves.toBeUndefined();
+    await expect(assertUsable(opts(CLONE))).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // The failure isn't remembered.
+    listVoices.mockResolvedValue(catalog);
+    await expect(assertUsable(opts(PREMADE))).resolves.toBeUndefined();
+  });
+
+  it('asks for a key instead of calling the voice private', async () => {
+    process.env.CREDITS_ENABLED = 'false';
+    const assertUsable = await load();
+    await expect(assertUsable({ ...opts(CLONE), apiKey: undefined })).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      cause: { name: 'NoKeyAvailableError', provider: 'elevenlabs' },
+    });
   });
 });

@@ -226,6 +226,8 @@ export async function synthesizeWithRoute(opts: {
   /** Cartesia only: language of the text. */
   language?: string;
   userId?: string;
+  /** See `assertSharedVoiceUsable`. */
+  profileCreatorUid?: string | null;
 }): Promise<{ audioBuffer: Buffer; contentType: string; modelId: string; provider: string }> {
   const { assertSharedVoiceUsable } = await import('../lib/shared-voice-access');
   if (
@@ -237,6 +239,7 @@ export async function synthesizeWithRoute(opts: {
       callerUid: opts.userId,
       apiKey: opts.route.apiKey,
       provider: opts.route.provider,
+      profileCreatorUid: opts.profileCreatorUid,
     });
   }
   if (opts.route.provider === 'deepgram') {

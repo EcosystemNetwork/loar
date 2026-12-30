@@ -27,6 +27,7 @@ import {
   type ReferenceSlot,
 } from '../entities/entities.types';
 import { SHOT_PRESETS, STYLE_PRESETS } from '../../services/scene-controls/types';
+import { isOperatorUpload } from '../../lib/operator-upload';
 import { PipelineError } from '../../services/pipeline/errors';
 import { compileScene } from '../../services/pipeline/compile';
 import {
@@ -317,10 +318,14 @@ export const pipelineRouter = router({
         if (!input.url && !input.dataBase64) {
           throw new PipelineError('BAD_REQUEST', 'Provide url or dataBase64');
         }
-        return registerAsset(ctx.user.uid, {
-          ...input,
-          referenceSlot: input.referenceSlot as (typeof REFERENCE_SLOTS)[number] | undefined,
-        });
+        return registerAsset(
+          ctx.user.uid,
+          {
+            ...input,
+            referenceSlot: input.referenceSlot as (typeof REFERENCE_SLOTS)[number] | undefined,
+          },
+          { operatorOwned: isOperatorUpload(ctx.user) }
+        );
       })
     ),
 
@@ -339,7 +344,11 @@ export const pipelineRouter = router({
         mimeType: z.string().min(1).max(120),
       })
     )
-    .mutation(({ ctx, input }) => run(() => uploadPipelineBytes(ctx.user.uid, input))),
+    .mutation(({ ctx, input }) =>
+      run(() =>
+        uploadPipelineBytes(ctx.user.uid, input, { operatorOwned: isOperatorUpload(ctx.user) })
+      )
+    ),
 
   /** Delete an off-chain studio universe the caller owns. On-chain universes are refused. */
   deleteUniverse: protectedProcedure

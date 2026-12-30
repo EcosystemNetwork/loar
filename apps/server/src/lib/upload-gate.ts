@@ -11,6 +11,7 @@
 
 import { createHash } from 'node:crypto';
 import { db, firebaseAvailable } from './firebase';
+import { isAudioOnlyWebm } from './webm-tracks';
 import { csamScannerConfigured, scanForCsamStrict } from '../services/fingerprint/csam-providers';
 
 export class UploadBlockedError extends Error {
@@ -91,10 +92,12 @@ export function detectMediaKind(
     if (/^(avif|avis|heic|heix|heim|heis|mif1|msf1)$/.test(brand)) return 'image';
     return 'video';
   }
-  // EBML (WebM / Matroska) is always scanned as video. The caller's audio/*
+  // EBML (WebM / Matroska) is scanned as video unless its own track list shows
+  // audio only, as in a browser microphone recording. The caller's audio/*
   // label is ignored: a video track labelled as audio must not skip the gate.
   if (b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) {
-    return 'video';
+    if (!isAudioOnlyWebm(b) || declaredMime?.startsWith('video/')) return 'video';
+    return declaredMime?.startsWith('image/') ? 'image' : null;
   }
   if (b.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 11) === 'AVI') return 'video';
 
