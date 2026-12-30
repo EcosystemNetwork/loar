@@ -13,6 +13,7 @@ import { db } from '../../lib/firebase';
 import { rehostEphemeralUrl } from '../../lib/rehost-ephemeral';
 import { normalizeUniverseId } from '../../lib/universe-id';
 import { isUniverseAdmin } from '../../lib/universe-admin';
+import { assertPersonaMetadataWritable } from '../../lib/persona-metadata-guard';
 import {
   type Entity,
   type CreateEntityInput,
@@ -72,7 +73,8 @@ async function validateParent(kind: EntityKind, parentId: string | null): Promis
 
 export async function createEntity(
   input: CreateEntityInput,
-  creator: string
+  creator: string,
+  opts?: { allowPersonaServerFields?: boolean }
 ): Promise<{ id: string; data: Entity }> {
   if (!ENTITY_KINDS.includes(input.kind)) {
     throw new Error(`Invalid entity kind: ${input.kind}`);
@@ -107,6 +109,12 @@ export async function createEntity(
   const monetized = input.monetized ?? false;
   if (monetized && !input.rightsDeclaration) {
     throw new Error('Rights declaration is required for monetized entities');
+  }
+
+  if (input.kind === 'persona' && !opts?.allowPersonaServerFields) {
+    throw new Error(
+      'Create personas with persona.create so moderation fields stay server-controlled'
+    );
   }
 
   const pinnedImageUrl = await pinEntityImage(input.imageUrl, ref.id, creator.toLowerCase());
@@ -276,7 +284,11 @@ export async function getChildEntities(first: string, second?: string | number):
   return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }) as Entity);
 }
 
-export async function updateEntity(entityId: string, input: UpdateEntityInput): Promise<Entity>;
+export async function updateEntity(
+  entityId: string,
+  input: UpdateEntityInput,
+  opts?: { allowPersonaServerFields?: boolean }
+): Promise<Entity>;
 /** @deprecated Pass entityId first — universeAddress is no longer needed. */
 export async function updateEntity(
   universeAddress: string,
@@ -286,18 +298,22 @@ export async function updateEntity(
 export async function updateEntity(
   first: string,
   second: string | UpdateEntityInput,
-  third?: UpdateEntityInput
+  third?: UpdateEntityInput | { allowPersonaServerFields?: boolean },
+  fourth?: { allowPersonaServerFields?: boolean }
 ): Promise<Entity> {
   // Support legacy call signature: updateEntity(universeAddress, entityId, input)
   let entityId: string;
   let input: UpdateEntityInput;
+  let opts: { allowPersonaServerFields?: boolean } | undefined;
 
   if (typeof second === 'string') {
     entityId = second;
-    input = third!;
+    input = third as UpdateEntityInput;
+    opts = fourth;
   } else {
     entityId = first;
     input = second;
+    opts = third as { allowPersonaServerFields?: boolean } | undefined;
   }
 
   const ref = entitiesCol().doc(entityId);
@@ -325,7 +341,15 @@ export async function updateEntity(
   if (input.imageUrl !== undefined) {
     updates.imageUrl = await pinEntityImage(input.imageUrl, entityId, existing.creator || 'system');
   }
-  if (input.metadata !== undefined) updates.metadata = input.metadata;
+  if (input.metadata !== undefined) {
+    assertPersonaMetadataWritable(
+      existing.kind,
+      existing.metadata,
+      input.metadata,
+      opts?.allowPersonaServerFields
+    );
+    updates.metadata = input.metadata;
+  }
   if (input.monetized !== undefined) {
     updates.monetized = input.monetized;
     if (input.monetized && !input.rightsDeclaration) {

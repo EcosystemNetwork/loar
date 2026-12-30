@@ -107,6 +107,7 @@ mcpUploadRoutes.put('/mcp/upload', async (c) => {
     await assertUploadSafe({
       bytes: buf,
       declaredMime: grant.contentType,
+      filename: grant.filename,
       uploaderUid: grant.uid,
       source: 'mcp-upload',
       operatorOwned: grant.operatorOwned === true,

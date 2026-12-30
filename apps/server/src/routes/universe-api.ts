@@ -451,6 +451,7 @@ universeApiRoutes.post('/:id/uploads', async (c) => {
       await assertUploadSafe({
         bytes,
         declaredMime: type.mimeType,
+        filename: type.filename,
         uploaderUid: ctx.user.uid,
         source: 'universe-api-sandbox-upload',
       });

@@ -342,7 +342,13 @@ export const cartesiaRouter = router({
         },
         async () => ({
           result: await callCartesia(() =>
-            synthesizeWithRoute({ route, text: spoken, voiceId, language: input.language })
+            synthesizeWithRoute({
+              route,
+              userId: ctx.user.uid,
+              text: spoken,
+              voiceId,
+              language: input.language,
+            })
           ),
         })
       );

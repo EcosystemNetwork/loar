@@ -225,7 +225,20 @@ export async function synthesizeWithRoute(opts: {
   delivery?: CartesiaDelivery;
   /** Cartesia only: language of the text. */
   language?: string;
+  userId?: string;
 }): Promise<{ audioBuffer: Buffer; contentType: string; modelId: string; provider: string }> {
+  const { assertSharedVoiceUsable } = await import('../lib/shared-voice-access');
+  if (
+    opts.voiceId &&
+    (opts.route.provider === 'elevenlabs' || opts.route.provider === 'cartesia')
+  ) {
+    await assertSharedVoiceUsable({
+      voiceId: opts.voiceId,
+      callerUid: opts.userId,
+      apiKey: opts.route.apiKey,
+      provider: opts.route.provider,
+    });
+  }
   if (opts.route.provider === 'deepgram') {
     assertPaidFor(opts.route.byok);
     const model =

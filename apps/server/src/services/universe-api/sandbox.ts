@@ -432,6 +432,14 @@ export async function sandboxSubmit(
         'FILE_TOO_LARGE'
       );
     }
+    const { assertUploadSafe } = await import('../../lib/upload-gate');
+    await assertUploadSafe({
+      bytes,
+      declaredMime: input.mimeType,
+      filename: input.filename || `${input.kind}.bin`,
+      uploaderUid: callerId(user),
+      source: 'universe-api-sandbox-submission',
+    });
     url = sandboxFileUrl(bytes, input.filename || `${input.kind}.bin`).url;
   } else if (input.url) {
     try {

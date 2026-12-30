@@ -288,12 +288,20 @@ async function runVoiceTask(
   capability: Capability,
   text: string,
   voiceId: string,
-  apiKey?: string
+  apiKey?: string,
+  userId?: string
 ): Promise<TaskResult> {
   const modality = 'voice';
   const creditsUsed = toCredits(CAPABILITY_COST_USD[capability]);
 
   try {
+    const { assertSharedVoiceUsable } = await import('../../lib/shared-voice-access');
+    await assertSharedVoiceUsable({
+      voiceId,
+      callerUid: userId,
+      apiKey,
+      provider: 'elevenlabs',
+    });
     const result = await elevenLabsService.textToSpeech({ text, voiceId, apiKey });
     const key = await firebaseStorageService.upload(
       result.audioBuffer,
@@ -694,7 +702,7 @@ async function runPackJob(
         const text =
           input.voiceText || `${input.entityName}. ${input.entityDescription.slice(0, 150)}`;
         const voiceId = input.voiceId || 'pNInz6obpgDQGcFmaJgB'; // default ElevenLabs Adam
-        result = await runVoiceTask(capability, text, voiceId, elevenKey);
+        result = await runVoiceTask(capability, text, voiceId, elevenKey, userId);
         break;
       }
 

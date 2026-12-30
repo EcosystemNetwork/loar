@@ -215,6 +215,7 @@ async function synthesizeSceneLine(opts: {
   const speak = () =>
     synthesizeWithRoute({
       route,
+      userId: opts.userId,
       text,
       voiceId,
       gender: opts.profile?.gender,
@@ -340,6 +341,18 @@ export const sceneAudioRouter = router({
             text: input.previewText,
             apiKey: elevenDesignKey,
           });
+          if (result.voiceId) {
+            const { recordSharedVoice, isPlatformProviderKey } =
+              await import('../../lib/shared-voice-access');
+            if (!elevenDesignKey || isPlatformProviderKey(elevenDesignKey, 'ELEVENLABS_API_KEY')) {
+              await recordSharedVoice({
+                voiceId: result.voiceId,
+                ownerUid: ctx.user.uid,
+                provider: 'elevenlabs',
+                source: 'design',
+              });
+            }
+          }
 
           // Upload preview audio
           let previewUrl: string | undefined;
@@ -511,6 +524,13 @@ export const sceneAudioRouter = router({
 
       const { resolveProviderKey } = await import('../../lib/byok');
       const apiKey = await resolveProviderKey(ctx.user.uid, 'elevenlabs');
+      const { assertSharedVoiceUsable } = await import('../../lib/shared-voice-access');
+      await assertSharedVoiceUsable({
+        voiceId: profile.voiceId,
+        callerUid: ctx.user.uid,
+        apiKey,
+        provider: 'elevenlabs',
+      });
       const result = await elevenLabsService.textToSpeech({
         text: sanitizePrompt(input.text),
         voiceId: profile.voiceId,

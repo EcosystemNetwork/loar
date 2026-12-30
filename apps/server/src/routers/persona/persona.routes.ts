@@ -398,7 +398,8 @@ export const personaRouter = router({
           monetized: false,
           rightsDeclaration: null,
         },
-        ctx.user.address
+        ctx.user.address,
+        { allowPersonaServerFields: true }
       );
 
       // ── Persist initial version + update pointer ─────────────────────
@@ -416,7 +417,11 @@ export const personaRouter = router({
 
       // Stamp activeVersionId on entity metadata.
       const finalMetadata = { ...initialMetadata, activeVersionId: version.id };
-      await updateEntity(entity.id, { metadata: finalMetadata });
+      await updateEntity(
+        entity.id,
+        { metadata: finalMetadata },
+        { allowPersonaServerFields: true }
+      );
 
       // ── Parody: write moderation record for admin queue ──────────────
       if (input.origin === 'parody') {
@@ -565,7 +570,7 @@ export const personaRouter = router({
       if (input.name !== undefined) entityUpdates.name = input.name;
       if (input.description !== undefined) entityUpdates.description = input.description;
       if (input.imageUrl !== undefined) entityUpdates.imageUrl = input.imageUrl;
-      await updateEntity(entity.id, entityUpdates);
+      await updateEntity(entity.id, entityUpdates, { allowPersonaServerFields: true });
 
       // C-1: when a previously approved parody is downgraded, also:
       //  (1) reopen the personaModeration queue record
@@ -854,7 +859,8 @@ export const personaRouter = router({
           monetized: false,
           rightsDeclaration: null,
         },
-        ctx.user.address
+        ctx.user.address,
+        { allowPersonaServerFields: true }
       );
       const version = await writeVersion({
         personaEntityId: entity.id,
@@ -867,7 +873,7 @@ export const personaRouter = router({
         changeNote: 'Bundled from components',
       });
       const finalMeta = { ...metadata, activeVersionId: version.id };
-      await updateEntity(entity.id, { metadata: finalMeta });
+      await updateEntity(entity.id, { metadata: finalMeta }, { allowPersonaServerFields: true });
       return { ...entity, metadata: finalMeta } as Entity;
     }),
 
@@ -929,9 +935,11 @@ export const personaRouter = router({
         ...(input.notes ? { moderationNotes: input.notes } : {}),
         moderationReviewedAt: now,
       };
-      await updateEntity(entity.id, {
-        metadata: nextMeta as unknown as Record<string, unknown>,
-      });
+      await updateEntity(
+        entity.id,
+        { metadata: nextMeta as unknown as Record<string, unknown> },
+        { allowPersonaServerFields: true }
+      );
       await personaModerationCol()
         .doc(entity.id)
         .set(

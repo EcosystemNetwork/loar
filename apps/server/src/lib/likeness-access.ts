@@ -117,7 +117,17 @@ export async function assertVoiceUsageAllowed(opts: {
   callerUid: string;
   callerAddress: string | null | undefined;
   useCase?: LikenessUseCase;
+  /** Provider key that will be spent. A BYOK key skips the shared-account clone check. */
+  apiKey?: string;
 }): Promise<void> {
+  const { assertSharedVoiceUsable } = await import('./shared-voice-access');
+  await assertSharedVoiceUsable({
+    voiceId: opts.elevenLabsVoiceId,
+    callerUid: opts.callerUid,
+    apiKey: opts.apiKey ?? process.env.ELEVENLABS_API_KEY,
+    provider: 'elevenlabs',
+  });
+
   const lookup = await findVoiceEntityByElevenLabsId(opts.elevenLabsVoiceId);
   if (!lookup) return; // Not a marketplace-listed voice — no constraint.
 

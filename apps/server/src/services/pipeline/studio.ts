@@ -774,6 +774,24 @@ export async function uploadPipelineBytes(
       'Upload exceeds 12MB. Host larger files yourself and pass an https url to registerAsset.'
     );
   }
+  const { assertUploadSafe, UploadBlockedError } = await import('../../lib/upload-gate');
+  try {
+    await assertUploadSafe({
+      bytes: buffer,
+      declaredMime: input.mimeType,
+      filename: input.filename,
+      uploaderUid: uid,
+      source: 'pipeline.upload',
+    });
+  } catch (err) {
+    if (err instanceof UploadBlockedError) {
+      throw new PipelineError(
+        err.code === 'CSAM_BLOCKED' ? 'BAD_REQUEST' : 'INTERNAL_SERVER_ERROR',
+        err.message
+      );
+    }
+    throw err;
+  }
   const manifest = await getStorageManager().upload(
     buffer,
     input.filename,

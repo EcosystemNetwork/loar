@@ -559,6 +559,7 @@ app.post('/api/upload', async (c) => {
       await assertUploadSafe({
         bytes: buffer,
         declaredMime: clientMime,
+        filename: sanitizedFilename,
         uploaderUid: user.uid,
         source: 'api-upload',
         operatorOwned: isOperatorUpload(user),

@@ -1,0 +1,210 @@
+/**
+ * Shared-account voice clones stay private: unlistable and unusable by anyone
+ * except the owner, including clones that were never registered as an entity.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const OWNER = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const OTHER = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+const PREMADE = 'premadeVoiceAda123456';
+const CLONE = 'clonedVoiceVera123456';
+const DESIGNED = 'designedVoiceVera12345';
+const UNOWNED = 'orphanCloneNoOwner123';
+
+const mem = vi.hoisted(() => {
+  const store: Record<string, Record<string, any>> = {};
+  const snap = (id: string, data: any) => ({ id, exists: !!data, data: () => data });
+  const query = (name: string, filters: Array<[string, any]> = []): any => ({
+    where: (f: string, _op: string, v: any) => query(name, [...filters, [f, v]]),
+    orderBy: () => query(name, filters),
+    limit: () => query(name, filters),
+    select: () => query(name, filters),
+    get: async () => ({
+      docs: Object.entries(store[name] ?? {})
+        .filter(([, d]) => filters.every(([f, v]) => d[f] === v))
+        .map(([id, d]) => snap(id, d)),
+      empty: true,
+    }),
+    doc: (id: string) => ({
+      id,
+      get: async () => snap(id, store[name]?.[id]),
+      set: async (data: any) => {
+        store[name] ??= {};
+        store[name][id] = data;
+      },
+      update: async (data: any) => {
+        store[name] ??= {};
+        store[name][id] = { ...(store[name][id] ?? {}), ...data };
+      },
+      collection: (sub: string) => query(`${name}/${id}/${sub}`),
+    }),
+  });
+  return {
+    store,
+    db: {
+      collection: (name: string) => query(name),
+      getAll: async (...refs: Array<{ get: () => Promise<any> }>) =>
+        Promise.all(refs.map((r) => r.get())),
+    },
+  };
+});
+
+vi.mock('../lib/firebase', () => ({ db: mem.db, firebaseAvailable: true }));
+
+const listVoices = vi.hoisted(() => vi.fn());
+const textToSpeech = vi.hoisted(() => vi.fn());
+vi.mock('../services/elevenlabs', () => ({
+  elevenLabsService: {
+    isConfigured: () => true,
+    listVoices,
+    textToSpeech,
+    textToSpeechTimed: textToSpeech,
+  },
+}));
+
+vi.mock('../services/credits', async (original) => ({
+  ...(await original<object>()),
+  withReservation: async (_: unknown, run: () => Promise<{ result: unknown }>) =>
+    (await run()).result,
+}));
+
+vi.mock('../lib/byok', async (original) => ({
+  ...(await original<object>()),
+  resolveProviderKey: async () => process.env.ELEVENLABS_API_KEY,
+}));
+
+vi.mock('../services/voice-provider', async (original) => ({
+  ...(await original<object>()),
+  voiceProviderAvailability: async () => ({
+    deepgram: false,
+    elevenlabs: true,
+    cartesia: false,
+    defaultTier: 'pro',
+  }),
+  resolveVoiceRoute: async () => ({
+    tier: 'pro',
+    provider: 'elevenlabs',
+    modelId: 'eleven-flash-v25',
+    apiKey: process.env.ELEVENLABS_API_KEY,
+    byok: false,
+    fallback: false,
+  }),
+  synthesizeWithRoute: async (opts: { text: string; voiceId?: string }) => {
+    const { assertSharedVoiceUsable } = await import('../lib/shared-voice-access');
+    await assertSharedVoiceUsable({
+      voiceId: opts.voiceId ?? '',
+      callerUid: 'unused',
+      apiKey: process.env.ELEVENLABS_API_KEY,
+      provider: 'elevenlabs',
+    });
+    await textToSpeech(opts);
+    return {
+      audioBuffer: Buffer.from('ID3fake'),
+      contentType: 'audio/mpeg',
+      modelId: 'eleven_flash_v2_5',
+      provider: 'elevenlabs',
+    };
+  },
+}));
+
+const catalog = [
+  { voice_id: PREMADE, name: 'Ada', category: 'premade' },
+  { voice_id: CLONE, name: 'Vera clone', category: 'cloned' },
+  { voice_id: DESIGNED, name: 'Vera design', category: 'generated' },
+  { voice_id: UNOWNED, name: 'Unknown clone', category: 'cloned' },
+];
+
+beforeEach(() => {
+  process.env.ELEVENLABS_API_KEY = 'platform-eleven-key';
+  process.env.CREDITS_ENABLED = 'true';
+  for (const key of Object.keys(mem.store)) delete mem.store[key];
+  mem.store.voiceClones = {
+    c1: { voiceId: CLONE, userId: OWNER, provider: 'elevenlabs' },
+    c2: { voiceId: DESIGNED, userId: OWNER, provider: 'elevenlabs' },
+  };
+  listVoices.mockReset().mockResolvedValue(catalog);
+  textToSpeech.mockReset().mockResolvedValue({
+    audioBuffer: Buffer.from('ID3fake'),
+    contentType: 'audio/mpeg',
+  });
+});
+
+async function voiceCaller(user: { uid: string; address: string } | null) {
+  const { router } = await import('../lib/trpc');
+  const { voiceRouter } = await import('../routers/generation/voice.routes');
+  return router({ voice: voiceRouter }).createCaller({
+    user: user && { ...user, email: 'x@example.com' },
+    clientIp: '127.0.0.1',
+  } as never);
+}
+
+async function ttsCaller(user: { uid: string; address: string }) {
+  const { router } = await import('../lib/trpc');
+  const { ttsRouter } = await import('../routers/generation/tts.routes');
+  return router({ tts: ttsRouter }).createCaller({
+    user: { ...user, email: 'x@example.com' },
+    clientIp: '127.0.0.1',
+  } as never);
+}
+
+describe('shared ElevenLabs catalog privacy', () => {
+  it('hides other users clones from the public catalog and keeps premade voices', async () => {
+    const listed = await (await voiceCaller(null)).voice.listVoices({ tier: 'pro' });
+    const ids = listed.map((v: { voice_id: string }) => v.voice_id);
+    expect(ids).toContain(PREMADE);
+    expect(ids).not.toContain(CLONE);
+    expect(ids).not.toContain(DESIGNED);
+    expect(ids).not.toContain(UNOWNED);
+  });
+
+  it('lets the owner see their own clone in the catalog', async () => {
+    const listed = await (
+      await voiceCaller({ uid: OWNER, address: OWNER })
+    ).voice.listVoices({ tier: 'pro' });
+    const ids = listed.map((v: { voice_id: string }) => v.voice_id);
+    expect(ids).toContain(PREMADE);
+    expect(ids).toContain(CLONE);
+    expect(ids).not.toContain(UNOWNED);
+  });
+});
+
+describe('shared-key speech refuses someone else clone', () => {
+  it('blocks tts.synthesize for a clone the caller does not own', async () => {
+    await expect(
+      (await ttsCaller({ uid: OTHER, address: OTHER })).tts.synthesize({
+        modelId: 'eleven-flash-v25',
+        voiceId: CLONE,
+        text: 'hello there',
+      })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(textToSpeech).not.toHaveBeenCalled();
+  });
+
+  it('allows the owner to synthesize with their clone and anyone to use a premade voice', async () => {
+    await expect(
+      (await ttsCaller({ uid: OWNER, address: OWNER })).tts.synthesize({
+        modelId: 'eleven-flash-v25',
+        voiceId: CLONE,
+        text: 'hello there',
+      })
+    ).resolves.toBeTruthy();
+    await expect(
+      (await ttsCaller({ uid: OTHER, address: OTHER })).tts.synthesize({
+        modelId: 'eleven-flash-v25',
+        voiceId: PREMADE,
+        text: 'hello there',
+      })
+    ).resolves.toBeTruthy();
+  });
+
+  it('refuses an unowned non-premade voice on the shared key', async () => {
+    const { assertVoiceUsageAllowed } = await import('../lib/likeness-access');
+    await expect(
+      assertVoiceUsageAllowed({
+        elevenLabsVoiceId: UNOWNED,
+        callerUid: OTHER,
+        callerAddress: OTHER,
+      })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+});

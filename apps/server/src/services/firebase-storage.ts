@@ -4,6 +4,7 @@
  */
 import { createHash, createHmac } from 'crypto';
 import { getStorage } from 'firebase-admin/storage';
+import { detectMediaKind } from '../lib/upload-gate';
 // @ts-expect-error firebase-admin/storage re-exports this type
 import type { Bucket } from '@google-cloud/storage';
 
@@ -78,13 +79,30 @@ export function contentTypeForFilename(filename: string): string {
  * sends) wins over a filename whose extension was stripped. A generic
  * octet-stream declaration does not hide a known extension.
  */
-export function resolveStoredContentType(filename: string, declared?: string | null): string {
+export function resolveStoredContentType(
+  filename: string,
+  declared?: string | null,
+  bytes?: Buffer
+): string {
   const inferred = contentTypeForFilename(filename);
-  if (!declared) return inferred;
-  const type = declared.split(';')[0]?.trim().toLowerCase() ?? '';
-  if (!CONTENT_TYPE_TOKEN.test(type) || type === 'application/octet-stream') return inferred;
-  if (!PERSISTABLE_CONTENT_TYPE.test(type)) return inferred;
-  return type;
+  let resolved = inferred;
+  if (declared) {
+    const type = declared.split(';')[0]?.trim().toLowerCase() ?? '';
+    if (
+      CONTENT_TYPE_TOKEN.test(type) &&
+      type !== 'application/octet-stream' &&
+      PERSISTABLE_CONTENT_TYPE.test(type)
+    ) {
+      resolved = type;
+    }
+  }
+  if (!bytes) return resolved;
+  // Never serve as image/video unless the bytes (or a widening label the gate
+  // already scanned) classify as that kind. Filename alone cannot upgrade.
+  const kind = detectMediaKind(bytes, declared ?? undefined, filename);
+  if (resolved.startsWith('image/') && kind !== 'image') return 'application/octet-stream';
+  if (resolved.startsWith('video/') && kind !== 'video') return 'application/octet-stream';
+  return resolved;
 }
 
 /**
@@ -133,7 +151,7 @@ class StorageService {
     // Set on both the save option and object metadata. The GCS client copies
     // `metadata` onto the object as-is, so a contentType that lives only on
     // the option can be dropped when custom metadata is also supplied.
-    const storedType = resolveStoredContentType(safeFilename, contentType);
+    const storedType = resolveStoredContentType(safeFilename, contentType, buffer);
 
     try {
       await file.save(buffer, {
