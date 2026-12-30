@@ -16,6 +16,7 @@ import { DocumentHead } from '@/components/DocumentHead';
 import { ApiKeyGateModal } from '@/components/ApiKeyGateModal';
 import Header from '@/components/header';
 import { LoarLogo } from '@/components/LoarLogo';
+import { SupportedBy } from '@/components/SupportedBy';
 import MobileBottomNav from '@/components/MobileBottomNav';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
@@ -200,6 +201,12 @@ function RootComponent() {
     select: (s) => s.isLoading,
   });
 
+  // The SPA shell in index.html carries a static copy of the partner links
+  // so crawlers that skip JS still see them. Hide that copy once React mounts.
+  useEffect(() => {
+    document.getElementById('supported-by-static')?.setAttribute('hidden', '');
+  }, []);
+
   return (
     <ErrorBoundary>
       <HeadContent />
@@ -219,6 +226,7 @@ function RootComponent() {
             <Outlet />
           </main>
           <footer className="border-t border-border/60 px-4 lg:px-6 py-6 pb-bottom-nav md:pb-6">
+            <SupportedBy className="mx-auto mb-6 max-w-[1440px]" />
             <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-4 text-[13px] text-muted-foreground md:flex-row md:justify-between">
               <div className="flex items-center gap-3">
                 <LoarLogo size="sm" decorative />
