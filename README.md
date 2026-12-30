@@ -567,7 +567,7 @@ loar/
 ├── packages/
 │   ├── shared/          # Code shared between apps
 │   └── universe-sdk*/   # Universe API clients (TypeScript, Python, C#)
-├── docs/                # Product + technical documentation (40+ docs)
+├── docs/                # Product + technical documentation (50+ docs)
 ├── scripts/             # Ops scripts (smoke harness, reattribution, recovery)
 ├── .env.example         # Environment variable template
 ├── setup.sh             # First-time setup script
