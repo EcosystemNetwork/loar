@@ -19,12 +19,12 @@ const mem = vi.hoisted(() => {
     orderBy: () => query(name, filters),
     limit: () => query(name, filters),
     select: () => query(name, filters),
-    get: async () => ({
-      docs: Object.entries(store[name] ?? {})
+    get: async () => {
+      const docs = Object.entries(store[name] ?? {})
         .filter(([, d]) => filters.every(([f, v]) => d[f] === v))
-        .map(([id, d]) => snap(id, d)),
-      empty: true,
-    }),
+        .map(([id, d]) => snap(id, d));
+      return { docs, empty: docs.length === 0 };
+    },
     doc: (id: string) => ({
       id,
       get: async () => snap(id, store[name]?.[id]),
@@ -122,6 +122,16 @@ beforeEach(() => {
     c1: { voiceId: CLONE, userId: OWNER, provider: 'elevenlabs' },
     c2: { voiceId: DESIGNED, userId: OWNER, provider: 'elevenlabs' },
   };
+  mem.store.entities = {
+    claimed: {
+      kind: 'voice',
+      creator: OTHER,
+      metadata: { elevenLabsVoiceId: UNOWNED },
+    },
+  };
+  mem.store.voiceLibrary = {
+    lib1: { voiceId: 'librarySignatureVoice1', name: 'Signature' },
+  };
   listVoices.mockReset().mockResolvedValue(catalog);
   textToSpeech.mockReset().mockResolvedValue({
     audioBuffer: Buffer.from('ID3fake'),
@@ -206,5 +216,55 @@ describe('shared-key speech refuses someone else clone', () => {
         callerAddress: OTHER,
       })
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('does not treat a user-written voice entity as ownership of an unowned clone', async () => {
+    const { findSharedVoiceOwner, assertSharedVoiceUsable } =
+      await import('../lib/shared-voice-access');
+    expect(await findSharedVoiceOwner(UNOWNED)).toBeNull();
+    await expect(
+      assertSharedVoiceUsable({
+        voiceId: UNOWNED,
+        callerUid: OTHER,
+        apiKey: process.env.ELEVENLABS_API_KEY,
+        provider: 'elevenlabs',
+      })
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('still allows a curated library voice on the shared key', async () => {
+    const { assertSharedVoiceUsable } = await import('../lib/shared-voice-access');
+    await expect(
+      assertSharedVoiceUsable({
+        voiceId: 'librarySignatureVoice1',
+        callerUid: OTHER,
+        apiKey: process.env.ELEVENLABS_API_KEY,
+        provider: 'elevenlabs',
+      })
+    ).resolves.toBeUndefined();
+  });
+
+  it('allows a shared-catalog Cartesia stock voice that is not in the short preset list', async () => {
+    process.env.CARTESIA_API_KEY = 'platform-cartesia-key';
+    const { cartesiaService } = await import('../services/cartesia');
+    const spy = vi.spyOn(cartesiaService, 'listVoices').mockResolvedValue([
+      {
+        id: 'catalog-stock-voice',
+        name: 'Catalog',
+        description: null,
+        gender: null,
+        isOwner: false,
+      },
+    ]);
+    const { assertSharedVoiceUsable } = await import('../lib/shared-voice-access');
+    await expect(
+      assertSharedVoiceUsable({
+        voiceId: 'catalog-stock-voice',
+        callerUid: OTHER,
+        apiKey: 'platform-cartesia-key',
+        provider: 'cartesia',
+      })
+    ).resolves.toBeUndefined();
+    spy.mockRestore();
   });
 });

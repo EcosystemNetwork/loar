@@ -83,20 +83,37 @@ export async function findSharedVoiceOwner(
     }
   }
 
-  if (provider === 'elevenlabs') {
-    const entities = await db
-      .collection('entities')
-      .where('kind', '==', 'voice')
-      .where('metadata.elevenLabsVoiceId', '==', voiceId)
-      .limit(1)
-      .get();
-    const creator = entities.docs[0]?.data()?.creator;
-    if (typeof creator === 'string' && creator) {
-      return persistRecoveredOwner(voiceId, creator, provider);
-    }
-  }
-
+  // Do not recover ownership from entity metadata. `entities.create` /
+  // `entities.update` let a caller write `metadata.elevenLabsVoiceId`, so
+  // that field is not a server-authored ownership record.
   return null;
+}
+
+async function isCuratedLibraryVoice(voiceId: string): Promise<boolean> {
+  if (!db || !voiceId) return false;
+  const snap = await db.collection('voiceLibrary').where('voiceId', '==', voiceId).limit(1).get();
+  return !snap.empty;
+}
+
+async function isStockCartesiaVoice(voiceId: string, apiKey?: string): Promise<boolean> {
+  const { getVisibleTtsModels } = await import('../services/tts-models');
+  if (
+    getVisibleTtsModels().some(
+      (m) => m.provider === 'cartesia' && m.voices.some((v) => v.id === voiceId)
+    )
+  ) {
+    return true;
+  }
+  if (!apiKey) return false;
+  try {
+    const { cartesiaService } = await import('../services/cartesia');
+    const voices = await cartesiaService.listVoices(apiKey);
+    const listed = voices.find((v) => v.id === voiceId);
+    // On LOAR's key, owned voices are the platform's private ones, not stock.
+    return !!listed && !listed.isOwner;
+  } catch {
+    return false;
+  }
 }
 
 async function loadElevenCatalog(): Promise<ElevenLabsVoice[]> {
@@ -125,7 +142,11 @@ export async function filterSharedElevenLabsCatalog(
   }
   const kept: ElevenLabsVoice[] = [];
   for (const voice of voices) {
-    if (isStockElevenLabsVoice(voice) || owned.has(voice.voice_id)) {
+    if (
+      isStockElevenLabsVoice(voice) ||
+      owned.has(voice.voice_id) ||
+      (await isCuratedLibraryVoice(voice.voice_id))
+    ) {
       kept.push(voice);
       continue;
     }
@@ -159,12 +180,9 @@ export async function assertSharedVoiceUsable(opts: {
       const preset = getTtsModelById('eleven-flash-v25')?.voices.some((v) => v.id === opts.voiceId);
       if (preset) return;
     }
-  } else {
-    const { getVisibleTtsModels } = await import('../services/tts-models');
-    const stock = getVisibleTtsModels().some(
-      (m) => m.provider === 'cartesia' && m.voices.some((v) => v.id === opts.voiceId)
-    );
-    if (stock) return;
+    if (await isCuratedLibraryVoice(opts.voiceId)) return;
+  } else if (await isStockCartesiaVoice(opts.voiceId, opts.apiKey)) {
+    return;
   }
 
   const owner = await findSharedVoiceOwner(opts.voiceId, opts.provider);

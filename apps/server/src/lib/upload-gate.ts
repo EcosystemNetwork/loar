@@ -57,6 +57,74 @@ function extensionOf(filename?: string): string {
   return dot >= 0 ? base.slice(dot + 1).toLowerCase() : '';
 }
 
+/** Walk EBML enough to see TrackType. 1 = video, 2 = audio. */
+function ebmlMediaKind(bytes: Buffer): 'video' | null {
+  const trackTypes = new Set<number>();
+  const walk = (from: number, to: number, depth: number) => {
+    let offset = from;
+    while (offset < to && depth < 8) {
+      const id = readEbmlId(bytes, offset);
+      if (!id) return;
+      offset += id.length;
+      const size = readEbmlSize(bytes, offset);
+      if (!size) return;
+      offset += size.length;
+      const end = size.unknown ? to : Math.min(to, offset + size.value);
+      if (id.value === 0x83 && size.value >= 1 && offset < end) {
+        trackTypes.add(bytes[offset]!);
+      } else if (EBML_MASTERS.has(id.value)) {
+        walk(offset, end, depth + 1);
+      }
+      if (end <= offset) return;
+      offset = end;
+    }
+  };
+  walk(0, bytes.length, 0);
+  if (trackTypes.has(1) || trackTypes.size === 0) return 'video';
+  return null;
+}
+
+const EBML_MASTERS = new Set([
+  0x1a45dfa3, // EBML
+  0x18538067, // Segment
+  0x1654ae6b, // Tracks
+  0xae, // TrackEntry
+]);
+
+function readEbmlId(bytes: Buffer, offset: number): { value: number; length: number } | null {
+  if (offset >= bytes.length) return null;
+  const first = bytes[offset]!;
+  let length = 1;
+  if (first & 0x80) length = 1;
+  else if (first & 0x40) length = 2;
+  else if (first & 0x20) length = 3;
+  else if (first & 0x10) length = 4;
+  else return null;
+  if (offset + length > bytes.length) return null;
+  let value = 0;
+  for (let i = 0; i < length; i++) value = (value << 8) | bytes[offset + i]!;
+  return { value, length };
+}
+
+function readEbmlSize(
+  bytes: Buffer,
+  offset: number
+): { value: number; length: number; unknown: boolean } | null {
+  if (offset >= bytes.length) return null;
+  const first = bytes[offset]!;
+  let length = 1;
+  let mask = 0x80;
+  while (length <= 8 && !(first & mask)) {
+    length += 1;
+    mask >>= 1;
+  }
+  if (length > 8 || offset + length > bytes.length) return null;
+  let value = first & (mask - 1);
+  for (let i = 1; i < length; i++) value = (value << 8) | bytes[offset + i]!;
+  const unknown = value === 2 ** (7 * length) - 1;
+  return { value, length, unknown };
+}
+
 function looksLikeSvg(bytes: Buffer): boolean {
   const head = bytes.subarray(0, Math.min(bytes.length, 512)).toString('utf8').trimStart();
   if (head.startsWith('<svg') || head.startsWith('<SVG')) return true;
@@ -91,11 +159,11 @@ export function detectMediaKind(
     if (/^(avif|avis|heic|heix|heim|heis|mif1|msf1)$/.test(brand)) return 'image';
     return 'video';
   }
-  // EBML (WebM / Matroska) is always scanned as video. The caller's audio/*
-  // label is ignored: a video track labelled as audio must not skip the gate.
-  // Audio-only WebM is scanned too and still stores when the scan is clean.
+  // EBML (WebM / Matroska): a video track is always scanned, even if the
+  // caller labelled the file as audio. Audio-only containers stay audio so
+  // microphone recordings keep working. Unreadable EBML fails closed as video.
   if (b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) {
-    return 'video';
+    return ebmlMediaKind(b);
   }
   if (b.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 11) === 'AVI') return 'video';
 
