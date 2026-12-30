@@ -232,6 +232,34 @@ describe('shared-key speech refuses someone else clone', () => {
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
+  it('does not let an ordinary user write the curated voiceLibrary catalog', async () => {
+    const { voiceLibraryRouter } = await import('../routers/generation/voiceLibrary.routes');
+    const procedures = Object.keys(voiceLibraryRouter._def.procedures);
+    expect(procedures.sort()).toEqual(
+      [
+        'deleteMyVoice',
+        'get',
+        'list',
+        'myVoices',
+        'preview',
+        'registerClone',
+        'registerDesign',
+        'saveToMyVoices',
+      ].sort()
+    );
+    const { router } = await import('../lib/trpc');
+    const caller = router({ voiceLibrary: voiceLibraryRouter }).createCaller({
+      user: { uid: OTHER, address: OTHER, email: 'x@example.com' },
+      clientIp: '127.0.0.1',
+    } as never);
+    await caller.voiceLibrary.registerClone({
+      voiceId: UNOWNED,
+      name: 'claimed',
+    });
+    expect(mem.store.voiceLibrary?.lib1?.voiceId).toBe('librarySignatureVoice1');
+    expect(Object.values(mem.store.voiceLibrary ?? {})).toHaveLength(1);
+  });
+
   it('still allows a curated library voice on the shared key', async () => {
     const { assertSharedVoiceUsable } = await import('../lib/shared-voice-access');
     await expect(

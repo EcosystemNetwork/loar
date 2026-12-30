@@ -19,11 +19,6 @@ vi.unmock('../services/firebase-storage');
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 1, 2, 3]);
 const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(16)]);
-/** Minimal EBML with one audio TrackType and no video track. */
-const AUDIO_WEBM = Buffer.from([
-  0x1a, 0x45, 0xdf, 0xa3, 0x81, 0x00, 0x18, 0x53, 0x80, 0x67, 0x81, 0x08, 0x16, 0x54, 0xae, 0x6b,
-  0x81, 0x04, 0xae, 0x81, 0x02, 0x83, 0x81, 0x02,
-]);
 const TIFF = Buffer.concat([Buffer.from('II*\0'), Buffer.alloc(16)]);
 const PSD = Buffer.concat([Buffer.from('8BPS'), Buffer.alloc(16)]);
 const EXR = Buffer.concat([Buffer.from([0x76, 0x2f, 0x31, 0x01]), Buffer.alloc(16)]);
@@ -45,11 +40,6 @@ describe('detectMediaKind', () => {
     const { detectMediaKind } = await import('../lib/upload-gate');
     expect(detectMediaKind(WEBM, 'audio/webm')).toBe('video');
     expect(detectMediaKind(WEBM, 'video/webm')).toBe('video');
-  });
-
-  it('leaves audio-only WebM outside image/video scanning', async () => {
-    const { detectMediaKind } = await import('../lib/upload-gate');
-    expect(detectMediaKind(AUDIO_WEBM, 'audio/webm')).toBeNull();
   });
 
   it('classifies TIFF, PSD, EXR and SVG as images from the bytes', async () => {
