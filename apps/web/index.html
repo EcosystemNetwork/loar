@@ -90,14 +90,13 @@
       >
         Supported by
       </h2>
-      <p
+      <div
         style="
-          margin: 0;
-          display: flex;
-          flex-wrap: wrap;
-          align-items: flex-end;
-          justify-content: center;
-          gap: 20px 32px;
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+          max-width: 48rem;
+          margin: 0 auto;
         "
       >
         <a
@@ -105,14 +104,20 @@
           target="_blank"
           rel="noopener"
           aria-label="Nimble"
-          style="display: inline-flex; align-items: center"
+          style="display: flex; height: 64px; align-items: center; justify-content: center"
         >
           <img
             src="/partners/nimble-logo-white.svg"
             alt="Nimble"
             width="199"
             height="28"
-            style="height: 28px; width: auto"
+            style="
+              max-height: 1.35rem;
+              max-width: 78%;
+              width: auto;
+              height: auto;
+              object-fit: contain;
+            "
           />
         </a>
         <a
@@ -120,14 +125,20 @@
           target="_blank"
           rel="noopener"
           aria-label="Nebius"
-          style="display: inline-flex; align-items: center"
+          style="display: flex; height: 64px; align-items: center; justify-content: center"
         >
           <img
             src="/partners/nebius-logo.svg"
             alt="Nebius"
             width="131"
             height="36"
-            style="height: 28px; width: auto"
+            style="
+              max-height: 1.55rem;
+              max-width: 62%;
+              width: auto;
+              height: auto;
+              object-fit: contain;
+            "
           />
         </a>
         <a
@@ -135,14 +146,14 @@
           target="_blank"
           rel="noopener"
           aria-label="Sarvam AI"
-          style="display: inline-flex; align-items: center"
+          style="display: flex; height: 64px; align-items: center; justify-content: center"
         >
           <img
             src="/partners/sarvam-wordmark-white.svg"
             alt="Sarvam AI"
             width="202"
             height="32"
-            style="height: 28px; width: auto"
+            style="max-height: 1rem; max-width: 64%; width: auto; height: auto; object-fit: contain"
           />
         </a>
         <a
@@ -150,14 +161,20 @@
           target="_blank"
           rel="noopener"
           aria-label="Cartesia"
-          style="display: inline-flex; align-items: center"
+          style="display: flex; height: 64px; align-items: center; justify-content: center"
         >
           <img
             src="/partners/cartesia-startups-white.svg"
             alt="Cartesia"
             width="311"
             height="32"
-            style="height: 28px; width: auto"
+            style="
+              max-height: 2rem;
+              max-width: 100%;
+              width: auto;
+              height: auto;
+              object-fit: contain;
+            "
           />
         </a>
         <a
@@ -165,14 +182,20 @@
           target="_blank"
           rel="noopener"
           aria-label="Composio"
-          style="display: inline-flex; align-items: center"
+          style="display: flex; height: 64px; align-items: center; justify-content: center"
         >
           <img
             src="/partners/composio-logo-white.svg"
             alt="Composio"
             width="483"
             height="93"
-            style="height: 28px; width: auto"
+            style="
+              max-height: 1.45rem;
+              max-width: 74%;
+              width: auto;
+              height: auto;
+              object-fit: contain;
+            "
           />
         </a>
         <a
@@ -180,17 +203,30 @@
           target="_blank"
           rel="noopener"
           aria-label="MongoDB"
-          style="display: inline-flex; align-items: center"
+          style="display: flex; height: 64px; align-items: center; justify-content: center"
         >
           <img
             src="/partners/mongodb-logo-white.svg"
             alt="MongoDB"
             width="1102"
             height="278"
-            style="height: 28px; width: auto"
+            style="
+              max-height: 2.15rem;
+              max-width: 84%;
+              width: auto;
+              height: auto;
+              object-fit: contain;
+            "
           />
         </a>
-      </p>
+      </div>
+      <style>
+        @media (min-width: 768px) {
+          #supported-by-static > div {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+        }
+      </style>
       <p style="margin: 16px 0 0; font-size: 12px; line-height: 1.4">
         AI tools provided by
         <a href="https://free.ai/" target="_blank" rel="sponsored noopener">Free.ai</a>
