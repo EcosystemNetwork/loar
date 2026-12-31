@@ -168,10 +168,31 @@ export const listingsRouter = router({
             throwApiError('FORBIDDEN', 'Only the entity creator or a universe manager can list it');
           }
         } else {
+          const contentDoc = await db.collection('content').doc(listingInput.assetRef).get();
+          if (!contentDoc.exists) throwApiError('NOT_FOUND', 'Listing asset not found');
+          const content = contentDoc.data() as {
+            creatorUid?: string;
+            universeId?: string | null;
+          };
+          const ownsContent =
+            !!content.creatorUid &&
+            content.creatorUid.toLowerCase() === String(actingUid).toLowerCase();
+          const managesUniverse =
+            !!content.universeId &&
+            !!ctx.user.address &&
+            (await canManageEntity(
+              { creator: null, universeAddress: content.universeId },
+              ctx.user.address
+            ));
+          if (!ownsContent && !managesUniverse) {
+            throwApiError('FORBIDDEN', 'Only the content creator or a universe manager can list it');
+          }
           // Block listing of moderated content
           await assertContentOperable(listingInput.assetRef);
           await assertCanonReadyForMonetization(listingInput.assetRef);
         }
+      } else if ((parseFloat(listingInput.price) || 0) > 0) {
+        throwApiError('BAD_REQUEST', 'A paid listing must reference content or an entity you own');
       }
 
       const now = new Date();
@@ -272,6 +293,13 @@ export const listingsRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       if (!db) throwApiError('INTERNAL_SERVER_ERROR', 'Firebase not configured');
+
+      // Checkout cannot pay the seller or grant the buyer the asset, and no
+      // payment provider is connected. Refuse before any credits move.
+      throwApiError(
+        'BAD_REQUEST',
+        'Marketplace purchases are unavailable until checkout can pay the seller and deliver the item'
+      );
 
       const listingRef = listingsCol().doc(input.listingId);
       const listingDoc = await listingRef.get();

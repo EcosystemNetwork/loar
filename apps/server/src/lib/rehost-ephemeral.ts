@@ -5,24 +5,33 @@
  * entity, offChain node) so we always store a permanent Pinata URL instead.
  */
 
-const EPHEMERAL_HOSTS = [
-  'volces.com', // ByteDance ModelArk / Seedance / Seedream
+const EPHEMERAL_EXACT_HOSTS = new Set([
+  'oaidalleapiprodscus.blob.core.windows.net', // OpenAI DALL-E
+  'generativelanguage.googleapis.com', // Google-direct Veo/Gemini Files API
+  'assets.meshy.ai',
+  'tripo-data.cdn.bcebos.com', // legacy Tripo3D CDN
+]);
+
+/** host === suffix or host.endsWith('.' + suffix). Never a substring match. */
+const EPHEMERAL_HOST_SUFFIXES = [
+  'volces.com', // ByteDance ModelArk / Seedance / Seedream, including ark-acg-*.volces.com
   'fal.media',
   'replicate.delivery',
-  'pbxt.replicate.delivery',
-  'oaidalleapiprodscus.blob.core.windows.net', // OpenAI DALL-E
-  'ark-acg', // ByteDance TOS prefix
-  'generativelanguage.googleapis.com', // Google-direct Veo/Gemini Files API — key-scoped, expires
-  'assets.meshy.ai', // Meshy 3D — GLB/FBX/USDZ/thumbnail URLs, CloudFront-signed, expire
-  'tripo-data', // Tripo3D 3D — tripo-data.rg1.data.tripo3d.ai + legacy tripo-data.cdn.bcebos.com, signed, expire
-  'data.tripo3d.ai', // Tripo3D data domain (any region subdomain), signed, expire
+  'data.tripo3d.ai',
 ];
+
+export function isEphemeralHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  if (EPHEMERAL_EXACT_HOSTS.has(host)) return true;
+  return EPHEMERAL_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith(`.${suffix}`));
+}
 
 export function isEphemeralUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   try {
-    const host = new URL(url).host.toLowerCase();
-    return EPHEMERAL_HOSTS.some((ep) => host.includes(ep));
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return false;
+    return isEphemeralHost(parsed.hostname);
   } catch {
     return false;
   }
@@ -48,7 +57,18 @@ export async function rehostEphemeralUrl(
     try {
       const { getStorageManager } = await import('../services/storage');
       const manager = getStorageManager();
-      const manifest = await manager.uploadFromUrl(url, filename, uploaderUid);
+      const manifest = await manager.uploadFromUrl(url, filename, uploaderUid, {
+        beforeStore: async (bytes, contentType) => {
+          const { assertUploadSafe } = await import('./upload-gate');
+          await assertUploadSafe({
+            bytes,
+            declaredMime: contentType,
+            filename,
+            uploaderUid,
+            source: 'rehostEphemeralUrl',
+          });
+        },
+      });
       const permanent = manifest.uploads[0]?.url;
       if (permanent) {
         return { url: permanent, contentHash: manifest.contentHash, rehosted: true };

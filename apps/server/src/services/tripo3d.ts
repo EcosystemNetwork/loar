@@ -457,7 +457,9 @@ class Tripo3dService {
   ): Promise<string> {
     // Stored URLs carry no gateway credentials — the dedicated gateway 401s
     // without its token, which broke every restyle/stylize/parts/export job.
-    const fetched = await fetch(authorizedMediaUrl(url));
+    const target = authorizedMediaUrl(url);
+    const { fetchAllowedMedia } = await import('../lib/outbound-url');
+    const fetched = await fetchAllowedMedia(target);
     if (!fetched.ok) {
       throw new Error(`Failed to fetch source file for Tripo upload: ${fetched.status}`);
     }

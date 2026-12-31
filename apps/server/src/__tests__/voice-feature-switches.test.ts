@@ -5,7 +5,10 @@ import {
   FeatureDisabledError,
 } from '../services/platformConfig';
 
-vi.mock('../services/voice-transcribe', () => ({ transcribeWithDeepgram: vi.fn() }));
+vi.mock('../services/voice-transcribe', () => ({
+  transcribeWithDeepgram: vi.fn(),
+  measureTranscriptionMinutes: vi.fn(async () => 1),
+}));
 vi.mock('../services/character-talk', () => ({ runCharacterTurn: vi.fn() }));
 vi.mock('../lib/byok', async (orig) => ({
   ...(await orig<typeof import('../lib/byok')>()),
