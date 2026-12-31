@@ -53,7 +53,7 @@ describe('ephemeral rehost hosts', () => {
   });
 });
 
-describe('private Creator\'s Room', () => {
+describe("private Creator's Room", () => {
   it('does not give a stranger holder access to a private open universe', async () => {
     mem.store.set(`cinematicUniverses/fun_private`, {
       creator: OWNER,
@@ -67,7 +67,7 @@ describe('private Creator\'s Room', () => {
 });
 
 describe('marketplace listing ownership and checkout', () => {
-  it('refuses to list someone else\'s content and refuses purchase', async () => {
+  it("refuses to list someone else's content and refuses purchase", async () => {
     mem.store.set('content/clip-1', {
       creatorUid: OWNER,
       contentStatus: 'active',
@@ -94,9 +94,9 @@ describe('marketplace listing ownership and checkout', () => {
       sold: 0,
       sellerUid: OWNER,
     });
-    await expect(
-      stranger.listings.purchase({ listingId: 'sale-1', quantity: 1 })
-    ).rejects.toThrow(/unavailable/);
+    await expect(stranger.listings.purchase({ listingId: 'sale-1', quantity: 1 })).rejects.toThrow(
+      /unavailable/
+    );
     expect(mem.store.get(`userCredits/${OTHER}`)?.balance).toBe(500);
   });
 });

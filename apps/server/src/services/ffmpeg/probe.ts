@@ -138,7 +138,10 @@ export async function probeVideo(input: string, timeoutMs = 30_000): Promise<Vid
 
 /** Length in seconds of a file's first audio stream; throws if it has none. */
 /** Duration of a local media file, from the container. 0 when unknown. */
-export async function probeLocalDurationSec(localPath: string, timeoutMs = 30_000): Promise<number> {
+export async function probeLocalDurationSec(
+  localPath: string,
+  timeoutMs = 30_000
+): Promise<number> {
   if (!localPath.startsWith('/')) throw new Error('probe input must be an absolute path');
   const args = [
     '-v',

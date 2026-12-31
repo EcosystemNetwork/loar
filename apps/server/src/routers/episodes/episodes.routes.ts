@@ -536,7 +536,8 @@ async function extractLastFrame(videoUrl: string, tag: string): Promise<string |
     const execFileAsync = promisify(execFile);
 
     const outPath = join(tmpdir(), `lastframe-${tag}.jpg`);
-    const { downloadMediaForFfmpeg, FFMPEG_LOCAL_INPUT_ARGS } = await import('../../lib/ffmpeg-input');
+    const { downloadMediaForFfmpeg, FFMPEG_LOCAL_INPUT_ARGS } =
+      await import('../../lib/ffmpeg-input');
     const source = await downloadMediaForFfmpeg(videoUrl, { ext: '.mp4' });
     try {
       await execFileAsync(

@@ -30,10 +30,7 @@ import { join } from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { getStorageManager } from './storage';
-import {
-  downloadMediaForFfmpeg,
-  FFMPEG_LOCAL_INPUT_ARGS,
-} from '../lib/ffmpeg-input';
+import { downloadMediaForFfmpeg, FFMPEG_LOCAL_INPUT_ARGS } from '../lib/ffmpeg-input';
 
 const execFileAsync = promisify(execFile);
 

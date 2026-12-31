@@ -185,7 +185,10 @@ export const listingsRouter = router({
               ctx.user.address
             ));
           if (!ownsContent && !managesUniverse) {
-            throwApiError('FORBIDDEN', 'Only the content creator or a universe manager can list it');
+            throwApiError(
+              'FORBIDDEN',
+              'Only the content creator or a universe manager can list it'
+            );
           }
           // Block listing of moderated content
           await assertContentOperable(listingInput.assetRef);
