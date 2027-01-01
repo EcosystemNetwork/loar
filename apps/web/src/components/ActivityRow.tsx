@@ -84,7 +84,12 @@ function formatTime(iso: string): string {
 }
 
 export function ActivityRow({ event }: { event: ActivityEvent }) {
-  const name = event.actorDisplayName || 'Someone';
+  // Accounts with no name set come through as a shortened id, which means
+  // nothing to a reader.
+  const name =
+    event.actorDisplayName && !/^0x[0-9a-f]/i.test(event.actorDisplayName)
+      ? event.actorDisplayName
+      : 'A LOAR creator';
   const showUniverse = event.universeId && event.universeName && event.targetType !== 'universe';
 
   return (

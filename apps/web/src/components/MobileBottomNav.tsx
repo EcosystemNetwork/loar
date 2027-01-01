@@ -21,6 +21,7 @@ import {
   Globe,
   MessageCircle,
   Circle,
+  Tag,
 } from 'lucide-react';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { useWalletAuth } from '@/lib/wallet-auth';
@@ -38,6 +39,7 @@ const ICONS: Record<string, IconType> = {
   '/wiki': BookOpen,
   '/npcs': MessageCircle,
   '/world': Globe,
+  '/pricing': Tag,
 };
 
 /**

@@ -115,6 +115,7 @@ describe('assertVoiceUsageAllowed (real Firestore)', () => {
         elevenLabsVoiceId: elevenVoiceId,
         callerUid: BUYER_UID,
         callerAddress: BUYER_ADDR,
+        apiKey: 'byok-test-key',
       })
     ).resolves.toBeUndefined();
   });
@@ -128,6 +129,7 @@ describe('assertVoiceUsageAllowed (real Firestore)', () => {
         elevenLabsVoiceId: elevenVoiceId,
         callerUid: BUYER_UID,
         callerAddress: SELLER,
+        apiKey: 'byok-test-key',
       })
     ).resolves.toBeUndefined();
   });
@@ -140,6 +142,7 @@ describe('assertVoiceUsageAllowed (real Firestore)', () => {
         elevenLabsVoiceId: elevenVoiceId,
         callerUid: BUYER_UID,
         callerAddress: BUYER_ADDR,
+        apiKey: 'byok-test-key',
       })
     ).rejects.toBeInstanceOf(TRPCError);
   });
@@ -153,6 +156,7 @@ describe('assertVoiceUsageAllowed (real Firestore)', () => {
         elevenLabsVoiceId: elevenVoiceId,
         callerUid: BUYER_UID,
         callerAddress: BUYER_ADDR,
+        apiKey: 'byok-test-key',
       })
     ).rejects.toThrow(/purchase, lease, or license/);
   });
@@ -167,6 +171,7 @@ describe('assertVoiceUsageAllowed (real Firestore)', () => {
         elevenLabsVoiceId: elevenVoiceId,
         callerUid: BUYER_UID,
         callerAddress: BUYER_ADDR,
+        apiKey: 'byok-test-key',
       })
     ).resolves.toBeUndefined();
   });
@@ -186,6 +191,7 @@ describe('assertVoiceUsageAllowed (real Firestore)', () => {
         callerUid: BUYER_UID,
         callerAddress: BUYER_ADDR,
         useCase: 'advertising',
+        apiKey: 'byok-test-key',
       })
     ).rejects.toThrow(/active marketplace deal scoped to "advertising"/);
   });
@@ -199,6 +205,7 @@ describe('assertVoiceUsageAllowed (real Firestore)', () => {
         elevenLabsVoiceId: elevenVoiceId,
         callerUid: BUYER_UID,
         callerAddress: BUYER_ADDR,
+        apiKey: 'byok-test-key',
       })
     ).rejects.toBeInstanceOf(TRPCError);
   });
@@ -212,6 +219,7 @@ describe('assertVoiceUsageAllowed (real Firestore)', () => {
         elevenLabsVoiceId: elevenVoiceId,
         callerUid: BUYER_UID,
         callerAddress: SELLER.toLowerCase(),
+        apiKey: 'byok-test-key',
       })
     ).resolves.toBeUndefined();
   });
@@ -234,6 +242,7 @@ describe('assertVoiceUsageAllowed (real Firestore)', () => {
         elevenLabsVoiceId: elevenVoiceId,
         callerUid: BUYER_UID,
         callerAddress: BUYER_ADDR,
+        apiKey: 'byok-test-key',
       })
     ).rejects.toBeInstanceOf(TRPCError);
 

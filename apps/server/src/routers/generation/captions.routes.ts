@@ -170,7 +170,40 @@ export const captionsRouter = router({
       }
       const isByok = resolvedKey.source === 'byok';
 
-      const quoted = isByok ? BYOK_ROUTING_FEE_CREDITS : quoteCredits(modelId, expectedMinutes);
+      // Price from the file itself. A caller-supplied expectedMinutes can be
+      // far below the real length, which used to reserve almost nothing.
+      const { safeFetch, readResponseCapped } = await import('../../lib/url-validator');
+      const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+      const { tmpdir } = await import('node:os');
+      const { join } = await import('node:path');
+      const { probeLocalDurationSec } = await import('../../services/ffmpeg/probe');
+      const sourceRes = await safeFetch(input.sourceUrl, { redirect: 'error' });
+      if (!sourceRes.ok) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: `Failed to fetch caption source (${sourceRes.status})`,
+        });
+      }
+      const sourceBytes = await readResponseCapped(sourceRes, 25 * 1024 * 1024);
+      const probeDir = await mkdtemp(join(tmpdir(), 'cap-'));
+      let measuredMinutes = 0;
+      try {
+        const probePath = join(probeDir, 'source.bin');
+        await writeFile(probePath, sourceBytes);
+        const seconds = await probeLocalDurationSec(probePath);
+        measuredMinutes = seconds / 60;
+      } finally {
+        await rm(probeDir, { recursive: true, force: true });
+      }
+      if (!(measuredMinutes > 0) || measuredMinutes > 240) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'Could not measure caption source duration, or it is longer than 240 minutes',
+        });
+      }
+      const billedMinutes = Math.max(expectedMinutes, measuredMinutes);
+
+      const quoted = isByok ? BYOK_ROUTING_FEE_CREDITS : quoteCredits(modelId, billedMinutes);
       const reserveCredits = isByok ? quoted : Math.ceil(quoted * RESERVE_BUFFER);
 
       // Create or refresh the project record up front in 'running' state.

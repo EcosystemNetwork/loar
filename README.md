@@ -423,6 +423,7 @@ There is no automatic VPS deploy; pull and rebuild by hand.
 | [Content Provenance](docs/content-provenance.md)                   | C2PA, lineage refs, AI provenance manifests                                                                                                                                                                                                 |
 | [Disaster Recovery](docs/disaster-recovery.md)                     | RPO/RTO targets, restore drills                                                                                                                                                                                                             |
 | [Incident Response](docs/incident-response.md)                     | On-call rotation, runbooks, paging                                                                                                                                                                                                          |
+| [SOC 2 preparatory drafts](docs/soc2/README.md)                    | DRAFT policies, MFA checklist, branch ruleset, restore drill — pending owner approval; not a compliance claim                                                                                                                               |
 | [Secrets Rotation](docs/secrets-rotation.md)                       | Key rotation schedule (KMS, JWT, provider keys)                                                                                                                                                                                             |
 | [Scale Readiness (10k)](docs/scale-readiness-10k.md)               | Capacity plan for 10k concurrent users                                                                                                                                                                                                      |
 | [Model Metering & BYOK](docs/prd-model-metering.md)                | Reserve/reconcile credits + 4-backend captions                                                                                                                                                                                              |
@@ -566,7 +567,7 @@ loar/
 ├── packages/
 │   ├── shared/          # Code shared between apps
 │   └── universe-sdk*/   # Universe API clients (TypeScript, Python, C#)
-├── docs/                # Product + technical documentation (40+ docs)
+├── docs/                # Product + technical documentation (50+ docs)
 ├── scripts/             # Ops scripts (smoke harness, reattribution, recovery)
 ├── .env.example         # Environment variable template
 ├── setup.sh             # First-time setup script

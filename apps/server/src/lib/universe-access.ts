@@ -15,18 +15,19 @@
 import { TRPCError } from '@trpc/server';
 import { getExcludedUniverseIds } from '../routers/universes/universes.handlers';
 import { isUniverseCollaborator } from './universe-admin';
-import { isUniverseExcluded } from './universe-id';
+import { isUniverseExcluded, normalizeUniverseId } from './universe-id';
 import { db } from './firebase';
 import { isAdminAddress, t } from './trpc';
 
 type Viewer = { uid?: string | null; address?: string | null } | null | undefined;
 
 export async function canReadUniverse(universeId: string, viewer: Viewer): Promise<boolean> {
+  const id = normalizeUniverseId(universeId);
   const viewerAddress = viewer?.address ?? undefined;
   const excluded = await getExcludedUniverseIds({ viewerAddress });
-  if (!isUniverseExcluded(excluded, universeId)) return true;
+  if (!isUniverseExcluded(excluded, id)) return true;
   const caller = viewer?.address ?? viewer?.uid ?? undefined;
-  return isUniverseCollaborator(universeId, caller);
+  return isUniverseCollaborator(id, caller);
 }
 
 /** Throws NOT_FOUND (not FORBIDDEN, so private ids aren't confirmed) when unreadable. */

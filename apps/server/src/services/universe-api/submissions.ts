@@ -324,7 +324,8 @@ export async function submit(
   universeId: string,
   user: Caller,
   accessLevel: string,
-  input: SubmitInput
+  input: SubmitInput,
+  opts: { operatorOwned?: boolean } = {}
 ): Promise<SubmissionView> {
   validateSubmitShape(input);
   const id = normalizeUniverseId(universeId);
@@ -358,11 +359,15 @@ export async function submit(
   try {
     if (input.dataBase64) {
       url = (
-        await uploadPipelineBytes(user.uid, {
-          dataBase64: input.dataBase64,
-          filename: input.filename || `${input.kind}.bin`,
-          mimeType: input.mimeType || 'application/octet-stream',
-        })
+        await uploadPipelineBytes(
+          user.uid,
+          {
+            dataBase64: input.dataBase64,
+            filename: input.filename || `${input.kind}.bin`,
+            mimeType: input.mimeType || 'application/octet-stream',
+          },
+          opts
+        )
       ).url;
     } else if (input.url) {
       url = assertHttpsUrl(input.url, 'url');

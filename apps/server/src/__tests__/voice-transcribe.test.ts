@@ -3,6 +3,7 @@ import { appRouter } from '../routers/index';
 
 vi.mock('../services/voice-transcribe', () => ({
   transcribeWithDeepgram: vi.fn(),
+  measureTranscriptionMinutes: vi.fn(async () => 1),
 }));
 
 import { transcribeWithDeepgram } from '../services/voice-transcribe';

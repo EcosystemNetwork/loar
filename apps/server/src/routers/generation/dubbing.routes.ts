@@ -393,10 +393,12 @@ async function generateLineInternal(args: GenerateLineArgs) {
 
   // Likeness Marketplace access gate — block before any billable work if the
   // caller is dubbing with a marketplace-listed voice they don't own/license.
+  const dubKey = await resolveProviderKey(args.userId, 'elevenlabs');
   await assertVoiceUsageAllowed({
     elevenLabsVoiceId: line.voiceId,
     callerUid: args.userId,
     callerAddress: args.callerAddress,
+    apiKey: dubKey,
   });
 
   const model = args.overrideModel ?? line.model ?? 'eleven_flash_v2_5';

@@ -83,8 +83,15 @@ both answers.
    character from a universe your team runs.
 
 What the character knows is worked out on LOAR's server, with off-limits topics
-taken out, before either model sees it. The small model runs only while it
+taken out, before either model sees it. The small model runs only when it
 answers, only for you, and never on a shared GPU. It listens on this computer only.
+
+The same model takes over your characters' dialogue in games when your credits
+run out: see [universe-api.md](universe-api.md#when-your-credits-run-out).
+
+It stays loaded for 5 minutes after the last line, because loading takes far
+longer than answering. It makes room at once for a render, for someone else's work
+in ComfyUI, and when LOAR GPU pauses.
 
 Not yet run on a real card.
 

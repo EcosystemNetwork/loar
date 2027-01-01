@@ -4,6 +4,7 @@
  * Two-section gallery: Short-Form (vertical, Reels-style) and Long-Form (cinema, 16:9).
  * Filters by mediaType video/ai-video, with format distinction.
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
@@ -29,6 +30,7 @@ import { SmartImage } from '@/components/SmartImage';
 import { useResolvedIpfsUrl } from '@/hooks/useResolvedIpfsUrl';
 
 export const Route = createFileRoute('/videos')({
+  head: () => pageHead('Videos', 'Watch short clips and episodes from universes made on LOAR.'),
   component: VideosPage,
 });
 
@@ -327,6 +329,7 @@ function HorizontalScrollRow({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative group/row">
       <button
+        aria-label="Scroll left"
         onClick={() => scroll('left')}
         className="absolute -left-4 top-1/2 -translate-y-1/2 z-10 h-9 w-9 rounded-full bg-background/80 border shadow-md flex items-center justify-center opacity-0 group-hover/row:opacity-100 transition-opacity hover:bg-muted"
       >
@@ -340,6 +343,7 @@ function HorizontalScrollRow({ children }: { children: React.ReactNode }) {
         {children}
       </div>
       <button
+        aria-label="Scroll right"
         onClick={() => scroll('right')}
         className="absolute -right-4 top-1/2 -translate-y-1/2 z-10 h-9 w-9 rounded-full bg-background/80 border shadow-md flex items-center justify-center opacity-0 group-hover/row:opacity-100 transition-opacity hover:bg-muted"
       >
@@ -448,7 +452,9 @@ function ShortCard({ item }: { item: any }) {
       {/* Info */}
       <div className="p-2.5">
         <p className="text-xs font-semibold line-clamp-2 leading-tight">{item.title}</p>
-        <p className="text-[10px] text-muted-foreground mt-1">{item.views ?? 0} views</p>
+        {!!item.views && (
+          <p className="text-[10px] text-muted-foreground mt-1">{item.views} views</p>
+        )}
       </div>
     </div>
   );
@@ -571,7 +577,9 @@ function LongCard({ item }: { item: any }) {
                 </Badge>
               ))}
           </div>
-          <span className="text-[10px] text-muted-foreground">{item.views ?? 0} views</span>
+          {!!item.views && (
+            <span className="text-[10px] text-muted-foreground">{item.views} views</span>
+          )}
         </div>
       </div>
     </div>

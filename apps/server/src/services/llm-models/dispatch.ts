@@ -28,6 +28,7 @@ import {
   type CostKind,
   type SpendHold,
 } from '../cost-tracker';
+import { getPaidScope, meterCost } from '../credits';
 import { estimateLlmCostUsd } from './estimate';
 
 /**
@@ -150,6 +151,8 @@ async function recordDispatchCost(
   const cachedInputTokens = usage.cachedInputTokens ?? 0;
   if (inputTokens === 0 && outputTokens === 0) return;
   const costUsd = computeCostUsd(model, inputTokens, outputTokens, cachedInputTokens);
+  // Nebius always runs on LOAR's key; the others on the user's own, unless credits pay.
+  if (model.provider === 'nebius' || getPaidScope()) meterCost(costUsd);
   const kind = classifyKind(model, messages);
   await recordProviderCost({
     provider: costProviderFor(model.provider),

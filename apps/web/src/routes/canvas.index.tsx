@@ -2,6 +2,7 @@
  * Canvas list — pick or create an infinite-canvas board.
  */
 
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +13,7 @@ import { EmptyState, ErrorState } from '@/components/states';
 import { LayoutGrid } from 'lucide-react';
 
 export const Route = createFileRoute('/canvas/')({
+  head: () => pageHead('Canvas', 'Chain generations together on a board.'),
   component: CanvasListPage,
 });
 

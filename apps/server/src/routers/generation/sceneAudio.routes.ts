@@ -52,6 +52,7 @@ import { TRPCError } from '@trpc/server';
 import { getPaidScope, withReservation } from '../../services/credits';
 import { assertUniverseReadable } from '../../lib/universe-access';
 import { isUniverseCollaborator } from '../../lib/universe-admin';
+import { normalizeUniverseId } from '../../lib/universe-id';
 
 // ── Pricing ─────────────────────────────────────────────────────────────
 
@@ -183,7 +184,22 @@ async function loadDialogueVoices(
 }
 
 /**
- * Speak one line. Some callers already hold a credit reservation for the whole
+ * Who made a voice profile, if it belongs to this universe. Profiles are looked
+ * up by an id from the request, so one from another universe shares nothing.
+ */
+function profileCreatorIn(
+  universeId: string,
+  profile: Record<string, any> | null | undefined
+): string | null {
+  if (typeof profile?.universeId !== 'string' || typeof profile.createdBy !== 'string') return null;
+  return normalizeUniverseId(profile.universeId) === normalizeUniverseId(universeId)
+    ? profile.createdBy
+    : null;
+}
+
+/**
+ * Speak one line. Callers must have checked that the user is on the universe's
+ * team: that is what lets them use a teammate's voice profile. Some callers already hold a credit reservation for the whole
  * job; the scene, timeline and batch ones don't, so the line is charged here.
  */
 async function synthesizeSceneLine(opts: {
@@ -215,6 +231,8 @@ async function synthesizeSceneLine(opts: {
   const speak = () =>
     synthesizeWithRoute({
       route,
+      userId: opts.userId,
+      profileCreatorUid: profileCreatorIn(opts.universeId, opts.profile),
       text,
       voiceId,
       gender: opts.profile?.gender,
@@ -340,6 +358,18 @@ export const sceneAudioRouter = router({
             text: input.previewText,
             apiKey: elevenDesignKey,
           });
+          if (result.voiceId) {
+            const { recordSharedVoice, isPlatformProviderKey } =
+              await import('../../lib/shared-voice-access');
+            if (!elevenDesignKey || isPlatformProviderKey(elevenDesignKey, 'ELEVENLABS_API_KEY')) {
+              await recordSharedVoice({
+                voiceId: result.voiceId,
+                ownerUid: ctx.user.uid,
+                provider: 'elevenlabs',
+                source: 'design',
+              });
+            }
+          }
 
           // Upload preview audio
           let previewUrl: string | undefined;
@@ -511,6 +541,15 @@ export const sceneAudioRouter = router({
 
       const { resolveProviderKey } = await import('../../lib/byok');
       const apiKey = await resolveProviderKey(ctx.user.uid, 'elevenlabs');
+      const { assertSharedVoiceUsable } = await import('../../lib/shared-voice-access');
+      await assertSharedVoiceUsable({
+        voiceId: profile.voiceId,
+        callerUid: ctx.user.uid,
+        apiKey,
+        provider: 'elevenlabs',
+        // Team membership was checked above.
+        profileCreatorUid: profile.createdBy,
+      });
       const result = await elevenLabsService.textToSpeech({
         text: sanitizePrompt(input.text),
         voiceId: profile.voiceId,
@@ -1814,12 +1853,15 @@ export const sceneAudioRouter = router({
         }
       }
 
+      const { measureTranscriptionMinutes } = await import('../../services/voice-transcribe');
+      const { quoteVoiceSttCredits } = await import('../../services/voice-provider');
+      const minutes = await measureTranscriptionMinutes(input);
       return withReservation(
         {
           userId: ctx.user.uid,
           modelId: input.model === 'nova-2' ? 'nova-2-deepgram' : 'nova-3-deepgram',
           provider: 'deepgram',
-          estimatedCredits: 1,
+          estimatedCredits: quoteVoiceSttCredits(minutes, false),
           creditsPayable: true,
           byok: false,
           meta: { universeId: input.universeId ?? null },

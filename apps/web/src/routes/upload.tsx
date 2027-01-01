@@ -1,3 +1,4 @@
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, useNavigate, redirect } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useWalletAuth, awaitSessionValidation } from '@/lib/wallet-auth';
@@ -5,6 +6,7 @@ import { UploadForm } from '@/components/UploadForm';
 import { Loader2 } from 'lucide-react';
 
 export const Route = createFileRoute('/upload')({
+  head: () => pageHead('Upload', 'Add your own work to LOAR.'),
   // WEB-6: block route entry until the server-side /auth/me check resolves.
   // Otherwise the localStorage-hydrated "authenticated" state lets the
   // UploadForm queue mutations in the 0-500ms window before the cookie is

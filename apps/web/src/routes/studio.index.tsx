@@ -8,6 +8,7 @@
  * tools itself; the tool list comes from `studioToolGroups` in navLinks.
  */
 
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
@@ -52,6 +53,7 @@ import {
 } from 'lucide-react';
 
 export const Route = createFileRoute('/studio/')({
+  head: () => pageHead('Studio', 'Your universes and the tools to build them.'),
   // WEB-6: await /auth/me before studio mutations become reachable.
   beforeLoad: async ({ context }) => {
     if (!context.hasSession()) {

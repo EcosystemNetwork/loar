@@ -29,6 +29,7 @@ const { verifyAuth } = await import('./lib/auth');
 const { hasScope } = await import('./lib/apiKeys');
 const { securityHeaders } = await import('./middleware/security-headers');
 const { rateLimiter, aiRateLimiter } = await import('./middleware/rate-limit');
+const { isNpcTraffic, npcTrafficLimiter } = await import('./middleware/npc-traffic');
 const { errorHandler } = await import('./middleware/error-handler');
 const { redactSecrets } = await import('./lib/redact-secrets');
 const { csrfProtection } = await import('./middleware/csrf');
@@ -128,7 +129,8 @@ app.use('/*', async (c, next) => {
   if (
     c.req.path === '/api/img' ||
     c.req.path.startsWith('/api/img/') ||
-    c.req.path.startsWith('/api/ipfs/')
+    c.req.path.startsWith('/api/ipfs/') ||
+    isNpcTraffic(c.req.path)
   ) {
     return next();
   }
@@ -175,6 +177,14 @@ app.use(
   '/auth/phone/signup',
   rateLimiter({ windowMs: 60 * 60_000, max: 20, name: 'auth-phone-signup' })
 );
+app.use(
+  '/auth/phone/recovery',
+  rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-phone-recovery' })
+);
+app.use(
+  '/auth/phone/recovery/start',
+  rateLimiter({ windowMs: 60_000, max: 10, name: 'auth-phone-recovery-start' })
+);
 app.use('/auth/phone/login', rateLimiter({ windowMs: 60_000, max: 15, name: 'auth-phone-login' }));
 app.use(
   '/auth/phone/reset/*',
@@ -208,13 +218,19 @@ app.route('/images', imageRouter);
 // and art tools (docs/universe-api.md). Reads are cheap; writes can carry up
 // to 12MB of base64 (100MB raw on /uploads) and write docs, so they get a
 // lower cap. Uploads also have a per-wallet daily byte allowance.
-app.use('/v1/universes/*', rateLimiter({ windowMs: 60_000, max: 120, name: 'universe-api' }));
+// NPC calls have their own cap: see middleware/npc-traffic.ts.
+const universeApiLimiter = rateLimiter({ windowMs: 60_000, max: 120, name: 'universe-api' });
+app.use('/v1/universes/*', (c, next) =>
+  isNpcTraffic(c.req.path) ? npcTrafficLimiter(c, next) : universeApiLimiter(c, next)
+);
 const universeApiWriteLimiter = rateLimiter({
   windowMs: 60_000,
   max: 20,
   name: 'universe-api-write',
 });
-app.on(['POST', 'PATCH', 'DELETE'], '/v1/universes/*', universeApiWriteLimiter);
+app.on(['POST', 'PATCH', 'DELETE'], '/v1/universes/*', (c, next) =>
+  isNpcTraffic(c.req.path) ? next() : universeApiWriteLimiter(c, next)
+);
 // Public, machine-readable description of the routes below (OpenAPI 3.1).
 const { buildOpenApiDocument } = await import('./routes/universe-api.openapi');
 app.get('/v1/openapi.json', (c) => {
@@ -559,6 +575,7 @@ app.post('/api/upload', async (c) => {
       await assertUploadSafe({
         bytes: buffer,
         declaredMime: clientMime,
+        filename: sanitizedFilename,
         uploaderUid: user.uid,
         source: 'api-upload',
         operatorOwned: isOperatorUpload(user),
@@ -1402,6 +1419,13 @@ if (process.env.REDIS_URL) {
 async function gracefulShutdown(signal: string) {
   console.log(`\n[server] Received ${signal} — shutting down gracefully...`);
   const shutdownOps: Promise<void>[] = [];
+
+  try {
+    const { returnMeteredCredits } = await import('./services/credits');
+    shutdownOps.push(returnMeteredCredits());
+  } catch {
+    // Credits optional in dev — skip if unavailable
+  }
 
   // Close the cost-controls cache-invalidation subscriber BEFORE quitting
   // the shared Redis client — quit() on the parent connection cascades to

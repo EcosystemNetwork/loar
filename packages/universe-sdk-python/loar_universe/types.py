@@ -529,6 +529,8 @@ class NpcReply(TypedDict):
     audio: Optional[NpcReplyAudio]
     #: Why there is no audio. The reply is still good.
     audioError: Optional[str]
+    #: Where the reply came from. `ai` is the normal one. When your credits have run out: `own_gpu` is the small model on your own computer, `written` is a line written ahead that answers nothing.
+    source: Literal["ai", "own_gpu", "written"]
 
 
 class NpcReplyAction(TypedDict):
@@ -671,7 +673,7 @@ class _ErrorErrorRequired(TypedDict):
 
 class ErrorError(_ErrorErrorRequired, total=False):
     #: Which rule failed, when there is a specific one. Branch on this, not on message.
-    reason: Literal["MISSING_SCOPE", "NO_SUBMIT_ACCESS", "ENTITY_NOT_FOUND", "URL_NOT_FETCHABLE", "FILE_TOO_LARGE", "UNSUPPORTED_FORMAT", "TOO_MANY_PENDING", "IDEMPOTENCY_KEY_REUSED", "METADATA_TOO_LARGE", "NPC_UNAVAILABLE", "NPC_NOT_OFFERED", "NO_ASSET_ACCESS", "TERMS_NOT_ACCEPTED", "QUEST_NOT_FOUND", "TOO_MANY_QUESTS"]
+    reason: Literal["MISSING_SCOPE", "NO_SUBMIT_ACCESS", "ENTITY_NOT_FOUND", "URL_NOT_FETCHABLE", "FILE_TOO_LARGE", "UNSUPPORTED_FORMAT", "TOO_MANY_PENDING", "IDEMPOTENCY_KEY_REUSED", "METADATA_TOO_LARGE", "NPC_UNAVAILABLE", "NPC_NOT_OFFERED", "NO_ASSET_ACCESS", "TERMS_NOT_ACCEPTED", "QUEST_NOT_FOUND", "TOO_MANY_QUESTS", "INSUFFICIENT_CREDITS"]
     #: Validation problems, if any
     issues: List[Any]
 

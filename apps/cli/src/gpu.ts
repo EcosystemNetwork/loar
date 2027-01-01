@@ -37,11 +37,19 @@ import {
   BLENDER_WORKFLOW,
   blenderCard,
 } from './gpu-blender.js';
-import { answerTexts, textReady, type TextParams } from './gpu-text.js';
+import {
+  answerTexts,
+  keepTextModel,
+  textReady,
+  type TextModel,
+  type TextParams,
+} from './gpu-text.js';
 import { synthesize, voiceReady, type VoiceEngine, type VoiceParams } from './gpu-voice.js';
 
 const HEARTBEAT_MS = 20_000;
 const IDLE_MS = 5_000;
+/** While the text model is loaded: someone is talking to a character, and waits. */
+const TALKING_MS = 1_000;
 const MAX_BACKOFF_MS = 60_000;
 const COMFY_POLL_MS = 2_000;
 const RENDER_TIMEOUT_MS = 90 * 60_000;
@@ -564,12 +572,13 @@ async function writeTexts(
   job: Job,
   signal: AbortSignal,
   onProgress: (pct: number) => void,
-  log: (s: string) => void
+  log: (s: string) => void,
+  model?: TextModel
 ): Promise<void> {
   const params = job.params as TextParams;
-  await freeComfy(comfyUrl);
+  if (!model?.loaded()) await freeComfy(comfyUrl);
   const started = Date.now();
-  const answers = await answerTexts(params, {
+  const answers = await (model?.answer ?? answerTexts)(params, {
     signal,
     onAnswer: (done) => onProgress(Math.min(95, Math.round((done / params.requests.length) * 95))),
   }).catch((err) => {
@@ -587,7 +596,9 @@ export async function runJob(
   job: Job,
   log: (s: string) => void,
   stop: AbortSignal,
-  heartbeatMs = HEARTBEAT_MS
+  heartbeatMs = HEARTBEAT_MS,
+  /** Kept between jobs. Without it, a text job loads the model and stops it after. */
+  texts?: TextModel
 ): Promise<'done' | 'dropped' | 'failed' | 'returned'> {
   const lease = { 'x-loar-lease': job.leaseId };
   const clientId = randomUUID();
@@ -617,12 +628,13 @@ export async function runJob(
       image = d.subfolder ? `${d.subfolder}/${d.name}` : d.name;
     }
     const model = modelById(job.workflow);
+    if (model?.engine !== 'llama') await texts?.unload(); // this job needs the memory
     if (model?.engine === 'blender') {
       await storyboard(cfg, comfyUrl, job, signal, (pct) => (progress = pct), log);
       return 'done';
     }
     if (model?.engine === 'llama') {
-      await writeTexts(cfg, comfyUrl, job, signal, (pct) => (progress = pct), log);
+      await writeTexts(cfg, comfyUrl, job, signal, (pct) => (progress = pct), log, texts);
       return 'done';
     }
     if (model?.engine) {
@@ -704,44 +716,50 @@ export async function startGpu(
   }
   log(`${info.gpuName ?? 'GPU'} ready. Waiting for clips from ${cfg.serverUrl} (Ctrl+C to stop)`);
 
+  const texts = keepTextModel();
   let backoff = IDLE_MS;
   let wasBusy = false;
-  while (!signal.aborted) {
-    let job: Job | null;
-    const busy = await comfyBusy(comfyUrl);
-    if (busy !== wasBusy) {
-      log(busy ? 'ComfyUI is busy: only taking your own clips' : 'ComfyUI is free again');
-      wasBusy = busy;
+  try {
+    while (!signal.aborted) {
+      let job: Job | null;
+      const busy = await comfyBusy(comfyUrl);
+      if (busy !== wasBusy) {
+        log(busy ? 'ComfyUI is busy: only taking your own clips' : 'ComfyUI is free again');
+        wasBusy = busy;
+      }
+      if (busy) await texts.unload();
+      try {
+        const res = await loarFetch(
+          cfg,
+          '/claim',
+          post({
+            gpuName: info.gpuName,
+            vramMb: info.vramMb,
+            workflows: info.workflows,
+            version: opts.version ?? VERSION,
+            busy,
+          })
+        );
+        job = ((await res.json()) as { job: Job | null }).job;
+        backoff = IDLE_MS;
+      } catch (err) {
+        if (err instanceof HttpError && err.status === 401) throw err;
+        log(`can't reach LOAR (${(err as Error).message}); retrying in ${backoff / 1000}s`);
+        await sleep(backoff, signal);
+        backoff = Math.min(MAX_BACKOFF_MS, backoff * 2);
+        continue;
+      }
+      if (!job) {
+        await sleep(texts.loaded() ? TALKING_MS : IDLE_MS, signal);
+        continue;
+      }
+      log(`${job.shared ? 'shared ' : ''}${describeJob(job)}`);
+      const outcome = await runJob(cfg, comfyUrl, job, log, signal, HEARTBEAT_MS, texts);
+      log(`clip ${job.id.slice(0, 8)}: ${outcome}`);
+      // Don't spin through the whole queue if this machine is broken.
+      if (outcome === 'failed') await sleep(IDLE_MS, signal);
     }
-    try {
-      const res = await loarFetch(
-        cfg,
-        '/claim',
-        post({
-          gpuName: info.gpuName,
-          vramMb: info.vramMb,
-          workflows: info.workflows,
-          version: opts.version ?? VERSION,
-          busy,
-        })
-      );
-      job = ((await res.json()) as { job: Job | null }).job;
-      backoff = IDLE_MS;
-    } catch (err) {
-      if (err instanceof HttpError && err.status === 401) throw err;
-      log(`can't reach LOAR (${(err as Error).message}); retrying in ${backoff / 1000}s`);
-      await sleep(backoff, signal);
-      backoff = Math.min(MAX_BACKOFF_MS, backoff * 2);
-      continue;
-    }
-    if (!job) {
-      await sleep(IDLE_MS, signal);
-      continue;
-    }
-    log(`${job.shared ? 'shared ' : ''}${describeJob(job)}`);
-    const outcome = await runJob(cfg, comfyUrl, job, log, signal);
-    log(`clip ${job.id.slice(0, 8)}: ${outcome}`);
-    // Don't spin through the whole queue if this machine is broken.
-    if (outcome === 'failed') await sleep(IDLE_MS, signal);
+  } finally {
+    await texts.unload();
   }
 }

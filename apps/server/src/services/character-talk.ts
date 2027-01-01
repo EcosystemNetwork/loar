@@ -197,6 +197,7 @@ export async function runCharacterTurn(input: CharacterTurnInput): Promise<Chara
 
       // The words matter more than the voice: if speech fails, still return text.
       const speech = await synthesizeWithRoute({
+        userId: input.userId,
         route: {
           tier: 'standard',
           provider: 'deepgram',
