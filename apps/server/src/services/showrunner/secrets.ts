@@ -39,7 +39,10 @@ export async function guardedViewOf(
     ...canonView,
     known: [...sentences(background).map((text) => ({ source, text })), ...canonView.known],
   };
-  if (offLimits.length === 0 || view.known.length === 0) return view;
+  if (offLimits.length === 0) return view;
+  // Keeping a secret takes a second model that reads every line, and that one costs money.
+  if (opts.sortedOnly) throw new Error('This character has off-limits topics');
+  if (view.known.length === 0) return view;
   const key = createHash('sha256')
     .update(JSON.stringify([VERSION, offLimits, view.known.map((k) => [k.source.title, k.text])]))
     .digest('hex');

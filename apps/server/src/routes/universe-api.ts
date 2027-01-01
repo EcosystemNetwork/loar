@@ -79,6 +79,7 @@ function fail(c: Context, err: unknown) {
   }
   if (err instanceof TRPCError) {
     const status = getHTTPStatusCodeFromError(err) as 400;
+    if (err.code === 'SERVICE_UNAVAILABLE') c.header('Retry-After', '5');
     // Zod failures arrive as BAD_REQUEST with the issue list in `cause`.
     const issues =
       err.cause && typeof err.cause === 'object' && 'issues' in err.cause

@@ -174,7 +174,7 @@ Errors come back as `{"error":{"code":"FORBIDDEN","reason":"MISSING_SCOPE","mess
 | `TOO_MANY_QUESTS`        | 409    | This player already has 10 unfinished quests from this character.                                       |
 | `TERMS_NOT_ACCEPTED`     | 403    | Accept the current usage terms first.                                                                   |
 
-Each key gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE).
+Each address gets 120 requests a minute, and 20 of those may be writes (POST, PATCH, or DELETE). Calls about characters (`/characters/…`, `/npcs`, `/scenes`, `/hear`) don't count towards that: your server may send 1,200 of them a minute, because it speaks for all of your players.
 
 Every endpoint is also a tRPC procedure under `universeApi.*` (`access`, `manifest`, `production`, `entity`, `storyPoints`, `npcs`, `npcStatus`, `npcDialogue`, `npcQuests`, `npcBarks`, `npcScene`, `npcHear`, `npcPlayer`, `npcRemember`, `npcForget`, `npcStartQuest`, `npcReportQuest`, `acceptTerms`, `requestAccess`, `submit`, `listSubmissions`, `getSubmission`, `withdrawSubmission`, `listOffers`, `buyLicense`, `listLicenses`, `reportRoyalty`, `listRoyaltyReports`, `listWebhooks`, `createWebhook`, `updateWebhook`, `deleteWebhook`, `testWebhook`). Uploads are REST only. The owner actions are tRPC only; see [Owner actions](#owner-actions). For the tRPC call shape, see [pipeline-integration.md](pipeline-integration.md#http-shape).
 
@@ -425,9 +425,27 @@ POST /v1/universes/:id/scenes                          {"characterIds": ["ent_a"
 
 Generate both once, read them, and ship them with your game. Playing them again needs no AI call, which is how to keep a busy game under the limits.
 
+### What it costs
+
+You pay in credits for what each call uses, in fractions of a credit: what the model and the voice cost LOAR, plus 35%. Your players never pay LOAR. Longer histories, bigger universes and voices cost more; a reply that fails costs nothing, and neither do the sandbox and the team's own greeting without a voice. With your own voice provider key, LOAR doesn't charge for the voice. Listening (`/hear`) is priced by the clip.
+
+Credits leave your balance a few at a time, so your history shows one "npc" row for many lines. LOAR sends you a notification when they run out, at most once a day.
+
+### When your credits run out
+
+Dialogue keeps going, and `source` in the reply says how:
+
+| `source`  | What answers                                                                                                                                                                                                                                                                                                                                                                     |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai`      | The normal model. You have credits.                                                                                                                                                                                                                                                                                                                                              |
+| `own_gpu` | A small model on your own computer, through [LOAR GPU](own-gpu.md#game-characters). Only for characters from your own universe, because your computer is sent their private background, and only for characters without off-limits topics, because the small model lets secrets slip. It serves about one player at a time and is less clever: test your characters on it first. |
+| `written` | A short line that fits anything, such as "The pot needs me." It answers nothing, and picks no action or quest. LOAR has these written, at no charge, after a character's first paid line at a story point and in a language.                                                                                                                                                     |
+
+Your own GPU gets up to 15 seconds to answer; after that the player hears a written line, and the GPU is left alone for 30 seconds. There is a voice only if you have your own voice provider key. If there is no written line yet either, dialogue answers `403` with the reason `INSUFFICIENT_CREDITS`, as `/hear` without a key of your own, barks, scenes and quests always do.
+
 ### Limits
 
-The first call for a character at a story point is the slowest, and quests can take minutes. Generate quests ahead of play and review them before you ship. Limits are 300 lines of dialogue, 40 quest calls, and 40 barks and scenes together an hour per account, on top of the 20 writes a minute per key. Call from your own server: never put the key in a game.
+The first call for a character at a story point is the slowest, and quests can take minutes. Generate quests ahead of play and review them before you ship. Limits are 300 lines of dialogue, 40 quest calls, and 40 barks and scenes together an hour per account. With `playerId`, each player gets at most 120 lines an hour, so one of them can't use up everyone's. A `503` with `Retry-After` means the model is overloaded for the moment: try again after that many seconds. Edits to the wiki reach characters within 30 seconds. Call from your own server: never put the key in a game.
 
 ### Setting up your own characters
 

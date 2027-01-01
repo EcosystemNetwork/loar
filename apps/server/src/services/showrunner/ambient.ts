@@ -16,6 +16,9 @@ const spoken = (max: number) =>
     .refine((s) => s.length > 0);
 const lineSchema = z.object({ text: spoken(600), mood: z.enum(MOODS).catch('neutral') });
 
+const BRUSH_OFF =
+  'you might say to a visitor when you have no time to talk just now. You may have been asked anything, or told anything, so each line must fit all of it: never answer, agree, refuse or promise, and never ask a question';
+
 interface Setting {
   canon: Canon;
   at?: string;
@@ -25,7 +28,14 @@ interface Setting {
 }
 
 /** Short lines to play as the player passes by. Written in one go, ahead of play. */
-export async function barksFrom(opts: Setting & { characterId: string; count: number }) {
+export async function barksFrom(
+  opts: Setting & {
+    characterId: string;
+    count: number;
+    /** Lines that end a talk instead, whatever the visitor just said. */
+    brushOff?: boolean;
+  }
+) {
   const [settings] = await npcSettingsOf([opts.characterId]);
   const view = await guardedViewOf(opts, settings);
   const { title: name, refId } = view.character;
@@ -34,7 +44,7 @@ export async function barksFrom(opts: Setting & { characterId: string; count: nu
     userId: opts.userId,
     maxTokens: 4_000,
     think: false,
-    system: `You are ${name}. Write ${opts.count} different short lines you might say to yourself or call out while people pass by, each under 15 words, with no stage directions. ${STAY_IN_CHARACTER}${directionFor(name, settings)}${inLanguage(opts.language)}
+    system: `You are ${name}. Write ${opts.count} different short lines ${opts.brushOff ? BRUSH_OFF : 'you might say to yourself or call out while people pass by'}, each under 15 words, with no stage directions. ${STAY_IN_CHARACTER}${directionFor(name, settings)}${inLanguage(opts.language)}
 JSON shape: {"lines": [{"text": string, "mood": ${MOOD_SHAPE}}]}`,
     parts: [...knownParts(view), ...situationPart(opts.situation)],
   });

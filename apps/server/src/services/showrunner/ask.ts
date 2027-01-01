@@ -14,6 +14,32 @@ export function extractJson(text: string): unknown {
   return JSON.parse(body.slice(start, end + 1));
 }
 
+/** Waits before trying again when the model has no room. */
+const BUSY_WAITS_MS = [300, 900];
+
+const isBusy = (err: unknown) =>
+  err instanceof TRPCError && / chat (429|503|529):/.test(err.message);
+
+/** Overload usually passes within a second, so a player shouldn't hear about it. */
+async function dispatchPatiently(input: Parameters<typeof dispatchLlm>[0]) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await dispatchLlm(input);
+    } catch (err) {
+      if (!isBusy(err)) throw err;
+      if (attempt === BUSY_WAITS_MS.length) {
+        throw new TRPCError({
+          code: 'SERVICE_UNAVAILABLE',
+          message: 'The characters are busy right now. Try again in a few seconds.',
+          cause: err,
+        });
+      }
+      // Spread out, so everyone who was turned away doesn't come back at once.
+      await new Promise((r) => setTimeout(r, BUSY_WAITS_MS[attempt] * (0.5 + Math.random())));
+    }
+  }
+}
+
 export interface AskOptions<T> {
   schema: z.ZodType<T>;
   system: string;
@@ -59,7 +85,7 @@ export async function askJson<T>(opts: AskOptions<T>): Promise<T> {
     },
   ];
   for (let attempt = 0; attempt < 2; attempt++) {
-    const reply = await dispatchLlm({
+    const reply = await dispatchPatiently({
       modelId: SHOWRUNNER_MODEL_ID,
       userId: opts.userId,
       messages,

@@ -6,10 +6,10 @@
  * Deciding what the character knows, and removing off-limits topics, happens on
  * our side for both: that is what LOAR would do before handing a game anything.
  */
-import { sanitizePrompt } from '../../lib/prompt-sanitize';
-import { runOwnGpuText, TEXT_WORKFLOW } from '../gpu-agent';
-import { askJson, extractJson, SHOWRUNNER_MODEL_ID, systemFor, type AskOptions } from './ask';
+import { TEXT_WORKFLOW } from '../gpu-agent';
+import { askJson, SHOWRUNNER_MODEL_ID, type AskOptions } from './ask';
 import { talkTo, type Turn } from './characters';
+import { askOwnGpu } from './own-gpu';
 
 interface Written {
   reply: string;
@@ -96,34 +96,17 @@ export async function compareLine(
     localHistory ?? opts.history,
     (t) =>
       <T>(o: AskOptions<T>) =>
-        askOwnGpu(o, t)
+        askOwnGpu(o, {
+          onAnswer: (answer) => {
+            t.ms += answer.ms;
+            t.promptTokens = answer.promptTokens;
+            t.tokens = answer.tokens;
+          },
+          onMalformed: (text) => {
+            t.malformed++;
+            t.rejected.push(text.slice(0, 500));
+          },
+        })
   );
   return { hosted, local };
-}
-
-/** `askJson` on the caller's GPU: the same prompt, limits and second try. */
-async function askOwnGpu<T>(o: AskOptions<T>, take: Take): Promise<T> {
-  const request = {
-    messages: [
-      { role: 'system' as const, content: sanitizePrompt(systemFor(o.system)) },
-      { role: 'user' as const, content: o.parts.map(sanitizePrompt).join('\n') },
-    ],
-    maxTokens: o.maxTokens ?? 2_000,
-    temperature: o.temperature ?? 0.4,
-    json: true,
-    ...(o.jsonSchema && { schemaJson: JSON.stringify(o.jsonSchema) }),
-  };
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const [answer] = await runOwnGpuText(o.userId, [request]);
-    take.ms += answer.ms;
-    take.promptTokens = answer.promptTokens;
-    take.tokens = answer.tokens;
-    try {
-      return o.schema.parse(extractJson(answer.text));
-    } catch {
-      take.malformed++;
-      take.rejected.push(answer.text.slice(0, 500));
-    }
-  }
-  throw new Error("The small model didn't give a usable answer in two tries.");
 }
