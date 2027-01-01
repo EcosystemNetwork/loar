@@ -110,6 +110,20 @@ describe('outbound media guard', () => {
     expect(isAllowedOutboundUrl('https://169.254.169.254/latest/meta-data/')).toBe(false);
     expect(isAllowedOutboundUrl('http://gateway.pinata.cloud/ipfs/Qm')).toBe(false);
   });
+
+  it('allows our own domains and the configured media gateway', async () => {
+    const { isAllowedOutboundUrl } = await import('../lib/outbound-url');
+    expect(isAllowedOutboundUrl('https://media.loar.fun/ipfs/Qm')).toBe(true);
+    expect(isAllowedOutboundUrl('https://notloar.fun/ipfs/Qm')).toBe(false);
+    expect(isAllowedOutboundUrl('https://media.example.com/ipfs/Qm')).toBe(false);
+    vi.stubEnv('PINATA_GATEWAY_URL', 'https://media.example.com');
+    try {
+      expect(isAllowedOutboundUrl('https://media.example.com/ipfs/Qm')).toBe(true);
+      expect(isAllowedOutboundUrl('http://media.example.com/ipfs/Qm')).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe('HLS download guard', () => {

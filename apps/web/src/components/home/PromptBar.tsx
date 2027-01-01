@@ -1,6 +1,7 @@
 /**
- * "Describe a world…" prompt bar. Hands the text to `/create`, where the
- * generation console opens with it pre-filled. Used by the visitor hero and
+ * "Describe a world…" prompt bar. Hands the text to `/cinematicUniverseCreate`
+ * as the new universe's description. Signed-out visitors sign in on the way and
+ * keep their text. Used by the visitor hero and
  * the closing band on the homepage.
  */
 import { useState } from 'react';
@@ -8,7 +9,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-const MAX_PROMPT = 2000;
+/** Matches the description limit on the create page. */
+const MAX_PROMPT = 1000;
 
 const EXAMPLE_PROMPTS = [
   'A drowned Tokyo ruled by oracles',
@@ -30,7 +32,10 @@ export function PromptBar({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const text = prompt.trim();
-    navigate({ to: '/create', search: text ? { prompt: text.slice(0, MAX_PROMPT) } : {} });
+    navigate({
+      to: '/cinematicUniverseCreate',
+      search: text ? { description: text.slice(0, MAX_PROMPT) } : {},
+    });
   };
 
   return (
@@ -52,7 +57,7 @@ export function PromptBar({
         />
         <Button type="submit" className="h-11 shrink-0 rounded-full px-5 font-semibold sm:px-6">
           <Sparkles className="mr-1.5 h-4 w-4" aria-hidden />
-          Generate
+          Create
         </Button>
       </form>
       <div

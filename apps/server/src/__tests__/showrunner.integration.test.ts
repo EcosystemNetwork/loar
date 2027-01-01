@@ -33,6 +33,11 @@ vi.mock('../services/bytedance', () => ({
     },
   },
 }));
+// The clip is a local file here, which the real download guard refuses.
+vi.mock('../lib/ffmpeg-input', async (original) => ({
+  ...((await original()) as object),
+  downloadMediaForFfmpeg: async (path: string) => ({ path, cleanup: async () => {} }),
+}));
 vi.mock('../lib/byok', () => ({ resolveProviderKey: async () => 'creator-key' }));
 vi.mock('../services/provider-keys/usability', async (original) => ({
   ...(await original<object>()),

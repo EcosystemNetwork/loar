@@ -3,6 +3,7 @@
  * your own provider keys; without a key (when the server has credits on) they
  * run on LOAR's key and cost credits. Buying is off until a payment provider is connected.
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ArrowLeft, Zap, TrendingUp, TrendingDown, Gift, Coins, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,7 @@ import { useQuery } from '@tanstack/react-query';
 import { SignInPrompt } from '@/components/SignInPrompt';
 
 export const Route = createFileRoute('/credits')({
+  head: () => pageHead('Credits', 'Your LOAR credit balance and history.'),
   component: CreditsPage,
 });
 
@@ -120,7 +122,7 @@ function CreditsPage() {
                     <p className="text-xs text-muted-foreground mt-2 max-w-sm">
                       {creditsEnabled
                         ? 'Models run free on your own API keys. Without a key, they run on LOAR’s key and use credits. Failed jobs are refunded; cancelled jobs are not.'
-                        : 'Generation runs on your own provider keys. No balance required.'}{' '}
+                        : 'Credits are not in use yet. For now, generation runs on your own API keys.'}{' '}
                       {purchaseEnabled && (
                         <Link to="/pricing" className="text-primary hover:underline">
                           Get monthly credits with a plan
@@ -158,41 +160,43 @@ function CreditsPage() {
               </CardContent>
             </Card>
 
-            {/* Generation costs reference */}
-            <Card>
-              <CardHeader className="pb-2 pt-4 px-5">
-                <CardTitle className="text-sm">Generation Costs</CardTitle>
-              </CardHeader>
-              <CardContent className="px-5 pb-4">
-                {costsLoading ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {[...Array(6)].map((_, i) => (
-                      <div key={i} className="h-9 bg-muted animate-pulse rounded-md" />
-                    ))}
-                  </div>
-                ) : costs ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {Object.entries(costs).map(([key, value]) => (
-                      <div
-                        key={key}
-                        className="flex items-center justify-between bg-muted/40 rounded-md px-3 py-2"
-                      >
-                        <span className="text-xs text-muted-foreground capitalize">
-                          {key.replace(/_/g, ' ')}
-                        </span>
-                        <Badge variant="outline" className="text-xs ml-2 shrink-0">
-                          {value as number} credits
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-muted-foreground text-center py-2">
-                    Could not load costs
-                  </p>
-                )}
-              </CardContent>
-            </Card>
+            {/* Generation costs reference. Hidden while credits are off: nothing is charged. */}
+            {creditsEnabled && (
+              <Card>
+                <CardHeader className="pb-2 pt-4 px-5">
+                  <CardTitle className="text-sm">Generation Costs</CardTitle>
+                </CardHeader>
+                <CardContent className="px-5 pb-4">
+                  {costsLoading ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {[...Array(6)].map((_, i) => (
+                        <div key={i} className="h-9 bg-muted animate-pulse rounded-md" />
+                      ))}
+                    </div>
+                  ) : costs ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {Object.entries(costs).map(([key, value]) => (
+                        <div
+                          key={key}
+                          className="flex items-center justify-between bg-muted/40 rounded-md px-3 py-2"
+                        >
+                          <span className="text-xs text-muted-foreground capitalize">
+                            {key.replace(/_/g, ' ')}
+                          </span>
+                          <Badge variant="outline" className="text-xs ml-2 shrink-0">
+                            {value as number} credits
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground text-center py-2">
+                      Could not load costs
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            )}
 
             {/* Transaction history */}
             <Card>

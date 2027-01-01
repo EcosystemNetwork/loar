@@ -4,6 +4,7 @@
  * Shows all content the authenticated user has uploaded, with grid/list
  * view, classification filter tabs, search, and delete actions.
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, useNavigate, Link, redirect } from '@tanstack/react-router';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { trpcClient } from '@/utils/trpc';
@@ -36,6 +37,7 @@ import { GenerationHistory } from '@/components/GenerationHistory';
 import { SmartImage } from '@/components/SmartImage';
 
 export const Route = createFileRoute('/my-works')({
+  head: () => pageHead('My works', 'Everything you have made on LOAR.'),
   // WEB-6: wait for /auth/me before the destructive delete mutation becomes
   // reachable. Otherwise localStorage-hydrated auth state lets a queued
   // delete fire against a stale cookie.

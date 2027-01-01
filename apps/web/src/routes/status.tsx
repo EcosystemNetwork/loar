@@ -8,6 +8,7 @@
  * Auto-refreshes every 30s. When the server itself is unreachable the page
  * degrades to a clear "api unreachable" banner rather than a broken spinner.
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Activity, AlertTriangle, CheckCircle2, CircleDot, Loader2, XCircle } from 'lucide-react';
 
 export const Route = createFileRoute('/status')({
+  head: () => pageHead('Status', 'Check whether LOAR services are working.'),
   component: StatusPage,
 });
 

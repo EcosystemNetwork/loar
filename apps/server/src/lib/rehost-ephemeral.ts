@@ -18,6 +18,7 @@ const EPHEMERAL_HOST_SUFFIXES = [
   'fal.media',
   'replicate.delivery',
   'data.tripo3d.ai',
+  'data.tripo3d.com', // Tripo3D since late 2026: openapi-dl.data.tripo3d.com, signed, expire in about a day
 ];
 
 export function isEphemeralHost(hostname: string): boolean {

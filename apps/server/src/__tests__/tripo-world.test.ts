@@ -12,6 +12,12 @@ import {
   type TripoTask,
 } from '../services/tripo3d';
 
+// The test gateway has no DNS record, so skip address pinning and use the stubbed fetch.
+vi.mock('../lib/url-validator', async (orig) => ({
+  ...((await orig()) as object),
+  safeFetch: (url: string, init?: RequestInit) => fetch(url, init),
+}));
+
 /** Build a GLB byte buffer around a JSON document (no BIN chunk). */
 function makeGlb(json: unknown): Uint8Array {
   let text = JSON.stringify(json);

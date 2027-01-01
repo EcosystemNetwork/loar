@@ -459,7 +459,10 @@ class Tripo3dService {
     // without its token, which broke every restyle/stylize/parts/export job.
     const target = authorizedMediaUrl(url);
     const { fetchAllowedMedia } = await import('../lib/outbound-url');
-    const fetched = await fetchAllowedMedia(target);
+    const fetched = await fetchAllowedMedia(target, {
+      // Models run up to 150 MB, so allow more than the guard's 20 s default.
+      signal: AbortSignal.timeout(120_000),
+    });
     if (!fetched.ok) {
       throw new Error(`Failed to fetch source file for Tripo upload: ${fetched.status}`);
     }

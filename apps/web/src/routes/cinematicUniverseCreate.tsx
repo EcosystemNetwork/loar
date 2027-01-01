@@ -33,11 +33,18 @@ import { Badge } from '@/components/ui/badge';
 import { defaultUniverseCoverUrl } from '@/lib/default-cover';
 import { ModelSelector } from '@/components/ModelSelector';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
+import { pageHead } from '@/lib/page-head';
+import { z } from 'zod';
 
 export const Route = createFileRoute('/cinematicUniverseCreate')({
-  beforeLoad: async ({ context }) => {
+  head: () => pageHead('Create a universe', 'Name your story world and start building it.'),
+  validateSearch: z.object({
+    /** Prefills the description, e.g. from the homepage prompt bar. */
+    description: z.string().max(1000).optional().catch(undefined),
+  }),
+  beforeLoad: async ({ context, location }) => {
     if (!context.hasSession()) {
-      throw redirect({ to: '/login', search: { redirect: '/cinematicUniverseCreate' } });
+      throw redirect({ to: '/login', search: { redirect: location.href } });
     }
     await awaitSessionValidation();
   },
@@ -47,6 +54,7 @@ export const Route = createFileRoute('/cinematicUniverseCreate')({
 function CinematicUniverseCreate() {
   const { isAuthenticated, isAuthenticating } = useWalletAuth();
   const navigate = useNavigate();
+  const { description: initialDescription } = Route.useSearch();
   const queryClient = useQueryClient();
   const { mintingEnabled } = useFeatureFlags();
   // Free accounts are capped (server: services/universe-quota.ts).
@@ -57,7 +65,7 @@ function CinematicUniverseCreate() {
 
   const [universeName, setUniverseName] = useState('');
   const [imageUrl, setImageUrl] = useState('');
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(initialDescription ?? '');
   const [isLaunchPrivate, setLaunchPrivate] = useState(true);
   const [createdId, setCreatedId] = useState<string | null>(null);
 
@@ -342,7 +350,10 @@ function CinematicUniverseCreate() {
   const handleCreateUniverse = async () => {
     if (!isAuthenticated) {
       toast.error('Please sign in to continue');
-      navigate({ to: '/login', search: { redirect: '/cinematicUniverseCreate' } });
+      navigate({
+        to: '/login',
+        search: { redirect: window.location.pathname + window.location.search },
+      });
       return;
     }
     if (!universeName.trim() || !description.trim()) {
