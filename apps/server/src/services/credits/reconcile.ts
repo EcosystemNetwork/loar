@@ -16,7 +16,7 @@
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { db } from '../../lib/firebase';
 import { logFailedRefund } from '../../lib/refund-audit';
-import { balanceOf, debitPatch, refundPatch, spendDay, userSpentToday } from './funds';
+import { balanceOf, debitPatch, holdPatch, refundPatch, spendDay, userSpentToday } from './funds';
 import { isPaidReservationId } from './reserve';
 import {
   ReservationNotFoundError,
@@ -157,6 +157,18 @@ export async function reconcile(input: ReconcileInput): Promise<ReconcileResult>
       reconciledDelta: 0,
       reconciledAt: FieldValue.serverTimestamp(),
     });
+    // The work already ran. Record the unpaid difference and hold the account
+    // so the same balance cannot keep buying platform jobs.
+    tx.set(
+      credRef,
+      {
+        uid: res.userId,
+        creditDebt: Number(user?.creditDebt ?? 0) + overrun,
+        ...holdPatch('unpaid_overrun'),
+        updatedAt: new Date(),
+      },
+      { merge: true }
+    );
     return { status: 'overrun_blocked', refunded: 0, charged: 0, balanceAfter: balance };
   });
 }

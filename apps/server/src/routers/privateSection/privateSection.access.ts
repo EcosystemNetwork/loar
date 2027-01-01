@@ -8,6 +8,8 @@
  */
 import { db } from '../../lib/firebase';
 import { isUniverseAdmin } from '../../lib/universe-admin';
+import { canReadUniverse } from '../../lib/universe-access';
+import { normalizeUniverseId } from '../../lib/universe-id';
 
 export type AccessLevel = 'admin' | 'team' | 'holders' | 'none';
 
@@ -47,7 +49,7 @@ export async function resolveAccessLevel(
   universeId: string,
   userUid: string
 ): Promise<AccessLevel> {
-  const id = universeId.toLowerCase();
+  const id = normalizeUniverseId(universeId);
   const uid = userUid.toLowerCase();
 
   // 1. Check if caller is universe admin
@@ -56,6 +58,12 @@ export async function resolveAccessLevel(
 
   const universeData = universeDoc.data();
   if (await isUniverseAdmin(id, uid)) return 'admin';
+
+  // A private or hidden universe's Creator's Room is not opened by
+  // accessModel "open". Only the owner, admins, and team get past this.
+  if (universeData?.isPrivate || universeData?.isHidden) {
+    if (!(await canReadUniverse(id, { uid, address: uid }))) return 'none';
+  }
 
   // 2. Check team membership
   const teamDocId = `${id}-${uid}`;

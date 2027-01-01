@@ -152,3 +152,51 @@ export async function transcribeWithDeepgram(
   }
   return { ...result, credits, byok: key.byok };
 }
+
+const MAX_TRANSCRIBE_MINUTES = 240;
+
+/**
+ * Load the clip and measure its duration before any provider call, so the
+ * credit reservation can cover the real length.
+ */
+export async function measureTranscriptionMinutes(input: {
+  audioUrl?: string;
+  audioBase64?: string;
+  mimeType?: string;
+}): Promise<number> {
+  let audioBuffer: Buffer;
+  if (input.audioBase64) {
+    audioBuffer = decodeBase64Audio(input.audioBase64);
+  } else if (input.audioUrl) {
+    audioBuffer = (await fetchAudioUrl(input.audioUrl)).buffer;
+  } else {
+    throw new TRPCError({ code: 'BAD_REQUEST', message: 'Provide audioUrl or audioBase64' });
+  }
+
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { probeLocalDurationSec } = await import('./ffmpeg/probe');
+  const dir = await mkdtemp(join(tmpdir(), 'stt-'));
+  const path = join(dir, 'clip.bin');
+  try {
+    await writeFile(path, audioBuffer);
+    const seconds = await probeLocalDurationSec(path);
+    if (!(seconds > 0)) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'Could not measure audio duration',
+      });
+    }
+    const minutes = seconds / 60;
+    if (minutes > MAX_TRANSCRIBE_MINUTES) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: `Audio is longer than ${MAX_TRANSCRIBE_MINUTES} minutes`,
+      });
+    }
+    return minutes;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}

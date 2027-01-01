@@ -1853,12 +1853,15 @@ export const sceneAudioRouter = router({
         }
       }
 
+      const { measureTranscriptionMinutes } = await import('../../services/voice-transcribe');
+      const { quoteVoiceSttCredits } = await import('../../services/voice-provider');
+      const minutes = await measureTranscriptionMinutes(input);
       return withReservation(
         {
           userId: ctx.user.uid,
           modelId: input.model === 'nova-2' ? 'nova-2-deepgram' : 'nova-3-deepgram',
           provider: 'deepgram',
-          estimatedCredits: 1,
+          estimatedCredits: quoteVoiceSttCredits(minutes, false),
           creditsPayable: true,
           byok: false,
           meta: { universeId: input.universeId ?? null },

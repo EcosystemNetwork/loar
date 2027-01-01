@@ -75,7 +75,12 @@ export function refundPatch(doc: CreditDoc, credits: number, paid: number) {
 
 // ── Holds ─────────────────────────────────────────────────────────────
 
-export type HoldReason = 'dispute' | 'fraud_warning' | 'refund_shortfall' | 'admin';
+export type HoldReason =
+  | 'dispute'
+  | 'fraud_warning'
+  | 'refund_shortfall'
+  | 'admin'
+  | 'unpaid_overrun';
 
 export function isHeld(doc: CreditDoc): boolean {
   return doc?.creditHold === true;

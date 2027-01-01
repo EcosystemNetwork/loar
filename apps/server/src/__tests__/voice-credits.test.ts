@@ -42,7 +42,22 @@ async function credits(balance?: number) {
   if (balance !== undefined) await ref.set({ balance });
   return (await ref.get()).data()?.balance ?? 0;
 }
-const clip = { audioBase64: 'AAAA', mimeType: 'audio/webm' };
+const clip = {
+  audioBase64: '',
+  mimeType: 'audio/wav',
+};
+
+beforeEach(async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'stt-clip-'));
+  const path = join(dir, 'clip.wav');
+  execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'sine=f=440:d=1', path]);
+  clip.audioBase64 = readFileSync(path).toString('base64');
+  rmSync(dir, { recursive: true, force: true });
+});
 
 describe('Deepgram on LOAR’s key', () => {
   it('charges for dictation', async () => {

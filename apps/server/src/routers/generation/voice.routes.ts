@@ -1366,7 +1366,9 @@ export const voiceRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       if (input.purpose === 'prompt') await assertFeatureEnabledOrForbidden('voiceDictation');
-      const previewCredits = quoteVoiceSttCredits(1, false);
+      const { measureTranscriptionMinutes } = await import('../../services/voice-transcribe');
+      const minutes = await measureTranscriptionMinutes(input);
+      const previewCredits = quoteVoiceSttCredits(minutes, false);
       return withReservation(
         {
           userId: ctx.user.uid,

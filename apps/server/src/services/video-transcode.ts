@@ -30,6 +30,7 @@ import { join } from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { getStorageManager } from './storage';
+import { downloadMediaForFfmpeg, FFMPEG_LOCAL_INPUT_ARGS } from '../lib/ffmpeg-input';
 
 const execFileAsync = promisify(execFile);
 
@@ -110,6 +111,14 @@ export async function transcodeToHls(
     return null;
   }
 
+  let source: { path: string; cleanup: () => Promise<void> };
+  try {
+    source = await downloadMediaForFfmpeg(videoUrl, { ext: '.mp4' });
+  } catch (err) {
+    console.warn(`[transcode] refusing videoUrl for ${idHint}:`, (err as Error).message);
+    return null;
+  }
+
   const workDir = await mkdtemp(join(tmpdir(), `hls-${idHint}-`));
 
   try {
@@ -123,13 +132,7 @@ export async function transcodeToHls(
     //   480p/playlist.m3u8 + 480p/seg_000.ts ...
     //   720p/playlist.m3u8 + 720p/seg_000.ts ...
     //   1080p/playlist.m3u8 + ...
-    const ffArgs: string[] = [
-      '-y',
-      '-protocol_whitelist',
-      'https,tls,tcp,file,crypto,data',
-      '-i',
-      videoUrl,
-    ];
+    const ffArgs: string[] = ['-y', ...FFMPEG_LOCAL_INPUT_ARGS, '-i', source.path];
 
     // Build filter_complex: split → N scales.
     const splitOutputs = renditions.map((_, i) => `[v${i}]`).join('');
@@ -281,6 +284,7 @@ export async function transcodeToHls(
     return null;
   } finally {
     rm(workDir, { recursive: true, force: true }).catch(() => {});
+    await source.cleanup();
   }
 }
 
@@ -339,11 +343,18 @@ export async function generateThumbnailSprite(
   }
   if (parsed.protocol !== 'https:') return null;
 
+  let source: { path: string; cleanup: () => Promise<void> };
+  try {
+    source = await downloadMediaForFfmpeg(videoUrl, { ext: '.mp4' });
+  } catch {
+    return null;
+  }
+
   const workDir = await mkdtemp(join(tmpdir(), `vtt-${idHint}-`));
 
   try {
     // Probe duration so we know how many tiles to generate (and thus the
-    // sprite grid dimensions).
+    // sprite grid dimensions). ffprobe reads only the local copy.
     let durationSec = 0;
     try {
       const { stdout } = await execFileAsync(
@@ -351,11 +362,12 @@ export async function generateThumbnailSprite(
         [
           '-v',
           'error',
+          ...FFMPEG_LOCAL_INPUT_ARGS,
           '-show_entries',
           'format=duration',
           '-of',
           'default=noprint_wrappers=1:nokey=1',
-          videoUrl,
+          source.path,
         ],
         { timeout: 30_000 }
       );
@@ -379,10 +391,9 @@ export async function generateThumbnailSprite(
       'ffmpeg',
       [
         '-y',
-        '-protocol_whitelist',
-        'https,tls,tcp,file,crypto,data',
+        ...FFMPEG_LOCAL_INPUT_ARGS,
         '-i',
-        videoUrl,
+        source.path,
         '-vf',
         `fps=1/${interval},scale=${tileWidth}:-2,tile=${cols}x${rows}`,
         '-frames:v',
@@ -452,6 +463,7 @@ export async function generateThumbnailSprite(
     return null;
   } finally {
     rm(workDir, { recursive: true, force: true }).catch(() => {});
+    await source.cleanup();
   }
 }
 

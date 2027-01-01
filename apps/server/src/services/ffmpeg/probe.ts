@@ -137,6 +137,27 @@ export async function probeVideo(input: string, timeoutMs = 30_000): Promise<Vid
 }
 
 /** Length in seconds of a file's first audio stream; throws if it has none. */
+/** Duration of a local media file, from the container. 0 when unknown. */
+export async function probeLocalDurationSec(
+  localPath: string,
+  timeoutMs = 30_000
+): Promise<number> {
+  if (!localPath.startsWith('/')) throw new Error('probe input must be an absolute path');
+  const args = [
+    '-v',
+    'error',
+    ...localProbeGuard(),
+    '-show_entries',
+    'format=duration',
+    '-of',
+    'default=noprint_wrappers=1:nokey=1',
+    localPath,
+  ];
+  const { stdout } = await execFileAsync('ffprobe', args, { timeout: timeoutMs });
+  const seconds = Number(stdout.trim());
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+}
+
 export async function probeAudioDuration(input: string, timeoutMs = 30_000): Promise<number> {
   const materialized = await materializeProbeInput(input);
   try {
