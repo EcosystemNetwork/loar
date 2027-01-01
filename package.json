@@ -30,7 +30,8 @@
     "qa:visual": "tsx scripts/qa-visual/index.ts",
     "qa:visual:shots": "tsx scripts/qa-visual/index.ts --no-review",
     "docs:screenshots": "tsx scripts/docs-screenshots/capture.ts",
-    "docs:tutorials": "tsx scripts/docs-screenshots/write-markdown.ts"
+    "docs:tutorials": "tsx scripts/docs-screenshots/write-markdown.ts",
+    "soc2:restore-drill": "node scripts/soc2/restore-drill.mjs --local-synthetic --isolated-target"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

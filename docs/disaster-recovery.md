@@ -175,3 +175,7 @@ Same as above. Firestore import will re-create deleted documents but will not re
 3. Restore from the latest backup.
 4. Redeploy the server, web, and indexer apps.
 5. Re-pin IPFS content if Pinata pins were lost (CIDs are in restored Firestore docs).
+
+## Restore drills
+
+A restore drill must write an isolated target, never production. The local synthetic drill and the owner steps for testing a real production backup are in [docs/soc2/backup-restore-drill.md](./soc2/backup-restore-drill.md) (**DRAFT**, pending owner approval).
