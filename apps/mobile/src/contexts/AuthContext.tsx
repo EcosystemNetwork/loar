@@ -32,7 +32,12 @@ interface AuthContextValue extends AuthState {
   requestCode: (email: string) => Promise<CodeSent>;
   signInWithCode: (email: string, code: string) => Promise<void>;
   signInWithPhone: (phone: string, password: string) => Promise<void>;
-  signUpWithPhone: (phone: string, password: string, recoveryEmail: string) => Promise<void>;
+  signUpWithPhone: (
+    phone: string,
+    password: string,
+    recoveryEmail: string,
+    code: string
+  ) => Promise<void>;
   signInWithGoogle: (idToken: string) => Promise<void>;
   signOut: () => Promise<void>;
   clearError: () => void;
@@ -124,8 +129,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signUpWithPhone = useCallback(
-    (phone: string, password: string, recoveryEmail: string) =>
-      runAuth(() => phoneSignup(phone, password, recoveryEmail)),
+    (phone: string, password: string, recoveryEmail: string, code: string) =>
+      runAuth(() => phoneSignup(phone, password, recoveryEmail, code)),
     [runAuth]
   );
 

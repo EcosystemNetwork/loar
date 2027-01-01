@@ -62,6 +62,15 @@ export async function verifyCode(email: string, code: string): Promise<AuthResul
   );
 }
 
+/** Email a code that confirms a recovery email, before phone sign-up. */
+export async function requestRecoveryCode(recoveryEmail: string): Promise<CodeSent> {
+  return (await post(
+    'phone/recovery/start',
+    { recoveryEmail },
+    'Could not send the code'
+  )) as CodeSent;
+}
+
 /** Phone number and password. Password reset is on the website. */
 export async function phoneLogin(phone: string, password: string): Promise<AuthResult> {
   return parseAuthBody(await post('phone/login', { phone, password }, 'Sign-in failed'));
@@ -70,10 +79,15 @@ export async function phoneLogin(phone: string, password: string): Promise<AuthR
 export async function phoneSignup(
   phone: string,
   password: string,
-  recoveryEmail: string
+  recoveryEmail: string,
+  code: string
 ): Promise<AuthResult> {
   return parseAuthBody(
-    await post('phone/signup', { phone, password, recoveryEmail }, 'Could not create the account')
+    await post(
+      'phone/signup',
+      { phone, password, recoveryEmail, code },
+      'Could not create the account'
+    )
   );
 }
 

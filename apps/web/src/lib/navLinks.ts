@@ -85,6 +85,7 @@ export const accountGroups: NavGroup[] = [
       { to: '/settings/api-keys', label: 'Provider Keys (BYOK)' },
       { to: '/settings/agent-keys', label: 'API Keys' },
       { to: '/settings/usage', label: 'Usage' },
+      { to: '/settings/recovery', label: 'Account Recovery' },
       { to: '/docs', label: 'Docs' },
     ],
   },

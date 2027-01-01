@@ -19,7 +19,7 @@ export interface UserAccount {
   createdAt: Date;
   /** Phone accounts only. See lib/password.ts. Never send it to a client. */
   passwordHash?: string;
-  /** Phone accounts only: where password reset codes go. */
+  /** Phone accounts only: where password reset codes go. Missing on some older accounts. */
   recoveryEmail?: string;
 }
 
@@ -121,13 +121,13 @@ export async function findPhoneAccount(phone: string): Promise<UserAccount | nul
 export async function createPhoneAccount(input: {
   phone: string;
   passwordHash: string;
-  recoveryEmail?: string;
+  recoveryEmail: string;
 }): Promise<UserAccount | null> {
   const key = contactKey(input);
   const account: UserAccount = {
     phone: input.phone,
     passwordHash: input.passwordHash,
-    ...(input.recoveryEmail ? { recoveryEmail: input.recoveryEmail } : {}),
+    recoveryEmail: input.recoveryEmail,
     walletAddress: newAccountId(),
     provider: 'phone',
     createdAt: new Date(),
@@ -154,4 +154,32 @@ export async function setPhonePassword(phone: string, passwordHash: string): Pro
   }
   const account = memAccounts.get(key);
   if (account) memAccounts.set(key, { ...account, passwordHash });
+}
+
+/** The phone account behind a signed-in account ID, or null for email and Google accounts. */
+export async function findPhoneAccountById(id: string): Promise<UserAccount | null> {
+  const walletAddress = id.toLowerCase(); // Phone accounts always save their ID in lower case.
+  if (!firebaseAvailable) {
+    for (const account of memAccounts.values()) {
+      if (account.phone && account.walletAddress === walletAddress) return account;
+    }
+    return null;
+  }
+  const found = await db
+    .collection('userAccounts')
+    .where('walletAddress', '==', walletAddress)
+    .limit(5)
+    .get();
+  const doc = found.docs.find((d) => d.data().provider === 'phone');
+  return doc ? (doc.data() as UserAccount) : null;
+}
+
+export async function setRecoveryEmail(phone: string, recoveryEmail: string): Promise<void> {
+  const key = contactKey({ phone });
+  if (firebaseAvailable) {
+    await db.collection('userAccounts').doc(key).update({ recoveryEmail });
+    return;
+  }
+  const account = memAccounts.get(key);
+  if (account) memAccounts.set(key, { ...account, recoveryEmail });
 }
