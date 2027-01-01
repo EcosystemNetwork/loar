@@ -201,9 +201,19 @@ export const voiceLibraryRouter = router({
         });
       }
 
+      const { resolveProviderKey } = await import('../../lib/byok');
+      const apiKey = await resolveProviderKey(ctx.user.uid, 'elevenlabs');
+      const { assertSharedVoiceUsable } = await import('../../lib/shared-voice-access');
+      await assertSharedVoiceUsable({
+        voiceId: input.voiceId,
+        callerUid: ctx.user.uid,
+        apiKey,
+        provider: 'elevenlabs',
+      });
       const result = await elevenLabsService.textToSpeech({
         text: input.text,
         voiceId: input.voiceId,
+        apiKey,
         modelId: 'eleven_flash_v2_5',
         stability: input.stability ?? 0.5,
         style: input.style ?? 0,

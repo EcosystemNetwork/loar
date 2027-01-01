@@ -20,6 +20,8 @@ vi.mock('../services/storage', () => ({ getStorageManager: () => ({ upload: stor
 import { router } from '../lib/trpc';
 import { storageRouter } from '../routers/storage/storage.routes';
 import { mcpUploadRoutes } from '../routes/mcp-upload';
+import { pipelineRouter } from '../routers/pipeline/pipeline.routes';
+import { sandboxSubmit } from '../services/universe-api/sandbox';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 1, 2, 3]);
 const app = router({ storage: storageRouter });
@@ -79,6 +81,44 @@ describe('uploads with no scanner configured', () => {
     await expect(direct(ADMIN, OTHER)).rejects.toThrow(/safety scanning is not configured/);
     expect(await viaGrant(ADMIN, OTHER)).toBe(503);
     expect(store).not.toHaveBeenCalled();
+  });
+});
+
+describe('pipeline and sandbox uploads with no scanner configured', () => {
+  const pipeline = (uid: string, endUserAddress?: string) =>
+    router({ pipeline: pipelineRouter })
+      .createCaller({ user: { uid, address: uid, endUserAddress }, clientIp: '127.0.0.1' } as never)
+      .pipeline.uploadAsset({
+        dataBase64: PNG.toString('base64'),
+        filename: 'a.png',
+        mimeType: 'image/png',
+      });
+
+  it("stores an admin's own pipeline file and refuses anyone else's", async () => {
+    await expect(pipeline(ADMIN)).resolves.toMatchObject({ contentHash: 'h' });
+    expect(store).toHaveBeenCalledTimes(1);
+    await expect(pipeline(OTHER)).rejects.toThrow(/safety scanning is not configured/);
+    await expect(pipeline(ADMIN, OTHER)).rejects.toThrow(/safety scanning is not configured/);
+    expect(store).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells a sandbox developer why their file was refused', async () => {
+    const submit = () =>
+      sandboxSubmit({ uid: OTHER, address: OTHER }, 'grant', {
+        kind: 'image',
+        title: 'A picture',
+        entityId: 'ent_sbx_ember',
+        dataBase64: PNG.toString('base64'),
+        filename: 'a.png',
+        mimeType: 'image/png',
+      } as never);
+    await expect(submit()).rejects.toMatchObject({
+      name: 'UniverseApiError',
+      code: 'SERVICE_UNAVAILABLE',
+      message: expect.stringMatching(/safety scanning is not configured/),
+    });
+    scan.mockResolvedValue({ configured: true, match: true, vendor: 'test' });
+    await expect(submit()).rejects.toMatchObject({ code: 'UNPROCESSABLE_CONTENT' });
   });
 });
 

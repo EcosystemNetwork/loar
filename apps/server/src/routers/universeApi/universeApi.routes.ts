@@ -16,6 +16,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { hasScope } from '../../lib/apiKeys';
 import { protectedProcedure, requirePermission, router } from '../../lib/trpc';
+import { isOperatorUpload } from '../../lib/operator-upload';
 import {
   CREATOR_KINDS,
   ENTITY_KINDS,
@@ -1020,8 +1021,9 @@ export const universeApiRouter = router({
       }
       const { universeId: _u, ...rest } = input;
       // Sandbox review is instant and sends its own events.
-      if (isSandbox(r.id)) return sandboxSubmit(user, r.access.level, rest);
-      const created = await submit(r.id, user, r.access.level, rest);
+      const opts = { operatorOwned: isOperatorUpload(ctx.user) };
+      if (isSandbox(r.id)) return sandboxSubmit(user, r.access.level, rest, opts);
+      const created = await submit(r.id, user, r.access.level, rest, opts);
       // A replay (same Idempotency-Key) already sent its event.
       if (!isReplay(created)) {
         emitUniverseEvent(r.id, 'submission.created', created, created.submitter);

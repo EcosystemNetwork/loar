@@ -145,6 +145,7 @@ export async function storeUpload(
   await assertUploadSafe({
     bytes: input.buffer,
     declaredMime: input.mimeType,
+    filename: input.filename,
     uploaderUid: wallet,
     source: 'universe-api-upload',
     operatorOwned: input.operatorOwned,

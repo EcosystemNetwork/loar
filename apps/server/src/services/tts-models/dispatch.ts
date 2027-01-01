@@ -201,10 +201,18 @@ async function dispatchTtsInner(
       });
     }
     const { elevenLabsService } = await import('../elevenlabs');
+    const voiceId = defaultVoiceFor(model, input.voiceId);
+    const { assertSharedVoiceUsable } = await import('../../lib/shared-voice-access');
+    await assertSharedVoiceUsable({
+      voiceId,
+      callerUid: input.userId,
+      apiKey,
+      provider: 'elevenlabs',
+    });
     const options: TTSOptions = {
       apiKey,
       text: input.text,
-      voiceId: defaultVoiceFor(model, input.voiceId),
+      voiceId,
       modelId: model.providerModelId as
         | 'eleven_flash_v2_5'
         | 'eleven_multilingual_v2'
@@ -314,11 +322,19 @@ async function dispatchTtsInner(
       });
     }
     const { cartesiaService } = await import('../cartesia');
+    const cartesiaVoiceId = defaultVoiceFor(model, input.voiceId);
+    const { assertSharedVoiceUsable } = await import('../../lib/shared-voice-access');
+    await assertSharedVoiceUsable({
+      voiceId: cartesiaVoiceId,
+      callerUid: input.userId,
+      apiKey,
+      provider: 'cartesia',
+    });
     try {
       const options = {
         apiKey,
         text: input.text,
-        voiceId: defaultVoiceFor(model, input.voiceId),
+        voiceId: cartesiaVoiceId,
         model: model.providerModelId,
         language: input.language,
         speed: input.speed,

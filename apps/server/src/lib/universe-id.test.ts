@@ -18,4 +18,11 @@ describe('isUniverseExcluded', () => {
   it('does not match unrelated ids', () => {
     expect(isUniverseExcluded(excluded, '0x0000000000000000000000000000000000000001')).toBe(false);
   });
+
+  it('matches fun_ universe ids case-insensitively', () => {
+    const fun = 'fun_aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const set = new Set([fun]);
+    expect(isUniverseExcluded(set, fun.toUpperCase())).toBe(true);
+    expect(isUniverseExcluded(set, ` ${fun} `)).toBe(true);
+  });
 });

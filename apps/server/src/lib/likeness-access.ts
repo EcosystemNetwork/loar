@@ -106,6 +106,42 @@ async function findActiveDeal(
 }
 
 /**
+ * True if the caller holds an active marketplace deal for this voice, sold by
+ * the voice's recorded owner. Anyone can create a voice entity naming any
+ * voice id, so a deal for someone else's entity proves nothing.
+ */
+export async function hasLicenseFromVoiceOwner(opts: {
+  voiceId: string;
+  ownerUid: string;
+  buyerUid: string;
+}): Promise<boolean> {
+  if (!db) return false;
+  const owner = opts.ownerUid.toLowerCase();
+  const entities = await db
+    .collection('entities')
+    .where('kind', '==', 'voice')
+    .where('metadata.elevenLabsVoiceId', '==', opts.voiceId)
+    .limit(50)
+    .get();
+  for (const entity of entities.docs) {
+    const listings = await db
+      .collection('likenessListings')
+      .where('entityId', '==', entity.id)
+      .where('active', '==', true)
+      .limit(5)
+      .get();
+    // `creator` can be a wallet address where the owner is recorded by uid.
+    const soldByOwner = listings.docs.some(
+      (l) =>
+        String(entity.data()?.creator ?? '').toLowerCase() === owner ||
+        String(l.data()?.sellerUid ?? '').toLowerCase() === owner
+    );
+    if (soldByOwner && (await findActiveDeal(entity.id, opts.buyerUid))) return true;
+  }
+  return false;
+}
+
+/**
  * Assert the caller is allowed to invoke a generation against the given
  * ElevenLabs voice_id. Throws TRPCError on denial; returns silently on success.
  *
@@ -117,7 +153,17 @@ export async function assertVoiceUsageAllowed(opts: {
   callerUid: string;
   callerAddress: string | null | undefined;
   useCase?: LikenessUseCase;
+  /** Provider key that will be spent. A BYOK key skips the shared-account clone check. */
+  apiKey?: string;
 }): Promise<void> {
+  const { assertSharedVoiceUsable } = await import('./shared-voice-access');
+  await assertSharedVoiceUsable({
+    voiceId: opts.elevenLabsVoiceId,
+    callerUid: opts.callerUid,
+    apiKey: opts.apiKey,
+    provider: 'elevenlabs',
+  });
+
   const lookup = await findVoiceEntityByElevenLabsId(opts.elevenLabsVoiceId);
   if (!lookup) return; // Not a marketplace-listed voice — no constraint.
 

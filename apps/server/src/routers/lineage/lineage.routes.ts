@@ -21,6 +21,8 @@ import { z } from 'zod';
 import { db } from '../../lib/firebase';
 import type { AssetEvent } from '../../services/lineage/types';
 import { ASSET_EVENTS_COLLECTION } from '../../services/lineage';
+import { canReadUniverse, canViewContent } from '../../lib/universe-access';
+import { normalizeUniverseId } from '../../lib/universe-id';
 
 const eventsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
@@ -77,24 +79,23 @@ async function filterVisibleAssets(assetIds: string[], ctx: ViewerCtx): Promise<
   const unique = Array.from(new Set(assetIds));
   const contentRefs = unique.map((id) => db!.collection('content').doc(id));
   const snaps = await db!.getAll(...contentRefs);
-  const viewerUid = ctx.user?.uid?.toLowerCase() ?? null;
   const visible = new Set<string>();
-  const universeIdsToCheck = new Map<string, string[]>(); // universeId -> assetIds
   for (let i = 0; i < unique.length; i++) {
     const id = unique[i]!;
     const snap = snaps[i];
     if (!snap || !snap.exists) {
-      // No content doc — legacy row, assume visible. Universe check still applies
-      // at the event layer below.
+      // No content doc — legacy row. Universe privacy is still enforced below.
       visible.add(id);
       continue;
     }
     const c = snap.data() ?? {};
     const status = (c.contentStatus as string | undefined) ?? 'active';
-    const isOwner = viewerUid && c.creatorUid === viewerUid;
-    if (isOwner || status === 'active' || status === 'reinstated') {
-      visible.add(id);
-    }
+    const moderated = status === 'active' || status === 'reinstated';
+    const viewerUid = ctx.user?.uid ?? null;
+    const isOwner =
+      !!viewerUid && (c.creatorUid === viewerUid || c.creatorUid === viewerUid.toLowerCase());
+    if (!moderated && !isOwner) continue;
+    if (await canViewContent(c, ctx.user)) visible.add(id);
   }
   return visible;
 }
@@ -106,21 +107,10 @@ async function universeVisibleToViewer(
   ctx: ViewerCtx
 ): Promise<boolean> {
   if (!universeId) return true;
-  if (cache.has(universeId)) return cache.get(universeId)!;
-  const doc = await db!.collection('cinematicUniverses').doc(universeId).get();
-  if (!doc.exists) {
-    cache.set(universeId, true);
-    return true;
-  }
-  const data = doc.data() ?? {};
-  const visibility = data.visibility as string | undefined;
-  if (visibility !== 'private') {
-    cache.set(universeId, true);
-    return true;
-  }
-  const viewerUid = ctx.user?.uid?.toLowerCase() ?? null;
-  const ok = !!viewerUid && data.creatorUid === viewerUid;
-  cache.set(universeId, ok);
+  const id = normalizeUniverseId(universeId);
+  if (cache.has(id)) return cache.get(id)!;
+  const ok = await canReadUniverse(id, ctx.user);
+  cache.set(id, ok);
   return ok;
 }
 
@@ -128,8 +118,13 @@ async function assertUniverseOwner(
   universeId: string,
   ctx: { user: { uid: string; address?: string | null } }
 ) {
-  const universeDoc = await db!.collection('cinematicUniverses').doc(universeId).get();
-  if (!universeDoc.exists) return; // new/testnet universe — no owner check possible
+  const universeDoc = await db!
+    .collection('cinematicUniverses')
+    .doc(normalizeUniverseId(universeId))
+    .get();
+  if (!universeDoc.exists) {
+    throw new TRPCError({ code: 'NOT_FOUND', message: 'Universe not found' });
+  }
   const data = universeDoc.data() ?? {};
   const uidMatches = data.creatorUid === ctx.user.uid;
   const addrMatches =
@@ -300,15 +295,15 @@ export const lineageRouter = router({
         });
       }
       const uniCache = new Map<string, boolean>();
-      const scopedUniverse = input.universeId || input.universeAddress;
+      const scopedUniverse = normalizeUniverseId(input.universeId || input.universeAddress || '');
       if (!(await universeVisibleToViewer(scopedUniverse, uniCache, ctx))) {
         return [];
       }
       let query: FirebaseFirestore.Query = eventsCol();
       if (input.universeAddress) {
-        query = query.where('universeAddress', '==', input.universeAddress.toLowerCase());
+        query = query.where('universeAddress', '==', normalizeUniverseId(input.universeAddress));
       } else if (input.universeId) {
-        query = query.where('universeId', '==', input.universeId);
+        query = query.where('universeId', '==', scopedUniverse);
       }
       if (input.rightsClass) query = query.where('rightsClass', '==', input.rightsClass);
       if (input.creatorUid) query = query.where('creatorUid', '==', input.creatorUid);
@@ -323,7 +318,18 @@ export const lineageRouter = router({
       query = query.orderBy('createdAt', 'desc').limit(input.limit);
 
       const snap = await query.get();
-      return snap.docs.map((d) => serialize({ ...(d.data() as AssetEvent), id: d.id }));
+      const nodes = snap.docs.map((d) => ({ id: d.id, ev: d.data() as AssetEvent }));
+      const visible = await filterVisibleAssets(
+        nodes.map((n) => n.id),
+        ctx
+      );
+      const out: Record<string, unknown>[] = [];
+      for (const n of nodes) {
+        if (!visible.has(n.id)) continue;
+        if (!(await universeVisibleToViewer(n.ev.universeId, uniCache, ctx))) continue;
+        out.push(serialize({ ...n.ev, id: n.id }));
+      }
+      return out;
     }),
 
   /** Per-tool credit spend rollup. Owner-only. */
@@ -337,7 +343,11 @@ export const lineageRouter = router({
     .query(async ({ input, ctx }) => {
       await assertUniverseOwner(input.universeId, ctx);
 
-      let query: FirebaseFirestore.Query = eventsCol().where('universeId', '==', input.universeId);
+      let query: FirebaseFirestore.Query = eventsCol().where(
+        'universeId',
+        '==',
+        normalizeUniverseId(input.universeId)
+      );
       const after = rangeFilter(input.range);
       if (after) query = query.where('createdAt', '>=', after);
 
@@ -378,7 +388,11 @@ export const lineageRouter = router({
     .query(async ({ input, ctx }) => {
       await assertUniverseOwner(input.universeId, ctx);
 
-      let query: FirebaseFirestore.Query = eventsCol().where('universeId', '==', input.universeId);
+      let query: FirebaseFirestore.Query = eventsCol().where(
+        'universeId',
+        '==',
+        normalizeUniverseId(input.universeId)
+      );
       const after = rangeFilter(input.range);
       if (after) query = query.where('createdAt', '>=', after);
 
