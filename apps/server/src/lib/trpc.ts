@@ -228,18 +228,19 @@ const ADMIN_ADDRESSES: string[] = (() => {
 /**
  * Enforce API key permissions. JWT users bypass (full access).
  * Use in routes: `protectedProcedure.use(requirePermission('entities.update'))`.
+ * With several permissions, a key needs any one of them.
  */
-export function requirePermission(permission: string) {
+export function requirePermission(...anyOf: [string, ...string[]]) {
   const middleware = t.middleware(({ ctx, next }) => {
     // ctx.user is guaranteed non-null here (chained after protectedProcedure)
     const user = ctx.user as NonNullable<typeof ctx.user>;
     const perms = user.apiKeyPermissions;
     // hasScope handles JWT users (no perms → pass), admin.all, and mcp_server
     // inheritance of all non-admin scopes.
-    if (!hasScope(perms, permission)) {
+    if (!anyOf.some((permission) => hasScope(perms, permission))) {
       throw new TRPCError({
         code: 'FORBIDDEN',
-        message: `API key lacks required permission: ${permission}`,
+        message: `API key lacks required permission: ${anyOf.join(' or ')}`,
       });
     }
     return next({ ctx: { ...ctx, user } });
