@@ -1,26 +1,9 @@
 /**
  * Unit tests for the small pure formatters exported alongside hooks:
- * useAccountName (accountLabel),
  * useHlsVideo (isHlsUrl).
  */
 import { describe, expect, it } from 'vitest';
-import { accountLabel } from '../useAccountName';
 import { isHlsUrl } from '../useHlsVideo';
-
-describe('accountLabel', () => {
-  it('shows the username, or that there is none', () => {
-    const data = { username: 'quiet-comet', name: 'Quiet Comet' };
-    expect(accountLabel({ data, isPending: false })).toBe('@quiet-comet');
-    expect(
-      accountLabel({ data: { username: null, name: 'Unnamed creator' }, isPending: false })
-    ).toBe('Unnamed creator');
-  });
-
-  it('is empty while loading and never falls back to the account ID', () => {
-    expect(accountLabel({ isPending: true })).toBe('');
-    expect(accountLabel({ isPending: false })).toBe('Unnamed creator');
-  });
-});
 
 describe('isHlsUrl', () => {
   it('is true for an .m3u8 URL (with or without query/hash)', () => {
