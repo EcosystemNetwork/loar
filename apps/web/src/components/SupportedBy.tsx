@@ -73,7 +73,7 @@ export function SupportedBy({ className }: { className?: string }) {
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-center text-lg font-medium text-muted-foreground sm:text-xl">
         {FREE_AI_ACKNOWLEDGEMENT.lead}
         <a
           href={FREE_AI_ACKNOWLEDGEMENT.href}

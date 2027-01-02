@@ -467,15 +467,20 @@ loginRoutes.post('/phone/signup', async (c) => {
   const password = rawText(body.password);
   const problem = passwordProblem(password, phone);
   if (problem) return c.json({ error: problem }, 400);
+  // TEMPORARY: the website live before PR #161 sends no `code` and its recovery
+  // email is optional. Remove this once loar.fun serves the newer form.
+  const oldForm = body.code === undefined;
   const recoveryEmail = parseEmail(body.recoveryEmail);
-  if (!recoveryEmail) return c.json({ error: BAD_RECOVERY_EMAIL }, 400);
+  if (!recoveryEmail && !(oldForm && !text(body.recoveryEmail))) {
+    return c.json({ error: BAD_RECOVERY_EMAIL }, 400);
+  }
   const code = text(body.code);
-  if (!code) return c.json({ error: NO_CODE }, 400);
+  if (!code && !oldForm) return c.json({ error: NO_CODE }, 400);
 
   try {
     // Checked first so a taken number does not use up the code.
     const taken = !!(await findPhoneAccount(phone));
-    if (!taken && !(await verifyOTP(recoveryKey(recoveryEmail), code))) {
+    if (!taken && !oldForm && !(await verifyOTP(recoveryKey(recoveryEmail!), code))) {
       recordAuthEvent('phone_signup', 'failure');
       return c.json({ error: BAD_CODE }, 401);
     }
@@ -484,7 +489,7 @@ loginRoutes.post('/phone/signup', async (c) => {
       : await createPhoneAccount({
           phone,
           passwordHash: await hashPassword(password),
-          recoveryEmail,
+          ...(recoveryEmail && { recoveryEmail }),
         });
     if (!account) {
       recordAuthEvent('phone_signup', 'failure');
