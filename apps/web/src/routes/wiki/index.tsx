@@ -200,7 +200,7 @@ function EntityTab({ kind, universeAddress }: { kind: EntityKind; universeAddres
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {sorted.map((entity) => (
-              <EntityCard key={entity.id} entity={entity} showUniverse={!universeAddress} />
+              <EntityCard key={entity.id} entity={entity} />
             ))}
           </div>
           {hasMore && (
@@ -833,7 +833,7 @@ function GlobalSearchResults({
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {entities.map((entity) => (
-          <EntityCard key={entity.id} entity={entity} showUniverse={!universeAddress} />
+          <EntityCard key={entity.id} entity={entity} />
         ))}
       </div>
     </div>

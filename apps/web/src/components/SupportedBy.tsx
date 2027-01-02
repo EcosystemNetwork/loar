@@ -7,7 +7,11 @@ import { FREE_AI_ACKNOWLEDGEMENT, PARTNERS, type Partner } from '@/lib/partners'
 import { cn } from '@/lib/utils';
 
 function PartnerMark({ partner }: { partner: Partner }) {
-  const imgClass = 'h-7 w-auto max-w-[11rem] object-contain';
+  const imgClass = 'h-auto w-auto object-contain';
+  const imgStyle = {
+    maxHeight: partner.markMaxHeight,
+    maxWidth: partner.markMaxWidth,
+  };
   if (partner.logoDark) {
     return (
       <>
@@ -17,6 +21,7 @@ function PartnerMark({ partner }: { partner: Partner }) {
           width={partner.width}
           height={partner.height}
           className={cn(imgClass, 'dark:hidden')}
+          style={imgStyle}
         />
         <img
           src={partner.logoDark}
@@ -24,6 +29,7 @@ function PartnerMark({ partner }: { partner: Partner }) {
           width={partner.width}
           height={partner.height}
           className={cn(imgClass, 'hidden dark:block')}
+          style={imgStyle}
         />
       </>
     );
@@ -35,6 +41,7 @@ function PartnerMark({ partner }: { partner: Partner }) {
       width={partner.width}
       height={partner.height}
       className={imgClass}
+      style={imgStyle}
     />
   );
 }
@@ -51,15 +58,15 @@ export function SupportedBy({ className }: { className?: string }) {
       >
         Supported by
       </h2>
-      <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+      <ul className="grid w-full max-w-3xl grid-cols-2 gap-3 md:grid-cols-3">
         {PARTNERS.map((partner) => (
-          <li key={partner.name}>
+          <li key={partner.name} className="min-w-0">
             <a
               href={partner.url}
               target="_blank"
               rel="noopener"
               aria-label={partner.name}
-              className="flex items-center rounded-md px-1 py-0.5 transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-16 w-full items-center justify-center rounded-md px-2 transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <PartnerMark partner={partner} />
             </a>

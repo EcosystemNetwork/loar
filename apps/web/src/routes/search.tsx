@@ -2,6 +2,7 @@
  * /search — multimodal search over VLM-indexed scenes.
  * Text query → scene hits with tags, timestamps, and deep-links into content.
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Search as SearchIcon, Loader2 } from 'lucide-react';
 
 export const Route = createFileRoute('/search')({
+  head: () => pageHead('Search scenes', "Find moments in LOAR videos by what's in them."),
   component: SearchPage,
 });
 
@@ -35,9 +37,9 @@ function SearchPage() {
   return (
     <div className="min-h-screen bg-background p-6 max-w-3xl mx-auto space-y-4">
       <div>
-        <h1 className="text-xl font-bold">Multimodal Search</h1>
+        <h1 className="text-xl font-bold">Search scenes</h1>
         <p className="text-xs text-muted-foreground">
-          Search scenes by what's visible — objects, characters, moods, sigils.
+          Find moments by what's in them: objects, characters, places or moods.
         </p>
       </div>
 
@@ -54,7 +56,7 @@ function SearchPage() {
           placeholder='e.g. "red sigil desert sunset"'
           className="flex-1"
         />
-        <Button type="submit" disabled={!q.trim()}>
+        <Button type="submit" aria-label="Search" disabled={!q.trim()}>
           <SearchIcon className="h-4 w-4" />
         </Button>
       </form>
@@ -67,7 +69,7 @@ function SearchPage() {
 
       {!isFetching && submitted && hits && (hits as any[]).length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No scenes matched. Try broader keywords or different tokens.
+          No scenes matched. Try fewer or simpler words.
         </p>
       ) : null}
 

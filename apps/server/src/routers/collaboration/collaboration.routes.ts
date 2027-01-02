@@ -278,6 +278,12 @@ export const collaborationRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       const entity = await assertCanEdit(input.entityId, ctx.user.uid, ctx.user.address);
+      const { collaborationPersonaFieldBlocked } = await import('../../lib/persona-metadata-guard');
+      if (collaborationPersonaFieldBlocked(entity.kind, input.fieldPath)) {
+        throw new Error(
+          'Persona moderation and other server-controlled fields can only change through persona review.'
+        );
+      }
 
       // Determine if this is a top-level field or metadata field
       const topLevelFields = ['name', 'description', 'imageUrl', 'parentId'];

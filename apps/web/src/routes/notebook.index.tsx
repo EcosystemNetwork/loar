@@ -5,6 +5,7 @@
  * ready to enter canon, the author can promote it to a real Entity
  * (person, place, lore, etc.) from the detail page.
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -198,6 +199,7 @@ function NotebookList() {
 }
 
 export const Route = createFileRoute('/notebook/')({
+  head: () => pageHead('Notebook', 'Write scripts and lore.'),
   beforeLoad: ({ context }) => {
     if (!context.hasSession()) {
       throw redirect({ to: '/login', search: { redirect: '/notebook' } });

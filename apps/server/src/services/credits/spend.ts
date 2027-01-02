@@ -5,6 +5,9 @@
  *
  * Does every read before returning. The caller makes its own reads first, then
  * calls `commit()` with any extra user fields.
+ *
+ * `orLess` settles for fewer whole credits when that is all the account may
+ * spend now, and still throws when that is none.
  */
 import type { Transaction } from 'firebase-admin/firestore';
 import { db } from '../../lib/firebase';
@@ -22,7 +25,12 @@ import {
 } from './funds';
 import { InsufficientCreditsError } from './types';
 
-export async function planPlatformSpend(tx: Transaction, uid: string, credits: number) {
+export async function planPlatformSpend(
+  tx: Transaction,
+  uid: string,
+  wanted: number,
+  opts: { orLess?: boolean } = {}
+) {
   if (!db) throw new Error('Firebase is not configured');
   const now = new Date();
   const day = spendDay(now);
@@ -34,26 +42,35 @@ export async function planPlatformSpend(tx: Transaction, uid: string, credits: n
 
   assertNotHeld(user);
   const balance = balanceOf(user);
-  if (balance < credits) throw new InsufficientCreditsError(credits, balance);
-
   const spentToday = userSpentToday(user, now);
   const userLimit = userDailyLimit(user, now);
-  if (spentToday + credits > userLimit) throw new DailyCreditLimitError('user', userLimit);
-
   const platformSpent = (today?.credits as number) ?? 0;
   const platformLimit = platformDailyLimit();
-  if (platformSpent + credits > platformLimit) {
-    throw new DailyCreditLimitError('platform', platformLimit);
-  }
-
   // Free credits first, as far as today's shared free allowance goes.
   const freeSpent = (today?.freeCredits as number) ?? 0;
   const freeLimit = freeDailyLimit();
-  const free = Math.min(freeBalanceOf(user), credits, Math.max(0, freeLimit - freeSpent));
+  const freeLeft = Math.min(freeBalanceOf(user), Math.max(0, freeLimit - freeSpent));
+
+  const most = Math.min(
+    balance,
+    userLimit - spentToday,
+    platformLimit - platformSpent,
+    freeLeft + paidBalanceOf(user)
+  );
+  // At least one, so that the checks below say what is in the way.
+  const credits = opts.orLess ? Math.max(1, Math.min(wanted, Math.floor(most))) : wanted;
+
+  if (balance < credits) throw new InsufficientCreditsError(credits, balance);
+  if (spentToday + credits > userLimit) throw new DailyCreditLimitError('user', userLimit);
+  if (platformSpent + credits > platformLimit) {
+    throw new DailyCreditLimitError('platform', platformLimit);
+  }
+  const free = Math.min(freeLeft, credits);
   const paid = credits - free;
   if (paid > paidBalanceOf(user)) throw new DailyCreditLimitError('free', freeLimit);
 
   return {
+    credits,
     day,
     free,
     paid,

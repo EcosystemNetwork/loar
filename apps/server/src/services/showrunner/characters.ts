@@ -115,6 +115,8 @@ export async function talkTo(opts: {
   player?: PlayerKey;
   /** Has another model play the character. Sorting and checking stay with ours. */
   ask?: typeof askJson;
+  /** Fail rather than use our own model for the sorting and checking. */
+  sortedOnly?: boolean;
   /** Quests the character may hand out. Only a known player can take one. */
   quests?: QuestInput[];
 }): Promise<CharacterLine> {

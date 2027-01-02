@@ -764,7 +764,8 @@ const MAX_PIPELINE_UPLOAD_BYTES = 12 * 1024 * 1024;
 /** Store bytes on LOAR's storage stack and return a public https URL. */
 export async function uploadPipelineBytes(
   uid: string,
-  input: { dataBase64: string; filename: string; mimeType: string }
+  input: { dataBase64: string; filename: string; mimeType: string },
+  opts: { operatorOwned?: boolean } = {}
 ): Promise<{ url: string; contentHash: string; bytes: number }> {
   const buffer = Buffer.from(input.dataBase64, 'base64');
   if (buffer.length === 0) throw new PipelineError('BAD_REQUEST', 'Upload is empty');
@@ -773,6 +774,25 @@ export async function uploadPipelineBytes(
       'BAD_REQUEST',
       'Upload exceeds 12MB. Host larger files yourself and pass an https url to registerAsset.'
     );
+  }
+  const { assertUploadSafe, UploadBlockedError } = await import('../../lib/upload-gate');
+  try {
+    await assertUploadSafe({
+      bytes: buffer,
+      declaredMime: input.mimeType,
+      filename: input.filename,
+      uploaderUid: uid,
+      source: 'pipeline.upload',
+      operatorOwned: opts.operatorOwned,
+    });
+  } catch (err) {
+    if (err instanceof UploadBlockedError) {
+      throw new PipelineError(
+        err.code === 'CSAM_BLOCKED' ? 'BAD_REQUEST' : 'INTERNAL_SERVER_ERROR',
+        err.message
+      );
+    }
+    throw err;
   }
   const manifest = await getStorageManager().upload(
     buffer,
@@ -799,17 +819,25 @@ export async function uploadPipelineBytes(
  * Every asset is also logged in `pipelineAssets` and added to the gallery
  * as unlisted content.
  */
-export async function registerAsset(uid: string, input: RegisterAssetInput) {
+export async function registerAsset(
+  uid: string,
+  input: RegisterAssetInput,
+  opts: { operatorOwned?: boolean } = {}
+) {
   const owner = pipelineOwnerId(uid);
   const universeId = normalizeUniverseId(input.universeId);
   await assertUniverseOwner(universeId, uid);
   const url = input.dataBase64
     ? (
-        await uploadPipelineBytes(uid, {
-          dataBase64: input.dataBase64,
-          filename: input.filename || `${input.kind}.bin`,
-          mimeType: input.mimeType || 'application/octet-stream',
-        })
+        await uploadPipelineBytes(
+          uid,
+          {
+            dataBase64: input.dataBase64,
+            filename: input.filename || `${input.kind}.bin`,
+            mimeType: input.mimeType || 'application/octet-stream',
+          },
+          opts
+        )
       ).url
     : assertHttpsUrl(input.url ?? '', 'url');
 

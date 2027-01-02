@@ -163,6 +163,7 @@ export const storageRouter = router({
       await assertUploadSafe({
         bytes: buffer,
         declaredMime: input.mimeType,
+        filename: input.filename,
         uploaderUid: ctx.user.uid,
         source: 'storage.uploadDirect',
         operatorOwned: isOperatorUpload(ctx.user),

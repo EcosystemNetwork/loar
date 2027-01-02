@@ -283,6 +283,7 @@ export const voiceRouter = router({
           elevenLabsVoiceId: input.voiceId,
           callerUid: ctx.user.uid,
           callerAddress: ctx.user.address ?? null,
+          apiKey: route.apiKey,
         });
       }
 
@@ -340,6 +341,7 @@ export const voiceRouter = router({
 
             const result = await synthesizeWithRoute({
               route,
+              userId: ctx.user.uid,
               text: input.text,
               voiceId: input.voiceId,
               elevenModelId: input.modelId,
@@ -823,6 +825,17 @@ export const voiceRouter = router({
               throw new Error('Provider returned empty response — voice design failed silently');
             }
 
+            const { recordSharedVoice, isPlatformProviderKey } =
+              await import('../../lib/shared-voice-access');
+            if (!apiKey || isPlatformProviderKey(apiKey, 'ELEVENLABS_API_KEY')) {
+              await recordSharedVoice({
+                voiceId: result.voiceId,
+                ownerUid: ctx.user.uid,
+                provider: 'elevenlabs',
+                source: 'design',
+              });
+            }
+
             const filename = `voice-design-preview-${genId}.mp3`;
             const audioUrl = await uploadAudio(result.audioBuffer, result.contentType, filename);
 
@@ -932,6 +945,17 @@ export const voiceRouter = router({
 
             if (!result.voiceId) {
               throw new Error('Provider returned empty response — voice clone failed silently');
+            }
+
+            const { recordSharedVoice, isPlatformProviderKey } =
+              await import('../../lib/shared-voice-access');
+            if (!apiKey || isPlatformProviderKey(apiKey, 'ELEVENLABS_API_KEY')) {
+              await recordSharedVoice({
+                voiceId: result.voiceId,
+                ownerUid: ctx.user.uid,
+                provider: 'elevenlabs',
+                source: 'clone',
+              });
             }
 
             await voiceGenerationsCol().doc(genId).update({
@@ -1055,6 +1079,15 @@ export const voiceRouter = router({
         sourceGenerationId: input.parentGenerationId,
       });
       await assertVoiceIdAllowed(ctx.user.uid, input.targetVoiceId);
+      const { resolveProviderKey: resolveModifyKey } = await import('../../lib/byok');
+      const modifyKey = await resolveModifyKey(ctx.user.uid, 'elevenlabs');
+      const { assertSharedVoiceUsable } = await import('../../lib/shared-voice-access');
+      await assertSharedVoiceUsable({
+        voiceId: input.targetVoiceId,
+        callerUid: ctx.user.uid,
+        apiKey: modifyKey,
+        provider: 'elevenlabs',
+      });
       const genId = randomUUID();
 
       let validatedWebhookUrl: string | undefined;
@@ -1305,7 +1338,9 @@ export const voiceRouter = router({
       // Catalog browse is best-effort: a bad/expired platform key must not 500
       // the create page — the picker just shows no voices until it's fixed.
       try {
-        return await elevenLabsService.listVoices();
+        const voices = await elevenLabsService.listVoices();
+        const { filterSharedElevenLabsCatalog } = await import('../../lib/shared-voice-access');
+        return await filterSharedElevenLabsCatalog(voices, ctx.user?.uid);
       } catch (err) {
         console.warn('[voice.listVoices] ElevenLabs catalog unavailable:', err);
         return [];
@@ -1331,7 +1366,9 @@ export const voiceRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       if (input.purpose === 'prompt') await assertFeatureEnabledOrForbidden('voiceDictation');
-      const previewCredits = quoteVoiceSttCredits(1, false);
+      const { measureTranscriptionMinutes } = await import('../../services/voice-transcribe');
+      const minutes = await measureTranscriptionMinutes(input);
+      const previewCredits = quoteVoiceSttCredits(minutes, false);
       return withReservation(
         {
           userId: ctx.user.uid,

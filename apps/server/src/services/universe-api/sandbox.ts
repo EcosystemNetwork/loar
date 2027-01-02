@@ -400,7 +400,8 @@ export function sandboxDecision(title: string): 'approved' | 'rejected' {
 export async function sandboxSubmit(
   user: Caller,
   accessLevel: string,
-  input: Omit<SubmitInput, 'universeId'>
+  input: Omit<SubmitInput, 'universeId'>,
+  opts: { operatorOwned?: boolean } = {}
 ) {
   validateSubmitShape(input);
   const submitter = callerId(user);
@@ -432,6 +433,21 @@ export async function sandboxSubmit(
         'FILE_TOO_LARGE'
       );
     }
+    const { assertUploadSafe, UploadBlockedError } = await import('../../lib/upload-gate');
+    await assertUploadSafe({
+      bytes,
+      declaredMime: input.mimeType,
+      filename: input.filename || `${input.kind}.bin`,
+      uploaderUid: callerId(user),
+      source: 'universe-api-sandbox-submission',
+      operatorOwned: opts.operatorOwned,
+    }).catch((err) => {
+      if (!(err instanceof UploadBlockedError)) throw err;
+      throw new UniverseApiError(
+        err.code === 'CSAM_BLOCKED' ? 'UNPROCESSABLE_CONTENT' : 'SERVICE_UNAVAILABLE',
+        err.message
+      );
+    });
     url = sandboxFileUrl(bytes, input.filename || `${input.kind}.bin`).url;
   } else if (input.url) {
     try {

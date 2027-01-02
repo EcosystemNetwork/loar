@@ -54,6 +54,7 @@ it('forwards a line with the key, and gives the player only the line', async () 
     suggestions: [],
     trust: null,
     quest: null,
+    source: 'ai',
     audio: null,
   });
   expect(calls[0].url).toBe('https://api.loar.fun/v1/universes/u%2F1/characters/ent_a/dialogue');

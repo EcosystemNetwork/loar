@@ -480,6 +480,8 @@ export type NpcReply = {
   } | null;
   /** Why there is no audio. The reply is still good. */
   audioError: string | null;
+  /** Where the reply came from. `ai` is the normal one. When your credits have run out: `own_gpu` is the small model on your own computer, `written` is a line written ahead that answers nothing. */
+  source: 'ai' | 'own_gpu' | 'written';
 };
 
 export type Heard = {
@@ -583,7 +585,7 @@ export type Error = {
     /** tRPC error code, e.g. FORBIDDEN, NOT_FOUND, CONFLICT */
     code: string;
     /** Which rule failed, when there is a specific one. Branch on this, not on message. */
-    reason?: 'MISSING_SCOPE' | 'NO_SUBMIT_ACCESS' | 'ENTITY_NOT_FOUND' | 'URL_NOT_FETCHABLE' | 'FILE_TOO_LARGE' | 'UNSUPPORTED_FORMAT' | 'TOO_MANY_PENDING' | 'IDEMPOTENCY_KEY_REUSED' | 'METADATA_TOO_LARGE' | 'NPC_UNAVAILABLE' | 'NPC_NOT_OFFERED' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED' | 'QUEST_NOT_FOUND' | 'TOO_MANY_QUESTS';
+    reason?: 'MISSING_SCOPE' | 'NO_SUBMIT_ACCESS' | 'ENTITY_NOT_FOUND' | 'URL_NOT_FETCHABLE' | 'FILE_TOO_LARGE' | 'UNSUPPORTED_FORMAT' | 'TOO_MANY_PENDING' | 'IDEMPOTENCY_KEY_REUSED' | 'METADATA_TOO_LARGE' | 'NPC_UNAVAILABLE' | 'NPC_NOT_OFFERED' | 'NO_ASSET_ACCESS' | 'TERMS_NOT_ACCEPTED' | 'QUEST_NOT_FOUND' | 'TOO_MANY_QUESTS' | 'INSUFFICIENT_CREDITS';
     message: string;
     /** Validation problems, if any */
     issues?: Array<unknown>;

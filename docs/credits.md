@@ -50,6 +50,10 @@ Credits come from three places only: 100 free ones per new account
   `CREDITS_DAILY_PLATFORM_CAP=0` stops all credit-paid work at once. BYOK is
   not affected by any of these.
 
+  NPC calls take a few credits at a time (`meter.ts`), and those count when they
+  are taken. Past a limit, characters answer as they do without credits: from
+  the developer's own GPU, or with lines written ahead.
+
 - **Holds.** An admin can freeze an account's credits with `credits.setHold`. A new
   payment provider should do the same on chargebacks and fraud warnings.
   A held account cannot spend or buy; its own keys still work. `credits.setHold`

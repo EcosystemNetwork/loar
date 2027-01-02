@@ -8,6 +8,7 @@
  * No interactive controls — read-only dashboard for transparency. To
  * change usage limits, users go to /credits (purchase top-ups).
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2, Coins, Lock, Server } from 'lucide-react';
@@ -16,6 +17,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
 export const Route = createFileRoute('/settings/usage')({
+  head: () => pageHead('Usage', 'See your usage on LOAR.'),
   // Signed-out visitors go to sign-in, as /dashboard does, instead of an
   // empty page that fires 401 queries.
   beforeLoad: ({ context }) => {

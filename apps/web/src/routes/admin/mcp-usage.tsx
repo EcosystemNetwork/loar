@@ -404,7 +404,7 @@ function RecentCallsTable({
           )}
           {selectedAddress && (
             <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
-              user {selectedAddress.slice(0, 10)}…
+              user <AccountName uid={selectedAddress} showId />
             </span>
           )}
         </CardTitle>

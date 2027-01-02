@@ -202,11 +202,6 @@ function WikiKindPage() {
                       <UserText>{entity.description}</UserText>
                     </p>
                   )}
-                  {entity.universeAddress && (
-                    <Badge variant="outline" className="mt-2 text-xs font-mono truncate max-w-full">
-                      {entity.universeAddress.slice(0, 10)}...
-                    </Badge>
-                  )}
                 </CardContent>
               </Card>
             </Link>

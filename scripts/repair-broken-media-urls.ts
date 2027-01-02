@@ -48,7 +48,8 @@ const EPHEMERAL_PATTERNS = [
   // apps/server/src/lib/rehost-ephemeral.ts.
   'assets.meshy.ai',
   'tripo-data',
-  'data.tripo3d.ai',
+  'data.tripo3d.ai', // Tripo3D data domain (any region subdomain), signed, expire
+  'data.tripo3d.com', // Tripo3D since late 2026: openapi-dl.data.tripo3d.com, signed, expire in about a day
 ];
 const MEDIA_URL_FIELDS = ['mediaUrl', 'videoUrl', 'audioUrl', 'imageUrl', 'thumbnailUrl'];
 

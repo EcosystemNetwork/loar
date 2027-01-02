@@ -1194,6 +1194,10 @@ namespace Loar.Universe
         /// <summary>Why there is no audio. The reply is still good.</summary>
         [JsonProperty("audioError", NullValueHandling = NullValueHandling.Ignore)]
         public string? AudioError { get; set; }
+
+        /// <summary>Where the reply came from. `ai` is the normal one. When your credits have run out: `own_gpu` is the small model on your own computer, `written` is a line written ahead that answers nothing. One of: ai, own_gpu, written.</summary>
+        [JsonProperty("source")]
+        public string Source { get; set; } = null!;
     }
 
     public sealed class NpcReplyAction
@@ -1456,7 +1460,7 @@ namespace Loar.Universe
         [JsonProperty("code")]
         public string Code { get; set; } = null!;
 
-        /// <summary>Which rule failed, when there is a specific one. Branch on this, not on message. One of: MISSING_SCOPE, NO_SUBMIT_ACCESS, ENTITY_NOT_FOUND, URL_NOT_FETCHABLE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT, TOO_MANY_PENDING, IDEMPOTENCY_KEY_REUSED, METADATA_TOO_LARGE, NPC_UNAVAILABLE, NPC_NOT_OFFERED, NO_ASSET_ACCESS, TERMS_NOT_ACCEPTED, QUEST_NOT_FOUND, TOO_MANY_QUESTS.</summary>
+        /// <summary>Which rule failed, when there is a specific one. Branch on this, not on message. One of: MISSING_SCOPE, NO_SUBMIT_ACCESS, ENTITY_NOT_FOUND, URL_NOT_FETCHABLE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT, TOO_MANY_PENDING, IDEMPOTENCY_KEY_REUSED, METADATA_TOO_LARGE, NPC_UNAVAILABLE, NPC_NOT_OFFERED, NO_ASSET_ACCESS, TERMS_NOT_ACCEPTED, QUEST_NOT_FOUND, TOO_MANY_QUESTS, INSUFFICIENT_CREDITS.</summary>
         [JsonProperty("reason", NullValueHandling = NullValueHandling.Ignore)]
         public string? Reason { get; set; }
 

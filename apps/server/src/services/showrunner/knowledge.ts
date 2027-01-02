@@ -56,6 +56,8 @@ export async function viewOf(opts: {
   characterId: string;
   at?: string;
   userId: string;
+  /** Fail rather than sort the canon now, which costs money. */
+  sortedOnly?: boolean;
 }): Promise<CharacterView> {
   const { character, point, past, future } = placeCharacter(opts);
 
@@ -77,6 +79,7 @@ export async function viewOf(opts: {
   let known = (await cache.get()).data()?.known as number[] | undefined;
 
   if (!known) {
+    if (opts.sortedOnly) throw new Error('What this character knows is not worked out yet');
     // A short reason before each verdict does the work of thinking first, which
     // took up to half a minute and often ran out of room.
     const starts = Array.from({ length: Math.ceil(lines.length / BATCH) }, (_, i) => i * BATCH);

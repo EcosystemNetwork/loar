@@ -355,7 +355,7 @@ function EntityPage() {
           params={{ id: entity.universeAddress }}
           className="text-primary hover:underline"
         >
-          {universeName ?? `${entity.universeAddress.slice(0, 10)}…`}
+          {universeName ?? 'Untitled universe'}
         </Link>
       ),
     });

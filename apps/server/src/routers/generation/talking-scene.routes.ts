@@ -85,6 +85,13 @@ async function runTts(opts: {
   const ttsGenId = randomUUID();
   const { resolveProviderKey } = await import('../../lib/byok');
   const apiKey = await resolveProviderKey(opts.uid, 'elevenlabs');
+  const { assertSharedVoiceUsable } = await import('../../lib/shared-voice-access');
+  await assertSharedVoiceUsable({
+    voiceId: opts.voiceId,
+    callerUid: opts.uid,
+    apiKey,
+    provider: 'elevenlabs',
+  });
   const result = await elevenLabsService.textToSpeech({
     text: opts.text,
     voiceId: opts.voiceId,

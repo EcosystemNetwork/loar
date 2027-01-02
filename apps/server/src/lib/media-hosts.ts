@@ -25,6 +25,7 @@ const EXACT_HOSTS = new Set<string>([
 
 /** Suffixes (`host === suffix` or `host.endsWith('.' + suffix)`). */
 const HOST_SUFFIXES = [
+  'loar.fun', // our own domains, e.g. a custom domain in front of the IPFS gateway
   'firebasestorage.app', // *.firebasestorage.app
   'pinata.cloud', // *.pinata.cloud / gateway.pinata.cloud
   'mypinata.cloud', // <subdomain>.mypinata.cloud
@@ -35,6 +36,15 @@ const HOST_SUFFIXES = [
   'w3s.link', // *.w3s.link / *.ipfs.w3s.link
   'dweb.link', // *.dweb.link / *.ipfs.dweb.link
 ];
+
+/** Host of the configured IPFS gateway, which may be a custom domain. */
+function configuredGatewayHost(): string | null {
+  try {
+    return new URL((process.env.PINATA_GATEWAY_URL || '').trim()).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
 
 /**
  * True when `rawUrl` is an https URL whose host is one LOAR serves media from.
@@ -51,6 +61,6 @@ export function isAllowedMediaHost(rawUrl: string): boolean {
     return false;
   }
   if (protocol !== 'https:') return false;
-  if (EXACT_HOSTS.has(host)) return true;
+  if (EXACT_HOSTS.has(host) || host === configuredGatewayHost()) return true;
   return HOST_SUFFIXES.some((s) => host === s || host.endsWith(`.${s}`));
 }

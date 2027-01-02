@@ -8,10 +8,12 @@ const auth = vi.hoisted(() => ({
   signUpWithPhone: vi.fn(),
   resetPhonePassword: vi.fn(),
   requestPhoneReset: vi.fn(),
+  requestRecoveryCode: vi.fn(),
 }));
 vi.mock('@/lib/wallet-auth', () => ({
   useWalletAuth: () => auth,
   requestPhoneReset: auth.requestPhoneReset,
+  requestRecoveryCode: auth.requestRecoveryCode,
 }));
 
 const type = (label: string, value: string) =>
@@ -33,18 +35,25 @@ it('signs in and shows what went wrong', async () => {
   expect(auth.signInWithPhone).toHaveBeenCalledWith('+15550100000', 'correct horse');
 });
 
-it('creates an account with a recovery email', async () => {
+it('creates an account once the recovery email is confirmed', async () => {
+  auth.requestRecoveryCode.mockResolvedValue({ ok: true });
   click('Create an account');
   type('Password', 'short');
-  expect(screen.getByRole('button', { name: 'Create account' })).toHaveProperty('disabled', true);
+  expect(screen.getByRole('button', { name: 'Continue' })).toHaveProperty('disabled', true);
   type('Password', 'correct horse');
-  type('Recovery email (optional)', 'me@example.com');
+  expect(screen.getByRole('button', { name: 'Continue' })).toHaveProperty('disabled', true);
+  type('Recovery email', 'me@example.com');
+  click('Continue');
+  await screen.findByLabelText('6-digit code');
+  expect(auth.signUpWithPhone).not.toHaveBeenCalled();
+  type('6-digit code', '123456');
   click('Create account');
   await waitFor(() =>
     expect(auth.signUpWithPhone).toHaveBeenCalledWith(
       '+15550100000',
       'correct horse',
-      'me@example.com'
+      'me@example.com',
+      '123456'
     )
   );
 });
@@ -54,6 +63,7 @@ it('resets a forgotten password with an emailed code', async () => {
   click('Forgot password?');
   click('Email me a code');
   await screen.findByLabelText('6-digit code');
+  expect(screen.getByRole('link', { name: 'support@loar.fun' })).toBeTruthy();
   type('6-digit code', '123456');
   type('New password', 'battery staple');
   click('Save password and sign in');

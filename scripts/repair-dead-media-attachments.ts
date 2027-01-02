@@ -62,7 +62,8 @@ const EPHEMERAL_HOSTS = [
   'generativelanguage.googleapis.com',
   'assets.meshy.ai',
   'tripo-data',
-  'data.tripo3d.ai',
+  'data.tripo3d.ai', // Tripo3D data domain (any region subdomain), signed, expire
+  'data.tripo3d.com', // Tripo3D since late 2026: openapi-dl.data.tripo3d.com, signed, expire in about a day
 ];
 
 function isEphemeralUrl(url: unknown): url is string {

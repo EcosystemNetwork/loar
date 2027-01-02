@@ -18,10 +18,15 @@
  * The `byok` field of the input is ignored: whether the user brings a key is
  * looked up, not trusted from the caller.
  *
+ * Inside `metered` nothing is reserved: the meter charges what the job really
+ * cost, which for a short line is far below one credit.
+ *
  * Async jobs that keep using the provider after `fn` returns (pollers, queue
  * workers) must store the reservation id and call `resumePaidScope`.
  */
-import { reserve } from './reserve';
+import { assertGenerationAllowed } from '../../lib/generation-guards';
+import { meteredUser } from './meter';
+import { BYOK_RESERVATION_PREFIX, reserve, willCharge } from './reserve';
 import { reconcile, cancel } from './reconcile';
 import { runInPaidScope } from './scope';
 import type { ReserveInput } from './types';
@@ -36,6 +41,16 @@ export async function withReservation<T>(
   input: ReserveInput,
   fn: (reservationId: string) => Promise<ReservedWork<T>>
 ): Promise<T> {
+  const { userId } = input;
+  if (
+    meteredUser() === userId &&
+    input.creditsPayable &&
+    (await willCharge(userId, input.provider))
+  ) {
+    await assertGenerationAllowed(userId, 0);
+    const reservationId = `${BYOK_RESERVATION_PREFIX}meter`;
+    return (await runInPaidScope({ userId, reservationId }, () => fn(reservationId))).result;
+  }
   const reservation = await reserve(input);
   const { reservationId } = reservation;
   const run = () => fn(reservationId);

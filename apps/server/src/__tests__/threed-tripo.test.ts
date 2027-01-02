@@ -26,6 +26,17 @@ const PORT = vi.hoisted(() => {
 
 // Which BYOK keys the caller has — flipped per test.
 const keys = vi.hoisted(() => ({ tripo: true as boolean, meshy: true as boolean }));
+// The media guard refuses loopback, where this file's fake server lives.
+vi.mock('../lib/outbound-url', async (orig) => {
+  const actual = (await orig()) as typeof import('../lib/outbound-url');
+  return {
+    ...actual,
+    fetchAllowedMedia: (url: string, init?: RequestInit) =>
+      url.startsWith(`http://127.0.0.1:${PORT}/`)
+        ? fetch(url, init)
+        : actual.fetchAllowedMedia(url, init),
+  };
+});
 vi.mock('../lib/byok', async (orig) => ({
   ...(await orig<typeof import('../lib/byok')>()),
   resolveProviderKey: async (_uid: string, provider: string) =>

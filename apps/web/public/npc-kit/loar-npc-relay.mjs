@@ -242,6 +242,9 @@ export function createRelay(options) {
     }
     const line = await res.json();
     if (line.audioError) console.warn('[loar-npc] no audio:', line.audioError);
+    if (line.source && line.source !== 'ai') {
+      console.warn(`[loar-npc] out of credits, answered from: ${line.source}`);
+    }
     const answer = {
       reply: line.reply,
       mood: line.mood,
@@ -249,6 +252,8 @@ export function createRelay(options) {
       suggestions: line.suggestions ?? [],
       trust: line.trust ?? null,
       quest: line.quest ?? null,
+      // 'own_gpu' or 'written' when your credits have run out.
+      source: line.source ?? 'ai',
     };
     if (onLine) {
       try {

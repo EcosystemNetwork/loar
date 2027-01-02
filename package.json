@@ -30,7 +30,8 @@
     "qa:visual": "tsx scripts/qa-visual/index.ts",
     "qa:visual:shots": "tsx scripts/qa-visual/index.ts --no-review",
     "docs:screenshots": "tsx scripts/docs-screenshots/capture.ts",
-    "docs:tutorials": "tsx scripts/docs-screenshots/write-markdown.ts"
+    "docs:tutorials": "tsx scripts/docs-screenshots/write-markdown.ts",
+    "soc2:restore-drill": "node scripts/soc2/restore-drill.mjs --local-synthetic --isolated-target"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
@@ -61,8 +62,8 @@
       "form-data@>=3.0.0 <3.0.5": "3.0.5",
       "form-data@>=4.0.0 <4.0.6": "4.0.6",
       "ip-address@<=10.3.0": "10.3.1",
-      "js-yaml@>=3.0.0 <3.15.2": "3.15.2",
-      "js-yaml@>=4.0.0 <4.3.2": "4.3.2",
+      "js-yaml@>=3.0.0 <3.15.3": "3.15.3",
+      "js-yaml@>=4.0.0 <4.3.3": "4.3.3",
       "nanoid@>=3.0.0 <3.3.18": "3.3.18",
       "parse5@>=8.0.0 <8.1.1": "8.1.1",
       "postcss@<=8.5.22": "8.5.23",
@@ -72,9 +73,9 @@
       "vitest@<3.2.6": "3.2.6",
       "websocket-driver@<0.8.2": "0.8.3",
       "websocket-extensions@<0.2.0": "0.2.0",
-      "ws@>=6.0.0 <6.2.7": "6.2.7",
-      "ws@>=7.0.0 <7.5.14": "7.5.14",
-      "ws@>=8.0.0 <8.23.0": "8.23.1",
+      "ws@>=6.0.0 <6.2.9": "6.2.9",
+      "ws@>=7.0.0 <7.5.16": "7.5.16",
+      "ws@>=8.0.0 <8.23.4": "8.23.4",
       "fast-xml-builder@<=1.1.6": ">=1.1.7",
       "serialize-javascript@<=7.0.2": ">=7.0.3",
       "@babel/plugin-transform-modules-systemjs@>=7.12.0 <=7.29.3": ">=7.29.4",

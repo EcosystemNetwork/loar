@@ -14,6 +14,8 @@ export const UNNAMED = 'Unnamed creator';
 
 export interface AccountName {
   username: string | null;
+  /** The one they wrote themselves, if any. */
+  displayName: string | null;
   /** What to show: display name, else username, else UNNAMED. Never an account ID. */
   name: string;
   avatarUrl: string | null;
@@ -33,10 +35,12 @@ const text = (value: unknown): string | null =>
 /** The name to show for a profile document, or for a missing one. */
 export function accountName(profile: Record<string, unknown> | null | undefined): AccountName {
   const username = text(profile?.username);
-  const displayName = text(profile?.displayName);
+  const written = text(profile?.displayName);
+  const displayName = written && !looksLikeId(written) ? written : null;
   return {
     username,
-    name: (displayName && !looksLikeId(displayName) ? displayName : username) ?? UNNAMED,
+    displayName,
+    name: displayName ?? username ?? UNNAMED,
     avatarUrl: text(profile?.avatarUrl),
   };
 }

@@ -225,8 +225,8 @@ export async function getLeaderboard(limit = 50): Promise<LeaderboardRow[]> {
   try {
     const names = await getAccountNames(rows.map((row) => row.userId));
     for (const row of rows) {
-      const { name, username, avatarUrl } = names.get(row.userId)!;
-      Object.assign(row, { displayName: name, username, avatarUrl });
+      const { displayName, username, avatarUrl } = names.get(row.userId)!;
+      Object.assign(row, { displayName, username, avatarUrl });
     }
   } catch {
     /* names are best-effort */

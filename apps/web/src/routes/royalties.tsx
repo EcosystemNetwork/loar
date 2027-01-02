@@ -160,10 +160,7 @@ function RoyaltiesPage() {
           <div className="flex items-center gap-2">
             <Info className="h-4 w-4 text-purple-400" />
             <p className="text-sm font-medium">
-              Active policy{' '}
-              {policy.universeId
-                ? `for universe ${policy.universeId.slice(0, 8)}…`
-                : '(platform default)'}
+              Active policy {policy.universeId ? 'for one universe' : '(platform default)'}
             </p>
           </div>
           <div className="grid grid-cols-3 gap-3">

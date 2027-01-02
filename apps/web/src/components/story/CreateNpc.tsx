@@ -127,7 +127,7 @@ export function CreateNpc() {
             >
               {universes.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.name?.trim() || `${u.id.slice(0, 10)}…`}
+                  {u.name?.trim() || 'Untitled universe'}
                 </option>
               ))}
             </select>

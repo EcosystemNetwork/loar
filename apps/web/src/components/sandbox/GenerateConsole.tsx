@@ -101,7 +101,6 @@ type WorldKind =
   | 'technology'
   | 'organization';
 import { useWalletAuth } from '@/lib/wallet-auth';
-import { WalletConnectButton } from '@/components/wallet-connect-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -281,6 +280,14 @@ const PROMPT_IDEAS: Record<'image' | 'video', string[]> = {
     'A starship drops out of hyperspace above a ringed planet',
   ],
 };
+
+/** The current page with `prompt` in its query, for returning after sign-in. */
+function createPathWithPrompt(prompt: string): string {
+  const url = new URL(window.location.href);
+  if (prompt.trim()) url.searchParams.set('prompt', prompt.trim());
+  else url.searchParams.delete('prompt');
+  return url.pathname + url.search;
+}
 
 /** Prompt box with an inline toolbar + primary action, Higgsfield-style. */
 function PromptSurface({
@@ -2539,12 +2546,16 @@ export function GenerateConsole({
                 </p>
               </div>
 
-              {/* Composer preview: shows the shape of the tool before sign-in. */}
+              {/* The prompt is typed here and carried through sign-in. */}
               <div className="w-full rounded-2xl border border-border bg-background/70 p-3 text-left shadow-2xl shadow-black/30 sm:p-4">
-                <p className="min-h-[72px] px-1 pt-1 text-[15px] leading-relaxed text-muted-foreground/70">
-                  A rain-soaked neon market at dusk, wide cinematic shot, lanterns reflecting in
-                  puddles…
-                </p>
+                <Textarea
+                  aria-label="Prompt"
+                  value={prompts[mode] ?? ''}
+                  onChange={(e) => setPrompts((p) => ({ ...p, [mode]: e.target.value }))}
+                  maxLength={2000}
+                  placeholder="A rain-soaked neon market at dusk, wide cinematic shot, lanterns reflecting in puddles…"
+                  className={cn(PROMPT_TEXTAREA, 'min-h-[72px] px-1 pt-1')}
+                />
                 <div className="mt-3 flex flex-col gap-3 border-t border-border/70 pt-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 scrollbar-none">
                     {SANDBOX_TABS.map((t) => {
@@ -2561,7 +2572,13 @@ export function GenerateConsole({
                     })}
                   </div>
                   <div className="shrink-0 self-end sm:self-auto">
-                    <WalletConnectButton />
+                    <Link
+                      to="/login"
+                      search={{ redirect: createPathWithPrompt(prompts[mode] ?? '') }}
+                      className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                    >
+                      Sign in to create
+                    </Link>
                   </div>
                 </div>
               </div>

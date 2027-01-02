@@ -23,6 +23,7 @@ import {
   assertCostCeiling,
   type CostProvider,
 } from '../cost-tracker';
+import { getPaidScope, meterCost } from '../credits';
 import type { TTSOptions } from '../elevenlabs';
 import { getTtsModelById } from './registry';
 import type { WordTiming } from './timings';
@@ -68,6 +69,8 @@ async function recordTtsDispatchCost(
 ): Promise<void> {
   if (charCount === 0) return;
   const costUsd = computeTtsCostUsd(model, charCount);
+  // Outside a paid scope it ran on the user's own key.
+  if (getPaidScope()) meterCost(costUsd);
   await recordProviderCost({
     provider: ttsCostProviderFor(model.provider),
     model: model.id,
@@ -201,10 +204,18 @@ async function dispatchTtsInner(
       });
     }
     const { elevenLabsService } = await import('../elevenlabs');
+    const voiceId = defaultVoiceFor(model, input.voiceId);
+    const { assertSharedVoiceUsable } = await import('../../lib/shared-voice-access');
+    await assertSharedVoiceUsable({
+      voiceId,
+      callerUid: input.userId,
+      apiKey,
+      provider: 'elevenlabs',
+    });
     const options: TTSOptions = {
       apiKey,
       text: input.text,
-      voiceId: defaultVoiceFor(model, input.voiceId),
+      voiceId,
       modelId: model.providerModelId as
         | 'eleven_flash_v2_5'
         | 'eleven_multilingual_v2'
@@ -314,11 +325,19 @@ async function dispatchTtsInner(
       });
     }
     const { cartesiaService } = await import('../cartesia');
+    const cartesiaVoiceId = defaultVoiceFor(model, input.voiceId);
+    const { assertSharedVoiceUsable } = await import('../../lib/shared-voice-access');
+    await assertSharedVoiceUsable({
+      voiceId: cartesiaVoiceId,
+      callerUid: input.userId,
+      apiKey,
+      provider: 'cartesia',
+    });
     try {
       const options = {
         apiKey,
         text: input.text,
-        voiceId: defaultVoiceFor(model, input.voiceId),
+        voiceId: cartesiaVoiceId,
         model: model.providerModelId,
         language: input.language,
         speed: input.speed,

@@ -2,6 +2,7 @@
  * /activity page: the full public history of the site ("Global"), and the same
  * history narrowed to people you follow ("Following").
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { ActivityRow } from '@/components/ActivityRow';
 
 export const Route = createFileRoute('/activity')({
+  head: () => pageHead('Activity', 'See what creators are making on LOAR right now.'),
   component: ActivityPage,
 });
 

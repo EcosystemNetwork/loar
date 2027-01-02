@@ -4,10 +4,12 @@
  * Public form for copyright holders to submit takedown requests.
  * Submits to the server's /api/takedown REST endpoint.
  */
+import { pageHead } from '@/lib/page-head';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 
 export const Route = createFileRoute('/dmca')({
+  head: () => pageHead('DMCA', 'How to report copyright problems on LOAR.'),
   component: DmcaPage,
 });
 

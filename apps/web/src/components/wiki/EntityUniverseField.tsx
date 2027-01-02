@@ -111,7 +111,7 @@ export function EntityUniverseField({
           )}
           {options.map((u) => (
             <SelectItem key={u.id} value={u.id}>
-              {u.name?.trim() || `${u.id.slice(0, 10)}…`}
+              {u.name?.trim() || 'Untitled universe'}
             </SelectItem>
           ))}
         </SelectContent>
