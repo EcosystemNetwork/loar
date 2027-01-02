@@ -89,7 +89,6 @@ jobs:
 
   build:
     name: Build
-    needs: quality
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -111,11 +110,7 @@ jobs:
 
   web:
     name: Web App
-    needs: [quality]
-    # Pinned: ubuntu-latest moved to 26.04, which Playwright can't install
-    # chromium on yet ("Playwright does not support chromium on
-    # ubuntu26.04-x64"). Unpin once Playwright ships 26.04 support.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -155,24 +150,50 @@ jobs:
           fi
           echo "No node: module imports in bundle"
 
+  # Split across machines: one machine took 19 minutes. Every test still runs,
+  # each in exactly one shard.
+  browser-tests:
+    name: Browser Tests (${{ matrix.shard }}/6)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright can't install
+    # chromium on yet ("Playwright does not support chromium on
+    # ubuntu26.04-x64"). Unpin once Playwright ships 26.04 support.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
       - name: Install Playwright browser
         run: pnpm --filter web exec playwright install --with-deps chromium
 
       - name: Run browser tests
-        run: pnpm --filter web test
+        run: pnpm --filter web test --shard=${{ matrix.shard }}/6
 
       - name: Upload browser test artifacts
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: web-playwright-artifacts-${{ github.run_id }}
+          name: web-playwright-artifacts-${{ github.run_id }}-${{ matrix.shard }}
           path: apps/web/test-results/
           if-no-files-found: ignore
           retention-days: 14
 
   server-tests:
     name: Server Tests
-    needs: [quality]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -236,7 +257,6 @@ jobs:
   # branches, and BYOK provider gaps without burning a single API call.
   model-matrix-smoke:
     name: Model Matrix Smoke
-    needs: [quality]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -258,10 +278,10 @@ jobs:
 
   # Single required status check — require this in branch protection settings.
   # It only passes when every job above succeeds. A skipped job counts as a
-  # failure: when `quality` fails, GitHub skips everything that needs it.
+  # failure.
   ci-gate:
     name: CI Gate
-    needs: [quality, build, web, server-tests, model-matrix-smoke]
+    needs: [quality, build, web, browser-tests, server-tests, model-matrix-smoke]
     runs-on: ubuntu-latest
     if: always()
     steps:
