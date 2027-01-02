@@ -56,6 +56,13 @@
     <link rel="manifest" href="/site.webmanifest?v=4" />
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-2XKYZMVGTS"></script>
     <script src="/gtag-init.js"></script>
+    <style>
+      /* Until the app renders, fill the screen so the static partner strip
+         below starts off-screen instead of flashing on first load. */
+      #app:empty {
+        min-height: 100vh;
+      }
+    </style>
   </head>
 
   <body>
