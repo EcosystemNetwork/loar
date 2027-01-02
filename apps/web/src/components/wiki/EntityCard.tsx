@@ -9,7 +9,6 @@ import { trpcClient } from '@/utils/trpc';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ContentLaneBadge } from '@/components/ContentLaneBadge';
 import {
@@ -63,10 +62,9 @@ interface EntityCardProps {
   entity: WikiEntity;
   showActions?: boolean;
   /** Show the universe id badge. Off inside a single-universe wiki, where it is the same on every card. */
-  showUniverse?: boolean;
 }
 
-export function EntityCard({ entity, showActions = true, showUniverse = true }: EntityCardProps) {
+export function EntityCard({ entity, showActions = true }: EntityCardProps) {
   const KindIcon = KIND_ICONS[entity.kind] ?? Package;
   const { isAuthenticated } = useWalletAuth();
   const queryClient = useQueryClient();
@@ -156,11 +154,6 @@ export function EntityCard({ entity, showActions = true, showUniverse = true }: 
           <CardContent>
             {entity.description && (
               <p className="text-sm text-muted-foreground line-clamp-3">{entity.description}</p>
-            )}
-            {showUniverse && entity.universeAddress && (
-              <Badge variant="outline" className="mt-2 text-xs font-mono truncate max-w-full">
-                {entity.universeAddress.slice(0, 10)}...
-              </Badge>
             )}
           </CardContent>
         </Link>

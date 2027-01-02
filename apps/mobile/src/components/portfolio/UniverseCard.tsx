@@ -13,10 +13,6 @@ export function UniverseCard({ universe }: UniverseCardProps) {
   const imageUri = useIpfsUrl(universe.imageUrl);
   const [imageFailed, setImageFailed] = useState(false);
 
-  const shortAddress = universe.address
-    ? `${universe.address.slice(0, 6)}…${universe.address.slice(-4)}`
-    : '';
-
   // Missing content — no image at all, or every gateway attempt failed to
   // load — hide the card entirely instead of showing a broken-image tile.
   if (!universe.imageUrl || imageFailed) return null;
@@ -37,7 +33,6 @@ export function UniverseCard({ universe }: UniverseCardProps) {
         <Text className="text-text-primary font-semibold text-sm" numberOfLines={1}>
           {universe.name || universe.description?.slice(0, 30) || 'Universe'}
         </Text>
-        <Text className="text-text-tertiary text-xs">{shortAddress}</Text>
       </View>
     </Pressable>
   );

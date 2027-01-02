@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { AccountName } from '@/components/AccountName';
 import { useRequestCommission } from '@/hooks/useGallery';
 import { Loader2 } from 'lucide-react';
 
@@ -20,7 +21,6 @@ interface CommissionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   artistUid: string;
-  artistName?: string;
   universeId?: string;
 }
 
@@ -30,7 +30,6 @@ export function CommissionDialog({
   open,
   onOpenChange,
   artistUid,
-  artistName,
   universeId,
 }: CommissionDialogProps) {
   const [message, setMessage] = useState('');
@@ -56,7 +55,9 @@ export function CommissionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Commission {artistName || 'Artist'}</DialogTitle>
+          <DialogTitle>
+            Commission <AccountName uid={artistUid} />
+          </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">

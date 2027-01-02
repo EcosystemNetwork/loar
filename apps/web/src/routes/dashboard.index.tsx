@@ -38,10 +38,11 @@ import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 import { SmartImage } from '@/components/SmartImage';
 import { useCreditBalance, useUniversesMetricsBatch } from '@/hooks/useRevenue';
 
-import { getAuthEmail, useWalletAuth } from '@/lib/wallet-auth';
+import { useWalletAuth } from '@/lib/wallet-auth';
 import { pageHead } from '@/lib/page-head';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import { useMemo } from 'react';
+import { useMyName } from '@/hooks/useAccountName';
 
 export const Route = createFileRoute('/dashboard/')({
   head: () => pageHead('Dashboard', 'Your universes, works and credits on LOAR.'),
@@ -56,6 +57,7 @@ export const Route = createFileRoute('/dashboard/')({
 function RouteComponent() {
   const { address, isConnected, isAuthenticated, isAuthenticating } = useWalletAuth();
   const navigate = Route.useNavigate();
+  const { label: accountName } = useMyName();
 
   // ── Data hooks ──────────────────────────────────────────────────────
   const { data: creditData } = useCreditBalance();
@@ -106,7 +108,6 @@ function RouteComponent() {
   const activeSubscriptions = (portfolioData as any)?.activeSubscriptions ?? 0;
   const totalCollectibles = (portfolioData as any)?.totalCollectibles ?? 0;
   // Is this a brand-new user with nothing yet?
-  const accountName = getAuthEmail()?.split('@')[0];
   const isNewUser = myUniverseList.length === 0 && recentWorks.length === 0;
 
   return (

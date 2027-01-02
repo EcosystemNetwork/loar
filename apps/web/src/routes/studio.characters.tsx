@@ -121,7 +121,7 @@ function CharacterStudioPage() {
             <SelectContent>
               {universes.map((u) => (
                 <SelectItem key={u.id} value={u.id}>
-                  {u.name || `${u.id.slice(0, 10)}…`}
+                  {u.name || 'Untitled universe'}
                 </SelectItem>
               ))}
             </SelectContent>

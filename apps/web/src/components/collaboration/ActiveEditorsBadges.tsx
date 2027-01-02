@@ -1,7 +1,7 @@
 /**
  * ActiveEditorsBadges — Shows who is currently editing an entity.
  *
- * Displays colored avatar badges with wallet addresses/names,
+ * Displays colored avatar badges with usernames,
  * and what field each editor is currently working on.
  */
 import { Badge } from '@/components/ui/badge';

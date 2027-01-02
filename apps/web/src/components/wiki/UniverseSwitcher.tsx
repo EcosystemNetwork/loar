@@ -160,7 +160,7 @@ export function UniverseSwitcher({ universes, value, current, onChange }: Univer
                   )}
                 >
                   <UniverseAvatar universe={u} size="md" />
-                  <span className="truncate">{u.name || `${u.id.slice(0, 10)}…`}</span>
+                  <span className="truncate">{u.name || 'Untitled universe'}</span>
                 </button>
               ))}
             </div>

@@ -496,11 +496,6 @@ function UniverseCard({ universe }: { universe: any }) {
               <UserText>{universe.description}</UserText>
             </p>
           )}
-          <div className="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-white/10">
-            <span className="text-white/45 text-xs font-mono truncate">
-              {universe.id?.slice(0, 6)}…{universe.id?.slice(-4)}
-            </span>
-          </div>
         </div>
       </div>
     </Link>
@@ -1532,7 +1527,7 @@ function ThreeDModelCard({ item, onSelect }: { item: any; onSelect: () => void }
             {item.universeId && (
               <p className="text-[10px] text-muted-foreground mb-1 truncate">
                 <Globe className="h-2.5 w-2.5 inline mr-0.5" />
-                {item.universeName || `${item.universeId.slice(0, 6)}…${item.universeId.slice(-4)}`}
+                {item.universeName || 'Untitled Universe'}
               </p>
             )}
             <h3 className="font-medium truncate">{item.title || 'Untitled'}</h3>

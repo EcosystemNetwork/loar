@@ -55,10 +55,7 @@ export default function ProfileScreen() {
 
   if (profileQuery.isLoading) return <LoadingSpinner />;
 
-  const displayName =
-    profile?.username ||
-    profile?.displayName ||
-    (address ? `${address.slice(0, 6)}…${address.slice(-4)}` : 'Anonymous');
+  const displayName = profile?.username ? `@${profile.username}` : 'Your profile';
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['bottom']}>
@@ -78,13 +75,6 @@ export default function ProfileScreen() {
           </View>
           <View className="items-center gap-1">
             <Text className="text-text-primary text-xl font-bold">{displayName}</Text>
-            {address ? (
-              <View className="bg-zinc-900 rounded-full px-3 py-1">
-                <Text className="text-text-tertiary text-xs font-mono">
-                  {address.slice(0, 10)}…{address.slice(-6)}
-                </Text>
-              </View>
-            ) : null}
             {profile?.bio ? (
               <Text className="text-text-secondary text-sm text-center mt-1 px-4">
                 {profile.bio}

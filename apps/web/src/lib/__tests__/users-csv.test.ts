@@ -3,6 +3,7 @@ import { usersToCsv, type AdminUserRow } from '../users-csv';
 
 const user: AdminUserRow = {
   address: '0xabc',
+  username: 'quiet-comet',
   email: 'me@example.com',
   phone: null,
   recoveryEmail: null,
@@ -16,8 +17,8 @@ const row = (over: Partial<AdminUserRow>) => usersToCsv([{ ...user, ...over }]).
 describe('usersToCsv', () => {
   it('writes a header and one line per user', () => {
     expect(usersToCsv([user]).split('\r\n')).toEqual([
-      'Email,Phone,Recovery email,Sign-in method,Signed up,Last login,Logins,Account ID',
-      'me@example.com,,,email,2026-12-01T00:00:00.000Z,,2,0xabc',
+      'Email,Phone,Recovery email,Sign-in method,Signed up,Last login,Logins,Username,Account ID',
+      'me@example.com,,,email,2026-12-01T00:00:00.000Z,,2,quiet-comet,0xabc',
     ]);
   });
 

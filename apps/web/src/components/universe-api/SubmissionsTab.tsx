@@ -14,13 +14,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  UNIVERSE_API_KEY,
-  errorMessage,
-  formatDate,
-  shortAccount,
-  type Submission,
-} from './shared';
+import { UNIVERSE_API_KEY, errorMessage, formatDate, type Submission } from './shared';
+import { AccountName } from '@/components/AccountName';
 
 const KIND_LABEL: Record<Submission['kind'], string> = {
   image: 'Image',
@@ -176,11 +171,8 @@ function SubmissionCard({ universeId, s }: { universeId: string; s: Submission }
           </div>
           <h4 className="font-semibold">{s.title}</h4>
           <p className="text-xs text-muted-foreground">
-            From{' '}
-            <span className="font-mono" title={s.submitter}>
-              {s.credit ?? shortAccount(s.submitter)}
-            </span>{' '}
-            · {s.submitterAccess} access · {formatDate(s.createdAt)}
+            From {s.credit ?? <AccountName uid={s.submitter} link />} · {s.submitterAccess} access ·{' '}
+            {formatDate(s.createdAt)}
           </p>
         </div>
 

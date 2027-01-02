@@ -18,6 +18,7 @@ import { router, protectedProcedure, requirePermission } from '../../lib/trpc';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
+import { UNNAMED, getAccountName } from '../../services/account-names';
 import { getEntity, updateEntity } from '../entities/entities.handlers';
 import { FieldValue } from 'firebase-admin/firestore';
 
@@ -114,7 +115,6 @@ export const collaborationRouter = router({
     .input(
       z.object({
         entityId: z.string().min(1),
-        displayName: z.string().max(100).optional(),
       })
     )
     .mutation(async ({ input, ctx }) => {
@@ -131,7 +131,7 @@ export const collaborationRouter = router({
           entityId: input.entityId,
           userId: ctx.user.uid,
           walletAddress: ctx.user.address || null,
-          displayName: input.displayName || ctx.user.address?.slice(0, 10) || 'Anonymous',
+          displayName: (await getAccountName(ctx.user.uid)).name,
           activeField: null,
           lastActive: now,
           connectedAt: now,
@@ -220,7 +220,7 @@ export const collaborationRouter = router({
         if (!isExpired && existingLock.userId !== ctx.user.uid) {
           return {
             ok: false,
-            lockedBy: existingLock.displayName || existingLock.walletAddress,
+            lockedBy: existingLock.displayName || UNNAMED,
           };
         }
       }
@@ -229,7 +229,7 @@ export const collaborationRouter = router({
       const lockData = {
         userId: ctx.user.uid,
         walletAddress: ctx.user.address || null,
-        displayName: ctx.user.address?.slice(0, 10) || 'Anonymous',
+        displayName: (await getAccountName(ctx.user.uid)).name,
         sessionId: input.sessionId,
         lockedAt: new Date(),
       };
@@ -364,7 +364,7 @@ export const collaborationRouter = router({
           if (Date.now() - lockedAtMs < LOCK_TTL_MS) {
             lockedFields[field] = {
               userId: l.userId,
-              displayName: l.displayName || l.walletAddress,
+              displayName: l.displayName || UNNAMED,
               lockedAt: new Date(lockedAtMs).toISOString(),
             };
           }

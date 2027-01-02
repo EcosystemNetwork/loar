@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
+import { getAccountName, getAccountNames } from '../../services/account-names';
 import { FieldValue } from 'firebase-admin/firestore';
 import { emitActivity, sendNotification } from '../../services/activity';
 import { getPublicActivity } from '../../services/public-activity';
@@ -72,8 +73,7 @@ export const socialRouter = router({
       if (alreadyFollowing) return { ok: true, alreadyFollowing: true };
 
       // Emit activity + notification (fire-and-forget)
-      const profile = await profilesCol().doc(followerUid).get();
-      const displayName = profile.data()?.displayName || followerUid;
+      const { name: displayName, avatarUrl } = await getAccountName(followerUid);
 
       emitActivity({
         actorUid: followerUid,
@@ -89,7 +89,7 @@ export const socialRouter = router({
         type: 'new_follower',
         actorUid: followerUid,
         actorDisplayName: displayName,
-        actorAvatarUrl: profile.data()?.avatarUrl,
+        actorAvatarUrl: avatarUrl ?? undefined,
         message: `${displayName} started following you`,
         targetType: 'user',
         targetId: followerUid,
@@ -267,8 +267,20 @@ export const socialRouter = router({
       }
 
       const snapshot = await query.get();
+      const notifications: Record<string, any>[] = snapshot.docs.map((d) => ({
+        id: d.id,
+        ...d.data(),
+      }));
+      // Older ones were saved with the account ID as the person's name.
+      const unnamed = notifications.filter((n) => n.actorUid && n.actorDisplayName === n.actorUid);
+      const names = await getAccountNames(unnamed.map((n) => n.actorUid));
+      for (const n of unnamed) {
+        const { name } = names.get(n.actorUid)!;
+        n.message = String(n.message ?? '').replaceAll(n.actorUid, name);
+        n.actorDisplayName = name;
+      }
       return {
-        notifications: snapshot.docs.map((d) => ({ id: d.id, ...d.data() })),
+        notifications,
         nextCursor:
           snapshot.docs.length === input.limit
             ? snapshot.docs[snapshot.docs.length - 1]?.id

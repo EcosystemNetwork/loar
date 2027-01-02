@@ -51,7 +51,7 @@ const GRID_OPTIONS = [
 ];
 
 function ProfileEditor() {
-  const { isAuthenticated, isAuthenticating, address } = useWalletAuth();
+  const { isAuthenticated, isAuthenticating } = useWalletAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -104,9 +104,8 @@ function ProfileEditor() {
   useEffect(() => {
     if (profile) {
       const p = profile as any;
-      setDisplayName(
-        p.displayName || (address ? `${address.slice(0, 6)}...${address.slice(-4)}` : '')
-      );
+      // Older profiles were saved with a shortened account ID as the name.
+      setDisplayName(/^0x[0-9a-f]{3,}/i.test(p.displayName ?? '') ? '' : (p.displayName ?? ''));
       setUsername(p.username || '');
       setBio(p.bio || '');
       setAvatarUrl(p.avatarUrl || '');
@@ -133,10 +132,8 @@ function ProfileEditor() {
       setBannerUrl(p.layout?.bannerUrl || '');
       setShowStats(p.layout?.showStats !== false);
       setGridColumns(p.layout?.gridColumns || '3');
-    } else if (address) {
-      setDisplayName(`${address.slice(0, 6)}...${address.slice(-4)}`);
     }
-  }, [profile, address]);
+  }, [profile]);
 
   // Check username availability with debounce
   useEffect(() => {
@@ -167,6 +164,7 @@ function ProfileEditor() {
     mutationFn: (data: any) => trpcClient.profiles.upsert.mutate(data),
     onSuccess: (result: any) => {
       queryClient.invalidateQueries({ queryKey: ['my-profile'] });
+      queryClient.invalidateQueries({ queryKey: ['account-name'] });
       toast.success('Profile saved!');
       navigate({ to: '/profile/$username', params: { username: result.username } });
     },
@@ -182,10 +180,6 @@ function ProfileEditor() {
     }
     if (usernameStatus === 'taken') {
       toast.error('Username is already taken');
-      return;
-    }
-    if (!displayName) {
-      toast.error('Display name is required');
       return;
     }
 
@@ -299,12 +293,12 @@ function ProfileEditor() {
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="displayName">Display Name</Label>
+                    <Label htmlFor="displayName">Display Name (optional)</Label>
                     <Input
                       id="displayName"
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
-                      placeholder="Your name"
+                      placeholder={username || 'Your name'}
                       maxLength={50}
                     />
                   </div>

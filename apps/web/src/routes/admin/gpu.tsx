@@ -14,6 +14,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { trpcClient } from '@/utils/trpc';
+import { AccountName } from '@/components/AccountName';
 
 export const Route = createFileRoute('/admin/gpu')({
   beforeLoad: ({ context }) => {
@@ -96,7 +97,9 @@ function HostCard({ host }: { host: Overview['hosts'][number] }) {
       <CardContent className="space-y-3 pt-6 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-medium break-all">{host.uid}</p>
+            <p className="font-medium break-all">
+              <AccountName uid={host.uid} link showId />
+            </p>
             <p className="text-muted-foreground break-all">
               {host.contact} · {host.status}
             </p>

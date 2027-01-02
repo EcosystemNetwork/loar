@@ -11,6 +11,7 @@ import { getIpfsUrlCandidatesPreferred, raceIpfsGateways, resolveIpfsUrl } from 
 import { ModelViewer } from '@/components/ModelViewerLazy';
 import { SmartImage } from '@/components/SmartImage';
 import { useResolvedIpfsUrl } from '@/hooks/useResolvedIpfsUrl';
+import { AccountName } from '@/components/AccountName';
 
 interface MediaLightboxProps {
   content: {
@@ -227,8 +228,7 @@ export function MediaLightbox({ content, onClose, onNavigate }: MediaLightboxPro
             <div className="flex items-center gap-3 mt-2 text-xs text-white/50">
               {content.creatorAddress && (
                 <span>
-                  by {content.creatorAddress.slice(0, 6)}...
-                  {content.creatorAddress.slice(-4)}
+                  by <AccountName uid={content.creatorAddress} link />
                 </span>
               )}
               {content.views !== undefined && (

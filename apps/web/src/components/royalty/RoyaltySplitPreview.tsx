@@ -13,6 +13,7 @@ import { trpcClient } from '@/utils/trpc';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Coins, Info } from 'lucide-react';
+import { AccountName } from '@/components/AccountName';
 
 interface Recipient {
   creatorUid: string;
@@ -41,11 +42,6 @@ const ROLE_TINT: Record<string, string> = {
 function bpsLabel(bps: number): string {
   const pct = bps / 100;
   return pct.toFixed(pct < 10 ? 1 : 0) + '%';
-}
-
-function abbreviateAddress(addr: string | null): string {
-  if (!addr) return 'no account';
-  return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
 }
 
 interface Props {
@@ -170,12 +166,10 @@ export function RoyaltySplitPreview({
             >
               {r.role}
             </Badge>
-            <span
-              className="font-mono text-muted-foreground truncate flex-1"
-              title={r.creatorAddress ?? r.creatorUid}
-            >
-              {abbreviateAddress(r.creatorAddress)}
-            </span>
+            <AccountName
+              uid={r.creatorAddress ?? r.creatorUid}
+              className="text-muted-foreground truncate flex-1"
+            />
             <div className="w-24 h-1.5 rounded-full bg-muted overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-violet-500 to-fuchsia-500"

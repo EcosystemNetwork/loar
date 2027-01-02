@@ -42,16 +42,12 @@ import { useIsUniverseAdmin } from '@/hooks/useIsUniverseAdmin';
 import { UniverseProfileEditor } from '@/components/UniverseProfileEditor';
 import { universeShareUrl } from '@/lib/share-url';
 import { WORLD_BUILD_ENABLED } from '@/lib/features';
+import type { ReactNode } from 'react';
+import { AccountName } from '@/components/AccountName';
 
 export const Route = createFileRoute('/universe/$id/profile')({
   component: UniverseProfilePage,
 });
-
-function shortenAddress(addr?: string | null): string {
-  if (!addr) return '—';
-  if (addr.length < 12) return addr;
-  return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
-}
 
 function UniverseProfilePage() {
   const { id } = useParams({ from: '/universe/$id/profile' });
@@ -141,7 +137,7 @@ function UniverseProfilePage() {
     );
   }
 
-  const name = (universe.name as string | undefined) ?? `Universe ${idLower.slice(0, 8)}`;
+  const name = (universe.name as string | undefined) ?? 'Untitled Universe';
   const description = (universe.description as string | undefined) ?? '';
   const cover =
     (universe.image_url as string | undefined) ?? (universe.imageURL as string | undefined);
@@ -217,7 +213,7 @@ function UniverseProfilePage() {
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/60">
                 <span className="flex items-center gap-1">
                   <Globe className="h-3 w-3" />
-                  by {shortenAddress(creator)}
+                  by <AccountName uid={creator} link />
                 </span>
               </div>
             </div>
@@ -364,8 +360,7 @@ function UniverseProfilePage() {
             <h3 className="text-xs font-semibold uppercase tracking-wide text-white/60">Details</h3>
             <Detail label="Visibility" value={isPrivate ? 'Private' : 'Public'} />
             <Detail label="Episodes" value={String(episodeCount)} />
-            <Detail label="Creator" value={shortenAddress(creator)} mono />
-            <Detail label="Universe" value={shortenAddress(idLower)} mono />
+            <Detail label="Creator" value={<AccountName uid={creator} link />} />
 
             {isOwner && (
               <div className="border-t border-white/10 pt-4">
@@ -402,11 +397,11 @@ function UniverseProfilePage() {
   );
 }
 
-function Detail({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 text-sm">
       <span className="text-white/50">{label}</span>
-      <span className={mono ? 'font-mono text-xs text-white/85' : 'text-white/85'}>{value}</span>
+      <span className="text-white/85">{value}</span>
     </div>
   );
 }

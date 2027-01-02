@@ -78,7 +78,7 @@ export function ClaimToUniverseDialog({ open, onOpenChange, contentId, contentTi
           <div className="space-y-2 max-h-80 overflow-y-auto">
             {mine.map((u: any) => {
               const id = u.id ?? u.address;
-              const name = u.name ?? `${String(id).slice(0, 10)}…`;
+              const name = u.name ?? 'Untitled universe';
               return (
                 <button
                   key={id}

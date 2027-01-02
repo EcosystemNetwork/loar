@@ -21,6 +21,9 @@ import {
 } from '@/components/ui/select';
 import { Plus, X, Loader2, Save, Sparkles, Lock, Palette, BookOpen, Coins } from 'lucide-react';
 import { useUniverseGenConfig, useUpsertGenConfig } from '@/hooks/useUniverseGenConfig';
+import { AccountName } from '@/components/AccountName';
+import { toast } from 'sonner';
+import { findAccountId } from '@/hooks/useAccountName';
 
 interface UniverseGenConfigFormProps {
   universeAddress: string;
@@ -64,6 +67,17 @@ export function UniverseGenConfigForm({ universeAddress }: UniverseGenConfigForm
       setUniverseCreatorSplitBps(cfg.universeCreatorSplitBps ?? 2000);
     }
   }, [existingConfig]);
+
+  const addAllowed = async () => {
+    if (!newWhitelistAddr.trim()) return;
+    try {
+      const uid = await findAccountId(newWhitelistAddr);
+      setWhitelistedAddresses((prev) => (prev.includes(uid) ? prev : [...prev, uid]));
+      setNewWhitelistAddr('');
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  };
 
   const handleSave = async () => {
     await upsertConfig.mutateAsync({
@@ -268,36 +282,30 @@ export function UniverseGenConfigForm({ universeAddress }: UniverseGenConfigForm
 
           {accessType === 'WHITELISTED' && (
             <div>
-              <Label>Account IDs</Label>
+              <Label htmlFor="allowed-username">Usernames</Label>
               <div className="flex gap-2 mt-1">
                 <Input
+                  id="allowed-username"
                   value={newWhitelistAddr}
                   onChange={(e) => setNewWhitelistAddr(e.target.value)}
-                  placeholder="0x..."
+                  placeholder="@username"
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && newWhitelistAddr.trim()) {
-                      setWhitelistedAddresses([...whitelistedAddresses, newWhitelistAddr.trim()]);
-                      setNewWhitelistAddr('');
-                    }
+                    if (e.key === 'Enter') void addAllowed();
                   }}
                 />
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    if (newWhitelistAddr.trim()) {
-                      setWhitelistedAddresses([...whitelistedAddresses, newWhitelistAddr.trim()]);
-                      setNewWhitelistAddr('');
-                    }
-                  }}
+                  aria-label="Add person"
+                  onClick={() => void addAllowed()}
                 >
                   <Plus className="h-4 w-4" />
                 </Button>
               </div>
               <div className="flex flex-wrap gap-1 mt-2">
                 {whitelistedAddresses.map((addr, i) => (
-                  <Badge key={i} variant="outline" className="text-xs font-mono">
-                    {addr.slice(0, 6)}...{addr.slice(-4)}
+                  <Badge key={i} variant="outline" className="text-xs">
+                    <AccountName uid={addr} />
                     <button
                       onClick={() =>
                         setWhitelistedAddresses(whitelistedAddresses.filter((_, j) => j !== i))

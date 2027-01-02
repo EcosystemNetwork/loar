@@ -56,17 +56,7 @@ export default function PortfolioHomeScreen() {
           <RefreshControl refreshing={false} onRefresh={refetch} tintColor="#f2823b" />
         }
       >
-        {/* Account ID pill */}
-        <View className="flex-row items-center justify-between">
-          <Text className="text-text-primary text-xl font-bold">My stuff</Text>
-          {address ? (
-            <View className="bg-zinc-900 rounded-full px-3 py-1">
-              <Text className="text-text-secondary text-xs">
-                {address.slice(0, 6)}…{address.slice(-4)}
-              </Text>
-            </View>
-          ) : null}
-        </View>
+        <Text className="text-text-primary text-xl font-bold">My stuff</Text>
 
         {/* Summary stats */}
         <PortfolioSummaryRow summary={summary} />

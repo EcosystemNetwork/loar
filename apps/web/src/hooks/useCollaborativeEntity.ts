@@ -25,7 +25,6 @@ export interface LockedField {
 interface UseCollaborativeEntityProps {
   entityId: string;
   enabled?: boolean;
-  displayName?: string;
   /** Seeds live state so fields are editable immediately, before the first
    *  `entity_update` SSE event round-trips (join → SSE connect → snapshot). */
   initialEntity?: Entity | null;
@@ -53,7 +52,6 @@ interface UseCollaborativeEntityReturn {
 export function useCollaborativeEntity({
   entityId,
   enabled = true,
-  displayName,
   initialEntity,
 }: UseCollaborativeEntityProps): UseCollaborativeEntityReturn {
   // Seed from initialEntity (not null) so optimistic updates in updateField
@@ -86,7 +84,6 @@ export function useCollaborativeEntity({
         // Join the editing session
         const result = await trpcClient.collaboration.joinSession.mutate({
           entityId,
-          displayName,
         });
 
         if (cancelled) return;
@@ -213,7 +210,7 @@ export function useCollaborativeEntity({
       setSessionId(null);
       sessionIdRef.current = null;
     };
-  }, [entityId, enabled, displayName]);
+  }, [entityId, enabled]);
 
   // Debounced field update
   const updateField = useCallback(

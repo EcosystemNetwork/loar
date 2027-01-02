@@ -22,13 +22,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useMyName } from '@/hooks/useAccountName';
 
 interface WalletConnectButtonProps {
   size?: 'sm' | 'lg';
   className?: string;
 }
-
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
   className = '',
@@ -38,8 +37,7 @@ export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
   const email = getAuthEmail();
   const phone = getAuthPhone();
   const contact = email ?? phone;
-  // The header is always on screen, so it shows only part of the contact.
-  const label = email?.split('@')[0] ?? (phone ? `•••• ${phone.slice(-4)}` : null);
+  const { label } = useMyName();
   const { resolvedTheme, setTheme } = useTheme();
   const isDark = resolvedTheme !== 'light';
 
@@ -62,7 +60,7 @@ export const WalletConnectButton: React.FC<WalletConnectButtonProps> = ({
                 }}
               />
               <span className="hidden sm:inline text-[13px] font-medium text-foreground/90 max-w-[9rem] truncate">
-                {label ?? short(address)}
+                {label || 'Account'}
               </span>
             </button>
           </DropdownMenuTrigger>

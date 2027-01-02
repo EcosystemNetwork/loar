@@ -103,6 +103,7 @@ function createDb(initial: Record<string, Record<string, StoredDoc>> = {}) {
         makeQuery(collection, { filters: [], orderBy: { field, dir } }),
       limit: (n: number) => makeQuery(collection, { filters: [], limit: n }),
     }),
+    getAll: (...refs: { get: () => Promise<unknown> }[]) => Promise.all(refs.map((r) => r.get())),
     runTransaction: (cb: (tx: any) => Promise<unknown>) => {
       const run = lock.then(async () => {
         const writes: Array<{ collection: string; id: string; data: StoredDoc; merge: boolean }> =

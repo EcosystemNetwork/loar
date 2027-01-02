@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Check, Loader2, Pencil, UserPlus, X } from 'lucide-react';
-import { trpc } from '@/utils/trpc';
+import { trpc, trpcClient } from '@/utils/trpc';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -18,11 +18,14 @@ import {
   UNIVERSE_API_KEY,
   errorMessage,
   formatDate,
-  shortAccount,
   termsSummary,
   type Grant,
   type UsageTerms,
 } from './shared';
+import { AccountName } from '@/components/AccountName';
+import { findAccountId, useAccountName } from '@/hooks/useAccountName';
+
+type GrantInput = Parameters<typeof trpcClient.universeApi.setGrant.mutate>[0];
 
 /** Returns a function that refetches all Universe API data after a change. */
 function useInvalidate() {
@@ -46,16 +49,19 @@ function GrantForm({
   const [expires, setExpires] = useState(grant?.expiresAt ? grant.expiresAt.slice(0, 10) : '');
   const [label, setLabel] = useState(grant?.label ?? '');
   const [terms, setTerms] = useState<UsageTerms>(grant?.terms ?? DEFAULT_GRANT_TERMS);
-  const save = useMutation(
-    trpc.universeApi.setGrant.mutationOptions({
-      onSuccess: () => {
-        toast.success(grant?.status === 'pending' ? 'Request approved' : 'Access saved');
-        invalidate();
-        onDone();
-      },
-      onError: (err) => toast.error(errorMessage(err)),
-    })
-  );
+  const save = useMutation({
+    mutationFn: async (input: GrantInput) =>
+      trpcClient.universeApi.setGrant.mutate({
+        ...input,
+        grantee: grant?.grantee ?? (await findAccountId(input.grantee)),
+      }),
+    onSuccess: () => {
+      toast.success(grant?.status === 'pending' ? 'Request approved' : 'Access saved');
+      invalidate();
+      onDone();
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
   const idPrefix = `grant-${grant?.grantee ?? 'new'}`;
 
   return (
@@ -76,11 +82,11 @@ function GrantForm({
     >
       {!grant && (
         <div className="space-y-1">
-          <Label htmlFor={`${idPrefix}-wallet`}>Account ID</Label>
+          <Label htmlFor={`${idPrefix}-wallet`}>Username</Label>
           <Input
             id={`${idPrefix}-wallet`}
             required
-            placeholder="0x…"
+            placeholder="@username"
             value={grantee}
             onChange={(e) => setGrantee(e.target.value)}
           />
@@ -140,6 +146,7 @@ function GrantForm({
 function GrantRow({ universeId, grant }: { universeId: string; grant: Grant }) {
   const invalidate = useInvalidate();
   const [editing, setEditing] = useState(false);
+  const { label: granteeName } = useAccountName(grant.grantee);
   const revoke = useMutation(
     trpc.universeApi.revokeGrant.mutationOptions({
       onSuccess: () => {
@@ -155,9 +162,7 @@ function GrantRow({ universeId, grant }: { universeId: string; grant: Grant }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-sm" title={grant.grantee}>
-              {shortAccount(grant.grantee)}
-            </span>
+            <AccountName uid={grant.grantee} link className="text-sm font-medium hover:underline" />
             {grant.label && <span className="text-sm text-muted-foreground">{grant.label}</span>}
             <Badge variant="outline">
               {grant.permissions.includes('submit') ? 'Read + submit' : 'Read'}
@@ -200,7 +205,7 @@ function GrantRow({ universeId, grant }: { universeId: string; grant: Grant }) {
                 // Declining a request needs no confirmation; cutting off access does.
                 if (
                   grant.status === 'active' &&
-                  !confirm(`Revoke access for ${shortAccount(grant.grantee)}?`)
+                  !confirm(`Revoke access for ${granteeName || 'this account'}?`)
                 )
                   return;
                 revoke.mutate({ universeId, grantee: grant.grantee });

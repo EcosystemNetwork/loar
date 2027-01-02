@@ -30,6 +30,7 @@ import {
   Brain,
   Clapperboard,
 } from 'lucide-react';
+import { AccountName } from '@/components/AccountName';
 
 export const Route = createFileRoute('/admin/ops')({
   beforeLoad: ({ context }) => {
@@ -594,7 +595,9 @@ function AbuseFlagsSection() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-t">
-                    <td className="py-2 pr-4 font-mono text-xs">{r.subjectUid}</td>
+                    <td className="py-2 pr-4">
+                      <AccountName uid={r.subjectUid} link showId />
+                    </td>
                     <td className="py-2 pr-4">{r.count24h}</td>
                     <td className="py-2 pr-4">{r.threshold}</td>
                     <td className="py-2 pr-4 text-xs">
@@ -639,7 +642,13 @@ function AbuseFlagsSection() {
                         </div>
                       ) : (
                         <span className="text-muted-foreground text-xs">
-                          {r.resolvedBy ? `by ${r.resolvedBy.slice(0, 10)}…` : '—'}
+                          {r.resolvedBy ? (
+                            <>
+                              by <AccountName uid={r.resolvedBy} showId />
+                            </>
+                          ) : (
+                            '—'
+                          )}
                         </span>
                       )}
                     </td>

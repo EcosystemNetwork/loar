@@ -15,6 +15,7 @@ import { Lock, History, Users } from 'lucide-react';
 import { ActiveEditorsBadges } from './ActiveEditorsBadges';
 import { useCollaborativeEntity, type LockedField } from '@/hooks/useCollaborativeEntity';
 import type { Entity } from '@/hooks/useEntities';
+import { AccountName } from '@/components/AccountName';
 
 const METADATA_LABELS: Record<string, string> = {
   role: 'Role / Archetype',
@@ -123,7 +124,6 @@ interface CollaborativeEntityEditorProps {
   entityId: string;
   initialEntity: Entity;
   currentUserId: string;
-  currentAddress?: string;
   onClose: () => void;
 }
 
@@ -131,7 +131,6 @@ export function CollaborativeEntityEditor({
   entityId,
   initialEntity,
   currentUserId,
-  currentAddress,
   onClose,
 }: CollaborativeEntityEditorProps) {
   const [showHistory, setShowHistory] = useState(false);
@@ -148,7 +147,6 @@ export function CollaborativeEntityEditor({
   } = useCollaborativeEntity({
     entityId,
     enabled: true,
-    displayName: currentAddress?.slice(0, 10) || 'Anonymous',
     initialEntity,
   });
 
@@ -222,9 +220,7 @@ export function CollaborativeEntityEditor({
             <div className="space-y-1.5">
               {editHistory.slice(0, 15).map((edit: any) => (
                 <div key={edit.id} className="text-xs text-muted-foreground flex gap-2">
-                  <span className="text-foreground font-medium">
-                    {edit.walletAddress?.slice(0, 8) || 'user'}
-                  </span>
+                  <AccountName uid={edit.userId} className="text-foreground font-medium" />
                   <span>
                     changed <span className="font-medium">{edit.fieldPath}</span>
                   </span>

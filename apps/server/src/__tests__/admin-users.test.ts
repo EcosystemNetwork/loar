@@ -13,6 +13,7 @@ const rows: Record<string, { id: string; data: Record<string, unknown> }[]> = {
     },
     { id: WALLET_USER, data: { firstLoginAt: new Date('2026-12-01'), loginCount: 1 } },
   ],
+  profiles: [{ id: PHONE_USER, data: { username: 'quiet-comet' } }],
   userAccounts: [
     {
       id: 'phone:+15550100000',
@@ -35,6 +36,7 @@ function collection(name: string) {
     limit: () => query,
     select: (...keys: string[]) => ((fields = keys), query),
     count: () => ({ get: async () => ({ data: () => ({ count: rows[name].length }) }) }),
+    doc: (id: string) => ({ id }),
     get: async () => ({
       docs: rows[name].map((row) => ({
         id: row.id,
@@ -52,6 +54,8 @@ async function caller(user: Record<string, unknown> | null) {
   const { adminAnalyticsRouter } = await import('../routers/admin/analytics.routes');
   const { db } = await import('../lib/firebase');
   (db as any).collection = collection;
+  (db as any).getAll = async (...refs: { id: string }[]) =>
+    refs.map(({ id }) => ({ id, data: () => rows.profiles.find((row) => row.id === id)?.data }));
   return adminAnalyticsRouter.createCaller({ user } as any);
 }
 
@@ -67,6 +71,7 @@ describe('admin.analytics.users', () => {
     expect(result.total).toBe(2);
     expect(result.users[0]).toEqual({
       address: PHONE_USER,
+      username: 'quiet-comet',
       email: null,
       phone: '+15550100000',
       recoveryEmail: 'me@example.com',

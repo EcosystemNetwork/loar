@@ -31,6 +31,7 @@ import {
   Shield,
   Palette,
 } from 'lucide-react';
+import { findAccountId } from '@/hooks/useAccountName';
 
 export const Route = createFileRoute('/universe/$id/lineage')({
   component: UniverseLineagePage,
@@ -137,7 +138,15 @@ function UniverseLineagePage() {
   const [range, setRange] = useState<Range>('month');
   const [kind, setKind] = useState<Kind | 'all'>('all');
   const [rightsClass, setRightsClass] = useState<RightsClass | 'all'>('all');
-  const [creatorUid, setCreatorUid] = useState<string>('');
+  const [creator, setCreator] = useState('');
+  // The filter needs an account ID; '' until a real username has been typed.
+  const creatorLookup = useQuery({
+    queryKey: ['account-id', creator],
+    queryFn: () => findAccountId(creator).catch(() => ''),
+    enabled: creator.length >= 3,
+    staleTime: 60_000,
+  });
+  const creatorUid = creator ? (creatorLookup.data ?? '') : '';
 
   const credits = useQuery({
     queryKey: ['lineage', 'credits', id, range],
@@ -364,12 +373,12 @@ function UniverseLineagePage() {
             ))}
           </div>
           <input
-            id="lineage-creator-uid"
-            name="creator-uid"
-            aria-label="Filter by creator uid"
-            placeholder="Filter by creator uid…"
-            value={creatorUid}
-            onChange={(e) => setCreatorUid(e.target.value.trim())}
+            id="lineage-creator"
+            name="creator"
+            aria-label="Filter by username"
+            placeholder="Filter by username…"
+            value={creator}
+            onChange={(e) => setCreator(e.target.value.trim())}
             className="h-8 px-2 text-xs rounded-md bg-card border border-border text-foreground placeholder:text-muted-foreground w-60"
           />
         </div>

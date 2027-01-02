@@ -12,6 +12,7 @@ import { trpcClient } from '@/utils/trpc';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { pageHead } from '@/lib/page-head';
+import { AccountName } from '@/components/AccountName';
 
 export const Route = createFileRoute('/connect-gpu')({
   head: () => pageHead('Connect your GPU', 'Connect a graphics card to your LOAR account.'),
@@ -96,7 +97,9 @@ function ConnectGpuPage() {
         </div>
         <div>
           <dt className="text-muted-foreground">Your account</dt>
-          <dd className="font-mono break-all">{address}</dd>
+          <dd className="font-medium break-words">
+            <AccountName uid={address} />
+          </dd>
         </div>
       </dl>
       <p>

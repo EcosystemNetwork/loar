@@ -4,7 +4,7 @@
  * Displays a user's public profile with their portfolio of content.
  * Shows different views for fan / original / licensed content.
  */
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
 import { trpcClient } from '@/utils/trpc';
@@ -124,6 +124,11 @@ function ProfilePage() {
     );
   }
 
+  // An old link with the account ID in it: move to the username.
+  if (profile.username && /^0x[0-9a-f]{40}$/i.test(username)) {
+    return <Navigate to="/profile/$username" params={{ username: profile.username }} replace />;
+  }
+
   // Private profile — minimal view
   if (profile.visibility === 'private') {
     return (
@@ -134,6 +139,7 @@ function ProfilePage() {
         >
           <Lock className="h-12 w-12 text-muted-foreground" />
           <h2 className="text-xl font-semibold">{profile.displayName}</h2>
+          {profile.username && <p className="text-muted-foreground">@{profile.username}</p>}
           <p className="text-muted-foreground">This profile is private.</p>
           <Button asChild variant="outline">
             <Link to="/discover">Browse Creators</Link>
