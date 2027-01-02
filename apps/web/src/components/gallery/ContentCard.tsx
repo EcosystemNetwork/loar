@@ -27,6 +27,7 @@ import { useVideoLoad } from '@/hooks/useVideoLoad';
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { ClaimToUniverseDialog } from './ClaimToUniverseDialog';
 import { proxiedImage, proxiedSrcSet } from '@/utils/img-proxy';
+import { AccountName } from '@/components/AccountName';
 
 interface ContentCardProps {
   content: {
@@ -302,14 +303,15 @@ export function ContentCard({ content, onClick }: ContentCardProps) {
         <h3 className="font-medium text-sm truncate">{content.title || 'Untitled'}</h3>
 
         {/* Creator */}
-        {content.creatorAddress && (
-          <Link
-            to={`/profile/${content.creatorUid || content.creatorAddress}` as any}
-            className="text-xs text-muted-foreground hover:text-foreground truncate block"
-            onClick={(e: React.MouseEvent) => e.stopPropagation()}
-          >
-            by {content.creatorAddress.slice(0, 6)}...{content.creatorAddress.slice(-4)}
-          </Link>
+        {(content.creatorUid || content.creatorAddress) && (
+          <p className="text-xs text-muted-foreground truncate">
+            by{' '}
+            <AccountName
+              uid={content.creatorUid || content.creatorAddress}
+              link
+              className="hover:text-foreground"
+            />
+          </p>
         )}
 
         {/* Lineage chip — derived from a prior generation/source asset. */}

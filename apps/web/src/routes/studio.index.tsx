@@ -236,7 +236,7 @@ function BuildableUniverses({ list }: { list: BuildableUniverse[] }) {
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground truncate">
-                    {u.description || `${u.id.slice(0, 6)}…${u.id.slice(-4)}`}
+                    {u.description || 'No description yet'}
                   </p>
                 </div>
               </Link>

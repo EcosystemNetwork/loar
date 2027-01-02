@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { trpcClient } from '@/utils/trpc';
 import { usd } from './usd';
+import { AccountName } from '@/components/AccountName';
 
 type Fleet = Awaited<ReturnType<typeof trpcClient.gpu.admin.fleet.query>>;
 type Agent = Fleet['agents'][number];
@@ -42,6 +43,7 @@ const STATUS_LABEL: Record<Job['status'], string> = {
   cancelled: 'Cancelled',
 };
 
+/** A machine ID. People are shown with AccountName. */
 function Uid({ id }: { id: string | null }) {
   if (!id) return <span>—</span>;
   return (
@@ -110,7 +112,7 @@ export function AdminFleet({ enabled }: { enabled: boolean }) {
           <Table
             head={['Account', 'Available', 'Held']}
             rows={fleet.data.wallets.map((w) => [
-              <Uid key="u" id={w.uid} />,
+              <AccountName key="u" uid={w.uid} showId />,
               usd(w.availableMicros),
               usd(w.heldMicros),
             ])}
@@ -122,10 +124,10 @@ export function AdminFleet({ enabled }: { enabled: boolean }) {
             head={['When', 'Host', 'Amount', 'Reference', 'By']}
             rows={fleet.data.payouts.map((p) => [
               ago(p.createdAt),
-              <Uid key="h" id={p.hostUid} />,
+              <AccountName key="h" uid={p.hostUid} showId />,
               usd(p.micros),
               p.reference,
-              <Uid key="a" id={p.adminUid} />,
+              <AccountName key="a" uid={p.adminUid} showId />,
             ])}
             empty="No payouts yet."
           />
@@ -174,8 +176,8 @@ function Machines({ agents }: { agents: Agent[] }) {
               </p>
             </div>
             <p className="text-muted-foreground">
-              Owner <Uid id={a.ownerUid} /> · machine <Uid id={a.id} /> · app {a.version ?? '—'} ·
-              connected {ago(a.createdAt)}
+              Owner <AccountName uid={a.ownerUid} showId /> · machine <Uid id={a.id} /> · app{' '}
+              {a.version ?? '—'} · connected {ago(a.createdAt)}
             </p>
             <p>
               {a.shared ? (
@@ -281,10 +283,10 @@ function Jobs({ jobs }: { jobs: Job[] }) {
             {j.status === 'leased' ? ` ${j.progress}%` : ''}
             {j.attempts > 1 ? ` (try ${j.attempts})` : ''}
           </span>,
-          <Uid key="o" id={j.ownerUid} />,
+          <AccountName key="o" uid={j.ownerUid} showId />,
           j.shared ? (
             <span key="h">
-              host <Uid id={j.hostUid} />
+              host <AccountName uid={j.hostUid} showId />
             </span>
           ) : (
             <Uid key="a" id={j.agentId} />

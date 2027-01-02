@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { usePoolHistory } from '@/hooks/useTreasury';
 import { ArrowDownCircle, ArrowUpCircle, Users, Banknote, Loader2 } from 'lucide-react';
+import { AccountName } from '@/components/AccountName';
 
 const TYPE_CONFIG: Record<string, { label: string; color: string; icon: typeof ArrowDownCircle }> =
   {
@@ -90,7 +91,7 @@ export function TreasuryHistoryTable({ universeId }: { universeId: string }) {
                       {date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       {tx.allocatedToUid && (
                         <span className="ml-2">
-                          to {tx.allocatedToUid.slice(0, 6)}...{tx.allocatedToUid.slice(-4)}
+                          to <AccountName uid={tx.allocatedToUid} link />
                         </span>
                       )}
                       {tx.reason && (

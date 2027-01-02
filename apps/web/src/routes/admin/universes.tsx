@@ -17,7 +17,7 @@ import { useWalletAuth } from '@/lib/wallet-auth';
 import { toast } from 'sonner';
 import { Shield, EyeOff, Eye, Loader2, Search, Trash2, Hash } from 'lucide-react';
 import { SmartImage } from '@/components/SmartImage';
-import { shortAddress } from '@/hooks/useAddressIdentity';
+import { AccountName } from '@/components/AccountName';
 
 export const Route = createFileRoute('/admin/universes')({
   beforeLoad: ({ context }) => {
@@ -206,7 +206,7 @@ function AdminUniversesDashboard() {
                   <p className="text-xs text-muted-foreground truncate font-mono">{u.id}</p>
                   {u.creator ? (
                     <p className="text-[10px] text-muted-foreground truncate">
-                      creator {shortAddress(u.creator)}
+                      creator <AccountName uid={u.creator} link showId />
                     </p>
                   ) : null}
                 </div>

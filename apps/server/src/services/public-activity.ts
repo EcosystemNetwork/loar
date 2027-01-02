@@ -9,6 +9,7 @@
  * votes or private work. Universe privacy is applied on every read, not when the
  * snapshot is built, so hiding a universe takes its history with it.
  */
+import { getAccountNames } from './account-names';
 import { db } from '../lib/firebase';
 import { isUniverseExcluded, normalizeUniverseId } from '../lib/universe-id';
 import { LIKENESS_KINDS } from '../routers/entities/entities.types';
@@ -236,8 +237,6 @@ function parseCursor(cursor: string): Position | null {
   return split > 0 && Number.isFinite(at) ? { at, id: cursor.slice(split + 1) } : null;
 }
 
-const shortId = (uid: string) => (uid.length > 12 ? `${uid.slice(0, 6)}…${uid.slice(-4)}` : uid);
-
 export async function getPublicActivity(options: {
   limit: number;
   cursor?: string | null;
@@ -266,34 +265,23 @@ export async function getPublicActivity(options: {
   });
   const page = matches.slice(0, options.limit);
 
-  const uids = new Set<string>();
-  for (const e of page) {
-    for (const uid of [e.actor, e.targetType === 'user' ? e.targetId : null]) {
-      if (uid && !uid.includes('/')) uids.add(uid).add(uid.toLowerCase());
-    }
-  }
-  const profiles = new Map<string, { name: string | null; username: string | null }>();
-  if (uids.size > 0) {
-    const docs = await db.getAll(...[...uids].map((uid) => db.collection('profiles').doc(uid)));
-    for (const doc of docs) {
-      const d = doc.data();
-      if (d) profiles.set(doc.id, { name: str(d.displayName), username: str(d.username) });
-    }
-  }
-  const profileOf = (uid: string) => profiles.get(uid) ?? profiles.get(uid.toLowerCase());
-  const nameOf = (uid: string) => profileOf(uid)?.name ?? shortId(uid);
+  const names = await getAccountNames(
+    page
+      .flatMap((e) => [e.actor, e.targetType === 'user' ? e.targetId : null])
+      .filter((uid): uid is string => !!uid)
+  );
 
   const last = page[page.length - 1];
   return {
     events: page.map((e) => ({
       id: e.id,
       eventType: e.eventType,
-      actorDisplayName: e.actor && nameOf(e.actor),
-      actorUsername: (e.actor && profileOf(e.actor)?.username) || null,
+      actorDisplayName: e.actor && names.get(e.actor)!.name,
+      actorUsername: (e.actor && names.get(e.actor)!.username) || null,
       targetType: e.targetType,
       // People link by username, never by account id.
-      targetId: e.targetType === 'user' ? (profileOf(e.targetId)?.username ?? '') : e.targetId,
-      targetTitle: e.targetType === 'user' ? nameOf(e.targetId) : e.targetTitle,
+      targetId: e.targetType === 'user' ? (names.get(e.targetId)?.username ?? '') : e.targetId,
+      targetTitle: e.targetType === 'user' ? (names.get(e.targetId)?.name ?? null) : e.targetTitle,
       universeId: e.universeId,
       universeName: e.universeId
         ? (universeNames.get(normalizeUniverseId(e.universeId)) ?? null)

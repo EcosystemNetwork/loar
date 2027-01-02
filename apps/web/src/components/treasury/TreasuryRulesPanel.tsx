@@ -7,6 +7,7 @@ import { Loader2, Users } from 'lucide-react';
 import { useTeamMembers } from '@/hooks/useTreasury';
 import { trpcClient } from '@/utils/trpc';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AccountName } from '@/components/AccountName';
 
 interface TreasuryRulesPanelProps {
   universeId: string;
@@ -66,7 +67,7 @@ export function TreasuryRulesPanel({ universeId }: TreasuryRulesPanelProps) {
                 >
                   <div>
                     <div className="text-sm font-medium text-foreground">
-                      {m.memberUid.slice(0, 6)}...{m.memberUid.slice(-4)}
+                      <AccountName uid={m.memberUid} link />
                     </div>
                     <div className="text-xs text-muted-foreground capitalize">{m.role}</div>
                   </div>

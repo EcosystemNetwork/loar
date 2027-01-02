@@ -5,6 +5,7 @@ import { recordLogin } from '../lib/record-login';
 import { grantCreditsInTxn } from '../routers/credits/credits.routes';
 
 vi.mock('../lib/analytics', () => ({ captureServerEvent: vi.fn() }));
+vi.mock('../services/account-names', () => ({ ensureUsername: vi.fn() }));
 vi.mock('../services/quest-tracker', () => ({ trackQuests: vi.fn() }));
 vi.mock('../routers/credits/credits.routes', () => ({ grantCreditsInTxn: vi.fn() }));
 

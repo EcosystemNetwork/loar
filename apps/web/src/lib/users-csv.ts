@@ -1,5 +1,6 @@
 export interface AdminUserRow {
   address: string;
+  username: string | null;
   email: string | null;
   phone: string | null;
   recoveryEmail: string | null;
@@ -17,6 +18,7 @@ const COLUMNS: [string, keyof AdminUserRow][] = [
   ['Signed up', 'firstLoginAt'],
   ['Last login', 'lastLoginAt'],
   ['Logins', 'loginCount'],
+  ['Username', 'username'],
   ['Account ID', 'address'],
 ];
 

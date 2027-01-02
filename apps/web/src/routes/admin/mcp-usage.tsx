@@ -26,6 +26,7 @@ import {
   Users,
   Webhook,
 } from 'lucide-react';
+import { AccountName } from '@/components/AccountName';
 
 export const Route = createFileRoute('/admin/mcp-usage')({
   beforeLoad: ({ context }) => {
@@ -281,7 +282,9 @@ function TopKeysTable({
                 <tr key={e.apiKeyId} className="border-b last:border-0">
                   <td className="py-2 pr-4 font-medium">{e.name}</td>
                   <td className="pr-4 font-mono text-xs">{e.keyPrefix}…</td>
-                  <td className="pr-4 font-mono text-xs">{e.ownerUid.slice(0, 10)}…</td>
+                  <td className="pr-4">
+                    <AccountName uid={e.ownerUid} link showId />
+                  </td>
                   <td className="pr-4 text-right">{e.calls.toLocaleString()}</td>
                   <td className="pr-4 text-right">{e.creditsUsed.toLocaleString()}</td>
                   <td className="pr-4 text-right">{e.uniqueEndUsers}</td>

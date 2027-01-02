@@ -16,6 +16,7 @@ import { db, firebaseAvailable } from './firebase';
 import { captureServerEvent } from './analytics';
 import { grantCreditsInTxn } from '../routers/credits/credits.routes';
 import { trackQuests } from '../services/quest-tracker';
+import { ensureUsername } from '../services/account-names';
 
 /**
  * One-time signup bonus granted on first login.
@@ -116,6 +117,13 @@ export async function recordLogin(input: RecordLoginInput): Promise<RecordLoginR
     });
     return true;
   });
+
+  // Every login, so accounts from before usernames were given out get one too.
+  try {
+    await ensureUsername(address);
+  } catch (err) {
+    console.error('[recordLogin] could not give the account a username:', err);
+  }
 
   // Every login, not only the first: wallets that signed up before the
   // quest existed still get it. Never throws.

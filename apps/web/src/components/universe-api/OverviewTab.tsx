@@ -6,7 +6,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { trpc } from '@/utils/trpc';
-import { errorMessage, formatDate, shortAccount } from './shared';
+import { AccountName } from '@/components/AccountName';
+import { errorMessage, formatDate } from './shared';
 
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
@@ -20,6 +21,7 @@ function Stat({ label, value, hint }: { label: string; value: string | number; h
 
 interface Activity {
   at: string;
+  uid: string;
   text: string;
 }
 
@@ -44,18 +46,20 @@ export function OverviewTab({ universeId }: { universeId: string }) {
   const activity: Activity[] = [
     ...g
       .filter((x) => x.status === 'pending' && x.createdAt)
-      .map((x) => ({ at: x.createdAt!, text: `${shortAccount(x.grantee)} asked for access` })),
+      .map((x) => ({ at: x.createdAt!, uid: x.grantee, text: 'asked for access' })),
     ...s
       .filter((x) => x.createdAt)
       .map((x) => ({
         at: x.createdAt!,
-        text: `${shortAccount(x.submitter)} submitted “${x.title}” (${x.status})`,
+        uid: x.submitter,
+        text: `submitted “${x.title}” (${x.status})`,
       })),
     ...l
       .filter((x) => x.startTime)
       .map((x) => ({
         at: x.startTime!,
-        text: `${shortAccount(x.buyer)} took a license`,
+        uid: x.buyer,
+        text: 'took a license',
       })),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
@@ -83,7 +87,9 @@ export function OverviewTab({ universeId }: { universeId: string }) {
           <ul className="divide-y rounded-lg border">
             {activity.map((a, i) => (
               <li key={i} className="flex items-center justify-between gap-4 px-4 py-2 text-sm">
-                <span className="min-w-0 truncate">{a.text}</span>
+                <span className="min-w-0 truncate">
+                  <AccountName uid={a.uid} link className="font-medium hover:underline" /> {a.text}
+                </span>
                 <span className="shrink-0 text-xs text-muted-foreground">{formatDate(a.at)}</span>
               </li>
             ))}

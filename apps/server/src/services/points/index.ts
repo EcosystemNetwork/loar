@@ -25,6 +25,7 @@
  * Disable entirely with POINTS_ENABLED=false.
  */
 
+import { getAccountNames } from '../account-names';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db, firebaseAvailable } from '../../lib/firebase';
 import { getCostScope } from '../cost-tracker/scope';
@@ -221,21 +222,15 @@ export async function getLeaderboard(limit = 50): Promise<LeaderboardRow[]> {
     };
   });
 
-  // Hydrate profile fields in one batched read.
-  await Promise.all(
-    rows.map(async (row) => {
-      try {
-        const p = await db!.collection('profiles').doc(row.userId).get();
-        if (!p.exists) return;
-        const pd = p.data()!;
-        row.username = (pd.username as string) ?? null;
-        row.displayName = (pd.displayName as string) ?? null;
-        row.avatarUrl = (pd.avatarUrl as string) || null;
-      } catch {
-        /* profile hydrate is best-effort */
-      }
-    })
-  );
+  try {
+    const names = await getAccountNames(rows.map((row) => row.userId));
+    for (const row of rows) {
+      const { name, username, avatarUrl } = names.get(row.userId)!;
+      Object.assign(row, { displayName: name, username, avatarUrl });
+    }
+  } catch {
+    /* names are best-effort */
+  }
 
   return rows;
 }

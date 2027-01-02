@@ -22,6 +22,7 @@ import {
   ArrowLeft,
   Loader2,
 } from 'lucide-react';
+import { AccountName } from '@/components/AccountName';
 
 export const Route = createFileRoute('/agents/dashboard')({
   beforeLoad: ({ context }) => {
@@ -153,7 +154,7 @@ function AgentDashboardPage() {
               <Card key={client.id} className="flex items-center justify-between p-4">
                 <div>
                   <p className="font-medium text-foreground">
-                    {client.creatorUid?.slice(0, 6)}...{client.creatorUid?.slice(-4)}
+                    <AccountName uid={client.creatorUid} link />
                   </p>
                   <div className="mt-1 flex gap-2">
                     {client.scope?.map((s: string) => (

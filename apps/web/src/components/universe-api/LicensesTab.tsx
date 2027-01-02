@@ -25,11 +25,11 @@ import {
   UNIVERSE_API_KEY,
   errorMessage,
   formatDate,
-  shortAccount,
   termsSummary,
   type Offer,
   type UsageTerms,
 } from './shared';
+import { AccountName } from '@/components/AccountName';
 
 /** Create a new offer, or edit `offer` when one is passed. */
 function OfferForm({
@@ -270,8 +270,8 @@ export function LicensesTab({ universeId }: { universeId: string }) {
               <tbody className="divide-y">
                 {sales.data.map((d) => (
                   <tr key={d.id}>
-                    <td className="py-2 pr-3 font-mono text-xs" title={d.buyer}>
-                      {shortAccount(d.buyer)}
+                    <td className="py-2 pr-3">
+                      <AccountName uid={d.buyer} link />
                     </td>
                     <td className="py-2 pr-3">{offerTitle(d.offerId)}</td>
                     <td className="py-2 pr-3">
@@ -308,9 +308,7 @@ export function RecordsTab({ universeId }: { universeId: string }) {
           {data.map((a) => (
             <li key={`${a.wallet}-${a.termsId}`} className="space-y-1 py-3">
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="font-mono" title={a.wallet}>
-                  {shortAccount(a.wallet)}
-                </span>
+                <AccountName uid={a.wallet} link />
                 <Badge variant="outline">{a.basis}</Badge>
                 <span className="text-muted-foreground">accepted {formatDate(a.acceptedAt)}</span>
               </div>

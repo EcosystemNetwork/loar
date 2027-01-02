@@ -36,6 +36,7 @@ import {
 import { AdminModelAnalytics } from './AdminModelAnalytics';
 import { toast } from 'sonner';
 import { isAdminAddress } from '@/lib/admin-address';
+import { AccountName } from '@/components/AccountName';
 
 // ── Types ───────────────────────────────────────────────────────
 interface PerfMetrics {
@@ -470,13 +471,11 @@ export default function AdminToolbar() {
         <div className="flex items-center gap-1.5">
           <User className="h-3 w-3 text-blue-400" />
           <span className="text-muted-foreground">Account:</span>
-          <span className="font-mono">
-            {walletAddress ? `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}` : 'N/A'}
-          </span>
+          <AccountName uid={walletAddress} showId />
           <button
-            onClick={() => walletAddress && copyToClipboard(walletAddress, 'Address')}
+            onClick={() => walletAddress && copyToClipboard(walletAddress, 'Account ID')}
             className="text-muted-foreground hover:text-foreground/80"
-            title={`Address: ${walletAddress}`}
+            title="Copy account ID"
           >
             <Copy className="h-3 w-3" />
           </button>

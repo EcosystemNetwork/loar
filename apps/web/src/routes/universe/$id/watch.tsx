@@ -39,6 +39,7 @@ import {
   Loader2,
   CheckCircle2,
 } from 'lucide-react';
+import { AccountName } from '@/components/AccountName';
 
 export const Route = createFileRoute('/universe/$id/watch')({
   component: WatchPage,
@@ -311,11 +312,6 @@ function WatchPage() {
  * ────────────────────────────────────────── */
 type EpisodeRailItem = WatchRailItem;
 
-function shortAddr(addr?: string): string {
-  if (!addr) return '';
-  return `${addr.slice(0, 6)}…${addr.slice(-4)}`;
-}
-
 function EpisodeCard({
   universeId,
   episode,
@@ -487,8 +483,8 @@ function EpisodeCard({
           <p className="text-xs text-muted-foreground line-clamp-2">{description}</p>
         )}
         {episode.creator && (
-          <p className="text-[10px] text-muted-foreground/70 font-mono pt-0.5">
-            by {shortAddr(episode.creator)}
+          <p className="text-[10px] text-muted-foreground/70 pt-0.5">
+            by <AccountName uid={episode.creator} />
           </p>
         )}
       </div>

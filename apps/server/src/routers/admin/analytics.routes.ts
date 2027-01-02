@@ -15,6 +15,7 @@
 import { z } from 'zod';
 import { router, adminProcedure } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
+import { getAccountNames } from '../../services/account-names';
 
 function daysAgo(n: number): Date {
   return new Date(Date.now() - n * 24 * 60 * 60 * 1000);
@@ -55,12 +56,14 @@ export const adminAnalyticsRouter = router({
       if (data.walletAddress) accounts.set(String(data.walletAddress).toLowerCase(), data);
     });
 
+    const names = await getAccountNames(usersSnap.docs.map((d) => d.id));
     const users = usersSnap.docs.map((d) => {
       const user = d.data();
       const account = accounts.get(d.id.toLowerCase());
       const pick = (key: string): string | null => user[key] || account?.[key] || null;
       return {
         address: d.id,
+        username: names.get(d.id)!.username,
         email: pick('email'),
         phone: pick('phone'),
         recoveryEmail: pick('recoveryEmail'),

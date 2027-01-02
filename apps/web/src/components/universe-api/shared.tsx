@@ -28,10 +28,6 @@ export const COVERED_KINDS = ['lore', 'images', 'models', 'animations', 'audio']
 /** The universeApi query keys all start with this, for invalidation. */
 export const UNIVERSE_API_KEY = [['universeApi']] as const;
 
-export function shortAccount(addr: string): string {
-  return /^0x[0-9a-fA-F]{40}$/.test(addr) ? `${addr.slice(0, 6)}…${addr.slice(-4)}` : addr;
-}
-
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);

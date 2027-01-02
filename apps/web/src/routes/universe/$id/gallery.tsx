@@ -114,7 +114,6 @@ function UniverseGalleryPage() {
           open={!!commissionTarget}
           onOpenChange={() => setCommissionTarget(null)}
           artistUid={commissionTarget.creatorUid}
-          artistName={commissionTarget.creatorAddress}
           universeId={id}
         />
       )}

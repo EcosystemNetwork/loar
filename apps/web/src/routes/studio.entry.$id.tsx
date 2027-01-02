@@ -310,7 +310,6 @@ function EntryStudio({
               entityId={id}
               initialEntity={entity as any}
               currentUserId={address || ''}
-              currentAddress={address ?? undefined}
               onClose={() => setCollaborativeMode(false)}
             />
           ) : (

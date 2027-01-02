@@ -8,17 +8,13 @@ import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
+import { getAccountName } from '../../services/account-names';
 import { FieldValue } from 'firebase-admin/firestore';
 import { canReadUniverse, canViewContentId } from '../../lib/universe-access';
 
 const commentsCol = () => {
   if (!db) throw new Error('Firebase is not configured');
   return db.collection('comments');
-};
-
-const profilesCol = () => {
-  if (!db) throw new Error('Firebase is not configured');
-  return db.collection('profiles');
 };
 
 const targetTypeEnum = z.enum(['universe', 'episode', 'content']);
@@ -68,8 +64,7 @@ export const commentsRouter = router({
       }
 
       // Fetch display name from profile
-      const profileDoc = await profilesCol().doc(authorUid).get();
-      const authorDisplayName = profileDoc.data()?.displayName || authorUid;
+      const authorDisplayName = (await getAccountName(authorUid)).name;
 
       const now = new Date();
       const docRef = commentsCol().doc();

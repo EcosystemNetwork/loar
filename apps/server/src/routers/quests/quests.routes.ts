@@ -19,6 +19,7 @@ import {
   adminProcedure,
 } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
+import { getAccountNames } from '../../services/account-names';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import {
@@ -742,11 +743,12 @@ export const questsRouter = router({
         .limit(input.limit)
         .get();
 
+      const names = await getAccountNames(snapshot.docs.map((doc) => doc.data().userId as string));
       return snapshot.docs.map((doc, i) => {
         const d = doc.data();
         return {
           rank: i + 1,
-          userId: (d.userId as string).slice(0, 6) + '...' + (d.userId as string).slice(-4),
+          name: names.get(d.userId)!.name,
           totalReferrals: d.totalReferrals as number,
           totalEarned: d.totalEarned as number,
         };

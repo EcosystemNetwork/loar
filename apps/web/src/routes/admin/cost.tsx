@@ -42,6 +42,7 @@ import {
 import { CostTrendChart } from '@/components/admin/CostTrendChart';
 import { CostControlsPanel } from '@/components/admin/CostControlsPanel';
 import { CostAlertsFeed } from '@/components/admin/CostAlertsFeed';
+import { AccountName } from '@/components/AccountName';
 
 export const Route = createFileRoute('/admin/cost')({
   beforeLoad: ({ context }) => {
@@ -579,8 +580,8 @@ function CostDashboard() {
                             </Badge>
                           </td>
                           <td className="p-2 text-muted-foreground">{r.model ?? '—'}</td>
-                          <td className="p-2 font-mono text-muted-foreground">
-                            {truncAddr(r.userId)}
+                          <td className="p-2 text-muted-foreground">
+                            <AccountName uid={r.userId} showId />
                           </td>
                           <td className="p-2 font-mono text-muted-foreground">
                             {truncAddr(r.apiKeyId)}

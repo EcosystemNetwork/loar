@@ -34,6 +34,7 @@ import {
 import { RiskBadge } from '@/components/vlm/RiskBadge';
 import { resolveIpfsUrlPreferred } from '@/utils/ipfs-url';
 import { SmartImage } from '@/components/SmartImage';
+import { AccountName } from '@/components/AccountName';
 
 type ContentPreview = {
   id: string;
@@ -617,8 +618,8 @@ function AllContentTab() {
                     </div>
                     <p className="text-muted-foreground font-mono truncate">{c.id}</p>
                     {c.creatorUid && (
-                      <p className="text-muted-foreground font-mono truncate">
-                        creator: {c.creatorUid}
+                      <p className="text-muted-foreground truncate">
+                        creator: <AccountName uid={c.creatorUid} link showId />
                       </p>
                     )}
                   </div>

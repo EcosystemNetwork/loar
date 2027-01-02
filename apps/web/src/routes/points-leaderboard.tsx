@@ -28,12 +28,8 @@ type LeaderboardRow = {
   avatarUrl: string | null;
 };
 
-function shortAddr(a: string) {
-  return a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
-}
-
-function nameFor(row: { displayName: string | null; username: string | null; userId: string }) {
-  return row.displayName || (row.username ? `@${row.username}` : shortAddr(row.userId));
+function nameFor(row: { displayName: string | null; username: string | null }) {
+  return row.displayName || (row.username ? `@${row.username}` : 'Unnamed creator');
 }
 
 function medal(rank: number) {

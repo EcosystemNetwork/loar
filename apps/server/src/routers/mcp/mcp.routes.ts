@@ -22,6 +22,7 @@ import { isAdminAddress, protectedProcedure, requirePermission, router } from '.
 import { getUniverse, getUniversesByCreator } from '../universes/universes.handlers';
 import { getEntity, getEntitiesByCreator } from '../entities/entities.handlers';
 import { db, firebaseAvailable } from '../../lib/firebase';
+import { accountName } from '../../services/account-names';
 import { canReadUniverse } from '../../lib/universe-access';
 
 // ── URI helpers ────────────────────────────────────────────────────────
@@ -274,13 +275,13 @@ export const mcpRouter = router({
           if (pData?.visibility === 'private' && !isProfileOwner) {
             payload = {
               id: doc.id,
-              displayName: pData.displayName,
-              username: pData.username,
-              avatarUrl: pData.avatarUrl || null,
+              displayName: accountName(pData).name,
+              username: accountName(pData).username,
+              avatarUrl: accountName(pData).avatarUrl,
               visibility: 'private' as const,
             };
           } else {
-            payload = { id: doc.id, ...pData };
+            payload = { id: doc.id, ...pData, displayName: accountName(pData).name };
           }
           break;
         }

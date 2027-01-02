@@ -8,6 +8,8 @@ import { z } from 'zod';
 import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { trackQuests } from '../../services/quest-tracker';
+import { isAccountId } from '../../lib/account-id';
+import { accountName, getAccountName, isUsernameAllowed } from '../../services/account-names';
 import { approvedUniverses, createdAtMs, pageAfter } from '../../services/showcase';
 
 const profilesCol = () => {
@@ -52,7 +54,8 @@ const profileLayoutSchema = z.object({
 });
 
 const profileSchema = z.object({
-  displayName: z.string().min(1).max(50),
+  /** Blank shows the username instead. */
+  displayName: z.string().trim().max(50).default(''),
   username: z
     .string()
     .min(3)
@@ -100,7 +103,7 @@ const profileSchema = z.object({
 });
 
 type ProfileData = {
-  displayName: string;
+  displayName?: string;
   username: string;
   bio?: string;
   avatarUrl?: string;
@@ -117,6 +120,15 @@ type ProfileData = {
   updatedAt?: Date | string;
 };
 
+/** What anyone may see of a profile. A private one shows only who it is. */
+function publicProfile(id: string, data: ProfileData) {
+  const { name, username, avatarUrl } = accountName(data);
+  if (data.visibility === 'private') {
+    return { id, displayName: name, username, avatarUrl, visibility: 'private' as const };
+  }
+  return { id, ...data, displayName: name };
+}
+
 export const profilesRouter = router({
   /** Get the current user's profile */
   me: protectedProcedure.query(async ({ ctx }) => {
@@ -129,28 +141,13 @@ export const profilesRouter = router({
   getByUsername: publicProcedure
     .input(z.object({ username: z.string() }))
     .query(async ({ input }) => {
-      const snapshot = await profilesCol()
-        .where('username', '==', input.username.toLowerCase())
-        .limit(1)
-        .get();
-
-      if (snapshot.empty) return null;
-
-      const doc = snapshot.docs[0];
-      const data = doc.data() as ProfileData;
-
-      // If private, only return minimal info
-      if (data.visibility === 'private') {
-        return {
-          id: doc.id,
-          displayName: data.displayName,
-          username: data.username,
-          avatarUrl: data.avatarUrl || null,
-          visibility: 'private' as const,
-        };
-      }
-
-      return { id: doc.id, ...data };
+      // Older links carry the account ID instead of the username.
+      const username: string = input.username.toLowerCase();
+      const isId: boolean = isAccountId(username);
+      const doc = isId
+        ? await profilesCol().doc(username).get()
+        : (await profilesCol().where('username', '==', username).limit(1).get()).docs[0];
+      return doc?.exists ? publicProfile(doc.id, doc.data() as ProfileData) : null;
     }),
 
   /** Get a profile by uid (public, respects privacy) */
@@ -158,18 +155,13 @@ export const profilesRouter = router({
     const doc = await profilesCol().doc(input.uid).get();
     if (!doc.exists) return null;
 
-    const data = doc.data() as ProfileData;
-    if (data.visibility === 'private') {
-      return {
-        id: doc.id,
-        displayName: data.displayName,
-        username: data.username,
-        avatarUrl: data.avatarUrl || null,
-        visibility: 'private' as const,
-      };
-    }
-    return { id: doc.id, ...data };
+    return publicProfile(doc.id, doc.data() as ProfileData);
   }),
+
+  /** Just the name to show for an account. Used wherever the UI has only an account ID. */
+  nameOf: publicProcedure
+    .input(z.object({ uid: z.string().min(1).max(100) }))
+    .query(({ input }) => getAccountName(input.uid)),
 
   /** Create or update the current user's profile */
   upsert: protectedProcedure.input(profileSchema).mutation(async ({ ctx, input }) => {
@@ -188,6 +180,11 @@ export const profilesRouter = router({
 
       const ref = profilesCol().doc(ctx.user.uid);
       const doc = await txn.get(ref);
+
+      // Someone who already has the name may keep it.
+      if (!isUsernameAllowed(usernameLower) && doc.data()?.username !== usernameLower) {
+        throw new Error('That username is not available');
+      }
 
       const profileData = {
         ...input,
@@ -231,6 +228,7 @@ export const profilesRouter = router({
   checkUsername: publicProcedure
     .input(z.object({ username: z.string().min(3).max(30) }))
     .query(async ({ input }) => {
+      if (!isUsernameAllowed(input.username)) return { available: false };
       const snapshot = await profilesCol()
         .where('username', '==', input.username.toLowerCase())
         .limit(1)
@@ -259,8 +257,8 @@ export const profilesRouter = router({
         const data = doc.data()!;
         return {
           id: doc.id,
-          displayName: data.displayName,
-          username: data.username,
+          displayName: accountName(data).name,
+          username: accountName(data).username ?? doc.id,
           bio: data.bio || '',
           avatarUrl: data.avatarUrl || null,
           tags: data.tags || [],

@@ -14,9 +14,7 @@ import { allEntitiesKey, fetchAllEntities } from './fetchAll';
 import { WIKI_BROWSABLE_KINDS } from './types';
 import type { WikiEntity, EntityKind } from './types';
 import { SmartImage } from '@/components/SmartImage';
-import { shortAddress } from '@/hooks/useAddressIdentity';
-
-const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+import { AccountName } from '@/components/AccountName';
 
 const KINDS = WIKI_BROWSABLE_KINDS;
 
@@ -118,9 +116,7 @@ export function CreatorsTab() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold truncate">
-                    {p.displayName ||
-                      p.username ||
-                      (ADDRESS_RE.test(p.uid) ? shortAddress(p.uid) : `${p.uid.slice(0, 6)}…`)}
+                    {p.displayName || p.username || <AccountName uid={p.uid} />}
                   </p>
                   {p.username && p.displayName && (
                     <p className="text-xs text-muted-foreground truncate">@{p.username}</p>

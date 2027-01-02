@@ -40,6 +40,7 @@ import { useCreditBalance, useUniversesMetricsBatch } from '@/hooks/useRevenue';
 
 import { useWalletAuth } from '@/lib/wallet-auth';
 import { useMemo } from 'react';
+import { AccountName } from '@/components/AccountName';
 
 export const Route = createFileRoute('/dashboard/')({
   beforeLoad: ({ context }) => {
@@ -118,9 +119,10 @@ function RouteComponent() {
               <h1 className="text-xl sm:text-2xl font-bold">
                 Welcome back
                 {address && (
-                  <span className="text-muted-foreground font-mono text-base sm:text-lg ml-2">
-                    {address.slice(0, 6)}...{address.slice(-4)}
-                  </span>
+                  <AccountName
+                    uid={address}
+                    className="text-muted-foreground text-base sm:text-lg ml-2"
+                  />
                 )}
               </h1>
               <p className="text-sm text-muted-foreground">Your creator command center</p>

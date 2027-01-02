@@ -64,7 +64,7 @@ function AdminUsers() {
     const term = search.trim().toLowerCase();
     if (!term) return all;
     return all.filter((u) =>
-      [u.email, u.phone, u.recoveryEmail, u.method, u.address].some((v) =>
+      [u.username, u.email, u.phone, u.recoveryEmail, u.method, u.address].some((v) =>
         v?.toLowerCase().includes(term)
       )
     );
@@ -130,7 +130,7 @@ function AdminUsers() {
       <Input
         className="mb-4 max-w-sm"
         aria-label="Search users"
-        placeholder="Search email, phone or account ID"
+        placeholder="Search username, email, phone or account ID"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
@@ -149,7 +149,8 @@ function AdminUsers() {
             <table className="w-full text-sm">
               <thead className="border-b text-left text-xs uppercase text-muted-foreground">
                 <tr>
-                  <th className="py-2 pr-4">Email</th>
+                  <th className="py-2 pr-4">Username</th>
+                  <th className="pr-4">Email</th>
                   <th className="pr-4">Phone (unverified)</th>
                   <th className="pr-4">Method</th>
                   <th className="pr-4">Signed up</th>
@@ -161,7 +162,8 @@ function AdminUsers() {
               <tbody>
                 {users.map((u) => (
                   <tr key={u.address} className="border-b last:border-0">
-                    <td className="py-2 pr-4">
+                    <td className="py-2 pr-4 font-medium">{u.username ?? '—'}</td>
+                    <td className="pr-4">
                       {u.email ?? u.recoveryEmail ?? '—'}
                       {!u.email && u.recoveryEmail && (
                         <span className="ml-1 text-xs text-muted-foreground">
