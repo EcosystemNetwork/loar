@@ -12,7 +12,7 @@ Once imported and set to Active, `main` would:
 3. Block force pushes (`non_fast_forward`)
 4. Block branch deletion
 5. Require only these status checks, which run on every pull request to this repository:
-   - `CI Gate` (aggregates Code Quality, Build, Web App, Server Tests, Model Matrix Smoke)
+   - `CI Gate` (aggregates Code Quality, Build, Web App, Browser Tests, Server Tests, Model Matrix Smoke)
    - `Dependency Audit`
    - `Secrets Scan (gitleaks)`
 
