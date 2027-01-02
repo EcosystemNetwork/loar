@@ -34,8 +34,7 @@ describe('getClientKey', () => {
 
   it('keeps one limit for a visitor who arrives through different proxies', async () => {
     const app = await makeApp('true');
-    const hit = (proxy: string) =>
-      app.request('/limited', { headers: via('198.51.100.1', proxy) });
+    const hit = (proxy: string) => app.request('/limited', { headers: via('198.51.100.1', proxy) });
     await hit('100.64.0.2');
     await hit('100.64.0.3');
     expect((await hit('100.64.0.4')).status).toBe(429);
