@@ -104,8 +104,8 @@ const costScopeMiddleware = t.middleware(async ({ ctx, path, next }) => {
 export const publicProcedure = t.procedure.use(costScopeMiddleware);
 
 /**
- * Signed-in callers. An API key may only call a *mutation* that also declares
- * a scope with `requirePermission(...)`; see ./api-key-guard.ts.
+ * Signed-in callers. An API key may only call a mutation or query that also
+ * declares a scope with `requirePermission(...)`; see ./api-key-guard.ts.
  */
 export const protectedProcedure = t.procedure
   .use(costScopeMiddleware)
@@ -117,7 +117,7 @@ export const protectedProcedure = t.procedure
       });
     }
     let user = ctx.user;
-    if (type === 'mutation' && user.apiKeyId) {
+    if ((type === 'mutation' || type === 'query') && user.apiKeyId) {
       const refusal = apiKeyMutationRefusal(user, path);
       if (refusal) throw new TRPCError({ code: 'FORBIDDEN', message: refusal });
       user = { ...user, apiKeyMutationAllowed: true };

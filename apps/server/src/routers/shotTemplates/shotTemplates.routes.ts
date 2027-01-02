@@ -14,6 +14,12 @@ import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { db } from '../../lib/firebase';
 import { CONTROL_TYPES } from '../../services/scene-controls/controlled-gen';
+import { isUniverseCollaborator } from '../../lib/universe-admin';
+import { canReadUniverse } from '../../lib/universe-access';
+
+function callerId(user: { uid: string; address?: string | null } | null | undefined) {
+  return user?.address ?? user?.uid ?? undefined;
+}
 
 // ── Collection ref ───────────────────────────────────────────────────
 
@@ -69,6 +75,9 @@ export const shotTemplatesRouter = router({
       const READ_CAP = 500;
 
       if (input.universeId) {
+        if (!(await canReadUniverse(input.universeId, ctx.user))) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: 'Universe not found' });
+        }
         // universeId+createdAt index EXISTS — keep the indexed orderBy, over-fetch,
         // then filter episodeId + slice in memory.
         const snapshot = await col()
@@ -99,13 +108,23 @@ export const shotTemplatesRouter = router({
    * if it's attached to a universe (universe-scoped templates are public
    * within the universe).
    */
-  get: publicProcedure.input(z.object({ shotTemplateId: z.string() })).query(async ({ input }) => {
-    const doc = await col().doc(input.shotTemplateId).get();
-    if (!doc.exists) {
-      throw new TRPCError({ code: 'NOT_FOUND', message: 'Shot template not found' });
-    }
-    return serialize(doc.id, doc.data()!);
-  }),
+  get: publicProcedure
+    .input(z.object({ shotTemplateId: z.string() }))
+    .query(async ({ input, ctx }) => {
+      const doc = await col().doc(input.shotTemplateId).get();
+      if (!doc.exists) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Shot template not found' });
+      }
+      const data = doc.data()!;
+      const creator = String(data.createdBy ?? '').toLowerCase();
+      const viewer = (ctx.user?.uid ?? '').toLowerCase();
+      if (creator && viewer && creator === viewer) return serialize(doc.id, data);
+      const universeId = data.universeId as string | null | undefined;
+      if (!universeId || !(await canReadUniverse(universeId, ctx.user))) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Shot template not found' });
+      }
+      return serialize(doc.id, data);
+    }),
 
   /** Create a new shot template. */
   create: protectedProcedure
@@ -121,6 +140,15 @@ export const shotTemplatesRouter = router({
       })
     )
     .mutation(async ({ input, ctx }) => {
+      if (input.universeId) {
+        const caller = callerId(ctx.user);
+        if (!(await isUniverseCollaborator(input.universeId, caller))) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Only the universe owner and team can add a shot template',
+          });
+        }
+      }
       const id = randomUUID();
       const now = new Date();
 

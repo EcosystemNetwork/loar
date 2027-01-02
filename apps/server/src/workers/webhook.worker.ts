@@ -42,6 +42,30 @@ const DELIVERY_TIMEOUT_MS = 10_000;
 async function deliver(job: Job<WebhookJobData, WebhookJobResult>): Promise<WebhookJobResult> {
   const { url, event, payload, clientToken, ownerUid, signingKeyContext } = job.data;
 
+  // Owner-audience universe webhooks stop when the subscriber no longer owns
+  // the universe, including deliveries that were queued before the revoke.
+  if (job.data.subscriptionPath?.startsWith('universeApiWebhooks/')) {
+    const { db } = await import('../lib/firebase');
+    if (db) {
+      const snap = await db.doc(job.data.subscriptionPath).get();
+      const sub = snap.data() ?? {};
+      if (!snap.exists || sub.active !== true) {
+        return { status: 'delivered', statusCode: 0, attempts: job.attemptsMade + 1 };
+      }
+      if (sub.audience === 'owner') {
+        const { isUniverseAdmin } = await import('../lib/universe-admin');
+        if (!(await isUniverseAdmin(String(sub.universeId ?? ''), String(sub.subscriber ?? '')))) {
+          await snap.ref.update({
+            active: false,
+            disabledReason: 'owner_access_revoked',
+            updatedAt: new Date(),
+          });
+          return { status: 'delivered', statusCode: 0, attempts: job.attemptsMade + 1 };
+        }
+      }
+    }
+  }
+
   // Re-resolve the hostname at delivery time and reject if it now points at
   // a private IP or metadata endpoint. Registration-time validation alone is
   // not enough — an attacker can register a webhook at an attacker-controlled

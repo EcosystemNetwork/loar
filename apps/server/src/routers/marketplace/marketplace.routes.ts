@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { getStorageManager } from '../../services/storage';
 import { resolveActingUid } from '../../services/agentAuth';
-import { isUniverseAdmin } from '../../lib/universe-admin';
+import { canPublishCanon, isUniverseAdmin, isUniverseCollaborator } from '../../lib/universe-admin';
 import { getMembership } from '../universeTeam/universeTeam.routes';
 import { canReadUniverse, readableUniverse } from '../../lib/universe-access';
 
@@ -25,6 +25,13 @@ const contentCol = () => {
   if (!db) throw new Error('Firebase is not configured');
   return db.collection('content');
 };
+
+async function contentForHash(hash: string) {
+  const byHash = await contentCol().where('contentHash', '==', hash).limit(1).get();
+  if (!byHash.empty) return byHash.docs[0];
+  const byStorage = await contentCol().where('storageContentHash', '==', hash).limit(1).get();
+  return byStorage.empty ? null : byStorage.docs[0];
+}
 
 const submissionTypeEnum = z.enum(['CHARACTER', 'PLOT_ARC', 'LOCATION', 'LORE_RULE']);
 
@@ -49,6 +56,27 @@ export const marketplaceRouter = router({
       try {
         const { onBehalfOfUid, ...submitInput } = input;
         const { actingUid } = await resolveActingUid(ctx.user.uid, onBehalfOfUid, 'marketplace');
+
+        const caller = ctx.user.address ?? ctx.user.uid;
+        if (!(await isUniverseCollaborator(submitInput.universeId, caller))) {
+          throw new TRPCError({
+            code: 'FORBIDDEN',
+            message: 'Only the universe owner and team can submit canon',
+          });
+        }
+        const owned = await contentForHash(submitInput.contentHash);
+        if (owned) {
+          const creatorUid = String(owned.data()?.creatorUid ?? '');
+          const universeId = owned.data()?.universeId as string | undefined;
+          const owns = !!creatorUid && creatorUid.toLowerCase() === String(actingUid).toLowerCase();
+          const manages = !!universeId && (await isUniverseAdmin(universeId, caller));
+          if (!owns && !manages) {
+            throw new TRPCError({
+              code: 'FORBIDDEN',
+              message: 'You can only submit content you own',
+            });
+          }
+        }
 
         const submission = {
           ...submitInput,
@@ -170,12 +198,19 @@ export const marketplaceRouter = router({
         submissionId: z.string(),
       })
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const ref = submissionsCol().doc(input.submissionId);
       const doc = await ref.get();
       if (!doc.exists) throw new Error('Submission not found');
 
       const sub = doc.data()!;
+      const caller = ctx.user.address ?? ctx.user.uid;
+      if (!(await canPublishCanon(String(sub.universeId || ''), caller))) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'Only the universe owner and canon team can finalize a submission',
+        });
+      }
       if (sub.status !== 'VOTING') throw new Error('Not in voting status');
       if (new Date() < sub.votingDeadline?.toDate?.()) throw new Error('Voting not ended');
 
@@ -203,13 +238,17 @@ export const marketplaceRouter = router({
           });
 
           // If there's a linked content doc, lock it too
-          const contentSnap = await contentCol()
-            .where('contentHash', '==', sub.contentHash)
-            .limit(1)
-            .get();
+          const contentDoc = await contentForHash(String(sub.contentHash));
+          const contentData = contentDoc?.data();
+          const lockable =
+            !!contentDoc &&
+            !!contentData &&
+            (String(contentData.creatorUid ?? '').toLowerCase() ===
+              String(sub.creatorUid ?? '').toLowerCase() ||
+              String(contentData.universeId ?? '') === String(sub.universeId ?? ''));
 
-          if (!contentSnap.empty) {
-            await contentSnap.docs[0].ref.update({
+          if (lockable && contentDoc) {
+            await contentDoc.ref.update({
               canonLocked: true,
               canonLockedAt: now,
               canonUniverseId: sub.universeId,

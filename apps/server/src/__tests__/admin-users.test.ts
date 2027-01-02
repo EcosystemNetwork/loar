@@ -91,6 +91,6 @@ describe('admin.analytics.users', () => {
     ).rejects.toThrow();
     await expect(
       (await caller({ uid: ADMIN, address: ADMIN, apiKeyId: 'k' })).users()
-    ).rejects.toThrow(/session token/);
+    ).rejects.toThrow(/session/);
   });
 });

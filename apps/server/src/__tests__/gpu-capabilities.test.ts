@@ -61,7 +61,7 @@ describe('gpu capabilities', () => {
         uid: 'alice',
         address: 'alice',
         apiKeyId: 'k',
-        apiKeyPermissions: ['generation.image'],
+        apiKeyPermissions: ['entities.read', 'generation.image'],
       },
       clientIp: '127.0.0.1',
     } as any);

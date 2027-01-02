@@ -5,7 +5,7 @@
  * privacy controls (public/private), and portfolio settings.
  */
 import { z } from 'zod';
-import { protectedProcedure, publicProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, publicProcedure, requirePermission, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 import { trackQuests } from '../../services/quest-tracker';
 import { isAccountId } from '../../lib/account-id';
@@ -131,7 +131,7 @@ function publicProfile(id: string, data: ProfileData) {
 
 export const profilesRouter = router({
   /** Get the current user's profile */
-  me: protectedProcedure.query(async ({ ctx }) => {
+  me: protectedProcedure.use(requirePermission('profiles.read')).query(async ({ ctx }) => {
     const doc = await profilesCol().doc(ctx.user.uid).get();
     if (!doc.exists) return null;
     return { id: doc.id, ...(doc.data() as ProfileData) };
