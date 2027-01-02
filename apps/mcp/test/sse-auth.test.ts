@@ -76,3 +76,46 @@ describe('MCP HTTP server rejects rebinding requests end to end', () => {
     }
   });
 });
+
+describe('MCP streamable /mcp authentication', () => {
+  it('returns 401 without a bearer token on a public bind, same as /sse', async () => {
+    const { createMcpHttpServer } = await import('../src/index');
+    const token = 'sse-listener-token';
+    const server = createMcpHttpServer({
+      client: {} as never,
+      host: '0.0.0.0',
+      sseToken: token,
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as { port: number }).port;
+    const http = await import('node:http');
+    const post = (path: string, headers: Record<string, string> = {}) =>
+      new Promise<number>((resolve, reject) => {
+        const req = http.request(
+          { host: '127.0.0.1', port, path, method: 'POST', headers },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode ?? 0);
+          }
+        );
+        req.on('error', reject);
+        req.end('{}');
+      });
+    const get = (path: string, headers: Record<string, string> = {}) =>
+      new Promise<number>((resolve, reject) => {
+        http
+          .get({ host: '127.0.0.1', port, path, headers }, (res) => {
+            res.resume();
+            resolve(res.statusCode ?? 0);
+          })
+          .on('error', reject);
+      });
+    try {
+      expect(await post('/mcp')).toBe(401);
+      expect(await post('/mcp', { Authorization: 'Bearer wrong-token-value' })).toBe(401);
+      expect(await get('/sse')).toBe(401);
+    } finally {
+      server.close();
+    }
+  });
+});

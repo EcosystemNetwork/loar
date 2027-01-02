@@ -19,6 +19,7 @@
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { isAdminAddress, protectedProcedure, requirePermission, router } from '../../lib/trpc';
+import { hasScope } from '../../lib/apiKeys';
 import { getUniverse, getUniversesByCreator } from '../universes/universes.handlers';
 import { getEntity, getEntitiesByCreator } from '../entities/entities.handlers';
 import { db, firebaseAvailable } from '../../lib/firebase';
@@ -286,6 +287,12 @@ export const mcpRouter = router({
           break;
         }
         case 'credits': {
+          if (!hasScope(ctx.user.apiKeyPermissions, 'credits.read')) {
+            throw new TRPCError({
+              code: 'FORBIDDEN',
+              message: 'API key lacks required permission: credits.read',
+            });
+          }
           if (!firebaseAvailable || !db) {
             return { balance: 0, totalSpent: 0 };
           }

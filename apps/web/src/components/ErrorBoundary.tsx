@@ -11,6 +11,7 @@
 import { Component, type ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 import { reportError } from '@/lib/report-error';
+import { reloadOnceForStaleRouteChunk } from '@/lib/stale-route-chunk';
 
 interface Props {
   children: ReactNode;
@@ -36,6 +37,7 @@ export class ErrorBoundary extends Component<Props, State> {
     console.error('Uncaught error:', error);
     console.error('Component stack:', info?.componentStack);
     reportError(error, { componentStack: info?.componentStack });
+    reloadOnceForStaleRouteChunk(error);
   }
 
   handleRetry = () => {

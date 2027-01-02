@@ -10,6 +10,7 @@
  */
 
 import { validateWebEnv } from './lib/env';
+import { reloadOnceForStaleRouteChunk } from './lib/stale-route-chunk';
 validateWebEnv();
 
 // Sentry (~140KB gzip) initializes after first paint instead of blocking it.
@@ -35,6 +36,16 @@ window.addEventListener('vite:preloadError', (e) => {
   e.preventDefault();
   window.location.reload();
 });
+
+// TanStack lazyRouteComponent reads `mod.component` after a code-split import.
+// A 404 hashed chunk can fulfill as `undefined` instead of rejecting, which
+// throws "Cannot read properties of undefined (reading 'component')".
+window.addEventListener('error', (event) =>
+  reloadOnceForStaleRouteChunk(event.error ?? event.message)
+);
+window.addEventListener('unhandledrejection', (event) =>
+  reloadOnceForStaleRouteChunk(event.reason)
+);
 
 // Retry IPFS image/video loads against public gateways when the configured
 // Pinata gateway 403s unpinned CIDs.

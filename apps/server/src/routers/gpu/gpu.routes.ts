@@ -4,7 +4,13 @@
  */
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { adminProcedure, protectedProcedure, router, sessionProcedure } from '../../lib/trpc';
+import {
+  adminProcedure,
+  protectedProcedure,
+  requirePermission,
+  router,
+  sessionProcedure,
+} from '../../lib/trpc';
 import {
   cancelSharedJob,
   listSharedJobs,
@@ -127,9 +133,11 @@ export const gpuRouter = router({
   list: protectedProcedure.query(({ ctx }) => run(() => gpuStore().listAgents(ctx.user.uid))),
 
   /** What the caller's own GPUs can make now, and how to ask for it. For API keys and MCP. */
-  capabilities: protectedProcedure.query(({ ctx }) =>
-    run(async () => gpuCapabilities(await gpuStore().listAgents(ctx.user.uid)))
-  ),
+  capabilities: protectedProcedure
+    .use(requirePermission('entities.read'))
+    .query(({ ctx }) =>
+      run(async () => gpuCapabilities(await gpuStore().listAgents(ctx.user.uid)))
+    ),
 
   /** Session only: an API key must not be able to attach a machine that sees prompts. */
   connectRequest: sessionProcedure

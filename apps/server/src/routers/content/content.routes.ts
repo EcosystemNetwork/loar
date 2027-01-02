@@ -407,7 +407,7 @@ export const contentRouter = router({
         cursor: z.string().optional(),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       let query: FirebaseFirestore.Query = contentCol()
         .where('creatorUid', '==', input.creatorUid)
         .where('visibility', '==', 'public');
@@ -426,11 +426,17 @@ export const contentRouter = router({
         }
       }
 
-      // Fetch one extra to determine hasMore
-      const snapshot = await query.limit(input.limit + 1).get();
-      const docs = snapshot.docs.map((doc) => {
+      // Public visibility is not enough: a private universe still hides its
+      // public-labelled works, and flagged/removed items stay off this list.
+      const SCAN_CAP = 200;
+      const snapshot = await query.limit(SCAN_CAP).get();
+      const visible = [];
+      for (const doc of snapshot.docs) {
         const data = doc.data();
-        return {
+        const status = data.contentStatus || 'active';
+        if (status !== 'active' && status !== 'reinstated') continue;
+        if (!(await canViewContent(data, ctx.user))) continue;
+        visible.push({
           id: doc.id,
           title: data.title,
           description: data.description,
@@ -442,14 +448,15 @@ export const contentRouter = router({
           views: data.views || 0,
           likes: data.likes || 0,
           createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null,
-        };
-      });
+        });
+        if (visible.length > input.limit) break;
+      }
 
-      const hasMore = docs.length > input.limit;
-
+      const items = visible.slice(0, input.limit);
+      const hasMore = visible.length > input.limit || snapshot.docs.length === SCAN_CAP;
       return {
-        items: docs.slice(0, input.limit),
-        nextCursor: hasMore ? docs[input.limit - 1]?.id : null,
+        items,
+        nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
       };
     }),
 

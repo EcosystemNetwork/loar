@@ -224,6 +224,7 @@ export const aiPipelinesRouter = router({
     }),
 
   getRun: protectedProcedure
+    .use(requirePermission('entities.read'))
     .input(z.object({ runId: z.string() }))
     .query(async ({ input, ctx }) => {
       const doc = await pipelineRunsCol().doc(input.runId).get();

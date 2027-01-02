@@ -207,6 +207,7 @@ function composeInpaintPrompt(
 export const editingRouter = router({
   /** List available editing models, optionally filtered by operation */
   listModels: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(z.object({ operation: operationSchema.optional() }).optional())
     .query(async ({ input, ctx }) => {
       const byokProviders = await getByokProviderSet(ctx.user.uid);
@@ -248,6 +249,7 @@ export const editingRouter = router({
 
   /** Estimate cost for an editing operation */
   estimateCost: protectedProcedure
+    .use(requirePermission('generation.create'))
     .input(
       z.object({
         operation: operationSchema,

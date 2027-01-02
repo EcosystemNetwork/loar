@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TRPCError } from '@trpc/server';
 import { router } from '../../lib/trpc';
+import { registerScopedMutations } from '../../lib/api-key-guard';
 import { universeApiRouter } from '../../routers/universeApi/universeApi.routes';
 import { DEFAULT_SETTINGS, decideAccess, readSettings, type AccessFacts } from './access';
 import { buildManifest } from './manifest';
@@ -307,11 +308,14 @@ describe('validateSubmitShape', () => {
 });
 
 describe('universeApi router scopes', () => {
-  const call = (user: Record<string, unknown> | null) =>
-    router({ universeApi: universeApiRouter }).createCaller({
+  const call = (user: Record<string, unknown> | null) => {
+    const root = router({ universeApi: universeApiRouter });
+    registerScopedMutations(root);
+    return root.createCaller({
       user,
       clientIp: '127.0.0.1',
     } as never).universeApi;
+  };
   const wallet = { uid: '0xdev', address: '0xdev' };
 
   it('rejects anonymous callers', async () => {

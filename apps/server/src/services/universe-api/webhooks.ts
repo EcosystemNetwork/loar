@@ -29,6 +29,7 @@ import {
   validateWebhookUrl,
   webhooksEnabled,
 } from '../../lib/webhooks';
+import { isUniverseAdmin } from '../../lib/universe-admin';
 import { callerId, normalizeWallet, toDate, type Caller } from './access';
 import { UniverseApiError } from './errors';
 import { isSandbox } from './sandbox-id';
@@ -235,6 +236,19 @@ export async function updateWebhook(
 ): Promise<WebhookView & { secret?: string }> {
   const { ref, data } = await ownWebhook(universeId, user, webhookId);
   const update: Record<string, unknown> = { updatedAt: new Date() };
+  const ownerAudience = data.audience === 'owner' && !isSandbox(String(data.universeId ?? ''));
+  const keepingOwnerFeed =
+    ownerAudience &&
+    (patch.url !== undefined ||
+      patch.events !== undefined ||
+      patch.active === true ||
+      patch.rotateSecret === true);
+  if (keepingOwnerFeed && !isOwner) {
+    throw new UniverseApiError(
+      'FORBIDDEN',
+      'Only the universe owner can subscribe to these events'
+    );
+  }
   if (patch.url !== undefined || patch.events !== undefined) {
     // An owner who lost the universe cannot keep owner events by editing.
     const clean = validateWebhookInput(
@@ -338,12 +352,27 @@ export function emitUniverseEvent(
     try {
       const id = normalizeUniverseId(universeId);
       const snap = await col().where('universeId', '==', id).where('active', '==', true).get();
-      const targets = routeEvent(
+      const routed = routeEvent(
         type,
         subject,
         snap.docs.map((d) => ({ id: d.id, data: d.data() })),
         isSandbox(id)
       );
+      const targets = [];
+      for (const t of routed) {
+        if (!isSandbox(id) && t.data.audience === 'owner') {
+          const stillOwner = await isUniverseAdmin(id, String(t.data.subscriber ?? ''));
+          if (!stillOwner) {
+            await col().doc(t.id).update({
+              active: false,
+              disabledReason: 'owner_access_revoked',
+              updatedAt: new Date(),
+            });
+            continue;
+          }
+        }
+        targets.push(t);
+      }
       await Promise.all(
         targets.map((t) =>
           enqueueWebhook({

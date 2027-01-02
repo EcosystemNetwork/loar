@@ -15,7 +15,7 @@
  */
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { protectedProcedure, router, sessionProcedure } from '../../lib/trpc';
+import { protectedProcedure, requirePermission, router, sessionProcedure } from '../../lib/trpc';
 import {
   KNOWN_PROVIDERS,
   KeyVerificationUnavailableError,
@@ -157,7 +157,7 @@ export const providersRouter = router({
 
   // ── Usage summary (last 30 days, BYOK split) ──────────────────────
 
-  usage: protectedProcedure.query(async ({ ctx }) => {
+  usage: protectedProcedure.use(requirePermission('credits.read')).query(async ({ ctx }) => {
     if (!db) return { totalCredits: 0, byokCredits: 0, byProvider: [], windowDays: 30 };
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     // Equality-only query + in-memory window filter: userId+createdAt range

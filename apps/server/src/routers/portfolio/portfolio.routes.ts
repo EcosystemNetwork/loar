@@ -10,7 +10,7 @@
  *
  * This is called once on portfolio load to reduce mobile round-trips.
  */
-import { protectedProcedure, router } from '../../lib/trpc';
+import { protectedProcedure, requirePermission, router } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
 
 const creditsCol = () => {
@@ -35,7 +35,7 @@ export const portfolioRouter = router({
    * Unified portfolio summary — single endpoint for the mobile vault home screen.
    * Returns aggregated counts and balances in one round-trip.
    */
-  summary: protectedProcedure.query(async ({ ctx }) => {
+  summary: protectedProcedure.use(requirePermission('credits.read')).query(async ({ ctx }) => {
     const uid = ctx.user.uid;
     const address = ctx.user.address?.toLowerCase();
     const now = new Date();
