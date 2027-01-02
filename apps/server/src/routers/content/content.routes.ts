@@ -588,8 +588,8 @@ export const contentRouter = router({
    * values back from the indexer and want to opt in to adaptive streaming
    * when the server-side transcoder has finished processing the asset.
    *
-   * Hashes must be raw lowercase SHA-256 hex (no `0x` prefix). The endpoint
-   * is public — these URLs are derived from already-public content metadata.
+   * Hashes must be raw lowercase SHA-256 hex (no `0x` prefix). Content
+   * the viewer may not open is left out.
    */
   hlsByHashes: publicProcedure
     .input(
@@ -597,7 +597,7 @@ export const contentRouter = router({
         contentHashes: z.array(z.string().regex(/^[0-9a-f]{64}$/i)).max(60),
       })
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const result: Record<
         string,
         { hlsUrl: string | null; vttThumbnailsUrl: string | null; spriteSheetUrl: string | null }
@@ -620,6 +620,7 @@ export const contentRouter = router({
           // shouldn't be served HLS for content that's been moderated.
           const status = data.contentStatus || 'active';
           if (status !== 'active' && status !== 'reinstated') continue;
+          if (!(await canViewContent(data, ctx.user))) continue;
           result[hash] = {
             hlsUrl: data.hlsUrl ?? null,
             vttThumbnailsUrl: data.vttThumbnailsUrl ?? null,

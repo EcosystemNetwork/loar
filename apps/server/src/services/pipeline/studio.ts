@@ -15,6 +15,7 @@ import { assertCanCreateUniverse } from '../universe-quota';
 import { isEvmAddress, normalizeUniverseId } from '../../lib/universe-id';
 import { isUniverseAdmin } from '../../lib/universe-admin';
 import { assertSafeExternalUrl } from '../../lib/safe-fetch-url';
+import { assertUploadSafe, UploadBlockedError } from '../../lib/upload-gate';
 import {
   createEntity,
   createRelation,
@@ -761,7 +762,10 @@ export interface RegisterAssetInput {
 
 const MAX_PIPELINE_UPLOAD_BYTES = 12 * 1024 * 1024;
 
-/** Store bytes on LOAR's storage stack and return a public https URL. */
+/**
+ * Safety-scan bytes, store them on LOAR's storage stack and return a public
+ * https URL. `operatorOwned` is for a site admin's own file (isOperatorUpload).
+ */
 export async function uploadPipelineBytes(
   uid: string,
   input: { dataBase64: string; filename: string; mimeType: string },
@@ -775,20 +779,19 @@ export async function uploadPipelineBytes(
       'Upload exceeds 12MB. Host larger files yourself and pass an https url to registerAsset.'
     );
   }
-  const { assertUploadSafe, UploadBlockedError } = await import('../../lib/upload-gate');
   try {
     await assertUploadSafe({
       bytes: buffer,
       declaredMime: input.mimeType,
       filename: input.filename,
       uploaderUid: uid,
-      source: 'pipeline.upload',
+      source: 'pipeline-upload',
       operatorOwned: opts.operatorOwned,
     });
   } catch (err) {
     if (err instanceof UploadBlockedError) {
       throw new PipelineError(
-        err.code === 'CSAM_BLOCKED' ? 'BAD_REQUEST' : 'INTERNAL_SERVER_ERROR',
+        err.code === 'CSAM_BLOCKED' ? 'UNPROCESSABLE_CONTENT' : 'SERVICE_UNAVAILABLE',
         err.message
       );
     }

@@ -175,8 +175,8 @@ export async function consumeRateLimit(
  * Extract the client IP from trusted headers.
  *
  * Priority (when behind a trusted reverse proxy):
- *   1. x-forwarded-for — last entry (closest trusted proxy hop)
- *   2. x-real-ip — set by nginx / similar
+ *   1. x-real-ip — set by the edge to the visitor's address (Railway, nginx)
+ *   2. x-forwarded-for — last entry, for proxies that send no x-real-ip
  *   3. Connection remote address (always available)
  *
  * IMPORTANT: TRUST_PROXY must be set to 'true' for header-based extraction.
@@ -190,14 +190,12 @@ const TRUST_PROXY = process.env.TRUST_PROXY === 'true';
 export function getClientKey(c: Context): string {
   // Only trust forwarding headers when explicitly behind a reverse proxy
   if (TRUST_PROXY) {
-    const xff = c.req.header('x-forwarded-for');
-    if (xff) {
-      // Take the LAST entry — that's the IP your trusted proxy appended.
-      const lastIp = xff.split(',').pop()?.trim();
-      if (lastIp && IP_RE.test(lastIp)) return lastIp;
-    }
-    const realIp = c.req.header('x-real-ip');
+    // On Railway the last x-forwarded-for entry is one of its own proxies, so
+    // keying on it puts unrelated visitors into the same few buckets.
+    const realIp = c.req.header('x-real-ip')?.trim();
     if (realIp && IP_RE.test(realIp)) return realIp;
+    const lastIp = c.req.header('x-forwarded-for')?.split(',').pop()?.trim();
+    if (lastIp && IP_RE.test(lastIp)) return lastIp;
   }
   // Fallback to connection-level IP — fail closed with a shared bucket rather than
   // creating a unique key per request (which would bypass rate limiting entirely)

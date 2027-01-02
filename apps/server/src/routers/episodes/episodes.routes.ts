@@ -1509,24 +1509,9 @@ export const episodesRouter = router({
       if (!doc.exists) throw new TRPCError({ code: 'NOT_FOUND' });
       const data = doc.data()!;
 
-      if (data.universeId) {
-        const { assertUniverseReadable } = await import('../../lib/universe-access');
-        await assertUniverseReadable(String(data.universeId), ctx.user ?? null);
-      }
-
-      if (data.isCanon) return data;
-
-      const callerUid = ctx.user?.uid?.toLowerCase();
-      if (callerUid && data.creatorId?.toLowerCase?.() === callerUid) return data;
-
-      if (
-        data.universeId &&
-        (await isUniverseCollaborator(data.universeId as string, ctx.user?.address ?? callerUid))
-      ) {
-        return data;
-      }
-
-      throw new TRPCError({ code: 'NOT_FOUND' });
+      const { canViewEpisode } = await import('../../lib/universe-access');
+      if (!(await canViewEpisode(data, ctx.user))) throw new TRPCError({ code: 'NOT_FOUND' });
+      return data;
     }),
 
   /**

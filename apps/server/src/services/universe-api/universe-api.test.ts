@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TRPCError } from '@trpc/server';
 import { router } from '../../lib/trpc';
-import { registerScopedMutations } from '../../lib/api-key-guard';
+import { apiKeyMutationRefusal, registerScopedMutations } from '../../lib/api-key-guard';
 import { universeApiRouter } from '../../routers/universeApi/universeApi.routes';
 import { DEFAULT_SETTINGS, decideAccess, readSettings, type AccessFacts } from './access';
 import { buildManifest } from './manifest';
@@ -349,6 +349,26 @@ describe('universeApi router scopes', () => {
         submissionId: 's1',
       })
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it.each(['universes.submit', 'universes.manage'])(
+    'a key with %s can list and read submissions',
+    async (permission) => {
+      const api = call({ ...wallet, apiKeyId: 'k', apiKeyPermissions: [permission] });
+      expect(await api.listSubmissions({ universeId: 'sandbox' })).toEqual([]);
+      await expect(
+        api.getSubmission({ universeId: 'sandbox', submissionId: 'nope' })
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
+  );
+
+  // Every call here is part of the public API, so an unscoped one is a dead endpoint.
+  it('has no procedure that API keys can never call', () => {
+    const root = router({ universeApi: universeApiRouter });
+    registerScopedMutations(root);
+    const key = { apiKeyId: 'k', apiKeyPermissions: ['universes.read'] };
+    const refused = Object.keys(root._def.procedures).filter((p) => apiKeyMutationRefusal(key, p));
+    expect(refused).toEqual([]);
   });
 
   it('owner actions need universes.manage', async () => {

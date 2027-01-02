@@ -384,6 +384,10 @@ const npcProcedure = readProcedure.use(async ({ ctx, next }) => {
   return next();
 });
 const submitProcedure = protectedProcedure.use(requirePermission('universes.submit'));
+/** Submitters see their own submissions, managers everyone's. */
+const reviewProcedure = protectedProcedure.use(
+  requirePermission('universes.submit', 'universes.manage')
+);
 const manageProcedure = protectedProcedure.use(requirePermission('universes.manage'));
 const licenseProcedure = protectedProcedure.use(requirePermission('universes.license'));
 
@@ -1070,7 +1074,7 @@ export const universeApiRouter = router({
   ),
 
   /** Owners see every submission; everyone else sees their own. */
-  listSubmissions: protectedProcedure
+  listSubmissions: reviewProcedure
     .input(
       z.object({
         universeId,
@@ -1080,14 +1084,7 @@ export const universeApiRouter = router({
     )
     .query(({ ctx, input }) =>
       run(async () => {
-        const perms = ctx.user.apiKeyPermissions;
-        const canManageScope = hasScope(perms, 'universes.manage');
-        if (!canManageScope && !hasScope(perms, 'universes.submit')) {
-          throw new UniverseApiError(
-            'FORBIDDEN',
-            'API key lacks required permission: universes.submit or universes.manage'
-          );
-        }
+        const canManageScope = hasScope(ctx.user.apiKeyPermissions, 'universes.manage');
         const user = asCaller(ctx.user);
         const r = await peekUniverseAccess(input.universeId, user);
         if (isSandbox(r.id)) {
@@ -1102,18 +1099,11 @@ export const universeApiRouter = router({
     ),
 
   /** One submission: poll this to see whether the owner approved it. */
-  getSubmission: protectedProcedure
+  getSubmission: reviewProcedure
     .input(z.object({ universeId, submissionId: z.string().min(1).max(200) }))
     .query(({ ctx, input }) =>
       run(async () => {
-        const perms = ctx.user.apiKeyPermissions;
-        const canManageScope = hasScope(perms, 'universes.manage');
-        if (!canManageScope && !hasScope(perms, 'universes.submit')) {
-          throw new UniverseApiError(
-            'FORBIDDEN',
-            'API key lacks required permission: universes.submit or universes.manage'
-          );
-        }
+        const canManageScope = hasScope(ctx.user.apiKeyPermissions, 'universes.manage');
         const user = asCaller(ctx.user);
         const r = await peekUniverseAccess(input.universeId, user);
         if (isSandbox(r.id)) return sandboxGetSubmission(user, input.submissionId);

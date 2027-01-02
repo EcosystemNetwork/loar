@@ -94,6 +94,7 @@ export function memoryFirebase(store: Map<string, Data>) {
 
   const db = {
     collection: (name: string) => collectionRef(name),
+    getAll: (...refs: any[]) => Promise.all(refs.map((ref) => ref.get())),
     batch: () => {
       const writes: Array<() => Promise<void>> = [];
       return {

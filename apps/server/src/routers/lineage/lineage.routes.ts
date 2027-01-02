@@ -58,61 +58,39 @@ function serialize(data: Record<string, unknown>): Record<string, unknown> {
 type ViewerCtx = { user: { uid: string; address?: string | null } | null };
 
 /**
- * Batch-checks which asset IDs are viewable by the caller. An asset is
- * viewable iff:
- *   - its `content` doc has contentStatus of 'active' or 'reinstated'
- *     (i.e. not hidden/removed/flagged/under_review), OR
- *   - the caller is the creator (so creators can still see their own
- *     moderated content in lineage).
- *
- * Assets with no backing `content` doc (pre-moderation-schema rows) are
- * treated as viewable — this preserves the legacy behaviour for data
- * created before the moderation field existed.
- *
- * Similarly screens out events belonging to private universes unless the
- * caller is the universe creator.
- *
- * Returns a Set of assetIds the caller may see.
+ * The events the caller may see. An event is dropped when its universe is
+ * private or hidden to them, or when its `content` doc is moderated away,
+ * private or unlisted. Creators keep seeing their own content. Events with no
+ * `content` doc (raw generations, older rows) only have the universe check.
  */
-async function filterVisibleAssets(assetIds: string[], ctx: ViewerCtx): Promise<Set<string>> {
-  if (assetIds.length === 0) return new Set();
-  const unique = Array.from(new Set(assetIds));
-  const contentRefs = unique.map((id) => db!.collection('content').doc(id));
+async function visibleEvents(events: AssetEvent[], ctx: ViewerCtx): Promise<AssetEvent[]> {
+  if (events.length === 0) return [];
+  const contentRefs = events.map((ev) => db!.collection('content').doc(ev.id));
   const snaps = await db!.getAll(...contentRefs);
-  const visible = new Set<string>();
-  for (let i = 0; i < unique.length; i++) {
-    const id = unique[i]!;
-    const snap = snaps[i];
-    if (!snap || !snap.exists) {
-      // No content doc — legacy row. Universe privacy is still enforced below.
-      visible.add(id);
-      continue;
-    }
-    const c = snap.data() ?? {};
-    const status = (c.contentStatus as string | undefined) ?? 'active';
-    const moderated = status === 'active' || status === 'reinstated';
-    const viewerUid = ctx.user?.uid ?? null;
-    const isOwner =
-      !!viewerUid && (c.creatorUid === viewerUid || c.creatorUid === viewerUid.toLowerCase());
-    if (!moderated && !isOwner) continue;
-    if (await canViewContent(c, ctx.user)) visible.add(id);
-  }
-  return visible;
+  const keep = await Promise.all(
+    events.map(async (ev, i) => {
+      const universes = [ev.universeId, ev.universeAddress].filter((id): id is string => !!id);
+      for (const id of new Set(universes)) {
+        if (!(await canReadUniverse(id, ctx.user))) return false;
+      }
+      const content = snaps[i]?.exists ? snaps[i]!.data() : undefined;
+      if (!content) return true;
+      const uid = ctx.user?.uid;
+      if (uid && [uid, uid.toLowerCase()].includes(content.creatorUid)) return true;
+      const status = content.contentStatus ?? 'active';
+      if (status !== 'active' && status !== 'reinstated') return false;
+      return canViewContent(content, ctx.user);
+    })
+  );
+  return events.filter((_, i) => keep[i]);
 }
 
-/** Returns true iff the caller may see an event with this universeId. */
-async function universeVisibleToViewer(
-  universeId: string | null | undefined,
-  cache: Map<string, boolean>,
-  ctx: ViewerCtx
-): Promise<boolean> {
-  if (!universeId) return true;
-  const id = normalizeUniverseId(universeId);
-  if (cache.has(id)) return cache.get(id)!;
-  const ok = await canReadUniverse(id, ctx.user);
-  cache.set(id, ok);
-  return ok;
-}
+const toEvent = (doc: FirebaseFirestore.DocumentSnapshot): AssetEvent => ({
+  ...(doc.data() as AssetEvent),
+  id: doc.id,
+});
+
+const serializeAll = (events: AssetEvent[]) => events.map((ev) => serialize({ ...ev }));
 
 async function assertUniverseOwner(
   universeId: string,
@@ -164,47 +142,26 @@ export const lineageRouter = router({
     .query(async ({ input, ctx }) => {
       const doc = await eventsCol().doc(input.assetId).get();
       if (!doc.exists) return null;
-      const ev = doc.data() as AssetEvent;
-      // Moderation gate: if the underlying content has been hidden/removed
-      // via DMCA/abuse flow, lineage must not leak its prompt, IPFS URL, or
-      // creator — legal surface. Creators still see their own moderated
-      // content.
-      const visible = await filterVisibleAssets([input.assetId], ctx);
-      if (!visible.has(input.assetId)) return null;
-      const uniCache = new Map<string, boolean>();
-      if (!(await universeVisibleToViewer(ev.universeId, uniCache, ctx))) return null;
-      return serialize({ ...ev, id: doc.id });
+      const [visible] = await visibleEvents([toEvent(doc)], ctx);
+      return visible ? serialize({ ...visible }) : null;
     }),
 
   /** Walk parentAssetId from self up to root. Bounded to 32 to avoid cycles. */
   ancestors: publicProcedure
     .input(z.object({ assetId: z.string() }))
     .query(async ({ input, ctx }) => {
-      const chain: Record<string, unknown>[] = [];
-      const assetIds: string[] = [];
-      const events: AssetEvent[] = [];
+      const chain: AssetEvent[] = [];
       let current: string | null = input.assetId;
       const visited = new Set<string>();
       while (current && !visited.has(current) && chain.length < 32) {
         visited.add(current);
         const doc = await eventsCol().doc(current).get();
         if (!doc.exists) break;
-        const data = doc.data() as AssetEvent;
-        assetIds.push(doc.id);
-        events.push(data);
-        chain.push(serialize({ ...data, id: doc.id }));
-        current = data.parentAssetId ?? null;
+        const ev = toEvent(doc);
+        chain.push(ev);
+        current = ev.parentAssetId ?? null;
       }
-      const visible = await filterVisibleAssets(assetIds, ctx);
-      const uniCache = new Map<string, boolean>();
-      const filtered: Record<string, unknown>[] = [];
-      for (let i = 0; i < chain.length; i++) {
-        const id = assetIds[i]!;
-        if (!visible.has(id)) continue;
-        if (!(await universeVisibleToViewer(events[i]!.universeId, uniCache, ctx))) continue;
-        filtered.push(chain[i]!);
-      }
-      return filtered.reverse(); // root-first
+      return serializeAll(await visibleEvents(chain, ctx)).reverse(); // root-first
     }),
 
   /** Direct children of an asset. */
@@ -220,22 +177,7 @@ export const lineageRouter = router({
         .where('parentAssetId', '==', input.assetId)
         .limit(input.limit)
         .get();
-      const nodes = snap.docs.map((d) => ({
-        id: d.id,
-        ev: d.data() as AssetEvent,
-      }));
-      const visible = await filterVisibleAssets(
-        nodes.map((n) => n.id),
-        ctx
-      );
-      const uniCache = new Map<string, boolean>();
-      const out: Record<string, unknown>[] = [];
-      for (const n of nodes) {
-        if (!visible.has(n.id)) continue;
-        if (!(await universeVisibleToViewer(n.ev.universeId, uniCache, ctx))) continue;
-        out.push(serialize({ ...n.ev, id: n.id }));
-      }
-      return out;
+      return serializeAll(await visibleEvents(snap.docs.map(toEvent), ctx));
     }),
 
   /** Full subtree rooted at a node. Useful for a provenance UI. */
@@ -251,26 +193,13 @@ export const lineageRouter = router({
         .where('rootAssetId', '==', input.rootAssetId)
         .limit(input.limit)
         .get();
-      const nodes = snap.docs.map((d) => ({ id: d.id, ev: d.data() as AssetEvent }));
+      const nodes = snap.docs.map(toEvent);
       // Include the root itself even if it wasn't part of the query result
-      if (!nodes.some((n) => n.id === input.rootAssetId)) {
+      if (!nodes.some((ev) => ev.id === input.rootAssetId)) {
         const rootDoc = await eventsCol().doc(input.rootAssetId).get();
-        if (rootDoc.exists) {
-          nodes.unshift({ id: rootDoc.id, ev: rootDoc.data() as AssetEvent });
-        }
+        if (rootDoc.exists) nodes.unshift(toEvent(rootDoc));
       }
-      const visible = await filterVisibleAssets(
-        nodes.map((n) => n.id),
-        ctx
-      );
-      const uniCache = new Map<string, boolean>();
-      const out: Record<string, unknown>[] = [];
-      for (const n of nodes) {
-        if (!visible.has(n.id)) continue;
-        if (!(await universeVisibleToViewer(n.ev.universeId, uniCache, ctx))) continue;
-        out.push(serialize({ ...n.ev, id: n.id }));
-      }
-      return out;
+      return serializeAll(await visibleEvents(nodes, ctx));
     }),
 
   /** Universe-scoped feed with filters (rights class, creator, kind, step). */
@@ -294,16 +223,15 @@ export const lineageRouter = router({
           message: 'universeId or universeAddress is required',
         });
       }
-      const uniCache = new Map<string, boolean>();
-      const scopedUniverse = normalizeUniverseId(input.universeId || input.universeAddress || '');
-      if (!(await universeVisibleToViewer(scopedUniverse, uniCache, ctx))) {
-        return [];
+      // Both may be sent, and only one of them picks the query, so check each.
+      for (const id of [input.universeId, input.universeAddress]) {
+        if (id && !(await canReadUniverse(id, ctx.user))) return [];
       }
       let query: FirebaseFirestore.Query = eventsCol();
       if (input.universeAddress) {
         query = query.where('universeAddress', '==', normalizeUniverseId(input.universeAddress));
       } else if (input.universeId) {
-        query = query.where('universeId', '==', scopedUniverse);
+        query = query.where('universeId', '==', normalizeUniverseId(input.universeId));
       }
       if (input.rightsClass) query = query.where('rightsClass', '==', input.rightsClass);
       if (input.creatorUid) query = query.where('creatorUid', '==', input.creatorUid);
@@ -318,18 +246,7 @@ export const lineageRouter = router({
       query = query.orderBy('createdAt', 'desc').limit(input.limit);
 
       const snap = await query.get();
-      const nodes = snap.docs.map((d) => ({ id: d.id, ev: d.data() as AssetEvent }));
-      const visible = await filterVisibleAssets(
-        nodes.map((n) => n.id),
-        ctx
-      );
-      const out: Record<string, unknown>[] = [];
-      for (const n of nodes) {
-        if (!visible.has(n.id)) continue;
-        if (!(await universeVisibleToViewer(n.ev.universeId, uniCache, ctx))) continue;
-        out.push(serialize({ ...n.ev, id: n.id }));
-      }
-      return out;
+      return serializeAll(await visibleEvents(snap.docs.map(toEvent), ctx));
     }),
 
   /** Per-tool credit spend rollup. Owner-only. */

@@ -6,7 +6,7 @@
  * to return a composite virality index per episode.
  *
  * Endpoints:
- *   scoreEpisode      — single episode score (public; episodes are public)
+ *   scoreEpisode      — single episode score (same access as episodes.get)
  *   scoreUniverse     — top N episodes in a universe, ranked by virality
  *   myTopEpisodes     — caller's own episodes ranked by virality (protected)
  *
@@ -17,8 +17,10 @@
  */
 
 import { z } from 'zod';
+import { TRPCError } from '@trpc/server';
 import { router, publicProcedure, protectedProcedure } from '../../lib/trpc';
 import { db } from '../../lib/firebase';
+import { canViewEpisode, readableUniverse } from '../../lib/universe-access';
 import {
   computeViralityScore,
   describeViralityScore,
@@ -128,11 +130,15 @@ export const viralityRouter = router({
     .query(({ input }) => predictPromptVirality(input.prompt)),
 
   /**
-   * Score a single episode. Public — episodes themselves are public reads.
+   * Score a single episode. Open to whoever may open the episode itself.
    */
   scoreEpisode: publicProcedure
     .input(z.object({ episodeId: z.string().min(1).max(200) }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
+      const episode = (await episodesCol().doc(input.episodeId).get()).data();
+      if (!episode || !(await canViewEpisode(episode, ctx.user))) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: 'Episode not found' });
+      }
       const [sessions, meta] = await Promise.all([
         fetchSessionsForEpisode(input.episodeId),
         fetchEpisodeMeta(input.episodeId),
@@ -161,27 +167,33 @@ export const viralityRouter = router({
         limit: z.number().int().min(1).max(50).default(10),
       })
     )
-    .query(async ({ input }) => {
+    .use(readableUniverse('universeId'))
+    .query(async ({ input, ctx }) => {
       const episodes = await episodesCol()
         .where('universeId', '==', input.universeId)
         .limit(input.limit * 4) // headroom so we can drop episodes with no sessions
         .get();
 
+      const viewable = await Promise.all(
+        episodes.docs.map((d) => canViewEpisode(d.data(), ctx.user))
+      );
       const scored = await Promise.all(
-        episodes.docs.map(async (d) => {
-          const meta = await fetchEpisodeMeta(d.id);
-          const sessions = await fetchSessionsForEpisode(d.id);
-          const score = computeViralityScore(sessions, {
-            durationSec: meta.durationSec ?? undefined,
-            publishedAt: meta.publishedAt,
-          });
-          return {
-            episodeId: d.id,
-            title: meta.title,
-            score,
-            description: describeViralityScore(score),
-          };
-        })
+        episodes.docs
+          .filter((_, i) => viewable[i])
+          .map(async (d) => {
+            const meta = await fetchEpisodeMeta(d.id);
+            const sessions = await fetchSessionsForEpisode(d.id);
+            const score = computeViralityScore(sessions, {
+              durationSec: meta.durationSec ?? undefined,
+              publishedAt: meta.publishedAt,
+            });
+            return {
+              episodeId: d.id,
+              title: meta.title,
+              score,
+              description: describeViralityScore(score),
+            };
+          })
       );
 
       return scored
