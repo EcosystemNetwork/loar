@@ -121,13 +121,13 @@ export async function findPhoneAccount(phone: string): Promise<UserAccount | nul
 export async function createPhoneAccount(input: {
   phone: string;
   passwordHash: string;
-  recoveryEmail: string;
+  recoveryEmail?: string;
 }): Promise<UserAccount | null> {
   const key = contactKey(input);
   const account: UserAccount = {
     phone: input.phone,
     passwordHash: input.passwordHash,
-    recoveryEmail: input.recoveryEmail,
+    ...(input.recoveryEmail && { recoveryEmail: input.recoveryEmail }),
     walletAddress: newAccountId(),
     provider: 'phone',
     createdAt: new Date(),

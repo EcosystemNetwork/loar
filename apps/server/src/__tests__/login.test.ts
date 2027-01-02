@@ -310,6 +310,22 @@ describe('phone and password', () => {
     return post('/phone/signup', { code: await confirm(body.recoveryEmail), ...body });
   };
 
+  it('still accepts the older website form, which sends no code', async () => {
+    const { userAccountDocs } = installStore();
+    const bare = await post('/phone/signup', { phone, password, recoveryEmail: '' });
+    expect(bare.status).toBe(200);
+    expect(userAccountDocs.get(`phone:${phone}`)).not.toHaveProperty('recoveryEmail');
+
+    const other = '+15550100009';
+    const typed = await post('/phone/signup', { phone: other, password, recoveryEmail });
+    expect(typed.status).toBe(200);
+    expect(userAccountDocs.get(`phone:${other}`)).toMatchObject({ recoveryEmail });
+
+    const bad = { phone: '+15550100010', password };
+    expect((await post('/phone/signup', { ...bad, recoveryEmail: 'nope' })).status).toBe(400);
+    expect((await post('/phone/signup', { ...bad, recoveryEmail, code: '' })).status).toBe(400);
+  });
+
   it('opens an account and signs back in, however the number is written', async () => {
     const { userAccountDocs } = installStore();
     const created = await signUp({ phone: '+1 (555) 010-0000' });
@@ -372,7 +388,7 @@ describe('phone and password', () => {
     }
     expect((await signUp({ phone: '555 010 0000' })).status).toBe(400);
     for (const bad of ['nope', '', undefined]) {
-      expect((await signUp({ recoveryEmail: bad })).status).toBe(400);
+      expect((await signUp({ recoveryEmail: bad, code: '123456' })).status).toBe(400);
     }
     expect(normalizePhone('5550100000')).toBeNull();
   });
